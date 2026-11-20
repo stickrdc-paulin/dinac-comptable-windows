@@ -2,7 +2,12 @@
   "name": "dinac-desktop",
   "version": "0.1.1",
   "private": true,
-  "author": "STICK RDC",
+  "author": {
+    "name": "STICK RDC SARLU",
+    "email": "contact@stickrdc.cd",
+    "url": "https://stickrdc.cd"
+  },
+  "homepage": "https://stickrdc.cd",
   "description": "DINAC Comptable — client Windows (sync + offline NAS)",
   "main": "electron/main.cjs",
   "scripts": {
@@ -19,6 +24,7 @@
   "build": {
     "appId": "cd.stickrdc.dinac.desktop",
     "productName": "DINAC Comptable",
+    "copyright": "Copyright © STICK RDC SARLU",
     "directories": {
       "output": "release"
     },
@@ -42,7 +48,9 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "DINAC Comptable",
+      "uninstallDisplayName": "DINAC Comptable (STICK RDC SARLU)"
     }
   },
   "dependencies": {

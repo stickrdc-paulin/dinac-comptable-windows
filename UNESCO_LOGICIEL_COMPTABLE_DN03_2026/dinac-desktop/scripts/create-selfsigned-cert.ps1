@@ -11,10 +11,10 @@ $pfxPath = Join-Path $outDir "dinac-codesign-dev.pfx"
 $passwordPlain = if ($env:DINAC_CODESIGN_PASSWORD) { $env:DINAC_CODESIGN_PASSWORD } else { "DinacDevSign2026!" }
 $secure = ConvertTo-SecureString -String $passwordPlain -Force -AsPlainText
 
-Write-Host "Création certificat auto-signé CN=STICK RDC DINAC (DEV)..."
+Write-Host "Création certificat auto-signé CN=STICK RDC SARLU (DEV) — ne résout PAS SmartScreen externe..."
 $cert = New-SelfSignedCertificate `
   -Type CodeSigningCert `
-  -Subject "CN=STICK RDC DINAC (DEV), O=STICK RDC, C=CD" `
+  -Subject "CN=STICK RDC SARLU (DEV), O=STICK RDC SARLU, C=CD" `
   -KeyExportPolicy Exportable `
   -KeySpec Signature `
   -KeyLength 2048 `
