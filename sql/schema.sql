@@ -1,0 +1,135 @@
+-- DINAC Comptable — schéma MVP (PostgreSQL)
+-- Modules 1–11 : tables socle + stubs prêts pour extension
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+CREATE TYPE role_utilisateur AS ENUM (
+  'administrateur',
+  'validateur',
+  'saisie',
+  'consultation'
+);
+
+CREATE TABLE utilisateurs (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  login         TEXT NOT NULL UNIQUE,
+  nom_complet   TEXT NOT NULL,
+  mot_de_passe  TEXT NOT NULL,
+  role          role_utilisateur NOT NULL,
+  actif         BOOLEAN NOT NULL DEFAULT TRUE,
+  cree_le       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  modifie_le    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE sessions (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  utilisateur_id UUID NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
+  jeton         TEXT NOT NULL UNIQUE,
+  expire_le     TIMESTAMPTZ NOT NULL,
+  cree_le       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE exercices (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code          TEXT NOT NULL UNIQUE,
+  libelle       TEXT NOT NULL,
+  date_debut    DATE NOT NULL,
+  date_fin      DATE NOT NULL,
+  cloture       BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE journaux (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code          TEXT NOT NULL UNIQUE,
+  libelle       TEXT NOT NULL,
+  type_journal  TEXT NOT NULL DEFAULT 'OD'
+);
+
+-- Module 1 — Plan comptable
+CREATE TABLE comptes (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  numero        TEXT NOT NULL UNIQUE,
+  libelle       TEXT NOT NULL,
+  classe        SMALLINT NOT NULL CHECK (classe BETWEEN 1 AND 8),
+  type_compte   TEXT NOT NULL CHECK (type_compte IN ('actif','passif','charge','produit','hors_bilan')),
+  sens_solde    TEXT NOT NULL CHECK (sens_solde IN ('debiteur','crediteur')),
+  actif         BOOLEAN NOT NULL DEFAULT TRUE,
+  cree_par      UUID REFERENCES utilisateurs(id),
+  cree_le       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  modifie_le    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Module 2 — Partie double (écriture + lignes)
+CREATE TABLE ecritures (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  exercice_id   UUID NOT NULL REFERENCES exercices(id),
+  journal_id    UUID NOT NULL REFERENCES journaux(id),
+  numero        INTEGER NOT NULL,
+  date_ecriture DATE NOT NULL,
+  piece         TEXT,
+  libelle       TEXT NOT NULL,
+  validee       BOOLEAN NOT NULL DEFAULT FALSE,
+  cree_par      UUID NOT NULL REFERENCES utilisateurs(id),
+  cree_le       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (exercice_id, journal_id, numero)
+);
+
+CREATE TABLE lignes_ecriture (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ecriture_id   UUID NOT NULL REFERENCES ecritures(id) ON DELETE CASCADE,
+  compte_id     UUID NOT NULL REFERENCES comptes(id),
+  libelle       TEXT,
+  debit         NUMERIC(18,2) NOT NULL DEFAULT 0 CHECK (debit >= 0),
+  credit        NUMERIC(18,2) NOT NULL DEFAULT 0 CHECK (credit >= 0),
+  CONSTRAINT ligne_sens_unique CHECK (
+    (debit > 0 AND credit = 0) OR (credit > 0 AND debit = 0)
+  )
+);
+
+CREATE INDEX idx_lignes_compte ON lignes_ecriture(compte_id);
+CREATE INDEX idx_ecritures_date ON ecritures(date_ecriture);
+
+-- Module 6 — Auxiliaire (stub)
+CREATE TABLE tiers (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code          TEXT NOT NULL UNIQUE,
+  nom           TEXT NOT NULL,
+  type_tiers    TEXT NOT NULL CHECK (type_tiers IN ('fournisseur','client','autre')),
+  actif         BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+-- Module 7 — Banque (stub)
+CREATE TABLE comptes_bancaires (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code          TEXT NOT NULL UNIQUE,
+  libelle       TEXT NOT NULL,
+  compte_id     UUID REFERENCES comptes(id),
+  iban          TEXT
+);
+
+-- Module 10 — Traçabilité
+CREATE TABLE journal_audit (
+  id            BIGSERIAL PRIMARY KEY,
+  utilisateur_id UUID REFERENCES utilisateurs(id),
+  action        TEXT NOT NULL,
+  entite        TEXT NOT NULL,
+  entite_id     TEXT,
+  detail        JSONB,
+  cree_le       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE OR REPLACE FUNCTION verifier_equilibre_ecriture(p_ecriture_id UUID)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_debit NUMERIC(18,2);
+  v_credit NUMERIC(18,2);
+BEGIN
+  SELECT COALESCE(SUM(debit),0), COALESCE(SUM(credit),0)
+    INTO v_debit, v_credit
+  FROM lignes_ecriture
+  WHERE ecriture_id = p_ecriture_id;
+  RETURN v_debit = v_credit AND v_debit > 0;
+END;
+$$;

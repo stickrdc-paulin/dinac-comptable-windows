@@ -1,0 +1,75 @@
+import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { canSaisirEcritures } from "@/lib/roles";
+import { createEcritureEquilibree } from "@/lib/accounting";
+import { query } from "@/lib/db";
+
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
+  }
+  const res = await query(
+    `SELECT e.id, e.numero, e.date_ecriture::text, e.piece, e.libelle,
+            j.code AS journal, u.login AS saisi_par,
+            COALESCE(SUM(l.debit),0)::text AS total_debit,
+            COALESCE(SUM(l.credit),0)::text AS total_credit
+     FROM ecritures e
+     JOIN journaux j ON j.id = e.journal_id
+     JOIN utilisateurs u ON u.id = e.cree_par
+     LEFT JOIN lignes_ecriture l ON l.ecriture_id = e.id
+     GROUP BY e.id, j.code, u.login
+     ORDER BY e.date_ecriture DESC, e.numero DESC
+     LIMIT 100`
+  );
+  return NextResponse.json({ ecritures: res.rows });
+}
+
+export async function POST(req: Request) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
+  }
+  if (!canSaisirEcritures(user.role)) {
+    return NextResponse.json({ erreur: "Droit insuffisant." }, { status: 403 });
+  }
+  const body = await req.json().catch(() => null);
+  try {
+    const lignes = Array.isArray(body?.lignes)
+      ? body.lignes.map(
+          (l: {
+            compteId?: string;
+            libelle?: string;
+            debit?: number;
+            credit?: number;
+          }) => ({
+            compteId: String(l.compteId || ""),
+            libelle: l.libelle ? String(l.libelle) : undefined,
+            debit: Number(l.debit || 0),
+            credit: Number(l.credit || 0),
+          })
+        )
+      : [];
+    const created = await createEcritureEquilibree({
+      journalCode: String(body?.journalCode || "OD"),
+      dateEcriture: String(body?.dateEcriture || ""),
+      piece: body?.piece ? String(body.piece) : undefined,
+      libelle: String(body?.libelle || ""),
+      lignes,
+      utilisateurId: user.id,
+    });
+    return NextResponse.json({ ecriture: created }, { status: 201 });
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : "Erreur";
+    const map: Record<string, string> = {
+      ECRITURE_NON_EQUILIBREE: "L'écriture doit être équilibrée (débit = crédit > 0).",
+      LIGNE_INVALIDE: "Chaque ligne doit avoir soit un débit, soit un crédit.",
+      AUCUN_EXERCICE: "Aucun exercice ouvert.",
+      JOURNAL_INCONNU: "Journal inconnu.",
+    };
+    return NextResponse.json(
+      { erreur: map[msg] || msg },
+      { status: 400 }
+    );
+  }
+}
