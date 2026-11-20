@@ -34,13 +34,16 @@ Logiciel de comptabilité web pour **5 utilisateurs nominatifs**, hébergé Clou
 | Base | **PostgreSQL 18** (cluster local dédié port **55432**) |
 | UI | CSS sobre, français, pas de landing marketing |
 
-## Ce qui est opérationnel (tranche 1)
+## Ce qui est opérationnel (tranche 1 + UX P0)
 
 1. **Plan comptable** — CRUD (création / modification / suppression-désactivation).
-2. **Partie double** — saisie d’écriture **équilibrée** débit = crédit.
-3. **Grand livre** — mouvements par compte avec solde cumulé.
-4. **Utilisateurs** — liste des 5 comptes nominatifs + rôles.
-5. Modules 3, 5–8, 10–11 — **stubs** (routes + tables où pertinent).
+2. **Saisie d’écritures** — grille débit/crédit, totaux, enchaînement (journal/date conservés), détail `/ecritures/[id]`.
+3. **Journaux** — filtre journal + période, lien vers saisie.
+4. **Grand livre** — mouvements + solde cumulé + filtre période.
+5. **Balance** — soldes D/C/solde par compte sur période (plus stub).
+6. **Utilisateurs** + **Traçabilité** (audit).
+7. Topbar **exercice ouvert** · UI dense type logiciel comptable bureau · stubs restants = « Prochaine livraison ».
+8. Live : https://dinac.stickrdc.cd
 
 ## Prérequis
 
