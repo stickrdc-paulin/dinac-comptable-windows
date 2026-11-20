@@ -1,45 +1,46 @@
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
-import { StubModule } from "@/components/StubModule";
+import { AppFrame } from "@/components/AppFrame";
+import { listEcrituresJournal } from "@/lib/accounting";
+import { getExerciceCourant } from "@/lib/exercice";
 import { query } from "@/lib/db";
+import { JournauxClient } from "./JournauxClient";
 
-export default async function JournauxPage() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
-  const journaux = await query<{
-    code: string;
-    libelle: string;
-    type_journal: string;
-  }>(`SELECT code, libelle, type_journal FROM journaux ORDER BY code`);
+export default async function JournauxPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ code?: string; debut?: string; fin?: string }>;
+}) {
+  const sp = await searchParams;
+  const exercice = await getExerciceCourant();
+  const code = sp.code || "";
+  const dateDebut = sp.debut || exercice?.dateDebut || "";
+  const dateFin = sp.fin || exercice?.dateFin || "";
+
+  const [journaux, ecritures] = await Promise.all([
+    query<{ code: string; libelle: string; type_journal: string }>(
+      `SELECT code, libelle, type_journal FROM journaux ORDER BY code`
+    ),
+    listEcrituresJournal({
+      journalCode: code || undefined,
+      dateDebut: dateDebut || undefined,
+      dateFin: dateFin || undefined,
+      exerciceId: exercice?.id,
+      limit: 150,
+    }),
+  ]);
 
   return (
-    <AppShell user={user}>
-      <StubModule
-        numero={3}
-        titre="Journaux"
-        description="Consultation minimale des journaux paramétrés ; écrans de filtrage par journal à venir."
+    <AppFrame>
+      <h1>Journaux</h1>
+      <p className="page-sub">
+        Consultation des écritures par journal et période
+      </p>
+      <JournauxClient
+        journaux={journaux.rows}
+        ecritures={ecritures.rows}
+        code={code}
+        dateDebut={dateDebut}
+        dateFin={dateFin}
       />
-      <div className="panel">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Code</th>
-              <th>Libellé</th>
-              <th>Type</th>
-            </tr>
-          </thead>
-          <tbody>
-            {journaux.rows.map((j) => (
-              <tr key={j.code}>
-                <td>{j.code}</td>
-                <td>{j.libelle}</td>
-                <td>{j.type_journal}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </AppShell>
+    </AppFrame>
   );
 }

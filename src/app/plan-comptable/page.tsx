@@ -1,13 +1,11 @@
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { AppFrame } from "@/components/AppFrame";
 import { query } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
 import { canWriteComptes } from "@/lib/roles";
 import { PlanComptableClient } from "./PlanComptableClient";
 
 export default async function PlanComptablePage() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
 
   const res = await query<{
     id: string;
@@ -23,12 +21,13 @@ export default async function PlanComptablePage() {
   );
 
   return (
-    <AppShell user={user}>
-      <h1>Module 1 — Plan comptable</h1>
+    <AppFrame>
+      <h1>Plan comptable</h1>
+      <p className="page-sub">Comptes généraux — numéro et libellé</p>
       <PlanComptableClient
         initial={res.rows}
-        canWrite={canWriteComptes(user.role)}
+        canWrite={user ? canWriteComptes(user.role) : false}
       />
-    </AppShell>
+    </AppFrame>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 type Compte = { id: string; numero: string; libelle: string };
@@ -14,15 +15,20 @@ type Mouvement = {
   credit: string;
   journal_code: string;
   numero_ecriture: number;
+  ecriture_id: string;
 };
 
 export function GrandLivreClient({
   comptes,
   compteId,
+  dateDebut,
+  dateFin,
   mouvements,
 }: {
   comptes: Compte[];
   compteId: string;
+  dateDebut: string;
+  dateFin: string;
   mouvements: Mouvement[];
 }) {
   const router = useRouter();
@@ -33,26 +39,51 @@ export function GrandLivreClient({
     return { ...m, solde: Math.round(solde * 100) / 100 };
   });
 
+  function apply(form: HTMLFormElement) {
+    const fd = new FormData(form);
+    const q = new URLSearchParams();
+    const c = String(fd.get("compteId") || "");
+    const d = String(fd.get("dateDebut") || "");
+    const f = String(fd.get("dateFin") || "");
+    if (c) q.set("compteId", c);
+    if (d) q.set("debut", d);
+    if (f) q.set("fin", f);
+    router.push(`/grand-livre?${q.toString()}`);
+  }
+
   return (
     <>
       <div className="panel">
-        <label>
-          Compte
-          <select
-            value={compteId}
-            onChange={(e) => {
-              const v = e.target.value;
-              router.push(v ? `/grand-livre?compteId=${v}` : "/grand-livre");
-            }}
-          >
-            <option value="">Tous les comptes</option>
-            {comptes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.numero} — {c.libelle}
-              </option>
-            ))}
-          </select>
-        </label>
+        <form
+          className="filters"
+          onSubmit={(e) => {
+            e.preventDefault();
+            apply(e.currentTarget);
+          }}
+        >
+          <label>
+            Compte
+            <select name="compteId" defaultValue={compteId}>
+              <option value="">Tous les comptes</option>
+              {comptes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.numero} — {c.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Date début
+            <input type="date" name="dateDebut" defaultValue={dateDebut} />
+          </label>
+          <label>
+            Date fin
+            <input type="date" name="dateFin" defaultValue={dateFin} />
+          </label>
+          <button className="btn" type="submit">
+            Afficher
+          </button>
+        </form>
       </div>
       <div className="panel">
         <table className="table">
@@ -70,14 +101,25 @@ export function GrandLivreClient({
           </thead>
           <tbody>
             {rows.map((m, i) => (
-              <tr key={`${m.compte_id}-${m.numero_ecriture}-${i}`}>
+              <tr
+                key={`${m.ecriture_id}-${i}`}
+                className="clickable"
+                onClick={() => router.push(`/ecritures/${m.ecriture_id}`)}
+              >
                 <td>{m.date_ecriture}</td>
                 <td>
                   {m.numero} — {m.compte_libelle}
                 </td>
                 <td>{m.journal_code}</td>
                 <td>{m.numero_ecriture}</td>
-                <td>{m.ecriture_libelle}</td>
+                <td>
+                  <Link
+                    href={`/ecritures/${m.ecriture_id}`}
+                    onClick={(ev) => ev.stopPropagation()}
+                  >
+                    {m.ecriture_libelle}
+                  </Link>
+                </td>
                 <td className="num">{Number(m.debit).toFixed(2)}</td>
                 <td className="num">{Number(m.credit).toFixed(2)}</td>
                 <td className="num">{m.solde.toFixed(2)}</td>
@@ -86,7 +128,7 @@ export function GrandLivreClient({
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={8} className="muted">
-                  Aucun mouvement.
+                  Aucun mouvement sur la période.
                 </td>
               </tr>
             ) : null}

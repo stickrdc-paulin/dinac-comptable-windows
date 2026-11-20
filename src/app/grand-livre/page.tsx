@@ -1,35 +1,50 @@
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { AppFrame } from "@/components/AppFrame";
 import { query } from "@/lib/db";
 import { getGrandLivre } from "@/lib/accounting";
+import { getExerciceCourant } from "@/lib/exercice";
 import { GrandLivreClient } from "./GrandLivreClient";
 
 export default async function GrandLivrePage({
   searchParams,
 }: {
-  searchParams: Promise<{ compteId?: string }>;
+  searchParams: Promise<{
+    compteId?: string;
+    debut?: string;
+    fin?: string;
+  }>;
 }) {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
   const sp = await searchParams;
+  const exercice = await getExerciceCourant();
   const compteId = sp.compteId || "";
+  const dateDebut = sp.debut || exercice?.dateDebut || "";
+  const dateFin = sp.fin || exercice?.dateFin || "";
 
   const [comptes, mouvements] = await Promise.all([
     query<{ id: string; numero: string; libelle: string }>(
       `SELECT id, numero, libelle FROM comptes WHERE actif = TRUE ORDER BY numero`
     ),
-    getGrandLivre(compteId || undefined),
+    getGrandLivre({
+      compteId: compteId || undefined,
+      dateDebut: dateDebut || undefined,
+      dateFin: dateFin || undefined,
+      exerciceId: exercice?.id,
+    }),
   ]);
 
   return (
-    <AppShell user={user}>
-      <h1>Module 4 — Grand livre</h1>
+    <AppFrame>
+      <h1>Grand livre</h1>
+      <p className="page-sub">
+        Mouvements par compte avec solde cumulé
+        {exercice ? ` — exercice ${exercice.code}` : ""}
+      </p>
       <GrandLivreClient
         comptes={comptes.rows}
         compteId={compteId}
+        dateDebut={dateDebut}
+        dateFin={dateFin}
         mouvements={mouvements.rows}
       />
-    </AppShell>
+    </AppFrame>
   );
 }

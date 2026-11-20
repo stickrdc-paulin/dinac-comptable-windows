@@ -1,13 +1,8 @@
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { AppFrame } from "@/components/AppFrame";
 import { query } from "@/lib/db";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 
 export default async function UtilisateursPage() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
-
   const res = await query<{
     login: string;
     nom_complet: string;
@@ -20,13 +15,13 @@ export default async function UtilisateursPage() {
   );
 
   return (
-    <AppShell user={user}>
-      <h1>Module 9 — Droits / utilisateurs</h1>
+    <AppFrame>
+      <h1>Droits / utilisateurs</h1>
+      <p className="page-sub">
+        5 utilisateurs nominatifs — administrateur, validateur, saisie,
+        consultation
+      </p>
       <div className="panel">
-        <p className="muted">
-          DAO : 5 utilisateurs nominatifs. Rôles : administrateur, validateur,
-          saisie, consultation.
-        </p>
         <table className="table">
           <thead>
             <tr>
@@ -48,6 +43,6 @@ export default async function UtilisateursPage() {
           </tbody>
         </table>
       </div>
-    </AppShell>
+    </AppFrame>
   );
 }

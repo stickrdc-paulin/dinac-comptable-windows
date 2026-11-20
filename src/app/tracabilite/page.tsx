@@ -1,12 +1,7 @@
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
-import { StubModule } from "@/components/StubModule";
+import { AppFrame } from "@/components/AppFrame";
 import { query } from "@/lib/db";
 
 export default async function TracabilitePage() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
   const audit = await query<{
     action: string;
     entite: string;
@@ -18,16 +13,15 @@ export default async function TracabilitePage() {
      FROM journal_audit a
      LEFT JOIN utilisateurs u ON u.id = a.utilisateur_id
      ORDER BY a.id DESC
-     LIMIT 30`
+     LIMIT 80`
   );
 
   return (
-    <AppShell user={user}>
-      <StubModule
-        numero={10}
-        titre="Historique et traçabilité"
-        description="Journal d'audit déjà alimenté (connexion, comptes, écritures)."
-      />
+    <AppFrame>
+      <h1>Traçabilité</h1>
+      <p className="page-sub">
+        Journal d&apos;audit — connexions, comptes, écritures
+      </p>
       <div className="panel">
         <table className="table">
           <thead>
@@ -50,9 +44,16 @@ export default async function TracabilitePage() {
                 </td>
               </tr>
             ))}
+            {audit.rows.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="muted">
+                  Aucun événement.
+                </td>
+              </tr>
+            ) : null}
           </tbody>
         </table>
       </div>
-    </AppShell>
+    </AppFrame>
   );
 }

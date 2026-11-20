@@ -108,7 +108,16 @@ export async function createEcritureEquilibree(input: {
   });
 }
 
-export async function getGrandLivre(compteId?: string) {
+export async function getGrandLivre(opts?: {
+  compteId?: string;
+  dateDebut?: string;
+  dateFin?: string;
+  exerciceId?: string;
+}) {
+  const compteId = opts?.compteId || null;
+  const dateDebut = opts?.dateDebut || null;
+  const dateFin = opts?.dateFin || null;
+  const exerciceId = opts?.exerciceId || null;
   return query<{
     compte_id: string;
     numero: string;
@@ -121,6 +130,7 @@ export async function getGrandLivre(compteId?: string) {
     credit: string;
     journal_code: string;
     numero_ecriture: number;
+    ecriture_id: string;
   }>(
     `SELECT
        c.id AS compte_id,
@@ -133,13 +143,142 @@ export async function getGrandLivre(compteId?: string) {
        l.debit::text,
        l.credit::text,
        j.code AS journal_code,
-       e.numero AS numero_ecriture
+       e.numero AS numero_ecriture,
+       e.id AS ecriture_id
      FROM lignes_ecriture l
      JOIN ecritures e ON e.id = l.ecriture_id
      JOIN comptes c ON c.id = l.compte_id
      JOIN journaux j ON j.id = e.journal_id
      WHERE ($1::uuid IS NULL OR c.id = $1)
+       AND ($2::date IS NULL OR e.date_ecriture >= $2::date)
+       AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
+       AND ($4::uuid IS NULL OR e.exercice_id = $4)
      ORDER BY c.numero, e.date_ecriture, e.numero, l.id`,
-    [compteId || null]
+    [compteId, dateDebut, dateFin, exerciceId]
+  );
+}
+
+export async function getBalance(opts?: {
+  dateDebut?: string;
+  dateFin?: string;
+  exerciceId?: string;
+}) {
+  const dateDebut = opts?.dateDebut || null;
+  const dateFin = opts?.dateFin || null;
+  const exerciceId = opts?.exerciceId || null;
+  return query<{
+    compte_id: string;
+    numero: string;
+    libelle: string;
+    total_debit: string;
+    total_credit: string;
+    solde: string;
+  }>(
+    `SELECT
+       c.id AS compte_id,
+       c.numero,
+       c.libelle,
+       COALESCE(SUM(m.debit), 0)::text AS total_debit,
+       COALESCE(SUM(m.credit), 0)::text AS total_credit,
+       (COALESCE(SUM(m.debit), 0) - COALESCE(SUM(m.credit), 0))::text AS solde
+     FROM comptes c
+     LEFT JOIN (
+       SELECT l.compte_id, l.debit, l.credit
+       FROM lignes_ecriture l
+       JOIN ecritures e ON e.id = l.ecriture_id
+       WHERE ($1::date IS NULL OR e.date_ecriture >= $1::date)
+         AND ($2::date IS NULL OR e.date_ecriture <= $2::date)
+         AND ($3::uuid IS NULL OR e.exercice_id = $3)
+     ) m ON m.compte_id = c.id
+     WHERE c.actif = TRUE
+     GROUP BY c.id, c.numero, c.libelle
+     HAVING COALESCE(SUM(m.debit), 0) <> 0 OR COALESCE(SUM(m.credit), 0) <> 0
+     ORDER BY c.numero`,
+    [dateDebut, dateFin, exerciceId]
+  );
+}
+
+export async function getEcritureDetail(ecritureId: string) {
+  const entete = await query<{
+    id: string;
+    numero: number;
+    date_ecriture: string;
+    piece: string | null;
+    libelle: string;
+    journal: string;
+    journal_libelle: string;
+    saisi_par: string;
+    exercice_code: string;
+  }>(
+    `SELECT e.id, e.numero, e.date_ecriture::text, e.piece, e.libelle,
+            j.code AS journal, j.libelle AS journal_libelle,
+            u.login AS saisi_par, x.code AS exercice_code
+     FROM ecritures e
+     JOIN journaux j ON j.id = e.journal_id
+     JOIN utilisateurs u ON u.id = e.cree_par
+     JOIN exercices x ON x.id = e.exercice_id
+     WHERE e.id = $1`,
+    [ecritureId]
+  );
+  if (!entete.rows[0]) return null;
+  const lignes = await query<{
+    id: string;
+    numero: string;
+    compte_libelle: string;
+    libelle: string | null;
+    debit: string;
+    credit: string;
+  }>(
+    `SELECT l.id, c.numero, c.libelle AS compte_libelle, l.libelle,
+            l.debit::text, l.credit::text
+     FROM lignes_ecriture l
+     JOIN comptes c ON c.id = l.compte_id
+     WHERE l.ecriture_id = $1
+     ORDER BY l.id`,
+    [ecritureId]
+  );
+  return { entete: entete.rows[0], lignes: lignes.rows };
+}
+
+export async function listEcrituresJournal(opts: {
+  journalCode?: string;
+  dateDebut?: string;
+  dateFin?: string;
+  exerciceId?: string;
+  limit?: number;
+}) {
+  return query<{
+    id: string;
+    numero: number;
+    date_ecriture: string;
+    piece: string | null;
+    libelle: string;
+    journal: string;
+    saisi_par: string;
+    total_debit: string;
+    total_credit: string;
+  }>(
+    `SELECT e.id, e.numero, e.date_ecriture::text, e.piece, e.libelle,
+            j.code AS journal, u.login AS saisi_par,
+            COALESCE(SUM(l.debit),0)::text AS total_debit,
+            COALESCE(SUM(l.credit),0)::text AS total_credit
+     FROM ecritures e
+     JOIN journaux j ON j.id = e.journal_id
+     JOIN utilisateurs u ON u.id = e.cree_par
+     LEFT JOIN lignes_ecriture l ON l.ecriture_id = e.id
+     WHERE ($1::text IS NULL OR j.code = $1)
+       AND ($2::date IS NULL OR e.date_ecriture >= $2::date)
+       AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
+       AND ($4::uuid IS NULL OR e.exercice_id = $4)
+     GROUP BY e.id, j.code, u.login
+     ORDER BY e.date_ecriture DESC, e.numero DESC
+     LIMIT $5`,
+    [
+      opts.journalCode || null,
+      opts.dateDebut || null,
+      opts.dateFin || null,
+      opts.exerciceId || null,
+      opts.limit ?? 100,
+    ]
   );
 }

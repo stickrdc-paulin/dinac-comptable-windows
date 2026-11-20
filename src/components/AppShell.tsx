@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { MODULES } from "@/lib/modules";
+import { MODULES, NAV_GROUPES } from "@/lib/modules";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
+import type { ExerciceCourant } from "@/lib/exercice";
 
 type Props = {
   user: { nomComplet: string; login: string; role: Role };
+  exercice: ExerciceCourant | null;
   children: React.ReactNode;
 };
 
-export function AppShell({ user, children }: Props) {
+export function AppShell({ user, exercice, children }: Props) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -25,33 +27,56 @@ export function AppShell({ user, children }: Props) {
       <aside className="sidebar">
         <div className="brand">
           DINAC Comptable
-          <small>UNESCO/RDC/ED/DN/03/2026</small>
+          <small>Comptabilité · 5 utilisateurs</small>
         </div>
         <nav className="nav">
           <Link href="/" className={pathname === "/" ? "active" : ""}>
             Accueil
           </Link>
-          {MODULES.map((m) => (
-            <Link
-              key={m.slug}
-              href={`/${m.slug}`}
-              className={`${pathname.startsWith(`/${m.slug}`) ? "active" : ""} ${
-                m.statut === "stub" ? "stub" : ""
-              }`}
-            >
-              {m.id}. {m.titre}
-            </Link>
-          ))}
+          {NAV_GROUPES.map((g) => {
+            const items = MODULES.filter((m) => m.groupe === g.id);
+            if (items.length === 0) return null;
+            return (
+              <div key={g.id} className="nav-group">
+                <div className="nav-group-label">{g.label}</div>
+                {items.map((m) => (
+                  <Link
+                    key={m.slug}
+                    href={`/${m.slug}`}
+                    className={`${pathname.startsWith(`/${m.slug}`) ? "active" : ""} ${
+                      m.statut === "prochaine" ? "stub" : ""
+                    }`}
+                  >
+                    {m.titre}
+                  </Link>
+                ))}
+              </div>
+            );
+          })}
         </nav>
       </aside>
       <div className="main">
         <div className="topbar">
-          <div className="muted">
-            {user.nomComplet} · {ROLE_LABELS[user.role]} ({user.login})
+          <div className="topbar-left">
+            <span className="exercice-chip" title={exercice?.libelle || "Aucun exercice"}>
+              {exercice
+                ? `Exercice ${exercice.code} · ouvert`
+                : "Aucun exercice ouvert"}
+            </span>
+            {exercice ? (
+              <span className="muted topbar-dates">
+                {exercice.dateDebut} → {exercice.dateFin}
+              </span>
+            ) : null}
           </div>
-          <button type="button" className="btn secondary" onClick={deconnecter}>
-            Déconnexion
-          </button>
+          <div className="topbar-right">
+            <div className="muted topbar-user">
+              {user.nomComplet} · {ROLE_LABELS[user.role]} ({user.login})
+            </div>
+            <button type="button" className="btn secondary" onClick={deconnecter}>
+              Déconnexion
+            </button>
+          </div>
         </div>
         {children}
       </div>

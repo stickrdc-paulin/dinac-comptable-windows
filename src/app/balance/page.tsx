@@ -1,18 +1,36 @@
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
-import { StubModule } from "@/components/StubModule";
+import { AppFrame } from "@/components/AppFrame";
+import { getBalance } from "@/lib/accounting";
+import { getExerciceCourant } from "@/lib/exercice";
+import { BalanceClient } from "./BalanceClient";
 
-export default async function BalancePage() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
+export default async function BalancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ debut?: string; fin?: string }>;
+}) {
+  const sp = await searchParams;
+  const exercice = await getExerciceCourant();
+  const dateDebut = sp.debut || exercice?.dateDebut || "";
+  const dateFin = sp.fin || exercice?.dateFin || "";
+
+  const balance = await getBalance({
+    dateDebut: dateDebut || undefined,
+    dateFin: dateFin || undefined,
+    exerciceId: exercice?.id,
+  });
+
   return (
-    <AppShell user={user}>
-      <StubModule
-        numero={5}
-        titre="Balance"
-        description="Agrégation débit/crédit par compte à brancher sur les écritures existantes."
+    <AppFrame>
+      <h1>Balance</h1>
+      <p className="page-sub">
+        Soldes débit / crédit par compte
+        {exercice ? ` — exercice ${exercice.code}` : ""}
+      </p>
+      <BalanceClient
+        lignes={balance.rows}
+        dateDebut={dateDebut}
+        dateFin={dateFin}
       />
-    </AppShell>
+    </AppFrame>
   );
 }

@@ -1,18 +1,13 @@
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { AppFrame } from "@/components/AppFrame";
 import { StubModule } from "@/components/StubModule";
 
 export default async function EtatsPage() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
   return (
-    <AppShell user={user}>
+    <AppFrame>
       <StubModule
-        numero={8}
         titre="États financiers"
-        description="Formats à valider avec la DINAC à la commande / recette."
+        description="Formats d'états à valider avec la DINAC — prochaine livraison."
       />
-    </AppShell>
+    </AppFrame>
   );
 }

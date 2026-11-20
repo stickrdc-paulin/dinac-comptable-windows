@@ -1,13 +1,17 @@
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { AppFrame } from "@/components/AppFrame";
 import { query } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
 import { canSaisirEcritures } from "@/lib/roles";
 import { EcrituresClient } from "./EcrituresClient";
 
-export default async function EcrituresPage() {
+export default async function EcrituresPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ journal?: string }>;
+}) {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  const sp = await searchParams;
+  const journalInitial = sp.journal || "";
 
   const [comptes, journaux, ecritures] = await Promise.all([
     query<{ id: string; numero: string; libelle: string }>(
@@ -42,14 +46,16 @@ export default async function EcrituresPage() {
   ]);
 
   return (
-    <AppShell user={user}>
-      <h1>Module 2 — Comptabilité en partie double</h1>
+    <AppFrame>
+      <h1>Saisie d&apos;écritures</h1>
+      <p className="page-sub">Comptabilité en partie double — débit = crédit</p>
       <EcrituresClient
         comptes={comptes.rows}
         journaux={journaux.rows}
         ecritures={ecritures.rows}
-        canWrite={canSaisirEcritures(user.role)}
+        canWrite={user ? canSaisirEcritures(user.role) : false}
+        journalInitial={journalInitial}
       />
-    </AppShell>
+    </AppFrame>
   );
 }

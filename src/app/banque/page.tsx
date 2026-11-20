@@ -1,18 +1,13 @@
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { AppFrame } from "@/components/AppFrame";
 import { StubModule } from "@/components/StubModule";
 
 export default async function BanquePage() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
   return (
-    <AppShell user={user}>
+    <AppFrame>
       <StubModule
-        numero={7}
         titre="Rapprochement bancaire"
-        description="Table comptes_bancaires prête ; pointage relevés vs écritures ensuite."
+        description="Import de relevé et pointage des écritures bancaires — prochaine livraison."
       />
-    </AppShell>
+    </AppFrame>
   );
 }

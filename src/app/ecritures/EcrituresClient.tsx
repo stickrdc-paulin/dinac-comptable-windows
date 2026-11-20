@@ -1,7 +1,8 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 type Compte = { id: string; numero: string; libelle: string };
 type Journal = { code: string; libelle: string };
@@ -23,24 +24,45 @@ type Ligne = {
   credit: string;
 };
 
+function todayIso() {
+  return new Date().toISOString().slice(0, 10);
+}
+
 export function EcrituresClient({
   comptes,
   journaux,
   ecritures,
   canWrite,
+  journalInitial,
 }: {
   comptes: Compte[];
   journaux: Journal[];
   ecritures: Ecriture[];
   canWrite: boolean;
+  journalInitial?: string;
 }) {
   const router = useRouter();
+  const defaultJournal =
+    journalInitial && journaux.some((j) => j.code === journalInitial)
+      ? journalInitial
+      : journaux[0]?.code || "OD";
+
+  const [journalCode, setJournalCode] = useState(defaultJournal);
+  const [dateEcriture, setDateEcriture] = useState(todayIso());
+  const [piece, setPiece] = useState("");
+  const [libelle, setLibelle] = useState("");
   const [lignes, setLignes] = useState<Ligne[]>([
     { compteId: "", debit: "", credit: "" },
     { compteId: "", debit: "", credit: "" },
   ]);
   const [erreur, setErreur] = useState("");
   const [ok, setOk] = useState("");
+
+  useEffect(() => {
+    if (journalInitial && journaux.some((j) => j.code === journalInitial)) {
+      setJournalCode(journalInitial);
+    }
+  }, [journalInitial, journaux]);
 
   const totaux = useMemo(() => {
     const debit = lignes.reduce((s, l) => s + Number(l.debit || 0), 0);
@@ -55,15 +77,14 @@ export function EcrituresClient({
     e.preventDefault();
     setErreur("");
     setOk("");
-    const fd = new FormData(e.currentTarget);
     const res = await fetch("/api/ecritures", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        journalCode: fd.get("journalCode"),
-        dateEcriture: fd.get("dateEcriture"),
-        piece: fd.get("piece"),
-        libelle: fd.get("libelle"),
+        journalCode,
+        dateEcriture,
+        piece,
+        libelle,
         lignes: lignes.map((l) => ({
           compteId: l.compteId,
           debit: Number(l.debit || 0),
@@ -76,11 +97,13 @@ export function EcrituresClient({
       setErreur(data.erreur || "Saisie refusée.");
       return;
     }
-    setOk(`Écriture n° ${data.ecriture.numero} enregistrée.`);
+    setOk(`Écriture n° ${data.ecriture.numero} enregistrée — journal ${journalCode} conservé.`);
     setLignes([
       { compteId: "", debit: "", credit: "" },
       { compteId: "", debit: "", credit: "" },
     ]);
+    setPiece("");
+    setLibelle("");
     router.refresh();
   }
 
@@ -88,13 +111,19 @@ export function EcrituresClient({
     <>
       {canWrite ? (
         <form className="panel" onSubmit={soumettre}>
-          <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>
-            Nouvelle écriture (débit = crédit)
-          </h2>
+          <h2>Nouvelle écriture</h2>
+          <p className="page-sub" style={{ marginTop: 0 }}>
+            Grille débit / crédit — l&apos;écriture n&apos;est acceptée que si les
+            totaux sont égaux.
+          </p>
           <div className="grid-form">
             <label>
               Journal
-              <select name="journalCode" defaultValue="OD">
+              <select
+                name="journalCode"
+                value={journalCode}
+                onChange={(e) => setJournalCode(e.target.value)}
+              >
                 {journaux.map((j) => (
                   <option key={j.code} value={j.code}>
                     {j.code} — {j.libelle}
@@ -108,20 +137,31 @@ export function EcrituresClient({
                 name="dateEcriture"
                 type="date"
                 required
-                defaultValue={new Date().toISOString().slice(0, 10)}
+                value={dateEcriture}
+                onChange={(e) => setDateEcriture(e.target.value)}
               />
             </label>
             <label>
-              Pièce
-              <input name="piece" placeholder="N° pièce" />
+              N° pièce
+              <input
+                name="piece"
+                placeholder="N° pièce"
+                value={piece}
+                onChange={(e) => setPiece(e.target.value)}
+              />
             </label>
             <label>
               Libellé
-              <input name="libelle" required />
+              <input
+                name="libelle"
+                required
+                value={libelle}
+                onChange={(e) => setLibelle(e.target.value)}
+              />
             </label>
           </div>
 
-          <table className="table">
+          <table className="table saisie-grid">
             <thead>
               <tr>
                 <th>Compte</th>
@@ -206,7 +246,7 @@ export function EcrituresClient({
                 <th className="num">{totaux.credit.toFixed(2)}</th>
                 <th>
                   {totaux.debit === totaux.credit && totaux.debit > 0 ? (
-                    <span className="badge">Équilibrée</span>
+                    <span className="badge ok">Équilibrée</span>
                   ) : (
                     <span className="badge warn">Non équilibrée</span>
                   )}
@@ -215,7 +255,7 @@ export function EcrituresClient({
             </tfoot>
           </table>
 
-          <div className="actions" style={{ marginTop: "0.75rem" }}>
+          <div className="actions" style={{ marginTop: "0.55rem" }}>
             <button
               type="button"
               className="btn secondary"
@@ -234,16 +274,17 @@ export function EcrituresClient({
           </div>
         </form>
       ) : (
-        <div className="panel muted">Consultation seule.</div>
+        <div className="panel muted">Consultation seule — saisie non autorisée.</div>
       )}
 
       {erreur ? <p className="error">{erreur}</p> : null}
       {ok ? <p className="muted">{ok}</p> : null}
 
       <div className="panel">
-        <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>
-          Dernières écritures
-        </h2>
+        <h2>Dernières écritures</h2>
+        <p className="page-sub" style={{ marginTop: 0 }}>
+          Cliquez une ligne pour ouvrir le détail (lignes débit / crédit).
+        </p>
         <table className="table">
           <thead>
             <tr>
@@ -258,13 +299,24 @@ export function EcrituresClient({
           </thead>
           <tbody>
             {ecritures.map((e) => (
-              <tr key={e.id}>
+              <tr
+                key={e.id}
+                className="clickable"
+                onClick={() => router.push(`/ecritures/${e.id}`)}
+              >
                 <td>{e.date_ecriture}</td>
                 <td>{e.journal}</td>
                 <td>{e.numero}</td>
-                <td>{e.libelle}</td>
-                <td className="num">{e.total_debit}</td>
-                <td className="num">{e.total_credit}</td>
+                <td>
+                  <Link
+                    href={`/ecritures/${e.id}`}
+                    onClick={(ev) => ev.stopPropagation()}
+                  >
+                    {e.libelle}
+                  </Link>
+                </td>
+                <td className="num">{Number(e.total_debit).toFixed(2)}</td>
+                <td className="num">{Number(e.total_credit).toFixed(2)}</td>
                 <td>{e.saisi_par}</td>
               </tr>
             ))}
