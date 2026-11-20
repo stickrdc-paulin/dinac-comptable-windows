@@ -267,7 +267,7 @@ function createWindow() {
     minWidth: 860,
     minHeight: 560,
     title: "DINAC Comptable",
-    backgroundColor: "#0f2740",
+    backgroundColor: "#e8ecf0",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,

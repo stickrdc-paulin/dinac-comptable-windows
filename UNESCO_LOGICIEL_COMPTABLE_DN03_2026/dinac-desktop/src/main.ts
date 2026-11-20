@@ -1,39 +1,75 @@
-type Compte = {
-  id: string;
-  numero: string;
-  libelle: string;
-  classe: number;
-  type_compte: string;
-  sens_solde: string;
-  actif: boolean;
-};
+type User = { id: string; login: string; nomComplet: string; role: string };
 
-type User = {
-  id: string;
-  login: string;
-  nomComplet: string;
-  role: string;
-};
+const MODULES = [
+  { id: "plan", label: "Plan comptable", groupe: "parametres" },
+  { id: "ecritures", label: "Saisie d'écritures", groupe: "saisie" },
+  { id: "journaux", label: "Journaux", groupe: "consultation" },
+  { id: "grand-livre", label: "Grand livre", groupe: "consultation" },
+  { id: "balance", label: "Balance", groupe: "consultation" },
+  { id: "auxiliaire", label: "Auxiliaire (tiers)", groupe: "consultation" },
+  { id: "banque", label: "Rapprochement bancaire", groupe: "consultation" },
+  { id: "etats", label: "États financiers", groupe: "consultation" },
+  { id: "utilisateurs", label: "Droits / utilisateurs", groupe: "admin" },
+  { id: "tracabilite", label: "Traçabilité", groupe: "admin" },
+  { id: "export", label: "Export", groupe: "admin" },
+] as const;
+
+const NAV_GROUPES = [
+  { id: "saisie", label: "Saisie" },
+  { id: "consultation", label: "Consultation" },
+  { id: "parametres", label: "Paramètres" },
+  { id: "admin", label: "Administration" },
+] as const;
+
+type ModuleId = (typeof MODULES)[number]["id"];
 
 const appEl = document.getElementById("app")!;
-
 let user: User | null = null;
 let online = false;
 let wasOnline = false;
 let nasOk = false;
 let pending = 0;
-let comptes: Compte[] = [];
 let message = "";
 let error = "";
 let syncTimer: number | undefined;
 let expireLe: string | null = null;
+let moduleId: ModuleId = "plan";
+let snap: Awaited<ReturnType<typeof window.dinac.snapshot>> | null = null;
 
 function esc(s: string) {
-  return s
+  return String(s ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function exerciceCourant(): { code?: string; libelle?: string; cloture?: boolean } | null {
+  const list = (snap?.exercices || []) as { code?: string; libelle?: string; cloture?: boolean }[];
+  return list.find((e) => !e.cloture) || list[0] || null;
+}
+
+function navHtml() {
+  return NAV_GROUPES.map((g) => {
+    const items = MODULES.filter((m) => m.groupe === g.id);
+    if (!items.length) return "";
+    return `<div class="nav-group">
+      <div class="nav-group-label">${esc(g.label)}</div>
+      ${items
+        .map(
+          (m) =>
+            `<button type="button" class="nav-mod${moduleId === m.id ? " active" : ""}" data-mod="${m.id}">${esc(m.label)}</button>`
+        )
+        .join("")}
+    </div>`;
+  }).join("");
+}
+
+function money(n: number) {
+  return Number(n || 0).toLocaleString("fr-FR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 }
 
 async function refreshConnectivity() {
@@ -41,10 +77,6 @@ async function refreshConnectivity() {
   const st = await window.dinac.online();
   online = Boolean(st.online);
   nasOk = Boolean(st.nas?.ok);
-  // R3 — sync auto dès que la connexion revient
-  if (user && !prev && online && wasOnline !== false) {
-    /* first boot handled separately */
-  }
   if (user && !prev && online) {
     message = "Connexion rétablie — synchronisation automatique…";
     render();
@@ -53,10 +85,9 @@ async function refreshConnectivity() {
   wasOnline = online;
 }
 
-async function refreshComptes() {
-  const data = await window.dinac.listComptes();
-  comptes = data.records || [];
-  pending = data.pending || 0;
+async function refreshSnap() {
+  snap = await window.dinac.snapshot();
+  pending = snap.pending || 0;
 }
 
 async function doSync(full = true, rerender = true) {
@@ -66,7 +97,8 @@ async function doSync(full = true, rerender = true) {
   online = Boolean(st.online);
   nasOk = Boolean(st.nas?.ok);
   if (!online) {
-    message = "Hors ligne — travail local OK · file / NAS · export jour disponible.";
+    message = "Hors ligne — tous les modules locaux restent utilisables.";
+    await refreshSnap();
     if (rerender) render();
     return;
   }
@@ -77,19 +109,19 @@ async function doSync(full = true, rerender = true) {
       if (rerender) render();
       return;
     }
-    if (pushed.conflicts && pushed.conflicts.length) {
-      message = `${pushed.conflicts.length} conflit(s) — à traiter.`;
+    if (pushed.conflicts?.length) {
+      message = `${pushed.conflicts.length} conflit(s).`;
     }
   }
   const pulled = await window.dinac.pull();
   if (!pulled.ok) {
-    error = pulled.erreur || "Échec pull";
+    error = pulled.erreur || "Échec pull (API T2 entity=all requise sur le serveur)";
     if (rerender) render();
     return;
   }
-  await refreshComptes();
+  await refreshSnap();
   if (!message) {
-    message = `Sync OK — ${pulled.received ?? 0} reçu(s), ${comptes.length} compte(s), file ${pending}.`;
+    message = `Sync OK — ${snap?.comptes?.length || 0} comptes · ${snap?.ecritures?.length || 0} écritures · file ${pending}`;
   }
   wasOnline = true;
   if (rerender) render();
@@ -97,279 +129,375 @@ async function doSync(full = true, rerender = true) {
 
 function startSyncLoop(sec: number) {
   if (syncTimer) window.clearInterval(syncTimer);
-  const ms = Math.max(8, sec || 20) * 1000;
   syncTimer = window.setInterval(() => {
     if (!user) return;
     void (async () => {
       const prev = online;
       await refreshConnectivity();
-      // refreshConnectivity already syncs on edge; periodic sync if already online
       if (online && prev) await doSync(true);
     })();
-  }, ms);
+  }, Math.max(8, sec || 20) * 1000);
 }
 
-function renderStatusChips() {
-  const netClass = online ? "ok" : "warn";
-  const nasClass = nasOk ? "ok" : "bad";
-  return `
-    <div class="status-row">
-      <span class="chip ${netClass}"><span class="dot"></span>${online ? "En ligne" : "Hors ligne"}</span>
-      <span class="chip ${nasClass}"><span class="dot"></span>NAS ${nasOk ? "OK" : "KO"}</span>
-      <span class="chip"><span class="dot"></span>File ${pending}</span>
-      ${user ? `<span class="chip">Session locale · ${esc(user.nomComplet)}</span>` : ""}
-    </div>
-  `;
+function chips() {
+  return `<div class="status-row">
+    <span class="chip ${online ? "ok" : "warn"}"><span class="dot"></span>${online ? "En ligne" : "Hors ligne"}</span>
+    <span class="chip ${nasOk ? "ok" : "bad"}"><span class="dot"></span>NAS ${nasOk ? "OK" : "KO"}</span>
+    <span class="chip"><span class="dot"></span>File ${pending}</span>
+    ${user ? `<span class="chip">Session · ${esc(user.nomComplet)}</span>` : ""}
+  </div>`;
 }
 
 function renderLogin() {
-  appEl.innerHTML = `
-    <div class="login-wrap">
-      <form class="login-card" id="login-form">
-        <h1>DINAC Comptable</h1>
-        <p>Validation du compte <strong>uniquement en ligne</strong> (base cloud). Ensuite : session locale et travail offline.</p>
-        ${error ? `<div class="err">${esc(error)}</div>` : ""}
-        ${message ? `<div class="okmsg">${esc(message)}</div>` : ""}
-        <label for="login">Identifiant</label>
-        <input id="login" name="login" autocomplete="username" required />
-        <label for="password">Mot de passe</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required />
-        <button type="submit" id="btn-login">Connexion (Internet requis)</button>
-        <div class="config-box">
-          <label for="apiUrl">URL API</label>
-          <input id="apiUrl" name="apiUrl" />
-          <label for="nasPath">Chemin partage réseau / NAS</label>
-          <input id="nasPath" name="nasPath" placeholder="\\\\serveur\\DINAC ou D:\\DINAC-sync" />
-          <p class="hint">Sans Internet : si une session locale valide existe déjà, l’app s’ouvre seule au démarrage.</p>
-        </div>
-      </form>
+  appEl.innerHTML = `<div class="login-wrap"><form class="login-card" id="login-form">
+    <h1>DINAC Comptable</h1>
+    <p>Validation <strong>uniquement en ligne</strong>. Ensuite : tous les modules en session locale offline.</p>
+    ${error ? `<div class="err">${esc(error)}</div>` : ""}
+    <label>Identifiant</label><input id="login" required />
+    <label>Mot de passe</label><input id="password" type="password" required />
+    <button type="submit">Connexion (Internet requis)</button>
+    <div class="config-box">
+      <label>URL API</label><input id="apiUrl" />
+      <label>NAS</label><input id="nasPath" placeholder="\\\\serveur\\DINAC" />
     </div>
-  `;
-
-  void window.dinac.getConfig().then((cfg) => {
-    (document.getElementById("apiUrl") as HTMLInputElement).value = cfg.apiUrl;
-    (document.getElementById("nasPath") as HTMLInputElement).value =
-      cfg.nasPath || "";
+  </form></div>`;
+  void window.dinac.getConfig().then((c) => {
+    (document.getElementById("apiUrl") as HTMLInputElement).value = c.apiUrl;
+    (document.getElementById("nasPath") as HTMLInputElement).value = c.nasPath || "";
   });
-
   document.getElementById("login-form")!.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     error = "";
-    message = "";
     const st = await window.dinac.online();
     if (!st.online) {
-      error =
-        "Internet requis pour valider le compte (vérification base en ligne).";
+      error = "Internet requis pour valider le compte.";
       renderLogin();
       return;
     }
-    const login = (document.getElementById("login") as HTMLInputElement).value;
-    const password = (document.getElementById("password") as HTMLInputElement)
-      .value;
-    const apiUrl = (document.getElementById("apiUrl") as HTMLInputElement).value;
-    const nasPath = (document.getElementById("nasPath") as HTMLInputElement)
-      .value;
-    await window.dinac.setConfig({ apiUrl, nasPath });
-    const res = await window.dinac.login(login, password);
+    await window.dinac.setConfig({
+      apiUrl: (document.getElementById("apiUrl") as HTMLInputElement).value,
+      nasPath: (document.getElementById("nasPath") as HTMLInputElement).value,
+    });
+    const res = await window.dinac.login(
+      (document.getElementById("login") as HTMLInputElement).value,
+      (document.getElementById("password") as HTMLInputElement).value
+    );
     if (!res.ok || !res.utilisateur) {
-      error =
-        res.erreur ||
-        (res.offline
-          ? "Internet requis pour valider le compte."
-          : "Connexion refusée");
+      error = res.erreur || "Connexion refusée";
       renderLogin();
       return;
     }
     user = res.utilisateur;
-    await refreshConnectivity();
     await doSync(true);
-    const cfg = await window.dinac.getConfig();
-    startSyncLoop(cfg.syncIntervalSec);
+    startSyncLoop((await window.dinac.getConfig()).syncIntervalSec);
     render();
   });
 }
 
-function renderApp() {
-  appEl.innerHTML = `
-    <div class="shell">
-      <header class="topbar">
-        <div class="brand">
-          <strong>DINAC Comptable</strong>
-          <span>${online ? "Sync cloud active" : "Mode offline · sync auto au retour"}</span>
+function moduleBody(): string {
+  const s = snap;
+  if (!s) return `<p class="hint">Chargez les données (sync online une fois).</p>`;
+
+  if (moduleId === "plan") {
+    return `<h2>Plan comptable</h2>
+      <form id="f-compte" class="grid-2">
+        <div><label>N°</label><input name="numero" required placeholder="401000"/></div>
+        <div><label>Libellé</label><input name="libelle" required/></div>
+        <div><label>Classe</label><input name="classe" type="number" min="1" max="8" value="4"/></div>
+        <div><label>Type</label><select name="type_compte"><option>passif</option><option>actif</option><option>charge</option><option>produit</option><option>hors_bilan</option></select></div>
+        <div><label>Sens</label><select name="sens_solde"><option value="crediteur">créditeur</option><option value="debiteur">débiteur</option></select></div>
+        <div style="display:flex;align-items:flex-end"><button type="submit">Ajouter</button></div>
+      </form>
+      <table><thead><tr><th>N°</th><th>Libellé</th><th>Cl.</th><th>Type</th></tr></thead>
+      <tbody>${s.comptes.map((c) => `<tr><td class="num">${esc(c.numero)}</td><td>${esc(c.libelle)}</td><td>${c.classe}</td><td>${esc(c.type_compte)}</td></tr>`).join("")}</tbody></table>`;
+  }
+
+  if (moduleId === "ecritures") {
+    const comptesOpts = s.comptes
+      .map((c) => `<option value="${esc(c.id)}">${esc(c.numero)} — ${esc(c.libelle)}</option>`)
+      .join("");
+    const journauxOpts = (s.journaux || [])
+      .map((j: { code: string; libelle: string }) => `<option value="${esc(j.code)}">${esc(j.code)} — ${esc(j.libelle)}</option>`)
+      .join("");
+    return `<h2>Saisie d'écritures</h2>
+      <form id="f-ecriture">
+        <div class="grid-2">
+          <div><label>Journal</label><select name="journalCode">${journauxOpts || "<option>OD</option>"}</select></div>
+          <div><label>Date</label><input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}"/></div>
+          <div><label>Pièce</label><input name="piece"/></div>
+          <div><label>Libellé</label><input name="libelle" required/></div>
         </div>
-        ${renderStatusChips()}
+        <p class="hint">Deux lignes minimum, débit = crédit.</p>
+        <div class="grid-2">
+          <div><label>Compte D</label><select id="c1">${comptesOpts}</select><label>Débit</label><input id="d1" type="number" step="0.01" value="0"/></div>
+          <div><label>Compte C</label><select id="c2">${comptesOpts}</select><label>Crédit</label><input id="c2amt" type="number" step="0.01" value="0"/></div>
+        </div>
+        <button type="submit" style="margin-top:.75rem">Enregistrer (file sync)</button>
+      </form>
+      <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Jnl</th><th>N°</th><th>Libellé</th></tr></thead>
+      <tbody>${(s.ecritures || []).slice().reverse().slice(0, 40).map((e: { date_ecriture: string; journal_code: string; numero: number; libelle: string }) =>
+        `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(e.journal_code)}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td></tr>`
+      ).join("")}</tbody></table>`;
+  }
+
+  if (moduleId === "journaux") {
+    return `<h2>Journaux</h2><table><thead><tr><th>Code</th><th>Libellé</th><th>Type</th><th>Écritures</th></tr></thead><tbody>
+      ${(s.journaux || []).map((j: { code: string; libelle: string; type_journal: string; id: string }) => {
+        const n = (s.ecritures || []).filter((e: { journal_id: string }) => e.journal_id === j.id).length;
+        return `<tr><td>${esc(j.code)}</td><td>${esc(j.libelle)}</td><td>${esc(j.type_journal)}</td><td class="num">${n}</td></tr>`;
+      }).join("")}
+    </tbody></table>`;
+  }
+
+  if (moduleId === "grand-livre") {
+    return `<h2>Grand livre</h2>
+      <label>Compte</label><select id="gl-compte"><option value="">— tous —</option>${s.comptes.map((c) => `<option value="${esc(c.id)}">${esc(c.numero)} ${esc(c.libelle)}</option>`).join("")}</select>
+      <button type="button" id="btn-gl" class="secondary" style="margin:.5rem 0">Afficher</button>
+      <div id="gl-out"></div>`;
+  }
+
+  if (moduleId === "balance") {
+    return `<h2>Balance (locale)</h2>
+      <table><thead><tr><th>N°</th><th>Libellé</th><th>Débit</th><th>Crédit</th><th>Solde</th></tr></thead>
+      <tbody>${(s.balance || []).map((b: { numero: string; libelle: string; debit: number; credit: number; solde: number }) =>
+        `<tr><td class="num">${esc(b.numero)}</td><td>${esc(b.libelle)}</td><td class="num">${money(b.debit)}</td><td class="num">${money(b.credit)}</td><td class="num">${money(b.solde)}</td></tr>`
+      ).join("") || "<tr><td colspan=5>Aucune écriture locale.</td></tr>"}</tbody></table>`;
+  }
+
+  if (moduleId === "auxiliaire") {
+    return `<h2>Auxiliaire (tiers)</h2>
+      <form id="f-tiers" class="grid-2">
+        <div><label>Code</label><input name="code" required/></div>
+        <div><label>Nom</label><input name="nom" required/></div>
+        <div><label>Type</label><select name="type_tiers"><option>fournisseur</option><option>client</option><option>autre</option><option>agent</option><option>prestataire</option></select></div>
+        <div style="display:flex;align-items:flex-end"><button type="submit">Ajouter</button></div>
+      </form>
+      <table><thead><tr><th>Code</th><th>Nom</th><th>Type</th></tr></thead>
+      <tbody>${(s.tiers || []).map((t: { code: string; nom: string; type_tiers: string }) =>
+        `<tr><td>${esc(t.code)}</td><td>${esc(t.nom)}</td><td>${esc(t.type_tiers)}</td></tr>`
+      ).join("")}</tbody></table>`;
+  }
+
+  if (moduleId === "banque") {
+    const b = s.banque || { comptes_bancaires: [], releves: [] };
+    return `<h2>Rapprochement bancaire</h2>
+      <p class="hint">Consultation locale (pointage avancé = sync cloud). Comptes banque : ${(b.comptes_bancaires || []).length}</p>
+      <table><thead><tr><th>Date</th><th>Libellé</th><th>Montant</th><th>Pointé</th></tr></thead>
+      <tbody>${(b.releves || []).slice(0, 50).map((r: { date_operation: string; libelle: string; montant: number; pointe: boolean }) =>
+        `<tr><td>${esc(r.date_operation)}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.montant)}</td><td>${r.pointe ? "oui" : "non"}</td></tr>`
+      ).join("") || "<tr><td colspan=4>Aucun relevé en cache.</td></tr>"}</tbody></table>`;
+  }
+
+  if (moduleId === "etats") {
+    const e = s.etats || { charges: 0, produits: 0, resultat: 0, actifs: 0, passifs: 0 };
+    return `<h2>États financiers</h2>
+      <p class="page-sub">Calcul local sur le cache (même logique que le web).</p>
+      <table><tbody>
+        <tr><td>Charges</td><td class="num">${money(e.charges)}</td></tr>
+        <tr><td>Produits</td><td class="num">${money(e.produits)}</td></tr>
+        <tr><td><strong>Résultat</strong></td><td class="num"><strong>${money(e.resultat)}</strong></td></tr>
+        <tr><td>Actifs (mvt)</td><td class="num">${money(e.actifs)}</td></tr>
+        <tr><td>Passifs (mvt)</td><td class="num">${money(e.passifs)}</td></tr>
+      </tbody></table>`;
+  }
+
+  if (moduleId === "utilisateurs") {
+    return `<h2>Droits / utilisateurs</h2>
+      <p>Session : <strong>${esc(user?.nomComplet || "")}</strong> · rôle <strong>${esc(user?.role || "")}</strong></p>
+      <p class="hint">Création / changement de rôle des 5 comptes nominatifs : en ligne sur dinac.stickrdc.cd (admin). Le desktop respecte le rôle de la session locale.</p>
+      <p>Exercice ouvert : ${esc((s.exercices || []).find((e: { cloture: boolean }) => !e.cloture)?.libelle || "—")}</p>`;
+  }
+
+  if (moduleId === "tracabilite") {
+    return `<h2>Traçabilité</h2>
+      <table><thead><tr><th>Quand</th><th>Action</th><th>Entité</th></tr></thead>
+      <tbody>${(s.audit || []).slice(0, 80).map((a: { cree_le: string; action: string; entite: string }) =>
+        `<tr><td>${esc(String(a.cree_le).slice(0, 19))}</td><td>${esc(a.action)}</td><td>${esc(a.entite)}</td></tr>`
+      ).join("") || "<tr><td colspan=3>Aucun audit en cache — sync online.</td></tr>"}</tbody></table>`;
+  }
+
+  if (moduleId === "export") {
+    return `<h2>Export local</h2>
+      <div class="actions">
+        <button type="button" data-exp="balance">Balance CSV</button>
+        <button type="button" data-exp="comptes" class="secondary">Comptes CSV</button>
+        <button type="button" data-exp="ecritures" class="secondary">Écritures CSV</button>
+      </div>
+      <pre id="export-out" class="hint" style="white-space:pre-wrap;max-height:320px;overflow:auto"></pre>`;
+  }
+
+  return "";
+}
+
+function bindModuleEvents() {
+  const fCompte = document.getElementById("f-compte");
+  if (fCompte) {
+    fCompte.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(fCompte as HTMLFormElement);
+      await window.dinac.createCompteLocal({
+        numero: String(fd.get("numero")),
+        libelle: String(fd.get("libelle")),
+        classe: Number(fd.get("classe")),
+        type_compte: String(fd.get("type_compte")),
+        sens_solde: String(fd.get("sens_solde")),
+      });
+      message = "Compte ajouté en local.";
+      if (online) await doSync(true);
+      else {
+        await refreshSnap();
+        render();
+      }
+    });
+  }
+
+  const fEcr = document.getElementById("f-ecriture");
+  if (fEcr) {
+    fEcr.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(fEcr as HTMLFormElement);
+      const d1 = Number((document.getElementById("d1") as HTMLInputElement).value || 0);
+      const c2 = Number((document.getElementById("c2amt") as HTMLInputElement).value || 0);
+      const res = await window.dinac.createEcriture({
+        journalCode: String(fd.get("journalCode") || "OD"),
+        dateEcriture: String(fd.get("dateEcriture")),
+        piece: String(fd.get("piece") || ""),
+        libelle: String(fd.get("libelle")),
+        lignes: [
+          { compteId: (document.getElementById("c1") as HTMLSelectElement).value, debit: d1, credit: 0 },
+          { compteId: (document.getElementById("c2") as HTMLSelectElement).value, debit: 0, credit: c2 || d1 },
+        ],
+      });
+      if (!res.ok) {
+        error = res.erreur || "Écriture refusée";
+        render();
+        return;
+      }
+      message = "Écriture locale enregistrée.";
+      if (online) await doSync(true);
+      else {
+        await refreshSnap();
+        render();
+      }
+    });
+  }
+
+  const fTiers = document.getElementById("f-tiers");
+  if (fTiers) {
+    fTiers.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(fTiers as HTMLFormElement);
+      const res = await window.dinac.createTiers({
+        code: String(fd.get("code")),
+        nom: String(fd.get("nom")),
+        type_tiers: String(fd.get("type_tiers")),
+      });
+      if (!res.ok) {
+        error = res.erreur || "Tiers refusé";
+        render();
+        return;
+      }
+      message = "Tiers ajouté.";
+      if (online) await doSync(true);
+      else {
+        await refreshSnap();
+        render();
+      }
+    });
+  }
+
+  const btnGl = document.getElementById("btn-gl");
+  if (btnGl) {
+    btnGl.addEventListener("click", async () => {
+      const id = (document.getElementById("gl-compte") as HTMLSelectElement).value;
+      const rows = await window.dinac.grandLivre(id || null);
+      const out = document.getElementById("gl-out")!;
+      out.innerHTML = `<table><thead><tr><th>Date</th><th>Jnl</th><th>Libellé</th><th>D</th><th>C</th><th>Cumul</th></tr></thead><tbody>
+        ${rows.map((r: { date: string; journal: string; libelle: string; debit: number; credit: number; cumul: number }) =>
+          `<tr><td>${esc(r.date)}</td><td>${esc(r.journal)}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.debit)}</td><td class="num">${money(r.credit)}</td><td class="num">${money(r.cumul)}</td></tr>`
+        ).join("")}</tbody></table>`;
+    });
+  }
+
+  document.querySelectorAll("[data-exp]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const type = (btn as HTMLElement).getAttribute("data-exp") || "balance";
+      const res = await window.dinac.exportCsv(type);
+      const out = document.getElementById("export-out");
+      if (out) out.textContent = res.ok ? res.csv || "" : res.erreur || "";
+    });
+  });
+}
+
+function renderApp() {
+  const ex = exerciceCourant();
+  const exLabel = ex
+    ? `Exercice ${esc(ex.code || ex.libelle || "—")} · ouvert`
+    : "Aucun exercice ouvert";
+  appEl.innerHTML = `<div class="shell">
+    <aside class="sidebar">
+      <div class="brand">DINAC Comptable
+        <small>${online ? "Sync cloud" : "Offline · modules locaux"}</small>
+      </div>
+      <nav class="nav">${navHtml()}</nav>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="exercice-chip">${exLabel}</span>
+          ${chips()}
+        </div>
+        <div class="topbar-right">
+          <span class="muted">${user ? esc(user.nomComplet) : ""}</span>
+          <button type="button" class="secondary" id="btn-sync">Synchroniser</button>
+          <button type="button" class="secondary" id="btn-export">Exporter le jour</button>
+          <button type="button" class="secondary" id="btn-import">Importer</button>
+          <button type="button" class="secondary" id="btn-logout">Déconnexion</button>
+        </div>
       </header>
       <main class="main">
-        <div class="panel">
-          <div class="actions">
-            <button type="button" id="btn-sync">Synchroniser</button>
-            <button type="button" class="secondary" id="btn-export">Exporter le jour</button>
-            <button type="button" class="secondary" id="btn-import">Importer un paquet</button>
-            <button type="button" class="secondary" id="btn-refresh">Rafraîchir local</button>
-            <button type="button" class="secondary" id="btn-config">Config NAS / API</button>
-            <button type="button" class="secondary" id="btn-logout">Déconnexion</button>
-          </div>
-          ${error ? `<div class="err">${esc(error)}</div>` : ""}
-          ${message ? `<div class="okmsg">${esc(message)}</div>` : ""}
-          ${
-            expireLe
-              ? `<p class="hint">Session locale jusqu’au ${esc(new Date(expireLe).toLocaleString("fr-FR"))}.</p>`
-              : ""
-          }
-
-          <h2 style="margin:0.4rem 0 0.75rem;font-size:1.05rem;">Plan comptable (local)</h2>
-          <form id="create-form" class="grid-2" style="margin-bottom:1rem;">
-            <div>
-              <label for="numero">N° compte</label>
-              <input id="numero" required placeholder="401000" />
-            </div>
-            <div>
-              <label for="libelle">Libellé</label>
-              <input id="libelle" required placeholder="Fournisseurs" />
-            </div>
-            <div>
-              <label for="classe">Classe</label>
-              <input id="classe" type="number" min="1" max="8" value="4" required />
-            </div>
-            <div>
-              <label for="type_compte">Type</label>
-              <select id="type_compte">
-                <option value="actif">actif</option>
-                <option value="passif" selected>passif</option>
-                <option value="charge">charge</option>
-                <option value="produit">produit</option>
-                <option value="hors_bilan">hors_bilan</option>
-              </select>
-            </div>
-            <div>
-              <label for="sens_solde">Sens solde</label>
-              <select id="sens_solde">
-                <option value="debiteur">débiteur</option>
-                <option value="crediteur" selected>créditeur</option>
-              </select>
-            </div>
-            <div style="display:flex;align-items:flex-end;">
-              <button type="submit">Ajouter (file sync)</button>
-            </div>
-          </form>
-
-          <table>
-            <thead>
-              <tr>
-                <th>N°</th>
-                <th>Libellé</th>
-                <th>Classe</th>
-                <th>Type</th>
-                <th>Actif</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${
-                comptes.length
-                  ? comptes
-                      .map(
-                        (c) => `<tr>
-                    <td class="num">${esc(c.numero)}</td>
-                    <td>${esc(c.libelle)}</td>
-                    <td class="num">${c.classe}</td>
-                    <td>${esc(c.type_compte)}</td>
-                    <td>${c.actif ? "oui" : "non"}</td>
-                  </tr>`
-                      )
-                      .join("")
-                  : `<tr><td colspan="5">Aucun compte en cache — première sync online requise pour initialiser.</td></tr>`
-              }
-            </tbody>
-          </table>
-        </div>
+        ${error ? `<div class="err">${esc(error)}</div>` : ""}
+        ${message ? `<div class="okmsg">${esc(message)}</div>` : ""}
+        ${expireLe ? `<p class="hint">Session locale jusqu’au ${esc(new Date(expireLe).toLocaleString("fr-FR"))}</p>` : ""}
+        <div class="panel">${moduleBody()}</div>
       </main>
     </div>
-  `;
+  </div>`;
 
-  document
-    .getElementById("btn-sync")!
-    .addEventListener("click", () => void doSync(true));
+  document.querySelectorAll(".nav-mod").forEach((b) => {
+    b.addEventListener("click", () => {
+      moduleId = (b as HTMLElement).getAttribute("data-mod") as ModuleId;
+      error = "";
+      message = "";
+      render();
+    });
+  });
+  document.getElementById("btn-sync")!.addEventListener("click", () => void doSync(true));
   document.getElementById("btn-export")!.addEventListener("click", async () => {
-    error = "";
     const res = await window.dinac.exportDay();
     if (res.annule) return;
-    if (!res.ok) {
-      error = res.erreur || "Export impossible";
-      render();
-      return;
-    }
-    message = `Export jour ${res.jour} — ${res.ops} op(s). JSON : ${res.jsonPath}. HTML (→ PDF) : ${res.htmlPath}`;
+    message = res.ok
+      ? `Export ${res.jour} — ${res.ops} ops · ${res.jsonPath}`
+      : "";
+    error = res.ok ? "" : res.erreur || "Export KO";
     render();
   });
   document.getElementById("btn-import")!.addEventListener("click", async () => {
-    error = "";
     const res = await window.dinac.importDay();
     if (res.annule) return;
-    if (!res.ok) {
-      error = res.erreur || "Import impossible";
-      render();
-      return;
-    }
-    await refreshComptes();
-    message = `Import jour ${res.jour} — ${res.added} op(s) ajoutée(s). File ${res.pending}. Complétez puis sync online.`;
-    if (online) await doSync(true);
-    else render();
-  });
-  document.getElementById("btn-refresh")!.addEventListener("click", async () => {
-    await refreshComptes();
-    await refreshConnectivity();
-    message = "Cache local rechargé.";
+    await refreshSnap();
+    message = res.ok ? `Import +${res.added} ops` : "";
+    error = res.ok ? "" : res.erreur || "Import KO";
     render();
   });
   document.getElementById("btn-logout")!.addEventListener("click", async () => {
     await window.dinac.logout();
     user = null;
-    comptes = [];
-    pending = 0;
-    expireLe = null;
+    snap = null;
     if (syncTimer) window.clearInterval(syncTimer);
     renderLogin();
   });
-  document.getElementById("btn-config")!.addEventListener("click", async () => {
-    const cfg = await window.dinac.getConfig();
-    const apiUrl = window.prompt("URL API", cfg.apiUrl);
-    if (apiUrl == null) return;
-    const nasPath = window.prompt("Chemin NAS / partage", cfg.nasPath || "");
-    if (nasPath == null) return;
-    await window.dinac.setConfig({ apiUrl, nasPath });
-    const probe = await window.dinac.probeNas(nasPath);
-    nasOk = probe.ok;
-    message = probe.ok
-      ? "Config enregistrée — NAS accessible."
-      : `Config enregistrée — NAS: ${probe.reason || "inaccessible"}`;
-    await refreshConnectivity();
-    render();
-  });
-
-  document
-    .getElementById("create-form")!
-    .addEventListener("submit", async (ev) => {
-      ev.preventDefault();
-      error = "";
-      const payload = {
-        numero: (document.getElementById("numero") as HTMLInputElement).value,
-        libelle: (document.getElementById("libelle") as HTMLInputElement).value,
-        classe: Number(
-          (document.getElementById("classe") as HTMLInputElement).value
-        ),
-        type_compte: (
-          document.getElementById("type_compte") as HTMLSelectElement
-        ).value,
-        sens_solde: (document.getElementById("sens_solde") as HTMLSelectElement)
-          .value,
-      };
-      const res = await window.dinac.createCompteLocal(payload);
-      pending = res.pending;
-      await refreshComptes();
-      message = "Compte ajouté en local — en file d’attente sync.";
-      if (online) await doSync(true);
-      else render();
-    });
+  bindModuleEvents();
 }
 
 function render() {
@@ -380,24 +508,20 @@ function render() {
 async function boot() {
   const session = await window.dinac.session();
   if (session.ok && session.utilisateur) {
-    // R2 — session locale : ouvrir même hors ligne
     user = session.utilisateur;
     expireLe = session.expire_le || null;
     await refreshConnectivity();
-    await refreshComptes();
-    const cfg = await window.dinac.getConfig();
-    startSyncLoop(cfg.syncIntervalSec);
+    await refreshSnap();
+    startSyncLoop((await window.dinac.getConfig()).syncIntervalSec);
     if (online) await doSync(true);
     else {
-      message =
-        "Session locale active — mode offline. Sync automatique dès le retour Internet.";
+      message = "Session locale — modules offline actifs.";
       render();
     }
     return;
   }
   if (session.reason === "expired") {
-    error =
-      "Session locale expirée. Internet requis pour valider à nouveau le compte.";
+    error = "Session expirée — Internet requis pour valider à nouveau.";
   }
   renderLogin();
 }
