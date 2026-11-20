@@ -1,6 +1,11 @@
 import { query } from "./db";
 import type { SessionUser } from "./auth";
-import { canWriteComptes } from "./roles";
+import {
+  canSaisirEcritures,
+  canWriteComptes,
+  canWriteMetier,
+} from "./roles";
+import { createEcritureEquilibree } from "./accounting";
 
 export type SyncOp = {
   client_op_id: string;
@@ -18,22 +23,29 @@ export type SyncOpResult = {
   serveur?: Record<string, unknown>;
 };
 
+export const SYNC_ENTITIES = [
+  "comptes",
+  "journaux",
+  "exercices",
+  "ecritures",
+  "tiers",
+  "banque",
+  "audit",
+] as const;
+
+export type SyncEntity = (typeof SYNC_ENTITIES)[number];
+
 function asString(v: unknown) {
   return String(v ?? "").trim();
 }
 
-export async function pullComptes(sinceIso: string | null) {
-  const params: string[] = [];
-  let sql = `SELECT id, numero, libelle, classe, type_compte, sens_solde, actif,
-                     cree_le, modifie_le
-              FROM comptes`;
-  if (sinceIso) {
-    params.push(sinceIso);
-    sql += ` WHERE modifie_le > $1::timestamptz`;
-  }
-  sql += ` ORDER BY modifie_le ASC, numero ASC`;
-  const res = await query(sql, params);
-  return res.rows;
+function asEntity(v: string): SyncEntity | "all" | null {
+  const e = v.toLowerCase();
+  if (e === "all" || e === "*") return "all";
+  if ((SYNC_ENTITIES as readonly string[]).includes(e)) return e as SyncEntity;
+  if (e === "compte") return "comptes";
+  if (e === "ecriture") return "ecritures";
+  return null;
 }
 
 async function alreadyApplied(clientOpId: string) {
@@ -59,19 +71,205 @@ async function recordOp(
   );
 }
 
+export async function pullComptes(sinceIso: string | null) {
+  const params: string[] = [];
+  let sql = `SELECT id, numero, libelle, classe, type_compte, sens_solde, actif,
+                     cree_le, modifie_le
+              FROM comptes`;
+  if (sinceIso) {
+    params.push(sinceIso);
+    sql += ` WHERE modifie_le > $1::timestamptz`;
+  }
+  sql += ` ORDER BY numero ASC`;
+  return (await query(sql, params)).rows;
+}
+
+export async function pullJournaux() {
+  return (
+    await query(
+      `SELECT id, code, libelle, type_journal FROM journaux ORDER BY code`
+    )
+  ).rows;
+}
+
+export async function pullExercices() {
+  return (
+    await query(
+      `SELECT id, code, libelle, date_debut::text, date_fin::text, cloture
+       FROM exercices ORDER BY date_debut DESC`
+    )
+  ).rows;
+}
+
+export async function pullEcritures(sinceIso: string | null) {
+  const params: string[] = [];
+  let sql = `SELECT e.id, e.exercice_id, e.journal_id, j.code AS journal_code,
+                    e.numero, e.date_ecriture::text, e.piece, e.libelle, e.validee,
+                    e.cree_par, e.cree_le
+             FROM ecritures e
+             JOIN journaux j ON j.id = e.journal_id`;
+  if (sinceIso) {
+    params.push(sinceIso);
+    sql += ` WHERE e.cree_le > $1::timestamptz`;
+  }
+  sql += ` ORDER BY e.cree_le ASC`;
+  const ecritures = (
+    await query<{
+      id: string;
+      exercice_id: string;
+      journal_id: string;
+      journal_code: string;
+      numero: number;
+      date_ecriture: string;
+      piece: string | null;
+      libelle: string;
+      validee: boolean;
+      cree_par: string;
+      cree_le: string;
+    }>(sql, params)
+  ).rows;
+  if (!ecritures.length) return [];
+
+  const ids = ecritures.map((e) => e.id);
+  const lignes = (
+    await query<{
+      id: string;
+      ecriture_id: string;
+      compte_id: string;
+      libelle: string | null;
+      debit: number;
+      credit: number;
+      tiers_id: string | null;
+      lettrage: string | null;
+      pointe: boolean;
+    }>(
+      `SELECT id, ecriture_id, compte_id, libelle, debit::float8 AS debit,
+              credit::float8 AS credit, tiers_id, lettrage, pointe
+       FROM lignes_ecriture
+       WHERE ecriture_id = ANY($1::uuid[])
+       ORDER BY id`,
+      [ids]
+    )
+  ).rows;
+
+  const byE = new Map<string, (typeof lignes)[number][]>();
+  for (const l of lignes) {
+    const arr = byE.get(l.ecriture_id) || [];
+    arr.push(l);
+    byE.set(l.ecriture_id, arr);
+  }
+  return ecritures.map((e) => ({
+    ...e,
+    lignes: byE.get(e.id) || [],
+  }));
+}
+
+export async function pullTiers() {
+  return (
+    await query(
+      `SELECT id, code, nom, type_tiers, compte_id, telephone, email, actif
+       FROM tiers ORDER BY code`
+    )
+  ).rows;
+}
+
+export async function pullBanque() {
+  const comptes = (
+    await query(
+      `SELECT id, code, libelle, compte_id, iban FROM comptes_bancaires ORDER BY code`
+    )
+  ).rows;
+  const releves = (
+    await query(
+      `SELECT id, compte_bancaire_id, date_operation::text, libelle,
+              montant::float8 AS montant, pointe, ligne_ecriture_id, cree_le
+       FROM releves_bancaires
+       ORDER BY date_operation DESC
+       LIMIT 2000`
+    )
+  ).rows;
+  return { comptes_bancaires: comptes, releves };
+}
+
+export async function pullAudit(sinceIso: string | null) {
+  const params: string[] = [];
+  let sql = `SELECT id, utilisateur_id, action, entite, entite_id, detail, cree_le
+             FROM journal_audit`;
+  if (sinceIso) {
+    params.push(sinceIso);
+    sql += ` WHERE cree_le > $1::timestamptz`;
+  }
+  sql += ` ORDER BY id DESC LIMIT 500`;
+  return (await query(sql, params)).rows;
+}
+
+export async function pullEntity(
+  entity: string,
+  sinceIso: string | null
+): Promise<{ entity: string; records: unknown } | { entity: string; bundle: Record<string, unknown> }> {
+  const e = asEntity(entity);
+  if (!e) throw new Error(`Entité inconnue: ${entity}`);
+  if (e === "all") {
+    const [
+      comptes,
+      journaux,
+      exercices,
+      ecritures,
+      tiers,
+      banque,
+      audit,
+    ] = await Promise.all([
+      pullComptes(null),
+      pullJournaux(),
+      pullExercices(),
+      pullEcritures(null),
+      pullTiers(),
+      pullBanque(),
+      pullAudit(sinceIso),
+    ]);
+    return {
+      entity: "all",
+      bundle: {
+        comptes,
+        journaux,
+        exercices,
+        ecritures,
+        tiers,
+        banque,
+        audit,
+      },
+    };
+  }
+  switch (e) {
+    case "comptes":
+      return { entity: e, records: await pullComptes(sinceIso) };
+    case "journaux":
+      return { entity: e, records: await pullJournaux() };
+    case "exercices":
+      return { entity: e, records: await pullExercices() };
+    case "ecritures":
+      return { entity: e, records: await pullEcritures(sinceIso) };
+    case "tiers":
+      return { entity: e, records: await pullTiers() };
+    case "banque":
+      return { entity: e, records: await pullBanque() };
+    case "audit":
+      return { entity: e, records: await pullAudit(sinceIso) };
+    default: {
+      const _exhaustive: never = e;
+      throw new Error(`Entité non gérée: ${String(_exhaustive)}`);
+    }
+  }
+}
+
 export async function applyCompteOp(
   user: SessionUser,
   op: SyncOp
 ): Promise<SyncOpResult> {
   const clientOpId = asString(op.client_op_id);
   if (!clientOpId) {
-    return {
-      client_op_id: "",
-      status: "rejected",
-      message: "client_op_id requis.",
-    };
+    return { client_op_id: "", status: "rejected", message: "client_op_id requis." };
   }
-
   const prior = await alreadyApplied(clientOpId);
   if (prior) {
     return {
@@ -80,13 +278,8 @@ export async function applyCompteOp(
       entite_id: prior.entite_id ?? undefined,
     };
   }
-
   if (!canWriteComptes(user.role)) {
-    return {
-      client_op_id: clientOpId,
-      status: "rejected",
-      message: "Droit insuffisant.",
-    };
+    return { client_op_id: clientOpId, status: "rejected", message: "Droit insuffisant." };
   }
 
   const action = asString(op.action).toLowerCase();
@@ -111,46 +304,29 @@ export async function applyCompteOp(
         id
           ? `INSERT INTO comptes (id, numero, libelle, classe, type_compte, sens_solde, cree_par)
              VALUES ($1::uuid, $2, $3, $4, $5, $6, $7)
-             RETURNING id, numero, libelle, classe, type_compte, sens_solde, actif, modifie_le`
+             RETURNING id`
           : `INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, cree_par)
              VALUES ($1, $2, $3, $4, $5, $6)
-             RETURNING id, numero, libelle, classe, type_compte, sens_solde, actif, modifie_le`,
+             RETURNING id`,
         id
           ? [id, numero, libelle, classe, typeCompte, sensSolde, user.id]
           : [numero, libelle, classe, typeCompte, sensSolde, user.id]
       );
-      const row = res.rows[0];
-      await recordOp(clientOpId, user.id, "comptes", "create", row.id);
-      await query(
-        `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
-         VALUES ($1, 'creation', 'compte', $2, $3::jsonb)`,
-        [
-          user.id,
-          row.id,
-          JSON.stringify({ numero, libelle, sync: true, client_op_id: clientOpId }),
-        ]
-      );
-      return { client_op_id: clientOpId, status: "applied", entite_id: row.id };
+      await recordOp(clientOpId, user.id, "comptes", "create", res.rows[0].id);
+      return { client_op_id: clientOpId, status: "applied", entite_id: res.rows[0].id };
     }
 
     if (action === "update" || action === "deactivate") {
       const id = asString(p.id);
       if (!id) {
-        return {
-          client_op_id: clientOpId,
-          status: "rejected",
-          message: "id requis.",
-        };
+        return { client_op_id: clientOpId, status: "rejected", message: "id requis." };
       }
       const cur = await query<{
         id: string;
         libelle: string;
         actif: boolean;
         modifie_le: string;
-      }>(
-        `SELECT id, libelle, actif, modifie_le FROM comptes WHERE id = $1`,
-        [id]
-      );
+      }>(`SELECT id, libelle, actif, modifie_le FROM comptes WHERE id = $1`, [id]);
       const row = cur.rows[0];
       if (!row) {
         return {
@@ -159,7 +335,6 @@ export async function applyCompteOp(
           message: "Compte introuvable.",
         };
       }
-
       const base = op.base_modifie_le
         ? new Date(op.base_modifie_le).getTime()
         : null;
@@ -173,32 +348,15 @@ export async function applyCompteOp(
           serveur: row,
         };
       }
-
       const libelle =
-        action === "deactivate"
-          ? row.libelle
-          : asString(p.libelle) || row.libelle;
+        action === "deactivate" ? row.libelle : asString(p.libelle) || row.libelle;
       const actif =
         action === "deactivate" ? false : Boolean(p.actif ?? row.actif);
-
-      const upd = await query(
-        `UPDATE comptes
-         SET libelle = $1, actif = $2, modifie_le = NOW()
-         WHERE id = $3
-         RETURNING id`,
+      await query(
+        `UPDATE comptes SET libelle = $1, actif = $2, modifie_le = NOW() WHERE id = $3`,
         [libelle, actif, id]
       );
-      await recordOp(clientOpId, user.id, "comptes", action, upd.rows[0].id);
-      await query(
-        `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
-         VALUES ($1, $2, 'compte', $3, $4::jsonb)`,
-        [
-          user.id,
-          action === "deactivate" ? "modification" : "modification",
-          id,
-          JSON.stringify({ libelle, actif, sync: true, client_op_id: clientOpId }),
-        ]
-      );
+      await recordOp(clientOpId, user.id, "comptes", action, id);
       return { client_op_id: clientOpId, status: "applied", entite_id: id };
     }
 
@@ -220,6 +378,172 @@ export async function applyCompteOp(
   }
 }
 
+export async function applyEcritureOp(
+  user: SessionUser,
+  op: SyncOp
+): Promise<SyncOpResult> {
+  const clientOpId = asString(op.client_op_id);
+  if (!clientOpId) {
+    return { client_op_id: "", status: "rejected", message: "client_op_id requis." };
+  }
+  const prior = await alreadyApplied(clientOpId);
+  if (prior) {
+    return {
+      client_op_id: clientOpId,
+      status: "duplicate",
+      entite_id: prior.entite_id ?? undefined,
+    };
+  }
+  if (!canSaisirEcritures(user.role)) {
+    return { client_op_id: clientOpId, status: "rejected", message: "Droit insuffisant." };
+  }
+  if (asString(op.action).toLowerCase() !== "create") {
+    return {
+      client_op_id: clientOpId,
+      status: "rejected",
+      message: "Seule la création d'écriture est syncée (T2).",
+    };
+  }
+  const p = op.payload || {};
+  try {
+    const lignesRaw = Array.isArray(p.lignes) ? p.lignes : [];
+    const created = await createEcritureEquilibree({
+      journalCode: asString(p.journalCode || p.journal_code || "OD"),
+      dateEcriture: asString(p.dateEcriture || p.date_ecriture),
+      piece: p.piece ? asString(p.piece) : undefined,
+      libelle: asString(p.libelle),
+      lignes: lignesRaw.map((l: Record<string, unknown>) => ({
+        compteId: asString(l.compteId || l.compte_id),
+        libelle: l.libelle ? asString(l.libelle) : undefined,
+        debit: Number(l.debit || 0),
+        credit: Number(l.credit || 0),
+        tiersId: l.tiersId || l.tiers_id ? asString(l.tiersId || l.tiers_id) : undefined,
+      })),
+      utilisateurId: user.id,
+    });
+    await recordOp(clientOpId, user.id, "ecritures", "create", created.id);
+    return {
+      client_op_id: clientOpId,
+      status: "applied",
+      entite_id: created.id,
+    };
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : "Erreur";
+    return { client_op_id: clientOpId, status: "rejected", message: msg };
+  }
+}
+
+export async function applyTiersOp(
+  user: SessionUser,
+  op: SyncOp
+): Promise<SyncOpResult> {
+  const clientOpId = asString(op.client_op_id);
+  if (!clientOpId) {
+    return { client_op_id: "", status: "rejected", message: "client_op_id requis." };
+  }
+  const prior = await alreadyApplied(clientOpId);
+  if (prior) {
+    return {
+      client_op_id: clientOpId,
+      status: "duplicate",
+      entite_id: prior.entite_id ?? undefined,
+    };
+  }
+  if (!canWriteMetier(user.role)) {
+    return { client_op_id: clientOpId, status: "rejected", message: "Droit insuffisant." };
+  }
+  const action = asString(op.action).toLowerCase();
+  const p = op.payload || {};
+  try {
+    if (action === "create") {
+      const id = asString(p.id) || null;
+      const code = asString(p.code);
+      const nom = asString(p.nom);
+      const typeTiers = asString(p.type_tiers || "autre");
+      if (!code || !nom) {
+        return {
+          client_op_id: clientOpId,
+          status: "rejected",
+          message: "code et nom requis.",
+        };
+      }
+      const res = await query(
+        id
+          ? `INSERT INTO tiers (id, code, nom, type_tiers, compte_id, telephone, email, actif)
+             VALUES ($1::uuid, $2, $3, $4, $5::uuid, $6, $7, $8)
+             RETURNING id`
+          : `INSERT INTO tiers (code, nom, type_tiers, compte_id, telephone, email, actif)
+             VALUES ($1, $2, $3, $4::uuid, $5, $6, $7)
+             RETURNING id`,
+        id
+          ? [
+              id,
+              code,
+              nom,
+              typeTiers,
+              p.compte_id || null,
+              p.telephone || null,
+              p.email || null,
+              p.actif !== false,
+            ]
+          : [
+              code,
+              nom,
+              typeTiers,
+              p.compte_id || null,
+              p.telephone || null,
+              p.email || null,
+              p.actif !== false,
+            ]
+      );
+      await recordOp(clientOpId, user.id, "tiers", "create", res.rows[0].id);
+      return { client_op_id: clientOpId, status: "applied", entite_id: res.rows[0].id };
+    }
+    if (action === "update") {
+      const id = asString(p.id);
+      if (!id) {
+        return { client_op_id: clientOpId, status: "rejected", message: "id requis." };
+      }
+      await query(
+        `UPDATE tiers
+         SET nom = COALESCE($1, nom),
+             type_tiers = COALESCE($2, type_tiers),
+             compte_id = COALESCE($3::uuid, compte_id),
+             telephone = COALESCE($4, telephone),
+             email = COALESCE($5, email),
+             actif = COALESCE($6, actif)
+         WHERE id = $7`,
+        [
+          p.nom != null ? asString(p.nom) : null,
+          p.type_tiers != null ? asString(p.type_tiers) : null,
+          p.compte_id || null,
+          p.telephone != null ? asString(p.telephone) : null,
+          p.email != null ? asString(p.email) : null,
+          p.actif != null ? Boolean(p.actif) : null,
+          id,
+        ]
+      );
+      await recordOp(clientOpId, user.id, "tiers", "update", id);
+      return { client_op_id: clientOpId, status: "applied", entite_id: id };
+    }
+    return {
+      client_op_id: clientOpId,
+      status: "rejected",
+      message: `Action tiers inconnue: ${action}`,
+    };
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : "Erreur";
+    if (msg.includes("unique") || msg.includes("duplicate")) {
+      return {
+        client_op_id: clientOpId,
+        status: "conflict",
+        message: "Code tiers déjà utilisé.",
+      };
+    }
+    return { client_op_id: clientOpId, status: "rejected", message: msg };
+  }
+}
+
 export async function applySyncOps(user: SessionUser, ops: SyncOp[]) {
   const applied: SyncOpResult[] = [];
   const conflicts: SyncOpResult[] = [];
@@ -230,11 +554,15 @@ export async function applySyncOps(user: SessionUser, ops: SyncOp[]) {
     let result: SyncOpResult;
     if (entity === "comptes" || entity === "compte") {
       result = await applyCompteOp(user, op);
+    } else if (entity === "ecritures" || entity === "ecriture") {
+      result = await applyEcritureOp(user, op);
+    } else if (entity === "tiers" || entity === "tier") {
+      result = await applyTiersOp(user, op);
     } else {
       result = {
         client_op_id: asString(op.client_op_id),
         status: "rejected",
-        message: `Entité non supportée (tranche 1): ${entity}`,
+        message: `Entité non supportée en push: ${entity}`,
       };
     }
     if (result.status === "applied" || result.status === "duplicate") {

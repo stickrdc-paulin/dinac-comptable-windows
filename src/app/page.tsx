@@ -42,6 +42,27 @@ export default async function HomePage() {
         dédié
       </p>
 
+      <div className="panel home-desktop-cta">
+        <h2>Application Windows</h2>
+        <p>
+          Travaillez aussi hors ligne après une connexion Internet pour valider
+          votre compte. Les données se synchronisent automatiquement au retour
+          du réseau.
+        </p>
+        <p style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
+          <a
+            className="btn"
+            href="/downloads/DINAC-Comptable-Setup.exe"
+            download
+          >
+            Télécharger l’application Windows
+          </a>
+          <span className="muted" style={{ margin: 0 }}>
+            Installateur NSIS · mises à jour auto depuis ce serveur
+          </span>
+        </p>
+      </div>
+
       <div className="panel home-intro">
         <h2>Rôle du logiciel</h2>
         <p>
@@ -59,8 +80,7 @@ export default async function HomePage() {
           <Link href="/balance">balance</Link>.
         </p>
         <p className="muted" style={{ marginBottom: 0 }}>
-          Périmètre figé offre STICK · hors scope : connexion des écoles,
-          option offline (avenant).
+          Périmètre figé offre STICK · hors scope : connexion des écoles.
         </p>
       </div>
 

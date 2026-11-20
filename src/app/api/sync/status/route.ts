@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { SYNC_ENTITIES } from "@/lib/sync";
 
 export async function GET(req: Request) {
   const user = await getCurrentUser(req);
@@ -10,6 +11,10 @@ export async function GET(req: Request) {
     ok: true,
     serveur_heure: new Date().toISOString(),
     utilisateur: user,
-    sync: { entities: ["comptes"], version: 1 },
+    sync: {
+      entities: [...SYNC_ENTITIES],
+      version: 2,
+      push: ["comptes", "ecritures", "tiers"],
+    },
   });
 }

@@ -57,6 +57,12 @@ export default function LoginPage() {
         <button className="btn" type="submit" disabled={loading}>
           {loading ? "Connexion…" : "Se connecter"}
         </button>
+        <p className="muted" style={{ marginTop: "1.25rem", marginBottom: "0.5rem" }}>
+          Poste Windows hors ligne ?
+        </p>
+        <a className="btn secondary" href="/downloads/DINAC-Comptable-Setup.exe" download>
+          Télécharger l’application Windows
+        </a>
       </form>
     </div>
   );
