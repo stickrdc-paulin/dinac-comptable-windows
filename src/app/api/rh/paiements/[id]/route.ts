@@ -1,0 +1,94 @@
+import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { canWriteRh } from "@/lib/roles";
+import { isRhStatut, type RhStatut } from "@/lib/rh";
+import { query } from "@/lib/db";
+
+const TRANSITIONS: Record<RhStatut, RhStatut[]> = {
+  prepare: ["valide", "annule"],
+  valide: ["paye", "prepare", "annule"],
+  paye: [],
+  annule: ["prepare"],
+};
+
+export async function PATCH(
+  req: Request,
+  ctx: { params: Promise<{ id: string }> }
+) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
+  }
+  if (!canWriteRh(user.role)) {
+    return NextResponse.json({ erreur: "Droit insuffisant." }, { status: 403 });
+  }
+  const { id } = await ctx.params;
+  const body = await req.json().catch(() => null);
+  const statut = body?.statut != null ? String(body.statut) : null;
+  const notes = body?.notes !== undefined ? String(body.notes || "").trim() || null : undefined;
+  const datePaiement =
+    body?.datePaiement !== undefined || body?.date_paiement !== undefined
+      ? String(body?.datePaiement || body?.date_paiement || "") || null
+      : undefined;
+
+  const cur = await query<{ id: string; statut: RhStatut; ecriture_id: string | null }>(
+    `SELECT id, statut, ecriture_id FROM rh_paiements WHERE id = $1`,
+    [id]
+  );
+  if (!cur.rows[0]) {
+    return NextResponse.json({ erreur: "Paiement introuvable." }, { status: 404 });
+  }
+
+  if (statut != null) {
+    if (!isRhStatut(statut)) {
+      return NextResponse.json({ erreur: "Statut invalide." }, { status: 400 });
+    }
+    if (!TRANSITIONS[cur.rows[0].statut].includes(statut)) {
+      return NextResponse.json(
+        {
+          erreur: `Transition ${cur.rows[0].statut} → ${statut} non autorisée.`,
+        },
+        { status: 400 }
+      );
+    }
+    if (statut === "paye" && !cur.rows[0].ecriture_id && !datePaiement) {
+      // paiement manuel sans écriture : date du jour
+    }
+  }
+
+  const res = await query(
+    `UPDATE rh_paiements
+     SET statut = COALESCE($2, statut),
+         notes = CASE WHEN $3::boolean THEN $4 ELSE notes END,
+         date_paiement = CASE
+           WHEN $2 = 'paye' THEN COALESCE($5::date, CURRENT_DATE)
+           WHEN $5::text IS NOT NULL THEN $5::date
+           ELSE date_paiement
+         END,
+         modifie_le = NOW()
+     WHERE id = $1
+     RETURNING id, agent_id, periode, type_element, libelle, montant::text,
+               statut, date_prevue::text, date_paiement::text, notes, ecriture_id`,
+    [
+      id,
+      statut,
+      notes !== undefined,
+      notes ?? null,
+      datePaiement ?? null,
+    ]
+  );
+
+  await query(
+    `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
+     VALUES ($1, 'modification', 'rh_paiement', $2, $3::jsonb)`,
+    [
+      user.id,
+      id,
+      JSON.stringify({
+        ancien: cur.rows[0].statut,
+        nouveau: res.rows[0].statut,
+      }),
+    ]
+  );
+  return NextResponse.json({ paiement: res.rows[0] });
+}

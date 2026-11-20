@@ -167,8 +167,7 @@ export function UtilisateursClient({
         </table>
         {!canManage ? (
           <p className="muted" style={{ marginBottom: 0 }}>
-            Consultation seule — seul un administrateur peut modifier les
-            rôles.
+            Lecture seule — seul un Ordonnateur peut modifier les rôles.
           </p>
         ) : null}
       </div>

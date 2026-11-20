@@ -24,11 +24,11 @@ const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
 
 const users = [
-  { login: "admin", nom: "Administrateur DINAC", role: "administrateur", pass: "DinacAdmin2026!" },
+  { login: "admin", nom: "Ordonnateur DINAC", role: "administrateur", pass: "DinacAdmin2026!" },
   { login: "validateur", nom: "Validateur Comptable", role: "validateur", pass: "DinacValid2026!" },
-  { login: "saisie1", nom: "Agent Saisie", role: "saisie", pass: "DinacSaisie2026!" },
-  { login: "tresorerie", nom: "Trésorerie / Banque", role: "tresorerie", pass: "DinacTreso2026!" },
-  { login: "lecture", nom: "Consultation", role: "consultation", pass: "DinacLecture2026!" },
+  { login: "saisie1", nom: "Préparateur", role: "saisie", pass: "DinacSaisie2026!" },
+  { login: "tresorerie", nom: "Vérificateur", role: "tresorerie", pass: "DinacTreso2026!" },
+  { login: "lecture", nom: "Lecteur", role: "consultation", pass: "DinacLecture2026!" },
 ];
 
 try {
@@ -93,10 +93,12 @@ try {
     ["401000", "Fournisseurs", 4, "passif", "crediteur"],
     ["401100", "Prestataires de services", 4, "passif", "crediteur"],
     ["411000", "Clients", 4, "actif", "debiteur"],
+    ["421000", "Personnel — rémunérations dues", 4, "passif", "crediteur"],
     ["467000", "Agents et intermédiaires", 4, "passif", "crediteur"],
     ["512000", "Banque", 5, "actif", "debiteur"],
     ["521000", "Caisse", 5, "actif", "debiteur"],
     ["601000", "Achats de marchandises", 6, "charge", "debiteur"],
+    ["641000", "Rémunérations du personnel", 6, "charge", "debiteur"],
     ["701000", "Ventes de marchandises", 7, "produit", "crediteur"],
   ];
   const admin = await client.query(`SELECT id FROM utilisateurs WHERE login = 'admin'`);

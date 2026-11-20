@@ -1,3 +1,7 @@
+/**
+ * Clés techniques stables (DB / API).
+ * Libellés métier Stick : Ordonnateur, Validateur, Préparateur, Vérificateur, Lecteur.
+ */
 export const ROLES = [
   "administrateur",
   "validateur",
@@ -9,11 +13,11 @@ export const ROLES = [
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABELS: Record<Role, string> = {
-  administrateur: "Administrateur",
+  administrateur: "Ordonnateur",
   validateur: "Validateur",
-  saisie: "Saisie",
-  tresorerie: "Trésorerie",
-  consultation: "Consultation",
+  saisie: "Préparateur",
+  tresorerie: "Vérificateur",
+  consultation: "Lecteur",
 };
 
 /** Ordre hiérarchique (0 = plus élevé) pour upgrade / downgrade */
@@ -34,12 +38,12 @@ export type RoleGuide = {
 export const ROLE_GUIDES: Record<Role, RoleGuide> = {
   administrateur: {
     resume:
-      "Pilotage complet de l’application et des 5 comptes nominatifs.",
+      "Ordonnateur — pilotage complet et 5 comptes nominatifs (plafond DAO).",
     peut: [
       "Tout ce que les autres rôles peuvent faire",
-      "Gérer le plan comptable",
-      "Changer le rôle des utilisateurs (upgrade / downgrade)",
-      "Exporter les données et consulter toute la traçabilité",
+      "Gérer le plan comptable et les utilisateurs",
+      "Module RH bonus (agents / paiements)",
+      "Exporter et consulter toute la traçabilité",
     ],
     nePeutPas: [
       "Créer plus de 5 utilisateurs (plafond DAO)",
@@ -48,11 +52,12 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
   },
   validateur: {
     resume:
-      "Contrôle métier : paramétrage et saisie, sans gestion des comptes utilisateurs.",
+      "Validateur — contrôle métier et paramétrage, sans gestion des comptes nominatifs.",
     peut: [
       "Créer / modifier le plan comptable",
-      "Saisir et consulter les écritures, journaux, grand livre, balance",
+      "Saisir et consulter écritures, journaux, grand livre, balance",
       "Gérer tiers, banque, états et exports métier",
+      "Module RH bonus (agents / paiements)",
     ],
     nePeutPas: [
       "Changer le rôle d’un autre utilisateur",
@@ -60,42 +65,46 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     ],
   },
   saisie: {
-    resume: "Opérateur de saisie quotidienne — pas de paramétrage du plan.",
+    resume:
+      "Préparateur — prépare les écritures et les éléments RH agents (pas le plan ni la banque).",
     peut: [
-      "Saisir des écritures équilibrées",
+      "Préparer des écritures équilibrées",
       "Créer / modifier des tiers",
+      "Module RH bonus : agents et préparation des paiements (uniquement ce module)",
       "Consulter journaux, grand livre, balance, états et banque (lecture)",
     ],
     nePeutPas: [
       "Modifier le plan comptable",
-      "Pointer ou importer un relevé bancaire (rôle Trésorerie)",
+      "Pointer ou importer un relevé bancaire (rôle Vérificateur)",
       "Changer les rôles ou droits des utilisateurs",
     ],
   },
   tresorerie: {
     resume:
-      "Trésorerie / banque : rapprochement et pointage — distinct de la saisie d’écritures.",
+      "Vérificateur — rapprochement bancaire / pointage, distinct de la préparation d’écritures.",
     peut: [
       "Créer un compte bancaire, importer un relevé CSV",
       "Pointer / dépointer les mouvements bancaires",
-      "Consulter journaux, grand livre, balance, états et tiers (lecture)",
+      "Consulter journaux, grand livre, balance, états, tiers et RH (lecture)",
     ],
     nePeutPas: [
       "Saisir ou modifier une écriture comptable",
       "Créer / modifier des tiers ou le plan comptable",
+      "Préparer les paiements RH (Préparateur / Validateur / Ordonnateur)",
       "Changer les rôles utilisateurs",
     ],
   },
   consultation: {
-    resume: "Lecture seule — contrôle et reporting sans écriture.",
+    resume: "Lecteur — consultation seule, sans écriture ni préparation RH.",
     peut: [
       "Consulter plan, écritures, journaux, grand livre, balance",
-      "Consulter tiers, banque, états et traçabilité",
+      "Consulter tiers, banque, RH, états et traçabilité",
       "Télécharger les exports CSV (lecture)",
     ],
     nePeutPas: [
       "Saisir ou modifier une écriture",
       "Créer un tiers, pointer la banque, changer un rôle",
+      "Préparer ou valider les paiements RH",
       "Modifier le plan comptable",
     ],
   },
@@ -136,5 +145,17 @@ export function canWriteBanque(role: Role) {
     role === "administrateur" ||
     role === "validateur" ||
     role === "tresorerie"
+  );
+}
+
+/**
+ * Module bonus RH — écriture type Préparateur, limitée aux agents / paiements
+ * (pas un élargissement de toute la saisie pour les autres rôles).
+ */
+export function canWriteRh(role: Role) {
+  return (
+    role === "administrateur" ||
+    role === "validateur" ||
+    role === "saisie"
   );
 }

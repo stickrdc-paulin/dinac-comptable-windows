@@ -56,6 +56,13 @@ export const MODULES = [
     statut: "actif" as const,
   },
   {
+    id: 12,
+    slug: "rh",
+    titre: "RH — paiements agents",
+    groupe: "rh" as const,
+    statut: "actif" as const,
+  },
+  {
     id: 9,
     slug: "utilisateurs",
     titre: "Droits / utilisateurs",
@@ -81,6 +88,7 @@ export const MODULES = [
 export const NAV_GROUPES = [
   { id: "saisie" as const, label: "Saisie" },
   { id: "consultation" as const, label: "Consultation" },
+  { id: "rh" as const, label: "RH (bonus)" },
   { id: "parametres" as const, label: "Paramètres" },
   { id: "admin" as const, label: "Administration" },
 ];

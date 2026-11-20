@@ -124,7 +124,7 @@ export function PlanComptableClient({
         </form>
       ) : (
         <div className="panel muted">
-          Consultation seule — création réservée admin / validateur.
+          Lecture seule — création réservée Ordonnateur / Validateur.
         </div>
       )}
 
