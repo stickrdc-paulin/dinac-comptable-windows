@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Déploiement léger cPanel/Passenger (évite npm install lourd sur Verpex)
+  output: "standalone",
 };
 
 export default nextConfig;

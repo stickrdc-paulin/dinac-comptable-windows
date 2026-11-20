@@ -1,7 +1,20 @@
 -- DINAC Comptable — schéma MVP (PostgreSQL)
 -- Modules 1–11 : tables socle + stubs prêts pour extension
 
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- cPanel/Verpex : pgcrypto souvent absent — UUID sans extension
+CREATE OR REPLACE FUNCTION dinac_uuid() RETURNS uuid
+LANGUAGE sql
+AS $$
+  SELECT (
+    lpad(to_hex((random() * 4294967295)::bigint), 8, '0') ||
+    lpad(to_hex((random() * 65535)::bigint), 4, '0') ||
+    '4' ||
+    lpad(to_hex((random() * 4095)::bigint), 3, '0') ||
+    substr('89ab', 1 + (floor(random() * 4))::int, 1) ||
+    lpad(to_hex((random() * 4095)::bigint), 3, '0') ||
+    lpad(to_hex((random() * 281474976710655)::bigint), 12, '0')
+  )::uuid;
+$$;
 
 CREATE TYPE role_utilisateur AS ENUM (
   'administrateur',
@@ -11,7 +24,7 @@ CREATE TYPE role_utilisateur AS ENUM (
 );
 
 CREATE TABLE utilisateurs (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id            UUID PRIMARY KEY DEFAULT dinac_uuid(),
   login         TEXT NOT NULL UNIQUE,
   nom_complet   TEXT NOT NULL,
   mot_de_passe  TEXT NOT NULL,
@@ -22,7 +35,7 @@ CREATE TABLE utilisateurs (
 );
 
 CREATE TABLE sessions (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id            UUID PRIMARY KEY DEFAULT dinac_uuid(),
   utilisateur_id UUID NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
   jeton         TEXT NOT NULL UNIQUE,
   expire_le     TIMESTAMPTZ NOT NULL,
@@ -30,7 +43,7 @@ CREATE TABLE sessions (
 );
 
 CREATE TABLE exercices (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id            UUID PRIMARY KEY DEFAULT dinac_uuid(),
   code          TEXT NOT NULL UNIQUE,
   libelle       TEXT NOT NULL,
   date_debut    DATE NOT NULL,
@@ -39,7 +52,7 @@ CREATE TABLE exercices (
 );
 
 CREATE TABLE journaux (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id            UUID PRIMARY KEY DEFAULT dinac_uuid(),
   code          TEXT NOT NULL UNIQUE,
   libelle       TEXT NOT NULL,
   type_journal  TEXT NOT NULL DEFAULT 'OD'
@@ -47,7 +60,7 @@ CREATE TABLE journaux (
 
 -- Module 1 — Plan comptable
 CREATE TABLE comptes (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id            UUID PRIMARY KEY DEFAULT dinac_uuid(),
   numero        TEXT NOT NULL UNIQUE,
   libelle       TEXT NOT NULL,
   classe        SMALLINT NOT NULL CHECK (classe BETWEEN 1 AND 8),
@@ -61,7 +74,7 @@ CREATE TABLE comptes (
 
 -- Module 2 — Partie double (écriture + lignes)
 CREATE TABLE ecritures (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id            UUID PRIMARY KEY DEFAULT dinac_uuid(),
   exercice_id   UUID NOT NULL REFERENCES exercices(id),
   journal_id    UUID NOT NULL REFERENCES journaux(id),
   numero        INTEGER NOT NULL,
@@ -75,7 +88,7 @@ CREATE TABLE ecritures (
 );
 
 CREATE TABLE lignes_ecriture (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id            UUID PRIMARY KEY DEFAULT dinac_uuid(),
   ecriture_id   UUID NOT NULL REFERENCES ecritures(id) ON DELETE CASCADE,
   compte_id     UUID NOT NULL REFERENCES comptes(id),
   libelle       TEXT,
@@ -91,7 +104,7 @@ CREATE INDEX idx_ecritures_date ON ecritures(date_ecriture);
 
 -- Module 6 — Auxiliaire (stub)
 CREATE TABLE tiers (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id            UUID PRIMARY KEY DEFAULT dinac_uuid(),
   code          TEXT NOT NULL UNIQUE,
   nom           TEXT NOT NULL,
   type_tiers    TEXT NOT NULL CHECK (type_tiers IN ('fournisseur','client','autre')),
@@ -100,7 +113,7 @@ CREATE TABLE tiers (
 
 -- Module 7 — Banque (stub)
 CREATE TABLE comptes_bancaires (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id            UUID PRIMARY KEY DEFAULT dinac_uuid(),
   code          TEXT NOT NULL UNIQUE,
   libelle       TEXT NOT NULL,
   compte_id     UUID REFERENCES comptes(id),
