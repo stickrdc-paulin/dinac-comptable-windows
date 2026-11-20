@@ -1,0 +1,100 @@
+import { Network } from "@capacitor/network";
+import {
+  applyBundle,
+  getConfig,
+  getOutbox,
+  getSession,
+  setOutbox,
+  type User,
+} from "./store";
+
+export async function isOnline(): Promise<boolean> {
+  try {
+    const st = await Network.getStatus();
+    return Boolean(st.connected);
+  } catch {
+    return navigator.onLine;
+  }
+}
+
+async function apiFetch(path: string, init: RequestInit = {}) {
+  const cfg = await getConfig();
+  const base = String(cfg.apiUrl || "").replace(/\/$/, "");
+  const session = await getSession();
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    ...(init.headers as Record<string, string>),
+  };
+  if (session.token) headers.Authorization = `Bearer ${session.token}`;
+  if (init.body && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
+  const res = await fetch(`${base}${path}`, { ...init, headers });
+  const text = await res.text();
+  let data: any = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = { raw: text };
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
+export async function login(
+  login: string,
+  password: string
+): Promise<{ ok: boolean; utilisateur?: User; token?: string; expire_le?: string; erreur?: string }> {
+  const cfg = await getConfig();
+  const base = String(cfg.apiUrl || "").replace(/\/$/, "");
+  const res = await fetch(`${base}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ login, password, client: "android" }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return { ok: false, erreur: data.erreur || data.message || "Connexion refusée" };
+  }
+  return {
+    ok: true,
+    utilisateur: data.utilisateur,
+    token: data.token,
+    expire_le: data.expire_le,
+  };
+}
+
+export async function pullAll() {
+  const res = await apiFetch("/api/sync/pull?entity=all");
+  if (!res.ok) {
+    return { ok: false, erreur: res.data?.erreur || `Pull HTTP ${res.status}` };
+  }
+  const bundle = res.data?.bundle || res.data || {};
+  await applyBundle(bundle);
+  return { ok: true };
+}
+
+export async function pushOutbox() {
+  const ops = await getOutbox();
+  if (!ops.length) return { ok: true, conflicts: [] as any[] };
+  const res = await apiFetch("/api/sync/push", {
+    method: "POST",
+    body: JSON.stringify({ ops, client: "android" }),
+  });
+  if (!res.ok) {
+    return { ok: false, erreur: res.data?.erreur || `Push HTTP ${res.status}` };
+  }
+  const applied = res.data?.applied || ops.length;
+  const remaining = ops.slice(applied);
+  await setOutbox(remaining);
+  return { ok: true, conflicts: res.data?.conflicts || [] };
+}
+
+export async function fullSync() {
+  const online = await isOnline();
+  if (!online) return { ok: false, offline: true, erreur: "Hors ligne" };
+  const pushed = await pushOutbox();
+  if (!pushed.ok) return pushed;
+  const pulled = await pullAll();
+  if (!pulled.ok) return pulled;
+  return { ok: true, conflicts: pushed.conflicts || [] };
+}

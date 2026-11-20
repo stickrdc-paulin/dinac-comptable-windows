@@ -1,0 +1,265 @@
+:root {
+  --bg: #e8ecf0;
+  --surface: #ffffff;
+  --ink: #1c2430;
+  --muted: #5a6573;
+  --line: #c5ced8;
+  --accent: #2a4a6b;
+  --accent-soft: #e8eef4;
+  --sidebar: #243447;
+  --sidebar-text: #dce4ee;
+  --danger: #8b2e2e;
+  --ok: #1f5c3a;
+  --radius: 2px;
+  --font: "Segoe UI", "Roboto", "Helvetica Neue", Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+#app {
+  min-height: 100vh;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.login-wrap {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: var(--bg);
+}
+
+.login-card {
+  width: min(420px, 100%);
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+
+.login-card h1 {
+  margin: 0 0 0.25rem;
+  color: var(--accent);
+  font-size: 1.35rem;
+}
+
+.login-card > p {
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+label {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 0.45rem 0.5rem;
+  margin-bottom: 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+button,
+.btn {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+button.secondary {
+  background: var(--surface);
+  color: var(--accent);
+  border-color: var(--line);
+}
+
+button:disabled {
+  opacity: 0.55;
+}
+
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  background: var(--sidebar);
+  color: var(--sidebar-text);
+  padding: 0.65rem 0.85rem;
+}
+
+.topbar strong {
+  display: block;
+  font-size: 1.05rem;
+}
+
+.topbar small {
+  opacity: 0.75;
+  font-size: 0.8rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 0.75rem;
+  border-radius: var(--radius);
+}
+
+.chip .dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: #9aa;
+}
+
+.chip.ok .dot {
+  background: #6dcb8f;
+}
+.chip.warn .dot {
+  background: #e0b34d;
+}
+
+.main {
+  padding: 0.75rem 0.85rem 1.5rem;
+  flex: 1;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.65rem 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.65rem;
+}
+
+.nav-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+
+.nav-mod {
+  text-align: left;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 0.55rem 0.6rem;
+  font-weight: 600;
+}
+
+.nav-mod.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.err {
+  color: var(--danger);
+  background: #f8ecec;
+  border: 1px solid #e0c4c4;
+  padding: 0.4rem 0.55rem;
+  margin-bottom: 0.65rem;
+  border-radius: var(--radius);
+  font-size: 0.88rem;
+}
+
+.okmsg {
+  color: var(--ok);
+  background: #eaf5ef;
+  border: 1px solid #c5dbc8;
+  padding: 0.4rem 0.55rem;
+  margin-bottom: 0.65rem;
+  border-radius: var(--radius);
+  font-size: 0.88rem;
+}
+
+.hint,
+.muted {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.3rem 0.35rem;
+  border-bottom: 1px solid #dde3ea;
+}
+
+th {
+  color: var(--muted);
+  font-size: 0.76rem;
+  background: #f7f9fb;
+}
+
+td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.exercice-chip {
+  display: inline-block;
+  padding: 0.2rem 0.5rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid #b7c8d9;
+  border-radius: var(--radius);
+  font-weight: 650;
+  font-size: 0.85rem;
+  margin-bottom: 0.55rem;
+}

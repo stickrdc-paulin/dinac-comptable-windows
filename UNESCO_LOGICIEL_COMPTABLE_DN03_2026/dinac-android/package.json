@@ -1,0 +1,36 @@
+{
+  "name": "dinac-android",
+  "version": "0.1.0",
+  "private": true,
+  "author": {
+    "name": "STICK RDC SARLU",
+    "email": "contact@stickrdc.cd",
+    "url": "https://stickrdc.cd"
+  },
+  "homepage": "https://stickrdc.cd",
+  "description": "DINAC Comptable — client Android (sync + offline)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "sync": "npm run build && npx cap sync android",
+    "open": "npx cap open android",
+    "apk": "node scripts/build-apk.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "publish:github": "node scripts/publish-github-release.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/app": "^7.1.0",
+    "@capacitor/core": "^7.4.3",
+    "@capacitor/filesystem": "^7.1.4",
+    "@capacitor/network": "^7.0.2",
+    "@capacitor/preferences": "^7.0.2",
+    "@capacitor/share": "^7.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3",
+    "typescript": "^5.9.2",
+    "vite": "^6.2.5"
+  }
+}
