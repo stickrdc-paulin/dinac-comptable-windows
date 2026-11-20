@@ -20,6 +20,7 @@ CREATE TYPE role_utilisateur AS ENUM (
   'administrateur',
   'validateur',
   'saisie',
+  'tresorerie',
   'consultation'
 );
 

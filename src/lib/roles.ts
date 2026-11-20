@@ -2,6 +2,7 @@ export const ROLES = [
   "administrateur",
   "validateur",
   "saisie",
+  "tresorerie",
   "consultation",
 ] as const;
 
@@ -11,6 +12,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   administrateur: "Administrateur",
   validateur: "Validateur",
   saisie: "Saisie",
+  tresorerie: "Trésorerie",
   consultation: "Consultation",
 };
 
@@ -19,7 +21,8 @@ export const ROLE_RANK: Record<Role, number> = {
   administrateur: 0,
   validateur: 1,
   saisie: 2,
-  consultation: 3,
+  tresorerie: 3,
+  consultation: 4,
 };
 
 export type RoleGuide = {
@@ -60,12 +63,27 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     resume: "Opérateur de saisie quotidienne — pas de paramétrage du plan.",
     peut: [
       "Saisir des écritures équilibrées",
-      "Créer / modifier des tiers et pointer la banque",
-      "Consulter journaux, grand livre, balance, états",
+      "Créer / modifier des tiers",
+      "Consulter journaux, grand livre, balance, états et banque (lecture)",
     ],
     nePeutPas: [
       "Modifier le plan comptable",
+      "Pointer ou importer un relevé bancaire (rôle Trésorerie)",
       "Changer les rôles ou droits des utilisateurs",
+    ],
+  },
+  tresorerie: {
+    resume:
+      "Trésorerie / banque : rapprochement et pointage — distinct de la saisie d’écritures.",
+    peut: [
+      "Créer un compte bancaire, importer un relevé CSV",
+      "Pointer / dépointer les mouvements bancaires",
+      "Consulter journaux, grand livre, balance, états et tiers (lecture)",
+    ],
+    nePeutPas: [
+      "Saisir ou modifier une écriture comptable",
+      "Créer / modifier des tiers ou le plan comptable",
+      "Changer les rôles utilisateurs",
     ],
   },
   consultation: {
@@ -103,10 +121,20 @@ export function canManageUsers(role: Role) {
   return role === "administrateur";
 }
 
+/** Tiers / lettrage (hors banque) */
 export function canWriteMetier(role: Role) {
   return (
     role === "administrateur" ||
     role === "validateur" ||
     role === "saisie"
+  );
+}
+
+/** Rapprochement bancaire (pointage, relevés, comptes bancaires) */
+export function canWriteBanque(role: Role) {
+  return (
+    role === "administrateur" ||
+    role === "validateur" ||
+    role === "tresorerie"
   );
 }

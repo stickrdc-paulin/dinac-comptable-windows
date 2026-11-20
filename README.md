@@ -80,7 +80,7 @@ Ouvrir : [http://127.0.0.1:3000](http://127.0.0.1:3000)
 | `admin` | `DinacAdmin2026!` | administrateur |
 | `validateur` | `DinacValid2026!` | validateur |
 | `saisie1` | `DinacSaisie2026!` | saisie |
-| `saisie2` | `DinacSaisie2026!` | saisie |
+| `tresorerie` | `DinacTreso2026!` | tresorerie |
 | `lecture` | `DinacLecture2026!` | consultation |
 
 Configuration DB : fichier `.env.local` (voir `.env.example`).

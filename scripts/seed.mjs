@@ -26,8 +26,8 @@ await client.connect();
 const users = [
   { login: "admin", nom: "Administrateur DINAC", role: "administrateur", pass: "DinacAdmin2026!" },
   { login: "validateur", nom: "Validateur Comptable", role: "validateur", pass: "DinacValid2026!" },
-  { login: "saisie1", nom: "Agent Saisie 1", role: "saisie", pass: "DinacSaisie2026!" },
-  { login: "saisie2", nom: "Agent Saisie 2", role: "saisie", pass: "DinacSaisie2026!" },
+  { login: "saisie1", nom: "Agent Saisie", role: "saisie", pass: "DinacSaisie2026!" },
+  { login: "tresorerie", nom: "Trésorerie / Banque", role: "tresorerie", pass: "DinacTreso2026!" },
   { login: "lecture", nom: "Consultation", role: "consultation", pass: "DinacLecture2026!" },
 ];
 
@@ -43,8 +43,26 @@ try {
        ON CONFLICT (login) DO UPDATE SET
          nom_complet = EXCLUDED.nom_complet,
          role = EXCLUDED.role,
+         actif = TRUE,
          modifie_le = NOW()`,
       [u.login, u.nom, hash, u.role]
+    );
+  }
+
+  // Plus de 2e saisie : garder plafond 5 (désactiver l’ancien login)
+  await client.query(
+    `UPDATE utilisateurs
+     SET actif = FALSE, modifie_le = NOW()
+     WHERE login = 'saisie2'`
+  );
+
+  // Mot de passe Trésorerie (compte issu du remplacement saisie2)
+  const treso = users.find((u) => u.login === "tresorerie");
+  if (treso) {
+    const th = await bcrypt.hash(treso.pass, 10);
+    await client.query(
+      `UPDATE utilisateurs SET mot_de_passe = $1, modifie_le = NOW() WHERE login = 'tresorerie'`,
+      [th]
     );
   }
 

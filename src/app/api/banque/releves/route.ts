@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { canWriteMetier } from "@/lib/roles";
+import { canWriteBanque } from "@/lib/roles";
 import { query } from "@/lib/db";
 
 export async function GET(req: Request) {
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   if (!user) {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }
-  if (!canWriteMetier(user.role)) {
+  if (!canWriteBanque(user.role)) {
     return NextResponse.json({ erreur: "Droit insuffisant." }, { status: 403 });
   }
   const body = await req.json().catch(() => null);

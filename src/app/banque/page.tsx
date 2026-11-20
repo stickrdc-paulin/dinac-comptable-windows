@@ -1,6 +1,6 @@
 import { AppFrame } from "@/components/AppFrame";
 import { getCurrentUser } from "@/lib/auth";
-import { canWriteMetier } from "@/lib/roles";
+import { canWriteBanque } from "@/lib/roles";
 import { query } from "@/lib/db";
 import { BanqueClient } from "./BanqueClient";
 
@@ -117,7 +117,7 @@ export default async function BanquePage({
         selectedBanqueId={banqueId}
         lignes={lignes}
         releves={releves}
-        canWrite={user ? canWriteMetier(user.role) : false}
+        canWrite={user ? canWriteBanque(user.role) : false}
       />
     </AppFrame>
   );
