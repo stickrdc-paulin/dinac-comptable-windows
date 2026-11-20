@@ -3,6 +3,12 @@
 import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import {
+  TIERS_COMPTE_SUGGERE,
+  TIERS_TYPE_LABELS,
+  TIERS_TYPES,
+  type TiersType,
+} from "@/lib/tiers";
 
 type Compte = { id: string; numero: string; libelle: string };
 type Tiers = {
@@ -30,12 +36,6 @@ type Mouvement = {
   compte_numero: string;
 };
 
-const TYPE_LABELS: Record<string, string> = {
-  fournisseur: "Fournisseur",
-  client: "Client",
-  autre: "Autre",
-};
-
 export function AuxiliaireClient({
   comptes,
   tiers,
@@ -54,11 +54,17 @@ export function AuxiliaireClient({
   const [ok, setOk] = useState("");
   const [selectedLignes, setSelectedLignes] = useState<string[]>([]);
   const [codeLettrage, setCodeLettrage] = useState("A");
+  const [typeTiers, setTypeTiers] = useState<TiersType>("fournisseur");
 
   const selected = useMemo(
     () => tiers.find((t) => t.id === selectedId) || null,
     [tiers, selectedId]
   );
+
+  const compteSuggereId = useMemo(() => {
+    const numero = TIERS_COMPTE_SUGGERE[typeTiers];
+    return comptes.find((c) => c.numero === numero)?.id || "";
+  }, [comptes, typeTiers]);
 
   const totD = mouvements.reduce((s, m) => s + Number(m.debit), 0);
   const totC = mouvements.reduce((s, m) => s + Number(m.credit), 0);
@@ -140,19 +146,32 @@ export function AuxiliaireClient({
             </label>
             <label>
               Type
-              <select name="typeTiers" defaultValue="fournisseur">
-                <option value="fournisseur">Fournisseur</option>
-                <option value="client">Client</option>
-                <option value="autre">Autre</option>
+              <select
+                name="typeTiers"
+                value={typeTiers}
+                onChange={(e) => setTypeTiers(e.target.value as TiersType)}
+              >
+                {TIERS_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {TIERS_TYPE_LABELS[t]}
+                  </option>
+                ))}
               </select>
             </label>
             <label>
               Compte collectif
-              <select name="compteId" defaultValue="">
+              <select
+                key={`${typeTiers}-${compteSuggereId}`}
+                name="compteId"
+                defaultValue={compteSuggereId}
+              >
                 <option value="">—</option>
                 {comptes.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.numero} — {c.libelle}
+                    {c.numero === TIERS_COMPTE_SUGGERE[typeTiers]
+                      ? " (suggéré)"
+                      : ""}
                   </option>
                 ))}
               </select>
@@ -204,7 +223,9 @@ export function AuxiliaireClient({
                   </Link>
                 </td>
                 <td>{t.nom}</td>
-                <td>{TYPE_LABELS[t.type_tiers] || t.type_tiers}</td>
+                <td>
+                  {TIERS_TYPE_LABELS[t.type_tiers as TiersType] || t.type_tiers}
+                </td>
                 <td>
                   {t.compte_numero
                     ? `${t.compte_numero} — ${t.compte_libelle}`

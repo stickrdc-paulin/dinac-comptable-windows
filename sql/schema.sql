@@ -110,7 +110,7 @@ CREATE TABLE tiers (
   id            UUID PRIMARY KEY DEFAULT dinac_uuid(),
   code          TEXT NOT NULL UNIQUE,
   nom           TEXT NOT NULL,
-  type_tiers    TEXT NOT NULL CHECK (type_tiers IN ('fournisseur','client','autre')),
+  type_tiers    TEXT NOT NULL CHECK (type_tiers IN ('fournisseur','client','autre','agent','prestataire')),
   compte_id     UUID REFERENCES comptes(id),
   telephone     TEXT,
   email         TEXT,

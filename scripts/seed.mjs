@@ -73,7 +73,9 @@ try {
   const comptes = [
     ["101000", "Capital", 1, "passif", "crediteur"],
     ["401000", "Fournisseurs", 4, "passif", "crediteur"],
+    ["401100", "Prestataires de services", 4, "passif", "crediteur"],
     ["411000", "Clients", 4, "actif", "debiteur"],
+    ["467000", "Agents et intermédiaires", 4, "passif", "crediteur"],
     ["512000", "Banque", 5, "actif", "debiteur"],
     ["521000", "Caisse", 5, "actif", "debiteur"],
     ["601000", "Achats de marchandises", 6, "charge", "debiteur"],
@@ -91,7 +93,9 @@ try {
   }
 
   const c401 = await client.query(`SELECT id FROM comptes WHERE numero = '401000'`);
+  const c4011 = await client.query(`SELECT id FROM comptes WHERE numero = '401100'`);
   const c411 = await client.query(`SELECT id FROM comptes WHERE numero = '411000'`);
+  const c467 = await client.query(`SELECT id FROM comptes WHERE numero = '467000'`);
   const c512 = await client.query(`SELECT id FROM comptes WHERE numero = '512000'`);
 
   if (c401.rows[0]) {
@@ -108,6 +112,22 @@ try {
        VALUES ('C001', 'Client Démo', 'client', $1)
        ON CONFLICT (code) DO UPDATE SET nom = EXCLUDED.nom, compte_id = EXCLUDED.compte_id`,
       [c411.rows[0].id]
+    );
+  }
+  if (c467.rows[0]) {
+    await client.query(
+      `INSERT INTO tiers (code, nom, type_tiers, compte_id)
+       VALUES ('A001', 'Agent Démo', 'agent', $1)
+       ON CONFLICT (code) DO UPDATE SET nom = EXCLUDED.nom, type_tiers = EXCLUDED.type_tiers, compte_id = EXCLUDED.compte_id`,
+      [c467.rows[0].id]
+    );
+  }
+  if (c4011.rows[0]) {
+    await client.query(
+      `INSERT INTO tiers (code, nom, type_tiers, compte_id)
+       VALUES ('P001', 'Prestataire Démo', 'prestataire', $1)
+       ON CONFLICT (code) DO UPDATE SET nom = EXCLUDED.nom, type_tiers = EXCLUDED.type_tiers, compte_id = EXCLUDED.compte_id`,
+      [c4011.rows[0].id]
     );
   }
   if (c512.rows[0]) {

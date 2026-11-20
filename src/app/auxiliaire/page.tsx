@@ -17,7 +17,8 @@ export default async function AuxiliairePage({
   const [comptes, tiers] = await Promise.all([
     query<{ id: string; numero: string; libelle: string }>(
       `SELECT id, numero, libelle FROM comptes
-       WHERE actif = TRUE AND numero LIKE '4%'
+       WHERE actif = TRUE
+         AND (numero LIKE '4%' OR numero LIKE '46%')
        ORDER BY numero`
     ),
     query<{
@@ -52,7 +53,8 @@ export default async function AuxiliairePage({
     <AppFrame>
       <h1>Auxiliaire (tiers)</h1>
       <p className="page-sub">
-        Fournisseurs / clients — compte collectif et lettrage simple
+        Fournisseurs, clients, agents, prestataires — compte collectif et
+        lettrage simple
       </p>
       <AuxiliaireClient
         comptes={comptes.rows}

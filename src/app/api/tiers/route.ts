@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { canWriteMetier } from "@/lib/roles";
 import { query } from "@/lib/db";
+import { isTiersType } from "@/lib/tiers";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -34,8 +35,11 @@ export async function POST(req: Request) {
   const telephone = body?.telephone ? String(body.telephone) : null;
   const email = body?.email ? String(body.email) : null;
 
-  if (!code || !nom || !["fournisseur", "client", "autre"].includes(typeTiers)) {
-    return NextResponse.json({ erreur: "Champs incomplets." }, { status: 400 });
+  if (!code || !nom || !isTiersType(typeTiers)) {
+    return NextResponse.json(
+      { erreur: "Champs incomplets ou type de tiers invalide." },
+      { status: 400 }
+    );
   }
 
   try {
