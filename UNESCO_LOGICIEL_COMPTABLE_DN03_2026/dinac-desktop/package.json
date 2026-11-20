@@ -1,6 +1,6 @@
 {
   "name": "dinac-desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "author": "STICK RDC",
   "description": "DINAC Comptable — client Windows (sync + offline NAS)",
@@ -10,16 +10,34 @@
     "build": "vite build",
     "start": "electron .",
     "pack": "npm run build && electron-builder --win dir",
-    "dist": "npm run build && electron-builder --win nsis",
-    "smoke": "node scripts/smoke-local.mjs"
+    "dist": "npm run build && electron-builder --win nsis --publish never",
+    "dist:sign": "npm run dist && powershell -ExecutionPolicy Bypass -File scripts/sign-release.ps1",
+    "cert:dev": "powershell -ExecutionPolicy Bypass -File scripts/create-selfsigned-cert.ps1",
+    "smoke": "node scripts/smoke-local.mjs",
+    "publish:downloads": "node scripts/copy-downloads-to-web.mjs"
   },
   "build": {
     "appId": "cd.stickrdc.dinac.desktop",
     "productName": "DINAC Comptable",
-    "directories": { "output": "release" },
-    "files": ["dist/**/*", "electron/**/*", "package.json"],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://dinac.stickrdc.cd/downloads/",
+        "channel": "latest"
+      }
+    ],
     "win": {
-      "target": ["nsis"],
+      "target": [
+        "nsis"
+      ],
       "artifactName": "DINAC-Comptable-Setup-${version}.${ext}"
     },
     "nsis": {
@@ -28,6 +46,7 @@
     }
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "uuid": "^11.1.0"
   },
   "devDependencies": {

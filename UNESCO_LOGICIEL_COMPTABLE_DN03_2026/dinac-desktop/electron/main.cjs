@@ -9,8 +9,11 @@ const {
 const path = require("node:path");
 const fs = require("node:fs");
 const { randomUUID } = require("node:crypto");
+const { createLocalStore } = require("./local-store.cjs");
+const { autoUpdater } = require("electron-updater");
 
 const isDev = !app.isPackaged;
+const UPDATE_FEED = "https://dinac.stickrdc.cd/downloads/";
 const DAY_PACK_FORMAT = "dinac-day-pack";
 const DAY_PACK_VERSION = 1;
 
@@ -30,6 +33,8 @@ function userDataPaths() {
 function ensureDir(p) {
   fs.mkdirSync(p, { recursive: true });
 }
+
+const store = createLocalStore(() => userDataPaths().root);
 
 function getPosteId() {
   const { poste, root } = userDataPaths();
@@ -277,12 +282,69 @@ function createWindow() {
   }
 }
 
+function setupAutoUpdater() {
+  if (isDev) return;
+  try {
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.setFeedURL({ provider: "generic", url: UPDATE_FEED });
+    autoUpdater.on("update-available", (info) => {
+      console.log("[updater] disponible", info?.version);
+    });
+    autoUpdater.on("update-downloaded", (info) => {
+      console.log("[updater] téléchargée", info?.version);
+      const win = BrowserWindow.getAllWindows()[0];
+      if (win) {
+        dialog
+          .showMessageBox(win, {
+            type: "info",
+            title: "Mise à jour DINAC",
+            message: `La version ${info.version} est prête.`,
+            detail: "L’application va redémarrer pour installer la mise à jour.",
+            buttons: ["Redémarrer maintenant", "Plus tard"],
+            defaultId: 0,
+            cancelId: 1,
+          })
+          .then((r) => {
+            if (r.response === 0) autoUpdater.quitAndInstall();
+          });
+      }
+    });
+    autoUpdater.on("error", (err) => {
+      console.warn("[updater]", err?.message || err);
+    });
+    autoUpdater.checkForUpdatesAndNotify().catch(() => {});
+    setInterval(() => {
+      autoUpdater.checkForUpdates().catch(() => {});
+    }, 6 * 60 * 60 * 1000);
+  } catch (e) {
+    console.warn("[updater] init", e);
+  }
+}
+
 app.whenReady().then(() => {
   ensureDir(userDataPaths().root);
   createWindow();
+  setupAutoUpdater();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+ipcMain.handle("updater:check", async () => {
+  if (isDev) return { ok: false, raison: "dev" };
+  try {
+    const result = await autoUpdater.checkForUpdates();
+    return {
+      ok: true,
+      version: result?.updateInfo?.version || null,
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      erreur: e instanceof Error ? e.message : "updater",
+    };
+  }
 });
 
 app.on("window-all-closed", () => {
@@ -420,38 +482,37 @@ ipcMain.handle("net:online", async () => {
 
 ipcMain.handle("sync:pull", async () => {
   const meta = readJson(userDataPaths().meta, {});
-  const since = meta.serveur_heure || null;
-  const q = since
-    ? `/api/sync/pull?entity=comptes&since=${encodeURIComponent(since)}`
-    : `/api/sync/pull?entity=comptes`;
-  const res = await apiFetch(q);
+  // T2 : pull complet pour parité offline
+  const res = await apiFetch(`/api/sync/pull?entity=all`);
   if (!res.ok) {
     return { ok: false, status: res.status, erreur: res.data?.erreur || "pull" };
   }
-  const snap = loadSnapshot();
-  const byId = new Map((snap.records || []).map((r) => [r.id, r]));
-  for (const r of res.data.records || []) byId.set(r.id, r);
-  const merged = [...byId.values()].sort((a, b) =>
-    String(a.numero).localeCompare(String(b.numero))
-  );
-  saveSnapshot(merged, res.data.serveur_heure);
+  if (res.data.bundle) {
+    store.applyBundle(res.data.bundle, res.data.serveur_heure);
+  } else if (res.data.entity === "comptes" && Array.isArray(res.data.records)) {
+    // rétrocompat live T1
+    saveSnapshot(res.data.records, res.data.serveur_heure);
+  }
   writeJson(userDataPaths().meta, {
     ...meta,
+    ...readJson(userDataPaths().meta, {}),
     serveur_heure: res.data.serveur_heure,
     last_pull_at: new Date().toISOString(),
-    count: merged.length,
+    sync_version: res.data.bundle ? 2 : 1,
   });
+  const comptes = store.loadEntity("comptes");
   return {
     ok: true,
-    count: merged.length,
-    received: (res.data.records || []).length,
+    count: comptes.length,
+    received: comptes.length,
     serveur_heure: res.data.serveur_heure,
-    records: merged,
+    records: comptes,
+    full: Boolean(res.data.bundle),
   };
 });
 
 ipcMain.handle("sync:push", async () => {
-  const ops = readOutbox();
+  const ops = store.readOutbox();
   if (!ops.length) return { ok: true, applied: [], pending: 0 };
   const res = await apiFetch("/api/sync/push", {
     method: "POST",
@@ -470,14 +531,12 @@ ipcMain.handle("sync:push", async () => {
       .filter((x) => x.status === "applied" || x.status === "duplicate")
       .map((x) => x.client_op_id)
   );
-  // garder conflits + rejetés en file pour reprise manuelle
   const keep = ops.filter((o) => !done.has(o.client_op_id));
-  // retirer aussi les conflits pour éviter boucle — stockés dans meta
   const conflictIds = new Set(
     (res.data.conflicts || []).map((c) => c.client_op_id)
   );
   const next = keep.filter((o) => !conflictIds.has(o.client_op_id));
-  writeOutbox(next);
+  store.writeOutbox(next);
   writeJson(userDataPaths().meta, {
     ...readJson(userDataPaths().meta, {}),
     last_push_at: new Date().toISOString(),
@@ -494,11 +553,12 @@ ipcMain.handle("sync:push", async () => {
 });
 
 ipcMain.handle("comptes:list", () => {
-  const snap = loadSnapshot();
+  const records = store.loadEntity("comptes");
+  const meta = readJson(userDataPaths().meta, {});
   return {
-    records: snap.records || [],
-    serveur_heure: snap.serveur_heure,
-    pending: readOutbox().length,
+    records,
+    serveur_heure: meta.serveur_heure || null,
+    pending: store.readOutbox().length,
   };
 });
 
@@ -516,24 +576,79 @@ ipcMain.handle("comptes:createLocal", (_e, payload) => {
     cree_le: now,
     modifie_le: now,
   };
-  const snap = loadSnapshot();
-  const records = [...(snap.records || []), record].sort((a, b) =>
+  const records = [...store.loadEntity("comptes"), record].sort((a, b) =>
     String(a.numero).localeCompare(String(b.numero))
   );
-  saveSnapshot(records, snap.serveur_heure);
-  const op = {
+  store.saveEntity("comptes", records);
+  const ops = store.appendOutbox({
     client_op_id: randomUUID(),
     entity: "comptes",
     action: "create",
     payload: record,
     base_modifie_le: null,
     created_at: now,
-  };
-  const ops = appendOutbox(op);
+  });
   return { record, pending: ops.length };
 });
 
-ipcMain.handle("outbox:list", () => readOutbox());
+ipcMain.handle("outbox:list", () => store.readOutbox());
+
+ipcMain.handle("modules:snapshot", () => {
+  const meta = readJson(userDataPaths().meta, {});
+  return {
+    pending: store.readOutbox().length,
+    serveur_heure: meta.serveur_heure || null,
+    comptes: store.loadEntity("comptes"),
+    journaux: store.loadEntity("journaux"),
+    exercices: store.loadEntity("exercices"),
+    ecritures: store.loadEntity("ecritures"),
+    tiers: store.loadEntity("tiers"),
+    banque: store.loadEntity("banque"),
+    audit: store.loadEntity("audit"),
+    balance: store.computeBalance(),
+    etats: store.computeEtats(),
+  };
+});
+
+ipcMain.handle("modules:grandLivre", (_e, compteId) =>
+  store.computeGrandLivre(compteId || null)
+);
+
+ipcMain.handle("modules:createEcriture", (_e, payload) => {
+  const meta = readJson(userDataPaths().meta, {});
+  const userId = meta.user?.id || null;
+  try {
+    return { ok: true, ...store.createEcritureLocal(payload, userId) };
+  } catch (e) {
+    return {
+      ok: false,
+      erreur: e instanceof Error ? e.message : "Erreur écriture",
+    };
+  }
+});
+
+ipcMain.handle("modules:createTiers", (_e, payload) => {
+  try {
+    return { ok: true, ...store.createTiersLocal(payload) };
+  } catch (e) {
+    return {
+      ok: false,
+      erreur: e instanceof Error ? e.message : "Erreur tiers",
+    };
+  }
+});
+
+ipcMain.handle("modules:exportCsv", (_e, type) => {
+  try {
+    const csv = store.exportCsv(type || "balance");
+    return { ok: true, csv, type };
+  } catch (e) {
+    return {
+      ok: false,
+      erreur: e instanceof Error ? e.message : "Erreur export",
+    };
+  }
+});
 
 ipcMain.handle("nas:probe", (_e, nasPath) => {
   const pathToUse = nasPath != null ? nasPath : loadConfig().nasPath;
@@ -543,8 +658,8 @@ ipcMain.handle("nas:probe", (_e, nasPath) => {
 function buildDayPack(jour) {
   const day = jour || localDateISO();
   const session = readLocalSession();
-  const ops = readOutbox().filter((op) => opOnJour(op, day));
-  const snap = loadSnapshot();
+  const ops = store.readOutbox().filter((op) => opOnJour(op, day));
+  const comptes = store.loadEntity("comptes");
   const compteIds = new Set();
   for (const op of ops) {
     if (op.entity === "comptes" || op.entity === "compte") {
@@ -552,7 +667,7 @@ function buildDayPack(jour) {
       if (id) compteIds.add(id);
     }
   }
-  const comptesLies = (snap.records || []).filter((r) => compteIds.has(r.id));
+  const comptesLies = comptes.filter((r) => compteIds.has(r.id));
   return {
     format: DAY_PACK_FORMAT,
     version: DAY_PACK_VERSION,
@@ -566,6 +681,7 @@ function buildDayPack(jour) {
       comptes: ops.filter((o) => o.entity === "comptes" || o.entity === "compte")
         .length,
       ecritures: ops.filter((o) => o.entity === "ecritures").length,
+      tiers: ops.filter((o) => o.entity === "tiers").length,
       total_ops: ops.length,
     },
   };
@@ -594,8 +710,7 @@ function dayPackToHtml(pack) {
 function applyComptePayloadLocal(op) {
   const action = String(op.action || "").toLowerCase();
   const p = op.payload || {};
-  const snap = loadSnapshot();
-  let records = [...(snap.records || [])];
+  let records = [...store.loadEntity("comptes")];
   if (action === "create") {
     if (!records.some((r) => r.id === p.id)) {
       records.push({
@@ -622,7 +737,7 @@ function applyComptePayloadLocal(op) {
     });
   }
   records.sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
-  saveSnapshot(records, snap.serveur_heure);
+  store.saveEntity("comptes", records);
 }
 
 ipcMain.handle("day:export", async (_e, { jour } = {}) => {
@@ -677,7 +792,7 @@ ipcMain.handle("day:import", async () => {
       erreur: "Format non reconnu (dinac-day-pack v1 attendu).",
     };
   }
-  const existing = readOutbox();
+  const existing = store.readOutbox();
   const seen = new Set(existing.map((o) => o.client_op_id));
   let added = 0;
   const next = [...existing];
@@ -690,7 +805,7 @@ ipcMain.handle("day:import", async () => {
       applyComptePayloadLocal(op);
     }
   }
-  writeOutbox(next);
+  store.writeOutbox(next);
   writeJson(userDataPaths().meta, {
     ...readJson(userDataPaths().meta, {}),
     last_peer_import: {
