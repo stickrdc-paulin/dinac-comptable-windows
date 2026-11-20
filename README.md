@@ -22,7 +22,7 @@ Logiciel de comptabilité web pour **5 utilisateurs nominatifs**, hébergé Clou
 ### Hors scope (sauf avenant)
 
 - Connexion des écoles.
-- Option offline / mini-serveur (**+3 000 USD**).
+- Option offline / mini-serveur (**+3 000 USD**) — **demandée par Stick** : socle en cours dans `../dinac-desktop/` + API `/api/sync/*` (voir store `docs/dinac-windows-sync.md`).
 
 ## Stack exacte (MVP local)
 
@@ -91,13 +91,27 @@ DATABASE_URL=postgresql://dinac:dinac_local@127.0.0.1:55432/dinac
 
 Arrêter le cluster : `npm run db:stop`.
 
+## Sync desktop (tranche 1)
+
+| Route | Rôle |
+| --- | --- |
+| `POST /api/auth/login` + `client: "desktop"` | Renvoie `{ utilisateur, token, expire_le }` (pas de cookie) |
+| `GET /api/sync/status` | Heartbeat Bearer |
+| `GET /api/sync/pull?entity=comptes&since=` | Pull incrémental plan comptable |
+| `POST /api/sync/push` | `{ ops: [...] }` — idempotent via `sync_ops` |
+
+Patch : `sql/patches/003_sync_ops.sql`. Client : `../dinac-desktop/`.  
+**Live** : redeploy + migrate seulement si smoke desktop contre prod (sinon rester en local).
+
 ## Structure utile
 
 ```
 dinac-comptable/
   sql/schema.sql          # modèle données
+  sql/patches/003_sync_ops.sql
   scripts/migrate.mjs     # migration
   scripts/seed.mjs        # 5 users + plan minimal
+  src/app/api/sync/       # pull / push / status
   src/app/*/              # modules 1–11
   src/lib/accounting.ts   # règle équilibre écriture
   .pgdata/                # données PostgreSQL locales (gitignored)

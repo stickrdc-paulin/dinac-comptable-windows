@@ -11,6 +11,12 @@ export type SessionUser = {
   role: Role;
 };
 
+export type LoginResult = {
+  user: SessionUser;
+  token: string;
+  expireLe: string;
+};
+
 const COOKIE = "dinac_session";
 const DAYS = 7;
 
@@ -18,10 +24,59 @@ function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
+function sessionUserFromRow(user: {
+  id: string;
+  login: string;
+  nom_complet: string;
+  role: Role;
+}): SessionUser {
+  return {
+    id: user.id,
+    login: user.login,
+    nomComplet: user.nom_complet,
+    role: user.role,
+  };
+}
+
+async function userFromRawToken(token: string): Promise<SessionUser | null> {
+  const res = await query<{
+    id: string;
+    login: string;
+    nom_complet: string;
+    role: Role;
+    actif: boolean;
+  }>(
+    `SELECT u.id, u.login, u.nom_complet, u.role, u.actif
+     FROM sessions s
+     JOIN utilisateurs u ON u.id = s.utilisateur_id
+     WHERE s.jeton = $1 AND s.expire_le > NOW()`,
+    [hashToken(token)]
+  );
+  const user = res.rows[0];
+  if (!user || !user.actif) return null;
+  return sessionUserFromRow(user);
+}
+
+/** Extrait le jeton cookie ou Authorization: Bearer */
+export async function extractSessionToken(
+  req?: Request
+): Promise<string | null> {
+  if (req) {
+    const auth = req.headers.get("authorization");
+    if (auth && auth.toLowerCase().startsWith("bearer ")) {
+      const bearer = auth.slice(7).trim();
+      if (bearer) return bearer;
+    }
+  }
+  const jar = await cookies();
+  return jar.get(COOKIE)?.value ?? null;
+}
+
 export async function login(
   loginName: string,
-  password: string
-): Promise<SessionUser | null> {
+  password: string,
+  options?: { setCookie?: boolean }
+): Promise<LoginResult | null> {
   const res = await query<{
     id: string;
     login: string;
@@ -41,20 +96,23 @@ export async function login(
 
   const token = randomBytes(32).toString("hex");
   const expire = new Date(Date.now() + DAYS * 24 * 60 * 60 * 1000);
+  const expireLe = expire.toISOString();
   await query(
     `INSERT INTO sessions (utilisateur_id, jeton, expire_le)
      VALUES ($1, $2, $3)`,
-    [user.id, hashToken(token), expire.toISOString()]
+    [user.id, hashToken(token), expireLe]
   );
 
-  const jar = await cookies();
-  jar.set(COOKIE, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    expires: expire,
-  });
+  if (options?.setCookie !== false) {
+    const jar = await cookies();
+    jar.set(COOKIE, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      expires: expire,
+    });
+  }
 
   await query(
     `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
@@ -63,52 +121,31 @@ export async function login(
   );
 
   return {
-    id: user.id,
-    login: user.login,
-    nomComplet: user.nom_complet,
-    role: user.role,
+    user: sessionUserFromRow(user),
+    token,
+    expireLe,
   };
 }
 
-export async function logout() {
-  const jar = await cookies();
-  const token = jar.get(COOKIE)?.value;
+export async function logout(req?: Request) {
+  const token = await extractSessionToken(req);
   if (token) {
     await query(`DELETE FROM sessions WHERE jeton = $1`, [hashToken(token)]);
   }
+  const jar = await cookies();
   jar.delete(COOKIE);
 }
 
-export async function getCurrentUser(): Promise<SessionUser | null> {
-  const jar = await cookies();
-  const token = jar.get(COOKIE)?.value;
+export async function getCurrentUser(
+  req?: Request
+): Promise<SessionUser | null> {
+  const token = await extractSessionToken(req);
   if (!token) return null;
-
-  const res = await query<{
-    id: string;
-    login: string;
-    nom_complet: string;
-    role: Role;
-    actif: boolean;
-  }>(
-    `SELECT u.id, u.login, u.nom_complet, u.role, u.actif
-     FROM sessions s
-     JOIN utilisateurs u ON u.id = s.utilisateur_id
-     WHERE s.jeton = $1 AND s.expire_le > NOW()`,
-    [hashToken(token)]
-  );
-  const user = res.rows[0];
-  if (!user || !user.actif) return null;
-  return {
-    id: user.id,
-    login: user.login,
-    nomComplet: user.nom_complet,
-    role: user.role,
-  };
+  return userFromRawToken(token);
 }
 
-export async function requireUser() {
-  const user = await getCurrentUser();
+export async function requireUser(req?: Request) {
+  const user = await getCurrentUser(req);
   if (!user) {
     throw new Error("NON_AUTHENTIFIE");
   }

@@ -5,18 +5,29 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const loginName = String(body?.login || "");
   const password = String(body?.password || "");
+  const client = String(body?.client || "web").toLowerCase();
   if (!loginName || !password) {
     return NextResponse.json(
       { erreur: "Identifiant et mot de passe requis." },
       { status: 400 }
     );
   }
-  const user = await login(loginName, password);
-  if (!user) {
+  const isDesktop = client === "desktop";
+  const result = await login(loginName, password, {
+    setCookie: !isDesktop,
+  });
+  if (!result) {
     return NextResponse.json(
       { erreur: "Identifiants incorrects." },
       { status: 401 }
     );
   }
-  return NextResponse.json({ utilisateur: user });
+  const payload: Record<string, unknown> = {
+    utilisateur: result.user,
+  };
+  if (isDesktop) {
+    payload.token = result.token;
+    payload.expire_le = result.expireLe;
+  }
+  return NextResponse.json(payload);
 }
