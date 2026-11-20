@@ -1,15 +1,19 @@
 import { AppFrame } from "@/components/AppFrame";
+import { getCurrentUser } from "@/lib/auth";
 import { query } from "@/lib/db";
-import { ROLE_LABELS, type Role } from "@/lib/roles";
+import { canManageUsers, type Role } from "@/lib/roles";
+import { UtilisateursClient } from "./UtilisateursClient";
 
 export default async function UtilisateursPage() {
+  const user = await getCurrentUser();
   const res = await query<{
+    id: string;
     login: string;
     nom_complet: string;
     role: Role;
     actif: boolean;
   }>(
-    `SELECT login, nom_complet, role, actif
+    `SELECT id, login, nom_complet, role, actif
      FROM utilisateurs
      ORDER BY login`
   );
@@ -18,31 +22,13 @@ export default async function UtilisateursPage() {
     <AppFrame>
       <h1>Droits / utilisateurs</h1>
       <p className="page-sub">
-        5 utilisateurs nominatifs — administrateur, validateur, saisie,
-        consultation
+        5 utilisateurs nominatifs — rôles, limites et changement de droits
       </p>
-      <div className="panel">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Login</th>
-              <th>Nom</th>
-              <th>Rôle</th>
-              <th>Actif</th>
-            </tr>
-          </thead>
-          <tbody>
-            {res.rows.map((u) => (
-              <tr key={u.login}>
-                <td>{u.login}</td>
-                <td>{u.nom_complet}</td>
-                <td>{ROLE_LABELS[u.role]}</td>
-                <td>{u.actif ? "Oui" : "Non"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <UtilisateursClient
+        users={res.rows}
+        canManage={user ? canManageUsers(user.role) : false}
+        currentUserId={user?.id || ""}
+      />
     </AppFrame>
   );
 }
