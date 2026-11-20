@@ -39,21 +39,21 @@ export const MODULES = [
     slug: "auxiliaire",
     titre: "Auxiliaire (tiers)",
     groupe: "consultation" as const,
-    statut: "prochaine" as const,
+    statut: "actif" as const,
   },
   {
     id: 7,
     slug: "banque",
     titre: "Rapprochement bancaire",
     groupe: "consultation" as const,
-    statut: "prochaine" as const,
+    statut: "actif" as const,
   },
   {
     id: 8,
     slug: "etats",
     titre: "États financiers",
     groupe: "consultation" as const,
-    statut: "prochaine" as const,
+    statut: "actif" as const,
   },
   {
     id: 9,
@@ -74,7 +74,7 @@ export const MODULES = [
     slug: "export",
     titre: "Export",
     groupe: "admin" as const,
-    statut: "prochaine" as const,
+    statut: "actif" as const,
   },
 ] as const;
 

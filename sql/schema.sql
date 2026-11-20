@@ -94,6 +94,9 @@ CREATE TABLE lignes_ecriture (
   libelle       TEXT,
   debit         NUMERIC(18,2) NOT NULL DEFAULT 0 CHECK (debit >= 0),
   credit        NUMERIC(18,2) NOT NULL DEFAULT 0 CHECK (credit >= 0),
+  tiers_id      UUID,
+  lettrage      TEXT,
+  pointe        BOOLEAN NOT NULL DEFAULT FALSE,
   CONSTRAINT ligne_sens_unique CHECK (
     (debit > 0 AND credit = 0) OR (credit > 0 AND debit = 0)
   )
@@ -102,22 +105,42 @@ CREATE TABLE lignes_ecriture (
 CREATE INDEX idx_lignes_compte ON lignes_ecriture(compte_id);
 CREATE INDEX idx_ecritures_date ON ecritures(date_ecriture);
 
--- Module 6 — Auxiliaire (stub)
+-- Module 6 — Auxiliaire (tiers)
 CREATE TABLE tiers (
   id            UUID PRIMARY KEY DEFAULT dinac_uuid(),
   code          TEXT NOT NULL UNIQUE,
   nom           TEXT NOT NULL,
   type_tiers    TEXT NOT NULL CHECK (type_tiers IN ('fournisseur','client','autre')),
+  compte_id     UUID REFERENCES comptes(id),
+  telephone     TEXT,
+  email         TEXT,
   actif         BOOLEAN NOT NULL DEFAULT TRUE
 );
 
--- Module 7 — Banque (stub)
+ALTER TABLE lignes_ecriture
+  ADD CONSTRAINT lignes_ecriture_tiers_id_fkey
+  FOREIGN KEY (tiers_id) REFERENCES tiers(id);
+
+CREATE INDEX idx_lignes_tiers ON lignes_ecriture(tiers_id);
+
+-- Module 7 — Banque / rapprochement
 CREATE TABLE comptes_bancaires (
   id            UUID PRIMARY KEY DEFAULT dinac_uuid(),
   code          TEXT NOT NULL UNIQUE,
   libelle       TEXT NOT NULL,
   compte_id     UUID REFERENCES comptes(id),
   iban          TEXT
+);
+
+CREATE TABLE releves_bancaires (
+  id                 UUID PRIMARY KEY DEFAULT dinac_uuid(),
+  compte_bancaire_id UUID NOT NULL REFERENCES comptes_bancaires(id) ON DELETE CASCADE,
+  date_operation     DATE NOT NULL,
+  libelle            TEXT NOT NULL,
+  montant            NUMERIC(18,2) NOT NULL,
+  pointe             BOOLEAN NOT NULL DEFAULT FALSE,
+  ligne_ecriture_id  UUID REFERENCES lignes_ecriture(id),
+  cree_le            TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Module 10 — Traçabilité

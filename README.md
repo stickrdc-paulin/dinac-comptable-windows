@@ -34,16 +34,21 @@ Logiciel de comptabilité web pour **5 utilisateurs nominatifs**, hébergé Clou
 | Base | **PostgreSQL 18** (cluster local dédié port **55432**) |
 | UI | CSS sobre, français, pas de landing marketing |
 
-## Ce qui est opérationnel (tranche 1 + UX P0)
+## Ce qui est opérationnel (modules 1–11)
 
-1. **Plan comptable** — CRUD (création / modification / suppression-désactivation).
-2. **Saisie d’écritures** — grille débit/crédit, totaux, enchaînement (journal/date conservés), détail `/ecritures/[id]`.
-3. **Journaux** — filtre journal + période, lien vers saisie.
-4. **Grand livre** — mouvements + solde cumulé + filtre période.
-5. **Balance** — soldes D/C/solde par compte sur période (plus stub).
-6. **Utilisateurs** + **Traçabilité** (audit).
-7. Topbar **exercice ouvert** · UI dense type logiciel comptable bureau · stubs restants = « Prochaine livraison ».
-8. Live : https://dinac.stickrdc.cd
+1. **Plan comptable** — CRUD.
+2. **Saisie d’écritures** — grille D/C, totaux, enchaînement, détail `/ecritures/[id]`.
+3. **Journaux** — filtre journal + période.
+4. **Grand livre** — mouvements + solde cumulé + période.
+5. **Balance** — soldes D/C/solde.
+6. **Auxiliaire (tiers)** — CRUD, compte collectif, lettrage simple.
+7. **Rapprochement bancaire** — comptes banque, pointage, import relevé CSV.
+8. **États** — compte de résultat, situation, balance.
+9. **Droits / utilisateurs** — 5 comptes nominatifs.
+10. **Traçabilité** — audit filtrable + export.
+11. **Export** — CSV comptes / écritures / balance / tiers / audit.
+
+Topbar **exercice ouvert** · UX familière Sage 100 (lecture seule) · Live : https://dinac.stickrdc.cd
 
 ## Prérequis
 

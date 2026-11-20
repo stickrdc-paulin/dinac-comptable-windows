@@ -1,0 +1,61 @@
+import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { canWriteMetier } from "@/lib/roles";
+import { query } from "@/lib/db";
+
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
+  }
+  const res = await query(
+    `SELECT t.id, t.code, t.nom, t.type_tiers, t.actif, t.telephone, t.email,
+            t.compte_id, c.numero AS compte_numero, c.libelle AS compte_libelle
+     FROM tiers t
+     LEFT JOIN comptes c ON c.id = t.compte_id
+     ORDER BY t.code`
+  );
+  return NextResponse.json({ tiers: res.rows });
+}
+
+export async function POST(req: Request) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
+  }
+  if (!canWriteMetier(user.role)) {
+    return NextResponse.json({ erreur: "Droit insuffisant." }, { status: 403 });
+  }
+  const body = await req.json().catch(() => null);
+  const code = String(body?.code || "").trim().toUpperCase();
+  const nom = String(body?.nom || "").trim();
+  const typeTiers = String(body?.typeTiers || body?.type_tiers || "");
+  const compteId = body?.compteId ? String(body.compteId) : null;
+  const telephone = body?.telephone ? String(body.telephone) : null;
+  const email = body?.email ? String(body.email) : null;
+
+  if (!code || !nom || !["fournisseur", "client", "autre"].includes(typeTiers)) {
+    return NextResponse.json({ erreur: "Champs incomplets." }, { status: 400 });
+  }
+
+  try {
+    const res = await query(
+      `INSERT INTO tiers (code, nom, type_tiers, compte_id, telephone, email)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, code, nom, type_tiers, actif`,
+      [code, nom, typeTiers, compteId, telephone, email]
+    );
+    await query(
+      `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
+       VALUES ($1, 'creation', 'tiers', $2, $3::jsonb)`,
+      [user.id, res.rows[0].id, JSON.stringify({ code, nom, typeTiers })]
+    );
+    return NextResponse.json({ tiers: res.rows[0] }, { status: 201 });
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : "Erreur";
+    if (/unique|duplicate/i.test(msg)) {
+      return NextResponse.json({ erreur: "Code tiers déjà utilisé." }, { status: 409 });
+    }
+    return NextResponse.json({ erreur: msg }, { status: 400 });
+  }
+}

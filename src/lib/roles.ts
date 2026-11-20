@@ -29,3 +29,11 @@ export function canSaisirEcritures(role: Role) {
 export function canManageUsers(role: Role) {
   return role === "administrateur";
 }
+
+export function canWriteMetier(role: Role) {
+  return (
+    role === "administrateur" ||
+    role === "validateur" ||
+    role === "saisie"
+  );
+}

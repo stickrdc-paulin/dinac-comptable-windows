@@ -1,0 +1,345 @@
+"use client";
+
+import { FormEvent, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+
+type Compte = { id: string; numero: string; libelle: string };
+type Tiers = {
+  id: string;
+  code: string;
+  nom: string;
+  type_tiers: string;
+  actif: boolean;
+  telephone: string | null;
+  email: string | null;
+  compte_id: string | null;
+  compte_numero: string | null;
+  compte_libelle: string | null;
+};
+type Mouvement = {
+  ligne_id: string;
+  ecriture_id: string;
+  date_ecriture: string;
+  journal_code: string;
+  numero_ecriture: number;
+  libelle: string;
+  debit: string;
+  credit: string;
+  lettrage: string | null;
+  compte_numero: string;
+};
+
+const TYPE_LABELS: Record<string, string> = {
+  fournisseur: "Fournisseur",
+  client: "Client",
+  autre: "Autre",
+};
+
+export function AuxiliaireClient({
+  comptes,
+  tiers,
+  selectedId,
+  mouvements,
+  canWrite,
+}: {
+  comptes: Compte[];
+  tiers: Tiers[];
+  selectedId: string;
+  mouvements: Mouvement[];
+  canWrite: boolean;
+}) {
+  const router = useRouter();
+  const [erreur, setErreur] = useState("");
+  const [ok, setOk] = useState("");
+  const [selectedLignes, setSelectedLignes] = useState<string[]>([]);
+  const [codeLettrage, setCodeLettrage] = useState("A");
+
+  const selected = useMemo(
+    () => tiers.find((t) => t.id === selectedId) || null,
+    [tiers, selectedId]
+  );
+
+  const totD = mouvements.reduce((s, m) => s + Number(m.debit), 0);
+  const totC = mouvements.reduce((s, m) => s + Number(m.credit), 0);
+
+  async function creer(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setErreur("");
+    setOk("");
+    const fd = new FormData(e.currentTarget);
+    const res = await fetch("/api/tiers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code: fd.get("code"),
+        nom: fd.get("nom"),
+        typeTiers: fd.get("typeTiers"),
+        compteId: fd.get("compteId") || null,
+        telephone: fd.get("telephone") || null,
+        email: fd.get("email") || null,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErreur(data.erreur || "Création impossible.");
+      return;
+    }
+    setOk(`Tiers ${data.tiers.code} créé.`);
+    e.currentTarget.reset();
+    router.refresh();
+  }
+
+  async function desactiver(id: string) {
+    if (!confirm("Désactiver ce tiers ?")) return;
+    await fetch(`/api/tiers/${id}`, { method: "DELETE" });
+    router.push("/auxiliaire");
+    router.refresh();
+  }
+
+  async function lettrer(clear = false) {
+    setErreur("");
+    const res = await fetch("/api/tiers/lettrage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ligneIds: selectedLignes,
+        code: codeLettrage,
+        clear,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErreur(data.erreur || "Lettrage impossible.");
+      return;
+    }
+    setSelectedLignes([]);
+    setOk(clear ? "Lettrage retiré." : `Lettré : ${codeLettrage}`);
+    router.refresh();
+  }
+
+  function toggleLigne(id: string) {
+    setSelectedLignes((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
+
+  return (
+    <>
+      {canWrite ? (
+        <form className="panel" onSubmit={creer}>
+          <h2>Nouveau tiers</h2>
+          <div className="grid-form">
+            <label>
+              Code
+              <input name="code" required placeholder="F001" />
+            </label>
+            <label>
+              Nom
+              <input name="nom" required />
+            </label>
+            <label>
+              Type
+              <select name="typeTiers" defaultValue="fournisseur">
+                <option value="fournisseur">Fournisseur</option>
+                <option value="client">Client</option>
+                <option value="autre">Autre</option>
+              </select>
+            </label>
+            <label>
+              Compte collectif
+              <select name="compteId" defaultValue="">
+                <option value="">—</option>
+                {comptes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.numero} — {c.libelle}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Téléphone
+              <input name="telephone" />
+            </label>
+            <label>
+              E-mail
+              <input name="email" type="email" />
+            </label>
+          </div>
+          <button className="btn" type="submit">
+            Enregistrer le tiers
+          </button>
+        </form>
+      ) : null}
+
+      {erreur ? <p className="error">{erreur}</p> : null}
+      {ok ? <p className="muted">{ok}</p> : null}
+
+      <div className="panel">
+        <h2>Liste des tiers</h2>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Nom</th>
+              <th>Type</th>
+              <th>Compte collectif</th>
+              <th>Actif</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {tiers.map((t) => (
+              <tr
+                key={t.id}
+                className="clickable"
+                onClick={() => router.push(`/auxiliaire?tiersId=${t.id}`)}
+              >
+                <td>
+                  <Link
+                    href={`/auxiliaire?tiersId=${t.id}`}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {t.code}
+                  </Link>
+                </td>
+                <td>{t.nom}</td>
+                <td>{TYPE_LABELS[t.type_tiers] || t.type_tiers}</td>
+                <td>
+                  {t.compte_numero
+                    ? `${t.compte_numero} — ${t.compte_libelle}`
+                    : "—"}
+                </td>
+                <td>{t.actif ? "Oui" : "Non"}</td>
+                <td>
+                  {canWrite && t.actif ? (
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        desactiver(t.id);
+                      }}
+                    >
+                      Désactiver
+                    </button>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+            {tiers.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="muted">
+                  Aucun tiers.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+
+      {selected ? (
+        <div className="panel">
+          <h2>
+            Mouvements — {selected.code} {selected.nom}
+          </h2>
+          <p className="page-sub" style={{ marginTop: 0 }}>
+            Lignes liées au tiers ou au compte collectif{" "}
+            {selected.compte_numero || "—"}. Cochez pour lettrer.
+          </p>
+          {canWrite ? (
+            <div className="actions" style={{ marginBottom: "0.5rem" }}>
+              <label style={{ flexDirection: "row", alignItems: "center", gap: "0.35rem" }}>
+                Code
+                <input
+                  value={codeLettrage}
+                  onChange={(e) => setCodeLettrage(e.target.value)}
+                  style={{ width: "4rem" }}
+                />
+              </label>
+              <button
+                type="button"
+                className="btn"
+                disabled={selectedLignes.length === 0}
+                onClick={() => lettrer(false)}
+              >
+                Lettrer ({selectedLignes.length})
+              </button>
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={selectedLignes.length === 0}
+                onClick={() => lettrer(true)}
+              >
+                Délettrer
+              </button>
+            </div>
+          ) : null}
+          <table className="table">
+            <thead>
+              <tr>
+                <th></th>
+                <th>Date</th>
+                <th>Jnl</th>
+                <th>N°</th>
+                <th>Compte</th>
+                <th>Libellé</th>
+                <th className="num">Débit</th>
+                <th className="num">Crédit</th>
+                <th>Lettrage</th>
+              </tr>
+            </thead>
+            <tbody>
+              {mouvements.map((m) => (
+                <tr key={m.ligne_id}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      checked={selectedLignes.includes(m.ligne_id)}
+                      onChange={() => toggleLigne(m.ligne_id)}
+                    />
+                  </td>
+                  <td>{m.date_ecriture}</td>
+                  <td>{m.journal_code}</td>
+                  <td>
+                    <Link href={`/ecritures/${m.ecriture_id}`}>
+                      {m.numero_ecriture}
+                    </Link>
+                  </td>
+                  <td>{m.compte_numero}</td>
+                  <td>{m.libelle}</td>
+                  <td className="num">
+                    {Number(m.debit) > 0 ? Number(m.debit).toFixed(2) : ""}
+                  </td>
+                  <td className="num">
+                    {Number(m.credit) > 0 ? Number(m.credit).toFixed(2) : ""}
+                  </td>
+                  <td>{m.lettrage || "—"}</td>
+                </tr>
+              ))}
+              {mouvements.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="muted">
+                    Aucun mouvement pour ce tiers.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th colSpan={6}>Totaux</th>
+                <th className="num">{totD.toFixed(2)}</th>
+                <th className="num">{totC.toFixed(2)}</th>
+                <th className="num">{(totD - totC).toFixed(2)}</th>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      ) : (
+        <div className="panel muted">
+          Sélectionnez un tiers pour voir les mouvements et le lettrage.
+        </div>
+      )}
+    </>
+  );
+}

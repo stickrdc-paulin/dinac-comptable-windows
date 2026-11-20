@@ -42,11 +42,13 @@ export async function POST(req: Request) {
             libelle?: string;
             debit?: number;
             credit?: number;
+            tiersId?: string;
           }) => ({
             compteId: String(l.compteId || ""),
             libelle: l.libelle ? String(l.libelle) : undefined,
             debit: Number(l.debit || 0),
             credit: Number(l.credit || 0),
+            tiersId: l.tiersId ? String(l.tiersId) : undefined,
           })
         )
       : [];

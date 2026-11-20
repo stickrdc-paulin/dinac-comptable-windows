@@ -44,7 +44,7 @@ export function AppShell({ user, exercice, children }: Props) {
                     key={m.slug}
                     href={`/${m.slug}`}
                     className={`${pathname.startsWith(`/${m.slug}`) ? "active" : ""} ${
-                      m.statut === "prochaine" ? "stub" : ""
+                      (m.statut as string) === "prochaine" ? "stub" : ""
                     }`}
                   >
                     {m.titre}

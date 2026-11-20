@@ -36,12 +36,12 @@ try {
 
   for (const u of users) {
     const hash = await bcrypt.hash(u.pass, 10);
+    // Ne pas écraser le mot de passe en prod si le login existe déjà
     await client.query(
       `INSERT INTO utilisateurs (login, nom_complet, mot_de_passe, role)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (login) DO UPDATE SET
          nom_complet = EXCLUDED.nom_complet,
-         mot_de_passe = EXCLUDED.mot_de_passe,
          role = EXCLUDED.role,
          modifie_le = NOW()`,
       [u.login, u.nom, hash, u.role]
@@ -90,8 +90,37 @@ try {
     );
   }
 
+  const c401 = await client.query(`SELECT id FROM comptes WHERE numero = '401000'`);
+  const c411 = await client.query(`SELECT id FROM comptes WHERE numero = '411000'`);
+  const c512 = await client.query(`SELECT id FROM comptes WHERE numero = '512000'`);
+
+  if (c401.rows[0]) {
+    await client.query(
+      `INSERT INTO tiers (code, nom, type_tiers, compte_id)
+       VALUES ('F001', 'Fournisseur Démo', 'fournisseur', $1)
+       ON CONFLICT (code) DO UPDATE SET nom = EXCLUDED.nom, compte_id = EXCLUDED.compte_id`,
+      [c401.rows[0].id]
+    );
+  }
+  if (c411.rows[0]) {
+    await client.query(
+      `INSERT INTO tiers (code, nom, type_tiers, compte_id)
+       VALUES ('C001', 'Client Démo', 'client', $1)
+       ON CONFLICT (code) DO UPDATE SET nom = EXCLUDED.nom, compte_id = EXCLUDED.compte_id`,
+      [c411.rows[0].id]
+    );
+  }
+  if (c512.rows[0]) {
+    await client.query(
+      `INSERT INTO comptes_bancaires (code, libelle, compte_id, iban)
+       VALUES ('BQ01', 'Compte principal DINAC', $1, NULL)
+       ON CONFLICT (code) DO UPDATE SET libelle = EXCLUDED.libelle, compte_id = EXCLUDED.compte_id`,
+      [c512.rows[0].id]
+    );
+  }
+
   await client.query("COMMIT");
-  console.log("Seed OK — 5 utilisateurs nominatifs");
+  console.log("Seed OK — 5 utilisateurs nominatifs + tiers/banque démo");
   console.log("Identifiants de démo (à changer en production) :");
   for (const u of users) {
     console.log(`  ${u.login} / ${u.pass} (${u.role})`);
