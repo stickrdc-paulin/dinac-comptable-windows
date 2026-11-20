@@ -15,4 +15,6 @@ contextBridge.exposeInMainWorld("dinac", {
     ipcRenderer.invoke("comptes:createLocal", payload),
   listOutbox: () => ipcRenderer.invoke("outbox:list"),
   probeNas: (nasPath) => ipcRenderer.invoke("nas:probe", nasPath),
+  exportDay: (jour) => ipcRenderer.invoke("day:export", { jour }),
+  importDay: () => ipcRenderer.invoke("day:import"),
 });

@@ -1,12 +1,16 @@
 # DINAC Comptable — client Windows (tranche 1)
 
-Prototype installable **Electron** qui parle à l’API web `dinac.stickrdc.cd` :
+Prototype installable **Electron** qui parle à l’API web `dinac.stickrdc.cd`.
 
-- Login Bearer (`client: "desktop"`)
-- Lecture / création **plan comptable**
-- File d’attente offline (`%AppData%\DINAC\…\outbox.jsonl`)
-- Miroir NAS (chemin configurable)
-- Détection online / offline + sync périodique
+**Règles Stick :** login online-only → session locale offline · sync auto à la reconnexion · export/import jour peer (JSON + HTML→PDF) · cible 100 % modules offline (T2).
+
+Déjà dans ce scaffold :
+
+- Login Bearer (`client: "desktop"`) — **Internet obligatoire** pour valider
+- Session locale (reprise hors ligne si non expirée)
+- Plan comptable local + outbox + miroir NAS
+- Sync périodique + **auto** offline→online
+- **Exporter le jour** / **Importer un paquet** (`dinac-day-pack`)
 
 Cadrage : store Project `docs/dinac-windows-sync.md`.
 

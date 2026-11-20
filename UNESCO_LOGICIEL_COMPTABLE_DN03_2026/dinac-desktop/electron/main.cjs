@@ -3,6 +3,7 @@ const {
   BrowserWindow,
   ipcMain,
   safeStorage,
+  dialog,
   net,
 } = require("electron");
 const path = require("node:path");
@@ -10,6 +11,8 @@ const fs = require("node:fs");
 const { randomUUID } = require("node:crypto");
 
 const isDev = !app.isPackaged;
+const DAY_PACK_FORMAT = "dinac-day-pack";
+const DAY_PACK_VERSION = 1;
 
 function userDataPaths() {
   const root = path.join(app.getPath("userData"), "dinac");
@@ -20,11 +23,35 @@ function userDataPaths() {
     snapshot: path.join(root, "snapshot-comptes.json"),
     outbox: path.join(root, "outbox.jsonl"),
     meta: path.join(root, "meta.json"),
+    poste: path.join(root, "poste-id.txt"),
   };
 }
 
 function ensureDir(p) {
   fs.mkdirSync(p, { recursive: true });
+}
+
+function getPosteId() {
+  const { poste, root } = userDataPaths();
+  ensureDir(root);
+  if (fs.existsSync(poste)) {
+    return fs.readFileSync(poste, "utf8").trim();
+  }
+  const id = randomUUID();
+  fs.writeFileSync(poste, id, "utf8");
+  return id;
+}
+
+function localDateISO(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function opOnJour(op, jour) {
+  const created = String(op.created_at || "").slice(0, 10);
+  return created === jour;
 }
 
 function readJson(file, fallback) {
@@ -180,6 +207,7 @@ function saveSnapshot(records, serveurHeure) {
   ensureDir(root);
   writeJson(snapshot, { serveur_heure: serveurHeure, records });
   writeJson(meta, {
+    ...readJson(meta, {}),
     last_pull_at: new Date().toISOString(),
     serveur_heure: serveurHeure,
     count: records.length,
@@ -264,14 +292,59 @@ app.on("window-all-closed", () => {
 ipcMain.handle("config:get", () => loadConfig());
 ipcMain.handle("config:set", (_e, partial) => saveConfig(partial || {}));
 
+function readLocalSession() {
+  const meta = readJson(userDataPaths().meta, {});
+  const tokenPresent = Boolean(loadToken());
+  if (!tokenPresent || !meta.user) {
+    return {
+      ok: false,
+      reason: "none",
+      tokenPresent: false,
+      utilisateur: null,
+    };
+  }
+  if (meta.expire_le && new Date(meta.expire_le).getTime() <= Date.now()) {
+    return {
+      ok: false,
+      reason: "expired",
+      tokenPresent: true,
+      utilisateur: meta.user,
+      expire_le: meta.expire_le,
+    };
+  }
+  return {
+    ok: true,
+    reason: "local",
+    tokenPresent: true,
+    utilisateur: meta.user,
+    expire_le: meta.expire_le || null,
+    logged_in_at: meta.logged_in_at || null,
+    mode: "session_locale",
+  };
+}
+
 ipcMain.handle("auth:login", async (_e, { login, password }) => {
   const cfg = loadConfig();
   const base = String(cfg.apiUrl || "").replace(/\/$/, "");
-  const res = await fetch(`${base}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ login, password, client: "desktop" }),
-  });
+  let res;
+  try {
+    res = await fetch(`${base}/api/auth/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ login, password, client: "desktop" }),
+    });
+  } catch (e) {
+    return {
+      ok: false,
+      offline: true,
+      erreur:
+        "Internet requis pour valider le compte (vérification base en ligne).",
+      detail: e instanceof Error ? e.message : "network",
+    };
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     return { ok: false, erreur: data.erreur || `HTTP ${res.status}` };
@@ -289,27 +362,32 @@ ipcMain.handle("auth:login", async (_e, { login, password }) => {
     user: data.utilisateur,
     expire_le: data.expire_le,
     logged_in_at: new Date().toISOString(),
+    poste_id: getPosteId(),
   });
-  return { ok: true, utilisateur: data.utilisateur, expire_le: data.expire_le };
+  return {
+    ok: true,
+    utilisateur: data.utilisateur,
+    expire_le: data.expire_le,
+    mode: "session_locale",
+  };
 });
 
 ipcMain.handle("auth:logout", async () => {
   try {
     await apiFetch("/api/auth/logout", { method: "POST" });
   } catch {
-    /* ignore */
+    /* offline logout = clear local only */
   }
   clearToken();
+  const meta = readJson(userDataPaths().meta, {});
+  delete meta.user;
+  delete meta.expire_le;
+  delete meta.logged_in_at;
+  writeJson(userDataPaths().meta, meta);
   return { ok: true };
 });
 
-ipcMain.handle("auth:session", () => {
-  const meta = readJson(userDataPaths().meta, {});
-  return {
-    tokenPresent: Boolean(loadToken()),
-    utilisateur: meta.user || null,
-  };
-});
+ipcMain.handle("auth:session", () => readLocalSession());
 
 ipcMain.handle("net:online", async () => {
   const cfg = loadConfig();
@@ -462,5 +540,174 @@ ipcMain.handle("nas:probe", (_e, nasPath) => {
   return nasReachable(pathToUse);
 });
 
-// silence unused import warning if net unused
+function buildDayPack(jour) {
+  const day = jour || localDateISO();
+  const session = readLocalSession();
+  const ops = readOutbox().filter((op) => opOnJour(op, day));
+  const snap = loadSnapshot();
+  const compteIds = new Set();
+  for (const op of ops) {
+    if (op.entity === "comptes" || op.entity === "compte") {
+      const id = op.payload && op.payload.id;
+      if (id) compteIds.add(id);
+    }
+  }
+  const comptesLies = (snap.records || []).filter((r) => compteIds.has(r.id));
+  return {
+    format: DAY_PACK_FORMAT,
+    version: DAY_PACK_VERSION,
+    jour: day,
+    exporte_le: new Date().toISOString(),
+    exporteur: session.utilisateur || null,
+    poste_id: getPosteId(),
+    ops,
+    comptes_lies: comptesLies,
+    resume: {
+      comptes: ops.filter((o) => o.entity === "comptes" || o.entity === "compte")
+        .length,
+      ecritures: ops.filter((o) => o.entity === "ecritures").length,
+      total_ops: ops.length,
+    },
+  };
+}
+
+function dayPackToHtml(pack) {
+  const rows = (pack.ops || [])
+    .map(
+      (op) =>
+        `<tr><td>${op.created_at || ""}</td><td>${op.entity}</td><td>${op.action}</td><td><code>${op.client_op_id}</code></td><td><pre>${JSON.stringify(op.payload || {}, null, 0)}</pre></td></tr>`
+    )
+    .join("");
+  const who = pack.exporteur
+    ? `${pack.exporteur.nomComplet || ""} (${pack.exporteur.login || ""})`
+    : "—";
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"/><title>DINAC — données du ${pack.jour}</title>
+<style>body{font-family:Segoe UI,sans-serif;margin:24px;color:#122}h1{font-size:1.3rem}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #ccc;padding:6px;vertical-align:top}pre{white-space:pre-wrap;margin:0;font-size:11px}.hint{color:#555;margin-top:1rem}</style></head><body>
+<h1>DINAC Comptable — export du jour ${pack.jour}</h1>
+<p>Exporté le ${pack.exporte_le} · Par ${who} · Poste ${pack.poste_id}</p>
+<p>Résumé : ${pack.resume.total_ops} opération(s) · comptes ${pack.resume.comptes} · écritures ${pack.resume.ecritures}</p>
+<table><thead><tr><th>Heure</th><th>Entité</th><th>Action</th><th>Op ID</th><th>Données</th></tr></thead><tbody>${rows || "<tr><td colspan=5>Aucune opération ce jour (file vide).</td></tr>"}</tbody></table>
+<p class="hint">Fichier machine compagnon : .dinac.json · Pour PDF : Imprimer cette page (Ctrl+P) → Enregistrer au format PDF.</p>
+</body></html>`;
+}
+
+function applyComptePayloadLocal(op) {
+  const action = String(op.action || "").toLowerCase();
+  const p = op.payload || {};
+  const snap = loadSnapshot();
+  let records = [...(snap.records || [])];
+  if (action === "create") {
+    if (!records.some((r) => r.id === p.id)) {
+      records.push({
+        id: p.id,
+        numero: p.numero,
+        libelle: p.libelle,
+        classe: p.classe,
+        type_compte: p.type_compte,
+        sens_solde: p.sens_solde,
+        actif: p.actif !== false,
+        cree_le: p.cree_le || op.created_at,
+        modifie_le: p.modifie_le || op.created_at,
+      });
+    }
+  } else if (action === "update" || action === "deactivate") {
+    records = records.map((r) => {
+      if (r.id !== p.id) return r;
+      return {
+        ...r,
+        libelle: p.libelle != null ? p.libelle : r.libelle,
+        actif: action === "deactivate" ? false : Boolean(p.actif ?? r.actif),
+        modifie_le: new Date().toISOString(),
+      };
+    });
+  }
+  records.sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
+  saveSnapshot(records, snap.serveur_heure);
+}
+
+ipcMain.handle("day:export", async (_e, { jour } = {}) => {
+  const pack = buildDayPack(jour);
+  const win = BrowserWindow.getFocusedWindow();
+  const defaultName = `DINAC-jour-${pack.jour}-${getPosteId().slice(0, 8)}`;
+  const save = await dialog.showSaveDialog(win || undefined, {
+    title: "Exporter les données du jour",
+    defaultPath: path.join(app.getPath("documents"), `${defaultName}.dinac.json`),
+    filters: [{ name: "Paquet DINAC", extensions: ["dinac.json", "json"] }],
+  });
+  if (save.canceled || !save.filePath) {
+    return { ok: false, annule: true };
+  }
+  let jsonPath = save.filePath;
+  if (!jsonPath.endsWith(".json")) jsonPath += ".dinac.json";
+  const htmlPath = jsonPath.replace(/\.dinac\.json$/i, ".html").replace(/\.json$/i, ".html");
+  fs.writeFileSync(jsonPath, JSON.stringify(pack, null, 2), "utf8");
+  fs.writeFileSync(htmlPath, dayPackToHtml(pack), "utf8");
+  return {
+    ok: true,
+    jour: pack.jour,
+    ops: pack.ops.length,
+    jsonPath,
+    htmlPath,
+    hint: "Ouvrir le HTML et Imprimer → PDF si besoin d’un envoi lisible.",
+  };
+});
+
+ipcMain.handle("day:import", async () => {
+  const win = BrowserWindow.getFocusedWindow();
+  const open = await dialog.showOpenDialog(win || undefined, {
+    title: "Importer un paquet jour DINAC",
+    filters: [{ name: "Paquet DINAC", extensions: ["dinac.json", "json"] }],
+    properties: ["openFile"],
+  });
+  if (open.canceled || !open.filePaths[0]) {
+    return { ok: false, annule: true };
+  }
+  let pack;
+  try {
+    pack = JSON.parse(fs.readFileSync(open.filePaths[0], "utf8"));
+  } catch (e) {
+    return {
+      ok: false,
+      erreur: e instanceof Error ? e.message : "JSON invalide",
+    };
+  }
+  if (pack.format !== DAY_PACK_FORMAT || Number(pack.version) !== DAY_PACK_VERSION) {
+    return {
+      ok: false,
+      erreur: "Format non reconnu (dinac-day-pack v1 attendu).",
+    };
+  }
+  const existing = readOutbox();
+  const seen = new Set(existing.map((o) => o.client_op_id));
+  let added = 0;
+  const next = [...existing];
+  for (const op of pack.ops || []) {
+    if (!op.client_op_id || seen.has(op.client_op_id)) continue;
+    next.push(op);
+    seen.add(op.client_op_id);
+    added += 1;
+    if (op.entity === "comptes" || op.entity === "compte") {
+      applyComptePayloadLocal(op);
+    }
+  }
+  writeOutbox(next);
+  writeJson(userDataPaths().meta, {
+    ...readJson(userDataPaths().meta, {}),
+    last_peer_import: {
+      at: new Date().toISOString(),
+      from: pack.exporteur || null,
+      jour: pack.jour,
+      added,
+      file: open.filePaths[0],
+    },
+  });
+  return {
+    ok: true,
+    jour: pack.jour,
+    added,
+    pending: next.length,
+    exporteur: pack.exporteur || null,
+  };
+});
+
 void net;

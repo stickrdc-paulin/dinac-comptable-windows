@@ -31,11 +31,20 @@ export type DinacApi = {
   login: (
     login: string,
     password: string
-  ) => Promise<{ ok: boolean; utilisateur?: DinacUser; erreur?: string }>;
+  ) => Promise<{
+    ok: boolean;
+    utilisateur?: DinacUser;
+    erreur?: string;
+    offline?: boolean;
+  }>;
   logout: () => Promise<{ ok: boolean }>;
   session: () => Promise<{
+    ok: boolean;
+    reason?: string;
     tokenPresent: boolean;
     utilisateur: DinacUser | null;
+    expire_le?: string | null;
+    mode?: string;
   }>;
   online: () => Promise<{
     online: boolean;
@@ -70,6 +79,24 @@ export type DinacApi = {
   }) => Promise<{ record: Compte; pending: number }>;
   listOutbox: () => Promise<unknown[]>;
   probeNas: (nasPath?: string) => Promise<{ ok: boolean; reason?: string }>;
+  exportDay: (jour?: string) => Promise<{
+    ok: boolean;
+    annule?: boolean;
+    jour?: string;
+    ops?: number;
+    jsonPath?: string;
+    htmlPath?: string;
+    hint?: string;
+    erreur?: string;
+  }>;
+  importDay: () => Promise<{
+    ok: boolean;
+    annule?: boolean;
+    jour?: string;
+    added?: number;
+    pending?: number;
+    erreur?: string;
+  }>;
 };
 
 declare global {
