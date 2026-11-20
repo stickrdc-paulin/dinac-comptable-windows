@@ -334,6 +334,71 @@ textarea:focus {
   color: var(--ok);
 }
 
+.home-intro p {
+  margin: 0 0 0.55rem;
+  max-width: 72ch;
+}
+
+.partner-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.partner-card {
+  border: 1px solid var(--line);
+  background: #f8fafc;
+  padding: 0.7rem 0.75rem 0.8rem;
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-height: 100%;
+}
+
+.partner-level {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.partner-logo-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+  padding: 0.35rem 0.25rem;
+  background: #fff;
+  border: 1px solid var(--line-soft);
+}
+
+.partner-logo {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 64px;
+  object-fit: contain;
+}
+
+.partner-card h3 {
+  margin: 0.15rem 0 0;
+  font-size: 1.05rem;
+}
+
+.partner-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+@media (max-width: 960px) {
+  .partner-levels {
+    grid-template-columns: 1fr;
+  }
+}
+
 .role-guides {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));

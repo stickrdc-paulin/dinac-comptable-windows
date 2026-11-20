@@ -1,0 +1,7 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="480" height="120" viewBox="0 0 480 120" role="img" aria-label="STICK RDC">
+  <rect width="480" height="120" fill="#ffffff"/>
+  <rect x="16" y="28" width="64" height="64" rx="8" fill="#1a3a6b"/>
+  <text x="48" y="72" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="700" fill="#ffffff">S</text>
+  <text x="100" y="58" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="700" fill="#1a3a6b">STICK RDC</text>
+  <text x="100" y="86" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#5a6573">Éditeur · hébergement &amp; support</text>
+</svg>
