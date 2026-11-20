@@ -1,0 +1,466 @@
+const {
+  app,
+  BrowserWindow,
+  ipcMain,
+  safeStorage,
+  net,
+} = require("electron");
+const path = require("node:path");
+const fs = require("node:fs");
+const { randomUUID } = require("node:crypto");
+
+const isDev = !app.isPackaged;
+
+function userDataPaths() {
+  const root = path.join(app.getPath("userData"), "dinac");
+  return {
+    root,
+    config: path.join(root, "config.json"),
+    token: path.join(root, "token.bin"),
+    snapshot: path.join(root, "snapshot-comptes.json"),
+    outbox: path.join(root, "outbox.jsonl"),
+    meta: path.join(root, "meta.json"),
+  };
+}
+
+function ensureDir(p) {
+  fs.mkdirSync(p, { recursive: true });
+}
+
+function readJson(file, fallback) {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson(file, data) {
+  ensureDir(path.dirname(file));
+  fs.writeFileSync(file, JSON.stringify(data, null, 2), "utf8");
+}
+
+function defaultConfig() {
+  return {
+    apiUrl: "https://dinac.stickrdc.cd",
+    nasPath: "",
+    syncIntervalSec: 20,
+  };
+}
+
+function loadConfig() {
+  const { config } = userDataPaths();
+  return { ...defaultConfig(), ...readJson(config, {}) };
+}
+
+function saveConfig(partial) {
+  const next = { ...loadConfig(), ...partial };
+  writeJson(userDataPaths().config, next);
+  return next;
+}
+
+function saveToken(token) {
+  const { token: tokenFile, root } = userDataPaths();
+  ensureDir(root);
+  if (safeStorage.isEncryptionAvailable()) {
+    const buf = safeStorage.encryptString(token);
+    fs.writeFileSync(tokenFile, buf);
+  } else {
+    fs.writeFileSync(tokenFile + ".txt", token, "utf8");
+  }
+}
+
+function loadToken() {
+  const { token: tokenFile } = userDataPaths();
+  try {
+    if (fs.existsSync(tokenFile) && safeStorage.isEncryptionAvailable()) {
+      return safeStorage.decryptString(fs.readFileSync(tokenFile));
+    }
+    const plain = tokenFile + ".txt";
+    if (fs.existsSync(plain)) return fs.readFileSync(plain, "utf8");
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+function clearToken() {
+  const { token: tokenFile } = userDataPaths();
+  for (const f of [tokenFile, tokenFile + ".txt"]) {
+    try {
+      fs.unlinkSync(f);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+function nasMirrorPaths(nasPath) {
+  if (!nasPath || !String(nasPath).trim()) return null;
+  const base = path.join(String(nasPath).trim(), "dinac-sync");
+  return {
+    base,
+    outbox: path.join(base, "outbox.jsonl"),
+    snapshot: path.join(base, "snapshot-comptes.json"),
+    meta: path.join(base, "meta.json"),
+  };
+}
+
+function nasReachable(nasPath) {
+  const m = nasMirrorPaths(nasPath);
+  if (!m) return { ok: false, reason: "non_configure" };
+  try {
+    ensureDir(m.base);
+    const probe = path.join(m.base, ".probe");
+    fs.writeFileSync(probe, String(Date.now()), "utf8");
+    fs.unlinkSync(probe);
+    return { ok: true };
+  } catch (e) {
+    return {
+      ok: false,
+      reason: e instanceof Error ? e.message : "nas_inaccessible",
+    };
+  }
+}
+
+function readOutbox() {
+  const { outbox } = userDataPaths();
+  if (!fs.existsSync(outbox)) return [];
+  return fs
+    .readFileSync(outbox, "utf8")
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((line) => {
+      try {
+        return JSON.parse(line);
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean);
+}
+
+function writeOutbox(ops) {
+  const { outbox, root } = userDataPaths();
+  ensureDir(root);
+  const body = ops.map((o) => JSON.stringify(o)).join("\n") + (ops.length ? "\n" : "");
+  fs.writeFileSync(outbox, body, "utf8");
+  mirrorOutboxToNas(ops);
+}
+
+function appendOutbox(op) {
+  const ops = readOutbox();
+  ops.push(op);
+  writeOutbox(ops);
+  return ops;
+}
+
+function mirrorOutboxToNas(ops) {
+  const cfg = loadConfig();
+  const m = nasMirrorPaths(cfg.nasPath);
+  if (!m) return;
+  const reach = nasReachable(cfg.nasPath);
+  if (!reach.ok) return;
+  try {
+    ensureDir(m.base);
+    const body =
+      ops.map((o) => JSON.stringify(o)).join("\n") + (ops.length ? "\n" : "");
+    fs.writeFileSync(m.outbox, body, "utf8");
+    writeJson(m.meta, {
+      mirrored_at: new Date().toISOString(),
+      pending: ops.length,
+    });
+  } catch {
+    /* best-effort */
+  }
+}
+
+function saveSnapshot(records, serveurHeure) {
+  const { snapshot, meta, root } = userDataPaths();
+  ensureDir(root);
+  writeJson(snapshot, { serveur_heure: serveurHeure, records });
+  writeJson(meta, {
+    last_pull_at: new Date().toISOString(),
+    serveur_heure: serveurHeure,
+    count: records.length,
+  });
+  const cfg = loadConfig();
+  const m = nasMirrorPaths(cfg.nasPath);
+  if (m && nasReachable(cfg.nasPath).ok) {
+    try {
+      ensureDir(m.base);
+      writeJson(m.snapshot, { serveur_heure: serveurHeure, records });
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+function loadSnapshot() {
+  return readJson(userDataPaths().snapshot, {
+    serveur_heure: null,
+    records: [],
+  });
+}
+
+async function apiFetch(pathname, options = {}) {
+  const cfg = loadConfig();
+  const base = String(cfg.apiUrl || "").replace(/\/$/, "");
+  const token = loadToken();
+  const headers = {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+    ...(options.headers || {}),
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${base}${pathname}`, {
+    ...options,
+    headers,
+  });
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = { raw: text };
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1100,
+    height: 740,
+    minWidth: 860,
+    minHeight: 560,
+    title: "DINAC Comptable",
+    backgroundColor: "#0f2740",
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  if (isDev) {
+    win.loadURL("http://127.0.0.1:5179");
+  } else {
+    win.loadFile(path.join(__dirname, "..", "dist", "index.html"));
+  }
+}
+
+app.whenReady().then(() => {
+  ensureDir(userDataPaths().root);
+  createWindow();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
+
+ipcMain.handle("config:get", () => loadConfig());
+ipcMain.handle("config:set", (_e, partial) => saveConfig(partial || {}));
+
+ipcMain.handle("auth:login", async (_e, { login, password }) => {
+  const cfg = loadConfig();
+  const base = String(cfg.apiUrl || "").replace(/\/$/, "");
+  const res = await fetch(`${base}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ login, password, client: "desktop" }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return { ok: false, erreur: data.erreur || `HTTP ${res.status}` };
+  }
+  if (!data.token) {
+    return {
+      ok: false,
+      erreur:
+        "API sans jeton desktop — déployer les endpoints sync / login client=desktop.",
+    };
+  }
+  saveToken(data.token);
+  writeJson(userDataPaths().meta, {
+    ...readJson(userDataPaths().meta, {}),
+    user: data.utilisateur,
+    expire_le: data.expire_le,
+    logged_in_at: new Date().toISOString(),
+  });
+  return { ok: true, utilisateur: data.utilisateur, expire_le: data.expire_le };
+});
+
+ipcMain.handle("auth:logout", async () => {
+  try {
+    await apiFetch("/api/auth/logout", { method: "POST" });
+  } catch {
+    /* ignore */
+  }
+  clearToken();
+  return { ok: true };
+});
+
+ipcMain.handle("auth:session", () => {
+  const meta = readJson(userDataPaths().meta, {});
+  return {
+    tokenPresent: Boolean(loadToken()),
+    utilisateur: meta.user || null,
+  };
+});
+
+ipcMain.handle("net:online", async () => {
+  const cfg = loadConfig();
+  try {
+    const base = String(cfg.apiUrl || "").replace(/\/$/, "");
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(`${base}/api/sync/status`, {
+      headers: {
+        Authorization: `Bearer ${loadToken() || "none"}`,
+        Accept: "application/json",
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(t);
+    // 401 = serveur joignable mais pas auth ; 200 = ok
+    return {
+      online: res.status === 200 || res.status === 401,
+      status: res.status,
+      nas: nasReachable(cfg.nasPath),
+    };
+  } catch (e) {
+    return {
+      online: false,
+      error: e instanceof Error ? e.message : "offline",
+      nas: nasReachable(loadConfig().nasPath),
+    };
+  }
+});
+
+ipcMain.handle("sync:pull", async () => {
+  const meta = readJson(userDataPaths().meta, {});
+  const since = meta.serveur_heure || null;
+  const q = since
+    ? `/api/sync/pull?entity=comptes&since=${encodeURIComponent(since)}`
+    : `/api/sync/pull?entity=comptes`;
+  const res = await apiFetch(q);
+  if (!res.ok) {
+    return { ok: false, status: res.status, erreur: res.data?.erreur || "pull" };
+  }
+  const snap = loadSnapshot();
+  const byId = new Map((snap.records || []).map((r) => [r.id, r]));
+  for (const r of res.data.records || []) byId.set(r.id, r);
+  const merged = [...byId.values()].sort((a, b) =>
+    String(a.numero).localeCompare(String(b.numero))
+  );
+  saveSnapshot(merged, res.data.serveur_heure);
+  writeJson(userDataPaths().meta, {
+    ...meta,
+    serveur_heure: res.data.serveur_heure,
+    last_pull_at: new Date().toISOString(),
+    count: merged.length,
+  });
+  return {
+    ok: true,
+    count: merged.length,
+    received: (res.data.records || []).length,
+    serveur_heure: res.data.serveur_heure,
+    records: merged,
+  };
+});
+
+ipcMain.handle("sync:push", async () => {
+  const ops = readOutbox();
+  if (!ops.length) return { ok: true, applied: [], pending: 0 };
+  const res = await apiFetch("/api/sync/push", {
+    method: "POST",
+    body: JSON.stringify({ ops }),
+  });
+  if (!res.ok && res.status !== 409) {
+    return {
+      ok: false,
+      status: res.status,
+      erreur: res.data?.erreur || "push",
+      data: res.data,
+    };
+  }
+  const done = new Set(
+    [...(res.data.applied || []), ...(res.data.conflicts || [])]
+      .filter((x) => x.status === "applied" || x.status === "duplicate")
+      .map((x) => x.client_op_id)
+  );
+  // garder conflits + rejetés en file pour reprise manuelle
+  const keep = ops.filter((o) => !done.has(o.client_op_id));
+  // retirer aussi les conflits pour éviter boucle — stockés dans meta
+  const conflictIds = new Set(
+    (res.data.conflicts || []).map((c) => c.client_op_id)
+  );
+  const next = keep.filter((o) => !conflictIds.has(o.client_op_id));
+  writeOutbox(next);
+  writeJson(userDataPaths().meta, {
+    ...readJson(userDataPaths().meta, {}),
+    last_push_at: new Date().toISOString(),
+    last_conflicts: res.data.conflicts || [],
+  });
+  return {
+    ok: true,
+    status: res.status,
+    applied: res.data.applied || [],
+    conflicts: res.data.conflicts || [],
+    rejected: res.data.rejected || [],
+    pending: next.length,
+  };
+});
+
+ipcMain.handle("comptes:list", () => {
+  const snap = loadSnapshot();
+  return {
+    records: snap.records || [],
+    serveur_heure: snap.serveur_heure,
+    pending: readOutbox().length,
+  };
+});
+
+ipcMain.handle("comptes:createLocal", (_e, payload) => {
+  const id = randomUUID();
+  const now = new Date().toISOString();
+  const record = {
+    id,
+    numero: String(payload.numero || "").trim(),
+    libelle: String(payload.libelle || "").trim(),
+    classe: Number(payload.classe),
+    type_compte: String(payload.type_compte || ""),
+    sens_solde: String(payload.sens_solde || ""),
+    actif: true,
+    cree_le: now,
+    modifie_le: now,
+  };
+  const snap = loadSnapshot();
+  const records = [...(snap.records || []), record].sort((a, b) =>
+    String(a.numero).localeCompare(String(b.numero))
+  );
+  saveSnapshot(records, snap.serveur_heure);
+  const op = {
+    client_op_id: randomUUID(),
+    entity: "comptes",
+    action: "create",
+    payload: record,
+    base_modifie_le: null,
+    created_at: now,
+  };
+  const ops = appendOutbox(op);
+  return { record, pending: ops.length };
+});
+
+ipcMain.handle("outbox:list", () => readOutbox());
+
+ipcMain.handle("nas:probe", (_e, nasPath) => {
+  const pathToUse = nasPath != null ? nasPath : loadConfig().nasPath;
+  return nasReachable(pathToUse);
+});
+
+// silence unused import warning if net unused
+void net;
