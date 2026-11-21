@@ -114,13 +114,30 @@ export async function checkForUpdate(opts?: {
 }
 
 export function openApkDownload(url: string) {
-  // Ouvre le navigateur système / gestionnaire de téléchargement
-  window.open(url, "_system");
-  const a = document.createElement("a");
-  a.href = url;
-  a.target = "_blank";
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  // Intent VIEW sur l’APK HTTPS (installer / remplacer) — pas dinac://
+  const https = url.replace(/^https:\/\//i, "");
+  const intent =
+    `intent://${https}` +
+    `#Intent;scheme=https;` +
+    `action=android.intent.action.VIEW;` +
+    `type=application/vnd.android.package-archive;` +
+    `S.browser_fallback_url=${encodeURIComponent(url)};` +
+    `end`;
+  try {
+    window.location.href = intent;
+  } catch {
+    window.location.href = url;
+  }
+  // Fallback navigateur
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch {
+    /* ignore */
+  }
 }
