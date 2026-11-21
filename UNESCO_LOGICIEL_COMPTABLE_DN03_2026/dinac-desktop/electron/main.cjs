@@ -284,10 +284,75 @@ function createWindow() {
   }
 }
 
+let updatePromptOpen = false;
+let pendingUpdateInfo = null;
+
+function notifyRenderer(channel, payload) {
+  for (const win of BrowserWindow.getAllWindows()) {
+    try {
+      win.webContents.send(channel, payload);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+async function promptUpdateAvailable(info) {
+  if (updatePromptOpen) return;
+  updatePromptOpen = true;
+  pendingUpdateInfo = info;
+  const win = BrowserWindow.getAllWindows()[0];
+  notifyRenderer("updater:available", {
+    version: info?.version || null,
+    current: app.getVersion(),
+  });
+  try {
+    const r = await dialog.showMessageBox(win || undefined, {
+      type: "info",
+      title: "Nouvelle version DINAC",
+      message: `Une nouvelle version est disponible : ${info.version}`,
+      detail: `Version installée : ${app.getVersion()}.\nChoisissez Installer pour télécharger la mise à jour, ou Plus tard pour reporter.`,
+      buttons: ["Installer", "Plus tard"],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (r.response === 0) {
+      notifyRenderer("updater:status", { state: "downloading", version: info.version });
+      await autoUpdater.downloadUpdate();
+    }
+  } catch (e) {
+    console.warn("[updater] prompt", e);
+  } finally {
+    updatePromptOpen = false;
+  }
+}
+
+async function promptUpdateDownloaded(info) {
+  const win = BrowserWindow.getAllWindows()[0];
+  notifyRenderer("updater:downloaded", { version: info?.version || null });
+  try {
+    const r = await dialog.showMessageBox(win || undefined, {
+      type: "info",
+      title: "Mise à jour prête",
+      message: `La version ${info.version} est téléchargée.`,
+      detail: "Redémarrez maintenant pour l’installer, ou Plus tard (installation au prochain quitter).",
+      buttons: ["Redémarrer maintenant", "Plus tard"],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (r.response === 0) autoUpdater.quitAndInstall(false, true);
+  } catch (e) {
+    console.warn("[updater] downloaded prompt", e);
+  }
+}
+
 function setupAutoUpdater() {
   if (isDev) return;
   try {
-    autoUpdater.autoDownload = true;
+    // L’utilisateur choisit « Installer » avant le téléchargement.
+    autoUpdater.autoDownload = false;
     autoUpdater.autoInstallOnAppQuit = true;
     autoUpdater.setFeedURL({
       provider: "github",
@@ -296,30 +361,29 @@ function setupAutoUpdater() {
     });
     autoUpdater.on("update-available", (info) => {
       console.log("[updater] disponible", info?.version);
+      void promptUpdateAvailable(info);
+    });
+    autoUpdater.on("update-not-available", () => {
+      notifyRenderer("updater:status", { state: "up-to-date", version: app.getVersion() });
     });
     autoUpdater.on("update-downloaded", (info) => {
       console.log("[updater] téléchargée", info?.version);
-      const win = BrowserWindow.getAllWindows()[0];
-      if (win) {
-        dialog
-          .showMessageBox(win, {
-            type: "info",
-            title: "Mise à jour DINAC",
-            message: `La version ${info.version} est prête.`,
-            detail: "L’application va redémarrer pour installer la mise à jour.",
-            buttons: ["Redémarrer maintenant", "Plus tard"],
-            defaultId: 0,
-            cancelId: 1,
-          })
-          .then((r) => {
-            if (r.response === 0) autoUpdater.quitAndInstall();
-          });
-      }
+      void promptUpdateDownloaded(info);
     });
     autoUpdater.on("error", (err) => {
       console.warn("[updater]", err?.message || err);
+      notifyRenderer("updater:status", {
+        state: "error",
+        erreur: err?.message || String(err),
+      });
     });
-    autoUpdater.checkForUpdatesAndNotify().catch(() => {});
+    // Au démarrage (légère attente pour laisser la fenêtre s’ouvrir)
+    setTimeout(() => {
+      autoUpdater.checkForUpdates().catch((e) => {
+        console.warn("[updater] check", e?.message || e);
+      });
+    }, 4000);
+    // Puis toutes les 6 h
     setInterval(() => {
       autoUpdater.checkForUpdates().catch(() => {});
     }, 6 * 60 * 60 * 1000);
@@ -381,18 +445,39 @@ app.on("open-url", (event, url) => {
   if (String(url || "").startsWith(`${PROTOCOL}://`)) focusMainWindow();
 });
 
+ipcMain.handle("app:version", () => ({
+  version: app.getVersion(),
+  packaged: app.isPackaged,
+}));
+
 ipcMain.handle("updater:check", async () => {
-  if (isDev) return { ok: false, raison: "dev" };
+  if (isDev) return { ok: false, raison: "dev", version: app.getVersion() };
   try {
     const result = await autoUpdater.checkForUpdates();
     return {
       ok: true,
-      version: result?.updateInfo?.version || null,
+      version: app.getVersion(),
+      latest: result?.updateInfo?.version || null,
+      pending: pendingUpdateInfo?.version || null,
     };
   } catch (e) {
     return {
       ok: false,
+      version: app.getVersion(),
       erreur: e instanceof Error ? e.message : "updater",
+    };
+  }
+});
+
+ipcMain.handle("updater:install", async () => {
+  if (isDev) return { ok: false, raison: "dev" };
+  try {
+    await autoUpdater.downloadUpdate();
+    return { ok: true };
+  } catch (e) {
+    return {
+      ok: false,
+      erreur: e instanceof Error ? e.message : "download",
     };
   }
 });

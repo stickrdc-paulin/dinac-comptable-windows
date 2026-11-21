@@ -433,3 +433,18 @@ th.num {
     grid-template-columns: 1fr;
   }
 }
+
+.update-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.55rem 0.75rem;
+  margin-bottom: 0.65rem;
+  border: 1px solid #b7c8d9;
+  background: #e8eef4;
+  color: #1c2430;
+  border-radius: 2px;
+}
+.update-banner strong { margin-right: 0.25rem; }
+.update-banner button { min-height: 2.2rem; }

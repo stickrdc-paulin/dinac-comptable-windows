@@ -267,6 +267,42 @@ td.num {
   margin-bottom: 0.55rem;
 }
 
+.update-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(28, 36, 48, 0.45);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.update-dialog {
+  width: min(420px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.15rem;
+  box-shadow: 0 8px 28px rgba(28, 36, 48, 0.18);
+}
+
+.update-dialog h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+  color: var(--accent);
+}
+
+.update-dialog p {
+  margin: 0 0 0.55rem;
+}
+
+.update-dialog .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+
 @media (max-width: 420px) {
   .login-wrap {
     padding: 0.75rem;

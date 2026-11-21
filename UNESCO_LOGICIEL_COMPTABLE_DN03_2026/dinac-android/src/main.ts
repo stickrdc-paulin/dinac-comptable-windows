@@ -4,6 +4,7 @@ import { Share } from "@capacitor/share";
 import * as api from "./api";
 import * as store from "./store";
 import type { Snapshot, User } from "./store";
+import * as update from "./update";
 
 const MODULES = [
   { id: "accueil", label: "Accueil" },
@@ -390,8 +391,48 @@ function watchDeepLinks() {
   });
 }
 
+function showUpdateDialog(info: update.UpdateInfo) {
+  const existing = document.getElementById("update-dialog");
+  if (existing) existing.remove();
+  const wrap = document.createElement("div");
+  wrap.id = "update-dialog";
+  wrap.className = "update-backdrop";
+  wrap.innerHTML = `<div class="update-dialog" role="dialog" aria-modal="true">
+    <h2>Mise à jour disponible</h2>
+    <p>Version <strong>${esc(info.latest)}</strong> disponible
+      (installée : ${esc(info.current)}).</p>
+    <p class="hint">Téléchargez le nouvel APK puis installez-le (autoriser les sources inconnues si demandé).</p>
+    <div class="actions">
+      <button type="button" id="upd-install">Télécharger / Installer</button>
+      <button type="button" class="secondary" id="upd-later">Plus tard</button>
+    </div>
+  </div>`;
+  document.body.appendChild(wrap);
+  document.getElementById("upd-install")!.addEventListener("click", () => {
+    update.openApkDownload(info.apkUrl);
+    wrap.remove();
+  });
+  document.getElementById("upd-later")!.addEventListener("click", () => {
+    void update.skipVersion(info.latest);
+    wrap.remove();
+  });
+}
+
+async function maybeCheckUpdate(force = false) {
+  if (!(await api.isOnline())) return;
+  const info = await update.checkForUpdate({ force });
+  if (info) showUpdateDialog(info);
+}
+
+function startUpdateLoop() {
+  // Au démarrage + toutes les 6 h
+  void maybeCheckUpdate(true);
+  window.setInterval(() => void maybeCheckUpdate(false), 6 * 60 * 60 * 1000);
+}
+
 async function boot() {
   watchDeepLinks();
+  startUpdateLoop();
 
   // Deep link au froid (CTA web « Ouvrir » avec token)
   try {

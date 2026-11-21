@@ -35,6 +35,9 @@ let syncTimer: number | undefined;
 let expireLe: string | null = null;
 let moduleId: ModuleId = "plan";
 let snap: Awaited<ReturnType<typeof window.dinac.snapshot>> | null = null;
+let appVersion = "";
+let updateBanner: { version: string; state: "available" | "downloading" | "downloaded" } | null =
+  null;
 
 function esc(s: string) {
   return String(s ?? "")
@@ -487,9 +490,30 @@ function renderApp() {
         </div>
       </header>
       <main class="main">
+        ${
+          updateBanner
+            ? `<div class="update-banner" role="status">
+          <strong>Nouvelle version ${esc(updateBanner.version)}</strong>
+          <span>${
+            updateBanner.state === "downloading"
+              ? "Téléchargement…"
+              : updateBanner.state === "downloaded"
+                ? "Prête — redémarrez pour installer."
+                : "Une mise à jour est disponible."
+          }</span>
+          ${
+            updateBanner.state === "available"
+              ? `<button type="button" id="btn-upd-install">Installer</button>`
+              : ""
+          }
+          <button type="button" class="secondary" id="btn-upd-dismiss">Plus tard</button>
+        </div>`
+            : ""
+        }
         ${error ? `<div class="err">${esc(error)}</div>` : ""}
         ${message ? `<div class="okmsg">${esc(message)}</div>` : ""}
         ${expireLe ? `<p class="hint">Session locale jusqu’au ${esc(new Date(expireLe).toLocaleString("fr-FR"))}</p>` : ""}
+        ${appVersion ? `<p class="hint">DINAC Comptable Windows · v${esc(appVersion)}</p>` : ""}
         <div class="panel">${moduleBody()}</div>
       </main>
     </div>
@@ -528,6 +552,15 @@ function renderApp() {
     if (syncTimer) window.clearInterval(syncTimer);
     renderLogin();
   });
+  document.getElementById("btn-upd-install")?.addEventListener("click", () => {
+    void window.dinac.installUpdate?.();
+    if (updateBanner) updateBanner = { ...updateBanner, state: "downloading" };
+    render();
+  });
+  document.getElementById("btn-upd-dismiss")?.addEventListener("click", () => {
+    updateBanner = null;
+    render();
+  });
   bindModuleEvents();
 }
 
@@ -536,7 +569,36 @@ function render() {
   else renderApp();
 }
 
+function watchUpdates() {
+  window.dinac.onUpdateAvailable?.((data) => {
+    if (!data?.version) return;
+    updateBanner = { version: data.version, state: "available" };
+    if (user) render();
+  });
+  window.dinac.onUpdateDownloaded?.((data) => {
+    if (!data?.version) return;
+    updateBanner = { version: data.version, state: "downloaded" };
+    if (user) render();
+  });
+  window.dinac.onUpdateStatus?.((data) => {
+    if (data?.state === "downloading" && updateBanner) {
+      updateBanner = { ...updateBanner, state: "downloading" };
+      if (user) render();
+    }
+  });
+}
+
 async function boot() {
+  watchUpdates();
+  try {
+    const v = await window.dinac.getVersion?.();
+    appVersion = v?.version || "";
+  } catch {
+    /* ignore */
+  }
+  // Relance un check (le main process le fait aussi au démarrage)
+  void window.dinac.checkUpdate?.();
+
   const session = await window.dinac.session();
   if (session.ok && session.utilisateur) {
     user = session.utilisateur;

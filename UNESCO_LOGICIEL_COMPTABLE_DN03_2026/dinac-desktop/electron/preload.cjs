@@ -23,4 +23,22 @@ contextBridge.exposeInMainWorld("dinac", {
     ipcRenderer.invoke("modules:createEcriture", payload),
   createTiers: (payload) => ipcRenderer.invoke("modules:createTiers", payload),
   exportCsv: (type) => ipcRenderer.invoke("modules:exportCsv", type),
+  getVersion: () => ipcRenderer.invoke("app:version"),
+  checkUpdate: () => ipcRenderer.invoke("updater:check"),
+  installUpdate: () => ipcRenderer.invoke("updater:install"),
+  onUpdateAvailable: (cb) => {
+    const handler = (_e, data) => cb(data);
+    ipcRenderer.on("updater:available", handler);
+    return () => ipcRenderer.removeListener("updater:available", handler);
+  },
+  onUpdateDownloaded: (cb) => {
+    const handler = (_e, data) => cb(data);
+    ipcRenderer.on("updater:downloaded", handler);
+    return () => ipcRenderer.removeListener("updater:downloaded", handler);
+  },
+  onUpdateStatus: (cb) => {
+    const handler = (_e, data) => cb(data);
+    ipcRenderer.on("updater:status", handler);
+    return () => ipcRenderer.removeListener("updater:status", handler);
+  },
 });

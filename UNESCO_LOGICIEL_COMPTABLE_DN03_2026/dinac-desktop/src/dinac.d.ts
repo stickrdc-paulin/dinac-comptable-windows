@@ -138,6 +138,25 @@ export type DinacApi = {
   exportCsv: (
     type: string
   ) => Promise<{ ok: boolean; csv?: string; erreur?: string }>;
+  getVersion?: () => Promise<{ version: string; packaged: boolean }>;
+  checkUpdate?: () => Promise<{
+    ok: boolean;
+    version?: string;
+    latest?: string | null;
+    pending?: string | null;
+    erreur?: string;
+    raison?: string;
+  }>;
+  installUpdate?: () => Promise<{ ok: boolean; erreur?: string; raison?: string }>;
+  onUpdateAvailable?: (
+    cb: (data: { version: string | null; current?: string }) => void
+  ) => () => void;
+  onUpdateDownloaded?: (
+    cb: (data: { version: string | null }) => void
+  ) => () => void;
+  onUpdateStatus?: (
+    cb: (data: { state: string; version?: string; erreur?: string }) => void
+  ) => () => void;
 };
 
 declare global {
