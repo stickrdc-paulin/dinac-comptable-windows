@@ -1,15 +1,13 @@
 /**
- * Copie l'installeur + latest.yml vers dinac-comptable/public/downloads/
- * pour publication sur https://dinac.stickrdc.cd/downloads/
+ * Met à jour public/downloads/ avec un index léger pointant vers GitHub Releases.
+ * Ne copie plus l’EXE (~90 Mo) sur Verpex.
  */
 import fs from "node:fs";
 import path from "node:path";
-import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const desktopRoot = path.join(__dirname, "..");
-const releaseDir = path.join(desktopRoot, "release");
 const webDownloads = path.join(
   desktopRoot,
   "..",
@@ -18,61 +16,96 @@ const webDownloads = path.join(
   "downloads"
 );
 
+const OWNER = "stickrdc-paulin";
+const REPO = "dinac-comptable-windows";
+const stableName = "DINAC-Comptable-Setup.exe";
+
 const pkg = JSON.parse(
   fs.readFileSync(path.join(desktopRoot, "package.json"), "utf8")
 );
 const version = pkg.version;
-const setupName = `DINAC-Comptable-Setup-${version}.exe`;
+
+const githubLatest = `https://github.com/${OWNER}/${REPO}/releases/latest`;
+const githubSetup = `${githubLatest}/download/${stableName}`;
+const githubYml = `${githubLatest}/download/latest.yml`;
+const githubVersioned = `${githubLatest}/download/DINAC-Comptable-Setup-${version}.exe`;
 
 fs.mkdirSync(webDownloads, { recursive: true });
 
-// Un seul EXE (alias stable) + latest.yml qui pointe dessus — évite 2×90 Mo sur cPanel
-const setupSrc = path.join(releaseDir, setupName);
-const stableName = "DINAC-Comptable-Setup.exe";
-const stableDest = path.join(webDownloads, stableName);
-const copied = [];
-
-if (!fs.existsSync(setupSrc)) {
-  console.error("MANQUANT:", setupSrc);
-  process.exit(1);
+// Supprimer les gros binaires locaux s’ils trainent
+for (const name of [
+  stableName,
+  `${stableName}.blockmap`,
+  `DINAC-Comptable-Setup-${version}.exe`,
+  `DINAC-Comptable-Setup-${version}.exe.blockmap`,
+]) {
+  const p = path.join(webDownloads, name);
+  if (fs.existsSync(p) && fs.statSync(p).size > 1024 * 1024) {
+    fs.unlinkSync(p);
+    console.log("Supprimé (alléger):", name);
+  }
 }
-fs.copyFileSync(setupSrc, stableDest);
-copied.push(stableDest);
-console.log(`OK ${stableName}`);
-
-const blockSrc = path.join(releaseDir, `${setupName}.blockmap`);
-if (fs.existsSync(blockSrc)) {
-  const blockDest = path.join(webDownloads, `${stableName}.blockmap`);
-  fs.copyFileSync(blockSrc, blockDest);
-  copied.push(blockDest);
-}
-
-const buf = fs.readFileSync(stableDest);
-const sha512 = crypto.createHash("sha512").update(buf).digest("base64");
-const yml = `version: ${version}
-files:
-  - url: ${stableName}
-    sha512: ${sha512}
-    size: ${buf.length}
-path: ${stableName}
-sha512: ${sha512}
-releaseDate: '${new Date().toISOString()}'
-`;
-fs.writeFileSync(path.join(webDownloads, "latest.yml"), yml, "utf8");
-copied.push(path.join(webDownloads, "latest.yml"));
-console.log("OK latest.yml (url=DINAC-Comptable-Setup.exe)");
 
 const index = {
   version,
   updated_at: new Date().toISOString(),
-  setup: `/downloads/${stableName}`,
-  setup_stable: `/downloads/${stableName}`,
-  latest_yml: "/downloads/latest.yml",
-  feed: "https://dinac.stickrdc.cd/downloads/",
+  provider: "github",
+  owner: OWNER,
+  repo: REPO,
+  setup: githubSetup,
+  setup_stable: githubSetup,
+  setup_versioned: githubVersioned,
+  latest_yml: githubYml,
+  releases: githubLatest,
+  feed: `https://github.com/${OWNER}/${REPO}`,
+  note_fr:
+    "Installateur et mises à jour hébergés sur GitHub Releases. Sans certificat EV, SmartScreen peut afficher « éditeur inconnu » malgré métadonnées STICK RDC SARLU.",
 };
 fs.writeFileSync(
   path.join(webDownloads, "index.json"),
   JSON.stringify(index, null, 2),
   "utf8"
 );
-console.log(`Publié ${copied.length} fichier(s) — version ${version}`);
+
+const redirectHtml = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="refresh" content="0;url=${githubSetup}" />
+  <title>DINAC Comptable — téléchargement</title>
+  <link rel="canonical" href="${githubSetup}" />
+</head>
+<body>
+  <p>Redirection vers GitHub Releases…</p>
+  <p><a href="${githubSetup}">Télécharger DINAC Comptable</a></p>
+  <p><a href="${githubLatest}">Toutes les versions</a></p>
+</body>
+</html>
+`;
+fs.writeFileSync(path.join(webDownloads, "index.html"), redirectHtml, "utf8");
+
+// Stub latest.yml : les clients 0.1.2 (feed Verpex) sont informés via note ;
+// les nouveaux builds utilisent le provider GitHub natif.
+const stubYml = `# Déplacé vers GitHub Releases — ne pas héberger l'EXE ici.
+# ${githubYml}
+version: ${version}
+path: ${githubSetup}
+`;
+fs.writeFileSync(path.join(webDownloads, "latest.yml"), stubYml, "utf8");
+
+const readme = `DINAC Comptable Windows
+=======================
+
+Les installateurs ne sont plus hébergés sur ce serveur (quota Verpex).
+
+Téléchargement : ${githubSetup}
+Releases       : ${githubLatest}
+
+Éditeur : STICK RDC SARLU (stickrdc.cd)
+SmartScreen : sans certificat EV Code Signing, Windows affiche « éditeur inconnu »
+malgré les métadonnées éditeur. Contournement : Informations complémentaires → Exécuter quand même.
+`;
+fs.writeFileSync(path.join(webDownloads, "README.txt"), readme, "utf8");
+
+console.log(`Index léger v${version} → GitHub ${OWNER}/${REPO}`);
+console.log(githubSetup);

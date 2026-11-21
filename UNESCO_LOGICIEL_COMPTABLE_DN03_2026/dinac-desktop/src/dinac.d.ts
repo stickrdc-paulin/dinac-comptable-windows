@@ -13,8 +13,6 @@ export type Compte = {
   type_compte: string;
   sens_solde: string;
   actif: boolean;
-  cree_le?: string;
-  modifie_le?: string;
 };
 
 export type DinacApi = {
@@ -44,7 +42,6 @@ export type DinacApi = {
     tokenPresent: boolean;
     utilisateur: DinacUser | null;
     expire_le?: string | null;
-    mode?: string;
   }>;
   online: () => Promise<{
     online: boolean;
@@ -58,6 +55,7 @@ export type DinacApi = {
     count?: number;
     received?: number;
     erreur?: string;
+    full?: boolean;
   }>;
   push: () => Promise<{
     ok: boolean;
@@ -86,7 +84,6 @@ export type DinacApi = {
     ops?: number;
     jsonPath?: string;
     htmlPath?: string;
-    hint?: string;
     erreur?: string;
   }>;
   importDay: () => Promise<{
@@ -97,6 +94,50 @@ export type DinacApi = {
     pending?: number;
     erreur?: string;
   }>;
+  snapshot: () => Promise<{
+    pending: number;
+    serveur_heure: string | null;
+    comptes: Compte[];
+    journaux: unknown[];
+    exercices: unknown[];
+    ecritures: unknown[];
+    tiers: unknown[];
+    banque: { comptes_bancaires: unknown[]; releves: unknown[] };
+    audit: unknown[];
+    balance: unknown[];
+    etats: {
+      charges: number;
+      produits: number;
+      resultat: number;
+      actifs: number;
+      passifs: number;
+    };
+  }>;
+  grandLivre: (compteId: string | null) => Promise<
+    {
+      date: string;
+      journal: string;
+      libelle: string;
+      debit: number;
+      credit: number;
+      cumul: number;
+    }[]
+  >;
+  createEcriture: (payload: Record<string, unknown>) => Promise<{
+    ok: boolean;
+    erreur?: string;
+    record?: unknown;
+    pending?: number;
+  }>;
+  createTiers: (payload: Record<string, unknown>) => Promise<{
+    ok: boolean;
+    erreur?: string;
+    record?: unknown;
+    pending?: number;
+  }>;
+  exportCsv: (
+    type: string
+  ) => Promise<{ ok: boolean; csv?: string; erreur?: string }>;
 };
 
 declare global {

@@ -17,4 +17,10 @@ contextBridge.exposeInMainWorld("dinac", {
   probeNas: (nasPath) => ipcRenderer.invoke("nas:probe", nasPath),
   exportDay: (jour) => ipcRenderer.invoke("day:export", { jour }),
   importDay: () => ipcRenderer.invoke("day:import"),
+  snapshot: () => ipcRenderer.invoke("modules:snapshot"),
+  grandLivre: (compteId) => ipcRenderer.invoke("modules:grandLivre", compteId),
+  createEcriture: (payload) =>
+    ipcRenderer.invoke("modules:createEcriture", payload),
+  createTiers: (payload) => ipcRenderer.invoke("modules:createTiers", payload),
+  exportCsv: (type) => ipcRenderer.invoke("modules:exportCsv", type),
 });
