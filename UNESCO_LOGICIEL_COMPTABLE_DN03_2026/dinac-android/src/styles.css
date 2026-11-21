@@ -93,9 +93,10 @@ button,
   background: var(--accent);
   color: #fff;
   font-weight: 600;
-  padding: 0.45rem 0.75rem;
+  padding: 0.55rem 0.8rem;
   border-radius: var(--radius);
   cursor: pointer;
+  min-height: 2.6rem;
 }
 
 button.secondary {
@@ -172,6 +173,8 @@ button:disabled {
   border-radius: var(--radius);
   padding: 0.65rem 0.75rem;
   margin-bottom: 0.65rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .actions {
@@ -262,4 +265,45 @@ td.num {
   font-weight: 650;
   font-size: 0.85rem;
   margin-bottom: 0.55rem;
+}
+
+@media (max-width: 420px) {
+  .login-wrap {
+    padding: 0.75rem;
+    align-items: start;
+  }
+
+  .login-card {
+    width: 100%;
+    padding: 1rem 0.85rem;
+  }
+
+  .main {
+    padding: 0.55rem 0.6rem 1.25rem;
+  }
+
+  .nav-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .nav-mod {
+    min-height: 2.75rem;
+    padding: 0.7rem 0.75rem;
+  }
+
+  .actions button {
+    flex: 1 1 100%;
+  }
+
+  input,
+  select,
+  textarea {
+    padding: 0.6rem 0.65rem;
+    font-size: 1rem;
+  }
+
+  table {
+    min-width: 26rem;
+    font-size: 0.84rem;
+  }
 }
