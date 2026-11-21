@@ -4,7 +4,7 @@ export const NATIVE_APP = {
   scheme: "dinac",
   openPath: "open",
   windowsDownload:
-    "https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest/download/DINAC-Comptable-Setup.exe",
+    "https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest/download/DINAC-Comptable-Setup-0.1.5.exe",
   androidDownload:
     "https://github.com/stickrdc-paulin/dinac-comptable-android/releases/latest/download/DINAC-Comptable.apk",
   windowsReleases:
