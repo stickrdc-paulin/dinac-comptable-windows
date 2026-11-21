@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { AppFrame } from "@/components/AppFrame";
+import { NativeAppOffer } from "@/components/NativeAppOffer";
 import { MODULES } from "@/lib/modules";
 
 const PARTENAIRES = [
@@ -42,51 +43,7 @@ export default async function HomePage() {
         dédié
       </p>
 
-      <div className="panel home-desktop-cta download-cta">
-        <h2>Applications Windows &amp; Android</h2>
-        <p>
-          Travaillez aussi hors ligne après une connexion Internet pour valider
-          votre compte. Les données se synchronisent automatiquement au retour
-          du réseau (même schéma Windows / Android).
-        </p>
-        <div className="download-cta-actions">
-          <a
-            className="btn"
-            href="https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest/download/DINAC-Comptable-Setup.exe"
-          >
-            Télécharger Windows
-          </a>
-          <a
-            className="btn"
-            href="https://github.com/stickrdc-paulin/dinac-comptable-android/releases/latest/download/DINAC-Comptable.apk"
-          >
-            Télécharger Android (APK)
-          </a>
-        </div>
-        <div className="download-cta-actions download-cta-secondary">
-          <a
-            className="btn secondary"
-            href="https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Releases Windows
-          </a>
-          <a
-            className="btn secondary"
-            href="https://github.com/stickrdc-paulin/dinac-comptable-android/releases/latest"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Releases Android
-          </a>
-        </div>
-        <p className="muted download-cta-note">
-          Même schéma : login en ligne → offline → sync auto · éditeur STICK RDC
-          SARLU · Windows sans cert EV = SmartScreen « éditeur inconnu » · Android
-          hors Play = autoriser sources inconnues
-        </p>
-      </div>
+      <NativeAppOffer variant="home" />
 
       <div className="panel home-intro">
         <h2>Rôle du logiciel</h2>

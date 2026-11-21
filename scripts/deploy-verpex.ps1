@@ -58,6 +58,9 @@ if [ -f /tmp/dinac-env-bak ] && [ ! -f $remote/.env ]; then cp /tmp/dinac-env-ba
 if [ -d $remote/node_modules/bcryptjs ]; then true; else
   mkdir -p $remote/node_modules
 fi
+# Purger caches Next/Passenger qui sinon servent l'ancien HTML (login ISR)
+rm -rf $remote/.next/server/route-cache $remote/.next/cache || true
+pkill -f 'next-server' || true
 touch $remote/tmp/restart.txt
 rm -f /tmp/dinac-deploy.tgz
 echo DEPLOY_OK
