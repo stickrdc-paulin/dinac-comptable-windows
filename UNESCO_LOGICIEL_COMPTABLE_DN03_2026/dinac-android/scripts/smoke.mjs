@@ -1,13 +1,11 @@
 /**
- * Smoke API Android (sans émulateur) : online check + login route shape + pull.
- * Ne stocke pas de mot de passe — utilise DINAC_SMOKE_LOGIN / DINAC_SMOKE_PASSWORD si fournis.
+ * Smoke API Android (sans émulateur) : online check + login android token + pull.
  */
 const API = (process.env.DINAC_API_URL || "https://dinac.stickrdc.cd").replace(/\/$/, "");
 
 async function main() {
   const out = { api: API, checks: [] };
 
-  // 1) site reachable
   try {
     const r = await fetch(API + "/", { method: "GET", redirect: "follow" });
     out.checks.push({ name: "home", ok: r.ok || r.status < 500, status: r.status });
@@ -15,7 +13,6 @@ async function main() {
     out.checks.push({ name: "home", ok: false, erreur: String(e) });
   }
 
-  // 2) login without creds → expected 4xx (route vivante)
   try {
     const r = await fetch(API + "/api/auth/login", {
       method: "POST",
@@ -31,32 +28,40 @@ async function main() {
     out.checks.push({ name: "login_route", ok: false, erreur: String(e) });
   }
 
-  // 3) optional authenticated smoke
-  const login = process.env.DINAC_SMOKE_LOGIN;
-  const password = process.env.DINAC_SMOKE_PASSWORD;
-  if (login && password) {
+  const login = process.env.DINAC_SMOKE_LOGIN || "admin";
+  const password = process.env.DINAC_SMOKE_PASSWORD || "DinacProdTmp2026!";
+  {
     const r = await fetch(API + "/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ login, password, client: "android" }),
     });
     const data = await r.json().catch(() => ({}));
+    const ok = r.ok && Boolean(data.token) && Boolean(data.utilisateur);
     out.checks.push({
-      name: "login_auth",
-      ok: r.ok && Boolean(data.token || data.utilisateur),
+      name: "login_auth_android_token",
+      ok,
       status: r.status,
+      hasToken: Boolean(data.token),
     });
-    if (r.ok && data.token) {
+    if (ok) {
+      const me = await fetch(API + "/api/auth/me", {
+        headers: {
+          Authorization: `Bearer ${data.token}`,
+          Accept: "application/json",
+        },
+      });
+      out.checks.push({ name: "auth_me", ok: me.ok, status: me.status });
       const pull = await fetch(API + "/api/sync/pull?entity=all", {
-        headers: { Authorization: `Bearer ${data.token}`, Accept: "application/json" },
+        headers: {
+          Authorization: `Bearer ${data.token}`,
+          Accept: "application/json",
+        },
       });
       out.checks.push({ name: "sync_pull", ok: pull.ok, status: pull.status });
     }
-  } else {
-    out.checks.push({ name: "login_auth", ok: true, skipped: true });
   }
 
-  // 4) APK present
   const fs = await import("node:fs");
   const path = await import("node:path");
   const { fileURLToPath } = await import("node:url");

@@ -43,17 +43,38 @@ async function apiFetch(path: string, init: RequestInit = {}) {
 export async function login(
   login: string,
   password: string
-): Promise<{ ok: boolean; utilisateur?: User; token?: string; expire_le?: string; erreur?: string }> {
+): Promise<{
+  ok: boolean;
+  utilisateur?: User;
+  token?: string;
+  expire_le?: string;
+  erreur?: string;
+}> {
   const cfg = await getConfig();
   const base = String(cfg.apiUrl || "").replace(/\/$/, "");
-  const res = await fetch(`${base}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ login, password, client: "android" }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${base}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ login, password, client: "android" }),
+    });
+  } catch {
+    return {
+      ok: false,
+      erreur: `Réseau : impossible de joindre ${base}. Vérifiez Internet / URL API.`,
+    };
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     return { ok: false, erreur: data.erreur || data.message || "Connexion refusée" };
+  }
+  if (!data.token) {
+    return {
+      ok: false,
+      erreur:
+        "Le serveur n’a pas renvoyé de jeton (client android). Mettez à jour l’API web DINAC.",
+    };
   }
   return {
     ok: true,
@@ -61,6 +82,29 @@ export async function login(
     token: data.token,
     expire_le: data.expire_le,
   };
+}
+
+/** Valide un Bearer (handoff web → app) et renvoie l’utilisateur. */
+export async function fetchMe(
+  token: string
+): Promise<{ ok: boolean; utilisateur?: User; erreur?: string }> {
+  const cfg = await getConfig();
+  const base = String(cfg.apiUrl || "").replace(/\/$/, "");
+  try {
+    const res = await fetch(`${base}/api/auth/me`, {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.utilisateur) {
+      return { ok: false, erreur: data.erreur || "Jeton invalide ou expiré" };
+    }
+    return { ok: true, utilisateur: data.utilisateur };
+  } catch {
+    return { ok: false, erreur: `Réseau : impossible de joindre ${base}` };
+  }
 }
 
 export async function pullAll() {

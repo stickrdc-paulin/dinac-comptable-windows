@@ -148,6 +148,14 @@ function chips() {
   </div>`;
 }
 
+const DEMO_ACCOUNTS = [
+  { login: "admin", password: "DinacProdTmp2026!", label: "Ordonnateur" },
+  { login: "validateur", password: "DinacValid2026!", label: "Validateur" },
+  { login: "saisie1", password: "DinacSaisie2026!", label: "Préparateur" },
+  { login: "tresorerie", password: "DinacTreso2026!", label: "Vérificateur" },
+  { login: "lecture", password: "DinacLecture2026!", label: "Lecteur" },
+] as const;
+
 function renderLogin() {
   appEl.innerHTML = `<div class="login-wrap"><form class="login-card" id="login-form">
     <h1>DINAC Comptable</h1>
@@ -156,6 +164,20 @@ function renderLogin() {
     <label>Identifiant</label><input id="login" required />
     <label>Mot de passe</label><input id="password" type="password" required />
     <button type="submit">Connexion (Internet requis)</button>
+    <div class="demo-accounts">
+      <p class="demo-accounts-title">Comptes démo</p>
+      <p class="hint">Cliquez pour préremplir (version d’exposition).</p>
+      <div class="demo-accounts-list">
+        ${DEMO_ACCOUNTS.map(
+          (a) =>
+            `<button type="button" class="demo-account-btn" data-login="${esc(a.login)}" data-pass="${esc(a.password)}">
+              <strong>${esc(a.login)}</strong>
+              <span>${esc(a.password)}</span>
+              <em>${esc(a.label)}</em>
+            </button>`
+        ).join("")}
+      </div>
+    </div>
     <div class="config-box">
       <label>URL API</label><input id="apiUrl" />
       <label>NAS</label><input id="nasPath" placeholder="\\\\serveur\\DINAC" />
@@ -164,6 +186,15 @@ function renderLogin() {
   void window.dinac.getConfig().then((c) => {
     (document.getElementById("apiUrl") as HTMLInputElement).value = c.apiUrl;
     (document.getElementById("nasPath") as HTMLInputElement).value = c.nasPath || "";
+  });
+  document.querySelectorAll(".demo-account-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const el = btn as HTMLElement;
+      (document.getElementById("login") as HTMLInputElement).value =
+        el.getAttribute("data-login") || "";
+      (document.getElementById("password") as HTMLInputElement).value =
+        el.getAttribute("data-pass") || "";
+    });
   });
   document.getElementById("login-form")!.addEventListener("submit", async (ev) => {
     ev.preventDefault();

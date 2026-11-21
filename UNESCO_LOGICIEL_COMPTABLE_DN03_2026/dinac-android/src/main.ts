@@ -1,4 +1,5 @@
 import "./styles.css";
+import { App as CapApp } from "@capacitor/app";
 import { Share } from "@capacitor/share";
 import * as api from "./api";
 import * as store from "./store";
@@ -177,14 +178,37 @@ function moduleBody(): string {
     <p class="hint">Fichier JSON dans Documents, partageable (WhatsApp, Drive…).</p>`;
 }
 
+const DEMO_ACCOUNTS = [
+  { login: "admin", password: "DinacProdTmp2026!", label: "Ordonnateur" },
+  { login: "validateur", password: "DinacValid2026!", label: "Validateur" },
+  { login: "saisie1", password: "DinacSaisie2026!", label: "Préparateur" },
+  { login: "tresorerie", password: "DinacTreso2026!", label: "Vérificateur" },
+  { login: "lecture", password: "DinacLecture2026!", label: "Lecteur" },
+] as const;
+
 function renderLogin() {
   appEl.innerHTML = `<div class="login-wrap"><form class="login-card" id="login-form">
     <h1>DINAC Comptable</h1>
     <p>Android · validation <strong>en ligne</strong> puis session offline (comme Windows).</p>
     ${error ? `<div class="err">${esc(error)}</div>` : ""}
+    ${message && !user ? `<div class="okmsg">${esc(message)}</div>` : ""}
     <label>Identifiant</label><input id="login" required autocomplete="username" />
     <label>Mot de passe</label><input id="password" type="password" required autocomplete="current-password" />
     <button type="submit">Connexion (Internet requis)</button>
+    <div class="demo-accounts">
+      <p class="demo-accounts-title">Comptes démo</p>
+      <p class="hint">Cliquez pour préremplir (version d’exposition).</p>
+      <div class="demo-accounts-list">
+        ${DEMO_ACCOUNTS.map(
+          (a) =>
+            `<button type="button" class="demo-account-btn" data-login="${esc(a.login)}" data-pass="${esc(a.password)}">
+              <strong>${esc(a.login)}</strong>
+              <span>${esc(a.password)}</span>
+              <em>${esc(a.label)}</em>
+            </button>`
+        ).join("")}
+      </div>
+    </div>
     <div style="margin-top:1rem;padding-top:.85rem;border-top:1px solid var(--line)">
       <label>URL API</label><input id="apiUrl" />
     </div>
@@ -192,9 +216,19 @@ function renderLogin() {
   void store.getConfig().then((c) => {
     (document.getElementById("apiUrl") as HTMLInputElement).value = c.apiUrl;
   });
+  document.querySelectorAll(".demo-account-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const el = btn as HTMLElement;
+      (document.getElementById("login") as HTMLInputElement).value =
+        el.getAttribute("data-login") || "";
+      (document.getElementById("password") as HTMLInputElement).value =
+        el.getAttribute("data-pass") || "";
+    });
+  });
   document.getElementById("login-form")!.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     error = "";
+    message = "";
     if (!(await api.isOnline())) {
       error = "Internet requis pour valider le compte.";
       renderLogin();
@@ -299,7 +333,78 @@ function render() {
   else renderApp();
 }
 
+function parseHandoffUrl(raw: string | undefined | null): {
+  token?: string;
+  expire_le?: string;
+} {
+  if (!raw) return {};
+  try {
+    const u = new URL(raw);
+    return {
+      token: u.searchParams.get("token") || undefined,
+      expire_le: u.searchParams.get("expire_le") || undefined,
+    };
+  } catch {
+    // dinac://open?token=… parfois mal parsé : fallback manuel
+    const m = /[?&]token=([^&]+)/.exec(raw);
+    const e = /[?&]expire_le=([^&]+)/.exec(raw);
+    return {
+      token: m ? decodeURIComponent(m[1]) : undefined,
+      expire_le: e ? decodeURIComponent(e[1]) : undefined,
+    };
+  }
+}
+
+async function applyHandoffToken(token: string, expire?: string) {
+  error = "";
+  message = "Reprise de la session navigateur…";
+  renderLogin();
+  online = await api.isOnline();
+  if (!online) {
+    error = "Internet requis pour reprendre la session web.";
+    renderLogin();
+    return;
+  }
+  const me = await api.fetchMe(token);
+  if (!me.ok || !me.utilisateur) {
+    error = me.erreur || "Handoff refusé — reconnectez-vous dans l’app.";
+    renderLogin();
+    return;
+  }
+  await store.saveSession({
+    token,
+    utilisateur: me.utilisateur,
+    expire_le: expire,
+  });
+  user = me.utilisateur;
+  expireLe = expire || null;
+  message = "Session reprise depuis le navigateur.";
+  await doSync();
+  startSyncLoop((await store.getConfig()).syncIntervalSec);
+}
+
+function watchDeepLinks() {
+  void CapApp.addListener("appUrlOpen", ({ url }) => {
+    const { token, expire_le } = parseHandoffUrl(url);
+    if (token) void applyHandoffToken(token, expire_le);
+  });
+}
+
 async function boot() {
+  watchDeepLinks();
+
+  // Deep link au froid (CTA web « Ouvrir » avec token)
+  try {
+    const launch = await CapApp.getLaunchUrl();
+    const { token, expire_le } = parseHandoffUrl(launch?.url);
+    if (token) {
+      await applyHandoffToken(token, expire_le);
+      return;
+    }
+  } catch {
+    /* pas de launch URL */
+  }
+
   const session = await store.getSession();
   online = await api.isOnline();
   if (session.ok && session.utilisateur) {
