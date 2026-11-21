@@ -35,15 +35,15 @@ export function nativeSchemeUrl(query?: Record<string, string>): string {
   return `${NATIVE_APP.scheme}://${NATIVE_APP.openPath}${qs}`;
 }
 
+/** Ouvre l’app déjà installée (deep link) — jamais pour une MAJ APK. */
 export function nativeOpenUrl(
   platform: NativePlatform,
   query?: Record<string, string>
 ): string {
   const schemeUrl = nativeSchemeUrl(query);
   if (platform === "android") {
-    // Intent : ouvre l’app si installée, sinon fallback APK.
     const pathAndQuery = schemeUrl.replace(`${NATIVE_APP.scheme}://`, "");
-    return `intent://${pathAndQuery}#Intent;scheme=${NATIVE_APP.scheme};package=${NATIVE_APP.androidPackage};S.browser_fallback_url=${encodeURIComponent(NATIVE_APP.androidDownload)};end`;
+    return `intent://${pathAndQuery}#Intent;scheme=${NATIVE_APP.scheme};package=${NATIVE_APP.androidPackage};end`;
   }
   if (platform === "windows") {
     return schemeUrl;
@@ -57,6 +57,30 @@ export function downloadUrlFor(platform: NativePlatform): string {
   return "";
 }
 
+/**
+ * Intent Android VIEW sur l’APK HTTPS (installer / remplacer).
+ * Pas de scheme dinac:// — sinon l’ancienne app se lance.
+ */
+export function androidApkInstallUrl(
+  apkUrl: string = NATIVE_APP.androidDownload
+): string {
+  const https = apkUrl.replace(/^https:\/\//i, "");
+  return (
+    `intent://${https}` +
+    `#Intent;scheme=https;` +
+    `action=android.intent.action.VIEW;` +
+    `type=application/vnd.android.package-archive;` +
+    `S.browser_fallback_url=${encodeURIComponent(apkUrl)};` +
+    `end`
+  );
+}
+
+/** URL à utiliser pour forcer téléchargement / install (pas deep link). */
+export function installOrUpdateUrl(platform: NativePlatform): string {
+  if (platform === "android") return androidApkInstallUrl(NATIVE_APP.androidDownload);
+  return downloadUrlFor(platform);
+}
+
 export function platformLabel(platform: NativePlatform): string {
   if (platform === "android") return "Android";
   if (platform === "windows") return "Windows";
@@ -64,8 +88,8 @@ export function platformLabel(platform: NativePlatform): string {
 }
 
 /**
- * Tente d'ouvrir l'app native. Retourne true si le focus quitte la page
- * (signe probable d'installation). Indétectable → false (fallback téléchargement).
+ * Sonde si l’app semble installée (deep link).
+ * Ne doit PAS être utilisé pour déclencher un téléchargement APK.
  */
 export function probeNativeAppInstalled(
   platform: NativePlatform,
@@ -108,22 +132,26 @@ export function probeNativeAppInstalled(
     iframe.src = schemeUrl;
     document.body.appendChild(iframe);
 
-    // Android Chrome : tenter aussi location en parallèle soft (sans quitter si échec)
-    if (platform === "android") {
-      try {
-        const a = document.createElement("a");
-        a.href = schemeUrl;
-        a.style.display = "none";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      } catch {
-        /* ignore */
-      }
-    }
-
     const timer = window.setTimeout(() => finish(false), timeoutMs);
   });
+}
+
+/** Ouvre l’app installée (éventuellement avec handoff session). */
+export function openNativeApp(
+  platform: NativePlatform,
+  query?: Record<string, string>
+) {
+  if (typeof window === "undefined") return;
+  const url = nativeOpenUrl(platform, query) || nativeSchemeUrl(query);
+  window.location.href = url;
+}
+
+/** Télécharge / installe la dernière version (APK ou Setup) — jamais dinac://. */
+export function downloadOrUpdateNative(platform: NativePlatform) {
+  if (typeof window === "undefined") return;
+  const url = installOrUpdateUrl(platform);
+  // navigation pleine page : Chrome Android télécharge / propose l’install
+  window.location.href = url;
 }
 
 /** Ouvre l’app avec un Bearer de handoff (session web → native). */
@@ -135,9 +163,5 @@ export function openNativeWithSession(
   if (typeof window === "undefined" || !token) return;
   const query: Record<string, string> = { token };
   if (expireLe) query.expire_le = expireLe;
-  const url =
-    platform === "android"
-      ? nativeOpenUrl("android", query)
-      : nativeSchemeUrl(query);
-  window.location.href = url;
+  openNativeApp(platform, query);
 }

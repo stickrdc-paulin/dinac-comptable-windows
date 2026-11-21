@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import {
   NATIVE_APP,
   detectNativePlatform,
+  downloadOrUpdateNative,
   downloadUrlFor,
+  openNativeApp,
   openNativeWithSession,
   platformLabel,
   probeNativeAppInstalled,
@@ -52,17 +54,14 @@ export function NativeAppOffer({ variant = "home" }: Props) {
     setReady(true);
     if (p === "other") return;
 
-    // Choix déjà fait cette session : pas de nouvelle tentative d’ouverture.
-    if (stored) {
-      setInstalled(stored === "app" ? null : false);
-      return;
-    }
+    // Afficher le dialogue sans lancer l’app tout de suite.
+    if (!stored) setDialogOpen(true);
 
     let cancelled = false;
     (async () => {
       setProbing(true);
-      setDialogOpen(true);
-      const ok = await probeNativeAppInstalled(p, 1400);
+      // Sonde courte ; n’entraîne pas un téléchargement.
+      const ok = await probeNativeAppInstalled(p, 1100);
       if (cancelled) return;
       setInstalled(ok);
       setProbing(false);
@@ -90,13 +89,13 @@ export function NativeAppOffer({ variant = "home" }: Props) {
 
   const label = platformLabel(platform);
   const downloadHref = downloadUrlFor(platform);
-  const ctaText = installed
-    ? `Ouvrir l’application ${label}`
-    : `Télécharger ${label}${platform === "android" ? " (APK)" : ""}`;
+  const updateLabel =
+    platform === "android"
+      ? "Mettre à jour / Télécharger APK"
+      : "Télécharger la mise à jour";
 
-  async function openOrDownload() {
+  async function openApp() {
     setBusy(true);
-    // Si déjà connecté sur le web : reprendre la session dans l’app (Bearer).
     try {
       const hr = await fetch("/api/auth/handoff", { method: "POST" });
       if (hr.ok) {
@@ -112,22 +111,23 @@ export function NativeAppOffer({ variant = "home" }: Props) {
         }
       }
     } catch {
-      /* pas de session web — ouverture / install classique */
+      /* pas de session web */
     }
-
-    const found = await probeNativeAppInstalled(platform, 1200);
-    setInstalled(found);
-    if (found) {
-      storeChoice("app");
-      setChoice("app");
-      setDialogOpen(false);
-      setBusy(false);
-      return;
-    }
-    window.location.href = downloadHref;
+    openNativeApp(platform);
     storeChoice("app");
     setChoice("app");
     setDialogOpen(false);
+    setInstalled(true);
+    setBusy(false);
+  }
+
+  /** Toujours le fichier GitHub latest — jamais dinac:// */
+  function downloadUpdate() {
+    setBusy(true);
+    storeChoice("app");
+    setChoice("app");
+    setDialogOpen(false);
+    downloadOrUpdateNative(platform);
     setBusy(false);
   }
 
@@ -140,7 +140,9 @@ export function NativeAppOffer({ variant = "home" }: Props) {
   const note =
     platform === "windows"
       ? "Windows : SmartScreen peut afficher « éditeur inconnu » sans certificat EV."
-      : "Android : autoriser l’installation hors Play Store.";
+      : "Android : « Mettre à jour » télécharge l’APK GitHub (remplace l’ancienne). « Ouvrir » lance l’app déjà installée.";
+
+  const block = variant === "login" ? " btn-block" : "";
 
   return (
     <>
@@ -154,30 +156,50 @@ export function NativeAppOffer({ variant = "home" }: Props) {
           >
             <h2 id="dinac-app-offer-title">Continuer comment ?</h2>
             <p>
-              {installed
-                ? `L’application ${label} semble déjà installée — vous pouvez y reprendre votre session web.`
-                : probing
-                  ? `Vérification de l’application ${label}…`
-                  : `Une application ${label} hors ligne est disponible. Connectez-vous sur le web puis « Ouvrir » pour reprendre la session, ou connectez-vous directement dans l’app.`}
+              {probing
+                ? `Vérification de l’application ${label}…`
+                : installed
+                  ? `L’application ${label} semble installée. Utilisez « Ouvrir » pour la lancer, ou « Mettre à jour » pour télécharger la dernière version (APK / installateur).`
+                  : `Téléchargez l’application ${label} (fichier latest GitHub), puis ouvrez-la après installation.`}
             </p>
             <div className="app-offer-actions">
               <button type="button" className="btn" onClick={stayOnWeb}>
                 Rester sur la version web
               </button>
+              {installed ? (
+                <button
+                  type="button"
+                  className="btn secondary"
+                  disabled={busy || probing}
+                  onClick={() => void openApp()}
+                >
+                  Ouvrir {label}
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="btn secondary"
                 disabled={busy || probing}
-                onClick={() => void openOrDownload()}
+                onClick={downloadUpdate}
               >
                 {busy
-                  ? "Ouverture…"
+                  ? "Téléchargement…"
                   : installed
-                    ? `Ouvrir ${label}`
-                    : `Installer ${label}`}
+                    ? updateLabel
+                    : platform === "android"
+                      ? "Télécharger APK (installer)"
+                      : `Installer ${label}`}
               </button>
             </div>
             <p className="muted app-offer-note">{note}</p>
+            {platform === "android" ? (
+              <p className="muted app-offer-note">
+                Fichier :{" "}
+                <a href={downloadHref} download>
+                  DINAC-Comptable.apk
+                </a>
+              </p>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -196,22 +218,36 @@ export function NativeAppOffer({ variant = "home" }: Props) {
         )}
         <p className={variant === "home" ? undefined : "muted download-cta-sub"}>
           {installed
-            ? `Application détectée — vous pouvez l’ouvrir depuis ce navigateur.`
+            ? `Application détectée — ouvrez-la, ou mettez à jour via le fichier latest.`
             : `Travaillez hors ligne après une connexion Internet pour valider votre compte.`}
         </p>
         <div className="download-cta-actions">
+          {installed ? (
+            <button
+              type="button"
+              className={`btn${block}`}
+              disabled={busy}
+              onClick={() => void openApp()}
+            >
+              Ouvrir l’application {label}
+            </button>
+          ) : null}
           <button
             type="button"
-            className={`btn${variant === "login" ? " btn-block" : ""}`}
+            className={`btn${installed ? " secondary" : ""}${block}`}
             disabled={busy}
-            onClick={() => void openOrDownload()}
+            onClick={downloadUpdate}
           >
-            {ctaText}
+            {installed
+              ? updateLabel
+              : platform === "android"
+                ? "Télécharger Android (APK)"
+                : `Télécharger ${label}`}
           </button>
           {choice === "web" ? (
             <button
               type="button"
-              className={`btn secondary${variant === "login" ? " btn-block" : ""}`}
+              className={`btn secondary${block}`}
               onClick={() => setDialogOpen(true)}
             >
               Revoir le choix
@@ -219,6 +255,12 @@ export function NativeAppOffer({ variant = "home" }: Props) {
           ) : null}
         </div>
         <p className="muted download-cta-note">{note}</p>
+        {platform === "android" ? (
+          <p className="muted download-cta-note">
+            Lien direct APK :{" "}
+            <a href={downloadHref}>{downloadHref}</a>
+          </p>
+        ) : null}
       </div>
     </>
   );
