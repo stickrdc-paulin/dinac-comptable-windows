@@ -42,24 +42,49 @@ export default async function HomePage() {
         dédié
       </p>
 
-      <div className="panel home-desktop-cta">
-        <h2>Application Windows</h2>
+      <div className="panel home-desktop-cta download-cta">
+        <h2>Applications Windows &amp; Android</h2>
         <p>
           Travaillez aussi hors ligne après une connexion Internet pour valider
           votre compte. Les données se synchronisent automatiquement au retour
-          du réseau.
+          du réseau (même schéma Windows / Android).
         </p>
-        <p style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
+        <div className="download-cta-actions">
           <a
             className="btn"
-            href="/downloads/DINAC-Comptable-Setup.exe"
-            download
+            href="https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest/download/DINAC-Comptable-Setup.exe"
           >
-            Télécharger l’application Windows
+            Télécharger Windows
           </a>
-          <span className="muted" style={{ margin: 0 }}>
-            Installateur NSIS · mises à jour auto depuis ce serveur
-          </span>
+          <a
+            className="btn"
+            href="https://github.com/stickrdc-paulin/dinac-comptable-android/releases/latest/download/DINAC-Comptable.apk"
+          >
+            Télécharger Android (APK)
+          </a>
+        </div>
+        <div className="download-cta-actions download-cta-secondary">
+          <a
+            className="btn secondary"
+            href="https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Releases Windows
+          </a>
+          <a
+            className="btn secondary"
+            href="https://github.com/stickrdc-paulin/dinac-comptable-android/releases/latest"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Releases Android
+          </a>
+        </div>
+        <p className="muted download-cta-note">
+          Même schéma : login en ligne → offline → sync auto · éditeur STICK RDC
+          SARLU · Windows sans cert EV = SmartScreen « éditeur inconnu » · Android
+          hors Play = autoriser sources inconnues
         </p>
       </div>
 

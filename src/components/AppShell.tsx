@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { MODULES, NAV_GROUPES } from "@/lib/modules";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
@@ -15,6 +16,11 @@ type Props = {
 export function AppShell({ user, exercice, children }: Props) {
   const pathname = usePathname();
   const router = useRouter();
+  const [navOpen, setNavOpen] = useState(false);
+
+  useEffect(() => {
+    setNavOpen(false);
+  }, [pathname]);
 
   async function deconnecter() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -23,8 +29,31 @@ export function AppShell({ user, exercice, children }: Props) {
   }
 
   return (
-    <div className="shell">
-      <aside className="sidebar">
+    <div className={`shell ${navOpen ? "nav-open" : ""}`}>
+      <header className="mobile-bar">
+        <button
+          type="button"
+          className="btn secondary mobile-nav-toggle"
+          aria-expanded={navOpen}
+          aria-controls="dinac-sidebar"
+          onClick={() => setNavOpen((v) => !v)}
+        >
+          {navOpen ? "Fermer menu" : "Menu"}
+        </button>
+        <div className="mobile-bar-brand">DINAC Comptable</div>
+        <button type="button" className="btn secondary" onClick={deconnecter}>
+          Quitter
+        </button>
+      </header>
+      {navOpen ? (
+        <button
+          type="button"
+          className="nav-backdrop"
+          aria-label="Fermer le menu"
+          onClick={() => setNavOpen(false)}
+        />
+      ) : null}
+      <aside className="sidebar" id="dinac-sidebar">
         <div className="brand">
           DINAC Comptable
           <small>Comptabilité · 5 utilisateurs</small>
@@ -73,7 +102,7 @@ export function AppShell({ user, exercice, children }: Props) {
             <div className="muted topbar-user">
               {user.nomComplet} · {ROLE_LABELS[user.role]} ({user.login})
             </div>
-            <button type="button" className="btn secondary" onClick={deconnecter}>
+            <button type="button" className="btn secondary topbar-logout" onClick={deconnecter}>
               Déconnexion
             </button>
           </div>

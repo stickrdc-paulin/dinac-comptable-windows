@@ -54,15 +54,34 @@ export default function LoginPage() {
           </label>
         </div>
         {erreur ? <p className="error">{erreur}</p> : null}
-        <button className="btn" type="submit" disabled={loading}>
+        <button className="btn btn-block" type="submit" disabled={loading}>
           {loading ? "Connexion…" : "Se connecter"}
         </button>
-        <p className="muted" style={{ marginTop: "1.25rem", marginBottom: "0.5rem" }}>
-          Poste Windows hors ligne ?
-        </p>
-        <a className="btn secondary" href="/downloads/DINAC-Comptable-Setup.exe" download>
-          Télécharger l’application Windows
-        </a>
+        <div className="download-cta login-download">
+          <p className="download-cta-title">Applications hors ligne</p>
+          <p className="muted download-cta-sub">
+            Même priorité Windows / Android — login Internet une fois, puis sync
+            auto.
+          </p>
+          <div className="download-cta-actions">
+            <a
+              className="btn btn-block"
+              href="https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest/download/DINAC-Comptable-Setup.exe"
+            >
+              Télécharger Windows
+            </a>
+            <a
+              className="btn btn-block"
+              href="https://github.com/stickrdc-paulin/dinac-comptable-android/releases/latest/download/DINAC-Comptable.apk"
+            >
+              Télécharger Android (APK)
+            </a>
+          </div>
+          <p className="muted download-cta-note">
+            Windows : SmartScreen « éditeur inconnu » sans cert EV · Android :
+            autoriser l’install hors Play Store.
+          </p>
+        </div>
       </form>
     </div>
   );
