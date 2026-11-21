@@ -142,9 +142,21 @@ function startSyncLoop(sec: number) {
   }, Math.max(8, sec || 20) * 1000);
 }
 
+function connectivityBanner(): string {
+  if (online) {
+    return `<div class="conn-banner online" role="status">
+      <strong>Connecté</strong>
+      <span>Sync automatique active · file ${pending}</span>
+    </div>`;
+  }
+  return `<div class="conn-banner offline" role="status">
+      <strong>Hors ligne</strong>
+      <span>Travail sur cache local · sync dès le retour Internet</span>
+    </div>`;
+}
+
 function chips() {
   return `<div class="status-row">
-    <span class="chip conn ${online ? "ok" : "warn"}" title="${online ? "Sync automatique active" : "Travail sur cache local"}"><span class="dot"></span>${online ? "Connecté · sync auto" : "Hors ligne · cache local"}</span>
     <span class="chip ${nasOk ? "ok" : "bad"}"><span class="dot"></span>NAS ${nasOk ? "OK" : "KO"}</span>
     <span class="chip"><span class="dot"></span>File ${pending}</span>
     ${user ? `<span class="chip">Session · ${esc(user.nomComplet)}</span>` : ""}
@@ -488,6 +500,7 @@ function renderApp() {
           <button type="button" class="secondary" id="btn-logout">Déconnexion</button>
         </div>
       </header>
+      ${connectivityBanner()}
       <main class="main">
         ${
           updateBanner
