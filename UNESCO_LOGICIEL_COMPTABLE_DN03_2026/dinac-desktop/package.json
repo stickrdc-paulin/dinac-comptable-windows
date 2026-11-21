@@ -1,6 +1,6 @@
 {
   "name": "dinac-desktop",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "author": {
     "name": "STICK RDC SARLU",
@@ -8,6 +8,10 @@
     "url": "https://stickrdc.cd"
   },
   "homepage": "https://stickrdc.cd",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/stickrdc-paulin/dinac-comptable-windows.git"
+  },
   "description": "DINAC Comptable — client Windows (sync + offline NAS)",
   "main": "electron/main.cjs",
   "scripts": {
@@ -19,7 +23,8 @@
     "dist:sign": "npm run dist && powershell -ExecutionPolicy Bypass -File scripts/sign-release.ps1",
     "cert:dev": "powershell -ExecutionPolicy Bypass -File scripts/create-selfsigned-cert.ps1",
     "smoke": "node scripts/smoke-local.mjs",
-    "publish:downloads": "node scripts/copy-downloads-to-web.mjs"
+    "publish:downloads": "node scripts/copy-downloads-to-web.mjs",
+    "publish:github": "node scripts/publish-github-release.mjs"
   },
   "build": {
     "appId": "cd.stickrdc.dinac.desktop",
@@ -35,9 +40,10 @@
     ],
     "publish": [
       {
-        "provider": "generic",
-        "url": "https://dinac.stickrdc.cd/downloads/",
-        "channel": "latest"
+        "provider": "github",
+        "owner": "stickrdc-paulin",
+        "repo": "dinac-comptable-windows",
+        "releaseType": "release"
       }
     ],
     "win": {
@@ -51,7 +57,13 @@
       "allowToChangeInstallationDirectory": true,
       "shortcutName": "DINAC Comptable",
       "uninstallDisplayName": "DINAC Comptable (STICK RDC SARLU)"
-    }
+    },
+    "protocols": [
+      {
+        "name": "DINAC Comptable",
+        "schemes": ["dinac"]
+      }
+    ]
   },
   "dependencies": {
     "electron-updater": "^6.8.11",

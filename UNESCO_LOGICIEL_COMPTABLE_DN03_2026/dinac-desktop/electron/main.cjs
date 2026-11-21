@@ -13,7 +13,9 @@ const { createLocalStore } = require("./local-store.cjs");
 const { autoUpdater } = require("electron-updater");
 
 const isDev = !app.isPackaged;
-const UPDATE_FEED = "https://dinac.stickrdc.cd/downloads/";
+/** Mises à jour via GitHub Releases (alléger Verpex). Repo public. */
+const UPDATE_OWNER = "stickrdc-paulin";
+const UPDATE_REPO = "dinac-comptable-windows";
 const DAY_PACK_FORMAT = "dinac-day-pack";
 const DAY_PACK_VERSION = 1;
 
@@ -287,7 +289,11 @@ function setupAutoUpdater() {
   try {
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = true;
-    autoUpdater.setFeedURL({ provider: "generic", url: UPDATE_FEED });
+    autoUpdater.setFeedURL({
+      provider: "github",
+      owner: UPDATE_OWNER,
+      repo: UPDATE_REPO,
+    });
     autoUpdater.on("update-available", (info) => {
       console.log("[updater] disponible", info?.version);
     });
@@ -322,13 +328,57 @@ function setupAutoUpdater() {
   }
 }
 
+const PROTOCOL = "dinac";
+
+function registerProtocol() {
+  if (process.defaultApp) {
+    if (process.argv.length >= 2) {
+      app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [
+        path.resolve(process.argv[1]),
+      ]);
+      return;
+    }
+  }
+  app.setAsDefaultProtocolClient(PROTOCOL);
+}
+
+function focusMainWindow() {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (!win) {
+    createWindow();
+    return;
+  }
+  if (win.isMinimized()) win.restore();
+  win.focus();
+}
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on("second-instance", (_event, argv) => {
+    // Windows : dinac://… arrive dans argv
+    if (argv.some((a) => String(a).startsWith(`${PROTOCOL}://`))) {
+      focusMainWindow();
+    } else {
+      focusMainWindow();
+    }
+  });
+}
+
 app.whenReady().then(() => {
   ensureDir(userDataPaths().root);
+  registerProtocol();
   createWindow();
   setupAutoUpdater();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+app.on("open-url", (event, url) => {
+  event.preventDefault();
+  if (String(url || "").startsWith(`${PROTOCOL}://`)) focusMainWindow();
 });
 
 ipcMain.handle("updater:check", async () => {
