@@ -6,31 +6,48 @@ import * as store from "./store";
 import type { Snapshot, User } from "./store";
 import * as update from "./update";
 
-/** Parité lisible avec web / Windows (consultation offline). */
+/** Parité web / Windows — mêmes groupes et libellés métier FR (réf. Sage). */
 const NAV_GROUPS = [
+  {
+    id: "demarrer",
+    label: "Démarrer",
+    items: [{ id: "accueil", label: "Accueil" }],
+  },
   {
     id: "saisie",
     label: "Saisie",
-    items: [{ id: "ecritures", label: "Écritures" }],
+    items: [{ id: "ecritures", label: "Saisie d'écritures" }],
   },
   {
     id: "consultation",
     label: "Consultation",
     items: [
-      { id: "accueil", label: "Accueil" },
-      { id: "plan", label: "Plan comptable" },
       { id: "journaux", label: "Journaux" },
       { id: "grand-livre", label: "Grand livre" },
       { id: "balance", label: "Balance" },
       { id: "tiers", label: "Auxiliaire (tiers)" },
-      { id: "banque", label: "Banque" },
-      { id: "etats", label: "États" },
+      { id: "banque", label: "Rapprochement bancaire" },
+      { id: "etats", label: "États financiers" },
     ],
   },
   {
-    id: "outils",
-    label: "Outils",
-    items: [{ id: "export", label: "Export jour" }],
+    id: "parametres",
+    label: "Paramètres",
+    items: [{ id: "plan", label: "Plan comptable" }],
+  },
+  {
+    id: "rh",
+    label: "RH",
+    items: [{ id: "rh", label: "RH — paiements agents" }],
+  },
+  {
+    id: "admin",
+    label: "Administration",
+    items: [
+      { id: "utilisateurs", label: "Droits / utilisateurs" },
+      { id: "tracabilite", label: "Traçabilité" },
+      { id: "export", label: "Export" },
+    ],
   },
 ] as const;
 
@@ -44,20 +61,30 @@ type ModuleId =
   | "tiers"
   | "banque"
   | "etats"
+  | "rh"
+  | "utilisateurs"
+  | "tracabilite"
   | "export";
 
 const MODULE_LABEL: Record<ModuleId, string> = {
   accueil: "Accueil",
   plan: "Plan comptable",
-  ecritures: "Écritures",
+  ecritures: "Saisie d'écritures",
   journaux: "Journaux",
   "grand-livre": "Grand livre",
   balance: "Balance",
   tiers: "Auxiliaire (tiers)",
-  banque: "Banque",
-  etats: "États",
-  export: "Export jour",
+  banque: "Rapprochement bancaire",
+  etats: "États financiers",
+  rh: "RH — paiements agents",
+  utilisateurs: "Droits / utilisateurs",
+  tracabilite: "Traçabilité",
+  export: "Export",
 };
+
+const ALL_FUNCS: { id: ModuleId; label: string }[] = NAV_GROUPS.flatMap((g) =>
+  g.items.filter((i) => i.id !== "accueil").map((i) => ({ id: i.id as ModuleId, label: i.label }))
+);
 
 const appEl = document.getElementById("app")!;
 let user: User | null = null;
@@ -191,14 +218,19 @@ function moduleBody(): string {
   }
 
   if (moduleId === "accueil") {
-    return `<h2>Tableau de bord</h2>
-      <p class="hint">Login Internet une fois → travail offline → sync auto (comme Windows / web).</p>
-      <table><tbody>
+    const tiles = ALL_FUNCS.map(
+      (m) =>
+        `<button type="button" class="func-card drawer-item-jump" data-mod="${m.id}"><strong>${esc(m.label)}</strong><span>Ouvrir</span></button>`
+    ).join("");
+    return `<h2>Accueil</h2>
+      <p class="hint">Toutes les fonctions — mêmes libellés que web / Windows. Login en ligne une fois → travail offline → sync auto.</p>
+      <div class="func-grid">${tiles}</div>
+      <table style="margin-top:1rem"><tbody>
         <tr><td>Comptes</td><td class="num">${s.comptes.length}</td></tr>
         <tr><td>Écritures</td><td class="num">${s.ecritures.length}</td></tr>
         <tr><td>Journaux</td><td class="num">${s.journaux.length}</td></tr>
         <tr><td>Tiers</td><td class="num">${s.tiers.length}</td></tr>
-        <tr><td>File en attente</td><td class="num">${pending}</td></tr>
+        <tr><td>File sync</td><td class="num">${pending}</td></tr>
       </tbody></table>`;
   }
 
@@ -215,8 +247,8 @@ function moduleBody(): string {
   }
 
   if (moduleId === "ecritures") {
-    return `<h2>Écritures</h2>
-      <p class="hint">Consultation cache. Saisie complète = web / Windows.</p>
+    return `<h2>Saisie d'écritures</h2>
+      <p class="hint">Consultation du cache local. Saisie complète = web / Windows (même menu).</p>
       <table><thead><tr><th>Date</th><th>Libellé</th><th>Jnl</th></tr></thead>
       <tbody>${
         s.ecritures
@@ -296,10 +328,40 @@ function moduleBody(): string {
       }</tbody></table>`;
   }
 
+  if (moduleId === "rh") {
+    return `<h2>RH — paiements agents</h2>
+      <p>Préparation des paiements agents / prestataires sur le web.</p>
+      <p class="hint">Sur Android : accès lecture session. Saisie RH → dinac.stickrdc.cd/rh (connecté).</p>
+      <div class="actions">
+        <button type="button" class="secondary drawer-item-jump" data-mod="ecritures">Saisie d'écritures</button>
+        <button type="button" class="secondary drawer-item-jump" data-mod="tiers">Auxiliaire (tiers)</button>
+      </div>`;
+  }
+
+  if (moduleId === "utilisateurs") {
+    return `<h2>Droits / utilisateurs</h2>
+      <p>Session : <strong>${esc(user?.nomComplet || "")}</strong> · rôle <strong>${esc(user?.role || "")}</strong></p>
+      <p class="hint">Gestion des 5 comptes nominatifs : web (admin). L’app respecte le rôle de la session locale.</p>`;
+  }
+
+  if (moduleId === "tracabilite") {
+    return `<h2>Traçabilité</h2>
+      <table><thead><tr><th>Quand</th><th>Action</th><th>Entité</th></tr></thead>
+      <tbody>${
+        (s.audit || [])
+          .slice(0, 60)
+          .map(
+            (a: any) =>
+              `<tr><td>${esc(String(a.cree_le || "").slice(0, 19))}</td><td>${esc(a.action || "")}</td><td>${esc(a.entite || "")}</td></tr>`
+          )
+          .join("") || "<tr><td colspan=3>Aucun audit en cache — sync auto au retour Internet.</td></tr>"
+      }</tbody></table>`;
+  }
+
   if (moduleId === "banque") {
     const comptes = s.banque?.comptes_bancaires || [];
     const releves = s.banque?.releves || [];
-    return `<h2>Banque</h2>
+    return `<h2>Rapprochement bancaire</h2>
       <h3 class="subh">Comptes</h3>
       <table><thead><tr><th>Libellé</th><th>N°</th></tr></thead>
       <tbody>${
@@ -337,16 +399,16 @@ function moduleBody(): string {
         if (classe === 7) produits += c - d;
       }
     }
-    return `<h2>États (aperçu local)</h2>
+    return `<h2>États financiers</h2>
+      <p class="hint">Aperçu local (même logique que web / Windows).</p>
       <table><tbody>
         <tr><td>Charges (cl. 6)</td><td class="num">${money(charges)}</td></tr>
         <tr><td>Produits (cl. 7)</td><td class="num">${money(produits)}</td></tr>
         <tr><td>Résultat</td><td class="num">${money(produits - charges)}</td></tr>
-      </tbody></table>
-      <p class="hint">États détaillés = web / Windows.</p>`;
+      </tbody></table>`;
   }
 
-  return `<h2>Export jour</h2>
+  return `<h2>Export</h2>
     <p>Pack peer <code>dinac-day-pack</code> (même format que Windows) pour échanger hors sync cloud.</p>
     <div class="actions">
       <button type="button" id="btn-day">Exporter le jour</button>
@@ -448,14 +510,20 @@ function bindMenu() {
     menuOpen = false;
     render();
   });
+  const goMod = (el: Element) => {
+    const id = (el as HTMLElement).getAttribute("data-mod") as ModuleId | null;
+    if (!id) return;
+    moduleId = id;
+    menuOpen = false;
+    error = "";
+    message = "";
+    render();
+  };
   document.querySelectorAll(".drawer-item").forEach((b) => {
-    b.addEventListener("click", () => {
-      moduleId = (b as HTMLElement).getAttribute("data-mod") as ModuleId;
-      menuOpen = false;
-      error = "";
-      message = "";
-      render();
-    });
+    b.addEventListener("click", () => goMod(b));
+  });
+  document.querySelectorAll(".drawer-item-jump").forEach((b) => {
+    b.addEventListener("click", () => goMod(b));
   });
   document.getElementById("btn-logout")?.addEventListener("click", async () => {
     await store.clearSession();

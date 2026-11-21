@@ -484,3 +484,30 @@ th.num {
   border-bottom-color: #f4a261;
   color: #ffe0c2;
 }
+
+.func-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.55rem;
+  margin: 0.75rem 0 0.25rem;
+}
+.func-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  text-align: left;
+  background: var(--panel, #1a222c);
+  border: 1px solid var(--line, #2a3542);
+  color: inherit;
+  font-weight: 500;
+  padding: 0.85rem 0.9rem;
+  border-radius: 10px;
+  min-height: 4.2rem;
+  cursor: pointer;
+}
+.func-card:hover, .func-card:focus {
+  border-color: var(--accent, #1d9bf0);
+}
+.func-card strong { font-size: 0.95rem; }
+.page-sub { color: var(--muted, #8b9aab); font-size: 0.9rem; margin: 0 0 0.65rem; }

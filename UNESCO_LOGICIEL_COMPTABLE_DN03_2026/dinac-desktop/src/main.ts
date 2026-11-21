@@ -1,7 +1,7 @@
 type User = { id: string; login: string; nomComplet: string; role: string };
 
 const MODULES = [
-  { id: "plan", label: "Plan comptable", groupe: "parametres" },
+  { id: "accueil", label: "Accueil", groupe: "accueil" },
   { id: "ecritures", label: "Saisie d'écritures", groupe: "saisie" },
   { id: "journaux", label: "Journaux", groupe: "consultation" },
   { id: "grand-livre", label: "Grand livre", groupe: "consultation" },
@@ -9,15 +9,19 @@ const MODULES = [
   { id: "auxiliaire", label: "Auxiliaire (tiers)", groupe: "consultation" },
   { id: "banque", label: "Rapprochement bancaire", groupe: "consultation" },
   { id: "etats", label: "États financiers", groupe: "consultation" },
+  { id: "plan", label: "Plan comptable", groupe: "parametres" },
+  { id: "rh", label: "RH — paiements agents", groupe: "rh" },
   { id: "utilisateurs", label: "Droits / utilisateurs", groupe: "admin" },
   { id: "tracabilite", label: "Traçabilité", groupe: "admin" },
   { id: "export", label: "Export", groupe: "admin" },
 ] as const;
 
 const NAV_GROUPES = [
+  { id: "accueil", label: "Démarrer" },
   { id: "saisie", label: "Saisie" },
   { id: "consultation", label: "Consultation" },
   { id: "parametres", label: "Paramètres" },
+  { id: "rh", label: "RH" },
   { id: "admin", label: "Administration" },
 ] as const;
 
@@ -33,7 +37,7 @@ let message = "";
 let error = "";
 let syncTimer: number | undefined;
 let expireLe: string | null = null;
-let moduleId: ModuleId = "plan";
+let moduleId: ModuleId = "accueil";
 let snap: Awaited<ReturnType<typeof window.dinac.snapshot>> | null = null;
 let appVersion = "";
 let updateBanner: { version: string; state: "available" | "downloading" | "downloaded" } | null =
@@ -244,6 +248,35 @@ function moduleBody(): string {
   const s = snap;
   if (!s) return `<p class="hint">Chargez les données (sync online une fois).</p>`;
 
+  if (moduleId === "accueil") {
+    const tiles = MODULES.filter((m) => m.id !== "accueil")
+      .map(
+        (m) =>
+          `<button type="button" class="func-card nav-mod" data-mod="${m.id}"><strong>${esc(m.label)}</strong><span class="muted">Ouvrir</span></button>`
+      )
+      .join("");
+    return `<h2>Accueil</h2>
+      <p class="page-sub">Toutes les fonctions — mêmes libellés que le web et Android. Cycle courant : saisie → journaux → grand livre → balance.</p>
+      <div class="func-grid">${tiles}</div>
+      <table style="margin-top:1.1rem"><tbody>
+        <tr><td>Comptes</td><td class="num">${s.comptes?.length || 0}</td></tr>
+        <tr><td>Écritures</td><td class="num">${s.ecritures?.length || 0}</td></tr>
+        <tr><td>Tiers</td><td class="num">${s.tiers?.length || 0}</td></tr>
+        <tr><td>File sync</td><td class="num">${pending}</td></tr>
+      </tbody></table>`;
+  }
+
+  if (moduleId === "rh") {
+    return `<h2>RH — paiements agents</h2>
+      <p>Module RH web (bonus) pour préparer les paiements agents / prestataires.</p>
+      <p class="hint">Sur Windows : consultation du rôle session. Saisie RH complète → <strong>dinac.stickrdc.cd/rh</strong> (connecté).</p>
+      <p>Session : <strong>${esc(user?.nomComplet || "")}</strong> · ${esc(user?.role || "")}</p>
+      <div class="actions">
+        <button type="button" class="secondary nav-mod" data-mod="ecritures">Aller à la saisie d'écritures</button>
+        <button type="button" class="secondary nav-mod" data-mod="auxiliaire">Voir les tiers</button>
+      </div>`;
+  }
+
   if (moduleId === "plan") {
     return `<h2>Plan comptable</h2>
       <form id="f-compte" class="grid-2">
@@ -287,7 +320,9 @@ function moduleBody(): string {
   }
 
   if (moduleId === "journaux") {
-    return `<h2>Journaux</h2><table><thead><tr><th>Code</th><th>Libellé</th><th>Type</th><th>Écritures</th></tr></thead><tbody>
+    return `<h2>Journaux</h2>
+      <p class="page-sub">Consulter les pièces par journal. Pour saisir : <button type="button" class="secondary nav-mod" data-mod="ecritures">Saisie d'écritures</button></p>
+      <table><thead><tr><th>Code</th><th>Libellé</th><th>Type</th><th>Écritures</th></tr></thead><tbody>
       ${(s.journaux || []).map((j: { code: string; libelle: string; type_journal: string; id: string }) => {
         const n = (s.ecritures || []).filter((e: { journal_id: string }) => e.journal_id === j.id).length;
         return `<tr><td>${esc(j.code)}</td><td>${esc(j.libelle)}</td><td>${esc(j.type_journal)}</td><td class="num">${n}</td></tr>`;
