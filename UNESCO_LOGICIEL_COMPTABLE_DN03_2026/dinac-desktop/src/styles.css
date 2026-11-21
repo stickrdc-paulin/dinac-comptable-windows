@@ -448,3 +448,12 @@ th.num {
 }
 .update-banner strong { margin-right: 0.25rem; }
 .update-banner button { min-height: 2.2rem; }
+
+.chip.conn {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-size: 0.78rem;
+}
+.chip.conn.ok { background: rgba(0, 186, 124, 0.2); border-color: #00ba7c; }
+.chip.conn.warn { background: rgba(244, 162, 97, 0.22); border-color: #f4a261; }

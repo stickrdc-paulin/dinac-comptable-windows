@@ -6,16 +6,58 @@ import * as store from "./store";
 import type { Snapshot, User } from "./store";
 import * as update from "./update";
 
-const MODULES = [
-  { id: "accueil", label: "Accueil" },
-  { id: "plan", label: "Plan comptable" },
-  { id: "ecritures", label: "Écritures" },
-  { id: "balance", label: "Balance" },
-  { id: "tiers", label: "Tiers" },
-  { id: "export", label: "Export jour" },
+/** Parité lisible avec web / Windows (consultation offline). */
+const NAV_GROUPS = [
+  {
+    id: "saisie",
+    label: "Saisie",
+    items: [{ id: "ecritures", label: "Écritures" }],
+  },
+  {
+    id: "consultation",
+    label: "Consultation",
+    items: [
+      { id: "accueil", label: "Accueil" },
+      { id: "plan", label: "Plan comptable" },
+      { id: "journaux", label: "Journaux" },
+      { id: "grand-livre", label: "Grand livre" },
+      { id: "balance", label: "Balance" },
+      { id: "tiers", label: "Auxiliaire (tiers)" },
+      { id: "banque", label: "Banque" },
+      { id: "etats", label: "États" },
+    ],
+  },
+  {
+    id: "outils",
+    label: "Outils",
+    items: [{ id: "export", label: "Export jour" }],
+  },
 ] as const;
 
-type ModuleId = (typeof MODULES)[number]["id"];
+type ModuleId =
+  | "accueil"
+  | "plan"
+  | "ecritures"
+  | "journaux"
+  | "grand-livre"
+  | "balance"
+  | "tiers"
+  | "banque"
+  | "etats"
+  | "export";
+
+const MODULE_LABEL: Record<ModuleId, string> = {
+  accueil: "Accueil",
+  plan: "Plan comptable",
+  ecritures: "Écritures",
+  journaux: "Journaux",
+  "grand-livre": "Grand livre",
+  balance: "Balance",
+  tiers: "Auxiliaire (tiers)",
+  banque: "Banque",
+  etats: "États",
+  export: "Export jour",
+};
 
 const appEl = document.getElementById("app")!;
 let user: User | null = null;
@@ -27,6 +69,8 @@ let moduleId: ModuleId = "accueil";
 let snap: Snapshot | null = null;
 let expireLe: string | null = null;
 let syncTimer: number | undefined;
+let menuOpen = false;
+let appVersion = "";
 
 function esc(s: string) {
   return String(s ?? "")
@@ -52,9 +96,11 @@ async function refreshOnline() {
   const prev = online;
   online = await api.isOnline();
   if (user && !prev && online) {
-    message = "Connexion rétablie — synchronisation…";
+    message = "Connexion rétablie — synchronisation automatique…";
     render();
     await doSync();
+  } else if (user && prev !== online) {
+    render();
   }
 }
 
@@ -62,7 +108,7 @@ async function doSync() {
   error = "";
   online = await api.isOnline();
   if (!online) {
-    message = "Hors ligne — modules locaux disponibles.";
+    message = "Hors ligne — vous travaillez sur le cache local.";
     await refreshSnap();
     render();
     return;
@@ -70,9 +116,9 @@ async function doSync() {
   const res = await api.fullSync();
   await refreshSnap();
   if (!res.ok) {
-    error = (res as any).erreur || "Échec sync";
+    error = (res as any).erreur || "Échec synchronisation automatique";
   } else {
-    message = `Sync OK — ${snap?.comptes?.length || 0} comptes · ${snap?.ecritures?.length || 0} écritures · file ${pending}`;
+    message = `Données à jour · ${snap?.comptes?.length || 0} comptes · file ${pending}`;
     if ((res as any).conflicts?.length) {
       message += ` · ${(res as any).conflicts.length} conflit(s)`;
     }
@@ -99,18 +145,60 @@ function exerciceLabel() {
   return `Exercice ${esc(ex.code || ex.libelle || "—")} · ouvert`;
 }
 
+function connectivityBanner(): string {
+  if (online) {
+    return `<div class="conn-banner online" role="status">
+      <strong>Connecté</strong>
+      <span>Sync automatique active · file ${pending}</span>
+    </div>`;
+  }
+  return `<div class="conn-banner offline" role="status">
+      <strong>Hors ligne</strong>
+      <span>Travail sur cache local · sync dès le retour Internet</span>
+    </div>`;
+}
+
+function menuDrawer(): string {
+  return `<aside class="drawer${menuOpen ? " open" : ""}" id="drawer" aria-hidden="${menuOpen ? "false" : "true"}">
+    <div class="drawer-head">
+      <strong>Menu</strong>
+      <button type="button" class="secondary icon-btn" id="btn-close-menu" aria-label="Fermer">✕</button>
+    </div>
+    <p class="drawer-user">${esc(user?.nomComplet || "")}<br/><span class="muted">${esc(user?.role || "")}</span></p>
+    ${NAV_GROUPS.map(
+      (g) => `<div class="drawer-group">
+        <div class="drawer-group-label">${esc(g.label)}</div>
+        ${g.items
+          .map(
+            (m) =>
+              `<button type="button" class="drawer-item${moduleId === m.id ? " active" : ""}" data-mod="${m.id}">${esc(m.label)}</button>`
+          )
+          .join("")}
+      </div>`
+    ).join("")}
+    <div class="drawer-foot">
+      <button type="button" class="secondary" id="btn-logout">Déconnexion</button>
+      ${appVersion ? `<p class="hint">Android · v${esc(appVersion)}</p>` : ""}
+    </div>
+  </aside>
+  <div class="drawer-backdrop${menuOpen ? " show" : ""}" id="drawer-backdrop"></div>`;
+}
+
 function moduleBody(): string {
   const s = snap;
-  if (!s) return `<p class="hint">Synchronisez une fois en ligne pour charger les données.</p>`;
+  if (!s) {
+    return `<p class="hint">Connectez-vous une fois en ligne pour charger les données (sync auto).</p>`;
+  }
 
   if (moduleId === "accueil") {
     return `<h2>Tableau de bord</h2>
-      <p class="hint">Même schéma que Windows : login Internet → travail offline → sync auto.</p>
+      <p class="hint">Login Internet une fois → travail offline → sync auto (comme Windows / web).</p>
       <table><tbody>
         <tr><td>Comptes</td><td class="num">${s.comptes.length}</td></tr>
         <tr><td>Écritures</td><td class="num">${s.ecritures.length}</td></tr>
+        <tr><td>Journaux</td><td class="num">${s.journaux.length}</td></tr>
         <tr><td>Tiers</td><td class="num">${s.tiers.length}</td></tr>
-        <tr><td>File sync</td><td class="num">${pending}</td></tr>
+        <tr><td>File en attente</td><td class="num">${pending}</td></tr>
       </tbody></table>`;
   }
 
@@ -118,7 +206,7 @@ function moduleBody(): string {
     return `<h2>Plan comptable</h2>
       <table><thead><tr><th>N°</th><th>Libellé</th></tr></thead>
       <tbody>${s.comptes
-        .slice(0, 80)
+        .slice(0, 120)
         .map(
           (c: any) =>
             `<tr><td class="num">${esc(c.numero)}</td><td>${esc(c.libelle)}</td></tr>`
@@ -127,16 +215,49 @@ function moduleBody(): string {
   }
 
   if (moduleId === "ecritures") {
-    return `<h2>Écritures (cache)</h2>
-      <p class="hint">Consultation offline. Saisie complète = desktop / web pour la tranche actuelle.</p>
+    return `<h2>Écritures</h2>
+      <p class="hint">Consultation cache. Saisie complète = web / Windows.</p>
       <table><thead><tr><th>Date</th><th>Libellé</th><th>Jnl</th></tr></thead>
-      <tbody>${s.ecritures
-        .slice(0, 60)
-        .map(
-          (e: any) =>
-            `<tr><td>${esc(e.date_ecriture || e.date || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(e.journal_code || e.journal || "")}</td></tr>`
-        )
-        .join("") || "<tr><td colspan=3>Aucune écriture en cache.</td></tr>"}</tbody></table>`;
+      <tbody>${
+        s.ecritures
+          .slice(0, 80)
+          .map(
+            (e: any) =>
+              `<tr><td>${esc(e.date_ecriture || e.date || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(e.journal_code || e.journal || "")}</td></tr>`
+          )
+          .join("") || "<tr><td colspan=3>Aucune écriture en cache.</td></tr>"
+      }</tbody></table>`;
+  }
+
+  if (moduleId === "journaux") {
+    return `<h2>Journaux</h2>
+      <table><thead><tr><th>Code</th><th>Libellé</th></tr></thead>
+      <tbody>${
+        s.journaux
+          .map(
+            (j: any) =>
+              `<tr><td>${esc(j.code || "")}</td><td>${esc(j.libelle || j.nom || "")}</td></tr>`
+          )
+          .join("") || "<tr><td colspan=2>Aucun journal en cache.</td></tr>"
+      }</tbody></table>`;
+  }
+
+  if (moduleId === "grand-livre") {
+    const rows: string[] = [];
+    for (const e of s.ecritures.slice(0, 40)) {
+      for (const l of e.lignes || []) {
+        const id = l.compte_id || l.compteId || "";
+        const compte = s.comptes.find((c: any) => c.id === id);
+        rows.push(
+          `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(compte?.numero || id)}</td><td class="num">${money(l.debit || 0)}</td><td class="num">${money(l.credit || 0)}</td></tr>`
+        );
+        if (rows.length >= 80) break;
+      }
+      if (rows.length >= 80) break;
+    }
+    return `<h2>Grand livre (extrait)</h2>
+      <table><thead><tr><th>Date</th><th>Compte</th><th>D</th><th>C</th></tr></thead>
+      <tbody>${rows.join("") || "<tr><td colspan=4>Pas de mouvements.</td></tr>"}</tbody></table>`;
   }
 
   if (moduleId === "balance") {
@@ -153,25 +274,79 @@ function moduleBody(): string {
       }
     }
     const rows = [...map.entries()].slice(0, 80);
-    return `<h2>Balance (local)</h2>
+    return `<h2>Balance</h2>
       <table><thead><tr><th>Compte</th><th>D</th><th>C</th></tr></thead>
-      <tbody>${rows
-        .map(
-          ([num, r]) =>
-            `<tr><td>${esc(num)} ${esc(r.libelle)}</td><td class="num">${money(r.d)}</td><td class="num">${money(r.c)}</td></tr>`
-        )
-        .join("") || "<tr><td colspan=3>Pas de mouvements.</td></tr>"}</tbody></table>`;
+      <tbody>${
+        rows
+          .map(
+            ([num, r]) =>
+              `<tr><td>${esc(num)} ${esc(r.libelle)}</td><td class="num">${money(r.d)}</td><td class="num">${money(r.c)}</td></tr>`
+          )
+          .join("") || "<tr><td colspan=3>Pas de mouvements.</td></tr>"
+      }</tbody></table>`;
   }
 
   if (moduleId === "tiers") {
     return `<h2>Auxiliaire (tiers)</h2>
       <table><thead><tr><th>Code</th><th>Nom</th></tr></thead>
-      <tbody>${s.tiers
-        .map((t: any) => `<tr><td>${esc(t.code)}</td><td>${esc(t.nom)}</td></tr>`)
-        .join("") || "<tr><td colspan=2>Aucun tiers.</td></tr>"}</tbody></table>`;
+      <tbody>${
+        s.tiers
+          .map((t: any) => `<tr><td>${esc(t.code)}</td><td>${esc(t.nom)}</td></tr>`)
+          .join("") || "<tr><td colspan=2>Aucun tiers.</td></tr>"
+      }</tbody></table>`;
   }
 
-  return `<h2>Export / import jour</h2>
+  if (moduleId === "banque") {
+    const comptes = s.banque?.comptes_bancaires || [];
+    const releves = s.banque?.releves || [];
+    return `<h2>Banque</h2>
+      <h3 class="subh">Comptes</h3>
+      <table><thead><tr><th>Libellé</th><th>N°</th></tr></thead>
+      <tbody>${
+        comptes
+          .map(
+            (c: any) =>
+              `<tr><td>${esc(c.libelle || c.nom || "")}</td><td>${esc(c.numero || "")}</td></tr>`
+          )
+          .join("") || "<tr><td colspan=2>Aucun compte bancaire.</td></tr>"
+      }</tbody></table>
+      <h3 class="subh">Relevés (cache)</h3>
+      <table><thead><tr><th>Date</th><th>Libellé</th></tr></thead>
+      <tbody>${
+        releves
+          .slice(0, 40)
+          .map(
+            (r: any) =>
+              `<tr><td>${esc(r.date || r.date_operation || "")}</td><td>${esc(r.libelle || "")}</td></tr>`
+          )
+          .join("") || "<tr><td colspan=2>Aucun relevé.</td></tr>"
+      }</tbody></table>`;
+  }
+
+  if (moduleId === "etats") {
+    let charges = 0;
+    let produits = 0;
+    for (const e of s.ecritures) {
+      for (const l of e.lignes || []) {
+        const id = l.compte_id || l.compteId || "";
+        const compte = s.comptes.find((c: any) => c.id === id);
+        const classe = Number(compte?.classe || String(compte?.numero || "0")[0] || 0);
+        const d = Number(l.debit || 0);
+        const c = Number(l.credit || 0);
+        if (classe === 6) charges += d - c;
+        if (classe === 7) produits += c - d;
+      }
+    }
+    return `<h2>États (aperçu local)</h2>
+      <table><tbody>
+        <tr><td>Charges (cl. 6)</td><td class="num">${money(charges)}</td></tr>
+        <tr><td>Produits (cl. 7)</td><td class="num">${money(produits)}</td></tr>
+        <tr><td>Résultat</td><td class="num">${money(produits - charges)}</td></tr>
+      </tbody></table>
+      <p class="hint">États détaillés = web / Windows.</p>`;
+  }
+
+  return `<h2>Export jour</h2>
     <p>Pack peer <code>dinac-day-pack</code> (même format que Windows) pour échanger hors sync cloud.</p>
     <div class="actions">
       <button type="button" id="btn-day">Exporter le jour</button>
@@ -254,56 +429,70 @@ function renderLogin() {
     });
     user = res.utilisateur;
     expireLe = res.expire_le || null;
+    menuOpen = false;
     await doSync();
     startSyncLoop((await store.getConfig()).syncIntervalSec);
   });
 }
 
-function renderApp() {
-  appEl.innerHTML = `<div class="shell">
-    <header class="topbar">
-      <strong>DINAC Comptable</strong>
-      <small>${online ? "Sync cloud" : "Offline · cache local"} · ${esc(user?.nomComplet || "")}</small>
-      <div class="chips">
-        <span class="chip ${online ? "ok" : "warn"}"><span class="dot"></span>${online ? "En ligne" : "Hors ligne"}</span>
-        <span class="chip"><span class="dot"></span>File ${pending}</span>
-      </div>
-    </header>
-    <main class="main">
-      <div class="exercice-chip">${exerciceLabel()}</div>
-      <div class="actions">
-        <button type="button" id="btn-sync">Synchroniser</button>
-        <button type="button" class="secondary" id="btn-logout">Déconnexion</button>
-      </div>
-      ${error ? `<div class="err">${esc(error)}</div>` : ""}
-      ${message ? `<div class="okmsg">${esc(message)}</div>` : ""}
-      ${expireLe ? `<p class="hint">Session locale jusqu’au ${esc(new Date(expireLe).toLocaleString("fr-FR"))}</p>` : ""}
-      <div class="nav-grid" style="margin-bottom:.65rem">
-        ${MODULES.map(
-          (m) =>
-            `<button type="button" class="nav-mod${moduleId === m.id ? " active" : ""}" data-mod="${m.id}">${esc(m.label)}</button>`
-        ).join("")}
-      </div>
-      <div class="panel">${moduleBody()}</div>
-    </main>
-  </div>`;
-
-  document.querySelectorAll(".nav-mod").forEach((b) => {
+function bindMenu() {
+  document.getElementById("btn-menu")?.addEventListener("click", () => {
+    menuOpen = true;
+    render();
+  });
+  document.getElementById("btn-close-menu")?.addEventListener("click", () => {
+    menuOpen = false;
+    render();
+  });
+  document.getElementById("drawer-backdrop")?.addEventListener("click", () => {
+    menuOpen = false;
+    render();
+  });
+  document.querySelectorAll(".drawer-item").forEach((b) => {
     b.addEventListener("click", () => {
       moduleId = (b as HTMLElement).getAttribute("data-mod") as ModuleId;
+      menuOpen = false;
       error = "";
       message = "";
       render();
     });
   });
-  document.getElementById("btn-sync")!.addEventListener("click", () => void doSync());
-  document.getElementById("btn-logout")!.addEventListener("click", async () => {
+  document.getElementById("btn-logout")?.addEventListener("click", async () => {
     await store.clearSession();
     user = null;
     snap = null;
+    menuOpen = false;
     if (syncTimer) window.clearInterval(syncTimer);
     renderLogin();
   });
+}
+
+function renderApp() {
+  appEl.innerHTML = `<div class="shell">
+    ${menuDrawer()}
+    <header class="topbar">
+      <div class="topbar-row">
+        <button type="button" class="icon-btn menu-btn" id="btn-menu" aria-label="Menu">☰</button>
+        <div class="topbar-titles">
+          <strong>DINAC Comptable</strong>
+          <small>${esc(user?.nomComplet || "")}</small>
+        </div>
+      </div>
+    </header>
+    ${connectivityBanner()}
+    <main class="main">
+      <div class="page-head">
+        <div class="exercice-chip">${exerciceLabel()}</div>
+        <h1 class="page-title">${esc(MODULE_LABEL[moduleId])}</h1>
+      </div>
+      ${error ? `<div class="err">${esc(error)}</div>` : ""}
+      ${message ? `<div class="okmsg">${esc(message)}</div>` : ""}
+      ${expireLe ? `<p class="hint">Session locale jusqu’au ${esc(new Date(expireLe).toLocaleString("fr-FR"))}</p>` : ""}
+      <div class="panel">${moduleBody()}</div>
+    </main>
+  </div>`;
+
+  bindMenu();
   const day = document.getElementById("btn-day");
   if (day) {
     day.addEventListener("click", async () => {
@@ -346,7 +535,6 @@ function parseHandoffUrl(raw: string | undefined | null): {
       expire_le: u.searchParams.get("expire_le") || undefined,
     };
   } catch {
-    // dinac://open?token=… parfois mal parsé : fallback manuel
     const m = /[?&]token=([^&]+)/.exec(raw);
     const e = /[?&]expire_le=([^&]+)/.exec(raw);
     return {
@@ -425,7 +613,6 @@ async function maybeCheckUpdate(force = false) {
 }
 
 function startUpdateLoop() {
-  // Au démarrage + toutes les 6 h
   void maybeCheckUpdate(true);
   window.setInterval(() => void maybeCheckUpdate(false), 6 * 60 * 60 * 1000);
 }
@@ -433,8 +620,13 @@ function startUpdateLoop() {
 async function boot() {
   watchDeepLinks();
   startUpdateLoop();
+  try {
+    const info = await CapApp.getInfo();
+    appVersion = info.version || "";
+  } catch {
+    appVersion = String((import.meta as any).env?.VITE_APP_VERSION || "");
+  }
 
-  // Deep link au froid (CTA web « Ouvrir » avec token)
   try {
     const launch = await CapApp.getLaunchUrl();
     const { token, expire_le } = parseHandoffUrl(launch?.url);
@@ -455,7 +647,7 @@ async function boot() {
     startSyncLoop((await store.getConfig()).syncIntervalSec);
     if (online) await doSync();
     else {
-      message = "Session locale — modules offline actifs.";
+      message = "Hors ligne — modules locaux disponibles.";
       render();
     }
     return;

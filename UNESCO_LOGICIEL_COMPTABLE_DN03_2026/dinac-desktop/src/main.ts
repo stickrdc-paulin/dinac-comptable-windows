@@ -144,7 +144,7 @@ function startSyncLoop(sec: number) {
 
 function chips() {
   return `<div class="status-row">
-    <span class="chip ${online ? "ok" : "warn"}"><span class="dot"></span>${online ? "En ligne" : "Hors ligne"}</span>
+    <span class="chip conn ${online ? "ok" : "warn"}" title="${online ? "Sync automatique active" : "Travail sur cache local"}"><span class="dot"></span>${online ? "Connecté · sync auto" : "Hors ligne · cache local"}</span>
     <span class="chip ${nasOk ? "ok" : "bad"}"><span class="dot"></span>NAS ${nasOk ? "OK" : "KO"}</span>
     <span class="chip"><span class="dot"></span>File ${pending}</span>
     ${user ? `<span class="chip">Session · ${esc(user.nomComplet)}</span>` : ""}
@@ -483,7 +483,6 @@ function renderApp() {
         </div>
         <div class="topbar-right">
           <span class="muted">${user ? esc(user.nomComplet) : ""}</span>
-          <button type="button" class="secondary" id="btn-sync">Synchroniser</button>
           <button type="button" class="secondary" id="btn-export">Exporter le jour</button>
           <button type="button" class="secondary" id="btn-import">Importer</button>
           <button type="button" class="secondary" id="btn-logout">Déconnexion</button>
@@ -527,7 +526,6 @@ function renderApp() {
       render();
     });
   });
-  document.getElementById("btn-sync")!.addEventListener("click", () => void doSync(true));
   document.getElementById("btn-export")!.addEventListener("click", async () => {
     const res = await window.dinac.exportDay();
     if (res.annule) return;
