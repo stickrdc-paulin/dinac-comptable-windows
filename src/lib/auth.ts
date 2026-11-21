@@ -72,28 +72,10 @@ export async function extractSessionToken(
   return jar.get(COOKIE)?.value ?? null;
 }
 
-export async function login(
-  loginName: string,
-  password: string,
-  options?: { setCookie?: boolean }
-): Promise<LoginResult | null> {
-  const res = await query<{
-    id: string;
-    login: string;
-    nom_complet: string;
-    mot_de_passe: string;
-    role: Role;
-    actif: boolean;
-  }>(
-    `SELECT id, login, nom_complet, mot_de_passe, role, actif
-     FROM utilisateurs WHERE login = $1`,
-    [loginName.trim()]
-  );
-  const user = res.rows[0];
-  if (!user || !user.actif) return null;
-  const ok = await bcrypt.compare(password, user.mot_de_passe);
-  if (!ok) return null;
-
+async function createSessionForUser(
+  user: { id: string; login: string; nom_complet: string; role: Role },
+  options?: { setCookie?: boolean; auditAction?: string }
+): Promise<LoginResult> {
   const token = randomBytes(32).toString("hex");
   const expire = new Date(Date.now() + DAYS * 24 * 60 * 60 * 1000);
   const expireLe = expire.toISOString();
@@ -116,8 +98,13 @@ export async function login(
 
   await query(
     `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
-     VALUES ($1, 'connexion', 'utilisateur', $2, $3::jsonb)`,
-    [user.id, user.id, JSON.stringify({ login: user.login })]
+     VALUES ($1, $2, 'utilisateur', $3, $4::jsonb)`,
+    [
+      user.id,
+      options?.auditAction || "connexion",
+      user.id,
+      JSON.stringify({ login: user.login }),
+    ]
   );
 
   return {
@@ -125,6 +112,54 @@ export async function login(
     token,
     expireLe,
   };
+}
+
+export async function login(
+  loginName: string,
+  password: string,
+  options?: { setCookie?: boolean }
+): Promise<LoginResult | null> {
+  const res = await query<{
+    id: string;
+    login: string;
+    nom_complet: string;
+    mot_de_passe: string;
+    role: Role;
+    actif: boolean;
+  }>(
+    `SELECT id, login, nom_complet, mot_de_passe, role, actif
+     FROM utilisateurs WHERE login = $1`,
+    [loginName.trim()]
+  );
+  const user = res.rows[0];
+  if (!user || !user.actif) return null;
+  const ok = await bcrypt.compare(password, user.mot_de_passe);
+  if (!ok) return null;
+
+  return createSessionForUser(user, {
+    setCookie: options?.setCookie,
+    auditAction: "connexion",
+  });
+}
+
+/**
+ * Session navigateur (cookie) → nouveau Bearer pour l’app native (deep link).
+ * Ne réutilise pas le cookie httpOnly côté client.
+ */
+export async function handoffNativeSession(
+  req?: Request
+): Promise<LoginResult | null> {
+  const current = await getCurrentUser(req);
+  if (!current) return null;
+  return createSessionForUser(
+    {
+      id: current.id,
+      login: current.login,
+      nom_complet: current.nomComplet,
+      role: current.role,
+    },
+    { setCookie: false, auditAction: "handoff_native" }
+  );
 }
 
 export async function logout(req?: Request) {

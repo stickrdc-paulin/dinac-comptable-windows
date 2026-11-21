@@ -2,24 +2,26 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { DemoAccounts } from "@/components/DemoAccounts";
 import { NativeAppOffer } from "@/components/NativeAppOffer";
 
 export default function LoginPage() {
   const router = useRouter();
   const [erreur, setErreur] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loginVal, setLoginVal] = useState("");
+  const [passVal, setPassVal] = useState("");
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErreur("");
     setLoading(true);
-    const fd = new FormData(e.currentTarget);
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        login: fd.get("login"),
-        password: fd.get("password"),
+        login: loginVal,
+        password: passVal,
       }),
     });
     setLoading(false);
@@ -42,7 +44,13 @@ export default function LoginPage() {
         <div className="grid-form" style={{ gridTemplateColumns: "1fr" }}>
           <label>
             Identifiant
-            <input name="login" autoComplete="username" required />
+            <input
+              name="login"
+              autoComplete="username"
+              required
+              value={loginVal}
+              onChange={(e) => setLoginVal(e.target.value)}
+            />
           </label>
           <label>
             Mot de passe
@@ -51,6 +59,8 @@ export default function LoginPage() {
               type="password"
               autoComplete="current-password"
               required
+              value={passVal}
+              onChange={(e) => setPassVal(e.target.value)}
             />
           </label>
         </div>
@@ -58,6 +68,12 @@ export default function LoginPage() {
         <button className="btn btn-block" type="submit" disabled={loading}>
           {loading ? "Connexion…" : "Se connecter"}
         </button>
+        <DemoAccounts
+          onPick={(login, password) => {
+            setLoginVal(login);
+            setPassVal(password);
+          }}
+        />
         <NativeAppOffer variant="login" />
       </form>
     </div>

@@ -77,7 +77,7 @@ Ouvrir : [http://127.0.0.1:3000](http://127.0.0.1:3000)
 
 | Login | Mot de passe | Rôle |
 | --- | --- | --- |
-| `admin` | `DinacAdmin2026!` | administrateur (Ordonnateur) |
+| `admin` | `DinacProdTmp2026!` (live) / `DinacAdmin2026!` (seed local) | administrateur (Ordonnateur) |
 | `validateur` | `DinacValid2026!` | validateur |
 | `saisie1` | `DinacSaisie2026!` | saisie (Préparateur) |
 | `tresorerie` | `DinacTreso2026!` | tresorerie (Vérificateur) |

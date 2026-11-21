@@ -5,6 +5,7 @@ import {
   NATIVE_APP,
   detectNativePlatform,
   downloadUrlFor,
+  openNativeWithSession,
   platformLabel,
   probeNativeAppInstalled,
   type NativePlatform,
@@ -95,6 +96,25 @@ export function NativeAppOffer({ variant = "home" }: Props) {
 
   async function openOrDownload() {
     setBusy(true);
+    // Si déjà connecté sur le web : reprendre la session dans l’app (Bearer).
+    try {
+      const hr = await fetch("/api/auth/handoff", { method: "POST" });
+      if (hr.ok) {
+        const data = await hr.json();
+        if (data?.token) {
+          openNativeWithSession(platform, data.token, data.expire_le);
+          storeChoice("app");
+          setChoice("app");
+          setDialogOpen(false);
+          setInstalled(true);
+          setBusy(false);
+          return;
+        }
+      }
+    } catch {
+      /* pas de session web — ouverture / install classique */
+    }
+
     const found = await probeNativeAppInstalled(platform, 1200);
     setInstalled(found);
     if (found) {
@@ -135,10 +155,10 @@ export function NativeAppOffer({ variant = "home" }: Props) {
             <h2 id="dinac-app-offer-title">Continuer comment ?</h2>
             <p>
               {installed
-                ? `L’application ${label} semble déjà installée sur cet appareil.`
+                ? `L’application ${label} semble déjà installée — vous pouvez y reprendre votre session web.`
                 : probing
                   ? `Vérification de l’application ${label}…`
-                  : `Une application ${label} hors ligne est disponible (login Internet une fois, puis sync auto).`}
+                  : `Une application ${label} hors ligne est disponible. Connectez-vous sur le web puis « Ouvrir » pour reprendre la session, ou connectez-vous directement dans l’app.`}
             </p>
             <div className="app-offer-actions">
               <button type="button" className="btn" onClick={stayOnWeb}>

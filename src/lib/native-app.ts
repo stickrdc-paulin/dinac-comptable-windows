@@ -24,20 +24,31 @@ export function detectNativePlatform(
   return "other";
 }
 
-export function nativeOpenUrl(platform: NativePlatform): string {
-  if (platform === "android") {
-    // Intent fallback ouvre le Play/install si le package n'existe pas ;
-    // le schéma custom suffit si l'app est installée.
-    return `intent://${NATIVE_APP.openPath}#Intent;scheme=${NATIVE_APP.scheme};package=${NATIVE_APP.androidPackage};S.browser_fallback_url=${encodeURIComponent(NATIVE_APP.androidDownload)};end`;
-  }
-  if (platform === "windows") {
-    return `${NATIVE_APP.scheme}://${NATIVE_APP.openPath}`;
-  }
-  return "";
+export function nativeSchemeUrl(query?: Record<string, string>): string {
+  const qs = query
+    ? "?" +
+      Object.entries(query)
+        .filter(([, v]) => v != null && v !== "")
+        .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+        .join("&")
+    : "";
+  return `${NATIVE_APP.scheme}://${NATIVE_APP.openPath}${qs}`;
 }
 
-export function nativeSchemeUrl(): string {
-  return `${NATIVE_APP.scheme}://${NATIVE_APP.openPath}`;
+export function nativeOpenUrl(
+  platform: NativePlatform,
+  query?: Record<string, string>
+): string {
+  const schemeUrl = nativeSchemeUrl(query);
+  if (platform === "android") {
+    // Intent : ouvre l’app si installée, sinon fallback APK.
+    const pathAndQuery = schemeUrl.replace(`${NATIVE_APP.scheme}://`, "");
+    return `intent://${pathAndQuery}#Intent;scheme=${NATIVE_APP.scheme};package=${NATIVE_APP.androidPackage};S.browser_fallback_url=${encodeURIComponent(NATIVE_APP.androidDownload)};end`;
+  }
+  if (platform === "windows") {
+    return schemeUrl;
+  }
+  return "";
 }
 
 export function downloadUrlFor(platform: NativePlatform): string {
@@ -113,4 +124,20 @@ export function probeNativeAppInstalled(
 
     const timer = window.setTimeout(() => finish(false), timeoutMs);
   });
+}
+
+/** Ouvre l’app avec un Bearer de handoff (session web → native). */
+export function openNativeWithSession(
+  platform: NativePlatform,
+  token: string,
+  expireLe?: string
+) {
+  if (typeof window === "undefined" || !token) return;
+  const query: Record<string, string> = { token };
+  if (expireLe) query.expire_le = expireLe;
+  const url =
+    platform === "android"
+      ? nativeOpenUrl("android", query)
+      : nativeSchemeUrl(query);
+  window.location.href = url;
 }

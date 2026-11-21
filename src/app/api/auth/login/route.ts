@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { login } from "@/lib/auth";
 
+/** Clients natifs : Bearer token (pas de cookie WebView). */
+function isNativeClient(client: string) {
+  return ["desktop", "android", "windows", "mobile", "ios"].includes(client);
+}
+
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const loginName = String(body?.login || "");
@@ -12,9 +17,10 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
-  const isDesktop = client === "desktop";
+  const native = isNativeClient(client);
   const result = await login(loginName, password, {
-    setCookie: !isDesktop,
+    // Cookie uniquement pour le navigateur ; Android/Desktop utilisent Bearer.
+    setCookie: !native,
   });
   if (!result) {
     return NextResponse.json(
@@ -25,7 +31,7 @@ export async function POST(req: Request) {
   const payload: Record<string, unknown> = {
     utilisateur: result.user,
   };
-  if (isDesktop) {
+  if (native) {
     payload.token = result.token;
     payload.expire_le = result.expireLe;
   }
