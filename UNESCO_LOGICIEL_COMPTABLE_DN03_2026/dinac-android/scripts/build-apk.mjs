@@ -29,15 +29,41 @@ function run(cmd, opts = {}) {
 run("npm run build");
 run("npx cap sync android");
 
+// Cap sync ne doit jamais retirer MAIN/LAUNCHER
+const manifestPath = path.join(
+  root,
+  "android",
+  "app",
+  "src",
+  "main",
+  "AndroidManifest.xml"
+);
+const manifest = fs.readFileSync(manifestPath, "utf8");
+if (
+  !manifest.includes("android.intent.action.MAIN") ||
+  !manifest.includes("android.intent.category.LAUNCHER")
+) {
+  console.error(
+    "AndroidManifest sans MAIN/LAUNCHER après cap sync — abort"
+  );
+  process.exit(1);
+}
+
 const gradlew = path.join(root, "android", "gradlew.bat");
 if (!fs.existsSync(gradlew)) {
   console.error("android/gradlew.bat manquant — lancer npx cap add android");
   process.exit(1);
 }
 
+// Release signée (installable téléphone) — fallback debug si pas de keystore
+const keystoreProps = path.join(root, "android", "keystore", "keystore.properties");
+const useRelease = fs.existsSync(keystoreProps);
+const gradleTask = useRelease ? "assembleRelease" : "assembleDebug";
+console.log(useRelease ? "Build RELEASE signé" : "Build DEBUG (pas de keystore)");
+
 execFileSync(
   gradlew,
-  ["assembleDebug", "-x", "lint", "--no-daemon"],
+  [gradleTask, "-x", "lint", "--no-daemon"],
   {
     cwd: path.join(root, "android"),
     stdio: "inherit",
@@ -46,16 +72,27 @@ execFileSync(
   }
 );
 
-const apk = path.join(
-  root,
-  "android",
-  "app",
-  "build",
-  "outputs",
-  "apk",
-  "debug",
-  "app-debug.apk"
-);
+const apk = useRelease
+  ? path.join(
+      root,
+      "android",
+      "app",
+      "build",
+      "outputs",
+      "apk",
+      "release",
+      "app-release.apk"
+    )
+  : path.join(
+      root,
+      "android",
+      "app",
+      "build",
+      "outputs",
+      "apk",
+      "debug",
+      "app-debug.apk"
+    );
 const outDir = path.join(root, "release");
 fs.mkdirSync(outDir, { recursive: true });
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
