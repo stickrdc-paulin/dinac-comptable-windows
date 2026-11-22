@@ -10,6 +10,7 @@ const MODULES = [
   { id: "banque", label: "Rapprochement bancaire", groupe: "consultation" },
   { id: "etats", label: "États financiers", groupe: "consultation" },
   { id: "plan", label: "Plan comptable", groupe: "parametres" },
+  { id: "a-propos", label: "À propos", groupe: "parametres" },
   { id: "rh", label: "RH — paiements agents", groupe: "rh" },
   { id: "utilisateurs", label: "Droits / utilisateurs", groupe: "admin" },
   { id: "tracabilite", label: "Traçabilité", groupe: "admin" },
@@ -252,7 +253,7 @@ function moduleBody(): string {
     const tiles = MODULES.filter((m) => m.id !== "accueil")
       .map(
         (m) =>
-          `<button type="button" class="func-card nav-mod" data-mod="${m.id}"><strong>${esc(m.label)}</strong><span class="muted">Ouvrir</span></button>`
+          `<button type="button" class="func-card nav-mod" data-mod="${m.id}"><strong>${esc(m.label)}</strong><span class="func-card-action">Ouvrir</span></button>`
       )
       .join("");
     return `<h2>Accueil</h2>
@@ -264,6 +265,23 @@ function moduleBody(): string {
         <tr><td>Tiers</td><td class="num">${s.tiers?.length || 0}</td></tr>
         <tr><td>File sync</td><td class="num">${pending}</td></tr>
       </tbody></table>`;
+  }
+
+  if (moduleId === "a-propos") {
+    return `<h2>À propos</h2>
+      <table><tbody>
+        <tr><td>Application</td><td>DINAC Comptable Windows</td></tr>
+        <tr><td>Version installée</td><td><strong>v${esc(appVersion || "—")}</strong></td></tr>
+        <tr><td>Éditeur</td><td>STICK RDC SARLU</td></tr>
+        <tr><td>Connexion</td><td>${online ? "Connecté · sync auto" : "Hors ligne · cache local"}</td></tr>
+        <tr><td>NAS</td><td>${nasOk ? "OK" : "KO"}</td></tr>
+        <tr><td>File sync</td><td class="num">${pending}</td></tr>
+      </tbody></table>
+      <p class="hint">Les fichiers de mise à jour (cache / téléchargements) sont nettoyés après installation quand c’est possible.</p>
+      <div class="actions">
+        <button type="button" id="btn-check-upd">Vérifier les mises à jour</button>
+        <button type="button" class="secondary" id="btn-clean-upd">Nettoyer fichiers MAJ</button>
+      </div>`;
   }
 
   if (moduleId === "rh") {
@@ -607,7 +625,60 @@ function renderApp() {
     updateBanner = null;
     render();
   });
+  document.getElementById("btn-check-upd")?.addEventListener("click", () => {
+    void manualCheckUpdates();
+  });
+  document.getElementById("btn-clean-upd")?.addEventListener("click", async () => {
+    const r = await window.dinac.cleanupUpdates?.();
+    message =
+      r?.ok && (r.removed || 0) > 0
+        ? `${r.removed} élément(s) de mise à jour nettoyé(s).`
+        : r?.ok
+          ? "Aucun fichier MAJ à supprimer."
+          : r?.erreur || "Nettoyage impossible.";
+    render();
+  });
   bindModuleEvents();
+}
+
+async function manualCheckUpdates() {
+  error = "";
+  message = "Vérification des mises à jour…";
+  render();
+  try {
+    const res = await window.dinac.checkUpdate?.();
+    if (!res) {
+      error = "Vérification indisponible.";
+      message = "";
+      render();
+      return;
+    }
+    if (res.raison === "dev") {
+      message = `Mode développement · v${esc(res.version || appVersion)} — pas de MAJ auto.`;
+      render();
+      return;
+    }
+    if (!res.ok) {
+      error = res.erreur || "Échec de la vérification.";
+      message = "";
+      render();
+      return;
+    }
+    const latest = res.latest || res.pending;
+    if (latest && latest !== res.version) {
+      updateBanner = { version: latest, state: "available" };
+      message = `Nouvelle version ${esc(latest)} disponible (installée : v${esc(res.version || "")}).`;
+      render();
+      return;
+    }
+    message = `Application à jour · v${esc(res.version || appVersion)}`;
+    error = "";
+    render();
+  } catch (e) {
+    error = e instanceof Error ? e.message : "Échec vérification";
+    message = "";
+    render();
+  }
 }
 
 function render() {
@@ -630,6 +701,10 @@ function watchUpdates() {
     if (data?.state === "downloading" && updateBanner) {
       updateBanner = { ...updateBanner, state: "downloading" };
       if (user) render();
+    }
+    if (data?.state === "up-to-date" && user) {
+      message = `Application à jour · v${esc(data.version || appVersion)}`;
+      render();
     }
   });
 }

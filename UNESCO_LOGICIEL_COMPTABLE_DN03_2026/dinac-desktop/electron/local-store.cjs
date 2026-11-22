@@ -1,0 +1,374 @@
+const path = require("node:path");
+const fs = require("node:fs");
+const { randomUUID } = require("node:crypto");
+
+function createLocalStore(getRoot) {
+  function ensureDir(p) {
+    fs.mkdirSync(p, { recursive: true });
+  }
+
+  function readJson(file, fallback) {
+    try {
+      return JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch {
+      return fallback;
+    }
+  }
+
+  function writeJson(file, data) {
+    ensureDir(path.dirname(file));
+    fs.writeFileSync(file, JSON.stringify(data, null, 2), "utf8");
+  }
+
+  function paths() {
+    const root = getRoot();
+    return {
+      root,
+      comptes: path.join(root, "snapshot-comptes.json"),
+      journaux: path.join(root, "snapshot-journaux.json"),
+      exercices: path.join(root, "snapshot-exercices.json"),
+      ecritures: path.join(root, "snapshot-ecritures.json"),
+      tiers: path.join(root, "snapshot-tiers.json"),
+      banque: path.join(root, "snapshot-banque.json"),
+      audit: path.join(root, "snapshot-audit.json"),
+      outbox: path.join(root, "outbox.jsonl"),
+      meta: path.join(root, "meta.json"),
+    };
+  }
+
+  function loadEntity(name) {
+    const p = paths();
+    const map = {
+      comptes: p.comptes,
+      journaux: p.journaux,
+      exercices: p.exercices,
+      ecritures: p.ecritures,
+      tiers: p.tiers,
+      banque: p.banque,
+      audit: p.audit,
+    };
+    const file = map[name];
+    if (!file) return null;
+    if (name === "banque") {
+      return readJson(file, { comptes_bancaires: [], releves: [] });
+    }
+    const data = readJson(file, { records: [] });
+    return Array.isArray(data) ? data : data.records || [];
+  }
+
+  function saveEntity(name, records, serveurHeure) {
+    const p = paths();
+    ensureDir(p.root);
+    if (name === "banque") {
+      writeJson(p.banque, records);
+    } else {
+      const file = {
+        comptes: p.comptes,
+        journaux: p.journaux,
+        exercices: p.exercices,
+        ecritures: p.ecritures,
+        tiers: p.tiers,
+        audit: p.audit,
+      }[name];
+      writeJson(file, { serveur_heure: serveurHeure || null, records });
+    }
+  }
+
+  function applyBundle(bundle, serveurHeure) {
+    if (bundle.comptes) saveEntity("comptes", bundle.comptes, serveurHeure);
+    if (bundle.journaux) saveEntity("journaux", bundle.journaux, serveurHeure);
+    if (bundle.exercices) saveEntity("exercices", bundle.exercices, serveurHeure);
+    if (bundle.ecritures) saveEntity("ecritures", bundle.ecritures, serveurHeure);
+    if (bundle.tiers) saveEntity("tiers", bundle.tiers, serveurHeure);
+    if (bundle.banque) saveEntity("banque", bundle.banque, serveurHeure);
+    if (bundle.audit) saveEntity("audit", bundle.audit, serveurHeure);
+    const meta = readJson(paths().meta, {});
+    writeJson(paths().meta, {
+      ...meta,
+      serveur_heure: serveurHeure,
+      last_full_pull_at: new Date().toISOString(),
+    });
+  }
+
+  function readOutbox() {
+    const { outbox } = paths();
+    if (!fs.existsSync(outbox)) return [];
+    return fs
+      .readFileSync(outbox, "utf8")
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((line) => {
+        try {
+          return JSON.parse(line);
+        } catch {
+          return null;
+        }
+      })
+      .filter(Boolean);
+  }
+
+  function writeOutbox(ops) {
+    const { outbox, root } = paths();
+    ensureDir(root);
+    const body =
+      ops.map((o) => JSON.stringify(o)).join("\n") + (ops.length ? "\n" : "");
+    fs.writeFileSync(outbox, body, "utf8");
+  }
+
+  function appendOutbox(op) {
+    const ops = readOutbox();
+    ops.push(op);
+    writeOutbox(ops);
+    return ops;
+  }
+
+  function roundMoney(n) {
+    return Math.round(Number(n || 0) * 100) / 100;
+  }
+
+  function computeBalance() {
+    const ecritures = loadEntity("ecritures");
+    const comptes = loadEntity("comptes");
+    const map = new Map();
+    for (const c of comptes) {
+      map.set(c.id, {
+        id: c.id,
+        numero: c.numero,
+        libelle: c.libelle,
+        debit: 0,
+        credit: 0,
+      });
+    }
+    for (const e of ecritures) {
+      for (const l of e.lignes || []) {
+        const row = map.get(l.compte_id);
+        if (!row) continue;
+        row.debit = roundMoney(row.debit + Number(l.debit || 0));
+        row.credit = roundMoney(row.credit + Number(l.credit || 0));
+      }
+    }
+    return [...map.values()]
+      .map((r) => ({
+        ...r,
+        solde: roundMoney(r.debit - r.credit),
+      }))
+      .filter((r) => r.debit || r.credit)
+      .sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
+  }
+
+  function computeGrandLivre(compteId) {
+    const ecritures = loadEntity("ecritures");
+    const mouvements = [];
+    for (const e of ecritures) {
+      for (const l of e.lignes || []) {
+        if (compteId && l.compte_id !== compteId) continue;
+        mouvements.push({
+          date: e.date_ecriture,
+          piece: e.piece,
+          libelle: l.libelle || e.libelle,
+          journal: e.journal_code,
+          debit: Number(l.debit || 0),
+          credit: Number(l.credit || 0),
+          ecriture_id: e.id,
+          compte_id: l.compte_id,
+        });
+      }
+    }
+    mouvements.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    let cumul = 0;
+    return mouvements.map((m) => {
+      cumul = roundMoney(cumul + m.debit - m.credit);
+      return { ...m, cumul };
+    });
+  }
+
+  function computeEtats() {
+    const balance = computeBalance();
+    const comptes = loadEntity("comptes");
+    const byId = new Map(comptes.map((c) => [c.id, c]));
+    let charges = 0;
+    let produits = 0;
+    let actifs = 0;
+    let passifs = 0;
+    for (const b of balance) {
+      const c = byId.get(b.id);
+      if (!c) continue;
+      if (c.type_compte === "charge") charges = roundMoney(charges + b.solde);
+      if (c.type_compte === "produit")
+        produits = roundMoney(produits + -b.solde);
+      if (c.type_compte === "actif") actifs = roundMoney(actifs + b.solde);
+      if (c.type_compte === "passif")
+        passifs = roundMoney(passifs + -b.solde);
+    }
+    return {
+      resultat: roundMoney(produits - charges),
+      charges,
+      produits,
+      actifs,
+      passifs,
+    };
+  }
+
+  function createEcritureLocal(payload, userId) {
+    const lignes = Array.isArray(payload.lignes) ? payload.lignes : [];
+    const debit = roundMoney(lignes.reduce((s, l) => s + Number(l.debit || 0), 0));
+    const credit = roundMoney(
+      lignes.reduce((s, l) => s + Number(l.credit || 0), 0)
+    );
+    if (debit !== credit || debit <= 0) {
+      throw new Error("ECRITURE_NON_EQUILIBREE");
+    }
+    const journaux = loadEntity("journaux");
+    const journalCode = String(payload.journalCode || "OD");
+    const journal = journaux.find((j) => j.code === journalCode);
+    if (!journal) throw new Error("JOURNAL_INCONNU");
+    const exercices = loadEntity("exercices");
+    const exercice = exercices.find((e) => !e.cloture) || exercices[0];
+    if (!exercice) throw new Error("AUCUN_EXERCICE");
+
+    const ecritures = loadEntity("ecritures");
+    const same = ecritures.filter(
+      (e) => e.journal_id === journal.id && e.exercice_id === exercice.id
+    );
+    const numero =
+      same.reduce((m, e) => Math.max(m, Number(e.numero || 0)), 0) + 1;
+    const now = new Date().toISOString();
+    const id = randomUUID();
+    const record = {
+      id,
+      exercice_id: exercice.id,
+      journal_id: journal.id,
+      journal_code: journalCode,
+      numero,
+      date_ecriture: String(payload.dateEcriture || now.slice(0, 10)),
+      piece: payload.piece || null,
+      libelle: String(payload.libelle || ""),
+      validee: false,
+      cree_par: userId,
+      cree_le: now,
+      lignes: lignes.map((l) => ({
+        id: randomUUID(),
+        ecriture_id: id,
+        compte_id: l.compteId || l.compte_id,
+        libelle: l.libelle || payload.libelle,
+        debit: roundMoney(l.debit || 0),
+        credit: roundMoney(l.credit || 0),
+        tiers_id: l.tiersId || l.tiers_id || null,
+        lettrage: null,
+        pointe: false,
+      })),
+    };
+    ecritures.push(record);
+    saveEntity("ecritures", ecritures);
+    const op = {
+      client_op_id: randomUUID(),
+      entity: "ecritures",
+      action: "create",
+      payload: {
+        journalCode,
+        dateEcriture: record.date_ecriture,
+        piece: record.piece,
+        libelle: record.libelle,
+        lignes: record.lignes.map((l) => ({
+          compteId: l.compte_id,
+          libelle: l.libelle,
+          debit: l.debit,
+          credit: l.credit,
+          tiersId: l.tiers_id || undefined,
+        })),
+      },
+      created_at: now,
+    };
+    appendOutbox(op);
+    return { record, pending: readOutbox().length };
+  }
+
+  function createTiersLocal(payload) {
+    const now = new Date().toISOString();
+    const id = randomUUID();
+    const record = {
+      id,
+      code: String(payload.code || "").trim(),
+      nom: String(payload.nom || "").trim(),
+      type_tiers: String(payload.type_tiers || "autre"),
+      compte_id: payload.compte_id || null,
+      telephone: payload.telephone || null,
+      email: payload.email || null,
+      actif: true,
+    };
+    const tiers = loadEntity("tiers");
+    if (tiers.some((t) => t.code === record.code)) {
+      throw new Error("CODE_TIERS_DUP");
+    }
+    tiers.push(record);
+    tiers.sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    saveEntity("tiers", tiers);
+    appendOutbox({
+      client_op_id: randomUUID(),
+      entity: "tiers",
+      action: "create",
+      payload: record,
+      created_at: now,
+    });
+    return { record, pending: readOutbox().length };
+  }
+
+  function exportCsv(type) {
+    if (type === "balance") {
+      const rows = computeBalance();
+      const lines = ["numero;libelle;debit;credit;solde"];
+      for (const r of rows) {
+        lines.push(
+          `${r.numero};${r.libelle};${r.debit};${r.credit};${r.solde}`
+        );
+      }
+      return lines.join("\n");
+    }
+    if (type === "comptes") {
+      const rows = loadEntity("comptes");
+      const lines = ["numero;libelle;classe;type;actif"];
+      for (const r of rows) {
+        lines.push(
+          `${r.numero};${r.libelle};${r.classe};${r.type_compte};${r.actif}`
+        );
+      }
+      return lines.join("\n");
+    }
+    if (type === "ecritures") {
+      const rows = loadEntity("ecritures");
+      const lines = ["date;journal;numero;piece;libelle;debit;credit"];
+      for (const e of rows) {
+        const d = (e.lignes || []).reduce((s, l) => s + Number(l.debit || 0), 0);
+        const c = (e.lignes || []).reduce(
+          (s, l) => s + Number(l.credit || 0),
+          0
+        );
+        lines.push(
+          `${e.date_ecriture};${e.journal_code};${e.numero};${e.piece || ""};${e.libelle};${roundMoney(d)};${roundMoney(c)}`
+        );
+      }
+      return lines.join("\n");
+    }
+    throw new Error("TYPE_EXPORT_INCONNU");
+  }
+
+  return {
+    paths,
+    loadEntity,
+    saveEntity,
+    applyBundle,
+    readOutbox,
+    writeOutbox,
+    appendOutbox,
+    computeBalance,
+    computeGrandLivre,
+    computeEtats,
+    createEcritureLocal,
+    createTiersLocal,
+    exportCsv,
+    readJson,
+    writeJson,
+  };
+}
+
+module.exports = { createLocalStore };

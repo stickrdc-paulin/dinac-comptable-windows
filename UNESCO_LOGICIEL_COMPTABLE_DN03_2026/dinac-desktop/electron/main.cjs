@@ -297,6 +297,73 @@ function notifyRenderer(channel, payload) {
   }
 }
 
+function rmQuiet(p) {
+  try {
+    if (!p || !fs.existsSync(p)) return 0;
+    const st = fs.statSync(p);
+    fs.rmSync(p, { recursive: true, force: true });
+    return st.isDirectory() ? 1 : 1;
+  } catch {
+    return 0;
+  }
+}
+
+/** Supprime caches / installateurs de MAJ pour ne pas encombrer le disque. */
+function cleanupUpdaterArtifacts() {
+  let removed = 0;
+  const local = process.env.LOCALAPPDATA || "";
+  const home = app.getPath("home");
+  const downloads = path.join(home, "Downloads");
+  const candidates = [
+    path.join(app.getPath("userData"), "pending"),
+    path.join(app.getPath("userData"), "updates"),
+    path.join(app.getPath("temp"), "DINAC-Comptable-Setup.exe"),
+  ];
+  if (local) {
+    for (const name of [
+      "dinac-desktop-updater",
+      "dinac-comptable-updater",
+      "DINAC Comptable-updater",
+      "dinac-desktop-updater-updater",
+    ]) {
+      candidates.push(path.join(local, name));
+    }
+  }
+  for (const c of candidates) removed += rmQuiet(c);
+  // Installateurs laissés dans Téléchargements
+  try {
+    if (fs.existsSync(downloads)) {
+      for (const name of fs.readdirSync(downloads)) {
+        if (/^DINAC-Comptable-Setup.*\.exe$/i.test(name)) {
+          removed += rmQuiet(path.join(downloads, name));
+        }
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return { ok: true, removed };
+}
+
+function rememberInstalledVersion() {
+  const metaPath = path.join(app.getPath("userData"), "dinac-last-version.txt");
+  const current = app.getVersion();
+  let previous = "";
+  try {
+    if (fs.existsSync(metaPath)) previous = fs.readFileSync(metaPath, "utf8").trim();
+  } catch {
+    /* ignore */
+  }
+  if (previous && previous !== current) {
+    cleanupUpdaterArtifacts();
+  }
+  try {
+    fs.writeFileSync(metaPath, current, "utf8");
+  } catch {
+    /* ignore */
+  }
+}
+
 async function promptUpdateAvailable(info) {
   if (updatePromptOpen) return;
   updatePromptOpen = true;
@@ -432,6 +499,8 @@ if (!gotLock) {
 
 app.whenReady().then(() => {
   ensureDir(userDataPaths().root);
+  rememberInstalledVersion();
+  cleanupUpdaterArtifacts();
   registerProtocol();
   createWindow();
   setupAutoUpdater();
@@ -481,6 +550,8 @@ ipcMain.handle("updater:install", async () => {
     };
   }
 });
+
+ipcMain.handle("updater:cleanup", () => cleanupUpdaterArtifacts());
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();

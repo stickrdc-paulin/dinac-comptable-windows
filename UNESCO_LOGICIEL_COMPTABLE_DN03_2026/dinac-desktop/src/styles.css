@@ -491,23 +491,42 @@ th.num {
   gap: 0.55rem;
   margin: 0.75rem 0 0.25rem;
 }
+/* Tuiles Accueil : fond clair + texte foncé (contraste, thème bureau clair) */
+button.func-card,
 .func-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 0.35rem;
   text-align: left;
-  background: var(--panel, #1a222c);
-  border: 1px solid var(--line, #2a3542);
-  color: inherit;
+  background: #ffffff !important;
+  border: 1px solid #c5ced8 !important;
+  color: #1c2430 !important;
   font-weight: 500;
   padding: 0.85rem 0.9rem;
-  border-radius: 10px;
+  border-radius: 8px;
   min-height: 4.2rem;
   cursor: pointer;
+  box-shadow: 0 1px 2px rgba(28, 36, 48, 0.06);
 }
-.func-card:hover, .func-card:focus {
-  border-color: var(--accent, #1d9bf0);
+button.func-card:hover,
+button.func-card:focus,
+.func-card:hover,
+.func-card:focus {
+  border-color: #2a4a6b !important;
+  background: #f3f6f9 !important;
+  color: #1c2430 !important;
 }
-.func-card strong { font-size: 0.95rem; }
-.page-sub { color: var(--muted, #8b9aab); font-size: 0.9rem; margin: 0 0 0.65rem; }
+.func-card strong {
+  font-size: 0.95rem;
+  color: #102030 !important;
+  font-weight: 700;
+}
+.func-card span,
+.func-card .muted,
+.func-card .func-card-action {
+  font-size: 0.8rem;
+  color: #2a4a6b !important;
+  font-weight: 600;
+}
+.page-sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 0.65rem; }

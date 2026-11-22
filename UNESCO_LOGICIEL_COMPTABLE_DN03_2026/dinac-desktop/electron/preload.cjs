@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld("dinac", {
   getVersion: () => ipcRenderer.invoke("app:version"),
   checkUpdate: () => ipcRenderer.invoke("updater:check"),
   installUpdate: () => ipcRenderer.invoke("updater:install"),
+  cleanupUpdates: () => ipcRenderer.invoke("updater:cleanup"),
   onUpdateAvailable: (cb) => {
     const handler = (_e, data) => cb(data);
     ipcRenderer.on("updater:available", handler);

@@ -184,4 +184,44 @@ SmartScreen : sans certificat EV, Windows peut afficher « éditeur inconnu ». 
         gh(
           ghBin,
           [
-            "releas
+            "release",
+            "upload",
+            tag,
+            file,
+            "--repo",
+            `${OWNER}/${REPO}`,
+            "--clobber",
+          ],
+          { stdio: "inherit" }
+        );
+        console.log("OK", name);
+        return;
+      } catch (e) {
+        console.warn(`Échec ${name}:`, e instanceof Error ? e.message : e);
+        if (i === tries) throw e;
+      }
+    }
+  }
+
+  // Ordre : yml + blockmap d’abord, EXE versionné (feed updater), alias stable en dernier
+  uploadOne(ymlPath);
+  if (fs.existsSync(blockPath)) uploadOne(blockPath);
+  uploadOne(setupPath);
+  try {
+    uploadOne(stablePath, 4);
+  } catch {
+    console.warn(
+      "Alias stable non uploadé — l’updater utilise quand même",
+      setupName,
+      "via latest.yml"
+    );
+  }
+
+  const latestSetup = `https://github.com/${OWNER}/${REPO}/releases/latest/download/${setupName}`;
+  const latestYml = `https://github.com/${OWNER}/${REPO}/releases/latest/download/latest.yml`;
+  console.log("OK release", tag);
+  console.log("setup:", latestSetup);
+  console.log("yml:", latestYml);
+}
+
+main();

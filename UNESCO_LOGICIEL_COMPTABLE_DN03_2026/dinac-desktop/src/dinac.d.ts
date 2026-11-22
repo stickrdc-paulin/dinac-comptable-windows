@@ -148,6 +148,7 @@ export type DinacApi = {
     raison?: string;
   }>;
   installUpdate?: () => Promise<{ ok: boolean; erreur?: string; raison?: string }>;
+  cleanupUpdates?: () => Promise<{ ok: boolean; removed?: number; erreur?: string }>;
   onUpdateAvailable?: (
     cb: (data: { version: string | null; current?: string }) => void
   ) => () => void;

@@ -33,7 +33,10 @@ const NAV_GROUPS = [
   {
     id: "parametres",
     label: "Paramètres",
-    items: [{ id: "plan", label: "Plan comptable" }],
+    items: [
+      { id: "plan", label: "Plan comptable" },
+      { id: "a-propos", label: "À propos" },
+    ],
   },
   {
     id: "rh",
@@ -54,6 +57,7 @@ const NAV_GROUPS = [
 type ModuleId =
   | "accueil"
   | "plan"
+  | "a-propos"
   | "ecritures"
   | "journaux"
   | "grand-livre"
@@ -69,6 +73,7 @@ type ModuleId =
 const MODULE_LABEL: Record<ModuleId, string> = {
   accueil: "Accueil",
   plan: "Plan comptable",
+  "a-propos": "À propos",
   ecritures: "Saisie d'écritures",
   journaux: "Journaux",
   "grand-livre": "Grand livre",
@@ -220,7 +225,7 @@ function moduleBody(): string {
   if (moduleId === "accueil") {
     const tiles = ALL_FUNCS.map(
       (m) =>
-        `<button type="button" class="func-card drawer-item-jump" data-mod="${m.id}"><strong>${esc(m.label)}</strong><span>Ouvrir</span></button>`
+        `<button type="button" class="func-card drawer-item-jump" data-mod="${m.id}"><strong>${esc(m.label)}</strong><span class="func-card-action">Ouvrir</span></button>`
     ).join("");
     return `<h2>Accueil</h2>
       <p class="hint">Toutes les fonctions — mêmes libellés que web / Windows. Login en ligne une fois → travail offline → sync auto.</p>
@@ -244,6 +249,22 @@ function moduleBody(): string {
             `<tr><td class="num">${esc(c.numero)}</td><td>${esc(c.libelle)}</td></tr>`
         )
         .join("")}</tbody></table>`;
+  }
+
+  if (moduleId === "a-propos") {
+    return `<h2>À propos</h2>
+      <table><tbody>
+        <tr><td>Application</td><td>DINAC Comptable Android</td></tr>
+        <tr><td>Version installée</td><td><strong>v${esc(appVersion || "—")}</strong></td></tr>
+        <tr><td>Éditeur</td><td>STICK RDC SARLU</td></tr>
+        <tr><td>Connexion</td><td>${online ? "Connecté · sync auto" : "Hors ligne · cache local"}</td></tr>
+        <tr><td>File sync</td><td class="num">${pending}</td></tr>
+      </tbody></table>
+      <p class="hint">Les APK de mise à jour sont stockés en cache app puis supprimés après installation (quand possible).</p>
+      <div class="actions">
+        <button type="button" id="btn-check-upd">Vérifier les mises à jour</button>
+        <button type="button" class="secondary" id="btn-clean-upd">Nettoyer fichiers MAJ</button>
+      </div>`;
   }
 
   if (moduleId === "ecritures") {
@@ -584,6 +605,17 @@ function renderApp() {
       render();
     });
   }
+  document.getElementById("btn-check-upd")?.addEventListener("click", () => {
+    void manualCheckUpdates();
+  });
+  document.getElementById("btn-clean-upd")?.addEventListener("click", async () => {
+    const r = await update.cleanupUpdateArtifacts();
+    message =
+      r.removed > 0
+        ? `${r.removed} fichier(s) de mise à jour supprimé(s).`
+        : "Aucun fichier MAJ à supprimer.";
+    render();
+  });
 }
 
 function render() {
@@ -657,7 +689,7 @@ function showUpdateDialog(info: update.UpdateInfo) {
     <h2>Mise à jour disponible</h2>
     <p>Version <strong>${esc(info.latest)}</strong> disponible
       (installée : ${esc(info.current)}).</p>
-    <p class="hint">Téléchargez le nouvel APK puis installez-le (autoriser les sources inconnues si demandé).</p>
+    <p class="hint">Téléchargement en cache app puis installation. Les APK orphelins sont nettoyés au prochain lancement.</p>
     <div class="actions">
       <button type="button" id="upd-install">Télécharger / Installer</button>
       <button type="button" class="secondary" id="upd-later">Plus tard</button>
@@ -665,7 +697,7 @@ function showUpdateDialog(info: update.UpdateInfo) {
   </div>`;
   document.body.appendChild(wrap);
   document.getElementById("upd-install")!.addEventListener("click", () => {
-    update.openApkDownload(info.apkUrl);
+    void update.openApkDownload(info.apkUrl);
     wrap.remove();
   });
   document.getElementById("upd-later")!.addEventListener("click", () => {
@@ -680,6 +712,34 @@ async function maybeCheckUpdate(force = false) {
   if (info) showUpdateDialog(info);
 }
 
+async function manualCheckUpdates() {
+  error = "";
+  message = "Vérification des mises à jour…";
+  render();
+  if (!(await api.isOnline())) {
+    error = "Internet requis pour vérifier les mises à jour.";
+    message = "";
+    render();
+    return;
+  }
+  const res = await update.manualCheck();
+  if (res.status === "available" && res.info) {
+    message = "";
+    render();
+    showUpdateDialog(res.info);
+    return;
+  }
+  if (res.status === "up-to-date") {
+    message = `Application à jour · v${esc(res.info?.current || appVersion)}`;
+    error = "";
+    render();
+    return;
+  }
+  error = res.erreur || "Échec de la vérification.";
+  message = "";
+  render();
+}
+
 function startUpdateLoop() {
   void maybeCheckUpdate(true);
   window.setInterval(() => void maybeCheckUpdate(false), 6 * 60 * 60 * 1000);
@@ -687,13 +747,14 @@ function startUpdateLoop() {
 
 async function boot() {
   watchDeepLinks();
-  startUpdateLoop();
   try {
     const info = await CapApp.getInfo();
     appVersion = info.version || "";
   } catch {
     appVersion = String((import.meta as any).env?.VITE_APP_VERSION || "");
   }
+  await update.onAppLaunchCleanup();
+  startUpdateLoop();
 
   try {
     const launch = await CapApp.getLaunchUrl();
