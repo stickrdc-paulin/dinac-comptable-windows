@@ -232,6 +232,12 @@ function tictachebdo_lazy_home_iframes( $content ) {
 add_filter( 'the_content', 'tictachebdo_lazy_home_iframes', 40 );
 
 /**
+ * Note : le chargement progressif réel de la une (src → data-src + IntersectionObserver)
+ * est assuré par le mu-plugin `stick-tth-home-progressive-images.php` (LCP hero conservé eager).
+ * Les cartes stream/rail passent par `tictachebdo_get_post_thumbnail_html()` (lazy explicite).
+ */
+
+/**
  * Cache court de l’accueil pour les visiteurs anonymes.
  */
 function tictachebdo_front_page_cache_headers() {
