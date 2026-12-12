@@ -25,6 +25,11 @@ export async function createEcritureEquilibree(input: {
   libelle: string;
   lignes: LigneSaisie[];
   utilisateurId: string;
+  pieceJustifieeAbsence?: boolean;
+  motifAbsencePiece?: string;
+  axeProjetId?: string;
+  axeFondsId?: string;
+  axeBailleurId?: string;
 }) {
   if (!isBalanced(input.lignes)) {
     throw new Error("ECRITURE_NON_EQUILIBREE");
@@ -41,11 +46,48 @@ export async function createEcritureEquilibree(input: {
     );
     if (!exercice.rows[0]) throw new Error("AUCUN_EXERCICE");
 
-    const journal = await q<{ id: string }>(
-      `SELECT id FROM journaux WHERE code = $1`,
+    const journal = await q<{ id: string; code: string; type_journal: string }>(
+      `SELECT id, code, type_journal FROM journaux WHERE code = $1`,
       [input.journalCode]
     );
     if (!journal.rows[0]) throw new Error("JOURNAL_INCONNU");
+
+    for (const l of input.lignes) {
+      const compte = await q<{
+        actif: boolean;
+        autorise_saisie: boolean;
+        type_compte: string;
+        classe: number;
+      }>(
+        `SELECT actif, autorise_saisie, type_compte, classe FROM comptes WHERE id = $1`,
+        [l.compteId]
+      );
+      if (!compte.rows[0]?.actif) throw new Error("COMPTE_INCONNU");
+      if (!compte.rows[0].autorise_saisie) throw new Error("COMPTE_NON_AUTORISE");
+    }
+
+    const tresorerie = ["BANQUE", "CAISSE", "MOBILE_MONEY"].includes(
+      journal.rows[0].type_journal
+    );
+    const charge = (
+      await Promise.all(
+        input.lignes.map(async (l) => {
+          const c = await q<{ type_compte: string; classe: number }>(
+            `SELECT type_compte, classe FROM comptes WHERE id = $1`,
+            [l.compteId]
+          );
+          return c.rows[0];
+        })
+      )
+    ).some((c) => c && (c.type_compte === "charge" || c.classe === 6));
+
+    const hasPiece = !!String(input.piece || "").trim();
+    const absenceOk =
+      !!input.pieceJustifieeAbsence &&
+      !!String(input.motifAbsencePiece || "").trim();
+    if ((tresorerie || charge) && !hasPiece && !absenceOk) {
+      throw new Error("PIECE_REQUISE");
+    }
 
     const num = await q<{ n: number }>(
       `SELECT COALESCE(MAX(numero), 0) + 1 AS n
@@ -56,8 +98,9 @@ export async function createEcritureEquilibree(input: {
 
     const ecriture = await q<{ id: string; numero: number }>(
       `INSERT INTO ecritures (
-         exercice_id, journal_id, numero, date_ecriture, piece, libelle, cree_par
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+         exercice_id, journal_id, numero, date_ecriture, piece, libelle, cree_par,
+         piece_justifiee_absence, motif_absence_piece
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING id, numero`,
       [
         exercice.rows[0].id,
@@ -67,13 +110,18 @@ export async function createEcritureEquilibree(input: {
         input.piece || null,
         input.libelle,
         input.utilisateurId,
+        !!input.pieceJustifieeAbsence,
+        input.motifAbsencePiece || null,
       ]
     );
 
     for (const l of input.lignes) {
       await q(
-        `INSERT INTO lignes_ecriture (ecriture_id, compte_id, libelle, debit, credit, tiers_id)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
+        `INSERT INTO lignes_ecriture (
+           ecriture_id, compte_id, libelle, debit, credit, tiers_id,
+           axe_projet_id, axe_fonds_id, axe_bailleur_id
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
         [
           ecriture.rows[0].id,
           l.compteId,
@@ -81,6 +129,9 @@ export async function createEcritureEquilibree(input: {
           roundMoney(l.debit),
           roundMoney(l.credit),
           l.tiersId || null,
+          input.axeProjetId || null,
+          input.axeFondsId || null,
+          input.axeBailleurId || null,
         ]
       );
     }

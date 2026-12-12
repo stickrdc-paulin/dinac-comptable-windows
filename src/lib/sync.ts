@@ -31,6 +31,8 @@ export const SYNC_ENTITIES = [
   "tiers",
   "banque",
   "audit",
+  "profil",
+  "axes",
 ] as const;
 
 export type SyncEntity = (typeof SYNC_ENTITIES)[number];
@@ -74,6 +76,7 @@ async function recordOp(
 export async function pullComptes(sinceIso: string | null) {
   const params: string[] = [];
   let sql = `SELECT id, numero, libelle, classe, type_compte, sens_solde, actif,
+                     referentiel, autorise_saisie, compte_systeme,
                      cree_le, modifie_le
               FROM comptes`;
   if (sinceIso) {
@@ -82,6 +85,28 @@ export async function pullComptes(sinceIso: string | null) {
   }
   sql += ` ORDER BY numero ASC`;
   return (await query(sql, params)).rows;
+}
+
+export async function pullProfil() {
+  const res = await query(
+    `SELECT id, referentiel, type_entite, regime, libelle, code_projet,
+            bailleur_defaut, devise, notes, modifie_le
+     FROM organisation_profil
+     ORDER BY modifie_le DESC
+     LIMIT 1`
+  );
+  return res.rows[0] || null;
+}
+
+export async function pullAxes() {
+  return (
+    await query(
+      `SELECT id, code, libelle, type_axe, actif, cree_le
+       FROM axes_analytiques
+       WHERE actif = TRUE
+       ORDER BY type_axe, code`
+    )
+  ).rows;
 }
 
 export async function pullJournaux() {
@@ -218,6 +243,8 @@ export async function pullEntity(
       tiers,
       banque,
       audit,
+      profil,
+      axes,
     ] = await Promise.all([
       pullComptes(null),
       pullJournaux(),
@@ -226,6 +253,8 @@ export async function pullEntity(
       pullTiers(),
       pullBanque(),
       pullAudit(sinceIso),
+      pullProfil(),
+      pullAxes(),
     ]);
     return {
       entity: "all",
@@ -237,6 +266,8 @@ export async function pullEntity(
         tiers,
         banque,
         audit,
+        profil,
+        axes,
       },
     };
   }
@@ -255,6 +286,10 @@ export async function pullEntity(
       return { entity: e, records: await pullBanque() };
     case "audit":
       return { entity: e, records: await pullAudit(sinceIso) };
+    case "profil":
+      return { entity: e, records: await pullProfil() };
+    case "axes":
+      return { entity: e, records: await pullAxes() };
     default: {
       const _exhaustive: never = e;
       throw new Error(`Entité non gérée: ${String(_exhaustive)}`);
@@ -420,6 +455,21 @@ export async function applyEcritureOp(
         tiersId: l.tiersId || l.tiers_id ? asString(l.tiersId || l.tiers_id) : undefined,
       })),
       utilisateurId: user.id,
+      pieceJustifieeAbsence: Boolean(
+        p.pieceJustifieeAbsence || p.piece_justifiee_absence
+      ),
+      motifAbsencePiece: p.motifAbsencePiece || p.motif_absence_piece
+        ? asString(p.motifAbsencePiece || p.motif_absence_piece)
+        : undefined,
+      axeProjetId: p.axeProjetId || p.axe_projet_id
+        ? asString(p.axeProjetId || p.axe_projet_id)
+        : undefined,
+      axeFondsId: p.axeFondsId || p.axe_fonds_id
+        ? asString(p.axeFondsId || p.axe_fonds_id)
+        : undefined,
+      axeBailleurId: p.axeBailleurId || p.axe_bailleur_id
+        ? asString(p.axeBailleurId || p.axe_bailleur_id)
+        : undefined,
     });
     await recordOp(clientOpId, user.id, "ecritures", "create", created.id);
     return {

@@ -2,7 +2,7 @@ export const MODULES = [
   {
     id: 1,
     slug: "plan-comptable",
-    titre: "Plan comptable",
+    titre: "Plan SYCEBNL",
     groupe: "parametres" as const,
     statut: "actif" as const,
   },
@@ -88,7 +88,7 @@ export const MODULES = [
 export const NAV_GROUPES = [
   { id: "saisie" as const, label: "Saisie" },
   { id: "consultation" as const, label: "Consultation" },
-  { id: "rh" as const, label: "RH (bonus)" },
   { id: "parametres" as const, label: "Paramètres" },
+  { id: "rh" as const, label: "RH" },
   { id: "admin" as const, label: "Administration" },
 ];
