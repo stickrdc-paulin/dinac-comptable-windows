@@ -55,6 +55,7 @@ export function EtatsClient({
           <label>
             État
             <select name="type" defaultValue={type}>
+              <option value="emplois-ressources">Emplois–ressources (SYCEBNL)</option>
               <option value="cdr">Compte de résultat</option>
               <option value="situation">Situation (classes 1–5)</option>
               <option value="balance">Balance générale</option>
@@ -80,9 +81,13 @@ export function EtatsClient({
         </form>
       </div>
 
-      {type === "cdr" ? (
+      {type === "cdr" || type === "emplois-ressources" ? (
         <div className="panel">
-          <h2>Compte de résultat (classes 6 et 7)</h2>
+          <h2>
+            {type === "emplois-ressources"
+              ? "Emplois–ressources SYCEBNL (classes 6 et 7)"
+              : "Compte de résultat (classes 6 et 7)"}
+          </h2>
           <table className="table">
             <thead>
               <tr>
@@ -91,7 +96,9 @@ export function EtatsClient({
                 <th>Classe</th>
                 <th className="num">Débit</th>
                 <th className="num">Crédit</th>
-                <th className="num">Solde</th>
+                <th className="num">
+                  {type === "emplois-ressources" ? "Montant" : "Solde"}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -102,7 +109,15 @@ export function EtatsClient({
                   <td>{l.classe}</td>
                   <td className="num">{Number(l.total_debit).toFixed(2)}</td>
                   <td className="num">{Number(l.total_credit).toFixed(2)}</td>
-                  <td className="num">{Number(l.solde).toFixed(2)}</td>
+                  <td className="num">
+                    {type === "emplois-ressources"
+                      ? (
+                          l.classe === 6
+                            ? Number(l.total_debit) - Number(l.total_credit)
+                            : Number(l.total_credit) - Number(l.total_debit)
+                        ).toFixed(2)
+                      : Number(l.solde).toFixed(2)}
+                  </td>
                 </tr>
               ))}
               {lignes.length === 0 ? (
@@ -116,15 +131,27 @@ export function EtatsClient({
           </table>
           <div className="grid-form" style={{ marginTop: "0.75rem" }}>
             <div>
-              <span className="muted">Total charges (cl. 6)</span>
+              <span className="muted">
+                {type === "emplois-ressources"
+                  ? "Total emplois (cl. 6)"
+                  : "Total charges (cl. 6)"}
+              </span>
               <div className="num">{totalCharges.toFixed(2)}</div>
             </div>
             <div>
-              <span className="muted">Total produits (cl. 7)</span>
+              <span className="muted">
+                {type === "emplois-ressources"
+                  ? "Total ressources (cl. 7)"
+                  : "Total produits (cl. 7)"}
+              </span>
               <div className="num">{totalProduits.toFixed(2)}</div>
             </div>
             <div>
-              <span className="muted">Résultat (produits − charges)</span>
+              <span className="muted">
+                {type === "emplois-ressources"
+                  ? "Solde (ressources − emplois)"
+                  : "Résultat (produits − charges)"}
+              </span>
               <div className="num">
                 <strong>{resultat.toFixed(2)}</strong>
               </div>

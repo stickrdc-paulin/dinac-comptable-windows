@@ -10,7 +10,7 @@ export default async function EtatsPage({
   searchParams: Promise<{ type?: string; debut?: string; fin?: string }>;
 }) {
   const sp = await searchParams;
-  const type = sp.type || "cdr";
+  const type = sp.type || "emplois-ressources";
   const exercice = await getExerciceCourant();
   const dateDebut = sp.debut || exercice?.dateDebut || "";
   const dateFin = sp.fin || exercice?.dateFin || "";
@@ -24,7 +24,7 @@ export default async function EtatsPage({
     solde: string;
   }> = [];
 
-  if (type === "cdr") {
+  if (type === "cdr" || type === "emplois-ressources") {
     const res = await getEtatParClasses({
       classes: [6, 7],
       dateDebut: dateDebut || undefined,
@@ -71,9 +71,9 @@ export default async function EtatsPage({
 
   return (
     <AppFrame>
-      <h1>États financiers</h1>
+      <h1>États SYCEBNL</h1>
       <p className="page-sub">
-        Compte de résultat, situation et balance — formats DINAC simplifiés
+        Emplois–ressources (SMT), compte de résultat, situation et balance
         {exercice ? ` · exercice ${exercice.code}` : ""}
       </p>
       <EtatsClient
