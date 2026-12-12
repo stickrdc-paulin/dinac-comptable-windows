@@ -94,6 +94,7 @@ function validateEcritureSycebnl(input) {
   const hasPiece =
     !!(input.pieceJointeId || input.piece_jointe_id) ||
     !!(input.pieceFichier || input.piece_fichier) ||
+    !!(input.pieceJointeNom || input.piece_jointe_nom) ||
     (!!String(input.piece || "").trim() && input.acceptPieceTexte === true);
 
   const absenceJustifiee =

@@ -8,6 +8,13 @@ const sycebnlRules = require(path.join(
   "dinac-referentiel-sycebnl",
   "rules.cjs"
 ));
+const { computeEmploisRessources } = require(path.join(
+  __dirname,
+  "..",
+  "..",
+  "dinac-referentiel-sycebnl",
+  "emplois-ressources.cjs"
+));
 
 function createLocalStore(getRoot) {
   function ensureDir(p) {
@@ -224,12 +231,17 @@ function createLocalStore(getRoot) {
       if (c.type_compte === "passif")
         passifs = roundMoney(passifs + -b.solde);
     }
+    const emploisRessources = computeEmploisRessources(
+      loadEntity("ecritures"),
+      comptes
+    );
     return {
       resultat: roundMoney(produits - charges),
       charges,
       produits,
       actifs,
       passifs,
+      emploisRessources,
     };
   }
 
@@ -248,6 +260,7 @@ function createLocalStore(getRoot) {
       acceptPieceTexte: true,
       pieceJustifieeAbsence: payload.pieceJustifieeAbsence,
       motifAbsencePiece: payload.motifAbsencePiece,
+      pieceJointeNom: payload.pieceJointeNom,
       axeProjetId: payload.axeProjetId,
       requireAxeProjet:
         profil && profil.type_entite === "projet_developpement",
@@ -278,6 +291,7 @@ function createLocalStore(getRoot) {
       piece: payload.piece || null,
       piece_justifiee_absence: !!payload.pieceJustifieeAbsence,
       motif_absence_piece: payload.motifAbsencePiece || null,
+      piece_jointe_nom: payload.pieceJointeNom || null,
       axe_projet_id: payload.axeProjetId || null,
       axe_fonds_id: payload.axeFondsId || null,
       axe_bailleur_id: payload.axeBailleurId || null,
@@ -313,6 +327,7 @@ function createLocalStore(getRoot) {
         libelle: record.libelle,
         pieceJustifieeAbsence: record.piece_justifiee_absence,
         motifAbsencePiece: record.motif_absence_piece,
+        pieceJointeNom: record.piece_jointe_nom,
         axeProjetId: record.axe_projet_id,
         axeFondsId: record.axe_fonds_id,
         axeBailleurId: record.axe_bailleur_id,
@@ -413,6 +428,8 @@ function createLocalStore(getRoot) {
     createEcritureLocal,
     createTiersLocal,
     exportCsv,
+    computeEmploisRessources: () =>
+      computeEmploisRessources(loadEntity("ecritures"), loadEntity("comptes")),
     readJson,
     writeJson,
   };

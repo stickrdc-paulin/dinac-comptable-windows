@@ -5,6 +5,7 @@ import * as api from "./api";
 import * as store from "./store";
 import type { Snapshot, User } from "./store";
 import * as update from "./update";
+import { computeEmploisRessources } from "./sycebnl";
 
 /** Parité web / Windows — mêmes groupes et libellés métier FR (réf. Sage). */
 const NAV_GROUPS = [
@@ -273,12 +274,59 @@ function moduleBody(): string {
   }
 
   if (moduleId === "ecritures") {
-    return `<h2>Saisie d'écritures</h2>
-      <p class="hint">Consultation du cache local. Saisie complète = web / Windows (même menu).</p>
-      <table><thead><tr><th>Date</th><th>Libellé</th><th>Jnl</th></tr></thead>
+    const comptesOpts = s.comptes
+      .filter((c: any) => c.actif !== false && c.autorise_saisie !== false)
+      .map(
+        (c: any) =>
+          `<option value="${esc(c.id)}">${esc(c.numero)} — ${esc(c.libelle)}</option>`
+      )
+      .join("");
+    const journauxOpts = s.journaux
+      .map(
+        (j: any) =>
+          `<option value="${esc(j.code)}">${esc(j.code)} — ${esc(j.libelle || "")}</option>`
+      )
+      .join("");
+    const axeProjetOpts = (s.axes || [])
+      .filter((a: any) => a.type_axe === "projet")
+      .map(
+        (a: any) =>
+          `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`
+      )
+      .join("");
+    return `<h2>Saisie d'écritures · SYCEBNL</h2>
+      <form id="f-ecriture">
+        <label>Journal</label>
+        <select name="journalCode">${journauxOpts || "<option>OD</option>"}</select>
+        <label>Date</label>
+        <input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}" />
+        <label>Réf. pièce</label>
+        <input name="piece" placeholder="n° facture / reçu" />
+        <label>Photo / fichier pièce (optionnel)</label>
+        <input name="pieceFichier" type="file" accept="image/*,.pdf" />
+        <label>Motif si pas de pièce</label>
+        <input name="motifAbsencePiece" placeholder="ex. reçu oral en attente" />
+        <label>Axe projet</label>
+        <select name="axeProjetId"><option value="">—</option>${axeProjetOpts}</select>
+        <label>Libellé</label>
+        <input name="libelle" required />
+        <p class="hint">Deux lignes, débit = crédit. Trésorerie / dépense : pièce ou motif.</p>
+        <label>Compte D</label>
+        <select id="c1">${comptesOpts}</select>
+        <label>Débit</label>
+        <input id="d1" type="number" step="0.01" value="0" />
+        <label>Compte C</label>
+        <select id="c2">${comptesOpts}</select>
+        <label>Crédit</label>
+        <input id="c2amt" type="number" step="0.01" value="0" />
+        <button type="submit" style="margin-top:.75rem">Enregistrer (file sync)</button>
+      </form>
+      <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Libellé</th><th>Jnl</th></tr></thead>
       <tbody>${
         s.ecritures
-          .slice(0, 80)
+          .slice()
+          .reverse()
+          .slice(0, 40)
           .map(
             (e: any) =>
               `<tr><td>${esc(e.date_ecriture || e.date || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(e.journal_code || e.journal || "")}</td></tr>`
@@ -412,30 +460,39 @@ function moduleBody(): string {
   }
 
   if (moduleId === "etats") {
-    let charges = 0;
-    let produits = 0;
-    for (const e of s.ecritures) {
-      for (const l of e.lignes || []) {
-        const id = l.compte_id || l.compteId || "";
-        const compte = s.comptes.find((c: any) => c.id === id);
-        const classe = Number(compte?.classe || String(compte?.numero || "0")[0] || 0);
-        const d = Number(l.debit || 0);
-        const c = Number(l.credit || 0);
-        if (classe === 6) charges += d - c;
-        if (classe === 7) produits += c - d;
-      }
-    }
-    return `<h2>États financiers</h2>
-      <p class="hint">Aperçu local (même logique que web / Windows).</p>
+    const er = computeEmploisRessources(s.ecritures, s.comptes);
+    return `<h2>États SYCEBNL</h2>
+      <p class="hint">Emplois–ressources simplifié (pilote SMT) + lecture classes 6/7.</p>
+      <h3 class="subh">Emplois–ressources</h3>
       <table><tbody>
-        <tr><td>Charges (cl. 6)</td><td class="num">${money(charges)}</td></tr>
-        <tr><td>Produits (cl. 7)</td><td class="num">${money(produits)}</td></tr>
-        <tr><td>Résultat</td><td class="num">${money(produits - charges)}</td></tr>
-      </tbody></table>`;
+        <tr><td>Emplois (charges)</td><td class="num">${money(er.emplois)}</td></tr>
+        <tr><td>Ressources</td><td class="num">${money(er.ressources)}</td></tr>
+        <tr><td><strong>Solde</strong></td><td class="num"><strong>${money(er.solde)}</strong></td></tr>
+      </tbody></table>
+      <h3 class="subh">Emplois (détail)</h3>
+      <table><thead><tr><th>Compte</th><th>Montant</th></tr></thead>
+      <tbody>${
+        er.lignesEmplois
+          .map(
+            (r) =>
+              `<tr><td>${esc(r.numero)} ${esc(r.libelle)}</td><td class="num">${money(r.montant)}</td></tr>`
+          )
+          .join("") || "<tr><td colspan=2>Aucun emploi.</td></tr>"
+      }</tbody></table>
+      <h3 class="subh">Ressources (détail)</h3>
+      <table><thead><tr><th>Compte</th><th>Montant</th></tr></thead>
+      <tbody>${
+        er.lignesRessources
+          .map(
+            (r) =>
+              `<tr><td>${esc(r.numero)} ${esc(r.libelle)}</td><td class="num">${money(r.montant)}</td></tr>`
+          )
+          .join("") || "<tr><td colspan=2>Aucune ressource.</td></tr>"
+      }</tbody></table>`;
   }
 
   return `<h2>Export</h2>
-    <p>Pack peer <code>dinac-day-pack</code> (même format que Windows) pour échanger hors sync cloud.</p>
+    <p>Pack peer <code>dinac-day-pack</code> v2 (SYCEBNL : profil, axes, écritures/pièces) — même famille que Windows.</p>
     <div class="actions">
       <button type="button" id="btn-day">Exporter le jour</button>
     </div>
@@ -587,6 +644,58 @@ function renderApp() {
   </div>`;
 
   bindMenu();
+  const fEcr = document.getElementById("f-ecriture");
+  if (fEcr) {
+    fEcr.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(fEcr as HTMLFormElement);
+      const d1 = Number((document.getElementById("d1") as HTMLInputElement).value || 0);
+      const c2 = Number((document.getElementById("c2amt") as HTMLInputElement).value || 0);
+      const piece = String(fd.get("piece") || "").trim();
+      const motif = String(fd.get("motifAbsencePiece") || "").trim();
+      const file = (fEcr as HTMLFormElement).querySelector(
+        'input[name="pieceFichier"]'
+      ) as HTMLInputElement | null;
+      const pieceJointeNom = file?.files?.[0]?.name || undefined;
+      const res = await store.createEcritureLocal(
+        {
+          journalCode: String(fd.get("journalCode") || "OD"),
+          dateEcriture: String(fd.get("dateEcriture")),
+          piece,
+          libelle: String(fd.get("libelle")),
+          axeProjetId: String(fd.get("axeProjetId") || "") || undefined,
+          pieceJustifieeAbsence: !piece && !pieceJointeNom && !!motif,
+          motifAbsencePiece: motif || undefined,
+          pieceJointeNom,
+          lignes: [
+            {
+              compteId: (document.getElementById("c1") as HTMLSelectElement).value,
+              debit: d1,
+              credit: 0,
+            },
+            {
+              compteId: (document.getElementById("c2") as HTMLSelectElement).value,
+              debit: 0,
+              credit: c2 || d1,
+            },
+          ],
+        },
+        user?.id || null
+      );
+      if (!res.ok) {
+        error = res.erreur || "Écriture refusée";
+        render();
+        return;
+      }
+      message = "Écriture locale enregistrée (SYCEBNL).";
+      pending = res.pending;
+      if (online) await doSync();
+      else {
+        snap = await store.snapshot();
+        render();
+      }
+    });
+  }
   const day = document.getElementById("btn-day");
   if (day) {
     day.addEventListener("click", async () => {

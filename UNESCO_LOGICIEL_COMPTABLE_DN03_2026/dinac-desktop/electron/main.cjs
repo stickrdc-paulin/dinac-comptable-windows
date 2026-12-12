@@ -17,7 +17,7 @@ const isDev = !app.isPackaged;
 const UPDATE_OWNER = "stickrdc-paulin";
 const UPDATE_REPO = "dinac-comptable-windows";
 const DAY_PACK_FORMAT = "dinac-day-pack";
-const DAY_PACK_VERSION = 1;
+const DAY_PACK_VERSION = 2;
 
 function userDataPaths() {
   const root = path.join(app.getPath("userData"), "dinac");
@@ -519,21 +519,95 @@ ipcMain.handle("app:version", () => ({
   packaged: app.isPackaged,
 }));
 
-ipcMain.handle("updater:check", async () => {
-  if (isDev) return { ok: false, raison: "dev", version: app.getVersion() };
+async function fetchGithubLatestVersion() {
   try {
-    const result = await autoUpdater.checkForUpdates();
+    const url = `https://api.github.com/repos/${UPDATE_OWNER}/${UPDATE_REPO}/releases/latest`;
+    const res = await net.fetch(url, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const tag = String(data.tag_name || data.name || "").replace(/^v/i, "");
+    return tag || null;
+  } catch {
+    return null;
+  }
+}
+
+function isVersionNewer(remote, local) {
+  const parse = (v) =>
+    String(v || "")
+      .replace(/^v/i, "")
+      .split(/[.+-]/)
+      .map((p) => parseInt(p, 10) || 0);
+  const a = parse(remote);
+  const b = parse(local);
+  const n = Math.max(a.length, b.length);
+  for (let i = 0; i < n; i++) {
+    const x = a[i] || 0;
+    const y = b[i] || 0;
+    if (x > y) return true;
+    if (x < y) return false;
+  }
+  return false;
+}
+
+ipcMain.handle("updater:check", async () => {
+  const version = app.getVersion();
+  // Toujours interroger GitHub (À propos / bandeau), même en dev.
+  const githubLatest = await fetchGithubLatestVersion();
+  if (isDev) {
     return {
       ok: true,
-      version: app.getVersion(),
-      latest: result?.updateInfo?.version || null,
+      raison: "dev",
+      version,
+      latest: githubLatest,
+      pending: null,
+      updateAvailable: githubLatest
+        ? isVersionNewer(githubLatest, version)
+        : false,
+      feed: `https://github.com/${UPDATE_OWNER}/${UPDATE_REPO}/releases/latest`,
+    };
+  }
+  try {
+    const result = await autoUpdater.checkForUpdates();
+    const latest =
+      result?.updateInfo?.version || githubLatest || null;
+    const updateAvailable = latest
+      ? isVersionNewer(latest, version)
+      : false;
+    if (updateAvailable && latest) {
+      pendingUpdateInfo = { version: latest };
+      notifyRenderer("updater:available", { version: latest });
+    }
+    return {
+      ok: true,
+      version,
+      latest,
       pending: pendingUpdateInfo?.version || null,
+      updateAvailable,
+      feed: `https://github.com/${UPDATE_OWNER}/${UPDATE_REPO}/releases/latest`,
     };
   } catch (e) {
+    const updateAvailable = githubLatest
+      ? isVersionNewer(githubLatest, version)
+      : false;
+    if (updateAvailable && githubLatest) {
+      pendingUpdateInfo = { version: githubLatest };
+      notifyRenderer("updater:available", { version: githubLatest });
+    }
     return {
-      ok: false,
-      version: app.getVersion(),
-      erreur: e instanceof Error ? e.message : "updater",
+      ok: !!githubLatest,
+      version,
+      latest: githubLatest,
+      pending: pendingUpdateInfo?.version || null,
+      updateAvailable,
+      feed: `https://github.com/${UPDATE_OWNER}/${UPDATE_REPO}/releases/latest`,
+      erreur: githubLatest
+        ? undefined
+        : e instanceof Error
+          ? e.message
+          : "updater",
     };
   }
 });
@@ -880,18 +954,26 @@ function buildDayPack(jour) {
   return {
     format: DAY_PACK_FORMAT,
     version: DAY_PACK_VERSION,
+    referentiel: "SYCEBNL",
     jour: day,
     exporte_le: new Date().toISOString(),
     exporteur: session.utilisateur || null,
     poste_id: getPosteId(),
     ops,
     comptes_lies: comptesLies,
+    snapshot: {
+      profil: store.loadEntity("profil"),
+      axes: store.loadEntity("axes"),
+      journaux: store.loadEntity("journaux"),
+      ecritures: store.loadEntity("ecritures"),
+    },
     resume: {
       comptes: ops.filter((o) => o.entity === "comptes" || o.entity === "compte")
         .length,
       ecritures: ops.filter((o) => o.entity === "ecritures").length,
       tiers: ops.filter((o) => o.entity === "tiers").length,
       total_ops: ops.length,
+      axes: (store.loadEntity("axes") || []).length,
     },
   };
 }
@@ -995,10 +1077,11 @@ ipcMain.handle("day:import", async () => {
       erreur: e instanceof Error ? e.message : "JSON invalide",
     };
   }
-  if (pack.format !== DAY_PACK_FORMAT || Number(pack.version) !== DAY_PACK_VERSION) {
+  const ver = Number(pack.version);
+  if (pack.format !== DAY_PACK_FORMAT || (ver !== 1 && ver !== 2)) {
     return {
       ok: false,
-      erreur: "Format non reconnu (dinac-day-pack v1 attendu).",
+      erreur: "Format non reconnu (dinac-day-pack v1/v2 attendu).",
     };
   }
   const existing = store.readOutbox();

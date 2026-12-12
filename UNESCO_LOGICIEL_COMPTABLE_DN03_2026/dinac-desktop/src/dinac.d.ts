@@ -156,6 +156,8 @@ export type DinacApi = {
     version?: string;
     latest?: string | null;
     pending?: string | null;
+    updateAvailable?: boolean;
+    feed?: string;
     erreur?: string;
     raison?: string;
   }>;

@@ -43,6 +43,9 @@ let snap: Awaited<ReturnType<typeof window.dinac.snapshot>> | null = null;
 let appVersion = "";
 let updateBanner: { version: string; state: "available" | "downloading" | "downloaded" } | null =
   null;
+let latestRemoteVersion: string | null = null;
+let updateFeedUrl =
+  "https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest";
 
 function esc(s: string) {
   return String(s ?? "")
@@ -270,10 +273,18 @@ function moduleBody(): string {
 
   if (moduleId === "a-propos") {
     const profil = (s as { profil?: { referentiel?: string; regime?: string; type_entite?: string; code_projet?: string } }).profil;
+    const hasUpd =
+      !!latestRemoteVersion &&
+      latestRemoteVersion !== appVersion &&
+      String(latestRemoteVersion).localeCompare(String(appVersion || "0"), undefined, {
+        numeric: true,
+      }) > 0;
     return `<h2>À propos</h2>
       <table><tbody>
         <tr><td>Application</td><td>DINAC Comptable Windows</td></tr>
         <tr><td>Version installée</td><td><strong>v${esc(appVersion || "—")}</strong></td></tr>
+        <tr><td>Dernière sur GitHub</td><td><strong>${latestRemoteVersion ? `v${esc(latestRemoteVersion)}` : "— (vérifier)"}</strong>${hasUpd ? " · <span style=\"color:#0a7\">mise à jour dispo</span>" : latestRemoteVersion ? " · à jour" : ""}</td></tr>
+        <tr><td>Canal MAJ</td><td>GitHub Releases · electron-updater · <code>latest.yml</code></td></tr>
         <tr><td>Référentiel</td><td><strong>SYCEBNL</strong>${profil?.regime ? ` · ${esc(profil.regime.toUpperCase())}` : ""}</td></tr>
         <tr><td>Profil</td><td>${esc(profil?.type_entite?.replace(/_/g, " ") || "projet de développement")}${profil?.code_projet ? ` · ${esc(profil.code_projet)}` : ""}</td></tr>
         <tr><td>Éditeur</td><td>STICK RDC SARLU</td></tr>
@@ -281,9 +292,10 @@ function moduleBody(): string {
         <tr><td>NAS</td><td>${nasOk ? "OK" : "KO"}</td></tr>
         <tr><td>File sync</td><td class="num">${pending}</td></tr>
       </tbody></table>
-      <p class="hint">Les fichiers de mise à jour (cache / téléchargements) sont nettoyés après installation quand c’est possible.</p>
+      <p class="hint">Canal régulier : <a href="${esc(updateFeedUrl)}" target="_blank" rel="noreferrer">releases/latest</a> (Setup + latest.yml). Les fichiers MAJ locaux sont nettoyés après install.</p>
       <div class="actions">
         <button type="button" id="btn-check-upd">Vérifier les mises à jour</button>
+        ${hasUpd ? `<button type="button" id="btn-upd-install">Installer v${esc(latestRemoteVersion || "")}</button>` : ""}
         <button type="button" class="secondary" id="btn-clean-upd">Nettoyer fichiers MAJ</button>
       </div>`;
   }
@@ -336,6 +348,7 @@ function moduleBody(): string {
           <div><label>Libellé</label><input name="libelle" required/></div>
           <div><label>Axe projet</label><select name="axeProjetId"><option value="">—</option>${axeProjetOpts}</select></div>
           <div><label>Motif si pas de pièce</label><input name="motifAbsencePiece" placeholder="ex. reçu oral en attente"/></div>
+          <div><label>Fichier pièce</label><input name="pieceFichier" type="file" accept="image/*,.pdf"/></div>
         </div>
         <p class="hint">Deux lignes minimum, débit = crédit. Trésorerie / dépense : pièce ou motif d’absence.</p>
         <div class="grid-2">
@@ -401,9 +414,30 @@ function moduleBody(): string {
   }
 
   if (moduleId === "etats") {
-    const e = s.etats || { charges: 0, produits: 0, resultat: 0, actifs: 0, passifs: 0 };
-    return `<h2>États financiers</h2>
-      <p class="page-sub">Calcul local sur le cache (même logique que le web).</p>
+    const e = s.etats || {
+      charges: 0,
+      produits: 0,
+      resultat: 0,
+      actifs: 0,
+      passifs: 0,
+      emploisRessources: { emplois: 0, ressources: 0, solde: 0, lignesEmplois: [], lignesRessources: [] },
+    };
+    const er = e.emploisRessources || {
+      emplois: 0,
+      ressources: 0,
+      solde: 0,
+      lignesEmplois: [],
+      lignesRessources: [],
+    };
+    return `<h2>États SYCEBNL</h2>
+      <p class="page-sub">Emplois–ressources simplifié (SMT) + lecture classes 6/7.</p>
+      <h3>Emplois–ressources</h3>
+      <table><tbody>
+        <tr><td>Emplois</td><td class="num">${money(er.emplois)}</td></tr>
+        <tr><td>Ressources</td><td class="num">${money(er.ressources)}</td></tr>
+        <tr><td><strong>Solde</strong></td><td class="num"><strong>${money(er.solde)}</strong></td></tr>
+      </tbody></table>
+      <h3>Compte de résultat (lecture)</h3>
       <table><tbody>
         <tr><td>Charges</td><td class="num">${money(e.charges)}</td></tr>
         <tr><td>Produits</td><td class="num">${money(e.produits)}</td></tr>
@@ -472,14 +506,19 @@ function bindModuleEvents() {
       const c2 = Number((document.getElementById("c2amt") as HTMLInputElement).value || 0);
       const motif = String(fd.get("motifAbsencePiece") || "").trim();
       const piece = String(fd.get("piece") || "").trim();
+      const fileInput = (fEcr as HTMLFormElement).querySelector(
+        'input[name="pieceFichier"]'
+      ) as HTMLInputElement | null;
+      const pieceJointeNom = fileInput?.files?.[0]?.name || undefined;
       const res = await window.dinac.createEcriture({
         journalCode: String(fd.get("journalCode") || "OD"),
         dateEcriture: String(fd.get("dateEcriture")),
         piece,
         libelle: String(fd.get("libelle")),
         axeProjetId: String(fd.get("axeProjetId") || "") || undefined,
-        pieceJustifieeAbsence: !piece && !!motif,
+        pieceJustifieeAbsence: !piece && !pieceJointeNom && !!motif,
         motifAbsencePiece: motif || undefined,
+        pieceJointeNom,
         lignes: [
           { compteId: (document.getElementById("c1") as HTMLSelectElement).value, debit: d1, credit: 0 },
           { compteId: (document.getElementById("c2") as HTMLSelectElement).value, debit: 0, credit: c2 || d1 },
@@ -671,25 +710,32 @@ async function manualCheckUpdates() {
       render();
       return;
     }
+    if (res.feed) updateFeedUrl = res.feed;
+    const latest = res.latest || res.pending || null;
+    if (latest) latestRemoteVersion = latest;
     if (res.raison === "dev") {
-      message = `Mode développement · v${esc(res.version || appVersion)} — pas de MAJ auto.`;
+      if (res.updateAvailable && latest) {
+        updateBanner = { version: latest, state: "available" };
+        message = `MAJ ${esc(latest)} visible sur GitHub (mode dév — install via Setup / Release).`;
+      } else {
+        message = `Mode développement · v${esc(res.version || appVersion)} · GitHub ${latest ? `v${esc(latest)}` : "—"}.`;
+      }
       render();
       return;
     }
-    if (!res.ok) {
+    if (!res.ok && !latest) {
       error = res.erreur || "Échec de la vérification.";
       message = "";
       render();
       return;
     }
-    const latest = res.latest || res.pending;
-    if (latest && latest !== res.version) {
+    if (res.updateAvailable && latest) {
       updateBanner = { version: latest, state: "available" };
       message = `Nouvelle version ${esc(latest)} disponible (installée : v${esc(res.version || "")}).`;
       render();
       return;
     }
-    message = `Application à jour · v${esc(res.version || appVersion)}`;
+    message = `Application à jour · v${esc(res.version || appVersion)}${latest ? ` · GitHub v${esc(latest)}` : ""}`;
     error = "";
     render();
   } catch (e) {
@@ -707,6 +753,7 @@ function render() {
 function watchUpdates() {
   window.dinac.onUpdateAvailable?.((data) => {
     if (!data?.version) return;
+    latestRemoteVersion = data.version;
     updateBanner = { version: data.version, state: "available" };
     if (user) render();
   });
@@ -736,7 +783,16 @@ async function boot() {
     /* ignore */
   }
   // Relance un check (le main process le fait aussi au démarrage)
-  void window.dinac.checkUpdate?.();
+  try {
+    const upd = await window.dinac.checkUpdate?.();
+    if (upd?.feed) updateFeedUrl = upd.feed;
+    if (upd?.latest) latestRemoteVersion = upd.latest;
+    if (upd?.updateAvailable && upd.latest) {
+      updateBanner = { version: upd.latest, state: "available" };
+    }
+  } catch {
+    /* ignore */
+  }
 
   const session = await window.dinac.session();
   if (session.ok && session.utilisateur) {

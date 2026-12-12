@@ -1,5 +1,6 @@
 import { Preferences } from "@capacitor/preferences";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
+import { validateEcritureSycebnl, roundMoney } from "./sycebnl";
 
 export type User = {
   id: string;
@@ -151,6 +152,114 @@ export async function enqueue(op: any) {
   await setOutbox(ops);
 }
 
+export async function createEcritureLocal(
+  payload: Record<string, any>,
+  userId: string | null
+): Promise<{ ok: true; record: any; pending: number } | { ok: false; erreur: string }> {
+  try {
+    const lignes = Array.isArray(payload.lignes) ? payload.lignes : [];
+    const journaux = await loadEntity("journaux", []);
+    const comptes = await loadEntity("comptes", []);
+    const profil = await loadEntity("profil", null);
+    const journalCode = String(payload.journalCode || "OD");
+    const check = validateEcritureSycebnl({
+      journalCode,
+      lignes,
+      comptes,
+      journaux,
+      piece: payload.piece,
+      acceptPieceTexte: true,
+      pieceJustifieeAbsence: payload.pieceJustifieeAbsence,
+      motifAbsencePiece: payload.motifAbsencePiece,
+      pieceJointeNom: payload.pieceJointeNom,
+      axeProjetId: payload.axeProjetId,
+      requireAxeProjet: profil?.type_entite === "projet_developpement",
+    });
+    if (!check.ok) {
+      return { ok: false, erreur: check.message || check.code || "Écriture refusée" };
+    }
+
+    const journal = journaux.find((j: any) => j.code === journalCode);
+    if (!journal) return { ok: false, erreur: "JOURNAL_INCONNU" };
+    const exercices = await loadEntity("exercices", []);
+    const exercice = exercices.find((e: any) => !e.cloture) || exercices[0];
+    if (!exercice) return { ok: false, erreur: "AUCUN_EXERCICE" };
+
+    const ecritures = await loadEntity("ecritures", []);
+    const same = ecritures.filter(
+      (e: any) => e.journal_id === journal.id && e.exercice_id === exercice.id
+    );
+    const numero =
+      same.reduce((m: number, e: any) => Math.max(m, Number(e.numero || 0)), 0) + 1;
+    const now = new Date().toISOString();
+    const id = crypto.randomUUID();
+    const record = {
+      id,
+      exercice_id: exercice.id,
+      journal_id: journal.id,
+      journal_code: journalCode,
+      numero,
+      date_ecriture: String(payload.dateEcriture || now.slice(0, 10)),
+      piece: payload.piece || null,
+      piece_justifiee_absence: !!payload.pieceJustifieeAbsence,
+      motif_absence_piece: payload.motifAbsencePiece || null,
+      piece_jointe_nom: payload.pieceJointeNom || null,
+      axe_projet_id: payload.axeProjetId || null,
+      axe_fonds_id: payload.axeFondsId || null,
+      axe_bailleur_id: payload.axeBailleurId || null,
+      libelle: String(payload.libelle || ""),
+      validee: false,
+      cree_par: userId,
+      cree_le: now,
+      lignes: lignes.map((l: any) => ({
+        id: crypto.randomUUID(),
+        ecriture_id: id,
+        compte_id: l.compteId || l.compte_id,
+        libelle: l.libelle || payload.libelle,
+        debit: roundMoney(l.debit || 0),
+        credit: roundMoney(l.credit || 0),
+        tiers_id: l.tiersId || l.tiers_id || null,
+        axe_projet_id: payload.axeProjetId || null,
+        axe_fonds_id: payload.axeFondsId || null,
+        axe_bailleur_id: payload.axeBailleurId || null,
+        lettrage: null,
+        pointe: false,
+      })),
+    };
+    ecritures.push(record);
+    await saveEntity("ecritures", ecritures);
+    await enqueue({
+      client_op_id: crypto.randomUUID(),
+      entity: "ecritures",
+      action: "create",
+      payload: {
+        journalCode,
+        dateEcriture: record.date_ecriture,
+        piece: record.piece,
+        libelle: record.libelle,
+        pieceJustifieeAbsence: record.piece_justifiee_absence,
+        motifAbsencePiece: record.motif_absence_piece,
+        pieceJointeNom: record.piece_jointe_nom,
+        axeProjetId: record.axe_projet_id,
+        axeFondsId: record.axe_fonds_id,
+        axeBailleurId: record.axe_bailleur_id,
+        lignes: record.lignes.map((l: any) => ({
+          compteId: l.compte_id,
+          libelle: l.libelle,
+          debit: l.debit,
+          credit: l.credit,
+          tiersId: l.tiers_id || undefined,
+        })),
+      },
+      created_at: now,
+    });
+    const outbox = await getOutbox();
+    return { ok: true, record, pending: outbox.length };
+  } catch (e: any) {
+    return { ok: false, erreur: e?.message || String(e) };
+  }
+}
+
 export async function exportDayPack(): Promise<{
   ok: boolean;
   path?: string;
@@ -164,7 +273,8 @@ export async function exportDayPack(): Promise<{
     const outbox = await getOutbox();
     const pack = {
       format: "dinac-day-pack",
-      version: 1,
+      version: 2,
+      referentiel: "SYCEBNL",
       plateforme: "android",
       jour,
       exporte_le: new Date().toISOString(),
@@ -174,6 +284,8 @@ export async function exportDayPack(): Promise<{
         exercices: snap.exercices,
         ecritures: snap.ecritures,
         tiers: snap.tiers,
+        profil: snap.profil,
+        axes: snap.axes,
       },
       outbox,
     };
