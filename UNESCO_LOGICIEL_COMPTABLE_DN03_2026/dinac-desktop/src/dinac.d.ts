@@ -13,6 +13,9 @@ export type Compte = {
   type_compte: string;
   sens_solde: string;
   actif: boolean;
+  referentiel?: string;
+  autorise_saisie?: boolean;
+  compte_systeme?: boolean;
 };
 
 export type DinacApi = {
@@ -97,6 +100,7 @@ export type DinacApi = {
   snapshot: () => Promise<{
     pending: number;
     serveur_heure: string | null;
+    referentiel?: string;
     comptes: Compte[];
     journaux: unknown[];
     exercices: unknown[];
@@ -104,6 +108,14 @@ export type DinacApi = {
     tiers: unknown[];
     banque: { comptes_bancaires: unknown[]; releves: unknown[] };
     audit: unknown[];
+    profil?: {
+      referentiel?: string;
+      type_entite?: string;
+      regime?: string;
+      libelle?: string;
+      code_projet?: string;
+    } | null;
+    axes?: { id: string; code: string; libelle: string; type_axe: string }[];
     balance: unknown[];
     etats: {
       charges: number;

@@ -9,7 +9,7 @@ const MODULES = [
   { id: "auxiliaire", label: "Auxiliaire (tiers)", groupe: "consultation" },
   { id: "banque", label: "Rapprochement bancaire", groupe: "consultation" },
   { id: "etats", label: "États financiers", groupe: "consultation" },
-  { id: "plan", label: "Plan comptable", groupe: "parametres" },
+  { id: "plan", label: "Plan SYCEBNL", groupe: "parametres" },
   { id: "a-propos", label: "À propos", groupe: "parametres" },
   { id: "rh", label: "RH — paiements agents", groupe: "rh" },
   { id: "utilisateurs", label: "Droits / utilisateurs", groupe: "admin" },
@@ -178,7 +178,7 @@ const DEMO_ACCOUNTS = [
 
 function renderLogin() {
   appEl.innerHTML = `<div class="login-wrap"><form class="login-card" id="login-form">
-    <h1>DINAC Comptable</h1>
+    <h1>DINAC Comptable · SYCEBNL</h1>
     <p>Validation <strong>uniquement en ligne</strong>. Ensuite : tous les modules en session locale offline.</p>
     ${error ? `<div class="err">${esc(error)}</div>` : ""}
     <label>Identifiant</label><input id="login" required />
@@ -256,8 +256,9 @@ function moduleBody(): string {
           `<button type="button" class="func-card nav-mod" data-mod="${m.id}"><strong>${esc(m.label)}</strong><span class="func-card-action">Ouvrir</span></button>`
       )
       .join("");
+    const profil = (s as { profil?: { regime?: string; type_entite?: string; libelle?: string } }).profil;
     return `<h2>Accueil</h2>
-      <p class="page-sub">Toutes les fonctions — mêmes libellés que le web et Android. Cycle courant : saisie → journaux → grand livre → balance.</p>
+      <p class="page-sub">Référentiel <strong>SYCEBNL</strong>${profil?.regime ? ` · régime ${esc(profil.regime.toUpperCase())}` : ""}${profil?.type_entite ? ` · ${esc(profil.type_entite.replace(/_/g, " "))}` : ""}. Cycle : saisie → journaux → grand livre → balance.</p>
       <div class="func-grid">${tiles}</div>
       <table style="margin-top:1.1rem"><tbody>
         <tr><td>Comptes</td><td class="num">${s.comptes?.length || 0}</td></tr>
@@ -268,10 +269,13 @@ function moduleBody(): string {
   }
 
   if (moduleId === "a-propos") {
+    const profil = (s as { profil?: { referentiel?: string; regime?: string; type_entite?: string; code_projet?: string } }).profil;
     return `<h2>À propos</h2>
       <table><tbody>
         <tr><td>Application</td><td>DINAC Comptable Windows</td></tr>
         <tr><td>Version installée</td><td><strong>v${esc(appVersion || "—")}</strong></td></tr>
+        <tr><td>Référentiel</td><td><strong>SYCEBNL</strong>${profil?.regime ? ` · ${esc(profil.regime.toUpperCase())}` : ""}</td></tr>
+        <tr><td>Profil</td><td>${esc(profil?.type_entite?.replace(/_/g, " ") || "projet de développement")}${profil?.code_projet ? ` · ${esc(profil.code_projet)}` : ""}</td></tr>
         <tr><td>Éditeur</td><td>STICK RDC SARLU</td></tr>
         <tr><td>Connexion</td><td>${online ? "Connecté · sync auto" : "Hors ligne · cache local"}</td></tr>
         <tr><td>NAS</td><td>${nasOk ? "OK" : "KO"}</td></tr>
@@ -296,7 +300,8 @@ function moduleBody(): string {
   }
 
   if (moduleId === "plan") {
-    return `<h2>Plan comptable</h2>
+    return `<h2>Plan SYCEBNL</h2>
+      <p class="page-sub">Comptes pilote SMT — saisie limitée aux comptes autorisés.</p>
       <form id="f-compte" class="grid-2">
         <div><label>N°</label><input name="numero" required placeholder="401000"/></div>
         <div><label>Libellé</label><input name="libelle" required/></div>
@@ -305,26 +310,34 @@ function moduleBody(): string {
         <div><label>Sens</label><select name="sens_solde"><option value="crediteur">créditeur</option><option value="debiteur">débiteur</option></select></div>
         <div style="display:flex;align-items:flex-end"><button type="submit">Ajouter</button></div>
       </form>
-      <table><thead><tr><th>N°</th><th>Libellé</th><th>Cl.</th><th>Type</th></tr></thead>
-      <tbody>${s.comptes.map((c) => `<tr><td class="num">${esc(c.numero)}</td><td>${esc(c.libelle)}</td><td>${c.classe}</td><td>${esc(c.type_compte)}</td></tr>`).join("")}</tbody></table>`;
+      <table><thead><tr><th>N°</th><th>Libellé</th><th>Cl.</th><th>Type</th><th>Saisie</th></tr></thead>
+      <tbody>${s.comptes.map((c: { numero: string; libelle: string; classe: number; type_compte: string; autorise_saisie?: boolean }) => `<tr><td class="num">${esc(c.numero)}</td><td>${esc(c.libelle)}</td><td>${c.classe}</td><td>${esc(c.type_compte)}</td><td>${c.autorise_saisie === false ? "non" : "oui"}</td></tr>`).join("")}</tbody></table>`;
   }
 
   if (moduleId === "ecritures") {
     const comptesOpts = s.comptes
+      .filter((c: { id: string; numero: string; libelle: string; actif?: boolean; autorise_saisie?: boolean }) => c.actif !== false && c.autorise_saisie !== false)
       .map((c) => `<option value="${esc(c.id)}">${esc(c.numero)} — ${esc(c.libelle)}</option>`)
       .join("");
     const journauxOpts = (s.journaux || [])
       .map((j: { code: string; libelle: string }) => `<option value="${esc(j.code)}">${esc(j.code)} — ${esc(j.libelle)}</option>`)
       .join("");
-    return `<h2>Saisie d'écritures</h2>
+    const axes = ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string }[] }).axes || []);
+    const axeProjetOpts = axes
+      .filter((a) => a.type_axe === "projet")
+      .map((a) => `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`)
+      .join("");
+    return `<h2>Saisie d'écritures · SYCEBNL</h2>
       <form id="f-ecriture">
         <div class="grid-2">
           <div><label>Journal</label><select name="journalCode">${journauxOpts || "<option>OD</option>"}</select></div>
           <div><label>Date</label><input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}"/></div>
-          <div><label>Pièce</label><input name="piece"/></div>
+          <div><label>Réf. pièce</label><input name="piece" placeholder="n° facture / reçu"/></div>
           <div><label>Libellé</label><input name="libelle" required/></div>
+          <div><label>Axe projet</label><select name="axeProjetId"><option value="">—</option>${axeProjetOpts}</select></div>
+          <div><label>Motif si pas de pièce</label><input name="motifAbsencePiece" placeholder="ex. reçu oral en attente"/></div>
         </div>
-        <p class="hint">Deux lignes minimum, débit = crédit.</p>
+        <p class="hint">Deux lignes minimum, débit = crédit. Trésorerie / dépense : pièce ou motif d’absence.</p>
         <div class="grid-2">
           <div><label>Compte D</label><select id="c1">${comptesOpts}</select><label>Débit</label><input id="d1" type="number" step="0.01" value="0"/></div>
           <div><label>Compte C</label><select id="c2">${comptesOpts}</select><label>Crédit</label><input id="c2amt" type="number" step="0.01" value="0"/></div>
@@ -457,11 +470,16 @@ function bindModuleEvents() {
       const fd = new FormData(fEcr as HTMLFormElement);
       const d1 = Number((document.getElementById("d1") as HTMLInputElement).value || 0);
       const c2 = Number((document.getElementById("c2amt") as HTMLInputElement).value || 0);
+      const motif = String(fd.get("motifAbsencePiece") || "").trim();
+      const piece = String(fd.get("piece") || "").trim();
       const res = await window.dinac.createEcriture({
         journalCode: String(fd.get("journalCode") || "OD"),
         dateEcriture: String(fd.get("dateEcriture")),
-        piece: String(fd.get("piece") || ""),
+        piece,
         libelle: String(fd.get("libelle")),
+        axeProjetId: String(fd.get("axeProjetId") || "") || undefined,
+        pieceJustifieeAbsence: !piece && !!motif,
+        motifAbsencePiece: motif || undefined,
         lignes: [
           { compteId: (document.getElementById("c1") as HTMLSelectElement).value, debit: d1, credit: 0 },
           { compteId: (document.getElementById("c2") as HTMLSelectElement).value, debit: 0, credit: c2 || d1 },
@@ -535,7 +553,7 @@ function renderApp() {
     : "Aucun exercice ouvert";
   appEl.innerHTML = `<div class="shell">
     <aside class="sidebar">
-      <div class="brand">DINAC Comptable
+      <div class="brand">DINAC · SYCEBNL
         <small>${online ? "Sync cloud" : "Offline · modules locaux"}</small>
       </div>
       <nav class="nav">${navHtml()}</nav>

@@ -34,7 +34,7 @@ const NAV_GROUPS = [
     id: "parametres",
     label: "Paramètres",
     items: [
-      { id: "plan", label: "Plan comptable" },
+      { id: "plan", label: "Plan SYCEBNL" },
       { id: "a-propos", label: "À propos" },
     ],
   },
@@ -72,7 +72,7 @@ type ModuleId =
 
 const MODULE_LABEL: Record<ModuleId, string> = {
   accueil: "Accueil",
-  plan: "Plan comptable",
+  plan: "Plan SYCEBNL",
   "a-propos": "À propos",
   ecritures: "Saisie d'écritures",
   journaux: "Journaux",
@@ -227,8 +227,9 @@ function moduleBody(): string {
       (m) =>
         `<button type="button" class="func-card drawer-item-jump" data-mod="${m.id}"><strong>${esc(m.label)}</strong><span class="func-card-action">Ouvrir</span></button>`
     ).join("");
+    const profil = s.profil;
     return `<h2>Accueil</h2>
-      <p class="hint">Toutes les fonctions — mêmes libellés que web / Windows. Login en ligne une fois → travail offline → sync auto.</p>
+      <p class="hint">Référentiel <strong>SYCEBNL</strong>${profil?.regime ? ` · ${esc(String(profil.regime).toUpperCase())}` : ""}. Login en ligne une fois → offline → sync.</p>
       <div class="func-grid">${tiles}</div>
       <table style="margin-top:1rem"><tbody>
         <tr><td>Comptes</td><td class="num">${s.comptes.length}</td></tr>
@@ -240,22 +241,26 @@ function moduleBody(): string {
   }
 
   if (moduleId === "plan") {
-    return `<h2>Plan comptable</h2>
-      <table><thead><tr><th>N°</th><th>Libellé</th></tr></thead>
+    return `<h2>Plan SYCEBNL</h2>
+      <p class="hint">Comptes autorisés à la saisie (pilote SMT).</p>
+      <table><thead><tr><th>N°</th><th>Libellé</th><th>Saisie</th></tr></thead>
       <tbody>${s.comptes
         .slice(0, 120)
         .map(
           (c: any) =>
-            `<tr><td class="num">${esc(c.numero)}</td><td>${esc(c.libelle)}</td></tr>`
+            `<tr><td class="num">${esc(c.numero)}</td><td>${esc(c.libelle)}</td><td>${c.autorise_saisie === false ? "non" : "oui"}</td></tr>`
         )
         .join("")}</tbody></table>`;
   }
 
   if (moduleId === "a-propos") {
+    const profil = s.profil;
     return `<h2>À propos</h2>
       <table><tbody>
         <tr><td>Application</td><td>DINAC Comptable Android</td></tr>
         <tr><td>Version installée</td><td><strong>v${esc(appVersion || "—")}</strong></td></tr>
+        <tr><td>Référentiel</td><td><strong>SYCEBNL</strong>${profil?.regime ? ` · ${esc(String(profil.regime).toUpperCase())}` : ""}</td></tr>
+        <tr><td>Profil</td><td>${esc(String(profil?.type_entite || "projet_developpement").replace(/_/g, " "))}</td></tr>
         <tr><td>Éditeur</td><td>STICK RDC SARLU</td></tr>
         <tr><td>Connexion</td><td>${online ? "Connecté · sync auto" : "Hors ligne · cache local"}</td></tr>
         <tr><td>File sync</td><td class="num">${pending}</td></tr>
@@ -447,7 +452,7 @@ const DEMO_ACCOUNTS = [
 
 function renderLogin() {
   appEl.innerHTML = `<div class="login-wrap"><form class="login-card" id="login-form">
-    <h1>DINAC Comptable</h1>
+    <h1>DINAC Comptable · SYCEBNL</h1>
     <p>Android · validation <strong>en ligne</strong> puis session offline (comme Windows).</p>
     ${error ? `<div class="err">${esc(error)}</div>` : ""}
     ${message && !user ? `<div class="okmsg">${esc(message)}</div>` : ""}
@@ -563,7 +568,7 @@ function renderApp() {
       <div class="topbar-row">
         <button type="button" class="icon-btn menu-btn" id="btn-menu" aria-label="Menu">☰</button>
         <div class="topbar-titles">
-          <strong>DINAC Comptable</strong>
+          <strong>DINAC · SYCEBNL</strong>
           <small>${esc(user?.nomComplet || "")}</small>
         </div>
       </div>

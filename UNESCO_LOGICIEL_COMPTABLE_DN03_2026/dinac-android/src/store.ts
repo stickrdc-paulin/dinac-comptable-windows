@@ -21,7 +21,10 @@ export type Snapshot = {
   tiers: any[];
   banque: { comptes_bancaires: any[]; releves: any[] };
   audit: any[];
+  profil: any | null;
+  axes: any[];
   pending: number;
+  referentiel?: string;
 };
 
 const DEFAULT_CONFIG: Config = {
@@ -113,6 +116,8 @@ export async function applyBundle(bundle: Record<string, any>) {
   if (bundle.tiers) await saveEntity("tiers", bundle.tiers);
   if (bundle.banque) await saveEntity("banque", bundle.banque);
   if (bundle.audit) await saveEntity("audit", bundle.audit);
+  if (bundle.profil !== undefined) await saveEntity("profil", bundle.profil);
+  if (bundle.axes) await saveEntity("axes", bundle.axes);
 }
 
 export async function snapshot(): Promise<Snapshot> {
@@ -125,6 +130,9 @@ export async function snapshot(): Promise<Snapshot> {
     tiers: await loadEntity("tiers", []),
     banque: await loadEntity("banque", { comptes_bancaires: [], releves: [] }),
     audit: await loadEntity("audit", []),
+    profil: await loadEntity("profil", null),
+    axes: await loadEntity("axes", []),
+    referentiel: "SYCEBNL",
     pending: outbox.length,
   };
 }

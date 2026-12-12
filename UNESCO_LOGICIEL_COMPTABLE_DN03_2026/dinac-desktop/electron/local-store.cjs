@@ -1,6 +1,13 @@
 const path = require("node:path");
 const fs = require("node:fs");
 const { randomUUID } = require("node:crypto");
+const sycebnlRules = require(path.join(
+  __dirname,
+  "..",
+  "..",
+  "dinac-referentiel-sycebnl",
+  "rules.cjs"
+));
 
 function createLocalStore(getRoot) {
   function ensureDir(p) {
@@ -31,6 +38,8 @@ function createLocalStore(getRoot) {
       tiers: path.join(root, "snapshot-tiers.json"),
       banque: path.join(root, "snapshot-banque.json"),
       audit: path.join(root, "snapshot-audit.json"),
+      profil: path.join(root, "snapshot-profil.json"),
+      axes: path.join(root, "snapshot-axes.json"),
       outbox: path.join(root, "outbox.jsonl"),
       meta: path.join(root, "meta.json"),
     };
@@ -46,11 +55,17 @@ function createLocalStore(getRoot) {
       tiers: p.tiers,
       banque: p.banque,
       audit: p.audit,
+      profil: p.profil,
+      axes: p.axes,
     };
     const file = map[name];
     if (!file) return null;
     if (name === "banque") {
       return readJson(file, { comptes_bancaires: [], releves: [] });
+    }
+    if (name === "profil") {
+      const data = readJson(file, { record: null });
+      return data.record || data || null;
     }
     const data = readJson(file, { records: [] });
     return Array.isArray(data) ? data : data.records || [];
@@ -61,6 +76,11 @@ function createLocalStore(getRoot) {
     ensureDir(p.root);
     if (name === "banque") {
       writeJson(p.banque, records);
+    } else if (name === "profil") {
+      writeJson(p.profil, {
+        serveur_heure: serveurHeure || null,
+        record: records,
+      });
     } else {
       const file = {
         comptes: p.comptes,
@@ -69,6 +89,7 @@ function createLocalStore(getRoot) {
         ecritures: p.ecritures,
         tiers: p.tiers,
         audit: p.audit,
+        axes: p.axes,
       }[name];
       writeJson(file, { serveur_heure: serveurHeure || null, records });
     }
@@ -82,11 +103,14 @@ function createLocalStore(getRoot) {
     if (bundle.tiers) saveEntity("tiers", bundle.tiers, serveurHeure);
     if (bundle.banque) saveEntity("banque", bundle.banque, serveurHeure);
     if (bundle.audit) saveEntity("audit", bundle.audit, serveurHeure);
+    if (bundle.profil) saveEntity("profil", bundle.profil, serveurHeure);
+    if (bundle.axes) saveEntity("axes", bundle.axes, serveurHeure);
     const meta = readJson(paths().meta, {});
     writeJson(paths().meta, {
       ...meta,
       serveur_heure: serveurHeure,
       last_full_pull_at: new Date().toISOString(),
+      referentiel: "SYCEBNL",
     });
   }
 
@@ -211,15 +235,25 @@ function createLocalStore(getRoot) {
 
   function createEcritureLocal(payload, userId) {
     const lignes = Array.isArray(payload.lignes) ? payload.lignes : [];
-    const debit = roundMoney(lignes.reduce((s, l) => s + Number(l.debit || 0), 0));
-    const credit = roundMoney(
-      lignes.reduce((s, l) => s + Number(l.credit || 0), 0)
-    );
-    if (debit !== credit || debit <= 0) {
-      throw new Error("ECRITURE_NON_EQUILIBREE");
-    }
     const journaux = loadEntity("journaux");
+    const comptes = loadEntity("comptes");
     const journalCode = String(payload.journalCode || "OD");
+    const profil = loadEntity("profil");
+    const check = sycebnlRules.validateEcritureSycebnl({
+      journalCode,
+      lignes,
+      comptes,
+      journaux,
+      piece: payload.piece,
+      acceptPieceTexte: true,
+      pieceJustifieeAbsence: payload.pieceJustifieeAbsence,
+      motifAbsencePiece: payload.motifAbsencePiece,
+      axeProjetId: payload.axeProjetId,
+      requireAxeProjet:
+        profil && profil.type_entite === "projet_developpement",
+    });
+    if (!check.ok) throw new Error(check.code || "ECRITURE_INVALIDE");
+
     const journal = journaux.find((j) => j.code === journalCode);
     if (!journal) throw new Error("JOURNAL_INCONNU");
     const exercices = loadEntity("exercices");
@@ -242,6 +276,11 @@ function createLocalStore(getRoot) {
       numero,
       date_ecriture: String(payload.dateEcriture || now.slice(0, 10)),
       piece: payload.piece || null,
+      piece_justifiee_absence: !!payload.pieceJustifieeAbsence,
+      motif_absence_piece: payload.motifAbsencePiece || null,
+      axe_projet_id: payload.axeProjetId || null,
+      axe_fonds_id: payload.axeFondsId || null,
+      axe_bailleur_id: payload.axeBailleurId || null,
       libelle: String(payload.libelle || ""),
       validee: false,
       cree_par: userId,
@@ -254,6 +293,9 @@ function createLocalStore(getRoot) {
         debit: roundMoney(l.debit || 0),
         credit: roundMoney(l.credit || 0),
         tiers_id: l.tiersId || l.tiers_id || null,
+        axe_projet_id: payload.axeProjetId || null,
+        axe_fonds_id: payload.axeFondsId || null,
+        axe_bailleur_id: payload.axeBailleurId || null,
         lettrage: null,
         pointe: false,
       })),
@@ -269,6 +311,11 @@ function createLocalStore(getRoot) {
         dateEcriture: record.date_ecriture,
         piece: record.piece,
         libelle: record.libelle,
+        pieceJustifieeAbsence: record.piece_justifiee_absence,
+        motifAbsencePiece: record.motif_absence_piece,
+        axeProjetId: record.axe_projet_id,
+        axeFondsId: record.axe_fonds_id,
+        axeBailleurId: record.axe_bailleur_id,
         lignes: record.lignes.map((l) => ({
           compteId: l.compte_id,
           libelle: l.libelle,

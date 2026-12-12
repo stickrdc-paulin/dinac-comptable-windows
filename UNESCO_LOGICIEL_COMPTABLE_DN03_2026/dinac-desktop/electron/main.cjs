@@ -804,6 +804,7 @@ ipcMain.handle("modules:snapshot", () => {
   return {
     pending: store.readOutbox().length,
     serveur_heure: meta.serveur_heure || null,
+    referentiel: meta.referentiel || "SYCEBNL",
     comptes: store.loadEntity("comptes"),
     journaux: store.loadEntity("journaux"),
     exercices: store.loadEntity("exercices"),
@@ -811,6 +812,8 @@ ipcMain.handle("modules:snapshot", () => {
     tiers: store.loadEntity("tiers"),
     banque: store.loadEntity("banque"),
     audit: store.loadEntity("audit"),
+    profil: store.loadEntity("profil"),
+    axes: store.loadEntity("axes"),
     balance: store.computeBalance(),
     etats: store.computeEtats(),
   };
