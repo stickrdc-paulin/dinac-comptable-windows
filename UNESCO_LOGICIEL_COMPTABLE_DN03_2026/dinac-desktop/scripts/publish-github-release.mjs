@@ -6,7 +6,7 @@
  *   - DINAC-Comptable-Setup-<version>.exe
  *   - DINAC-Comptable-Setup-<version>.exe.blockmap
  *   - latest.yml
- * + alias stable DINAC-Comptable-Setup.exe (lien téléchargement site)
+ * + alias DINAC-Comptable-Setup.exe (= dernière Release, canal site / CTA)
  */
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
@@ -113,7 +113,7 @@ function main() {
 
 Installateurs NSIS publiés par **STICK RDC SARLU** (\`stickrdc.cd\`).
 
-- Téléchargement stable : [DINAC-Comptable-Setup.exe](https://github.com/${OWNER}/${REPO}/releases/latest/download/${stableName})
+- Téléchargement (toujours latest) : [DINAC-Comptable-Setup.exe](https://github.com/${OWNER}/${REPO}/releases/latest/download/${stableName})
 - Site métier : https://dinac.stickrdc.cd
 
 ## SmartScreen

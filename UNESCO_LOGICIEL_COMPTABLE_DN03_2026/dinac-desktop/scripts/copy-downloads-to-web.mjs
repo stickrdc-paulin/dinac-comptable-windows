@@ -26,9 +26,10 @@ const pkg = JSON.parse(
 const version = pkg.version;
 
 const githubLatest = `https://github.com/${OWNER}/${REPO}/releases/latest`;
+/** Toujours latest — pas de numéro de version figé dans les CTA site. */
 const githubSetup = `${githubLatest}/download/${stableName}`;
 const githubYml = `${githubLatest}/download/latest.yml`;
-const githubVersioned = `${githubLatest}/download/DINAC-Comptable-Setup-${version}.exe`;
+const githubVersioned = githubSetup;
 
 fs.mkdirSync(webDownloads, { recursive: true });
 
