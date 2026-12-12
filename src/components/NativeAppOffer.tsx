@@ -12,6 +12,7 @@ import {
   probeNativeAppInstalled,
   type NativePlatform,
 } from "@/lib/native-app";
+// NATIVE_APP.windowsLatestYml exposé dans le CTA Windows
 
 type Choice = "web" | "app" | null;
 type Props = {
@@ -255,10 +256,28 @@ export function NativeAppOffer({ variant = "home" }: Props) {
           ) : null}
         </div>
         <p className="muted download-cta-note">{note}</p>
+        {platform === "windows" ? (
+          <p className="muted download-cta-note">
+            Lien direct Setup :{" "}
+            <a href={downloadHref} target="_blank" rel="noopener noreferrer">
+              DINAC-Comptable-Setup.exe
+            </a>
+            {" · "}
+            <a
+              href={NATIVE_APP.windowsLatestYml}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              latest.yml
+            </a>
+          </p>
+        ) : null}
         {platform === "android" ? (
           <p className="muted download-cta-note">
             Lien direct APK :{" "}
-            <a href={downloadHref}>{downloadHref}</a>
+            <a href={downloadHref} target="_blank" rel="noopener noreferrer">
+              {downloadHref}
+            </a>
           </p>
         ) : null}
       </div>

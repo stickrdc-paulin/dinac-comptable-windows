@@ -3,8 +3,16 @@ export type NativePlatform = "windows" | "android" | "other";
 export const NATIVE_APP = {
   scheme: "dinac",
   openPath: "open",
+  /**
+   * Toujours la **dernière Release publiée** (`/releases/latest/…`).
+   * Alias `DINAC-Comptable-Setup.exe` re-uploadé à chaque tag — jamais un numéro de version figé.
+   * Quand Stick désignera une « stable » distincte, brancher un autre canal ici.
+   */
   windowsDownload:
-    "https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest/download/DINAC-Comptable-Setup-0.1.5.exe",
+    "https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest/download/DINAC-Comptable-Setup.exe",
+  /** Feed electron-updater = même canal latest. */
+  windowsLatestYml:
+    "https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest/download/latest.yml",
   androidDownload:
     "https://github.com/stickrdc-paulin/dinac-comptable-android/releases/latest/download/DINAC-Comptable.apk",
   windowsReleases:
@@ -150,8 +158,18 @@ export function openNativeApp(
 export function downloadOrUpdateNative(platform: NativePlatform) {
   if (typeof window === "undefined") return;
   const url = installOrUpdateUrl(platform);
-  // navigation pleine page : Chrome Android télécharge / propose l’install
-  window.location.href = url;
+  if (!url) return;
+  // <a> explicite : plus fiable qu’un simple location.href (popup blockers / SPA).
+  const a = document.createElement("a");
+  a.href = url;
+  a.rel = "noopener noreferrer";
+  a.target = "_blank";
+  if (platform === "windows") {
+    a.download = "DINAC-Comptable-Setup.exe";
+  }
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 
 /** Ouvre l’app avec un Bearer de handoff (session web → native). */

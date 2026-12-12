@@ -1,0 +1,14 @@
+{
+  "version": "0.1.4",
+  "updated_at": "2026-11-21T10:27:28.674Z",
+  "provider": "github",
+  "owner": "stickrdc-paulin",
+  "repo": "dinac-comptable-windows",
+  "setup": "https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest/download/DINAC-Comptable-Setup.exe",
+  "setup_stable": "https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest/download/DINAC-Comptable-Setup.exe",
+  "setup_versioned": "https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest/download/DINAC-Comptable-Setup.exe",
+  "latest_yml": "https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest/download/latest.yml",
+  "releases": "https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest",
+  "feed": "https://github.com/stickrdc-paulin/dinac-comptable-windows",
+  "note_fr": "Installateur et mises à jour hébergés sur GitHub Releases. Sans certificat EV, SmartScreen peut afficher « éditeur inconnu » malgré métadonnées STICK RDC SARLU."
+}
