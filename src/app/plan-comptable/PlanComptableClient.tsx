@@ -11,6 +11,8 @@ type Compte = {
   type_compte: string;
   sens_solde: string;
   actif: boolean;
+  referentiel?: string;
+  autorise_saisie?: boolean;
 };
 
 export function PlanComptableClient({
@@ -138,7 +140,9 @@ export function PlanComptableClient({
               <th>Libellé</th>
               <th>Classe</th>
               <th>Type</th>
+              <th>Réf.</th>
               <th>Sens</th>
+              <th>Saisie</th>
               <th>Actif</th>
               {canWrite ? <th>Actions</th> : null}
             </tr>
@@ -159,7 +163,9 @@ export function PlanComptableClient({
                 </td>
                 <td>{c.classe}</td>
                 <td>{c.type_compte}</td>
+                <td>{c.referentiel || "SYCEBNL"}</td>
                 <td>{c.sens_solde}</td>
+                <td>{c.autorise_saisie === false ? "Non" : "Oui"}</td>
                 <td>{c.actif ? "Oui" : "Non"}</td>
                 {canWrite ? (
                   <td>

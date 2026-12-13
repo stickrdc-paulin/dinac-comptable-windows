@@ -15,15 +15,21 @@ export default async function PlanComptablePage() {
     type_compte: string;
     sens_solde: string;
     actif: boolean;
+    referentiel: string;
+    autorise_saisie: boolean;
   }>(
-    `SELECT id, numero, libelle, classe, type_compte, sens_solde, actif
+    `SELECT id, numero, libelle, classe, type_compte, sens_solde, actif,
+            COALESCE(referentiel, 'SYCEBNL') AS referentiel,
+            COALESCE(autorise_saisie, TRUE) AS autorise_saisie
      FROM comptes ORDER BY numero`
   );
 
   return (
     <AppFrame>
-      <h1>Plan comptable</h1>
-      <p className="page-sub">Comptes généraux — numéro et libellé</p>
+      <h1>Plan SYCEBNL</h1>
+      <p className="page-sub">
+        Référentiel OHADA SYCEBNL — toute l’application s’appuie sur ce plan
+      </p>
       <PlanComptableClient
         initial={res.rows}
         canWrite={user ? canWriteComptes(user.role) : false}
