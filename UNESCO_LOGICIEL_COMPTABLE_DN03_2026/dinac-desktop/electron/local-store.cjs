@@ -31,6 +31,9 @@ const sycebnlRules = require(path.join(sycebnlDir, "rules.cjs"));
 const { computeEmploisRessources } = require(
   path.join(sycebnlDir, "emplois-ressources.cjs")
 );
+const { computeBilanSycebnl, bilanToCsv } = require(
+  path.join(sycebnlDir, "bilan.cjs")
+);
 
 function createLocalStore(getRoot) {
   function ensureDir(p) {
@@ -232,6 +235,10 @@ function createLocalStore(getRoot) {
   function computeEtats() {
     const balance = computeBalance();
     const comptes = loadEntity("comptes");
+    const profil = loadEntity("profil");
+    const exercices = loadEntity("exercices");
+    const exercice =
+      (exercices || []).find((e) => !e.cloture) || (exercices || [])[0];
     const byId = new Map(comptes.map((c) => [c.id, c]));
     let charges = 0;
     let produits = 0;
@@ -251,6 +258,15 @@ function createLocalStore(getRoot) {
       loadEntity("ecritures"),
       comptes
     );
+    const bilan = computeBilanSycebnl(
+      loadEntity("ecritures"),
+      comptes,
+      {
+        date: new Date().toISOString().slice(0, 10),
+        libelleEntite: (profil && profil.libelle) || "DINAC",
+        exercice: (exercice && (exercice.libelle || exercice.code)) || "",
+      }
+    );
     return {
       resultat: roundMoney(produits - charges),
       charges,
@@ -258,6 +274,7 @@ function createLocalStore(getRoot) {
       actifs,
       passifs,
       emploisRessources,
+      bilan,
     };
   }
 
@@ -392,6 +409,10 @@ function createLocalStore(getRoot) {
   }
 
   function exportCsv(type) {
+    if (type === "bilan") {
+      const etats = computeEtats();
+      return bilanToCsv(etats.bilan);
+    }
     if (type === "balance") {
       const rows = computeBalance();
       const lines = ["numero;libelle;debit;credit;solde"];

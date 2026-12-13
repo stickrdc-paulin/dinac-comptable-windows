@@ -530,3 +530,74 @@ button.func-card:focus,
   font-weight: 600;
 }
 .page-sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 0.65rem; }
+
+/* --- Bilan professionnel OHADA SYCEBNL --- */
+.bilan-doc {
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: 1rem 1.1rem 1.25rem;
+  margin: 0.75rem 0 1.25rem;
+}
+.bilan-head h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.35rem;
+  letter-spacing: 0.02em;
+}
+.bilan-head p { margin: 0.2rem 0; }
+.bilan-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 0.85rem;
+}
+.bilan-grid h4 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+.bilan-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.bilan-table th,
+.bilan-table td {
+  border-bottom: 1px solid var(--line-soft);
+  padding: 0.28rem 0.35rem;
+  vertical-align: top;
+}
+.bilan-poste td { background: var(--accent-soft); }
+.bilan-total td {
+  border-top: 2px solid var(--ink);
+  background: #f4f7fa;
+}
+.ok-text { color: var(--ok); font-weight: 600; }
+
+@media (max-width: 900px) {
+  .bilan-grid { grid-template-columns: 1fr; }
+}
+
+@media print {
+  body.print-bilan .sidebar,
+  body.print-bilan .topbar,
+  body.print-bilan .no-print,
+  body.print-bilan .nav,
+  body.print-bilan .actions {
+    display: none !important;
+  }
+  body.print-bilan .shell,
+  body.print-bilan .workspace,
+  body.print-bilan #app {
+    display: block !important;
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+  body.print-bilan .bilan-doc {
+    border: none;
+    padding: 0;
+  }
+  body.print-bilan .bilan-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+}

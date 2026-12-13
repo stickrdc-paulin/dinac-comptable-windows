@@ -422,6 +422,7 @@ function moduleBody(): string {
       actifs: 0,
       passifs: 0,
       emploisRessources: { emplois: 0, ressources: 0, solde: 0, lignesEmplois: [], lignesRessources: [] },
+      bilan: null,
     };
     const er = e.emploisRessources || {
       emplois: 0,
@@ -430,21 +431,66 @@ function moduleBody(): string {
       lignesEmplois: [],
       lignesRessources: [],
     };
-    return `<h2>États SYCEBNL</h2>
-      <p class="page-sub">Emplois–ressources simplifié (SMT) + lecture classes 6/7.</p>
-      <h3>Emplois–ressources</h3>
-      <table><tbody>
+    const b = (e as { bilan?: {
+      titre?: string;
+      sousTitre?: string;
+      norme?: string;
+      date?: string;
+      libelleEntite?: string;
+      exercice?: string;
+      equilibre?: boolean;
+      ecart?: number;
+      resultat?: number;
+      actif?: { total: number; postes: { code: string; libelle: string; montant: number; lignes: { numero: string; libelle: string; montant: number }[] }[] };
+      passif?: { total: number; postes: { code: string; libelle: string; montant: number; lignes: { numero: string; libelle: string; montant: number }[] }[] };
+    } }).bilan;
+    const renderPoste = (p: { code: string; libelle: string; montant: number; lignes: { numero: string; libelle: string; montant: number }[] }) =>
+      `<tr class="bilan-poste"><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${money(p.montant)}</strong></td></tr>` +
+      (p.lignes || [])
+        .map(
+          (l) =>
+            `<tr class="bilan-ligne"><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td></tr>`
+        )
+        .join("");
+    const actifHtml = (b?.actif?.postes || []).map(renderPoste).join("");
+    const passifHtml = (b?.passif?.postes || []).map(renderPoste).join("");
+    return `<h2>États financiers · OHADA SYCEBNL</h2>
+      <p class="page-sub">Bilan professionnel + Emplois–ressources (SMT).</p>
+      <div class="actions no-print">
+        <button type="button" id="btn-print-bilan">Imprimer / PDF</button>
+        <button type="button" class="secondary" data-exp="bilan">Export Bilan CSV</button>
+        <button type="button" class="secondary" data-exp="balance">Balance CSV</button>
+      </div>
+      <section id="bilan-print" class="bilan-doc">
+        <header class="bilan-head">
+          <h3>${esc(b?.titre || "Bilan")}</h3>
+          <p class="page-sub">${esc(b?.norme || "OHADA SYCEBNL (EBNL)")} — ${esc(b?.sousTitre || "")}</p>
+          <p><strong>${esc(b?.libelleEntite || "")}</strong>${b?.exercice ? ` · ${esc(b.exercice)}` : ""} · au ${esc(b?.date || "")}</p>
+          <p class="${b?.equilibre ? "ok-text" : "err"}">${b?.equilibre ? "Bilan équilibré (actif = passif)" : `Écart actif/passif : ${money(b?.ecart || 0)}`}</p>
+        </header>
+        <div class="bilan-grid">
+          <div>
+            <h4>ACTIF</h4>
+            <table class="bilan-table"><thead><tr><th>N°</th><th>Poste / compte</th><th>Montant</th></tr></thead>
+            <tbody>${actifHtml || `<tr><td colspan="3">Aucun solde actif</td></tr>`}
+            <tr class="bilan-total"><td colspan="2"><strong>Total actif</strong></td><td class="num"><strong>${money(b?.actif?.total || 0)}</strong></td></tr>
+            </tbody></table>
+          </div>
+          <div>
+            <h4>PASSIF</h4>
+            <table class="bilan-table"><thead><tr><th>N°</th><th>Poste / compte</th><th>Montant</th></tr></thead>
+            <tbody>${passifHtml || `<tr><td colspan="3">Aucun solde passif</td></tr>`}
+            <tr class="bilan-total"><td colspan="2"><strong>Total passif</strong></td><td class="num"><strong>${money(b?.passif?.total || 0)}</strong></td></tr>
+            </tbody></table>
+          </div>
+        </div>
+      </section>
+      <h3 class="no-print">Emplois–ressources (conservé)</h3>
+      <table class="no-print"><tbody>
         <tr><td>Emplois</td><td class="num">${money(er.emplois)}</td></tr>
         <tr><td>Ressources</td><td class="num">${money(er.ressources)}</td></tr>
         <tr><td><strong>Solde</strong></td><td class="num"><strong>${money(er.solde)}</strong></td></tr>
-      </tbody></table>
-      <h3>Compte de résultat (lecture)</h3>
-      <table><tbody>
-        <tr><td>Charges</td><td class="num">${money(e.charges)}</td></tr>
-        <tr><td>Produits</td><td class="num">${money(e.produits)}</td></tr>
-        <tr><td><strong>Résultat</strong></td><td class="num"><strong>${money(e.resultat)}</strong></td></tr>
-        <tr><td>Actifs (mvt)</td><td class="num">${money(e.actifs)}</td></tr>
-        <tr><td>Passifs (mvt)</td><td class="num">${money(e.passifs)}</td></tr>
+        <tr><td>Résultat (CDR)</td><td class="num">${money(e.resultat)}</td></tr>
       </tbody></table>`;
   }
 
@@ -466,7 +512,8 @@ function moduleBody(): string {
   if (moduleId === "export") {
     return `<h2>Export local</h2>
       <div class="actions">
-        <button type="button" data-exp="balance">Balance CSV</button>
+        <button type="button" data-exp="bilan">Bilan CSV</button>
+        <button type="button" data-exp="balance" class="secondary">Balance CSV</button>
         <button type="button" data-exp="comptes" class="secondary">Comptes CSV</button>
         <button type="button" data-exp="ecritures" class="secondary">Écritures CSV</button>
       </div>
@@ -581,9 +628,34 @@ function bindModuleEvents() {
       const type = (btn as HTMLElement).getAttribute("data-exp") || "balance";
       const res = await window.dinac.exportCsv(type);
       const out = document.getElementById("export-out");
-      if (out) out.textContent = res.ok ? res.csv || "" : res.erreur || "";
+      if (out) {
+        out.textContent = res.ok ? res.csv || "" : res.erreur || "";
+        return;
+      }
+      if (!res.ok || !res.csv) {
+        error = res.erreur || "Export CSV impossible";
+        render();
+        return;
+      }
+      const blob = new Blob([res.csv], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `dinac-${type}-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      message = `Export ${type} CSV téléchargé.`;
+      render();
     });
   });
+
+  const btnPrintBilan = document.getElementById("btn-print-bilan");
+  if (btnPrintBilan) {
+    btnPrintBilan.addEventListener("click", () => {
+      document.body.classList.add("print-bilan");
+      window.print();
+      setTimeout(() => document.body.classList.remove("print-bilan"), 500);
+    });
+  }
 }
 
 function renderApp() {
