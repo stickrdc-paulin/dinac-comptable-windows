@@ -74,7 +74,7 @@ export async function createEcritureEquilibree(input: {
       `SELECT type_entite FROM organisation_profil ORDER BY modifie_le DESC LIMIT 1`
     );
 
-    const check = validateEcritureSycebnl({
+    const syceCheck = validateEcritureSycebnl({
       journalCode: input.journalCode,
       lignes: input.lignes,
       comptes: comptesRes.rows,
@@ -87,7 +87,7 @@ export async function createEcritureEquilibree(input: {
       requireAxeProjet:
         profil.rows[0]?.type_entite === "projet_developpement",
     }) as { ok: boolean; code?: string };
-    if (!check.ok) throw new Error(check.code || "ECRITURE_INVALIDE");
+    if (!syceCheck.ok) throw new Error(syceCheck.code || "ECRITURE_INVALIDE");
 
     const num = await q<{ n: number }>(
       `SELECT COALESCE(MAX(numero), 0) + 1 AS n
@@ -136,11 +136,11 @@ export async function createEcritureEquilibree(input: {
       );
     }
 
-    const check = await q<{ ok: boolean }>(
+    const equilibre = await q<{ ok: boolean }>(
       `SELECT verifier_equilibre_ecriture($1) AS ok`,
       [ecriture.rows[0].id]
     );
-    if (!check.rows[0]?.ok) {
+    if (!equilibre.rows[0]?.ok) {
       throw new Error("ECRITURE_NON_EQUILIBREE");
     }
 
