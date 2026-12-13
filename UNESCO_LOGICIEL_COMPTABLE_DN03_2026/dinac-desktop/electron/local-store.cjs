@@ -71,6 +71,30 @@ function createLocalStore(getRoot) {
     };
   }
 
+  function ensureAxesDefaults(existing) {
+    if (Array.isArray(existing) && existing.length > 0) return existing;
+    let defaults = [];
+    try {
+      const raw = JSON.parse(
+        fs.readFileSync(path.join(sycebnlDir, "axes.defaults.json"), "utf8")
+      );
+      defaults = Array.isArray(raw.axes) ? raw.axes : [];
+    } catch {
+      defaults = [];
+    }
+    const now = new Date().toISOString();
+    const seeded = defaults.map((a) => ({
+      id: randomUUID(),
+      code: a.code,
+      libelle: a.libelle,
+      type_axe: a.type_axe,
+      actif: true,
+      cree_le: now,
+    }));
+    if (seeded.length) saveEntity("axes", seeded);
+    return seeded;
+  }
+
   function loadEntity(name) {
     const p = paths();
     const map = {
@@ -94,7 +118,9 @@ function createLocalStore(getRoot) {
       return data.record || data || null;
     }
     const data = readJson(file, { records: [] });
-    return Array.isArray(data) ? data : data.records || [];
+    const records = Array.isArray(data) ? data : data.records || [];
+    if (name === "axes") return ensureAxesDefaults(records);
+    return records;
   }
 
   function saveEntity(name, records, serveurHeure) {
@@ -413,6 +439,35 @@ function createLocalStore(getRoot) {
       const etats = computeEtats();
       return bilanToCsv(etats.bilan);
     }
+    if (type === "cdr" || type === "emplois-ressources") {
+      const etats = computeEtats();
+      const er = etats.emploisRessources || {};
+      const labelEmplois =
+        type === "emplois-ressources" ? "emplois" : "charges";
+      const labelRessources =
+        type === "emplois-ressources" ? "ressources" : "produits";
+      const labelSolde =
+        type === "emplois-ressources"
+          ? "solde_ressources_moins_emplois"
+          : "resultat_produits_moins_charges";
+      const lines = [
+        "etat;cote;numero;libelle;montant",
+        `${type};${labelEmplois};;;${etats.charges}`,
+        `${type};${labelRessources};;;${etats.produits}`,
+        `${type};${labelSolde};;;${etats.resultat}`,
+      ];
+      for (const l of er.lignesEmplois || []) {
+        lines.push(
+          `${type};${labelEmplois};${l.numero || ""};${l.libelle || ""};${roundMoney(l.montant || 0)}`
+        );
+      }
+      for (const l of er.lignesRessources || []) {
+        lines.push(
+          `${type};${labelRessources};${l.numero || ""};${l.libelle || ""};${roundMoney(l.montant || 0)}`
+        );
+      }
+      return lines.join("\n");
+    }
     if (type === "balance") {
       const rows = computeBalance();
       const lines = ["numero;libelle;debit;credit;solde"];
@@ -435,18 +490,20 @@ function createLocalStore(getRoot) {
     }
     if (type === "ecritures") {
       const rows = loadEntity("ecritures");
-      const lines = ["date;journal;numero;piece;libelle;debit;credit"];
+      const lines =
+        "date;journal;numero;piece;piece_jointe;libelle;axe_projet;axe_fonds;axe_bailleur;debit;credit";
+      const out = [lines];
       for (const e of rows) {
         const d = (e.lignes || []).reduce((s, l) => s + Number(l.debit || 0), 0);
         const c = (e.lignes || []).reduce(
           (s, l) => s + Number(l.credit || 0),
           0
         );
-        lines.push(
-          `${e.date_ecriture};${e.journal_code};${e.numero};${e.piece || ""};${e.libelle};${roundMoney(d)};${roundMoney(c)}`
+        out.push(
+          `${e.date_ecriture};${e.journal_code};${e.numero};${e.piece || ""};${e.piece_jointe_nom || ""};${e.libelle};${e.axe_projet_id || ""};${e.axe_fonds_id || ""};${e.axe_bailleur_id || ""};${roundMoney(d)};${roundMoney(c)}`
         );
       }
-      return lines.join("\n");
+      return out.join("\n");
     }
     throw new Error("TYPE_EXPORT_INCONNU");
   }

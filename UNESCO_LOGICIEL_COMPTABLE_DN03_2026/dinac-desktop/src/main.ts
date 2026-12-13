@@ -336,10 +336,11 @@ function moduleBody(): string {
       .map((j: { code: string; libelle: string }) => `<option value="${esc(j.code)}">${esc(j.code)} — ${esc(j.libelle)}</option>`)
       .join("");
     const axes = ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string }[] }).axes || []);
-    const axeProjetOpts = axes
-      .filter((a) => a.type_axe === "projet")
-      .map((a) => `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`)
-      .join("");
+    const axeOpts = (type: string) =>
+      axes
+        .filter((a) => a.type_axe === type)
+        .map((a) => `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`)
+        .join("");
     return `<h2>Saisie d'écritures · SYCEBNL</h2>
       <form id="f-ecriture">
         <div class="grid-2">
@@ -347,20 +348,22 @@ function moduleBody(): string {
           <div><label>Date</label><input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}"/></div>
           <div><label>Réf. pièce</label><input name="piece" placeholder="n° facture / reçu"/></div>
           <div><label>Libellé</label><input name="libelle" required/></div>
-          <div><label>Axe projet</label><select name="axeProjetId"><option value="">—</option>${axeProjetOpts}</select></div>
+          <div><label>Axe projet</label><select name="axeProjetId"><option value="">—</option>${axeOpts("projet")}</select></div>
+          <div><label>Axe fonds</label><select name="axeFondsId"><option value="">—</option>${axeOpts("fonds")}</select></div>
+          <div><label>Axe bailleur</label><select name="axeBailleurId"><option value="">—</option>${axeOpts("bailleur")}</select></div>
           <div><label>Motif si pas de pièce</label><input name="motifAbsencePiece" placeholder="ex. reçu oral en attente"/></div>
           <div><label>Fichier pièce</label><input name="pieceFichier" type="file" accept="image/*,.pdf"/></div>
         </div>
-        <p class="hint">Deux lignes minimum, débit = crédit. Trésorerie / dépense : pièce ou motif d’absence.</p>
+        <p class="hint">Deux lignes minimum, débit = crédit. Axes projet / fonds / bailleur. Trésorerie / dépense : pièce, fichier ou motif d’absence.</p>
         <div class="grid-2">
           <div><label>Compte D</label><select id="c1">${comptesOpts}</select><label>Débit</label><input id="d1" type="number" step="0.01" value="0"/></div>
           <div><label>Compte C</label><select id="c2">${comptesOpts}</select><label>Crédit</label><input id="c2amt" type="number" step="0.01" value="0"/></div>
         </div>
         <button type="submit" style="margin-top:.75rem">Enregistrer (file sync)</button>
       </form>
-      <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Jnl</th><th>N°</th><th>Libellé</th></tr></thead>
-      <tbody>${(s.ecritures || []).slice().reverse().slice(0, 40).map((e: { date_ecriture: string; journal_code: string; numero: number; libelle: string }) =>
-        `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(e.journal_code)}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td></tr>`
+      <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Jnl</th><th>N°</th><th>Libellé</th><th>Pièce</th></tr></thead>
+      <tbody>${(s.ecritures || []).slice().reverse().slice(0, 40).map((e: { date_ecriture: string; journal_code: string; numero: number; libelle: string; piece?: string; piece_jointe_nom?: string }) =>
+        `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(e.journal_code)}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(e.piece_jointe_nom || e.piece || "—")}</td></tr>`
       ).join("")}</tbody></table>`;
   }
 
@@ -454,12 +457,26 @@ function moduleBody(): string {
         .join("");
     const actifHtml = (b?.actif?.postes || []).map(renderPoste).join("");
     const passifHtml = (b?.passif?.postes || []).map(renderPoste).join("");
+    const lignesEmplois = (er.lignesEmplois || [])
+      .map(
+        (l: { numero?: string; libelle?: string; montant?: number }) =>
+          `<tr><td class="num">${esc(l.numero || "")}</td><td>${esc(l.libelle || "")}</td><td class="num">${money(l.montant || 0)}</td></tr>`
+      )
+      .join("");
+    const lignesRessources = (er.lignesRessources || [])
+      .map(
+        (l: { numero?: string; libelle?: string; montant?: number }) =>
+          `<tr><td class="num">${esc(l.numero || "")}</td><td>${esc(l.libelle || "")}</td><td class="num">${money(l.montant || 0)}</td></tr>`
+      )
+      .join("");
     return `<h2>États financiers · OHADA SYCEBNL</h2>
-      <p class="page-sub">Bilan professionnel + Emplois–ressources (SMT).</p>
+      <p class="page-sub">Trois états distincts : <strong>Bilan</strong>, <strong>Compte de résultat (CDR)</strong>, <strong>Emplois–ressources</strong>.</p>
       <div class="actions no-print">
-        <button type="button" id="btn-print-bilan">Imprimer / PDF</button>
+        <button type="button" id="btn-print-bilan">Imprimer Bilan / PDF</button>
         <button type="button" class="secondary" data-exp="bilan">Export Bilan CSV</button>
-        <button type="button" class="secondary" data-exp="balance">Balance CSV</button>
+        <button type="button" class="secondary" data-exp="cdr">Export CDR CSV</button>
+        <button type="button" class="secondary" data-exp="emplois-ressources">Export Emplois–ressources CSV</button>
+        <button type="button" class="secondary" data-exp="balance">Export Balance CSV</button>
       </div>
       <section id="bilan-print" class="bilan-doc">
         <header class="bilan-head">
@@ -485,13 +502,36 @@ function moduleBody(): string {
           </div>
         </div>
       </section>
-      <h3 class="no-print">Emplois–ressources (conservé)</h3>
-      <table class="no-print"><tbody>
-        <tr><td>Emplois</td><td class="num">${money(er.emplois)}</td></tr>
-        <tr><td>Ressources</td><td class="num">${money(er.ressources)}</td></tr>
-        <tr><td><strong>Solde</strong></td><td class="num"><strong>${money(er.solde)}</strong></td></tr>
-        <tr><td>Résultat (CDR)</td><td class="num">${money(e.resultat)}</td></tr>
-      </tbody></table>`;
+      <section class="no-print" style="margin-top:1.25rem">
+        <h3>Compte de résultat (CDR)</h3>
+        <p class="page-sub">Charges (classe 6) et produits (classe 7) — résultat = produits − charges.</p>
+        <table><tbody>
+          <tr><td>Total charges (cl. 6)</td><td class="num">${money(e.charges)}</td></tr>
+          <tr><td>Total produits (cl. 7)</td><td class="num">${money(e.produits)}</td></tr>
+          <tr><td><strong>Résultat net (CDR)</strong></td><td class="num"><strong>${money(e.resultat)}</strong></td></tr>
+        </tbody></table>
+      </section>
+      <section class="no-print" style="margin-top:1.25rem">
+        <h3>Emplois–ressources (SMT)</h3>
+        <p class="page-sub">Lecture SYCEBNL projet : emplois (cl. 6) / ressources (cl. 7).</p>
+        <div class="bilan-grid">
+          <div>
+            <h4>Emplois</h4>
+            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th>Montant</th></tr></thead>
+            <tbody>${lignesEmplois || `<tr><td colspan="3">Aucun emploi</td></tr>`}
+            <tr class="bilan-total"><td colspan="2"><strong>Total emplois</strong></td><td class="num"><strong>${money(er.emplois)}</strong></td></tr>
+            </tbody></table>
+          </div>
+          <div>
+            <h4>Ressources</h4>
+            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th>Montant</th></tr></thead>
+            <tbody>${lignesRessources || `<tr><td colspan="3">Aucune ressource</td></tr>`}
+            <tr class="bilan-total"><td colspan="2"><strong>Total ressources</strong></td><td class="num"><strong>${money(er.ressources)}</strong></td></tr>
+            </tbody></table>
+          </div>
+        </div>
+        <p style="margin-top:.5rem"><strong>Solde (ressources − emplois)</strong> : <span class="num">${money(er.solde)}</span></p>
+      </section>`;
   }
 
   if (moduleId === "utilisateurs") {
@@ -511,8 +551,11 @@ function moduleBody(): string {
 
   if (moduleId === "export") {
     return `<h2>Export local</h2>
+      <p class="page-sub">Exports étiquetés OHADA SYCEBNL — Bilan, CDR, Emplois–ressources, Balance.</p>
       <div class="actions">
         <button type="button" data-exp="bilan">Bilan CSV</button>
+        <button type="button" data-exp="cdr" class="secondary">CDR CSV</button>
+        <button type="button" data-exp="emplois-ressources" class="secondary">Emplois–ressources CSV</button>
         <button type="button" data-exp="balance" class="secondary">Balance CSV</button>
         <button type="button" data-exp="comptes" class="secondary">Comptes CSV</button>
         <button type="button" data-exp="ecritures" class="secondary">Écritures CSV</button>
@@ -564,6 +607,8 @@ function bindModuleEvents() {
         piece,
         libelle: String(fd.get("libelle")),
         axeProjetId: String(fd.get("axeProjetId") || "") || undefined,
+        axeFondsId: String(fd.get("axeFondsId") || "") || undefined,
+        axeBailleurId: String(fd.get("axeBailleurId") || "") || undefined,
         pieceJustifieeAbsence: !piece && !pieceJointeNom && !!motif,
         motifAbsencePiece: motif || undefined,
         pieceJointeNom,
@@ -640,10 +685,18 @@ function bindModuleEvents() {
       const blob = new Blob([res.csv], { type: "text/csv;charset=utf-8" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `dinac-${type}-${new Date().toISOString().slice(0, 10)}.csv`;
+      const labels: Record<string, string> = {
+        bilan: "bilan-sycebnl",
+        cdr: "cdr-compte-de-resultat",
+        "emplois-ressources": "emplois-ressources-sycebnl",
+        balance: "balance",
+        comptes: "comptes",
+        ecritures: "ecritures",
+      };
+      a.download = `dinac-${labels[type] || type}-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       URL.revokeObjectURL(a.href);
-      message = `Export ${type} CSV téléchargé.`;
+      message = `Export ${labels[type] || type} CSV téléchargé.`;
       render();
     });
   });
