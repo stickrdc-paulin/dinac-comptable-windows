@@ -314,7 +314,7 @@ function moduleBody(): string {
   if (moduleId === "plan") {
     const profil = (s as { profil?: { referentiel?: string; regime?: string } }).profil;
     return `<h2>Plan SYCEBNL</h2>
-      <p class="page-sub">Référentiel <strong>${esc(profil?.referentiel || "SYCEBNL")}</strong>${profil?.regime ? ` · régime ${esc(profil.regime.toUpperCase())}` : ""} — toute l’app utilise ce plan (saisie limitée aux comptes autorisés).</p>
+      <p class="page-sub">Plan légal <strong>OHADA SYCEBNL</strong>${profil?.regime ? ` · régime ${esc(profil.regime.toUpperCase())}` : ""} — tous les comptes suivent ce plan (héritages convertis).</p>
       <form id="f-compte" class="grid-2">
         <div><label>N°</label><input name="numero" required placeholder="401000"/></div>
         <div><label>Libellé</label><input name="libelle" required/></div>

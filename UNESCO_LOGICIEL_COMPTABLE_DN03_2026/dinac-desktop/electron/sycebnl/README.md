@@ -1,5 +1,18 @@
-# SYCEBNL vendored (Windows)
+# Référentiel SYCEBNL (données + règles)
 
-Copies of `../dinac-referentiel-sycebnl` shipped **inside** `app.asar` so the installed app does not depend on a sibling path outside the package.
+**Pas une application.** Module de données/règles consommé par les apps **Dinac Comptable v0.1.8** déjà existantes :
 
-Source of truth remains `UNESCO_LOGICIEL_COMPTABLE_DN03_2026/dinac-referentiel-sycebnl/`. Re-copy after référentiel edits before `npm run dist`.
+- `../dinac-desktop/` (Windows Electron)
+- `../dinac-android/` (Capacitor)
+- `../dinac-comptable/` (API / seed)
+
+| Fichier | Rôle |
+| --- | --- |
+| `profil.defaults.json` | Projet de développement · régime SMT · sigle SYCEBNL |
+| `plan-smt-projet.json` | **Plan légal** OHADA SYCEBNL SMT (`statut=legal_applicable`) |
+| `MAPPING_HERITAGE_OHADA.md` | Conversion comptes hérités → codes légaux |
+| `journaux.json` | OD, AC, BQ, CA, **MM** |
+| `axes.defaults.json` | Projet / fonds / bailleur |
+| `rules.cjs` / `rules.js` | Équilibre, comptes autorisés, PJ trésorerie/dépense |
+
+Plan opérationnel Stick 13 déc 2026 : v1.0.0-legal.

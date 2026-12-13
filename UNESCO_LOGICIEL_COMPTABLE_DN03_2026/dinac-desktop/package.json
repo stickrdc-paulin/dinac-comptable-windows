@@ -1,6 +1,6 @@
 {
   "name": "dinac-desktop",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "private": true,
   "author": {
     "name": "STICK RDC SARLU",
@@ -88,3 +88,4 @@
     "wait-on": "^8.0.3"
   }
 }
+

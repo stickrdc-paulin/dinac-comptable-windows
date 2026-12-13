@@ -9,9 +9,10 @@
 | Fichier | Rôle |
 | --- | --- |
 | `profil.defaults.json` | Projet de développement · régime SMT · sigle SYCEBNL |
-| `plan-smt-projet.json` | Comptes pilote (provisoire expert) |
+| `plan-smt-projet.json` | **Plan légal** OHADA SYCEBNL SMT (`statut=legal_applicable`) |
+| `MAPPING_HERITAGE_OHADA.md` | Conversion comptes hérités → codes légaux |
 | `journaux.json` | OD, AC, BQ, CA, **MM** |
 | `axes.defaults.json` | Projet / fonds / bailleur |
 | `rules.cjs` / `rules.js` | Équilibre, comptes autorisés, PJ trésorerie/dépense |
 
-**Pas de Release** tant que Stick n’a pas validé le plan MVP.
+Plan opérationnel Stick 13 déc 2026 : v1.0.0-legal.
