@@ -81,7 +81,7 @@ export default async function EtatsPage({
     <AppFrame>
       <h1>États financiers · OHADA SYCEBNL</h1>
       <p className="page-sub">
-        Bilan professionnel, Emplois–ressources, compte de résultat et balance
+        Bilan · Compte de résultat (CDR) · Emplois–ressources (SMT) · Balance
         {exercice ? ` · exercice ${exercice.code}` : ""}
       </p>
       <EtatsClient

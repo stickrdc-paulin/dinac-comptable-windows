@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getBalance, toCsv } from "@/lib/accounting";
+import { getBalance, getEtatParClasses, toCsv } from "@/lib/accounting";
 import { exportBilanCsv, getBilanSycebnl } from "@/lib/bilan";
 import { getExerciceCourant } from "@/lib/exercice";
 import { query } from "@/lib/db";
@@ -88,6 +88,56 @@ export async function GET(
     });
     csv = exportBilanCsv(bilan);
     filename = "bilan-sycebnl.csv";
+  } else if (type === "cdr" || type === "emplois-ressources") {
+    const etat = await getEtatParClasses({
+      classes: [6, 7],
+      dateDebut: debut || exercice?.dateDebut,
+      dateFin: fin || exercice?.dateFin,
+      exerciceId: exercice?.id,
+    });
+    const lignes = etat.rows;
+    const charges = lignes
+      .filter((r) => Number(r.classe) === 6)
+      .reduce(
+        (s, r) => s + (Number(r.total_debit) - Number(r.total_credit)),
+        0
+      );
+    const produits = lignes
+      .filter((r) => Number(r.classe) === 7)
+      .reduce(
+        (s, r) => s + (Number(r.total_credit) - Number(r.total_debit)),
+        0
+      );
+    const resultat = Math.round((produits - charges) * 100) / 100;
+    const labelEmplois =
+      type === "emplois-ressources" ? "emplois" : "charges";
+    const labelRessources =
+      type === "emplois-ressources" ? "ressources" : "produits";
+    const labelSolde =
+      type === "emplois-ressources"
+        ? "solde_ressources_moins_emplois"
+        : "resultat_produits_moins_charges";
+    const lines = [
+      "etat;cote;numero;libelle;montant",
+      `${type};${labelEmplois};;;${Math.round(charges * 100) / 100}`,
+      `${type};${labelRessources};;;${Math.round(produits * 100) / 100}`,
+      `${type};${labelSolde};;;${resultat}`,
+    ];
+    for (const r of lignes) {
+      const cote = Number(r.classe) === 6 ? labelEmplois : labelRessources;
+      const montant =
+        Number(r.classe) === 6
+          ? Number(r.total_debit) - Number(r.total_credit)
+          : Number(r.total_credit) - Number(r.total_debit);
+      lines.push(
+        `${type};${cote};${r.numero};${r.libelle};${Math.round(montant * 100) / 100}`
+      );
+    }
+    csv = lines.join("\n");
+    filename =
+      type === "emplois-ressources"
+        ? "emplois-ressources-sycebnl.csv"
+        : "cdr-compte-de-resultat.csv";
   } else if (type === "balance") {
     const bal = await getBalance({
       dateDebut: debut || exercice?.dateDebut,

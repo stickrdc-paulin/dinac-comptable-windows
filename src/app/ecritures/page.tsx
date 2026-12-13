@@ -2,6 +2,7 @@ import { AppFrame } from "@/components/AppFrame";
 import { query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { canSaisirEcritures } from "@/lib/roles";
+import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { EcrituresClient } from "./EcrituresClient";
 
 export default async function EcrituresPage({
@@ -13,28 +14,44 @@ export default async function EcrituresPage({
   const sp = await searchParams;
   const journalInitial = sp.journal || "";
 
-  const [comptes, journaux, ecritures] = await Promise.all([
+  await ensureSycebnlSchema();
+
+  const [comptes, journaux, axes, ecritures] = await Promise.all([
     query<{ id: string; numero: string; libelle: string }>(
       `SELECT id, numero, libelle FROM comptes WHERE actif = TRUE ORDER BY numero`
     ),
     query<{ code: string; libelle: string }>(
       `SELECT code, libelle FROM journaux ORDER BY code`
     ),
+    query<{ id: string; code: string; libelle: string; type_axe: string }>(
+      `SELECT id, code, libelle, type_axe FROM axes_analytiques
+       WHERE actif = TRUE ORDER BY type_axe, code`
+    ),
     query<{
       id: string;
       numero: number;
       date_ecriture: string;
       piece: string | null;
+      piece_jointe_nom: string | null;
       libelle: string;
       journal: string;
       saisi_par: string;
       total_debit: string;
       total_credit: string;
+      axe_projet: string | null;
     }>(
-      `SELECT e.id, e.numero, e.date_ecriture::text, e.piece, e.libelle,
-              j.code AS journal, u.login AS saisi_par,
+      `SELECT e.id, e.numero, e.date_ecriture::text, e.piece, e.piece_jointe_nom,
+              e.libelle, j.code AS journal, u.login AS saisi_par,
               COALESCE(SUM(l.debit),0)::text AS total_debit,
-              COALESCE(SUM(l.credit),0)::text AS total_credit
+              COALESCE(SUM(l.credit),0)::text AS total_credit,
+              (
+                SELECT a.code FROM axes_analytiques a
+                WHERE a.id = (
+                  SELECT l2.axe_projet_id FROM lignes_ecriture l2
+                  WHERE l2.ecriture_id = e.id AND l2.axe_projet_id IS NOT NULL
+                  LIMIT 1
+                )
+              ) AS axe_projet
        FROM ecritures e
        JOIN journaux j ON j.id = e.journal_id
        JOIN utilisateurs u ON u.id = e.cree_par
@@ -48,10 +65,13 @@ export default async function EcrituresPage({
   return (
     <AppFrame>
       <h1>Saisie d&apos;écritures</h1>
-      <p className="page-sub">Comptabilité en partie double — débit = crédit</p>
+      <p className="page-sub">
+        OHADA SYCEBNL — partie double, axes analytiques, pièces jointes
+      </p>
       <EcrituresClient
         comptes={comptes.rows}
         journaux={journaux.rows}
+        axes={axes.rows}
         ecritures={ecritures.rows}
         canWrite={user ? canSaisirEcritures(user.role) : false}
         journalInitial={journalInitial}

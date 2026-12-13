@@ -42,6 +42,14 @@ function computeSoldes(ecritures, comptes) {
   }));
 }
 
+function lignePoste(c, montant, libelleSuffix) {
+  return {
+    numero: c.numero,
+    libelle: libelleSuffix ? `${c.libelle}${libelleSuffix}` : c.libelle,
+    montant: roundMoney(montant),
+  };
+}
+
 function poste(code, libelle, lignes) {
   const detail = (lignes || [])
     .filter((l) => Math.abs(Number(l.montant || 0)) > 0.0001)
@@ -57,6 +65,15 @@ function poste(code, libelle, lignes) {
     montant: roundMoney(detail.reduce((s, l) => s + l.montant, 0)),
     lignes: detail,
   };
+}
+
+function repartir(soldes, versPositif, versNegatif, suffixNegatif) {
+  for (const c of soldes || []) {
+    const m = Number(c.montant || 0);
+    if (Math.abs(m) < 0.0001) continue;
+    if (m > 0) versPositif.push(lignePoste(c, m));
+    else versNegatif.push(lignePoste(c, -m, suffixNegatif || " (solde contraire)"));
+  }
 }
 
 export function computeBilanSycebnl(ecritures, comptes, meta) {
@@ -75,29 +92,72 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
   );
   const resultat = roundMoney(totalProduits - totalCharges);
 
-  const immobilisations = soldes.filter((c) => Number(c.classe) === 2);
-  const stocks = soldes.filter((c) => Number(c.classe) === 3);
-  const creances = soldes.filter(
+  const immoPos = [];
+  const immoNeg = [];
+  const stocksPos = [];
+  const stocksNeg = [];
+  const creances = [];
+  const tresorerie = [];
+  const fondsPos = [];
+  const fondsNeg = [];
+  const dettes = [];
+  const decouverts = [];
+
+  repartir(
+    soldes.filter((c) => Number(c.classe) === 2),
+    immoPos,
+    immoNeg,
+    " (solde créditeur)"
+  );
+  repartir(
+    soldes.filter((c) => Number(c.classe) === 3),
+    stocksPos,
+    stocksNeg,
+    " (solde créditeur)"
+  );
+
+  const class4Actif = soldes.filter(
     (c) =>
       Number(c.classe) === 4 &&
       (c.type_compte === "actif" || c.sens_solde === "debiteur")
   );
-  const tresorerie = soldes.filter((c) => Number(c.classe) === 5);
-  const fondsPropres = soldes.filter((c) => Number(c.classe) === 1);
-  const dettes = soldes.filter(
+  const class4Passif = soldes.filter(
     (c) =>
       Number(c.classe) === 4 &&
       (c.type_compte === "passif" || c.sens_solde === "crediteur")
   );
+  repartir(class4Actif, creances, dettes, " (solde créditeur)");
+  repartir(class4Passif, dettes, creances, " (solde débiteur)");
+
+  for (const c of soldes.filter((c) => Number(c.classe) === 5)) {
+    const m = Number(c.montant || 0);
+    if (Math.abs(m) < 0.0001) continue;
+    if (m > 0) tresorerie.push(lignePoste(c, m));
+    else decouverts.push(lignePoste(c, -m, " — découvert bancaire"));
+  }
+
+  repartir(
+    soldes.filter((c) => Number(c.classe) === 1),
+    fondsPos,
+    fondsNeg,
+    " (solde débiteur)"
+  );
+  for (const l of fondsNeg) {
+    fondsPos.push({ ...l, montant: roundMoney(-l.montant) });
+  }
+
+  for (const l of immoNeg) dettes.push(l);
+  for (const l of stocksNeg) dettes.push(l);
+  for (const l of decouverts) dettes.push(l);
 
   const actifPostes = [
-    poste("AI", "Actif immobilisé", immobilisations),
-    poste("AC-ST", "Stocks et en-cours", stocks),
+    poste("AI", "Actif immobilisé", immoPos),
+    poste("AC-ST", "Stocks et en-cours", stocksPos),
     poste("AC-CR", "Créances et emplois assimilés", creances),
     poste("AC-TR", "Trésorerie (disponibilités)", tresorerie),
   ];
   const passifPostes = [
-    poste("CP", "Fonds propres / ressources stables", fondsPropres),
+    poste("CP", "Fonds propres / ressources stables", fondsPos),
     {
       code: "RN",
       libelle:

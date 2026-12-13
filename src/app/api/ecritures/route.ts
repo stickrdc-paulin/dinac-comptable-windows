@@ -52,13 +52,32 @@ export async function POST(req: Request) {
           })
         )
       : [];
+    const motif = body?.motifAbsencePiece
+      ? String(body.motifAbsencePiece).trim()
+      : "";
+    const pieceJointeNom = body?.pieceJointeNom
+      ? String(body.pieceJointeNom).trim()
+      : "";
+    const piece = body?.piece ? String(body.piece).trim() : "";
     const created = await createEcritureEquilibree({
       journalCode: String(body?.journalCode || "OD"),
       dateEcriture: String(body?.dateEcriture || ""),
-      piece: body?.piece ? String(body.piece) : undefined,
+      piece: piece || undefined,
       libelle: String(body?.libelle || ""),
       lignes,
       utilisateurId: user.id,
+      axeProjetId: body?.axeProjetId
+        ? String(body.axeProjetId)
+        : undefined,
+      axeFondsId: body?.axeFondsId ? String(body.axeFondsId) : undefined,
+      axeBailleurId: body?.axeBailleurId
+        ? String(body.axeBailleurId)
+        : undefined,
+      pieceJointeNom: pieceJointeNom || undefined,
+      pieceJustifieeAbsence:
+        !!body?.pieceJustifieeAbsence ||
+        (!piece && !pieceJointeNom && !!motif),
+      motifAbsencePiece: motif || undefined,
     });
     return NextResponse.json({ ecriture: created }, { status: 201 });
   } catch (e: unknown) {

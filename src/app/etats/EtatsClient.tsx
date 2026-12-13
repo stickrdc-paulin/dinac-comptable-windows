@@ -130,11 +130,22 @@ export function EtatsClient({
   const exportType =
     type === "bilan"
       ? "bilan"
-      : type === "balance"
-        ? "balance"
+      : type === "cdr"
+        ? "cdr"
         : type === "emplois-ressources"
-          ? "balance"
-          : "balance";
+          ? "emplois-ressources"
+          : type === "balance"
+            ? "balance"
+            : "balance";
+
+  const exportLabel =
+    type === "bilan"
+      ? "Export Bilan CSV"
+      : type === "cdr"
+        ? "Export CDR CSV"
+        : type === "emplois-ressources"
+          ? "Export Emplois–ressources CSV"
+          : "Export Balance CSV";
 
   return (
     <>
@@ -150,8 +161,8 @@ export function EtatsClient({
             État
             <select name="type" defaultValue={type}>
               <option value="bilan">Bilan (OHADA SYCEBNL)</option>
-              <option value="emplois-ressources">Emplois–ressources</option>
-              <option value="cdr">Compte de résultat</option>
+              <option value="cdr">Compte de résultat (CDR)</option>
+              <option value="emplois-ressources">Emplois–ressources (SMT)</option>
               <option value="balance">Balance générale</option>
               <option value="situation">Situation (classes 1–5)</option>
             </select>
@@ -171,7 +182,7 @@ export function EtatsClient({
             className="btn secondary"
             href={`/api/export/${exportType}?debut=${dateDebut}&fin=${dateFin}`}
           >
-            Export CSV
+            {exportLabel}
           </Link>
           <button
             className="btn secondary"
@@ -225,9 +236,14 @@ export function EtatsClient({
         <div className="panel">
           <h2>
             {type === "emplois-ressources"
-              ? "Emplois–ressources SYCEBNL (classes 6 et 7)"
-              : "Compte de résultat (classes 6 et 7)"}
+              ? "Emplois–ressources (SMT) — classes 6 et 7"
+              : "Compte de résultat (CDR) — classes 6 et 7"}
           </h2>
+          <p className="page-sub">
+            {type === "emplois-ressources"
+              ? "Lecture projet SYCEBNL : emplois (charges) et ressources (produits)."
+              : "Résultat = produits − charges."}
+          </p>
           <table className="table">
             <thead>
               <tr>

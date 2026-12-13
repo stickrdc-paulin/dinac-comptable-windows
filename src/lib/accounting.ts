@@ -33,6 +33,7 @@ export async function createEcritureEquilibree(input: {
   axeProjetId?: string;
   axeFondsId?: string;
   axeBailleurId?: string;
+  pieceJointeNom?: string;
 }) {
   return withTransaction(async (q) => {
     const exercice = await q<{ id: string }>(
@@ -83,6 +84,7 @@ export async function createEcritureEquilibree(input: {
       acceptPieceTexte: true,
       pieceJustifieeAbsence: input.pieceJustifieeAbsence,
       motifAbsencePiece: input.motifAbsencePiece,
+      pieceJointeNom: input.pieceJointeNom,
       axeProjetId: input.axeProjetId,
       requireAxeProjet:
         profil.rows[0]?.type_entite === "projet_developpement",
@@ -99,8 +101,8 @@ export async function createEcritureEquilibree(input: {
     const ecriture = await q<{ id: string; numero: number }>(
       `INSERT INTO ecritures (
          exercice_id, journal_id, numero, date_ecriture, piece, libelle, cree_par,
-         piece_justifiee_absence, motif_absence_piece
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         piece_justifiee_absence, motif_absence_piece, piece_jointe_nom
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING id, numero`,
       [
         exercice.rows[0].id,
@@ -112,6 +114,7 @@ export async function createEcritureEquilibree(input: {
         input.utilisateurId,
         !!input.pieceJustifieeAbsence,
         input.motifAbsencePiece || null,
+        input.pieceJointeNom || null,
       ]
     );
 

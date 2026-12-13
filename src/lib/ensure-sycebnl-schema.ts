@@ -72,6 +72,13 @@ VALUES ('MM', 'Mobile Money', 'MOBILE_MONEY')
 ON CONFLICT (code) DO UPDATE SET
   libelle = EXCLUDED.libelle,
   type_journal = EXCLUDED.type_journal;
+
+INSERT INTO axes_analytiques (code, libelle, type_axe)
+VALUES
+  ('PRJ-DN03', 'Projet logiciel comptable DINAC', 'projet'),
+  ('FDS-UNESCO', 'Fonds UNESCO DN03', 'fonds'),
+  ('BAIL-UNESCO', 'UNESCO', 'bailleur')
+ON CONFLICT (code) DO NOTHING;
 `;
 
 export async function ensureSycebnlSchema(): Promise<void> {

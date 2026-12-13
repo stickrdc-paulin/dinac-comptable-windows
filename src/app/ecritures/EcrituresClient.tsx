@@ -6,16 +6,19 @@ import Link from "next/link";
 
 type Compte = { id: string; numero: string; libelle: string };
 type Journal = { code: string; libelle: string };
+type Axe = { id: string; code: string; libelle: string; type_axe: string };
 type Ecriture = {
   id: string;
   numero: number;
   date_ecriture: string;
   piece: string | null;
+  piece_jointe_nom: string | null;
   libelle: string;
   journal: string;
   saisi_par: string;
   total_debit: string;
   total_credit: string;
+  axe_projet: string | null;
 };
 
 type Ligne = {
@@ -31,12 +34,14 @@ function todayIso() {
 export function EcrituresClient({
   comptes,
   journaux,
+  axes,
   ecritures,
   canWrite,
   journalInitial,
 }: {
   comptes: Compte[];
   journaux: Journal[];
+  axes: Axe[];
   ecritures: Ecriture[];
   canWrite: boolean;
   journalInitial?: string;
@@ -51,12 +56,30 @@ export function EcrituresClient({
   const [dateEcriture, setDateEcriture] = useState(todayIso());
   const [piece, setPiece] = useState("");
   const [libelle, setLibelle] = useState("");
+  const [axeProjetId, setAxeProjetId] = useState("");
+  const [axeFondsId, setAxeFondsId] = useState("");
+  const [axeBailleurId, setAxeBailleurId] = useState("");
+  const [motifAbsencePiece, setMotifAbsencePiece] = useState("");
+  const [pieceJointeNom, setPieceJointeNom] = useState("");
   const [lignes, setLignes] = useState<Ligne[]>([
     { compteId: "", debit: "", credit: "" },
     { compteId: "", debit: "", credit: "" },
   ]);
   const [erreur, setErreur] = useState("");
   const [ok, setOk] = useState("");
+
+  const axesProjet = useMemo(
+    () => axes.filter((a) => a.type_axe === "projet"),
+    [axes]
+  );
+  const axesFonds = useMemo(
+    () => axes.filter((a) => a.type_axe === "fonds"),
+    [axes]
+  );
+  const axesBailleur = useMemo(
+    () => axes.filter((a) => a.type_axe === "bailleur"),
+    [axes]
+  );
 
   useEffect(() => {
     if (journalInitial && journaux.some((j) => j.code === journalInitial)) {
@@ -85,6 +108,13 @@ export function EcrituresClient({
         dateEcriture,
         piece,
         libelle,
+        axeProjetId: axeProjetId || undefined,
+        axeFondsId: axeFondsId || undefined,
+        axeBailleurId: axeBailleurId || undefined,
+        pieceJointeNom: pieceJointeNom || undefined,
+        motifAbsencePiece: motifAbsencePiece || undefined,
+        pieceJustifieeAbsence:
+          !piece && !pieceJointeNom && !!motifAbsencePiece,
         lignes: lignes.map((l) => ({
           compteId: l.compteId,
           debit: Number(l.debit || 0),
@@ -97,13 +127,17 @@ export function EcrituresClient({
       setErreur(data.erreur || "Saisie refusée.");
       return;
     }
-    setOk(`Écriture n° ${data.ecriture.numero} enregistrée — journal ${journalCode} conservé.`);
+    setOk(
+      `Écriture n° ${data.ecriture.numero} enregistrée — journal ${journalCode} conservé.`
+    );
     setLignes([
       { compteId: "", debit: "", credit: "" },
       { compteId: "", debit: "", credit: "" },
     ]);
     setPiece("");
     setLibelle("");
+    setPieceJointeNom("");
+    setMotifAbsencePiece("");
     router.refresh();
   }
 
@@ -111,10 +145,10 @@ export function EcrituresClient({
     <>
       {canWrite ? (
         <form className="panel" onSubmit={soumettre}>
-          <h2>Nouvelle écriture</h2>
+          <h2>Nouvelle écriture · SYCEBNL</h2>
           <p className="page-sub" style={{ marginTop: 0 }}>
-            Grille débit / crédit — l&apos;écriture n&apos;est acceptée que si les
-            totaux sont égaux.
+            Partie double + axes analytiques (projet / fonds / bailleur) + pièce
+            jointe. Trésorerie / dépense : pièce, fichier ou motif d&apos;absence.
           </p>
           <div className="grid-form">
             <label>
@@ -145,7 +179,7 @@ export function EcrituresClient({
               N° pièce
               <input
                 name="piece"
-                placeholder="N° pièce"
+                placeholder="N° facture / reçu"
                 value={piece}
                 onChange={(e) => setPiece(e.target.value)}
               />
@@ -157,6 +191,65 @@ export function EcrituresClient({
                 required
                 value={libelle}
                 onChange={(e) => setLibelle(e.target.value)}
+              />
+            </label>
+            <label>
+              Axe projet
+              <select
+                value={axeProjetId}
+                onChange={(e) => setAxeProjetId(e.target.value)}
+              >
+                <option value="">—</option>
+                {axesProjet.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.code} — {a.libelle}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Axe fonds
+              <select
+                value={axeFondsId}
+                onChange={(e) => setAxeFondsId(e.target.value)}
+              >
+                <option value="">—</option>
+                {axesFonds.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.code} — {a.libelle}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Axe bailleur
+              <select
+                value={axeBailleurId}
+                onChange={(e) => setAxeBailleurId(e.target.value)}
+              >
+                <option value="">—</option>
+                {axesBailleur.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.code} — {a.libelle}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Fichier pièce (nom)
+              <input
+                type="text"
+                placeholder="ex. facture-12.pdf"
+                value={pieceJointeNom}
+                onChange={(e) => setPieceJointeNom(e.target.value)}
+              />
+            </label>
+            <label>
+              Motif si pas de pièce
+              <input
+                placeholder="ex. reçu oral en attente"
+                value={motifAbsencePiece}
+                onChange={(e) => setMotifAbsencePiece(e.target.value)}
               />
             </label>
           </div>
@@ -274,7 +367,9 @@ export function EcrituresClient({
           </div>
         </form>
       ) : (
-        <div className="panel muted">Consultation seule — saisie non autorisée.</div>
+        <div className="panel muted">
+          Consultation seule — saisie non autorisée.
+        </div>
       )}
 
       {erreur ? <p className="error">{erreur}</p> : null}
@@ -292,6 +387,8 @@ export function EcrituresClient({
               <th>Journal</th>
               <th>N°</th>
               <th>Libellé</th>
+              <th>Projet</th>
+              <th>Pièce</th>
               <th className="num">Débit</th>
               <th className="num">Crédit</th>
               <th>Saisi par</th>
@@ -315,6 +412,10 @@ export function EcrituresClient({
                     {e.libelle}
                   </Link>
                 </td>
+                <td>{e.axe_projet || "—"}</td>
+                <td>
+                  {e.piece_jointe_nom || e.piece || "—"}
+                </td>
                 <td className="num">{Number(e.total_debit).toFixed(2)}</td>
                 <td className="num">{Number(e.total_credit).toFixed(2)}</td>
                 <td>{e.saisi_par}</td>
@@ -322,7 +423,7 @@ export function EcrituresClient({
             ))}
             {ecritures.length === 0 ? (
               <tr>
-                <td colSpan={7} className="muted">
+                <td colSpan={9} className="muted">
                   Aucune écriture pour le moment.
                 </td>
               </tr>
