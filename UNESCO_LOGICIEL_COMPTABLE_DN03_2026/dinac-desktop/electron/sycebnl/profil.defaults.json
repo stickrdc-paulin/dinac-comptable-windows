@@ -1,0 +1,10 @@
+{
+  "referentiel": "SYCEBNL",
+  "type_entite": "projet_developpement",
+  "regime": "smt",
+  "libelle": "Projet DINAC — pilote SYCEBNL SMT",
+  "code_projet": "DN03-2026",
+  "bailleur_defaut": "UNESCO",
+  "devise": "CDF",
+  "notes": "Hypothèses Stick 12 déc 2026 — à corriger si besoin. Plan pilote provisoire."
+}

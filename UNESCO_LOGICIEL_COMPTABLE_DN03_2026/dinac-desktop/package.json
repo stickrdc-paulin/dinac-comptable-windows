@@ -1,6 +1,6 @@
 {
   "name": "dinac-desktop",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "private": true,
   "author": {
     "name": "STICK RDC SARLU",
@@ -37,6 +37,15 @@
       "dist/**/*",
       "electron/**/*",
       "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../dinac-referentiel-sycebnl",
+        "to": "dinac-referentiel-sycebnl",
+        "filter": [
+          "**/*"
+        ]
+      }
     ],
     "publish": [
       {

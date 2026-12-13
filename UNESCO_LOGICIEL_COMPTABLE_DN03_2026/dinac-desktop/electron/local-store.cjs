@@ -1,20 +1,36 @@
 const path = require("node:path");
 const fs = require("node:fs");
 const { randomUUID } = require("node:crypto");
-const sycebnlRules = require(path.join(
-  __dirname,
-  "..",
-  "..",
-  "dinac-referentiel-sycebnl",
-  "rules.cjs"
-));
-const { computeEmploisRessources } = require(path.join(
-  __dirname,
-  "..",
-  "..",
-  "dinac-referentiel-sycebnl",
-  "emplois-ressources.cjs"
-));
+
+/**
+ * Référentiel SYCEBNL — chemins candidats (packagé + dév).
+ * Cause crash 0.1.9 : require ../../dinac-referentiel-sycebnl hors asar.
+ */
+function resolveSycebnlDir() {
+  const candidates = [
+    // 1) Vendored dans l’asar (electron/sycebnl) — chemin principal installé
+    path.join(__dirname, "sycebnl"),
+    // 2) extraResources (resources/dinac-referentiel-sycebnl)
+    process.resourcesPath
+      ? path.join(process.resourcesPath, "dinac-referentiel-sycebnl")
+      : null,
+    // 3) Monorepo dév : ../dinac-referentiel-sycebnl
+    path.join(__dirname, "..", "..", "dinac-referentiel-sycebnl"),
+  ].filter(Boolean);
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, "rules.cjs"))) return dir;
+  }
+  throw new Error(
+    "Référentiel SYCEBNL introuvable (rules.cjs). Cherché : " +
+      candidates.join(" | ")
+  );
+}
+
+const sycebnlDir = resolveSycebnlDir();
+const sycebnlRules = require(path.join(sycebnlDir, "rules.cjs"));
+const { computeEmploisRessources } = require(
+  path.join(sycebnlDir, "emplois-ressources.cjs")
+);
 
 function createLocalStore(getRoot) {
   function ensureDir(p) {
