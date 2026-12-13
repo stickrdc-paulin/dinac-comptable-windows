@@ -312,8 +312,9 @@ function moduleBody(): string {
   }
 
   if (moduleId === "plan") {
+    const profil = (s as { profil?: { referentiel?: string; regime?: string } }).profil;
     return `<h2>Plan SYCEBNL</h2>
-      <p class="page-sub">Comptes pilote SMT — saisie limitée aux comptes autorisés.</p>
+      <p class="page-sub">Référentiel <strong>${esc(profil?.referentiel || "SYCEBNL")}</strong>${profil?.regime ? ` · régime ${esc(profil.regime.toUpperCase())}` : ""} — toute l’app utilise ce plan (saisie limitée aux comptes autorisés).</p>
       <form id="f-compte" class="grid-2">
         <div><label>N°</label><input name="numero" required placeholder="401000"/></div>
         <div><label>Libellé</label><input name="libelle" required/></div>
@@ -322,8 +323,8 @@ function moduleBody(): string {
         <div><label>Sens</label><select name="sens_solde"><option value="crediteur">créditeur</option><option value="debiteur">débiteur</option></select></div>
         <div style="display:flex;align-items:flex-end"><button type="submit">Ajouter</button></div>
       </form>
-      <table><thead><tr><th>N°</th><th>Libellé</th><th>Cl.</th><th>Type</th><th>Saisie</th></tr></thead>
-      <tbody>${s.comptes.map((c: { numero: string; libelle: string; classe: number; type_compte: string; autorise_saisie?: boolean }) => `<tr><td class="num">${esc(c.numero)}</td><td>${esc(c.libelle)}</td><td>${c.classe}</td><td>${esc(c.type_compte)}</td><td>${c.autorise_saisie === false ? "non" : "oui"}</td></tr>`).join("")}</tbody></table>`;
+      <table><thead><tr><th>N°</th><th>Libellé</th><th>Cl.</th><th>Type</th><th>Réf.</th><th>Saisie</th></tr></thead>
+      <tbody>${s.comptes.map((c: { numero: string; libelle: string; classe: number; type_compte: string; referentiel?: string; autorise_saisie?: boolean }) => `<tr><td class="num">${esc(c.numero)}</td><td>${esc(c.libelle)}</td><td>${c.classe}</td><td>${esc(c.type_compte)}</td><td>${esc(c.referentiel || "SYCEBNL")}</td><td>${c.autorise_saisie === false ? "non" : "oui"}</td></tr>`).join("")}</tbody></table>`;
   }
 
   if (moduleId === "ecritures") {
