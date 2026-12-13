@@ -159,3 +159,13 @@ export function canWriteRh(role: Role) {
     role === "saisie"
   );
 }
+
+/** Attacher / ouvrir des pièces jointes (saisie ou validation). */
+export function canGererPieces(role: Role) {
+  return canSaisirEcritures(role);
+}
+
+/** Exports CSV des états financiers (tous les rôles authentifiés autorisés en lecture). */
+export function canExporterEtats(role: Role) {
+  return isRole(role);
+}

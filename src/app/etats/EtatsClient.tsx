@@ -13,11 +13,21 @@ type Ligne = {
   solde: string;
 };
 
+type BilanLigne = {
+  numero: string;
+  libelle: string;
+  montant: number;
+  montantN1?: number | null;
+  variation?: number | null;
+};
+
 type BilanPoste = {
   code: string;
   libelle: string;
   montant: number;
-  lignes: { numero: string; libelle: string; montant: number }[];
+  montantN1?: number | null;
+  variation?: number | null;
+  lignes: BilanLigne[];
 };
 
 type Bilan = {
@@ -27,11 +37,29 @@ type Bilan = {
   date: string;
   libelleEntite: string;
   exercice: string;
+  exerciceN1?: string;
+  comparatif?: boolean;
   equilibre: boolean;
   ecart: number;
   resultat: number;
-  actif: { total: number; postes: BilanPoste[] };
-  passif: { total: number; postes: BilanPoste[] };
+  resultatN1?: number | null;
+  variationResultat?: number | null;
+  actif: {
+    total: number;
+    totalN1?: number | null;
+    variation?: number | null;
+    postes: BilanPoste[];
+  };
+  passif: {
+    total: number;
+    totalN1?: number | null;
+    variation?: number | null;
+    postes: BilanPoste[];
+  };
+  annexes?: {
+    titre: string;
+    items: { code: string; libelle: string; texte: string }[];
+  };
 };
 
 function money(n: number) {
@@ -45,10 +73,16 @@ function BilanTable({
   titre,
   postes,
   total,
+  totalN1,
+  variation,
+  comparatif,
 }: {
   titre: string;
   postes: BilanPoste[];
   total: number;
+  totalN1?: number | null;
+  variation?: number | null;
+  comparatif?: boolean;
 }) {
   return (
     <div className="panel">
@@ -58,7 +92,13 @@ function BilanTable({
           <tr>
             <th>N°</th>
             <th>Poste / compte</th>
-            <th className="num">Montant</th>
+            <th className="num">{comparatif ? "N" : "Montant"}</th>
+            {comparatif ? (
+              <>
+                <th className="num">N−1</th>
+                <th className="num">Var.</th>
+              </>
+            ) : null}
           </tr>
         </thead>
         <tbody>
@@ -71,12 +111,28 @@ function BilanTable({
                 <td className="num">
                   <strong>{money(p.montant)}</strong>
                 </td>
+                {comparatif ? (
+                  <>
+                    <td className="num">
+                      <strong>{money(p.montantN1 || 0)}</strong>
+                    </td>
+                    <td className="num">
+                      <strong>{money(p.variation || 0)}</strong>
+                    </td>
+                  </>
+                ) : null}
               </tr>
               {p.lignes.map((l) => (
                 <tr key={`${p.code}-${l.numero}`}>
                   <td>{l.numero}</td>
                   <td>{l.libelle}</td>
                   <td className="num">{money(l.montant)}</td>
+                  {comparatif ? (
+                    <>
+                      <td className="num">{money(l.montantN1 || 0)}</td>
+                      <td className="num">{money(l.variation || 0)}</td>
+                    </>
+                  ) : null}
                 </tr>
               ))}
             </Fragment>
@@ -88,6 +144,16 @@ function BilanTable({
             <td className="num">
               <strong>{money(total)}</strong>
             </td>
+            {comparatif ? (
+              <>
+                <td className="num">
+                  <strong>{money(totalN1 || 0)}</strong>
+                </td>
+                <td className="num">
+                  <strong>{money(variation || 0)}</strong>
+                </td>
+              </>
+            ) : null}
           </tr>
         </tbody>
       </table>
@@ -104,6 +170,9 @@ export function EtatsClient({
   totalProduits,
   resultat,
   bilan,
+  totalChargesN1,
+  totalProduitsN1,
+  resultatN1,
 }: {
   type: string;
   dateDebut: string;
@@ -113,8 +182,12 @@ export function EtatsClient({
   totalProduits: number;
   resultat: number;
   bilan: Bilan | null;
+  totalChargesN1?: number;
+  totalProduitsN1?: number;
+  resultatN1?: number;
 }) {
   const router = useRouter();
+  const comparatif = !!bilan?.comparatif;
 
   function apply(form: HTMLFormElement) {
     const fd = new FormData(form);
@@ -134,9 +207,7 @@ export function EtatsClient({
         ? "cdr"
         : type === "emplois-ressources"
           ? "emplois-ressources"
-          : type === "balance"
-            ? "balance"
-            : "balance";
+          : "balance";
 
   const exportLabel =
     type === "bilan"
@@ -146,6 +217,12 @@ export function EtatsClient({
         : type === "emplois-ressources"
           ? "Export Emplois–ressources CSV"
           : "Export Balance CSV";
+
+  function printDoc() {
+    document.body.classList.add("print-etats");
+    window.print();
+    setTimeout(() => document.body.classList.remove("print-etats"), 400);
+  }
 
   return (
     <>
@@ -163,6 +240,7 @@ export function EtatsClient({
               <option value="bilan">Bilan (OHADA SYCEBNL)</option>
               <option value="cdr">Compte de résultat (CDR)</option>
               <option value="emplois-ressources">Emplois–ressources (SMT)</option>
+              <option value="annexes">Annexes / notes</option>
               <option value="balance">Balance générale</option>
               <option value="situation">Situation (classes 1–5)</option>
             </select>
@@ -178,34 +256,50 @@ export function EtatsClient({
           <button className="btn" type="submit">
             Afficher
           </button>
-          <Link
-            className="btn secondary"
-            href={`/api/export/${exportType}?debut=${dateDebut}&fin=${dateFin}`}
-          >
-            {exportLabel}
-          </Link>
-          <button
-            className="btn secondary"
-            type="button"
-            onClick={() => window.print()}
-          >
+          {type !== "annexes" ? (
+            <Link
+              className="btn secondary"
+              href={`/api/export/${exportType}?debut=${dateDebut}&fin=${dateFin}`}
+            >
+              {exportLabel}
+            </Link>
+          ) : null}
+          <button className="btn secondary" type="button" onClick={printDoc}>
             Imprimer / PDF
           </button>
         </form>
       </div>
 
       {type === "bilan" && bilan ? (
-        <div className="bilan-print-area">
+        <div className="bilan-print-area etat-formel">
           <div className="panel">
+            <div className="etat-formel-brand">
+              DINAC · Comptabilité OHADA SYCEBNL
+            </div>
             <h2>{bilan.titre}</h2>
             <p className="page-sub">
               {bilan.norme} — {bilan.sousTitre}
             </p>
             <p>
               <strong>{bilan.libelleEntite}</strong>
-              {bilan.exercice ? ` · ${bilan.exercice}` : ""} · au {bilan.date}
+              {bilan.exercice ? ` · Exercice ${bilan.exercice}` : ""}
+              {comparatif && bilan.exerciceN1
+                ? ` · comparatif ${bilan.exerciceN1}`
+                : ""}{" "}
+              · au {bilan.date}
             </p>
-            <p style={{ color: bilan.equilibre ? "#1f5c3a" : "#8b2e2e", fontWeight: 600 }}>
+            <p className="page-sub">
+              Document destiné à la consultation, au dépôt ou au contrôle.
+              {comparatif
+                ? " Comparatif N−1 affiché."
+                : " N−1 dès qu’un exercice antérieur existe."}
+            </p>
+            <p
+              style={{
+                color: bilan.equilibre ? "#1f5c3a" : "#8b2e2e",
+                fontWeight: 600,
+              }}
+            >
               {bilan.equilibre
                 ? "Bilan équilibré (actif = passif)"
                 : `Écart actif/passif : ${money(bilan.ecart)}`}
@@ -222,18 +316,31 @@ export function EtatsClient({
               titre="ACTIF"
               postes={bilan.actif.postes}
               total={bilan.actif.total}
+              totalN1={bilan.actif.totalN1}
+              variation={bilan.actif.variation}
+              comparatif={comparatif}
             />
             <BilanTable
               titre="PASSIF"
               postes={bilan.passif.postes}
               total={bilan.passif.total}
+              totalN1={bilan.passif.totalN1}
+              variation={bilan.passif.variation}
+              comparatif={comparatif}
             />
           </div>
+          <p className="etat-formel-foot">
+            Généré par DINAC Comptable — référentiel OHADA SYCEBNL (EBNL) — ne
+            constitue pas une certification externe.
+          </p>
         </div>
       ) : null}
 
       {type === "cdr" || type === "emplois-ressources" ? (
-        <div className="panel">
+        <div className="panel etat-formel">
+          <div className="etat-formel-brand">
+            DINAC · Comptabilité OHADA SYCEBNL
+          </div>
           <h2>
             {type === "emplois-ressources"
               ? "Emplois–ressources (SMT) — classes 6 et 7"
@@ -289,30 +396,73 @@ export function EtatsClient({
             <div>
               <span className="muted">
                 {type === "emplois-ressources"
-                  ? "Total emplois (cl. 6)"
-                  : "Total charges (cl. 6)"}
+                  ? "Total emplois N (cl. 6)"
+                  : "Total charges N (cl. 6)"}
               </span>
               <div className="num">{totalCharges.toFixed(2)}</div>
+              {typeof totalChargesN1 === "number" ? (
+                <div className="muted">N−1 : {totalChargesN1.toFixed(2)}</div>
+              ) : null}
             </div>
             <div>
               <span className="muted">
                 {type === "emplois-ressources"
-                  ? "Total ressources (cl. 7)"
-                  : "Total produits (cl. 7)"}
+                  ? "Total ressources N (cl. 7)"
+                  : "Total produits N (cl. 7)"}
               </span>
               <div className="num">{totalProduits.toFixed(2)}</div>
+              {typeof totalProduitsN1 === "number" ? (
+                <div className="muted">N−1 : {totalProduitsN1.toFixed(2)}</div>
+              ) : null}
             </div>
             <div>
               <span className="muted">
                 {type === "emplois-ressources"
-                  ? "Solde (ressources − emplois)"
-                  : "Résultat (produits − charges)"}
+                  ? "Solde N (ressources − emplois)"
+                  : "Résultat N (produits − charges)"}
               </span>
               <div className="num">
                 <strong>{resultat.toFixed(2)}</strong>
               </div>
+              {typeof resultatN1 === "number" ? (
+                <div className="muted">N−1 : {resultatN1.toFixed(2)}</div>
+              ) : null}
             </div>
           </div>
+          <p className="etat-formel-foot">
+            Généré par DINAC Comptable — OHADA SYCEBNL — dépôt / contrôle.
+          </p>
+        </div>
+      ) : null}
+
+      {type === "annexes" && bilan?.annexes ? (
+        <div className="panel etat-formel">
+          <div className="etat-formel-brand">
+            DINAC · Comptabilité OHADA SYCEBNL
+          </div>
+          <h2>{bilan.annexes.titre}</h2>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Réf.</th>
+                <th>Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bilan.annexes.items.map((a) => (
+                <tr key={a.code}>
+                  <td>{a.code}</td>
+                  <td>
+                    <strong>{a.libelle}</strong>
+                    <div className="page-sub">{a.texte}</div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="etat-formel-foot">
+            Notes minimales utiles au dépôt / contrôle — DINAC Comptable.
+          </p>
         </div>
       ) : null}
 

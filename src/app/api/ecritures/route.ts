@@ -58,6 +58,9 @@ export async function POST(req: Request) {
     const pieceJointeNom = body?.pieceJointeNom
       ? String(body.pieceJointeNom).trim()
       : "";
+    const pieceJointeBase64 = body?.pieceJointeBase64
+      ? String(body.pieceJointeBase64)
+      : "";
     const piece = body?.piece ? String(body.piece).trim() : "";
     const created = await createEcritureEquilibree({
       journalCode: String(body?.journalCode || "OD"),
@@ -74,6 +77,7 @@ export async function POST(req: Request) {
         ? String(body.axeBailleurId)
         : undefined,
       pieceJointeNom: pieceJointeNom || undefined,
+      pieceJointeBase64: pieceJointeBase64 || undefined,
       pieceJustifieeAbsence:
         !!body?.pieceJustifieeAbsence ||
         (!piece && !pieceJointeNom && !!motif),

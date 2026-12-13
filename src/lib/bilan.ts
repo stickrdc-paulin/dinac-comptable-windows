@@ -1,6 +1,8 @@
 import { query } from "./db";
 import {
+  appliquerComparatifN1,
   bilanToCsv,
+  buildAnnexesSycebnl,
   computeBilanSycebnl,
 } from "./sycebnl-bilan.js";
 
@@ -20,52 +22,25 @@ type LigneRow = {
   libelle: string | null;
 };
 
-export async function getBilanSycebnl(opts?: {
-  dateDebut?: string;
-  dateFin?: string;
-  exerciceId?: string;
+async function loadEcrituresBundle(opts: {
+  dateDebut?: string | null;
+  dateFin?: string | null;
+  exerciceId?: string | null;
 }) {
-  const dateDebut = opts?.dateDebut || null;
-  const dateFin = opts?.dateFin || null;
-  const exerciceId = opts?.exerciceId || null;
+  const dateDebut = opts.dateDebut || null;
+  const dateFin = opts.dateFin || null;
+  const exerciceId = opts.exerciceId || null;
 
-  const [comptes, profil, exercice, ecrituresRes] = await Promise.all([
-    query<{
-      id: string;
-      numero: string;
-      libelle: string;
-      classe: number;
-      type_compte: string;
-      sens_solde: string;
-      actif: boolean;
-    }>(
-      `SELECT id, numero, libelle, classe, type_compte, sens_solde, actif
-       FROM comptes WHERE actif = TRUE ORDER BY numero`
-    ),
-    query<{ libelle: string; referentiel: string; regime: string }>(
-      `SELECT libelle, referentiel, regime FROM organisation_profil
-       ORDER BY modifie_le DESC LIMIT 1`
-    ),
-    exerciceId
-      ? query<{ code: string; libelle: string }>(
-          `SELECT code, libelle FROM exercices WHERE id = $1`,
-          [exerciceId]
-        )
-      : query<{ code: string; libelle: string }>(
-          `SELECT code, libelle FROM exercices WHERE cloture = FALSE
-           ORDER BY date_debut DESC LIMIT 1`
-        ),
-    query<EcritureRow>(
-      `SELECT e.id, e.date_ecriture::text, e.libelle, j.code AS journal_code, e.numero
-       FROM ecritures e
-       JOIN journaux j ON j.id = e.journal_id
-       WHERE ($1::date IS NULL OR e.date_ecriture >= $1::date)
-         AND ($2::date IS NULL OR e.date_ecriture <= $2::date)
-         AND ($3::uuid IS NULL OR e.exercice_id = $3)
-       ORDER BY e.date_ecriture, e.numero`,
-      [dateDebut, dateFin, exerciceId]
-    ),
-  ]);
+  const ecrituresRes = await query<EcritureRow>(
+    `SELECT e.id, e.date_ecriture::text, e.libelle, j.code AS journal_code, e.numero
+     FROM ecritures e
+     JOIN journaux j ON j.id = e.journal_id
+     WHERE ($1::date IS NULL OR e.date_ecriture >= $1::date)
+       AND ($2::date IS NULL OR e.date_ecriture <= $2::date)
+       AND ($3::uuid IS NULL OR e.exercice_id = $3)
+     ORDER BY e.date_ecriture, e.numero`,
+    [dateDebut, dateFin, exerciceId]
+  );
 
   const ids = ecrituresRes.rows.map((e) => e.id);
   let lignes: LigneRow[] = [];
@@ -85,7 +60,7 @@ export async function getBilanSycebnl(opts?: {
     byE.set(l.ecriture_id, arr);
   }
 
-  const ecritures = ecrituresRes.rows.map((e) => ({
+  return ecrituresRes.rows.map((e) => ({
     ...e,
     lignes: (byE.get(e.id) || []).map((l) => ({
       compte_id: l.compte_id,
@@ -94,15 +69,133 @@ export async function getBilanSycebnl(opts?: {
       libelle: l.libelle,
     })),
   }));
+}
 
-  const bilan = computeBilanSycebnl(ecritures, comptes.rows, {
-    date: dateFin || new Date().toISOString().slice(0, 10),
-    libelleEntite: profil.rows[0]?.libelle || "DINAC",
-    exercice:
-      exercice.rows[0]?.libelle || exercice.rows[0]?.code || "",
+export async function getBilanSycebnl(opts?: {
+  dateDebut?: string;
+  dateFin?: string;
+  exerciceId?: string;
+}) {
+  const dateDebut = opts?.dateDebut || null;
+  const dateFin = opts?.dateFin || null;
+  const exerciceId = opts?.exerciceId || null;
+
+  const [comptes, profil, exercices, axes, pjStats] = await Promise.all([
+    query<{
+      id: string;
+      numero: string;
+      libelle: string;
+      classe: number;
+      type_compte: string;
+      sens_solde: string;
+      actif: boolean;
+    }>(
+      `SELECT id, numero, libelle, classe, type_compte, sens_solde, actif
+       FROM comptes WHERE actif = TRUE ORDER BY numero`
+    ),
+    query<{ libelle: string; referentiel: string; regime: string }>(
+      `SELECT libelle, referentiel, regime FROM organisation_profil
+       ORDER BY modifie_le DESC LIMIT 1`
+    ),
+    query<{
+      id: string;
+      code: string;
+      libelle: string;
+      date_debut: string;
+      date_fin: string;
+      cloture: boolean;
+    }>(
+      `SELECT id, code, libelle, date_debut::text, date_fin::text, cloture
+       FROM exercices ORDER BY date_debut DESC`
+    ),
+    query<{ code: string; type_axe: string }>(
+      `SELECT code, type_axe FROM axes_analytiques WHERE actif = TRUE ORDER BY type_axe, code`
+    ),
+    query<{ with_pj: string; with_motif: string }>(
+      `SELECT
+         COUNT(*) FILTER (
+           WHERE COALESCE(piece_jointe_nom,'') <> '' OR COALESCE(piece,'') <> ''
+         )::text AS with_pj,
+         COUNT(*) FILTER (
+           WHERE piece_justifiee_absence OR COALESCE(motif_absence_piece,'') <> ''
+         )::text AS with_motif
+       FROM ecritures`
+    ),
+  ]);
+
+  const courant =
+    (exerciceId
+      ? exercices.rows.find((e) => e.id === exerciceId)
+      : exercices.rows.find((e) => !e.cloture)) || exercices.rows[0] || null;
+  const n1 =
+    courant
+      ? exercices.rows.find(
+          (e) => e.id !== courant.id && e.date_debut < courant.date_debut
+        ) || null
+      : null;
+
+  const libelleEntite = profil.rows[0]?.libelle || "DINAC";
+  const ecrituresN = await loadEcrituresBundle({
+    dateDebut: dateDebut || courant?.date_debut || null,
+    dateFin: dateFin || courant?.date_fin || null,
+    exerciceId: courant?.id || exerciceId || null,
+  });
+  const bilanBrut = computeBilanSycebnl(ecrituresN, comptes.rows, {
+    date: dateFin || courant?.date_fin || new Date().toISOString().slice(0, 10),
+    libelleEntite,
+    exercice: courant?.libelle || courant?.code || "",
+    exerciceN1: n1?.libelle || n1?.code || "",
   });
 
-  return bilan;
+  let bilanN1 = null;
+  if (n1) {
+    const ecrituresPrev = await loadEcrituresBundle({
+      dateDebut: n1.date_debut,
+      dateFin: n1.date_fin,
+      exerciceId: n1.id,
+    });
+    bilanN1 = computeBilanSycebnl(ecrituresPrev, comptes.rows, {
+      date: n1.date_fin,
+      libelleEntite,
+      exercice: n1.libelle || n1.code || "",
+    });
+  }
+
+  const bilan = appliquerComparatifN1(bilanBrut, bilanN1) as ReturnType<
+    typeof computeBilanSycebnl
+  > & {
+    comparatif?: boolean;
+    exerciceN1?: string;
+    resultatN1?: number | null;
+    variationResultat?: number | null;
+  };
+
+  const annexes = buildAnnexesSycebnl({
+    comparatif: !!bilan.comparatif,
+    exerciceN1: bilan.exerciceN1,
+    axesResume: `Axes actifs : ${
+      axes.rows.map((a) => `${a.type_axe} ${a.code}`).join(", ") || "aucun"
+    }.`,
+    pjResume: `${pjStats.rows[0]?.with_pj || 0} écriture(s) avec pièce / fichier ; ${
+      pjStats.rows[0]?.with_motif || 0
+    } avec motif d’absence.`,
+  });
+
+  return {
+    ...bilan,
+    annexes,
+    metaExerciceCourant: courant
+      ? { id: courant.id, code: courant.code, libelle: courant.libelle }
+      : null,
+    metaExerciceN1: n1
+      ? { id: n1.id, code: n1.code, libelle: n1.libelle }
+      : null,
+    cdrN1: bilanN1
+      ? {
+          resultat: bilanN1.resultat,
+        }
+      : null,
+  };
 }
 
 export function exportBilanCsv(bilan: ReturnType<typeof computeBilanSycebnl>) {

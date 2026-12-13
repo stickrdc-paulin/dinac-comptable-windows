@@ -61,6 +61,7 @@ export function EcrituresClient({
   const [axeBailleurId, setAxeBailleurId] = useState("");
   const [motifAbsencePiece, setMotifAbsencePiece] = useState("");
   const [pieceJointeNom, setPieceJointeNom] = useState("");
+  const [pieceJointeBase64, setPieceJointeBase64] = useState("");
   const [lignes, setLignes] = useState<Ligne[]>([
     { compteId: "", debit: "", credit: "" },
     { compteId: "", debit: "", credit: "" },
@@ -112,6 +113,7 @@ export function EcrituresClient({
         axeFondsId: axeFondsId || undefined,
         axeBailleurId: axeBailleurId || undefined,
         pieceJointeNom: pieceJointeNom || undefined,
+        pieceJointeBase64: pieceJointeBase64 || undefined,
         motifAbsencePiece: motifAbsencePiece || undefined,
         pieceJustifieeAbsence:
           !piece && !pieceJointeNom && !!motifAbsencePiece,
@@ -137,6 +139,7 @@ export function EcrituresClient({
     setPiece("");
     setLibelle("");
     setPieceJointeNom("");
+    setPieceJointeBase64("");
     setMotifAbsencePiece("");
     router.refresh();
   }
@@ -236,12 +239,26 @@ export function EcrituresClient({
               </select>
             </label>
             <label>
-              Fichier pièce (nom)
+              Fichier pièce (stocké en local)
               <input
-                type="text"
-                placeholder="ex. facture-12.pdf"
-                value={pieceJointeNom}
-                onChange={(e) => setPieceJointeNom(e.target.value)}
+                type="file"
+                accept="image/*,.pdf"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) {
+                    setPieceJointeNom("");
+                    setPieceJointeBase64("");
+                    return;
+                  }
+                  setPieceJointeNom(f.name);
+                  const buf = await f.arrayBuffer();
+                  const bytes = new Uint8Array(buf);
+                  let binary = "";
+                  for (let i = 0; i < bytes.length; i += 1) {
+                    binary += String.fromCharCode(bytes[i]);
+                  }
+                  setPieceJointeBase64(btoa(binary));
+                }}
               />
             </label>
             <label>

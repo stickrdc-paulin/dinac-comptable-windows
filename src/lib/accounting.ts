@@ -4,6 +4,7 @@ import {
   roundMoney as sycebnlRoundMoney,
   validateEcritureSycebnl,
 } from "./sycebnl-rules.js";
+import { savePieceJointeLocale } from "./pieces";
 
 export type LigneSaisie = {
   compteId: string;
@@ -34,6 +35,8 @@ export async function createEcritureEquilibree(input: {
   axeFondsId?: string;
   axeBailleurId?: string;
   pieceJointeNom?: string;
+  pieceJointeBase64?: string;
+  pieceJointeChemin?: string;
 }) {
   return withTransaction(async (q) => {
     const exercice = await q<{ id: string }>(
@@ -98,11 +101,12 @@ export async function createEcritureEquilibree(input: {
       [exercice.rows[0].id, journal.rows[0].id]
     );
 
+    let pieceChemin = input.pieceJointeChemin || null;
     const ecriture = await q<{ id: string; numero: number }>(
       `INSERT INTO ecritures (
          exercice_id, journal_id, numero, date_ecriture, piece, libelle, cree_par,
-         piece_justifiee_absence, motif_absence_piece, piece_jointe_nom
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         piece_justifiee_absence, motif_absence_piece, piece_jointe_nom, piece_jointe_chemin
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        RETURNING id, numero`,
       [
         exercice.rows[0].id,
@@ -115,8 +119,24 @@ export async function createEcritureEquilibree(input: {
         !!input.pieceJustifieeAbsence,
         input.motifAbsencePiece || null,
         input.pieceJointeNom || null,
+        pieceChemin,
       ]
     );
+    if (input.pieceJointeBase64 && input.pieceJointeNom) {
+      try {
+        pieceChemin = savePieceJointeLocale(
+          ecriture.rows[0].id,
+          input.pieceJointeNom,
+          input.pieceJointeBase64
+        );
+        await q(
+          `UPDATE ecritures SET piece_jointe_chemin = $1 WHERE id = $2`,
+          [pieceChemin, ecriture.rows[0].id]
+        );
+      } catch {
+        /* fichier local optionnel : l'écriture reste valide avec le nom */
+      }
+    }
 
     for (const l of input.lignes) {
       await q(

@@ -25,8 +25,11 @@ export default async function EtatsPage({
     solde: string;
   }> = [];
   let bilan = null as Awaited<ReturnType<typeof getBilanSycebnl>> | null;
+  let totalChargesN1: number | undefined;
+  let totalProduitsN1: number | undefined;
+  let resultatN1: number | undefined;
 
-  if (type === "bilan") {
+  if (type === "bilan" || type === "annexes") {
     bilan = await getBilanSycebnl({
       dateDebut: dateDebut || undefined,
       dateFin: dateFin || undefined,
@@ -40,6 +43,41 @@ export default async function EtatsPage({
       exerciceId: exercice?.id,
     });
     lignes = res.rows;
+    const prev = await query<{
+      id: string;
+      date_debut: string;
+      date_fin: string;
+    }>(
+      `SELECT id, date_debut::text, date_fin::text FROM exercices
+       WHERE date_debut < COALESCE(
+         (SELECT date_debut FROM exercices WHERE id = $1),
+         CURRENT_DATE
+       )
+       ORDER BY date_debut DESC LIMIT 1`,
+      [exercice?.id || null]
+    );
+    const p = prev.rows[0];
+    if (p) {
+      const prevEtat = await getEtatParClasses({
+        classes: [6, 7],
+        dateDebut: p.date_debut,
+        dateFin: p.date_fin,
+        exerciceId: p.id,
+      });
+      totalChargesN1 = prevEtat.rows
+        .filter((l) => l.classe === 6)
+        .reduce(
+          (s, l) => s + Number(l.total_debit) - Number(l.total_credit),
+          0
+        );
+      totalProduitsN1 = prevEtat.rows
+        .filter((l) => l.classe === 7)
+        .reduce(
+          (s, l) => s + Number(l.total_credit) - Number(l.total_debit),
+          0
+        );
+      resultatN1 = totalProduitsN1 - totalChargesN1;
+    }
   } else if (type === "situation") {
     const res = await getEtatParClasses({
       classes: [1, 2, 3, 4, 5],
@@ -81,7 +119,7 @@ export default async function EtatsPage({
     <AppFrame>
       <h1>États financiers · OHADA SYCEBNL</h1>
       <p className="page-sub">
-        Bilan · Compte de résultat (CDR) · Emplois–ressources (SMT) · Balance
+        Bilan PDF formel · CDR · Emplois–ressources · Annexes
         {exercice ? ` · exercice ${exercice.code}` : ""}
       </p>
       <EtatsClient
@@ -93,6 +131,9 @@ export default async function EtatsPage({
         totalProduits={totalProduits}
         resultat={totalProduits - totalCharges}
         bilan={bilan}
+        totalChargesN1={totalChargesN1}
+        totalProduitsN1={totalProduitsN1}
+        resultatN1={resultatN1}
       />
     </AppFrame>
   );
