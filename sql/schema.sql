@@ -68,6 +68,9 @@ CREATE TABLE comptes (
   type_compte   TEXT NOT NULL CHECK (type_compte IN ('actif','passif','charge','produit','hors_bilan')),
   sens_solde    TEXT NOT NULL CHECK (sens_solde IN ('debiteur','crediteur')),
   actif         BOOLEAN NOT NULL DEFAULT TRUE,
+  referentiel   TEXT NOT NULL DEFAULT 'SYCEBNL',
+  autorise_saisie BOOLEAN NOT NULL DEFAULT TRUE,
+  compte_systeme BOOLEAN NOT NULL DEFAULT FALSE,
   cree_par      UUID REFERENCES utilisateurs(id),
   cree_le       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   modifie_le    TIMESTAMPTZ NOT NULL DEFAULT NOW()

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { applySyncOps, type SyncOp } from "@/lib/sync";
 
 export async function POST(req: Request) {
@@ -24,6 +25,7 @@ export async function POST(req: Request) {
   }
 
   try {
+    await ensureSycebnlSchema();
     const result = await applySyncOps(user, ops);
     const status =
       result.conflicts.length > 0

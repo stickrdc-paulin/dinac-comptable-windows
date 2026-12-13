@@ -30,6 +30,23 @@ if (!url) {
 const client = new pg.Client({ connectionString: url });
 await client.connect();
 try {
+  // Toujours (re)créer dinac_uuid avant patches — bases partielles / cPanel
+  await client.query(`
+CREATE OR REPLACE FUNCTION dinac_uuid() RETURNS uuid
+LANGUAGE sql
+AS $$
+  SELECT (
+    lpad(to_hex((random() * 4294967295)::bigint), 8, '0') ||
+    lpad(to_hex((random() * 65535)::bigint), 4, '0') ||
+    '4' ||
+    lpad(to_hex((random() * 4095)::bigint), 3, '0') ||
+    substr('89ab', 1 + (floor(random() * 4))::int, 1) ||
+    lpad(to_hex((random() * 4095)::bigint), 3, '0') ||
+    lpad(to_hex((random() * 281474976710655)::bigint), 12, '0')
+  )::uuid;
+$$;`);
+  console.log("dinac_uuid OK");
+
   const schemaPath = path.join(root, "sql", "schema.sql");
   try {
     await client.query(fs.readFileSync(schemaPath, "utf8"));

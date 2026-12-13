@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { pullEntity, SYNC_ENTITIES } from "@/lib/sync";
 
 export async function GET(req: Request) {
@@ -13,6 +14,7 @@ export async function GET(req: Request) {
   const since = url.searchParams.get("since");
 
   try {
+    await ensureSycebnlSchema();
     const result = await pullEntity(entity, since);
     return NextResponse.json({
       ...result,

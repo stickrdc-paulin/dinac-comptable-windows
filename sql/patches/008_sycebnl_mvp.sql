@@ -1,5 +1,20 @@
 -- Extension Dinac Comptable existant → modèle SYCEBNL MVP (profil, plan, axes, PJ)
 -- Pas de nouveau produit : patch sur schéma MVP déjà en place.
+-- Idempotent : safe sur bases déjà créées (ADD COLUMN IF NOT EXISTS).
+
+CREATE OR REPLACE FUNCTION dinac_uuid() RETURNS uuid
+LANGUAGE sql
+AS $$
+  SELECT (
+    lpad(to_hex((random() * 4294967295)::bigint), 8, '0') ||
+    lpad(to_hex((random() * 65535)::bigint), 4, '0') ||
+    '4' ||
+    lpad(to_hex((random() * 4095)::bigint), 3, '0') ||
+    substr('89ab', 1 + (floor(random() * 4))::int, 1) ||
+    lpad(to_hex((random() * 4095)::bigint), 3, '0') ||
+    lpad(to_hex((random() * 281474976710655)::bigint), 12, '0')
+  )::uuid;
+$$;
 
 CREATE TABLE IF NOT EXISTS organisation_profil (
   id              UUID PRIMARY KEY DEFAULT dinac_uuid(),
