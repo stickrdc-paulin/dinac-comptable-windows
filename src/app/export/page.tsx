@@ -4,6 +4,11 @@ import Link from "next/link";
 
 const EXPORTS = [
   {
+    type: "bilan",
+    titre: "Bilan OHADA SYCEBNL",
+    desc: "Bilan professionnel actif / passif (postes + totaux).",
+  },
+  {
     type: "comptes",
     titre: "Plan comptable",
     desc: "Tous les comptes (numéro, libellé, classe).",

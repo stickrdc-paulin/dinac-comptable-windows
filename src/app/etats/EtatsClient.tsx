@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -12,6 +13,88 @@ type Ligne = {
   solde: string;
 };
 
+type BilanPoste = {
+  code: string;
+  libelle: string;
+  montant: number;
+  lignes: { numero: string; libelle: string; montant: number }[];
+};
+
+type Bilan = {
+  titre: string;
+  sousTitre: string;
+  norme: string;
+  date: string;
+  libelleEntite: string;
+  exercice: string;
+  equilibre: boolean;
+  ecart: number;
+  resultat: number;
+  actif: { total: number; postes: BilanPoste[] };
+  passif: { total: number; postes: BilanPoste[] };
+};
+
+function money(n: number) {
+  return Number(n || 0).toLocaleString("fr-FR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function BilanTable({
+  titre,
+  postes,
+  total,
+}: {
+  titre: string;
+  postes: BilanPoste[];
+  total: number;
+}) {
+  return (
+    <div className="panel">
+      <h2>{titre}</h2>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>N°</th>
+            <th>Poste / compte</th>
+            <th className="num">Montant</th>
+          </tr>
+        </thead>
+        <tbody>
+          {postes.map((p) => (
+            <Fragment key={`p-${p.code}`}>
+              <tr>
+                <td colSpan={2}>
+                  <strong>{p.libelle}</strong>
+                </td>
+                <td className="num">
+                  <strong>{money(p.montant)}</strong>
+                </td>
+              </tr>
+              {p.lignes.map((l) => (
+                <tr key={`${p.code}-${l.numero}`}>
+                  <td>{l.numero}</td>
+                  <td>{l.libelle}</td>
+                  <td className="num">{money(l.montant)}</td>
+                </tr>
+              ))}
+            </Fragment>
+          ))}
+          <tr>
+            <td colSpan={2}>
+              <strong>Total {titre.toLowerCase()}</strong>
+            </td>
+            <td className="num">
+              <strong>{money(total)}</strong>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function EtatsClient({
   type,
   dateDebut,
@@ -20,6 +103,7 @@ export function EtatsClient({
   totalCharges,
   totalProduits,
   resultat,
+  bilan,
 }: {
   type: string;
   dateDebut: string;
@@ -28,13 +112,14 @@ export function EtatsClient({
   totalCharges: number;
   totalProduits: number;
   resultat: number;
+  bilan: Bilan | null;
 }) {
   const router = useRouter();
 
   function apply(form: HTMLFormElement) {
     const fd = new FormData(form);
     const q = new URLSearchParams();
-    q.set("type", String(fd.get("type") || "cdr"));
+    q.set("type", String(fd.get("type") || "bilan"));
     const d = String(fd.get("dateDebut") || "");
     const f = String(fd.get("dateFin") || "");
     if (d) q.set("debut", d);
@@ -42,9 +127,18 @@ export function EtatsClient({
     router.push(`/etats?${q.toString()}`);
   }
 
+  const exportType =
+    type === "bilan"
+      ? "bilan"
+      : type === "balance"
+        ? "balance"
+        : type === "emplois-ressources"
+          ? "balance"
+          : "balance";
+
   return (
     <>
-      <div className="panel">
+      <div className="panel no-print">
         <form
           className="filters"
           onSubmit={(e) => {
@@ -55,10 +149,11 @@ export function EtatsClient({
           <label>
             État
             <select name="type" defaultValue={type}>
-              <option value="emplois-ressources">Emplois–ressources (SYCEBNL)</option>
+              <option value="bilan">Bilan (OHADA SYCEBNL)</option>
+              <option value="emplois-ressources">Emplois–ressources</option>
               <option value="cdr">Compte de résultat</option>
-              <option value="situation">Situation (classes 1–5)</option>
               <option value="balance">Balance générale</option>
+              <option value="situation">Situation (classes 1–5)</option>
             </select>
           </label>
           <label>
@@ -74,12 +169,57 @@ export function EtatsClient({
           </button>
           <Link
             className="btn secondary"
-            href={`/api/export/${type === "cdr" ? "balance" : type === "balance" ? "balance" : "balance"}?debut=${dateDebut}&fin=${dateFin}`}
+            href={`/api/export/${exportType}?debut=${dateDebut}&fin=${dateFin}`}
           >
-            Export CSV lié
+            Export CSV
           </Link>
+          <button
+            className="btn secondary"
+            type="button"
+            onClick={() => window.print()}
+          >
+            Imprimer / PDF
+          </button>
         </form>
       </div>
+
+      {type === "bilan" && bilan ? (
+        <div className="bilan-print-area">
+          <div className="panel">
+            <h2>{bilan.titre}</h2>
+            <p className="page-sub">
+              {bilan.norme} — {bilan.sousTitre}
+            </p>
+            <p>
+              <strong>{bilan.libelleEntite}</strong>
+              {bilan.exercice ? ` · ${bilan.exercice}` : ""} · au {bilan.date}
+            </p>
+            <p style={{ color: bilan.equilibre ? "#1f5c3a" : "#8b2e2e", fontWeight: 600 }}>
+              {bilan.equilibre
+                ? "Bilan équilibré (actif = passif)"
+                : `Écart actif/passif : ${money(bilan.ecart)}`}
+            </p>
+          </div>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: "1rem",
+            }}
+          >
+            <BilanTable
+              titre="ACTIF"
+              postes={bilan.actif.postes}
+              total={bilan.actif.total}
+            />
+            <BilanTable
+              titre="PASSIF"
+              postes={bilan.passif.postes}
+              total={bilan.passif.total}
+            />
+          </div>
+        </div>
+      ) : null}
 
       {type === "cdr" || type === "emplois-ressources" ? (
         <div className="panel">
@@ -158,7 +298,9 @@ export function EtatsClient({
             </div>
           </div>
         </div>
-      ) : (
+      ) : null}
+
+      {type === "situation" || type === "balance" ? (
         <div className="panel">
           <h2>
             {type === "situation"
@@ -197,7 +339,7 @@ export function EtatsClient({
             </tbody>
           </table>
         </div>
-      )}
+      ) : null}
     </>
   );
 }

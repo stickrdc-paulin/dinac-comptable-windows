@@ -1,5 +1,6 @@
 import { AppFrame } from "@/components/AppFrame";
 import { getBalance, getEtatParClasses } from "@/lib/accounting";
+import { getBilanSycebnl } from "@/lib/bilan";
 import { getExerciceCourant } from "@/lib/exercice";
 import { query } from "@/lib/db";
 import { EtatsClient } from "./EtatsClient";
@@ -10,7 +11,7 @@ export default async function EtatsPage({
   searchParams: Promise<{ type?: string; debut?: string; fin?: string }>;
 }) {
   const sp = await searchParams;
-  const type = sp.type || "emplois-ressources";
+  const type = sp.type || "bilan";
   const exercice = await getExerciceCourant();
   const dateDebut = sp.debut || exercice?.dateDebut || "";
   const dateFin = sp.fin || exercice?.dateFin || "";
@@ -23,8 +24,15 @@ export default async function EtatsPage({
     total_credit: string;
     solde: string;
   }> = [];
+  let bilan = null as Awaited<ReturnType<typeof getBilanSycebnl>> | null;
 
-  if (type === "cdr" || type === "emplois-ressources") {
+  if (type === "bilan") {
+    bilan = await getBilanSycebnl({
+      dateDebut: dateDebut || undefined,
+      dateFin: dateFin || undefined,
+      exerciceId: exercice?.id,
+    });
+  } else if (type === "cdr" || type === "emplois-ressources") {
     const res = await getEtatParClasses({
       classes: [6, 7],
       dateDebut: dateDebut || undefined,
@@ -71,9 +79,9 @@ export default async function EtatsPage({
 
   return (
     <AppFrame>
-      <h1>États SYCEBNL</h1>
+      <h1>États financiers · OHADA SYCEBNL</h1>
       <p className="page-sub">
-        Emplois–ressources (SMT), compte de résultat, situation et balance
+        Bilan professionnel, Emplois–ressources, compte de résultat et balance
         {exercice ? ` · exercice ${exercice.code}` : ""}
       </p>
       <EtatsClient
@@ -84,6 +92,7 @@ export default async function EtatsPage({
         totalCharges={totalCharges}
         totalProduits={totalProduits}
         resultat={totalProduits - totalCharges}
+        bilan={bilan}
       />
     </AppFrame>
   );

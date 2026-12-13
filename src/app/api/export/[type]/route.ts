@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getBalance, toCsv } from "@/lib/accounting";
+import { exportBilanCsv, getBilanSycebnl } from "@/lib/bilan";
 import { getExerciceCourant } from "@/lib/exercice";
 import { query } from "@/lib/db";
 
@@ -79,6 +80,14 @@ export async function GET(
       ])
     );
     filename = "ecritures.csv";
+  } else if (type === "bilan") {
+    const bilan = await getBilanSycebnl({
+      dateDebut: debut || exercice?.dateDebut,
+      dateFin: fin || exercice?.dateFin,
+      exerciceId: exercice?.id,
+    });
+    csv = exportBilanCsv(bilan);
+    filename = "bilan-sycebnl.csv";
   } else if (type === "balance") {
     const bal = await getBalance({
       dateDebut: debut || exercice?.dateDebut,
