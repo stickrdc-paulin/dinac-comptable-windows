@@ -192,33 +192,172 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     date: (meta && meta.date) || new Date().toISOString().slice(0, 10),
     libelleEntite: (meta && meta.libelleEntite) || "",
     exercice: (meta && meta.exercice) || "",
-    actif: { postes: actifPostes, total: totalActif },
-    passif: { postes: passifPostes, total: totalPassif },
+    exerciceN1: (meta && meta.exerciceN1) || "",
+    comparatif: false,
+    actif: { postes: actifPostes, total: totalActif, totalN1: null },
+    passif: { postes: passifPostes, total: totalPassif, totalN1: null },
     resultat,
+    resultatN1: null,
     equilibre: Math.abs(totalActif - totalPassif) < 0.02,
     ecart: roundMoney(totalActif - totalPassif),
   };
 }
 
+function mapPosteMontants(postes) {
+  const byCode = new Map();
+  for (const p of postes || []) {
+    const lignes = new Map();
+    for (const l of p.lignes || []) {
+      lignes.set(String(l.numero), Number(l.montant || 0));
+    }
+    byCode.set(p.code, { montant: Number(p.montant || 0), lignes });
+  }
+  return byCode;
+}
+
+export function appliquerComparatifN1(bilanN, bilanN1) {
+  if (!bilanN) return bilanN;
+  if (!bilanN1) {
+    return { ...bilanN, comparatif: false };
+  }
+  const mergeCote = (coteN, coteN1) => {
+    const mapN1 = mapPosteMontants(coteN1 && coteN1.postes);
+    const postes = (coteN.postes || []).map((p) => {
+      const prev = mapN1.get(p.code) || { montant: 0, lignes: new Map() };
+      const lignes = (p.lignes || []).map((l) => {
+        const mN1 = prev.lignes.get(String(l.numero)) || 0;
+        return {
+          ...l,
+          montantN1: roundMoney(mN1),
+          variation: roundMoney(Number(l.montant || 0) - mN1),
+        };
+      });
+      return {
+        ...p,
+        montantN1: roundMoney(prev.montant),
+        variation: roundMoney(Number(p.montant || 0) - prev.montant),
+        lignes,
+      };
+    });
+    const totalN1 = roundMoney((coteN1 && coteN1.total) || 0);
+    return {
+      postes,
+      total: coteN.total,
+      totalN1,
+      variation: roundMoney(Number(coteN.total || 0) - totalN1),
+    };
+  };
+  return {
+    ...bilanN,
+    comparatif: true,
+    exerciceN1: bilanN1.exercice || bilanN.exerciceN1 || "",
+    actif: mergeCote(bilanN.actif, bilanN1.actif),
+    passif: mergeCote(bilanN.passif, bilanN1.passif),
+    resultatN1: roundMoney(bilanN1.resultat || 0),
+    variationResultat: roundMoney(
+      Number(bilanN.resultat || 0) - Number(bilanN1.resultat || 0)
+    ),
+  };
+}
+
 export function bilanToCsv(bilan) {
-  const lines = ["cote;poste;numero;libelle;montant"];
-  for (const p of bilan.actif.postes) {
-    lines.push(`ACTIF;${p.code};;${p.libelle};${p.montant}`);
-    for (const l of p.lignes) {
-      lines.push(`ACTIF;${p.code};${l.numero};${l.libelle};${l.montant}`);
+  const withN1 = !!(bilan && bilan.comparatif);
+  const lines = [
+    withN1
+      ? "cote;poste;numero;libelle;montant_n;montant_n1;variation"
+      : "cote;poste;numero;libelle;montant",
+  ];
+  const pushPoste = (cote, p) => {
+    if (withN1) {
+      lines.push(
+        `${cote};${p.code};;${p.libelle};${p.montant};${p.montantN1 ?? ""};${p.variation ?? ""}`
+      );
+      for (const l of p.lignes || []) {
+        lines.push(
+          `${cote};${p.code};${l.numero};${l.libelle};${l.montant};${l.montantN1 ?? ""};${l.variation ?? ""}`
+        );
+      }
+    } else {
+      lines.push(`${cote};${p.code};;${p.libelle};${p.montant}`);
+      for (const l of p.lignes || []) {
+        lines.push(`${cote};${p.code};${l.numero};${l.libelle};${l.montant}`);
+      }
     }
+  };
+  for (const p of bilan.actif.postes) pushPoste("ACTIF", p);
+  if (withN1) {
+    lines.push(
+      `ACTIF;TOTAL;;Total actif;${bilan.actif.total};${bilan.actif.totalN1 ?? ""};${bilan.actif.variation ?? ""}`
+    );
+  } else {
+    lines.push(`ACTIF;TOTAL;;Total actif;${bilan.actif.total}`);
   }
-  lines.push(`ACTIF;TOTAL;;Total actif;${bilan.actif.total}`);
-  for (const p of bilan.passif.postes) {
-    lines.push(`PASSIF;${p.code};;${p.libelle};${p.montant}`);
-    for (const l of p.lignes) {
-      lines.push(`PASSIF;${p.code};${l.numero};${l.libelle};${l.montant}`);
-    }
+  for (const p of bilan.passif.postes) pushPoste("PASSIF", p);
+  if (withN1) {
+    lines.push(
+      `PASSIF;TOTAL;;Total passif;${bilan.passif.total};${bilan.passif.totalN1 ?? ""};${bilan.passif.variation ?? ""}`
+    );
+  } else {
+    lines.push(`PASSIF;TOTAL;;Total passif;${bilan.passif.total}`);
   }
-  lines.push(`PASSIF;TOTAL;;Total passif;${bilan.passif.total}`);
   return lines.join("\n");
+}
+
+export function buildAnnexesSycebnl(meta) {
+  const m = meta || {};
+  return {
+    titre: "Annexes / notes OHADA SYCEBNL",
+    norme: "OHADA SYCEBNL (EBNL)",
+    items: [
+      {
+        code: "A1",
+        libelle: "Référentiel",
+        texte:
+          "Comptes et états présentés selon le plan légal OHADA SYCEBNL (entité à but non lucratif / régime SMT ou projet).",
+      },
+      {
+        code: "A2",
+        libelle: "Méthode de présentation",
+        texte:
+          "Soldes de clôture par compte. Les soldes contraires sont reclassés (ex. découvert bancaire au passif ; avance fournisseur à l’actif).",
+      },
+      {
+        code: "A3",
+        libelle: "Axes analytiques",
+        texte:
+          m.axesResume ||
+          "Axes projet / fonds / bailleur disponibles à la saisie.",
+      },
+      {
+        code: "A4",
+        libelle: "Pièces justificatives",
+        texte:
+          m.pjResume ||
+          "Les écritures de trésorerie / dépense exigent une pièce, un fichier joint, ou un motif d’absence.",
+      },
+      {
+        code: "A5",
+        libelle: "Comparatif N−1",
+        texte: m.comparatif
+          ? `Colonnes N et N−1 affichées (exercice N−1 : ${m.exerciceN1 || "—"}).`
+          : "Comparatif N−1 non disponible (un seul exercice ouvert ou pas d’historique).",
+      },
+      {
+        code: "A6",
+        libelle: "Usage du document",
+        texte:
+          "État généré pour consultation, dépôt ou contrôle. Ne constitue pas à lui seul une certification externe.",
+      },
+    ],
+  };
 }
 
 export { roundMoney };
 
-export default { computeBilanSycebnl, bilanToCsv, roundMoney };
+export default {
+  computeBilanSycebnl,
+  appliquerComparatifN1,
+  bilanToCsv,
+  buildAnnexesSycebnl,
+  roundMoney,
+};

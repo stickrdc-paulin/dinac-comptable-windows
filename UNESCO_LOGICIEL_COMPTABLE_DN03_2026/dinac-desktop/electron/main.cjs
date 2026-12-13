@@ -5,6 +5,7 @@ const {
   safeStorage,
   dialog,
   net,
+  shell,
 } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
@@ -901,13 +902,46 @@ ipcMain.handle("modules:createEcriture", (_e, payload) => {
   const meta = readJson(userDataPaths().meta, {});
   const userId = meta.user?.id || null;
   try {
-    return { ok: true, ...store.createEcritureLocal(payload, userId) };
+    const created = store.createEcritureLocal(payload, userId);
+    // Miroir NAS optionnel — ne doit jamais bloquer si NAS KO
+    try {
+      const cfg = loadConfig();
+      const localPath = created.record && created.record.piece_jointe_chemin;
+      if (localPath && cfg.nasPath && nasReachable(cfg.nasPath).ok) {
+        const m = nasMirrorPaths(cfg.nasPath);
+        if (m) {
+          const destDir = path.join(
+            m.base,
+            "pieces",
+            String(created.record.id)
+          );
+          fs.mkdirSync(destDir, { recursive: true });
+          fs.copyFileSync(
+            localPath,
+            path.join(destDir, path.basename(localPath))
+          );
+        }
+      }
+    } catch {
+      /* NAS hors ligne : PJ reste uniquement en local */
+    }
+    return { ok: true, ...created };
   } catch (e) {
     return {
       ok: false,
       erreur: e instanceof Error ? e.message : "Erreur écriture",
     };
   }
+});
+
+ipcMain.handle("modules:openPieceJointe", (_e, chemin) => {
+  const resolved = store.resolvePieceJointePath(chemin);
+  if (!resolved) {
+    return { ok: false, erreur: "Fichier pièce introuvable en local." };
+  }
+  return shell.openPath(resolved).then((err) =>
+    err ? { ok: false, erreur: err } : { ok: true }
+  );
 });
 
 ipcMain.handle("modules:createTiers", (_e, payload) => {

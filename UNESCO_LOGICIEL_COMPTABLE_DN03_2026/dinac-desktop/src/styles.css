@@ -575,28 +575,87 @@ button.func-card:focus,
   .bilan-grid { grid-template-columns: 1fr; }
 }
 
+.etat-formel-head {
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 0.55rem;
+  margin-bottom: 0.75rem;
+}
+.etat-formel-brand {
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 700;
+}
+.etat-formel-usage {
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-style: italic;
+}
+.etat-formel-foot {
+  margin-top: 1rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
 @media print {
   body.print-bilan .sidebar,
   body.print-bilan .topbar,
   body.print-bilan .no-print,
   body.print-bilan .nav,
-  body.print-bilan .actions {
+  body.print-bilan .actions,
+  body.print-cdr .sidebar,
+  body.print-cdr .topbar,
+  body.print-cdr .no-print,
+  body.print-cdr .nav,
+  body.print-cdr .actions,
+  body.print-er .sidebar,
+  body.print-er .topbar,
+  body.print-er .no-print,
+  body.print-er .nav,
+  body.print-er .actions,
+  body.print-annexes .sidebar,
+  body.print-annexes .topbar,
+  body.print-annexes .no-print,
+  body.print-annexes .nav,
+  body.print-annexes .actions {
     display: none !important;
   }
   body.print-bilan .shell,
   body.print-bilan .workspace,
-  body.print-bilan #app {
+  body.print-bilan #app,
+  body.print-cdr .shell,
+  body.print-cdr .workspace,
+  body.print-cdr #app,
+  body.print-er .shell,
+  body.print-er .workspace,
+  body.print-er #app,
+  body.print-annexes .shell,
+  body.print-annexes .workspace,
+  body.print-annexes #app {
     display: block !important;
     background: #fff !important;
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
   }
-  body.print-bilan .bilan-doc {
+  body.print-bilan .etat-print-block:not([data-print-doc="bilan"]),
+  body.print-cdr .etat-print-block:not([data-print-doc="cdr"]),
+  body.print-er .etat-print-block:not([data-print-doc="er"]),
+  body.print-annexes .etat-print-block:not([data-print-doc="annexes"]) {
+    display: none !important;
+  }
+  body.print-bilan .bilan-doc,
+  body.print-cdr .bilan-doc,
+  body.print-er .bilan-doc,
+  body.print-annexes .bilan-doc {
     border: none;
     padding: 0;
   }
-  body.print-bilan .bilan-grid {
+  body.print-bilan .bilan-grid,
+  body.print-er .bilan-grid {
     grid-template-columns: 1fr 1fr;
     gap: 0.75rem;
   }

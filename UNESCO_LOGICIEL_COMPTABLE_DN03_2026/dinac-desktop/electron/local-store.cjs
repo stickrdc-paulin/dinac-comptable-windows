@@ -31,9 +31,12 @@ const sycebnlRules = require(path.join(sycebnlDir, "rules.cjs"));
 const { computeEmploisRessources } = require(
   path.join(sycebnlDir, "emplois-ressources.cjs")
 );
-const { computeBilanSycebnl, bilanToCsv } = require(
-  path.join(sycebnlDir, "bilan.cjs")
-);
+const {
+  computeBilanSycebnl,
+  appliquerComparatifN1,
+  bilanToCsv,
+  buildAnnexesSycebnl,
+} = require(path.join(sycebnlDir, "bilan.cjs"));
 
 function createLocalStore(getRoot) {
   function ensureDir(p) {
@@ -258,13 +261,62 @@ function createLocalStore(getRoot) {
     });
   }
 
+  function filterEcrituresExercice(ecritures, exercice) {
+    if (!exercice) return ecritures || [];
+    const id = exercice.id;
+    const debut = exercice.date_debut || exercice.dateDebut;
+    const fin = exercice.date_fin || exercice.dateFin;
+    return (ecritures || []).filter((e) => {
+      if (id && e.exercice_id === id) return true;
+      if (debut && fin && e.date_ecriture) {
+        return e.date_ecriture >= debut && e.date_ecriture <= fin;
+      }
+      return !id;
+    });
+  }
+
+  function pickExercicesCourantEtN1() {
+    const exercices = [...(loadEntity("exercices") || [])].sort((a, b) =>
+      String(b.date_debut || b.dateDebut || "").localeCompare(
+        String(a.date_debut || a.dateDebut || "")
+      )
+    );
+    const courant =
+      exercices.find((e) => !e.cloture) || exercices[0] || null;
+    let n1 = null;
+    if (courant) {
+      n1 =
+        exercices.find(
+          (e) =>
+            e.id !== courant.id &&
+            String(e.date_debut || e.dateDebut || "") <
+              String(courant.date_debut || courant.dateDebut || "")
+        ) || null;
+    }
+    return { courant, n1, exercices };
+  }
+
   function computeEtats() {
-    const balance = computeBalance();
     const comptes = loadEntity("comptes");
     const profil = loadEntity("profil");
-    const exercices = loadEntity("exercices");
-    const exercice =
-      (exercices || []).find((e) => !e.cloture) || (exercices || [])[0];
+    const axes = loadEntity("axes");
+    const allEcritures = loadEntity("ecritures");
+    const { courant, n1 } = pickExercicesCourantEtN1();
+    let ecrituresN = filterEcrituresExercice(allEcritures, courant);
+    if (
+      courant &&
+      ecrituresN.length === 0 &&
+      (allEcritures || []).length > 0 &&
+      !n1
+    ) {
+      // Un seul exercice : conserver l’historique local même sans exercice_id
+      ecrituresN = allEcritures;
+    }
+    const ecrituresN1 = n1
+      ? filterEcrituresExercice(allEcritures, n1)
+      : [];
+
+    const balance = computeBalance();
     const byId = new Map(comptes.map((c) => [c.id, c]));
     let charges = 0;
     let produits = 0;
@@ -280,19 +332,54 @@ function createLocalStore(getRoot) {
       if (c.type_compte === "passif")
         passifs = roundMoney(passifs + -b.solde);
     }
-    const emploisRessources = computeEmploisRessources(
-      loadEntity("ecritures"),
-      comptes
-    );
-    const bilan = computeBilanSycebnl(
-      loadEntity("ecritures"),
-      comptes,
-      {
-        date: new Date().toISOString().slice(0, 10),
-        libelleEntite: (profil && profil.libelle) || "DINAC",
-        exercice: (exercice && (exercice.libelle || exercice.code)) || "",
-      }
-    );
+
+    const emploisRessources = computeEmploisRessources(ecrituresN, comptes);
+    const emploisRessourcesN1 = n1
+      ? computeEmploisRessources(ecrituresN1, comptes)
+      : null;
+
+    const libelleEntite = (profil && profil.libelle) || "DINAC";
+    const bilanBrut = computeBilanSycebnl(ecrituresN, comptes, {
+      date:
+        (courant && (courant.date_fin || courant.dateFin)) ||
+        new Date().toISOString().slice(0, 10),
+      libelleEntite,
+      exercice: (courant && (courant.libelle || courant.code)) || "",
+      exerciceN1: (n1 && (n1.libelle || n1.code)) || "",
+    });
+    const bilanN1 = n1
+      ? computeBilanSycebnl(ecrituresN1, comptes, {
+          date: n1.date_fin || n1.dateFin || "",
+          libelleEntite,
+          exercice: n1.libelle || n1.code || "",
+        })
+      : null;
+    const bilan = appliquerComparatifN1(bilanBrut, bilanN1);
+
+    const withPj = (allEcritures || []).filter(
+      (e) => e.piece_jointe_nom || e.piece_jointe_chemin || e.piece
+    ).length;
+    const withMotif = (allEcritures || []).filter(
+      (e) => e.piece_justifiee_absence || e.motif_absence_piece
+    ).length;
+    const axesResume = `Axes actifs : ${(axes || [])
+      .map((a) => `${a.type_axe} ${a.code}`)
+      .join(", ") || "aucun"}.`;
+    const annexes = buildAnnexesSycebnl({
+      comparatif: !!bilan.comparatif,
+      exerciceN1: bilan.exerciceN1,
+      axesResume,
+      pjResume: `${withPj} écriture(s) avec pièce / fichier ; ${withMotif} avec motif d’absence. Stockage local des fichiers (indépendant du NAS).`,
+    });
+
+    const cdrN1 = emploisRessourcesN1
+      ? {
+          charges: emploisRessourcesN1.emplois,
+          produits: emploisRessourcesN1.ressources,
+          resultat: emploisRessourcesN1.solde,
+        }
+      : null;
+
     return {
       resultat: roundMoney(produits - charges),
       charges,
@@ -300,8 +387,44 @@ function createLocalStore(getRoot) {
       actifs,
       passifs,
       emploisRessources,
+      emploisRessourcesN1,
+      cdrN1,
       bilan,
+      annexes,
+      exerciceCourant: courant
+        ? {
+            id: courant.id,
+            code: courant.code,
+            libelle: courant.libelle,
+          }
+        : null,
+      exerciceN1: n1
+        ? { id: n1.id, code: n1.code, libelle: n1.libelle }
+        : null,
     };
+  }
+
+  function piecesDir() {
+    return path.join(getRoot(), "pieces");
+  }
+
+  function savePieceJointeLocale(ecritureId, nom, base64) {
+    if (!nom || !base64) return null;
+    const safeName = String(nom)
+      .replace(/[<>:"/\\|?*\x00-\x1f]/g, "_")
+      .slice(0, 180);
+    const dir = path.join(piecesDir(), String(ecritureId));
+    ensureDir(dir);
+    const dest = path.join(dir, safeName);
+    const buf = Buffer.from(String(base64), "base64");
+    fs.writeFileSync(dest, buf);
+    return dest;
+  }
+
+  function resolvePieceJointePath(chemin) {
+    if (!chemin) return null;
+    if (fs.existsSync(chemin)) return chemin;
+    return null;
   }
 
   function createEcritureLocal(payload, userId) {
@@ -351,6 +474,7 @@ function createLocalStore(getRoot) {
       piece_justifiee_absence: !!payload.pieceJustifieeAbsence,
       motif_absence_piece: payload.motifAbsencePiece || null,
       piece_jointe_nom: payload.pieceJointeNom || null,
+      piece_jointe_chemin: null,
       axe_projet_id: payload.axeProjetId || null,
       axe_fonds_id: payload.axeFondsId || null,
       axe_bailleur_id: payload.axeBailleurId || null,
@@ -373,6 +497,17 @@ function createLocalStore(getRoot) {
         pointe: false,
       })),
     };
+    if (payload.pieceJointeBase64 && payload.pieceJointeNom) {
+      try {
+        record.piece_jointe_chemin = savePieceJointeLocale(
+          id,
+          payload.pieceJointeNom,
+          payload.pieceJointeBase64
+        );
+      } catch {
+        // PJ locale : échec fichier n'empêche pas l'écriture si le nom est déjà enregistré
+      }
+    }
     ecritures.push(record);
     saveEntity("ecritures", ecritures);
     const op = {
@@ -387,6 +522,7 @@ function createLocalStore(getRoot) {
         pieceJustifieeAbsence: record.piece_justifiee_absence,
         motifAbsencePiece: record.motif_absence_piece,
         pieceJointeNom: record.piece_jointe_nom,
+        pieceJointeChemin: record.piece_jointe_chemin,
         axeProjetId: record.axe_projet_id,
         axeFondsId: record.axe_fonds_id,
         axeBailleurId: record.axe_bailleur_id,
@@ -522,6 +658,9 @@ function createLocalStore(getRoot) {
     createEcritureLocal,
     createTiersLocal,
     exportCsv,
+    savePieceJointeLocale,
+    resolvePieceJointePath,
+    piecesDir,
     computeEmploisRessources: () =>
       computeEmploisRessources(loadEntity("ecritures"), loadEntity("comptes")),
     readJson,

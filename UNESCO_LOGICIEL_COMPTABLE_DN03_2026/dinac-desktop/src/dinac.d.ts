@@ -147,6 +147,9 @@ export type DinacApi = {
     record?: unknown;
     pending?: number;
   }>;
+  openPieceJointe: (
+    chemin: string
+  ) => Promise<{ ok: boolean; erreur?: string }>;
   exportCsv: (
     type: string
   ) => Promise<{ ok: boolean; csv?: string; erreur?: string }>;

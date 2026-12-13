@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld("dinac", {
   createEcriture: (payload) =>
     ipcRenderer.invoke("modules:createEcriture", payload),
   createTiers: (payload) => ipcRenderer.invoke("modules:createTiers", payload),
+  openPieceJointe: (chemin) =>
+    ipcRenderer.invoke("modules:openPieceJointe", chemin),
   exportCsv: (type) => ipcRenderer.invoke("modules:exportCsv", type),
   getVersion: () => ipcRenderer.invoke("app:version"),
   checkUpdate: () => ipcRenderer.invoke("updater:check"),

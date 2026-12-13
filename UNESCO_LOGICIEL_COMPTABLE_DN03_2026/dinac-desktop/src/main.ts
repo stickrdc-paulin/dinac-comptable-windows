@@ -426,6 +426,9 @@ function moduleBody(): string {
       passifs: 0,
       emploisRessources: { emplois: 0, ressources: 0, solde: 0, lignesEmplois: [], lignesRessources: [] },
       bilan: null,
+      annexes: null,
+      cdrN1: null,
+      emploisRessourcesN1: null,
     };
     const er = e.emploisRessources || {
       emplois: 0,
@@ -434,27 +437,65 @@ function moduleBody(): string {
       lignesEmplois: [],
       lignesRessources: [],
     };
-    const b = (e as { bilan?: {
-      titre?: string;
-      sousTitre?: string;
-      norme?: string;
-      date?: string;
-      libelleEntite?: string;
-      exercice?: string;
-      equilibre?: boolean;
-      ecart?: number;
-      resultat?: number;
-      actif?: { total: number; postes: { code: string; libelle: string; montant: number; lignes: { numero: string; libelle: string; montant: number }[] }[] };
-      passif?: { total: number; postes: { code: string; libelle: string; montant: number; lignes: { numero: string; libelle: string; montant: number }[] }[] };
-    } }).bilan;
-    const renderPoste = (p: { code: string; libelle: string; montant: number; lignes: { numero: string; libelle: string; montant: number }[] }) =>
-      `<tr class="bilan-poste"><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${money(p.montant)}</strong></td></tr>` +
-      (p.lignes || [])
-        .map(
-          (l) =>
-            `<tr class="bilan-ligne"><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td></tr>`
+    type LigneBilan = {
+      numero: string;
+      libelle: string;
+      montant: number;
+      montantN1?: number | null;
+      variation?: number | null;
+    };
+    type PosteBilan = {
+      code: string;
+      libelle: string;
+      montant: number;
+      montantN1?: number | null;
+      variation?: number | null;
+      lignes: LigneBilan[];
+    };
+    const b = (e as {
+      bilan?: {
+        titre?: string;
+        sousTitre?: string;
+        norme?: string;
+        date?: string;
+        libelleEntite?: string;
+        exercice?: string;
+        exerciceN1?: string;
+        comparatif?: boolean;
+        equilibre?: boolean;
+        ecart?: number;
+        resultat?: number;
+        resultatN1?: number | null;
+        variationResultat?: number | null;
+        actif?: { total: number; totalN1?: number | null; variation?: number | null; postes: PosteBilan[] };
+        passif?: { total: number; totalN1?: number | null; variation?: number | null; postes: PosteBilan[] };
+      };
+      annexes?: { titre?: string; items?: { code: string; libelle: string; texte: string }[] };
+      cdrN1?: { charges: number; produits: number; resultat: number } | null;
+    }).bilan;
+    const annexes = (e as { annexes?: { titre?: string; items?: { code: string; libelle: string; texte: string }[] } }).annexes;
+    const cmp = !!b?.comparatif;
+    const colSpan = cmp ? 5 : 3;
+    const headCols = cmp
+      ? `<th>N°</th><th>Poste / compte</th><th class="num">N</th><th class="num">N−1</th><th class="num">Var.</th>`
+      : `<th>N°</th><th>Poste / compte</th><th class="num">Montant</th>`;
+    const renderPoste = (p: PosteBilan) => {
+      const posteRow = cmp
+        ? `<tr class="bilan-poste"><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${money(p.montant)}</strong></td><td class="num"><strong>${money(p.montantN1 || 0)}</strong></td><td class="num"><strong>${money(p.variation || 0)}</strong></td></tr>`
+        : `<tr class="bilan-poste"><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${money(p.montant)}</strong></td></tr>`;
+      const lignes = (p.lignes || [])
+        .map((l) =>
+          cmp
+            ? `<tr class="bilan-ligne"><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td><td class="num">${money(l.montantN1 || 0)}</td><td class="num">${money(l.variation || 0)}</td></tr>`
+            : `<tr class="bilan-ligne"><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td></tr>`
         )
         .join("");
+      return posteRow + lignes;
+    };
+    const totalRow = (label: string, total: number, totalN1?: number | null, variation?: number | null) =>
+      cmp
+        ? `<tr class="bilan-total"><td colspan="2"><strong>${esc(label)}</strong></td><td class="num"><strong>${money(total)}</strong></td><td class="num"><strong>${money(totalN1 || 0)}</strong></td><td class="num"><strong>${money(variation || 0)}</strong></td></tr>`
+        : `<tr class="bilan-total"><td colspan="2"><strong>${esc(label)}</strong></td><td class="num"><strong>${money(total)}</strong></td></tr>`;
     const actifHtml = (b?.actif?.postes || []).map(renderPoste).join("");
     const passifHtml = (b?.passif?.postes || []).map(renderPoste).join("");
     const lignesEmplois = (er.lignesEmplois || [])
@@ -469,68 +510,97 @@ function moduleBody(): string {
           `<tr><td class="num">${esc(l.numero || "")}</td><td>${esc(l.libelle || "")}</td><td class="num">${money(l.montant || 0)}</td></tr>`
       )
       .join("");
-    return `<h2>États financiers · OHADA SYCEBNL</h2>
-      <p class="page-sub">Trois états distincts : <strong>Bilan</strong>, <strong>Compte de résultat (CDR)</strong>, <strong>Emplois–ressources</strong>.</p>
+    const cdrN1 = (e as { cdrN1?: { charges: number; produits: number; resultat: number } | null }).cdrN1;
+    const canExport =
+      !user?.role ||
+      user.role === "administrateur" ||
+      user.role === "validateur" ||
+      user.role === "saisie" ||
+      user.role === "tresorerie" ||
+      user.role === "consultation";
+    const annexesHtml = (annexes?.items || [])
+      .map(
+        (a) =>
+          `<tr><td class="num">${esc(a.code)}</td><td><strong>${esc(a.libelle)}</strong><br/><span class="page-sub">${esc(a.texte)}</span></td></tr>`
+      )
+      .join("");
+    const formalHead = (titre: string, sous: string) => `
+      <header class="etat-formel-head">
+        <div class="etat-formel-brand">DINAC · Comptabilité OHADA SYCEBNL</div>
+        <h3>${esc(titre)}</h3>
+        <p class="page-sub">${esc(sous)}</p>
+        <p><strong>${esc(b?.libelleEntite || "")}</strong>${b?.exercice ? ` · Exercice ${esc(b.exercice)}` : ""}${cmp && b?.exerciceN1 ? ` · comparatif ${esc(b.exerciceN1)}` : ""} · au ${esc(b?.date || "")}</p>
+        <p class="etat-formel-usage">Document destiné à la consultation, au dépôt ou au contrôle.</p>
+      </header>`;
+    const formalFoot = `<footer class="etat-formel-foot">Généré par DINAC Comptable — référentiel OHADA SYCEBNL (EBNL) — ne constitue pas une certification externe.</footer>`;
+    return `<h2 class="no-print">États financiers · OHADA SYCEBNL</h2>
+      <p class="page-sub no-print">Bilan PDF formel, CDR et Emplois–ressources imprimables${cmp ? " · comparatif N−1 actif" : " · N−1 dès qu’un exercice antérieur existe"}.</p>
       <div class="actions no-print">
-        <button type="button" id="btn-print-bilan">Imprimer Bilan / PDF</button>
-        <button type="button" class="secondary" data-exp="bilan">Export Bilan CSV</button>
+        <button type="button" data-print="bilan">Imprimer Bilan / PDF</button>
+        <button type="button" class="secondary" data-print="cdr">Imprimer CDR</button>
+        <button type="button" class="secondary" data-print="er">Imprimer Emplois–ressources</button>
+        <button type="button" class="secondary" data-print="annexes">Imprimer Annexes</button>
+        ${canExport ? `<button type="button" class="secondary" data-exp="bilan">Export Bilan CSV</button>
         <button type="button" class="secondary" data-exp="cdr">Export CDR CSV</button>
-        <button type="button" class="secondary" data-exp="emplois-ressources">Export Emplois–ressources CSV</button>
-        <button type="button" class="secondary" data-exp="balance">Export Balance CSV</button>
+        <button type="button" class="secondary" data-exp="emplois-ressources">Export Emplois–ressources CSV</button>` : ""}
       </div>
-      <section id="bilan-print" class="bilan-doc">
-        <header class="bilan-head">
-          <h3>${esc(b?.titre || "Bilan")}</h3>
-          <p class="page-sub">${esc(b?.norme || "OHADA SYCEBNL (EBNL)")} — ${esc(b?.sousTitre || "")}</p>
-          <p><strong>${esc(b?.libelleEntite || "")}</strong>${b?.exercice ? ` · ${esc(b.exercice)}` : ""} · au ${esc(b?.date || "")}</p>
-          <p class="${b?.equilibre ? "ok-text" : "err"}">${b?.equilibre ? "Bilan équilibré (actif = passif)" : `Écart actif/passif : ${money(b?.ecart || 0)}`}</p>
-        </header>
+      <section id="print-bilan" class="bilan-doc etat-print-block" data-print-doc="bilan">
+        ${formalHead(b?.titre || "Bilan", `${b?.norme || "OHADA SYCEBNL (EBNL)"} — ${b?.sousTitre || ""}`)}
+        <p class="${b?.equilibre ? "ok-text" : "err"}">${b?.equilibre ? "Bilan équilibré (actif = passif)" : `Écart actif/passif : ${money(b?.ecart || 0)}`}</p>
         <div class="bilan-grid">
           <div>
             <h4>ACTIF</h4>
-            <table class="bilan-table"><thead><tr><th>N°</th><th>Poste / compte</th><th>Montant</th></tr></thead>
-            <tbody>${actifHtml || `<tr><td colspan="3">Aucun solde actif</td></tr>`}
-            <tr class="bilan-total"><td colspan="2"><strong>Total actif</strong></td><td class="num"><strong>${money(b?.actif?.total || 0)}</strong></td></tr>
+            <table class="bilan-table"><thead><tr>${headCols}</tr></thead>
+            <tbody>${actifHtml || `<tr><td colspan="${colSpan}">Aucun solde actif</td></tr>`}
+            ${totalRow("Total actif", b?.actif?.total || 0, b?.actif?.totalN1, b?.actif?.variation)}
             </tbody></table>
           </div>
           <div>
             <h4>PASSIF</h4>
-            <table class="bilan-table"><thead><tr><th>N°</th><th>Poste / compte</th><th>Montant</th></tr></thead>
-            <tbody>${passifHtml || `<tr><td colspan="3">Aucun solde passif</td></tr>`}
-            <tr class="bilan-total"><td colspan="2"><strong>Total passif</strong></td><td class="num"><strong>${money(b?.passif?.total || 0)}</strong></td></tr>
+            <table class="bilan-table"><thead><tr>${headCols}</tr></thead>
+            <tbody>${passifHtml || `<tr><td colspan="${colSpan}">Aucun solde passif</td></tr>`}
+            ${totalRow("Total passif", b?.passif?.total || 0, b?.passif?.totalN1, b?.passif?.variation)}
             </tbody></table>
           </div>
         </div>
+        ${formalFoot}
       </section>
-      <section class="no-print" style="margin-top:1.25rem">
-        <h3>Compte de résultat (CDR)</h3>
-        <p class="page-sub">Charges (classe 6) et produits (classe 7) — résultat = produits − charges.</p>
-        <table><tbody>
-          <tr><td>Total charges (cl. 6)</td><td class="num">${money(e.charges)}</td></tr>
-          <tr><td>Total produits (cl. 7)</td><td class="num">${money(e.produits)}</td></tr>
-          <tr><td><strong>Résultat net (CDR)</strong></td><td class="num"><strong>${money(e.resultat)}</strong></td></tr>
+      <section id="print-cdr" class="bilan-doc etat-print-block" data-print-doc="cdr">
+        ${formalHead("Compte de résultat (CDR)", "Charges (classe 6) et produits (classe 7) — résultat = produits − charges.")}
+        <table class="bilan-table"><thead><tr><th>Libellé</th><th class="num">N</th>${cmp ? `<th class="num">N−1</th><th class="num">Var.</th>` : ""}</tr></thead>
+        <tbody>
+          <tr><td>Total charges (cl. 6)</td><td class="num">${money(e.charges)}</td>${cmp ? `<td class="num">${money(cdrN1?.charges || 0)}</td><td class="num">${money(e.charges - (cdrN1?.charges || 0))}</td>` : ""}</tr>
+          <tr><td>Total produits (cl. 7)</td><td class="num">${money(e.produits)}</td>${cmp ? `<td class="num">${money(cdrN1?.produits || 0)}</td><td class="num">${money(e.produits - (cdrN1?.produits || 0))}</td>` : ""}</tr>
+          <tr class="bilan-total"><td><strong>Résultat net (CDR)</strong></td><td class="num"><strong>${money(e.resultat)}</strong></td>${cmp ? `<td class="num"><strong>${money(cdrN1?.resultat || 0)}</strong></td><td class="num"><strong>${money(e.resultat - (cdrN1?.resultat || 0))}</strong></td>` : ""}</tr>
         </tbody></table>
+        ${formalFoot}
       </section>
-      <section class="no-print" style="margin-top:1.25rem">
-        <h3>Emplois–ressources (SMT)</h3>
-        <p class="page-sub">Lecture SYCEBNL projet : emplois (cl. 6) / ressources (cl. 7).</p>
+      <section id="print-er" class="bilan-doc etat-print-block" data-print-doc="er">
+        ${formalHead("Emplois–ressources (SMT)", "Lecture projet SYCEBNL : emplois (cl. 6) / ressources (cl. 7).")}
         <div class="bilan-grid">
           <div>
             <h4>Emplois</h4>
-            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th>Montant</th></tr></thead>
+            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th class="num">Montant</th></tr></thead>
             <tbody>${lignesEmplois || `<tr><td colspan="3">Aucun emploi</td></tr>`}
             <tr class="bilan-total"><td colspan="2"><strong>Total emplois</strong></td><td class="num"><strong>${money(er.emplois)}</strong></td></tr>
             </tbody></table>
           </div>
           <div>
             <h4>Ressources</h4>
-            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th>Montant</th></tr></thead>
+            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th class="num">Montant</th></tr></thead>
             <tbody>${lignesRessources || `<tr><td colspan="3">Aucune ressource</td></tr>`}
             <tr class="bilan-total"><td colspan="2"><strong>Total ressources</strong></td><td class="num"><strong>${money(er.ressources)}</strong></td></tr>
             </tbody></table>
           </div>
         </div>
         <p style="margin-top:.5rem"><strong>Solde (ressources − emplois)</strong> : <span class="num">${money(er.solde)}</span></p>
+        ${formalFoot}
+      </section>
+      <section id="print-annexes" class="bilan-doc etat-print-block" data-print-doc="annexes">
+        ${formalHead(annexes?.titre || "Annexes / notes OHADA SYCEBNL", "Notes minimales utiles au dépôt / contrôle.")}
+        <table class="bilan-table"><thead><tr><th>Réf.</th><th>Note</th></tr></thead>
+        <tbody>${annexesHtml || `<tr><td colspan="2">Aucune annexe</td></tr>`}</tbody></table>
+        ${formalFoot}
       </section>`;
   }
 
@@ -600,7 +670,16 @@ function bindModuleEvents() {
       const fileInput = (fEcr as HTMLFormElement).querySelector(
         'input[name="pieceFichier"]'
       ) as HTMLInputElement | null;
-      const pieceJointeNom = fileInput?.files?.[0]?.name || undefined;
+      const file = fileInput?.files?.[0];
+      const pieceJointeNom = file?.name || undefined;
+      let pieceJointeBase64: string | undefined;
+      if (file) {
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let binary = "";
+        for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+        pieceJointeBase64 = btoa(binary);
+      }
       const res = await window.dinac.createEcriture({
         journalCode: String(fd.get("journalCode") || "OD"),
         dateEcriture: String(fd.get("dateEcriture")),
@@ -612,6 +691,7 @@ function bindModuleEvents() {
         pieceJustifieeAbsence: !piece && !pieceJointeNom && !!motif,
         motifAbsencePiece: motif || undefined,
         pieceJointeNom,
+        pieceJointeBase64,
         lignes: [
           { compteId: (document.getElementById("c1") as HTMLSelectElement).value, debit: d1, credit: 0 },
           { compteId: (document.getElementById("c2") as HTMLSelectElement).value, debit: 0, credit: c2 || d1 },
@@ -701,14 +781,27 @@ function bindModuleEvents() {
     });
   });
 
-  const btnPrintBilan = document.getElementById("btn-print-bilan");
-  if (btnPrintBilan) {
-    btnPrintBilan.addEventListener("click", () => {
-      document.body.classList.add("print-bilan");
+  document.querySelectorAll("[data-print]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const which = (btn as HTMLElement).getAttribute("data-print") || "bilan";
+      document.body.classList.remove(
+        "print-bilan",
+        "print-cdr",
+        "print-er",
+        "print-annexes"
+      );
+      document.body.classList.add(`print-${which}`);
       window.print();
-      setTimeout(() => document.body.classList.remove("print-bilan"), 500);
+      setTimeout(() => {
+        document.body.classList.remove(
+          "print-bilan",
+          "print-cdr",
+          "print-er",
+          "print-annexes"
+        );
+      }, 500);
     });
-  }
+  });
 }
 
 function renderApp() {
