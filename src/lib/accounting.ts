@@ -1,4 +1,9 @@
 import { query, withTransaction } from "./db";
+import {
+  isBalanced as sycebnlIsBalanced,
+  roundMoney as sycebnlRoundMoney,
+  validateEcritureSycebnl,
+} from "./sycebnl-rules.js";
 
 export type LigneSaisie = {
   compteId: string;
@@ -9,13 +14,11 @@ export type LigneSaisie = {
 };
 
 export function roundMoney(n: number) {
-  return Math.round(n * 100) / 100;
+  return sycebnlRoundMoney(n) as number;
 }
 
 export function isBalanced(lignes: LigneSaisie[]) {
-  const debit = roundMoney(lignes.reduce((s, l) => s + (l.debit || 0), 0));
-  const credit = roundMoney(lignes.reduce((s, l) => s + (l.credit || 0), 0));
-  return debit === credit && debit > 0;
+  return Boolean(sycebnlIsBalanced(lignes));
 }
 
 export async function createEcritureEquilibree(input: {
@@ -31,15 +34,6 @@ export async function createEcritureEquilibree(input: {
   axeFondsId?: string;
   axeBailleurId?: string;
 }) {
-  if (!isBalanced(input.lignes)) {
-    throw new Error("ECRITURE_NON_EQUILIBREE");
-  }
-  for (const l of input.lignes) {
-    if ((l.debit > 0 && l.credit > 0) || (l.debit <= 0 && l.credit <= 0)) {
-      throw new Error("LIGNE_INVALIDE");
-    }
-  }
-
   return withTransaction(async (q) => {
     const exercice = await q<{ id: string }>(
       `SELECT id FROM exercices WHERE cloture = FALSE ORDER BY date_debut DESC LIMIT 1`
@@ -52,42 +46,48 @@ export async function createEcritureEquilibree(input: {
     );
     if (!journal.rows[0]) throw new Error("JOURNAL_INCONNU");
 
-    for (const l of input.lignes) {
-      const compte = await q<{
-        actif: boolean;
-        autorise_saisie: boolean;
-        type_compte: string;
-        classe: number;
-      }>(
-        `SELECT actif, autorise_saisie, type_compte, classe FROM comptes WHERE id = $1`,
-        [l.compteId]
-      );
-      if (!compte.rows[0]?.actif) throw new Error("COMPTE_INCONNU");
-      if (!compte.rows[0].autorise_saisie) throw new Error("COMPTE_NON_AUTORISE");
-    }
-
-    const tresorerie = ["BANQUE", "CAISSE", "MOBILE_MONEY"].includes(
-      journal.rows[0].type_journal
+    const compteIds = [...new Set(input.lignes.map((l) => l.compteId))];
+    const comptesRes = await q<{
+      id: string;
+      numero: string;
+      actif: boolean;
+      autorise_saisie: boolean;
+      type_compte: string;
+      classe: number;
+    }>(
+      `SELECT id, numero, actif, autorise_saisie, type_compte, classe
+       FROM comptes WHERE id = ANY($1::uuid[])`,
+      [compteIds]
     );
-    const charge = (
-      await Promise.all(
-        input.lignes.map(async (l) => {
-          const c = await q<{ type_compte: string; classe: number }>(
-            `SELECT type_compte, classe FROM comptes WHERE id = $1`,
-            [l.compteId]
-          );
-          return c.rows[0];
-        })
-      )
-    ).some((c) => c && (c.type_compte === "charge" || c.classe === 6));
+    const journauxRes = await q<{
+      code: string;
+      type_journal: string;
+      tresorerie?: boolean;
+    }>(`SELECT code, type_journal FROM journaux`);
+    const journauxMeta = journauxRes.rows.map((j) => ({
+      code: j.code,
+      type_journal: j.type_journal,
+      tresorerie: ["BANQUE", "CAISSE", "MOBILE_MONEY"].includes(j.type_journal),
+    }));
 
-    const hasPiece = !!String(input.piece || "").trim();
-    const absenceOk =
-      !!input.pieceJustifieeAbsence &&
-      !!String(input.motifAbsencePiece || "").trim();
-    if ((tresorerie || charge) && !hasPiece && !absenceOk) {
-      throw new Error("PIECE_REQUISE");
-    }
+    const profil = await q<{ type_entite: string }>(
+      `SELECT type_entite FROM organisation_profil ORDER BY modifie_le DESC LIMIT 1`
+    );
+
+    const check = validateEcritureSycebnl({
+      journalCode: input.journalCode,
+      lignes: input.lignes,
+      comptes: comptesRes.rows,
+      journaux: journauxMeta,
+      piece: input.piece,
+      acceptPieceTexte: true,
+      pieceJustifieeAbsence: input.pieceJustifieeAbsence,
+      motifAbsencePiece: input.motifAbsencePiece,
+      axeProjetId: input.axeProjetId,
+      requireAxeProjet:
+        profil.rows[0]?.type_entite === "projet_developpement",
+    }) as { ok: boolean; code?: string };
+    if (!check.ok) throw new Error(check.code || "ECRITURE_INVALIDE");
 
     const num = await q<{ n: number }>(
       `SELECT COALESCE(MAX(numero), 0) + 1 AS n
