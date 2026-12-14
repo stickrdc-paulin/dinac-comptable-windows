@@ -5,7 +5,11 @@ import * as api from "./api";
 import * as store from "./store";
 import type { Snapshot, User } from "./store";
 import * as update from "./update";
-import { computeEmploisRessources } from "./sycebnl";
+import {
+  computeEmploisRessources,
+  computeBilanSycebnl,
+  buildAnnexesSycebnl,
+} from "./sycebnl";
 
 /** Parité web / Windows — mêmes groupes et libellés métier FR (réf. Sage). */
 const NAV_GROUPS = [
@@ -287,13 +291,14 @@ function moduleBody(): string {
           `<option value="${esc(j.code)}">${esc(j.code)} — ${esc(j.libelle || "")}</option>`
       )
       .join("");
-    const axeProjetOpts = (s.axes || [])
-      .filter((a: any) => a.type_axe === "projet")
-      .map(
-        (a: any) =>
-          `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`
-      )
-      .join("");
+    const axeOpts = (type: string) =>
+      (s.axes || [])
+        .filter((a: any) => a.type_axe === type)
+        .map(
+          (a: any) =>
+            `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`
+        )
+        .join("");
     return `<h2>Saisie d'écritures · SYCEBNL</h2>
       <form id="f-ecriture">
         <label>Journal</label>
@@ -307,10 +312,14 @@ function moduleBody(): string {
         <label>Motif si pas de pièce</label>
         <input name="motifAbsencePiece" placeholder="ex. reçu oral en attente" />
         <label>Axe projet</label>
-        <select name="axeProjetId"><option value="">—</option>${axeProjetOpts}</select>
+        <select name="axeProjetId"><option value="">—</option>${axeOpts("projet")}</select>
+        <label>Axe fonds</label>
+        <select name="axeFondsId"><option value="">—</option>${axeOpts("fonds")}</select>
+        <label>Axe bailleur</label>
+        <select name="axeBailleurId"><option value="">—</option>${axeOpts("bailleur")}</select>
         <label>Libellé</label>
         <input name="libelle" required />
-        <p class="hint">Deux lignes, débit = crédit. Trésorerie / dépense : pièce ou motif.</p>
+        <p class="hint">Deux lignes, débit = crédit. Axes projet / fonds / bailleur. Trésorerie / dépense : pièce ou motif.</p>
         <label>Compte D</label>
         <select id="c1">${comptesOpts}</select>
         <label>Débit</label>
@@ -461,34 +470,56 @@ function moduleBody(): string {
 
   if (moduleId === "etats") {
     const er = computeEmploisRessources(s.ecritures, s.comptes);
-    return `<h2>États SYCEBNL</h2>
-      <p class="hint">Emplois–ressources simplifié (pilote SMT) + lecture classes 6/7.</p>
-      <h3 class="subh">Emplois–ressources</h3>
+    const profil = s.profil;
+    const bilan = computeBilanSycebnl(s.ecritures, s.comptes, {
+      date: new Date().toISOString().slice(0, 10),
+      libelleEntite: profil?.libelle || "DINAC",
+      exercice:
+        (s.exercices || []).find((e: any) => !e.cloture)?.libelle ||
+        (s.exercices || [])[0]?.code ||
+        "",
+    });
+    const annexes = buildAnnexesSycebnl({
+      comparatif: false,
+      axesResume: `Axes : ${(s.axes || []).map((a: any) => a.code).join(", ") || "—"}`,
+    });
+    const posteHtml = (cote: any) =>
+      (cote.postes || [])
+        .map(
+          (p: any) =>
+            `<tr><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${money(p.montant)}</strong></td></tr>` +
+            (p.lignes || [])
+              .map(
+                (l: any) =>
+                  `<tr><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td></tr>`
+              )
+              .join("")
+        )
+        .join("");
+    return `<h2>États · OHADA SYCEBNL</h2>
+      <p class="hint">Bilan professionnel + CDR / Emplois–ressources (aligné Windows).</p>
+      <h3 class="subh">Bilan</h3>
+      <p class="${bilan.equilibre ? "okmsg" : "err"}">${bilan.equilibre ? "Bilan équilibré" : `Écart ${money(bilan.ecart)}`}</p>
+      <h4>ACTIF · ${money(bilan.actif.total)}</h4>
+      <table><thead><tr><th>N°</th><th>Poste</th><th>Montant</th></tr></thead>
+      <tbody>${posteHtml(bilan.actif) || "<tr><td colspan=3>—</td></tr>"}</tbody></table>
+      <h4>PASSIF · ${money(bilan.passif.total)}</h4>
+      <table><thead><tr><th>N°</th><th>Poste</th><th>Montant</th></tr></thead>
+      <tbody>${posteHtml(bilan.passif) || "<tr><td colspan=3>—</td></tr>"}</tbody></table>
+      <h3 class="subh">CDR / Emplois–ressources</h3>
       <table><tbody>
-        <tr><td>Emplois (charges)</td><td class="num">${money(er.emplois)}</td></tr>
-        <tr><td>Ressources</td><td class="num">${money(er.ressources)}</td></tr>
-        <tr><td><strong>Solde</strong></td><td class="num"><strong>${money(er.solde)}</strong></td></tr>
+        <tr><td>Emplois / charges</td><td class="num">${money(er.emplois)}</td></tr>
+        <tr><td>Ressources / produits</td><td class="num">${money(er.ressources)}</td></tr>
+        <tr><td><strong>Solde / résultat</strong></td><td class="num"><strong>${money(er.solde)}</strong></td></tr>
       </tbody></table>
-      <h3 class="subh">Emplois (détail)</h3>
-      <table><thead><tr><th>Compte</th><th>Montant</th></tr></thead>
-      <tbody>${
-        er.lignesEmplois
-          .map(
-            (r) =>
-              `<tr><td>${esc(r.numero)} ${esc(r.libelle)}</td><td class="num">${money(r.montant)}</td></tr>`
-          )
-          .join("") || "<tr><td colspan=2>Aucun emploi.</td></tr>"
-      }</tbody></table>
-      <h3 class="subh">Ressources (détail)</h3>
-      <table><thead><tr><th>Compte</th><th>Montant</th></tr></thead>
-      <tbody>${
-        er.lignesRessources
-          .map(
-            (r) =>
-              `<tr><td>${esc(r.numero)} ${esc(r.libelle)}</td><td class="num">${money(r.montant)}</td></tr>`
-          )
-          .join("") || "<tr><td colspan=2>Aucune ressource.</td></tr>"
-      }</tbody></table>`;
+      <h3 class="subh">Annexes</h3>
+      <table><thead><tr><th>Réf.</th><th>Note</th></tr></thead>
+      <tbody>${(annexes.items || [])
+        .map(
+          (a: any) =>
+            `<tr><td>${esc(a.code)}</td><td><strong>${esc(a.libelle)}</strong><br/>${esc(a.texte)}</td></tr>`
+        )
+        .join("")}</tbody></table>`;
   }
 
   return `<h2>Export</h2>
@@ -664,6 +695,8 @@ function renderApp() {
           piece,
           libelle: String(fd.get("libelle")),
           axeProjetId: String(fd.get("axeProjetId") || "") || undefined,
+          axeFondsId: String(fd.get("axeFondsId") || "") || undefined,
+          axeBailleurId: String(fd.get("axeBailleurId") || "") || undefined,
           pieceJustifieeAbsence: !piece && !pieceJointeNom && !!motif,
           motifAbsencePiece: motif || undefined,
           pieceJointeNom,

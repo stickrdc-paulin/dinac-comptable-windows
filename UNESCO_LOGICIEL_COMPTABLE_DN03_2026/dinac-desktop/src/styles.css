@@ -599,42 +599,48 @@ button.func-card:focus,
   font-size: 0.75rem;
   color: var(--muted);
 }
+.dash-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.65rem;
+  margin: 0.75rem 0 1rem;
+}
+.dash-kpi {
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: 0.65rem 0.75rem;
+}
+.dash-kpi span {
+  display: block;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  font-weight: 700;
+}
+.dash-kpi strong {
+  display: block;
+  font-size: 1.05rem;
+  margin-top: 0.2rem;
+}
+.dash-kpi small {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-top: 0.15rem;
+}
 
 @media print {
-  body.print-bilan .sidebar,
-  body.print-bilan .topbar,
-  body.print-bilan .no-print,
-  body.print-bilan .nav,
-  body.print-bilan .actions,
-  body.print-cdr .sidebar,
-  body.print-cdr .topbar,
-  body.print-cdr .no-print,
-  body.print-cdr .nav,
-  body.print-cdr .actions,
-  body.print-er .sidebar,
-  body.print-er .topbar,
-  body.print-er .no-print,
-  body.print-er .nav,
-  body.print-er .actions,
-  body.print-annexes .sidebar,
-  body.print-annexes .topbar,
-  body.print-annexes .no-print,
-  body.print-annexes .nav,
-  body.print-annexes .actions {
+  body[class*="print-"] .sidebar,
+  body[class*="print-"] .topbar,
+  body[class*="print-"] .no-print,
+  body[class*="print-"] .nav,
+  body[class*="print-"] .actions {
     display: none !important;
   }
-  body.print-bilan .shell,
-  body.print-bilan .workspace,
-  body.print-bilan #app,
-  body.print-cdr .shell,
-  body.print-cdr .workspace,
-  body.print-cdr #app,
-  body.print-er .shell,
-  body.print-er .workspace,
-  body.print-er #app,
-  body.print-annexes .shell,
-  body.print-annexes .workspace,
-  body.print-annexes #app {
+  body[class*="print-"] .shell,
+  body[class*="print-"] .workspace,
+  body[class*="print-"] #app {
     display: block !important;
     background: #fff !important;
     margin: 0 !important;
@@ -644,13 +650,15 @@ button.func-card:focus,
   body.print-bilan .etat-print-block:not([data-print-doc="bilan"]),
   body.print-cdr .etat-print-block:not([data-print-doc="cdr"]),
   body.print-er .etat-print-block:not([data-print-doc="er"]),
-  body.print-annexes .etat-print-block:not([data-print-doc="annexes"]) {
+  body.print-annexes .etat-print-block:not([data-print-doc="annexes"]),
+  body.print-journaux .etat-print-block:not([data-print-doc="journaux"]),
+  body.print-gl .etat-print-block:not([data-print-doc="gl"]),
+  body.print-balance .etat-print-block:not([data-print-doc="balance"]),
+  body.print-aux .etat-print-block:not([data-print-doc="aux"]),
+  body.print-audit .etat-print-block:not([data-print-doc="audit"]) {
     display: none !important;
   }
-  body.print-bilan .bilan-doc,
-  body.print-cdr .bilan-doc,
-  body.print-er .bilan-doc,
-  body.print-annexes .bilan-doc {
+  body[class*="print-"] .bilan-doc {
     border: none;
     padding: 0;
   }

@@ -540,6 +540,71 @@ function createLocalStore(getRoot) {
     return { record, pending: readOutbox().length };
   }
 
+  function setRelevePointe(releveId, pointe) {
+    const banque = loadEntity("banque") || {
+      comptes_bancaires: [],
+      releves: [],
+    };
+    const releves = banque.releves || [];
+    const r = releves.find((x) => x.id === releveId);
+    if (!r) throw new Error("RELEVE_INCONNU");
+    r.pointe = !!pointe;
+    saveEntity("banque", banque);
+    appendOutbox({
+      client_op_id: randomUUID(),
+      entity: "banque",
+      action: "pointage_releve",
+      payload: { id: releveId, pointe: !!pointe },
+      created_at: new Date().toISOString(),
+    });
+    return { record: r, pending: readOutbox().length };
+  }
+
+  function setLignePointe(ligneId, pointe) {
+    const ecritures = loadEntity("ecritures");
+    for (const e of ecritures) {
+      for (const l of e.lignes || []) {
+        if (l.id === ligneId) {
+          l.pointe = !!pointe;
+          saveEntity("ecritures", ecritures);
+          appendOutbox({
+            client_op_id: randomUUID(),
+            entity: "ecritures",
+            action: "pointage_ligne",
+            payload: { ligneId, pointe: !!pointe },
+            created_at: new Date().toISOString(),
+          });
+          return { record: l, pending: readOutbox().length };
+        }
+      }
+    }
+    throw new Error("LIGNE_INCONNUE");
+  }
+
+  function mouvementsBanqueLocaux() {
+    const comptes = loadEntity("comptes");
+    const byId = new Map((comptes || []).map((c) => [c.id, c]));
+    const rows = [];
+    for (const e of loadEntity("ecritures") || []) {
+      for (const l of e.lignes || []) {
+        const c = byId.get(l.compte_id);
+        if (!c || Number(c.classe) !== 5) continue;
+        rows.push({
+          ligne_id: l.id,
+          date: e.date_ecriture,
+          journal: e.journal_code,
+          numero: e.numero,
+          compte: c.numero,
+          libelle: l.libelle || e.libelle,
+          debit: Number(l.debit || 0),
+          credit: Number(l.credit || 0),
+          pointe: !!l.pointe,
+        });
+      }
+    }
+    return rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  }
+
   function createTiersLocal(payload) {
     const now = new Date().toISOString();
     const id = randomUUID();
@@ -657,6 +722,9 @@ function createLocalStore(getRoot) {
     computeEtats,
     createEcritureLocal,
     createTiersLocal,
+    setRelevePointe,
+    setLignePointe,
+    mouvementsBanqueLocaux,
     exportCsv,
     savePieceJointeLocale,
     resolvePieceJointePath,

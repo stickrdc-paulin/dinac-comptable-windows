@@ -891,7 +891,36 @@ ipcMain.handle("modules:snapshot", () => {
     axes: store.loadEntity("axes"),
     balance: store.computeBalance(),
     etats: store.computeEtats(),
+    mouvementsBanque: store.mouvementsBanqueLocaux(),
   };
+});
+
+ipcMain.handle("modules:setRelevePointe", (_e, payload) => {
+  try {
+    return {
+      ok: true,
+      ...store.setRelevePointe(payload?.id, payload?.pointe),
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      erreur: e instanceof Error ? e.message : "Pointage relevé impossible",
+    };
+  }
+});
+
+ipcMain.handle("modules:setLignePointe", (_e, payload) => {
+  try {
+    return {
+      ok: true,
+      ...store.setLignePointe(payload?.ligneId, payload?.pointe),
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      erreur: e instanceof Error ? e.message : "Pointage ligne impossible",
+    };
+  }
 });
 
 ipcMain.handle("modules:grandLivre", (_e, compteId) =>

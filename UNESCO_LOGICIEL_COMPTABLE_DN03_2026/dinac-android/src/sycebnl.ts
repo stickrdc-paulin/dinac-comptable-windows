@@ -1,5 +1,5 @@
 /**
- * Bridge SYCEBNL pour dinac-android (extension 0.1.9) — délègue au référentiel partagé.
+ * Bridge SYCEBNL pour dinac-android — délègue au référentiel partagé.
  */
 export {
   roundMoney,
@@ -9,6 +9,13 @@ export {
   comptesAutorises,
   UI_SIGLE,
 } from "../../dinac-referentiel-sycebnl/rules.js";
+
+export {
+  computeBilanSycebnl,
+  appliquerComparatifN1,
+  bilanToCsv,
+  buildAnnexesSycebnl,
+} from "../../dinac-referentiel-sycebnl/bilan.js";
 
 export type LigneSaisie = {
   compteId?: string;

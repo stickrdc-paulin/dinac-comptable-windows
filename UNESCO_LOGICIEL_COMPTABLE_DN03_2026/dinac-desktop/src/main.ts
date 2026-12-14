@@ -39,7 +39,16 @@ let error = "";
 let syncTimer: number | undefined;
 let expireLe: string | null = null;
 let moduleId: ModuleId = "accueil";
+let journalFilterId: string | null = null;
 let snap: Awaited<ReturnType<typeof window.dinac.snapshot>> | null = null;
+
+const ROLE_LABELS: Record<string, string> = {
+  administrateur: "Ordonnateur",
+  validateur: "Validateur",
+  saisie: "Préparateur",
+  tresorerie: "Vérificateur",
+  consultation: "Lecteur",
+};
 let appVersion = "";
 let updateBanner: { version: string; state: "available" | "downloading" | "downloaded" } | null =
   null;
@@ -260,14 +269,34 @@ function moduleBody(): string {
       )
       .join("");
     const profil = (s as { profil?: { regime?: string; type_entite?: string; libelle?: string } }).profil;
-    return `<h2>Accueil</h2>
-      <p class="page-sub">Référentiel <strong>SYCEBNL</strong>${profil?.regime ? ` · régime ${esc(profil.regime.toUpperCase())}` : ""}${profil?.type_entite ? ` · ${esc(profil.type_entite.replace(/_/g, " "))}` : ""}. Cycle : saisie → journaux → grand livre → balance.</p>
+    const et = (s.etats || {}) as {
+      bilan?: { equilibre?: boolean; actif?: { total?: number }; passif?: { total?: number }; resultat?: number };
+      charges?: number;
+      produits?: number;
+      resultat?: number;
+    };
+    const b = et.bilan;
+    const ex = exerciceCourant();
+    const pjOk = (s.ecritures || []).filter(
+      (e: { piece?: string; piece_jointe_nom?: string; motif_absence_piece?: string }) =>
+        e.piece || e.piece_jointe_nom || e.motif_absence_piece
+    ).length;
+    return `<h2>Accueil · tableau de bord SYCEBNL</h2>
+      <p class="page-sub">Référentiel <strong>OHADA SYCEBNL</strong>${profil?.regime ? ` · régime ${esc(profil.regime.toUpperCase())}` : ""}${profil?.type_entite ? ` · ${esc(profil.type_entite.replace(/_/g, " "))}` : ""} · ${esc(profil?.libelle || "DINAC")}.</p>
+      <div class="dash-kpis">
+        <div class="dash-kpi"><span>Exercice</span><strong>${esc(ex?.libelle || ex?.code || "—")}</strong></div>
+        <div class="dash-kpi"><span>Bilan</span><strong class="${b?.equilibre ? "ok-text" : "err"}">${b?.equilibre ? "Équilibré" : "Écart"}</strong><small>Actif ${money(b?.actif?.total || 0)} · Passif ${money(b?.passif?.total || 0)}</small></div>
+        <div class="dash-kpi"><span>Résultat (CDR)</span><strong>${money(et.resultat || b?.resultat || 0)}</strong><small>Charges ${money(et.charges || 0)} · Produits ${money(et.produits || 0)}</small></div>
+        <div class="dash-kpi"><span>Pièces</span><strong>${pjOk}/${s.ecritures?.length || 0}</strong><small>écritures avec pièce / motif</small></div>
+        <div class="dash-kpi"><span>Sync</span><strong>${pending}</strong><small>${online ? "en ligne" : "hors ligne"} · NAS ${nasOk ? "OK" : "KO"}</small></div>
+      </div>
+      <p class="page-sub">Cycle pro : saisie → journaux → grand livre → balance → états (bilan / CDR / emplois–ressources).</p>
       <div class="func-grid">${tiles}</div>
       <table style="margin-top:1.1rem"><tbody>
-        <tr><td>Comptes</td><td class="num">${s.comptes?.length || 0}</td></tr>
+        <tr><td>Comptes plan</td><td class="num">${s.comptes?.length || 0}</td></tr>
         <tr><td>Écritures</td><td class="num">${s.ecritures?.length || 0}</td></tr>
         <tr><td>Tiers</td><td class="num">${s.tiers?.length || 0}</td></tr>
-        <tr><td>File sync</td><td class="num">${pending}</td></tr>
+        <tr><td>Journaux</td><td class="num">${(s.journaux || []).length}</td></tr>
       </tbody></table>`;
   }
 
@@ -301,13 +330,20 @@ function moduleBody(): string {
   }
 
   if (moduleId === "rh") {
+    const agents = (s.tiers || []).filter((t: { type_tiers: string }) =>
+      ["agent", "prestataire"].includes(t.type_tiers)
+    );
     return `<h2>RH — paiements agents</h2>
-      <p>Module RH web (bonus) pour préparer les paiements agents / prestataires.</p>
-      <p class="hint">Sur Windows : consultation du rôle session. Saisie RH complète → <strong>dinac.stickrdc.cd/rh</strong> (connecté).</p>
-      <p>Session : <strong>${esc(user?.nomComplet || "")}</strong> · ${esc(user?.role || "")}</p>
-      <div class="actions">
-        <button type="button" class="secondary nav-mod" data-mod="ecritures">Aller à la saisie d'écritures</button>
-        <button type="button" class="secondary nav-mod" data-mod="auxiliaire">Voir les tiers</button>
+      <p class="page-sub">Vue locale des tiers agents / prestataires (préparation). Comptabilisation complète → web connecté.</p>
+      <p>Session : <strong>${esc(user?.nomComplet || "")}</strong> · ${esc(ROLE_LABELS[user?.role || ""] || user?.role || "")}</p>
+      <table><thead><tr><th>Code</th><th>Nom</th><th>Type</th></tr></thead>
+      <tbody>${agents.map((t: { code: string; nom: string; type_tiers: string }) =>
+        `<tr><td>${esc(t.code)}</td><td>${esc(t.nom)}</td><td>${esc(t.type_tiers)}</td></tr>`
+      ).join("") || `<tr><td colspan="3">Aucun agent / prestataire en cache — créez-les dans Auxiliaire ou sur le web.</td></tr>`}</tbody></table>
+      <div class="actions" style="margin-top:.75rem">
+        <button type="button" class="secondary nav-mod" data-mod="auxiliaire">Gérer les tiers</button>
+        <button type="button" class="secondary nav-mod" data-mod="ecritures">Saisir une écriture</button>
+        <a class="btn secondary" href="https://dinac.stickrdc.cd/rh" target="_blank" rel="noreferrer">Ouvrir RH web</a>
       </div>`;
   }
 
@@ -368,53 +404,146 @@ function moduleBody(): string {
   }
 
   if (moduleId === "journaux") {
-    return `<h2>Journaux</h2>
-      <p class="page-sub">Consulter les pièces par journal. Pour saisir : <button type="button" class="secondary nav-mod" data-mod="ecritures">Saisie d'écritures</button></p>
-      <table><thead><tr><th>Code</th><th>Libellé</th><th>Type</th><th>Écritures</th></tr></thead><tbody>
-      ${(s.journaux || []).map((j: { code: string; libelle: string; type_journal: string; id: string }) => {
-        const n = (s.ecritures || []).filter((e: { journal_id: string }) => e.journal_id === j.id).length;
-        return `<tr><td>${esc(j.code)}</td><td>${esc(j.libelle)}</td><td>${esc(j.type_journal)}</td><td class="num">${n}</td></tr>`;
-      }).join("")}
-    </tbody></table>`;
+    const journaux = s.journaux || [];
+    const selected =
+      journaux.find((j: { id: string }) => j.id === journalFilterId) ||
+      journaux[0] ||
+      null;
+    const sid = selected?.id || "";
+    const pieces = (s.ecritures || [])
+      .filter((e: { journal_id: string }) => !sid || e.journal_id === sid)
+      .slice()
+      .sort((a: { date_ecriture: string; numero: number }, b: { date_ecriture: string; numero: number }) =>
+        String(b.date_ecriture).localeCompare(String(a.date_ecriture)) || b.numero - a.numero
+      )
+      .slice(0, 80);
+    return `<h2>Journaux · OHADA SYCEBNL</h2>
+      <p class="page-sub">Pièces par journal (réf. / libellé / pièce). Saisie : <button type="button" class="secondary nav-mod" data-mod="ecritures">Saisie d'écritures</button></p>
+      <div class="actions no-print">
+        <label>Journal <select id="jnl-filter">${journaux.map((j: { id: string; code: string; libelle: string }) =>
+          `<option value="${esc(j.id)}"${j.id === sid ? " selected" : ""}>${esc(j.code)} — ${esc(j.libelle)}</option>`
+        ).join("")}</select></label>
+        <button type="button" class="secondary" data-print-doc="journaux">Imprimer / PDF</button>
+      </div>
+      <section id="print-journaux" class="bilan-doc etat-print-block" data-print-doc="journaux">
+        <header class="etat-formel-head">
+          <div class="etat-formel-brand">DINAC · Journal ${esc(selected?.code || "")}</div>
+          <h3>${esc(selected?.libelle || "Journaux")}</h3>
+          <p class="page-sub">OHADA SYCEBNL — consultation des pièces</p>
+        </header>
+        <table class="bilan-table"><thead><tr><th>Code</th><th>Libellé</th><th>Type</th><th class="num">Nb</th></tr></thead><tbody>
+        ${journaux.map((j: { code: string; libelle: string; type_journal: string; id: string }) => {
+          const n = (s.ecritures || []).filter((e: { journal_id: string }) => e.journal_id === j.id).length;
+          return `<tr${j.id === sid ? ' class="bilan-poste"' : ""}><td>${esc(j.code)}</td><td>${esc(j.libelle)}</td><td>${esc(j.type_journal)}</td><td class="num">${n}</td></tr>`;
+        }).join("")}
+        </tbody></table>
+        <h4 style="margin-top:1rem">Pièces du journal</h4>
+        <table class="bilan-table"><thead><tr><th>Date</th><th>N°</th><th>Libellé</th><th>Pièce</th></tr></thead>
+        <tbody>${pieces.map((e: { date_ecriture: string; numero: number; libelle: string; piece?: string; piece_jointe_nom?: string }) =>
+          `<tr><td>${esc(e.date_ecriture)}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(e.piece_jointe_nom || e.piece || "—")}</td></tr>`
+        ).join("") || `<tr><td colspan="4">Aucune pièce</td></tr>`}</tbody></table>
+        <footer class="etat-formel-foot">DINAC Comptable — journal SYCEBNL</footer>
+      </section>`;
   }
 
   if (moduleId === "grand-livre") {
-    return `<h2>Grand livre</h2>
-      <label>Compte</label><select id="gl-compte"><option value="">— tous —</option>${s.comptes.map((c) => `<option value="${esc(c.id)}">${esc(c.numero)} ${esc(c.libelle)}</option>`).join("")}</select>
-      <button type="button" id="btn-gl" class="secondary" style="margin:.5rem 0">Afficher</button>
-      <div id="gl-out"></div>`;
+    return `<h2>Grand livre · OHADA SYCEBNL</h2>
+      <p class="page-sub">Mouvements par compte avec cumul — document imprimable.</p>
+      <div class="actions no-print">
+        <label>Compte <select id="gl-compte"><option value="">— tous —</option>${s.comptes.map((c) => `<option value="${esc(c.id)}">${esc(c.numero)} ${esc(c.libelle)}</option>`).join("")}</select></label>
+        <button type="button" id="btn-gl" class="secondary">Afficher</button>
+        <button type="button" class="secondary" data-print-doc="gl">Imprimer / PDF</button>
+      </div>
+      <section id="print-gl" class="bilan-doc etat-print-block" data-print-doc="gl">
+        <header class="etat-formel-head">
+          <div class="etat-formel-brand">DINAC · Grand livre</div>
+          <h3>Grand livre</h3>
+          <p class="page-sub">OHADA SYCEBNL — consultation des mouvements</p>
+        </header>
+        <div id="gl-out"><p class="hint">Choisissez un compte puis Afficher.</p></div>
+        <footer class="etat-formel-foot">DINAC Comptable — grand livre SYCEBNL</footer>
+      </section>`;
   }
 
   if (moduleId === "balance") {
-    return `<h2>Balance (locale)</h2>
-      <table><thead><tr><th>N°</th><th>Libellé</th><th>Débit</th><th>Crédit</th><th>Solde</th></tr></thead>
-      <tbody>${(s.balance || []).map((b: { numero: string; libelle: string; debit: number; credit: number; solde: number }) =>
-        `<tr><td class="num">${esc(b.numero)}</td><td>${esc(b.libelle)}</td><td class="num">${money(b.debit)}</td><td class="num">${money(b.credit)}</td><td class="num">${money(b.solde)}</td></tr>`
-      ).join("") || "<tr><td colspan=5>Aucune écriture locale.</td></tr>"}</tbody></table>`;
+    const rows = s.balance || [];
+    const totD = rows.reduce((a: number, b: { debit: number }) => a + Number(b.debit || 0), 0);
+    const totC = rows.reduce((a: number, b: { credit: number }) => a + Number(b.credit || 0), 0);
+    return `<h2>Balance · OHADA SYCEBNL</h2>
+      <p class="page-sub">Balance générale locale — imprimable / PDF.</p>
+      <div class="actions no-print">
+        <button type="button" data-print-doc="balance">Imprimer Balance / PDF</button>
+        <button type="button" class="secondary" data-exp="balance">Export Balance CSV</button>
+      </div>
+      <section id="print-balance" class="bilan-doc etat-print-block" data-print-doc="balance">
+        <header class="etat-formel-head">
+          <div class="etat-formel-brand">DINAC · Balance générale</div>
+          <h3>Balance</h3>
+          <p class="page-sub">OHADA SYCEBNL — ${esc(exerciceCourant()?.libelle || "")}</p>
+        </header>
+        <table class="bilan-table"><thead><tr><th>N°</th><th>Libellé</th><th class="num">Débit</th><th class="num">Crédit</th><th class="num">Solde</th></tr></thead>
+        <tbody>${rows.map((b: { numero: string; libelle: string; debit: number; credit: number; solde: number }) =>
+          `<tr><td class="num">${esc(b.numero)}</td><td>${esc(b.libelle)}</td><td class="num">${money(b.debit)}</td><td class="num">${money(b.credit)}</td><td class="num">${money(b.solde)}</td></tr>`
+        ).join("") || "<tr><td colspan=5>Aucune écriture locale.</td></tr>"}
+        <tr class="bilan-total"><td colspan="2"><strong>Totaux</strong></td><td class="num"><strong>${money(totD)}</strong></td><td class="num"><strong>${money(totC)}</strong></td><td class="num"><strong>${money(totD - totC)}</strong></td></tr>
+        </tbody></table>
+        <footer class="etat-formel-foot">Document destiné à la consultation / dépôt — DINAC Comptable</footer>
+      </section>`;
   }
 
   if (moduleId === "auxiliaire") {
-    return `<h2>Auxiliaire (tiers)</h2>
-      <form id="f-tiers" class="grid-2">
+    const tiers = s.tiers || [];
+    const mvByTiers = new Map<string, number>();
+    for (const e of s.ecritures || []) {
+      for (const l of e.lignes || []) {
+        const tid = (l as { tiers_id?: string }).tiers_id;
+        if (!tid) continue;
+        mvByTiers.set(tid, (mvByTiers.get(tid) || 0) + 1);
+      }
+    }
+    return `<h2>Auxiliaire (tiers) · SYCEBNL</h2>
+      <p class="page-sub">Fournisseurs / clients / agents — compte collectif et mouvements locaux.</p>
+      <form id="f-tiers" class="grid-2 no-print">
         <div><label>Code</label><input name="code" required/></div>
         <div><label>Nom</label><input name="nom" required/></div>
         <div><label>Type</label><select name="type_tiers"><option>fournisseur</option><option>client</option><option>autre</option><option>agent</option><option>prestataire</option></select></div>
         <div style="display:flex;align-items:flex-end"><button type="submit">Ajouter</button></div>
       </form>
-      <table><thead><tr><th>Code</th><th>Nom</th><th>Type</th></tr></thead>
-      <tbody>${(s.tiers || []).map((t: { code: string; nom: string; type_tiers: string }) =>
-        `<tr><td>${esc(t.code)}</td><td>${esc(t.nom)}</td><td>${esc(t.type_tiers)}</td></tr>`
-      ).join("")}</tbody></table>`;
+      <div class="actions no-print"><button type="button" class="secondary" data-print-doc="aux">Imprimer / PDF</button></div>
+      <section id="print-aux" class="bilan-doc etat-print-block" data-print-doc="aux">
+        <header class="etat-formel-head">
+          <div class="etat-formel-brand">DINAC · Auxiliaire</div>
+          <h3>Tiers</h3>
+        </header>
+        <table class="bilan-table"><thead><tr><th>Code</th><th>Nom</th><th>Type</th><th class="num">Mouv.</th></tr></thead>
+        <tbody>${tiers.map((t: { id?: string; code: string; nom: string; type_tiers: string }) =>
+          `<tr><td>${esc(t.code)}</td><td>${esc(t.nom)}</td><td>${esc(t.type_tiers)}</td><td class="num">${mvByTiers.get(t.id || "") || 0}</td></tr>`
+        ).join("") || "<tr><td colspan=4>Aucun tiers.</td></tr>"}</tbody></table>
+        <footer class="etat-formel-foot">Lettrage avancé : web connecté — DINAC</footer>
+      </section>`;
   }
 
   if (moduleId === "banque") {
     const b = s.banque || { comptes_bancaires: [], releves: [] };
-    return `<h2>Rapprochement bancaire</h2>
-      <p class="hint">Consultation locale (pointage avancé = sync cloud). Comptes banque : ${(b.comptes_bancaires || []).length}</p>
-      <table><thead><tr><th>Date</th><th>Libellé</th><th>Montant</th><th>Pointé</th></tr></thead>
-      <tbody>${(b.releves || []).slice(0, 50).map((r: { date_operation: string; libelle: string; montant: number; pointe: boolean }) =>
-        `<tr><td>${esc(r.date_operation)}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.montant)}</td><td>${r.pointe ? "oui" : "non"}</td></tr>`
-      ).join("") || "<tr><td colspan=4>Aucun relevé en cache.</td></tr>"}</tbody></table>`;
+    const mvt = ((s as { mouvementsBanque?: Array<{
+      ligne_id: string; date: string; journal: string; compte: string; libelle: string;
+      debit: number; credit: number; pointe: boolean;
+    }> }).mouvementsBanque || []).slice(0, 80);
+    return `<h2>Rapprochement bancaire · local</h2>
+      <p class="page-sub">Pointage local des relevés et des écritures classe 5 (indépendant du NAS). Import CSV avancé = web.</p>
+      <p class="hint">Comptes banque : ${(b.comptes_bancaires || []).length} · Relevés : ${(b.releves || []).length}</p>
+      <h3>Relevés</h3>
+      <table><thead><tr><th>Date</th><th>Libellé</th><th class="num">Montant</th><th>Pointé</th><th class="no-print"></th></tr></thead>
+      <tbody>${(b.releves || []).slice(0, 50).map((r: { id?: string; date_operation: string; libelle: string; montant: number; pointe: boolean }) =>
+        `<tr><td>${esc(r.date_operation)}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.montant)}</td><td>${r.pointe ? "oui" : "non"}</td>
+        <td class="no-print">${r.id ? `<button type="button" class="secondary btn-pointe-releve" data-id="${esc(r.id)}" data-pointe="${r.pointe ? "0" : "1"}">${r.pointe ? "Dépointer" : "Pointer"}</button>` : ""}</td></tr>`
+      ).join("") || "<tr><td colspan=5>Aucun relevé en cache — sync ou web.</td></tr>"}</tbody></table>
+      <h3 style="margin-top:1rem">Écritures trésorerie (cl. 5)</h3>
+      <table><thead><tr><th>Date</th><th>Jnl</th><th>Compte</th><th>Libellé</th><th class="num">D</th><th class="num">C</th><th>Pointé</th><th class="no-print"></th></tr></thead>
+      <tbody>${mvt.map((r) =>
+        `<tr><td>${esc(r.date)}</td><td>${esc(r.journal)}</td><td class="num">${esc(r.compte)}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.debit)}</td><td class="num">${money(r.credit)}</td><td>${r.pointe ? "oui" : "non"}</td>
+        <td class="no-print"><button type="button" class="secondary btn-pointe-ligne" data-id="${esc(r.ligne_id)}" data-pointe="${r.pointe ? "0" : "1"}">${r.pointe ? "Dépointer" : "Pointer"}</button></td></tr>`
+      ).join("") || "<tr><td colspan=8>Aucun mouvement classe 5 local.</td></tr>"}</tbody></table>`;
   }
 
   if (moduleId === "etats") {
@@ -605,18 +734,39 @@ function moduleBody(): string {
   }
 
   if (moduleId === "utilisateurs") {
-    return `<h2>Droits / utilisateurs</h2>
-      <p>Session : <strong>${esc(user?.nomComplet || "")}</strong> · rôle <strong>${esc(user?.role || "")}</strong></p>
-      <p class="hint">Création / changement de rôle des 5 comptes nominatifs : en ligne sur dinac.stickrdc.cd (admin). Le desktop respecte le rôle de la session locale.</p>
-      <p>Exercice ouvert : ${esc((s.exercices || []).find((e: { cloture: boolean }) => !e.cloture)?.libelle || "—")}</p>`;
+    const roles = [
+      ["administrateur", "Ordonnateur", "Pilotage + utilisateurs (plafond 5)"],
+      ["validateur", "Validateur", "Plan, états, saisie, banque"],
+      ["saisie", "Préparateur", "Écritures, tiers, RH préparation"],
+      ["tresorerie", "Vérificateur", "Rapprochement / pointage"],
+      ["consultation", "Lecteur", "Consultation + exports"],
+    ];
+    return `<h2>Droits / utilisateurs · SYCEBNL</h2>
+      <p class="page-sub">Session locale : <strong>${esc(user?.nomComplet || "")}</strong> · <strong>${esc(ROLE_LABELS[user?.role || ""] || user?.role || "")}</strong> (${esc(user?.role || "")})</p>
+      <p>Exercice ouvert : ${esc((s.exercices || []).find((e: { cloture: boolean }) => !e.cloture)?.libelle || "—")}</p>
+      <table class="bilan-table"><thead><tr><th>Clé</th><th>Libellé métier</th><th>Périmètre</th></tr></thead>
+      <tbody>${roles.map(([k, l, p]) =>
+        `<tr${k === user?.role ? ' class="bilan-poste"' : ""}><td>${esc(k)}</td><td>${esc(l)}</td><td>${esc(p)}</td></tr>`
+      ).join("")}</tbody></table>
+      <p class="hint">Création / changement de rôle des 5 comptes nominatifs : <a href="https://dinac.stickrdc.cd/utilisateurs" target="_blank" rel="noreferrer">dinac.stickrdc.cd/utilisateurs</a> (Ordonnateur). Le desktop applique le rôle de la session.</p>`;
   }
 
   if (moduleId === "tracabilite") {
-    return `<h2>Traçabilité</h2>
-      <table><thead><tr><th>Quand</th><th>Action</th><th>Entité</th></tr></thead>
-      <tbody>${(s.audit || []).slice(0, 80).map((a: { cree_le: string; action: string; entite: string }) =>
-        `<tr><td>${esc(String(a.cree_le).slice(0, 19))}</td><td>${esc(a.action)}</td><td>${esc(a.entite)}</td></tr>`
-      ).join("") || "<tr><td colspan=3>Aucun audit en cache — sync online.</td></tr>"}</tbody></table>`;
+    const rows = (s.audit || []).slice(0, 120);
+    return `<h2>Traçabilité · audit</h2>
+      <p class="page-sub">Journal d’audit local (sync cloud pour l’historique serveur).</p>
+      <div class="actions no-print"><button type="button" class="secondary" data-print-doc="audit">Imprimer / PDF</button></div>
+      <section id="print-audit" class="bilan-doc etat-print-block" data-print-doc="audit">
+        <header class="etat-formel-head">
+          <div class="etat-formel-brand">DINAC · Traçabilité</div>
+          <h3>Journal d’audit</h3>
+        </header>
+        <table class="bilan-table"><thead><tr><th>Quand</th><th>Action</th><th>Entité</th><th>Détail</th></tr></thead>
+        <tbody>${rows.map((a: { cree_le: string; action: string; entite: string; detail?: unknown }) =>
+          `<tr><td>${esc(String(a.cree_le).slice(0, 19))}</td><td>${esc(a.action)}</td><td>${esc(a.entite)}</td><td>${esc(typeof a.detail === "string" ? a.detail : a.detail ? JSON.stringify(a.detail).slice(0, 80) : "—")}</td></tr>`
+        ).join("") || "<tr><td colspan=4>Aucun audit en cache — sync online.</td></tr>"}</tbody></table>
+        <footer class="etat-formel-foot">DINAC Comptable — audit SYCEBNL</footer>
+      </section>`;
   }
 
   if (moduleId === "export") {
@@ -741,12 +891,52 @@ function bindModuleEvents() {
       const id = (document.getElementById("gl-compte") as HTMLSelectElement).value;
       const rows = await window.dinac.grandLivre(id || null);
       const out = document.getElementById("gl-out")!;
-      out.innerHTML = `<table><thead><tr><th>Date</th><th>Jnl</th><th>Libellé</th><th>D</th><th>C</th><th>Cumul</th></tr></thead><tbody>
+      out.innerHTML = `<table class="bilan-table"><thead><tr><th>Date</th><th>Jnl</th><th>Libellé</th><th class="num">D</th><th class="num">C</th><th class="num">Cumul</th></tr></thead><tbody>
         ${rows.map((r: { date: string; journal: string; libelle: string; debit: number; credit: number; cumul: number }) =>
           `<tr><td>${esc(r.date)}</td><td>${esc(r.journal)}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.debit)}</td><td class="num">${money(r.credit)}</td><td class="num">${money(r.cumul)}</td></tr>`
-        ).join("")}</tbody></table>`;
+        ).join("") || `<tr><td colspan="6">Aucun mouvement</td></tr>`}</tbody></table>`;
     });
   }
+
+  const jnlFilter = document.getElementById("jnl-filter") as HTMLSelectElement | null;
+  if (jnlFilter) {
+    jnlFilter.addEventListener("change", () => {
+      journalFilterId = jnlFilter.value || null;
+      render();
+    });
+  }
+
+  document.querySelectorAll(".btn-pointe-releve").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = (btn as HTMLElement).getAttribute("data-id") || "";
+      const pointe = (btn as HTMLElement).getAttribute("data-pointe") === "1";
+      const res = await window.dinac.setRelevePointe({ id, pointe });
+      if (!res.ok) {
+        error = res.erreur || "Pointage relevé refusé";
+        render();
+        return;
+      }
+      message = pointe ? "Relevé pointé (local)." : "Relevé dépointé (local).";
+      await refreshSnap();
+      render();
+    });
+  });
+
+  document.querySelectorAll(".btn-pointe-ligne").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const ligneId = (btn as HTMLElement).getAttribute("data-id") || "";
+      const pointe = (btn as HTMLElement).getAttribute("data-pointe") === "1";
+      const res = await window.dinac.setLignePointe({ ligneId, pointe });
+      if (!res.ok) {
+        error = res.erreur || "Pointage ligne refusé";
+        render();
+        return;
+      }
+      message = pointe ? "Écriture pointée (local)." : "Écriture dépointée (local).";
+      await refreshSnap();
+      render();
+    });
+  });
 
   document.querySelectorAll("[data-exp]").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -781,24 +971,29 @@ function bindModuleEvents() {
     });
   });
 
-  document.querySelectorAll("[data-print]").forEach((btn) => {
+  const printModes = [
+    "bilan",
+    "cdr",
+    "er",
+    "annexes",
+    "journaux",
+    "gl",
+    "balance",
+    "aux",
+    "audit",
+  ];
+  document.querySelectorAll("[data-print], [data-print-doc]").forEach((btn) => {
+    if ((btn as HTMLElement).tagName === "SECTION") return;
     btn.addEventListener("click", () => {
-      const which = (btn as HTMLElement).getAttribute("data-print") || "bilan";
-      document.body.classList.remove(
-        "print-bilan",
-        "print-cdr",
-        "print-er",
-        "print-annexes"
-      );
+      const which =
+        (btn as HTMLElement).getAttribute("data-print") ||
+        (btn as HTMLElement).getAttribute("data-print-doc") ||
+        "bilan";
+      for (const m of printModes) document.body.classList.remove(`print-${m}`);
       document.body.classList.add(`print-${which}`);
       window.print();
       setTimeout(() => {
-        document.body.classList.remove(
-          "print-bilan",
-          "print-cdr",
-          "print-er",
-          "print-annexes"
-        );
+        for (const m of printModes) document.body.classList.remove(`print-${m}`);
       }, 500);
     });
   });

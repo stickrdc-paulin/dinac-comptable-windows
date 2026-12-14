@@ -147,6 +147,14 @@ export type DinacApi = {
     record?: unknown;
     pending?: number;
   }>;
+  setRelevePointe: (payload: {
+    id: string;
+    pointe: boolean;
+  }) => Promise<{ ok: boolean; erreur?: string; pending?: number }>;
+  setLignePointe: (payload: {
+    ligneId: string;
+    pointe: boolean;
+  }) => Promise<{ ok: boolean; erreur?: string; pending?: number }>;
   openPieceJointe: (
     chemin: string
   ) => Promise<{ ok: boolean; erreur?: string }>;
