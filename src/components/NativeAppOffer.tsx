@@ -55,8 +55,9 @@ export function NativeAppOffer({ variant = "home" }: Props) {
     setReady(true);
     if (p === "other") return;
 
-    // Afficher le dialogue sans lancer l’app tout de suite.
-    if (!stored) setDialogOpen(true);
+    // Dialogue bloquant seulement sur /login — pas sur l’accueil authentifié
+    // (sinon le backdrop fixe intercepte Déconnexion / navigation).
+    if (!stored && variant === "login") setDialogOpen(true);
 
     let cancelled = false;
     (async () => {
