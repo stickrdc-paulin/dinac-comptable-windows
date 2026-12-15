@@ -10,8 +10,9 @@ const MODULES = [
   { id: "banque", label: "Rapprochement bancaire", groupe: "consultation" },
   { id: "etats", label: "États financiers", groupe: "consultation" },
   { id: "plan", label: "Plan SYCEBNL", groupe: "parametres" },
+  { id: "parametres-rh", label: "Paramètres RH", groupe: "parametres" },
   { id: "a-propos", label: "À propos", groupe: "parametres" },
-  { id: "rh", label: "RH — paiements agents", groupe: "rh" },
+  { id: "rh", label: "RH — paiements salaires", groupe: "rh" },
   { id: "utilisateurs", label: "Droits / utilisateurs", groupe: "admin" },
   { id: "tracabilite", label: "Traçabilité", groupe: "admin" },
   { id: "export", label: "Export", groupe: "admin" },
@@ -329,20 +330,31 @@ function moduleBody(): string {
       </div>`;
   }
 
+  if (moduleId === "parametres-rh") {
+    return `<h2>Paramètres RH</h2>
+      <p class="page-sub">SMIG, barème salarial (classification / échelon) et références.</p>
+      <p class="hint">Édition complète sur le web → <a href="https://dinac.stickrdc.cd/parametres-rh" target="_blank" rel="noreferrer">dinac.stickrdc.cd/parametres-rh</a></p>
+      <div class="actions" style="margin-top:.75rem">
+        <a class="btn" href="https://dinac.stickrdc.cd/parametres-rh" target="_blank" rel="noreferrer">Ouvrir Paramètres RH</a>
+        <button type="button" class="secondary nav-mod" data-mod="rh">Paiements salaires</button>
+      </div>`;
+  }
+
   if (moduleId === "rh") {
     const agents = (s.tiers || []).filter((t: { type_tiers: string }) =>
       ["agent", "prestataire"].includes(t.type_tiers)
     );
-    return `<h2>RH — fiches & bulletins</h2>
-      <p class="page-sub"><strong>Barème</strong> (classification/échelon) + <strong>salaire de base manuel</strong> sur fiche (évolutif). Le <strong>pointage</strong> s’applique sur le taux de la fiche.</p>
-      <p class="hint">Barème, fiches, bulletins PDF (modèle BP) → <a href="https://dinac.stickrdc.cd/rh" target="_blank" rel="noreferrer">dinac.stickrdc.cd/rh</a></p>
+    return `<h2>RH — paiements salaires</h2>
+      <p class="page-sub">Fiches agents, pointage, bulletins et paiements. <strong>SMIG / barème</strong> → menu Paramètres RH.</p>
+      <p class="hint">Paiements & bulletins → <a href="https://dinac.stickrdc.cd/rh" target="_blank" rel="noreferrer">dinac.stickrdc.cd/rh</a> · Paramètres → <a href="https://dinac.stickrdc.cd/parametres-rh" target="_blank" rel="noreferrer">/parametres-rh</a></p>
       <table><thead><tr><th>Code</th><th>Nom</th><th>Type</th></tr></thead>
       <tbody>${agents.map((t: { code: string; nom: string; type_tiers: string }) =>
         `<tr><td>${esc(t.code)}</td><td>${esc(t.nom)}</td><td>${esc(t.type_tiers)}</td></tr>`
       ).join("") || `<tr><td colspan="3">Aucun agent / prestataire en cache — créez-les dans Auxiliaire ou sur le web RH.</td></tr>`}</tbody></table>
       <div class="actions" style="margin-top:.75rem">
         <button type="button" class="secondary nav-mod" data-mod="auxiliaire">Gérer les tiers</button>
-        <a class="btn" href="https://dinac.stickrdc.cd/rh" target="_blank" rel="noreferrer">Barème & bulletins web</a>
+        <button type="button" class="secondary nav-mod" data-mod="parametres-rh">Paramètres RH</button>
+        <a class="btn" href="https://dinac.stickrdc.cd/rh" target="_blank" rel="noreferrer">Paiements & bulletins web</a>
       </div>`;
   }
 
