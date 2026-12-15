@@ -19,7 +19,7 @@ export default async function RhPage({
   const statut = sp.statut || "";
   const agentId = sp.agent || "";
 
-  const [agents, paiements, comptes] = await Promise.all([
+  const [agents, paiements, comptes, bareme] = await Promise.all([
     query<{
       id: string;
       code: string;
@@ -30,6 +30,7 @@ export default async function RhPage({
       actif: boolean;
       fonction: string | null;
       departement: string | null;
+      bareme_id: string | null;
       salaire_base_jour: string | null;
       salaire_base_mois: string | null;
       indemnite_logement: string | null;
@@ -37,7 +38,7 @@ export default async function RhPage({
       jours_ouvrables_defaut: number;
     }>(
       `SELECT id, code, nom, type_agent, matricule, telephone, actif,
-              fonction, departement,
+              fonction, departement, bareme_id,
               salaire_base_jour::text, salaire_base_mois::text,
               indemnite_logement::text, indemnite_transport::text,
               COALESCE(jours_ouvrables_defaut, 26) AS jours_ouvrables_defaut
@@ -80,19 +81,34 @@ export default async function RhPage({
          AND (numero LIKE '6%' OR numero LIKE '4%' OR numero LIKE '5%')
        ORDER BY numero`
     ),
+    query<{
+      id: string;
+      classification: string;
+      echelon: string;
+      libelle: string | null;
+      salaire_base_jour: string | null;
+      salaire_base_mois: string | null;
+    }>(
+      `SELECT id, classification, echelon, libelle,
+              salaire_base_jour::text, salaire_base_mois::text
+       FROM rh_bareme WHERE actif = TRUE
+       ORDER BY classification, echelon`
+    ),
   ]);
 
   return (
     <AppFrame>
       <h1>RH — fiches &amp; bulletins</h1>
       <p className="page-sub">
-        Salaire de base saisi manuellement sur la fiche agent (évolutif). Le
-        pointage s’applique sur ce taux pour le bulletin (modèle BP).
+        Barème (classification / échelon) + salaire de base manuel sur fiche.
+        Le pointage s’applique sur le taux de la fiche pour le bulletin (modèle
+        BP).
       </p>
       <RhClient
         agents={agents.rows}
         paiements={paiements.rows}
         comptes={comptes.rows}
+        bareme={bareme.rows}
         periode={periode}
         statut={statut}
         initialAgentId={agentId}

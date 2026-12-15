@@ -11,6 +11,15 @@ import {
   type RhStatut,
 } from "@/lib/rh";
 
+type BaremeEchelon = {
+  id: string;
+  classification: string;
+  echelon: string;
+  libelle: string | null;
+  salaire_base_jour: string | null;
+  salaire_base_mois: string | null;
+};
+
 type Agent = {
   id: string;
   code: string;
@@ -21,6 +30,7 @@ type Agent = {
   actif: boolean;
   fonction?: string | null;
   departement?: string | null;
+  bareme_id?: string | null;
   salaire_base_jour?: string | null;
   salaire_base_mois?: string | null;
   indemnite_logement?: string | null;
@@ -80,6 +90,7 @@ export function RhClient({
   agents: initialAgents,
   paiements,
   comptes,
+  bareme: initialBareme,
   periode,
   statut,
   initialAgentId,
@@ -88,6 +99,7 @@ export function RhClient({
   agents: Agent[];
   paiements: Paiement[];
   comptes: Compte[];
+  bareme: BaremeEchelon[];
   periode: string;
   statut: string;
   initialAgentId?: string;
@@ -95,6 +107,7 @@ export function RhClient({
 }) {
   const router = useRouter();
   const [agents, setAgents] = useState(initialAgents);
+  const [bareme, setBareme] = useState(initialBareme);
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -105,6 +118,9 @@ export function RhClient({
   const [bulletinPeriode, setBulletinPeriode] = useState(
     periode || currentPeriode()
   );
+  const [ficheBaremeId, setFicheBaremeId] = useState("");
+  const [ficheBaseJour, setFicheBaseJour] = useState("");
+  const [ficheBaseMois, setFicheBaseMois] = useState("");
 
   const actifs = useMemo(() => agents.filter((a) => a.actif), [agents]);
   const charges = comptes.filter((c) => c.numero.startsWith("6"));
@@ -112,6 +128,22 @@ export function RhClient({
     (c) => c.numero.startsWith("4") || c.numero.startsWith("5")
   );
   const fiche = agents.find((a) => a.id === ficheId) || null;
+
+  function ouvrirFiche(a: Agent) {
+    setFicheId(a.id);
+    setJoursPointes(String(a.jours_ouvrables_defaut || 26));
+    setFicheBaremeId(a.bareme_id || "");
+    setFicheBaseJour(a.salaire_base_jour || "");
+    setFicheBaseMois(a.salaire_base_mois || "");
+  }
+
+  function appliquerBaremeSurFiche(baremeId: string) {
+    setFicheBaremeId(baremeId);
+    const e = bareme.find((b) => b.id === baremeId);
+    if (!e) return;
+    if (e.salaire_base_jour) setFicheBaseJour(e.salaire_base_jour);
+    if (e.salaire_base_mois) setFicheBaseMois(e.salaire_base_mois);
+  }
 
   const bulletin = useMemo(() => {
     if (!fiche) return null;
@@ -197,12 +229,9 @@ export function RhClient({
         telephone: fd.get("telephone") || null,
         fonction: fd.get("fonction") || null,
         departement: fd.get("departement") || null,
-        salaireBaseJour: fd.get("salaireBaseJour")
-          ? Number(fd.get("salaireBaseJour"))
-          : null,
-        salaireBaseMois: fd.get("salaireBaseMois")
-          ? Number(fd.get("salaireBaseMois"))
-          : null,
+        baremeId: ficheBaremeId || null,
+        salaireBaseJour: ficheBaseJour ? Number(ficheBaseJour) : null,
+        salaireBaseMois: ficheBaseMois ? Number(ficheBaseMois) : null,
         indemniteLogement: Number(fd.get("indemniteLogement") || 0),
         indemniteTransport: Number(fd.get("indemniteTransport") || 0),
         joursOuvrablesDefaut: Number(fd.get("joursOuvrables") || 26),
@@ -217,10 +246,49 @@ export function RhClient({
       setAgents((prev) =>
         prev.map((a) => (a.id === data.agent.id ? data.agent : a))
       );
+      setFicheBaseJour(data.agent.salaire_base_jour || "");
+      setFicheBaseMois(data.agent.salaire_base_mois || "");
+      setFicheBaremeId(data.agent.bareme_id || "");
     }
     setMsg(
-      "Fiche enregistrée — salaire de base mis à jour manuellement (le pointage s’appliquera sur ce taux)."
+      "Fiche enregistrée — taux issus du barème et/ou saisie manuelle. Le pointage s’applique sur ce taux."
     );
+    router.refresh();
+  }
+
+  async function creerBareme(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    setErreur("");
+    setMsg("");
+    const fd = new FormData(form);
+    const res = await fetch("/api/rh/bareme", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        classification: fd.get("classification"),
+        echelon: fd.get("echelon"),
+        libelle: fd.get("libelle") || null,
+        salaireBaseJour: fd.get("salaireBaseJour") || null,
+        salaireBaseMois: fd.get("salaireBaseMois") || null,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErreur(data.erreur || "Création échelon impossible.");
+      return;
+    }
+    if (data.echelon) {
+      setBareme((prev) =>
+        [...prev.filter((b) => b.id !== data.echelon.id), data.echelon].sort(
+          (a, b) =>
+            a.classification.localeCompare(b.classification) ||
+            a.echelon.localeCompare(b.echelon)
+        )
+      );
+    }
+    form.reset();
+    setMsg("Échelon barème enregistré.");
     router.refresh();
   }
 
@@ -308,11 +376,86 @@ export function RhClient({
       {msg ? <p className="okmsg no-print">{msg}</p> : null}
 
       <div className="panel no-print">
+        <h2>Barème salarial</h2>
+        <p className="muted">
+          Classification / échelon → taux. Sur la fiche agent, choisir un
+          échelon préremplit le salaire de base ; le taux reste ensuite
+          modifiable manuellement.
+        </p>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Class.</th>
+              <th>Échelon</th>
+              <th>Libellé</th>
+              <th>Base jour</th>
+              <th>Base mois</th>
+            </tr>
+          </thead>
+          <tbody>
+            {bareme.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="muted">
+                  Aucun échelon — ajoutez-en ci-dessous.
+                </td>
+              </tr>
+            ) : (
+              bareme.map((b) => (
+                <tr key={b.id}>
+                  <td>{b.classification}</td>
+                  <td>{b.echelon}</td>
+                  <td>{b.libelle || "—"}</td>
+                  <td>
+                    {b.salaire_base_jour != null
+                      ? money(Number(b.salaire_base_jour))
+                      : "—"}
+                  </td>
+                  <td>
+                    {b.salaire_base_mois != null
+                      ? money(Number(b.salaire_base_mois))
+                      : "—"}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+        {canWrite ? (
+          <form className="grid-form" onSubmit={creerBareme} style={{ marginTop: "0.75rem" }}>
+            <label>
+              Classification
+              <input name="classification" required placeholder="A" />
+            </label>
+            <label>
+              Échelon
+              <input name="echelon" required placeholder="1" />
+            </label>
+            <label>
+              Libellé
+              <input name="libelle" placeholder="Cadre A1" />
+            </label>
+            <label>
+              Base / jour
+              <input name="salaireBaseJour" type="number" step="0.01" min="0" />
+            </label>
+            <label>
+              Base / mois
+              <input name="salaireBaseMois" type="number" step="0.01" min="0" />
+            </label>
+            <div className="actions">
+              <button className="btn" type="submit">
+                Ajouter / maj échelon
+              </button>
+            </div>
+          </form>
+        ) : null}
+      </div>
+
+      <div className="panel no-print">
         <h2>Agents — fiches</h2>
         <p className="muted">
-          Le salaire de base se définit <strong>manuellement</strong> sur la
-          fiche (il peut évoluer). Le pointage du mois s’applique sur ce taux
-          pour le bulletin — pas de recalcul automatique du taux.
+          Salaire de base = barème (optionnel) + saisie manuelle sur fiche
+          (évolutif). Le pointage s’applique sur le taux de la fiche.
         </p>
         <table className="table">
           <thead>
@@ -360,12 +503,7 @@ export function RhClient({
                     <button
                       type="button"
                       className="btn secondary"
-                      onClick={() => {
-                        setFicheId(a.id);
-                        setJoursPointes(
-                          String(a.jours_ouvrables_defaut || 26)
-                        );
-                      }}
+                      onClick={() => ouvrirFiche(a)}
                     >
                       Fiche / bulletin
                     </button>
@@ -466,14 +604,30 @@ export function RhClient({
                   <input name="departement" defaultValue={fiche.departement || ""} key={`d-${fiche.id}`} />
                 </label>
                 <label>
+                  Échelon barème
+                  <select
+                    value={ficheBaremeId}
+                    onChange={(e) => appliquerBaremeSurFiche(e.target.value)}
+                  >
+                    <option value="">— manuel seul —</option>
+                    {bareme.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.classification}
+                        {b.echelon}
+                        {b.libelle ? ` — ${b.libelle}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
                   Salaire base / jour
                   <input
                     name="salaireBaseJour"
                     type="number"
                     step="0.01"
                     min="0"
-                    defaultValue={fiche.salaire_base_jour || ""}
-                    key={`sj-${fiche.id}`}
+                    value={ficheBaseJour}
+                    onChange={(e) => setFicheBaseJour(e.target.value)}
                   />
                 </label>
                 <label>
@@ -483,8 +637,8 @@ export function RhClient({
                     type="number"
                     step="0.01"
                     min="0"
-                    defaultValue={fiche.salaire_base_mois || ""}
-                    key={`sm-${fiche.id}`}
+                    value={ficheBaseMois}
+                    onChange={(e) => setFicheBaseMois(e.target.value)}
                   />
                 </label>
                 <label>
@@ -773,7 +927,9 @@ export function RhClient({
                       type="button"
                       className="btn secondary"
                       onClick={() => {
-                        setFicheId(p.agent_id);
+                        const a = agents.find((x) => x.id === p.agent_id);
+                        if (a) ouvrirFiche(a);
+                        else setFicheId(p.agent_id);
                         setBulletinPeriode(p.periode);
                       }}
                     >

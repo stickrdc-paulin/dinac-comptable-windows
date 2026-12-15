@@ -6,7 +6,7 @@ import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 
 const AGENT_RETURNING = `id, code, nom, type_agent, matricule, telephone, actif,
-  fonction, departement,
+  fonction, departement, bareme_id,
   salaire_base_jour::text, salaire_base_mois::text,
   indemnite_logement::text, indemnite_transport::text,
   jours_ouvrables_defaut`;
@@ -97,10 +97,43 @@ export async function PATCH(
     body?.jours_ouvrables_defaut !== undefined
       ? Number(body?.joursOuvrablesDefaut ?? body?.jours_ouvrables_defaut)
       : undefined;
+  const baremeId =
+    body?.baremeId !== undefined || body?.bareme_id !== undefined
+      ? body?.baremeId || body?.bareme_id
+        ? String(body?.baremeId || body?.bareme_id)
+        : null
+      : undefined;
   const actif = typeof body?.actif === "boolean" ? body.actif : undefined;
 
   if (typeAgent != null && !isRhAgentType(typeAgent)) {
     return NextResponse.json({ erreur: "Type agent invalide." }, { status: 400 });
+  }
+
+  // Appliquer barème → copie les taux sur la fiche (toujours modifiables ensuite).
+  let applyJour: number | null | undefined = salaireBaseJour;
+  let applyMois: number | null | undefined = salaireBaseMois;
+  if (baremeId) {
+    const b = await query<{
+      salaire_base_jour: string | null;
+      salaire_base_mois: string | null;
+    }>(
+      `SELECT salaire_base_jour::text, salaire_base_mois::text
+       FROM rh_bareme WHERE id = $1 AND actif = TRUE`,
+      [baremeId]
+    );
+    if (!b.rows[0]) {
+      return NextResponse.json({ erreur: "Échelon barème introuvable." }, { status: 404 });
+    }
+    if (applyJour === undefined) {
+      applyJour = b.rows[0].salaire_base_jour
+        ? Number(b.rows[0].salaire_base_jour)
+        : null;
+    }
+    if (applyMois === undefined) {
+      applyMois = b.rows[0].salaire_base_mois
+        ? Number(b.rows[0].salaire_base_mois)
+        : null;
+    }
   }
 
   const res = await query(
@@ -116,7 +149,8 @@ export async function PATCH(
          indemnite_logement = CASE WHEN $16::boolean THEN $17 ELSE indemnite_logement END,
          indemnite_transport = CASE WHEN $18::boolean THEN $19 ELSE indemnite_transport END,
          jours_ouvrables_defaut = CASE WHEN $20::boolean THEN $21 ELSE jours_ouvrables_defaut END,
-         actif = COALESCE($22, actif),
+         bareme_id = CASE WHEN $22::boolean THEN $23::uuid ELSE bareme_id END,
+         actif = COALESCE($24, actif),
          modifie_le = NOW()
      WHERE id = $1
      RETURNING ${AGENT_RETURNING}`,
@@ -132,16 +166,18 @@ export async function PATCH(
       fonction ?? null,
       departement !== undefined,
       departement ?? null,
-      salaireBaseJour !== undefined,
-      salaireBaseJour != null && salaireBaseJour > 0 ? salaireBaseJour : null,
-      salaireBaseMois !== undefined,
-      salaireBaseMois != null && salaireBaseMois > 0 ? salaireBaseMois : null,
+      applyJour !== undefined || baremeId != null,
+      applyJour != null && applyJour > 0 ? applyJour : null,
+      applyMois !== undefined || baremeId != null,
+      applyMois != null && applyMois > 0 ? applyMois : null,
       indemniteLogement !== undefined,
       indemniteLogement ?? 0,
       indemniteTransport !== undefined,
       indemniteTransport ?? 0,
       joursOuvrables !== undefined,
       joursOuvrables && joursOuvrables > 0 ? joursOuvrables : 26,
+      baremeId !== undefined,
+      baremeId,
       actif ?? null,
     ]
   );

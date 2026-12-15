@@ -6,7 +6,7 @@ import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 
 const AGENT_SELECT = `id, code, nom, type_agent, matricule, telephone, actif,
-  fonction, departement,
+  fonction, departement, bareme_id,
   salaire_base_jour::text, salaire_base_mois::text,
   indemnite_logement::text, indemnite_transport::text,
   jours_ouvrables_defaut`;
