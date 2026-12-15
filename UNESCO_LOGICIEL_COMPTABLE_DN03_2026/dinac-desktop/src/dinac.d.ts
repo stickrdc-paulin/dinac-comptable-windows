@@ -79,6 +79,19 @@ export type DinacApi = {
     type_compte: string;
     sens_solde: string;
   }) => Promise<{ record: Compte; pending: number }>;
+  updateCompteLocal: (payload: {
+    id: string;
+    libelle: string;
+    actif?: boolean;
+  }) => Promise<{ record: Compte; pending: number }>;
+  deleteCompteLocal: (payload: {
+    id: string;
+  }) => Promise<{
+    mode: "delete" | "deactivate";
+    record: Compte;
+    pending: number;
+    message?: string;
+  }>;
   listOutbox: () => Promise<unknown[]>;
   probeNas: (nasPath?: string) => Promise<{ ok: boolean; reason?: string }>;
   exportDay: (jour?: string) => Promise<{

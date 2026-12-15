@@ -13,6 +13,10 @@ contextBridge.exposeInMainWorld("dinac", {
   listComptes: () => ipcRenderer.invoke("comptes:list"),
   createCompteLocal: (payload) =>
     ipcRenderer.invoke("comptes:createLocal", payload),
+  updateCompteLocal: (payload) =>
+    ipcRenderer.invoke("comptes:updateLocal", payload),
+  deleteCompteLocal: (payload) =>
+    ipcRenderer.invoke("comptes:deleteLocal", payload),
   listOutbox: () => ipcRenderer.invoke("outbox:list"),
   probeNas: (nasPath) => ipcRenderer.invoke("nas:probe", nasPath),
   exportDay: (jour) => ipcRenderer.invoke("day:export", { jour }),

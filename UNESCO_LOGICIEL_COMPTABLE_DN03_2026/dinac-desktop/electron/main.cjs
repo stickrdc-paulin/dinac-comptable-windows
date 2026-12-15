@@ -890,6 +890,92 @@ ipcMain.handle("comptes:createLocal", (_e, payload) => {
   return { record, pending: ops.length };
 });
 
+function compteHasMouvements(compteId) {
+  const ecritures = store.loadEntity("ecritures") || [];
+  for (const e of ecritures) {
+    for (const l of e.lignes || []) {
+      const id = l.compte_id || l.compteId;
+      if (id && String(id) === String(compteId)) return true;
+    }
+  }
+  return false;
+}
+
+ipcMain.handle("comptes:updateLocal", (_e, payload) => {
+  const id = String(payload?.id || "").trim();
+  const libelle = String(payload?.libelle || "").trim();
+  if (!id || !libelle) throw new Error("id et libellé requis.");
+  const now = new Date().toISOString();
+  let found = null;
+  const records = store.loadEntity("comptes").map((c) => {
+    if (c.id !== id) return c;
+    found = {
+      ...c,
+      libelle,
+      actif: payload.actif === false ? false : c.actif !== false,
+      modifie_le: now,
+    };
+    return found;
+  });
+  if (!found) throw new Error("Compte introuvable.");
+  store.saveEntity("comptes", records);
+  const ops = store.appendOutbox({
+    client_op_id: randomUUID(),
+    entity: "comptes",
+    action: "update",
+    payload: found,
+    base_modifie_le: found.modifie_le || null,
+    created_at: now,
+  });
+  return { record: found, pending: ops.length };
+});
+
+ipcMain.handle("comptes:deleteLocal", (_e, payload) => {
+  const id = String(payload?.id || "").trim();
+  if (!id) throw new Error("id requis.");
+  const now = new Date().toISOString();
+  const records = [...store.loadEntity("comptes")];
+  const idx = records.findIndex((c) => c.id === id);
+  if (idx < 0) throw new Error("Compte introuvable.");
+  const current = records[idx];
+  const hasMvt = compteHasMouvements(id);
+  if (hasMvt) {
+    const updated = { ...current, actif: false, modifie_le: now };
+    records[idx] = updated;
+    store.saveEntity("comptes", records);
+    const ops = store.appendOutbox({
+      client_op_id: randomUUID(),
+      entity: "comptes",
+      action: "deactivate",
+      payload: updated,
+      base_modifie_le: current.modifie_le || null,
+      created_at: now,
+    });
+    return {
+      mode: "deactivate",
+      record: updated,
+      pending: ops.length,
+      message: "Compte désactivé (mouvements existants).",
+    };
+  }
+  records.splice(idx, 1);
+  store.saveEntity("comptes", records);
+  const ops = store.appendOutbox({
+    client_op_id: randomUUID(),
+    entity: "comptes",
+    action: "delete",
+    payload: { id, numero: current.numero },
+    base_modifie_le: current.modifie_le || null,
+    created_at: now,
+  });
+  return {
+    mode: "delete",
+    record: current,
+    pending: ops.length,
+    message: "Compte supprimé.",
+  };
+});
+
 ipcMain.handle("outbox:list", () => store.readOutbox());
 
 ipcMain.handle("modules:snapshot", () => {
@@ -1097,6 +1183,8 @@ function applyComptePayloadLocal(op) {
         modifie_le: p.modifie_le || op.created_at,
       });
     }
+  } else if (action === "delete") {
+    records = records.filter((r) => r.id !== p.id);
   } else if (action === "update" || action === "deactivate") {
     records = records.map((r) => {
       if (r.id !== p.id) return r;

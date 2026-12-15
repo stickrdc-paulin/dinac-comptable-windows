@@ -361,8 +361,21 @@ function moduleBody(): string {
       </form>
       <p id="compte-dup-hint" class="err" hidden></p>
       <p id="compte-ok-hint" class="okmsg" hidden></p>
-      <table><thead><tr><th>N°</th><th>Libellé</th><th>Cl.</th><th>Type</th><th>Réf.</th><th>Saisie</th></tr></thead>
-      <tbody>${s.comptes.map((c: { numero: string; libelle: string; classe: number; type_compte: string; referentiel?: string; autorise_saisie?: boolean }) => `<tr><td class="num">${esc(c.numero)}</td><td>${esc(c.libelle)}</td><td>${c.classe}</td><td>${esc(c.type_compte)}</td><td>${esc(c.referentiel || "SYCEBNL")}</td><td>${c.autorise_saisie === false ? "non" : "oui"}</td></tr>`).join("")}</tbody></table>`;
+      <p class="hint">Sans mouvement → suppression ; avec mouvement → désactivation (archivage).</p>
+      <table><thead><tr><th>N°</th><th>Libellé</th><th>Cl.</th><th>Type</th><th>Réf.</th><th>Actif</th><th>Saisie</th><th>Actions</th></tr></thead>
+      <tbody>${s.comptes.map((c: { id: string; numero: string; libelle: string; classe: number; type_compte: string; referentiel?: string; autorise_saisie?: boolean; actif?: boolean }) => `<tr data-compte-id="${esc(c.id)}">
+        <td class="num">${esc(c.numero)}</td>
+        <td class="compte-libelle">${esc(c.libelle)}</td>
+        <td>${c.classe}</td>
+        <td>${esc(c.type_compte)}</td>
+        <td>${esc(c.referentiel || "SYCEBNL")}</td>
+        <td>${c.actif === false ? "non" : "oui"}</td>
+        <td>${c.autorise_saisie === false ? "non" : "oui"}</td>
+        <td class="actions">
+          <button type="button" class="secondary btn-edit-compte" data-id="${esc(c.id)}" data-libelle="${esc(c.libelle)}">Modifier</button>
+          <button type="button" class="secondary btn-del-compte" data-id="${esc(c.id)}" data-numero="${esc(c.numero)}">Supprimer</button>
+        </td>
+      </tr>`).join("")}</tbody></table>`;
   }
 
   if (moduleId === "ecritures") {
@@ -823,10 +836,92 @@ function bindCompteNumeroCheck() {
   refreshDup();
 }
 
+async function syncCompteAfterLocal(okMessage: string) {
+  message = okMessage;
+  await refreshSnap();
+  if (online) {
+    const pushed = await window.dinac.push();
+    if (!pushed.ok) {
+      error = pushed.erreur || "Sync push échoué — changement gardé en local.";
+      render();
+      return;
+    }
+    const rejected = (pushed.rejected || []) as { message?: string }[];
+    if (rejected.length) {
+      error =
+        rejected[0]?.message ||
+        "Changement local OK, mais le serveur a refusé la sync.";
+      render();
+      return;
+    }
+    await doSync(false, false);
+  }
+  render();
+  const okHint = document.getElementById("compte-ok-hint");
+  if (okHint && message) {
+    okHint.textContent = message;
+    okHint.hidden = false;
+  }
+}
+
+function bindCompteRowActions() {
+  document.querySelectorAll(".btn-edit-compte").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = (btn as HTMLElement).getAttribute("data-id") || "";
+      const current =
+        (btn as HTMLElement).getAttribute("data-libelle") || "";
+      const next = window.prompt("Nouveau libellé du compte :", current);
+      if (next == null) return;
+      const libelle = next.trim();
+      if (!libelle) {
+        error = "Libellé requis.";
+        render();
+        return;
+      }
+      error = "";
+      try {
+        await window.dinac.updateCompteLocal({ id, libelle });
+        await syncCompteAfterLocal(`Compte modifié — « ${libelle} ».`);
+      } catch (e) {
+        error = e instanceof Error ? e.message : "Modification impossible.";
+        render();
+      }
+    });
+  });
+
+  document.querySelectorAll(".btn-del-compte").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = (btn as HTMLElement).getAttribute("data-id") || "";
+      const numero = (btn as HTMLElement).getAttribute("data-numero") || "";
+      if (
+        !window.confirm(
+          `Supprimer le compte ${numero} ?\nSans mouvement → suppression.\nAvec mouvement → désactivation.`
+        )
+      ) {
+        return;
+      }
+      error = "";
+      try {
+        const res = await window.dinac.deleteCompteLocal({ id });
+        await syncCompteAfterLocal(
+          res.message ||
+            (res.mode === "deactivate"
+              ? `Compte ${numero} désactivé (mouvements existants).`
+              : `Compte ${numero} supprimé.`)
+        );
+      } catch (e) {
+        error = e instanceof Error ? e.message : "Suppression impossible.";
+        render();
+      }
+    });
+  });
+}
+
 function bindModuleEvents() {
   const fCompte = document.getElementById("f-compte");
   if (fCompte) {
     bindCompteNumeroCheck();
+    bindCompteRowActions();
     fCompte.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const form = fCompte as HTMLFormElement;
@@ -866,35 +961,11 @@ function bindModuleEvents() {
           render();
           return;
         }
-        message = `Compte ${numero} « ${libelle} » ajouté avec succès.`;
-        await refreshSnap();
-        if (online) {
-          const pushed = await window.dinac.push();
-          if (!pushed.ok) {
-            error = pushed.erreur || "Sync push échoué — compte gardé en local.";
-            render();
-            return;
-          }
-          const rejected = (pushed.rejected || []) as { message?: string }[];
-          if (rejected.length) {
-            error =
-              rejected[0]?.message ||
-              "Compte local OK, mais le serveur a refusé la sync.";
-            render();
-            return;
-          }
-          await doSync(false, false);
-          if (!error) {
-            message = `Compte ${numero} « ${libelle} » ajouté et synchronisé.`;
-          }
-        }
-        // render() reconstruit un formulaire vide + message de confirmation visible
-        render();
-        const okHint = document.getElementById("compte-ok-hint");
-        if (okHint && message) {
-          okHint.textContent = message;
-          okHint.hidden = false;
-        }
+        await syncCompteAfterLocal(
+          online
+            ? `Compte ${numero} « ${libelle} » ajouté et synchronisé.`
+            : `Compte ${numero} « ${libelle} » ajouté avec succès.`
+        );
       } catch (e) {
         error = e instanceof Error ? e.message : "Création compte impossible.";
         render();
