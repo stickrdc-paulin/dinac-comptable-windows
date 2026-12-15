@@ -137,13 +137,16 @@ export function AppShell({
               className="logout-form topbar-logout"
               method="POST"
               action="/api/auth/logout?redirect=/login"
-              onSubmit={(e) => {
-                // Si JS actif : fetch + hard redirect (cookie + cache navigateur)
-                e.preventDefault();
-                void deconnecterFetch();
-              }}
             >
-              <button type="submit" className="btn secondary">
+              <button
+                type="submit"
+                className="btn secondary"
+                onClick={(e) => {
+                  // Renforce le POST natif : fetch + sortie dure si JS OK
+                  e.preventDefault();
+                  void deconnecterFetch();
+                }}
+              >
                 Déconnexion
               </button>
             </form>

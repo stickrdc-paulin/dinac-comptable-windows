@@ -460,6 +460,7 @@ export function EcrituresClient({
               className={
                 modeSaisie === "simple" ? "mode-saisie-opt active" : "mode-saisie-opt"
               }
+              onClick={() => setModeSaisie("simple")}
             >
               <input
                 id="mode-saisie-simple"
@@ -468,6 +469,7 @@ export function EcrituresClient({
                 value="simple"
                 checked={modeSaisie === "simple"}
                 onChange={() => setModeSaisie("simple")}
+                onClick={() => setModeSaisie("simple")}
               />
               Somme unique
             </label>
@@ -475,6 +477,7 @@ export function EcrituresClient({
               className={
                 modeSaisie === "multi" ? "mode-saisie-opt active" : "mode-saisie-opt"
               }
+              onClick={() => setModeSaisie("multi")}
             >
               <input
                 id="mode-saisie-multi"
@@ -483,6 +486,7 @@ export function EcrituresClient({
                 value="multi"
                 checked={modeSaisie === "multi"}
                 onChange={() => setModeSaisie("multi")}
+                onClick={() => setModeSaisie("multi")}
               />
               Multi-lignes
             </label>
