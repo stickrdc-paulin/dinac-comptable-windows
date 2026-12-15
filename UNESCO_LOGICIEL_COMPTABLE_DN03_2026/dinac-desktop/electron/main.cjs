@@ -846,14 +846,32 @@ ipcMain.handle("comptes:list", () => {
 ipcMain.handle("comptes:createLocal", (_e, payload) => {
   const id = randomUUID();
   const now = new Date().toISOString();
+  const numero = String(payload.numero || "").trim();
+  const libelle = String(payload.libelle || "").trim();
+  const classe = Number(payload.classe);
+  const type_compte = String(payload.type_compte || "").trim();
+  const sens_solde = String(payload.sens_solde || "").trim();
+  if (!numero || !libelle || !classe || !type_compte || !sens_solde) {
+    throw new Error("Champs incomplets pour le nouveau compte.");
+  }
+  const existing = store.loadEntity("comptes");
+  if (
+    existing.some(
+      (c) => String(c.numero || "").trim().toLowerCase() === numero.toLowerCase()
+    )
+  ) {
+    throw new Error("Numéro de compte déjà utilisé.");
+  }
   const record = {
     id,
-    numero: String(payload.numero || "").trim(),
-    libelle: String(payload.libelle || "").trim(),
-    classe: Number(payload.classe),
-    type_compte: String(payload.type_compte || ""),
-    sens_solde: String(payload.sens_solde || ""),
+    numero,
+    libelle,
+    classe,
+    type_compte,
+    sens_solde,
     actif: true,
+    referentiel: "SYCEBNL",
+    autorise_saisie: true,
     cree_le: now,
     modifie_le: now,
   };

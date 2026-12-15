@@ -352,13 +352,14 @@ function moduleBody(): string {
     return `<h2>Plan SYCEBNL</h2>
       <p class="page-sub">Plan légal <strong>OHADA SYCEBNL</strong>${profil?.regime ? ` · régime ${esc(profil.regime.toUpperCase())}` : ""} — tous les comptes suivent ce plan (héritages convertis).</p>
       <form id="f-compte" class="grid-2">
-        <div><label>N°</label><input name="numero" required placeholder="401000"/></div>
+        <div><label>N°</label><input name="numero" id="compte-numero" required placeholder="401000" autocomplete="off"/></div>
         <div><label>Libellé</label><input name="libelle" required/></div>
         <div><label>Classe</label><input name="classe" type="number" min="1" max="8" value="4"/></div>
-        <div><label>Type</label><select name="type_compte"><option>passif</option><option>actif</option><option>charge</option><option>produit</option><option>hors_bilan</option></select></div>
+        <div><label>Type</label><select name="type_compte"><option value="passif">passif</option><option value="actif">actif</option><option value="charge">charge</option><option value="produit">produit</option><option value="hors_bilan">hors_bilan</option></select></div>
         <div><label>Sens</label><select name="sens_solde"><option value="crediteur">créditeur</option><option value="debiteur">débiteur</option></select></div>
-        <div style="display:flex;align-items:flex-end"><button type="submit">Ajouter</button></div>
+        <div style="display:flex;align-items:flex-end"><button type="submit" id="btn-add-compte">Ajouter</button></div>
       </form>
+      <p id="compte-dup-hint" class="err" hidden></p>
       <table><thead><tr><th>N°</th><th>Libellé</th><th>Cl.</th><th>Type</th><th>Réf.</th><th>Saisie</th></tr></thead>
       <tbody>${s.comptes.map((c: { numero: string; libelle: string; classe: number; type_compte: string; referentiel?: string; autorise_saisie?: boolean }) => `<tr><td class="num">${esc(c.numero)}</td><td>${esc(c.libelle)}</td><td>${c.classe}</td><td>${esc(c.type_compte)}</td><td>${esc(c.referentiel || "SYCEBNL")}</td><td>${c.autorise_saisie === false ? "non" : "oui"}</td></tr>`).join("")}</tbody></table>`;
   }
@@ -786,23 +787,109 @@ function moduleBody(): string {
   return "";
 }
 
+function findCompteDoublon(numero: string) {
+  const n = numero.trim().toLowerCase();
+  if (!n || !snap?.comptes) return null;
+  return (
+    snap.comptes.find(
+      (c: { numero?: string }) => String(c.numero || "").trim().toLowerCase() === n
+    ) || null
+  );
+}
+
+function bindCompteNumeroCheck() {
+  const input = document.getElementById("compte-numero") as HTMLInputElement | null;
+  const btn = document.getElementById("btn-add-compte") as HTMLButtonElement | null;
+  const hint = document.getElementById("compte-dup-hint");
+  if (!input || !btn || !hint) return;
+
+  const refreshDup = () => {
+    const dup = findCompteDoublon(input.value);
+    if (dup) {
+      const lib = (dup as { libelle?: string }).libelle || "";
+      hint.textContent = `Numéro de compte déjà utilisé${lib ? ` — ${lib}` : ""}.`;
+      hint.hidden = false;
+      btn.disabled = true;
+    } else {
+      hint.textContent = "";
+      hint.hidden = true;
+      btn.disabled = !input.value.trim();
+    }
+  };
+
+  input.addEventListener("input", refreshDup);
+  input.addEventListener("blur", refreshDup);
+  refreshDup();
+}
+
 function bindModuleEvents() {
   const fCompte = document.getElementById("f-compte");
   if (fCompte) {
+    bindCompteNumeroCheck();
     fCompte.addEventListener("submit", async (ev) => {
       ev.preventDefault();
-      const fd = new FormData(fCompte as HTMLFormElement);
-      await window.dinac.createCompteLocal({
-        numero: String(fd.get("numero")),
-        libelle: String(fd.get("libelle")),
-        classe: Number(fd.get("classe")),
-        type_compte: String(fd.get("type_compte")),
-        sens_solde: String(fd.get("sens_solde")),
-      });
-      message = "Compte ajouté en local.";
-      if (online) await doSync(true);
-      else {
+      const form = fCompte as HTMLFormElement;
+      const fd = new FormData(form);
+      const numero = String(fd.get("numero") || "").trim();
+      const libelle = String(fd.get("libelle") || "").trim();
+      const classe = Number(fd.get("classe"));
+      const type_compte = String(fd.get("type_compte") || "").trim();
+      const sens_solde = String(fd.get("sens_solde") || "").trim();
+      error = "";
+      message = "";
+      if (!numero || !libelle || !classe || !type_compte || !sens_solde) {
+        error = "Champs incomplets pour le nouveau compte.";
+        render();
+        return;
+      }
+      const dup = findCompteDoublon(numero);
+      if (dup) {
+        error = `Numéro de compte déjà utilisé${
+          (dup as { libelle?: string }).libelle
+            ? ` — ${(dup as { libelle?: string }).libelle}`
+            : ""
+        }.`;
+        render();
+        return;
+      }
+      try {
+        const created = await window.dinac.createCompteLocal({
+          numero,
+          libelle,
+          classe,
+          type_compte,
+          sens_solde,
+        });
+        if (!created?.record?.id) {
+          error = "Création locale refusée.";
+          render();
+          return;
+        }
+        form.reset();
+        message = `Compte ${numero} ajouté.`;
         await refreshSnap();
+        render();
+        if (online) {
+          const pushed = await window.dinac.push();
+          if (!pushed.ok) {
+            error = pushed.erreur || "Sync push échoué — compte gardé en local.";
+            render();
+            return;
+          }
+          const rejected = (pushed.rejected || []) as { message?: string }[];
+          if (rejected.length) {
+            error =
+              rejected[0]?.message ||
+              "Compte local OK, mais le serveur a refusé la sync.";
+            render();
+            return;
+          }
+          await doSync(false, true);
+          if (!error) message = `Compte ${numero} ajouté et synchronisé.`;
+          render();
+        }
+      } catch (e) {
+        error = e instanceof Error ? e.message : "Création compte impossible.";
         render();
       }
     });

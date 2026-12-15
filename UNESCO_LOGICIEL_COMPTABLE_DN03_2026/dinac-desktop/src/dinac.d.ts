@@ -64,6 +64,7 @@ export type DinacApi = {
     ok: boolean;
     pending?: number;
     conflicts?: unknown[];
+    rejected?: { message?: string; client_op_id?: string }[];
     erreur?: string;
   }>;
   listComptes: () => Promise<{
