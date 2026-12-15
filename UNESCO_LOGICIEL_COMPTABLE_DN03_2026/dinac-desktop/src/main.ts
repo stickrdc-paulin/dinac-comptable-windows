@@ -404,10 +404,11 @@ function moduleBody(): string {
           <div><label>Motif si pas de pièce</label><input name="motifAbsencePiece" placeholder="ex. reçu oral en attente"/></div>
           <div><label>Fichier pièce</label><input name="pieceFichier" type="file" accept="image/*,.pdf"/></div>
         </div>
-        <p class="hint">Deux lignes minimum, débit = crédit. Axes projet / fonds / bailleur. Trésorerie / dépense : pièce, fichier ou motif d’absence.</p>
+        <p class="hint">Une seule somme : débit + contrepartie au crédit (équilibrage automatique). Axes projet / fonds / bailleur. Trésorerie / dépense : pièce, fichier ou motif d’absence.</p>
         <div class="grid-2">
-          <div><label>Compte D</label><select id="c1">${comptesOpts}</select><label>Débit</label><input id="d1" type="number" step="0.01" value="0"/></div>
-          <div><label>Compte C</label><select id="c2">${comptesOpts}</select><label>Crédit</label><input id="c2amt" type="number" step="0.01" value="0"/></div>
+          <div><label>Compte à débiter</label><select id="c1" required>${comptesOpts}</select></div>
+          <div><label>Compte à créditer (contrepartie)</label><select id="c2" required>${comptesOpts}</select></div>
+          <div><label>Somme</label><input id="montant" type="number" step="0.01" min="0.01" required placeholder="0,00"/><span id="eq-hint" class="hint">Équilibrée automatiquement dès la saisie</span></div>
         </div>
         <button type="submit" style="margin-top:.75rem">Enregistrer (file sync)</button>
       </form>
@@ -974,11 +975,43 @@ function bindModuleEvents() {
 
   const fEcr = document.getElementById("f-ecriture");
   if (fEcr) {
+    const montantInput = document.getElementById("montant") as HTMLInputElement | null;
+    const eqHint = document.getElementById("eq-hint");
+    if (montantInput && eqHint) {
+      const refreshEq = () => {
+        const m = Math.round(Number(montantInput.value || 0) * 100) / 100;
+        eqHint.textContent =
+          m > 0
+            ? `Équilibrée automatiquement · ${m.toFixed(2)} (débit = crédit)`
+            : "Équilibrée automatiquement dès la saisie";
+      };
+      montantInput.addEventListener("input", refreshEq);
+      refreshEq();
+    }
     fEcr.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const fd = new FormData(fEcr as HTMLFormElement);
-      const d1 = Number((document.getElementById("d1") as HTMLInputElement).value || 0);
-      const c2 = Number((document.getElementById("c2amt") as HTMLInputElement).value || 0);
+      const compteDebit = (document.getElementById("c1") as HTMLSelectElement).value;
+      const compteCredit = (document.getElementById("c2") as HTMLSelectElement).value;
+      const montant =
+        Math.round(
+          Number((document.getElementById("montant") as HTMLInputElement).value || 0) * 100
+        ) / 100;
+      if (!compteDebit || !compteCredit) {
+        error = "Choisir le compte à débiter et le compte à créditer.";
+        render();
+        return;
+      }
+      if (compteDebit === compteCredit) {
+        error = "La contrepartie doit être un compte différent.";
+        render();
+        return;
+      }
+      if (!(montant > 0)) {
+        error = "Saisir une somme supérieure à zéro.";
+        render();
+        return;
+      }
       const motif = String(fd.get("motifAbsencePiece") || "").trim();
       const piece = String(fd.get("piece") || "").trim();
       const fileInput = (fEcr as HTMLFormElement).querySelector(
@@ -1007,8 +1040,8 @@ function bindModuleEvents() {
         pieceJointeNom,
         pieceJointeBase64,
         lignes: [
-          { compteId: (document.getElementById("c1") as HTMLSelectElement).value, debit: d1, credit: 0 },
-          { compteId: (document.getElementById("c2") as HTMLSelectElement).value, debit: 0, credit: c2 || d1 },
+          { compteId: compteDebit, debit: montant, credit: 0 },
+          { compteId: compteCredit, debit: 0, credit: montant },
         ],
       });
       if (!res.ok) {
@@ -1016,7 +1049,7 @@ function bindModuleEvents() {
         render();
         return;
       }
-      message = "Écriture locale enregistrée.";
+      message = `Écriture enregistrée · somme ${montant.toFixed(2)} équilibrée.`;
       if (online) await doSync(true);
       else {
         await refreshSnap();
