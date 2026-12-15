@@ -47,24 +47,26 @@ try {
   scp -i $sshKey -o StrictHostKeyChecking=accept-new $tarball "${host_}:/tmp/dinac-deploy.tgz"
 
   Write-Host "Extract + restart Passenger..."
-  ssh -i $sshKey -o StrictHostKeyChecking=accept-new $host_ @"
-set -e
-mkdir -p $remote/tmp $remote/public/downloads
-# garder .env serveur si absent du tarball
-if [ -f $remote/.env ] && [ ! -f /tmp/dinac-env-bak ]; then cp $remote/.env /tmp/dinac-env-bak; fi
-tar -xzf /tmp/dinac-deploy.tgz -C $remote
-if [ -f /tmp/dinac-env-bak ] && [ ! -f $remote/.env ]; then cp /tmp/dinac-env-bak $remote/.env; fi
-# bcryptjs souvent hors standalone
-if [ -d $remote/node_modules/bcryptjs ]; then true; else
-  mkdir -p $remote/node_modules
-fi
-# Purger caches Next/Passenger qui sinon servent l'ancien HTML (login ISR)
-rm -rf $remote/.next/server/route-cache $remote/.next/cache || true
-pkill -f 'next-server' || true
-touch $remote/tmp/restart.txt
-rm -f /tmp/dinac-deploy.tgz
-echo DEPLOY_OK
-"@
+  # Script distant en LF seuls (évite « set: - : invalid option » sous bash via CRLF Windows)
+  $remoteSh = Join-Path $env:TEMP "dinac-remote-deploy.sh"
+  $remoteLines = @(
+    '#!/bin/bash',
+    'set -e',
+    "remote=$remote",
+    'mkdir -p "$remote/tmp" "$remote/public/downloads"',
+    'if [ -f "$remote/.env" ]; then cp "$remote/.env" /tmp/dinac-env-bak; fi',
+    'tar -xzf /tmp/dinac-deploy.tgz -C "$remote"',
+    'if [ -f /tmp/dinac-env-bak ] && [ ! -f "$remote/.env" ]; then cp /tmp/dinac-env-bak "$remote/.env"; fi',
+    'grep -q DINAC_PUBLIC_URL "$remote/.env" 2>/dev/null || echo DINAC_PUBLIC_URL=https://dinac.stickrdc.cd >> "$remote/.env"',
+    'rm -rf "$remote/.next/server/route-cache" "$remote/.next/cache" || true',
+    'pkill -f next-server || true',
+    'touch "$remote/tmp/restart.txt"',
+    'rm -f /tmp/dinac-deploy.tgz',
+    'echo DEPLOY_OK'
+  )
+  [System.IO.File]::WriteAllText($remoteSh, ($remoteLines -join "`n") + "`n")
+  scp -i $sshKey -o StrictHostKeyChecking=accept-new $remoteSh "${host_}:/tmp/dinac-remote-deploy.sh"
+  ssh -i $sshKey -o StrictHostKeyChecking=accept-new $host_ "bash /tmp/dinac-remote-deploy.sh; rm -f /tmp/dinac-remote-deploy.sh"
   Write-Host "Deploy terminé."
 }
 finally {
