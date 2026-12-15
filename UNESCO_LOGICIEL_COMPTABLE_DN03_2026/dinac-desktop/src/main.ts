@@ -42,6 +42,9 @@ let expireLe: string | null = null;
 let moduleId: ModuleId = "accueil";
 let journalFilterId: string | null = null;
 let snap: Awaited<ReturnType<typeof window.dinac.snapshot>> | null = null;
+/** Anti double-clic / double-submit (login, sync, Plan, écriture). */
+let actionBusy = false;
+let syncBusy = false;
 
 const ROLE_LABELS: Record<string, string> = {
   administrateur: "Ordonnateur",
@@ -112,40 +115,46 @@ async function refreshSnap() {
 }
 
 async function doSync(full = true, rerender = true) {
-  error = "";
-  if (rerender) message = "";
-  const st = await window.dinac.online();
-  online = Boolean(st.online);
-  nasOk = Boolean(st.nas?.ok);
-  if (!online) {
-    message = "Hors ligne — tous les modules locaux restent utilisables.";
-    await refreshSnap();
-    if (rerender) render();
-    return;
-  }
-  if (full) {
-    const pushed = await window.dinac.push();
-    if (!pushed.ok) {
-      error = pushed.erreur || "Échec push";
+  if (syncBusy) return;
+  syncBusy = true;
+  try {
+    error = "";
+    if (rerender) message = "";
+    const st = await window.dinac.online();
+    online = Boolean(st.online);
+    nasOk = Boolean(st.nas?.ok);
+    if (!online) {
+      message = "Hors ligne — tous les modules locaux restent utilisables.";
+      await refreshSnap();
       if (rerender) render();
       return;
     }
-    if (pushed.conflicts?.length) {
-      message = `${pushed.conflicts.length} conflit(s).`;
+    if (full) {
+      const pushed = await window.dinac.push();
+      if (!pushed.ok) {
+        error = pushed.erreur || "Échec push";
+        if (rerender) render();
+        return;
+      }
+      if (pushed.conflicts?.length) {
+        message = `${pushed.conflicts.length} conflit(s).`;
+      }
     }
-  }
-  const pulled = await window.dinac.pull();
-  if (!pulled.ok) {
-    error = pulled.erreur || "Échec pull (API T2 entity=all requise sur le serveur)";
+    const pulled = await window.dinac.pull();
+    if (!pulled.ok) {
+      error = pulled.erreur || "Échec pull (API T2 entity=all requise sur le serveur)";
+      if (rerender) render();
+      return;
+    }
+    await refreshSnap();
+    if (!message) {
+      message = `Sync OK — ${snap?.comptes?.length || 0} comptes · ${snap?.ecritures?.length || 0} écritures · file ${pending}`;
+    }
+    wasOnline = true;
     if (rerender) render();
-    return;
+  } finally {
+    syncBusy = false;
   }
-  await refreshSnap();
-  if (!message) {
-    message = `Sync OK — ${snap?.comptes?.length || 0} comptes · ${snap?.ecritures?.length || 0} écritures · file ${pending}`;
-  }
-  wasOnline = true;
-  if (rerender) render();
 }
 
 function startSyncLoop(sec: number) {
@@ -196,7 +205,7 @@ function renderLogin() {
     ${error ? `<div class="err">${esc(error)}</div>` : ""}
     <label>Identifiant</label><input id="login" required />
     <label>Mot de passe</label><input id="password" type="password" required />
-    <button type="submit">Connexion (Internet requis)</button>
+    <button type="submit" id="btn-login">Connexion (Internet requis)</button>
     <div class="demo-accounts">
       <p class="demo-accounts-title">Comptes démo</p>
       <p class="hint">Cliquez pour préremplir (version d’exposition).</p>
@@ -231,30 +240,41 @@ function renderLogin() {
   });
   document.getElementById("login-form")!.addEventListener("submit", async (ev) => {
     ev.preventDefault();
+    if (actionBusy) return;
+    actionBusy = true;
+    const btn = document.getElementById("btn-login") as HTMLButtonElement | null;
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Connexion…";
+    }
     error = "";
-    const st = await window.dinac.online();
-    if (!st.online) {
-      error = "Internet requis pour valider le compte.";
-      renderLogin();
-      return;
+    try {
+      const st = await window.dinac.online();
+      if (!st.online) {
+        error = "Internet requis pour valider le compte.";
+        renderLogin();
+        return;
+      }
+      await window.dinac.setConfig({
+        apiUrl: (document.getElementById("apiUrl") as HTMLInputElement).value,
+        nasPath: (document.getElementById("nasPath") as HTMLInputElement).value,
+      });
+      const res = await window.dinac.login(
+        (document.getElementById("login") as HTMLInputElement).value,
+        (document.getElementById("password") as HTMLInputElement).value
+      );
+      if (!res.ok || !res.utilisateur) {
+        error = res.erreur || "Connexion refusée";
+        renderLogin();
+        return;
+      }
+      user = res.utilisateur;
+      await doSync(true);
+      startSyncLoop((await window.dinac.getConfig()).syncIntervalSec);
+      render();
+    } finally {
+      actionBusy = false;
     }
-    await window.dinac.setConfig({
-      apiUrl: (document.getElementById("apiUrl") as HTMLInputElement).value,
-      nasPath: (document.getElementById("nasPath") as HTMLInputElement).value,
-    });
-    const res = await window.dinac.login(
-      (document.getElementById("login") as HTMLInputElement).value,
-      (document.getElementById("password") as HTMLInputElement).value
-    );
-    if (!res.ok || !res.utilisateur) {
-      error = res.erreur || "Connexion refusée";
-      renderLogin();
-      return;
-    }
-    user = res.utilisateur;
-    await doSync(true);
-    startSyncLoop((await window.dinac.getConfig()).syncIntervalSec);
-    render();
   });
 }
 
@@ -426,7 +446,7 @@ function moduleBody(): string {
           <div><label>Somme</label><input id="montant" type="number" step="0.01" min="0.01" required placeholder="0,00"/></div>
           <div><label>Taux USD → CDF (jour)</label><input id="taux-usd-cdf" type="number" step="0.01" min="0.01" placeholder="ex. 2850" value="2850"/><span id="eq-hint" class="hint">Équilibrée automatiquement</span></div>
         </div>
-        <button type="submit" style="margin-top:.75rem">Enregistrer (file sync)</button>
+        <button type="submit" id="btn-save-ecriture" style="margin-top:.75rem">Enregistrer (file sync)</button>
       </form>
       <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Jnl</th><th>N°</th><th>Libellé</th><th>Pièce</th></tr></thead>
       <tbody>${(s.ecritures || []).slice().reverse().slice(0, 40).map((e: { date_ecriture: string; journal_code: string; numero: number; libelle: string; piece?: string; piece_jointe_nom?: string }) =>
@@ -940,6 +960,7 @@ function bindModuleEvents() {
     bindCompteRowActions();
     fCompte.addEventListener("submit", async (ev) => {
       ev.preventDefault();
+      if (actionBusy) return;
       const form = fCompte as HTMLFormElement;
       const fd = new FormData(form);
       const numero = String(fd.get("numero") || "").trim();
@@ -965,6 +986,12 @@ function bindModuleEvents() {
         render();
         return;
       }
+      actionBusy = true;
+      const btn = document.getElementById("btn-add-compte") as HTMLButtonElement | null;
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Ajout…";
+      }
       try {
         const created = await window.dinac.createCompteLocal({
           numero,
@@ -987,6 +1014,8 @@ function bindModuleEvents() {
       } catch (e) {
         error = e instanceof Error ? e.message : "Création compte impossible.";
         render();
+      } finally {
+        actionBusy = false;
       }
     });
   }
@@ -1049,6 +1078,7 @@ function bindModuleEvents() {
     refreshEq();
     fEcr.addEventListener("submit", async (ev) => {
       ev.preventDefault();
+      if (actionBusy) return;
       const fd = new FormData(fEcr as HTMLFormElement);
       const compteDebit = (document.getElementById("c1") as HTMLSelectElement).value;
       const compteCredit = (document.getElementById("c2") as HTMLSelectElement).value;
@@ -1095,67 +1125,77 @@ function bindModuleEvents() {
         render();
         return;
       }
-      const motif = String(fd.get("motifAbsencePiece") || "").trim();
-      const piece = String(fd.get("piece") || "").trim();
-      const fileInput = (fEcr as HTMLFormElement).querySelector(
-        'input[name="pieceFichier"]'
-      ) as HTMLInputElement | null;
-      const file = fileInput?.files?.[0];
-      const pieceJointeNom = file?.name || undefined;
-      let pieceJointeBase64: string | undefined;
-      if (file) {
-        const buf = await file.arrayBuffer();
-        const bytes = new Uint8Array(buf);
-        let binary = "";
-        for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
-        pieceJointeBase64 = btoa(binary);
+      actionBusy = true;
+      const saveBtn = document.getElementById("btn-save-ecriture") as HTMLButtonElement | null;
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Enregistrement…";
       }
-      const res = await window.dinac.createEcriture({
-        journalCode: String(fd.get("journalCode") || "OD"),
-        dateEcriture: String(fd.get("dateEcriture")),
-        piece,
-        libelle: String(fd.get("libelle")),
-        axeProjetId: String(fd.get("axeProjetId") || "") || undefined,
-        axeFondsId: String(fd.get("axeFondsId") || "") || undefined,
-        axeBailleurId: String(fd.get("axeBailleurId") || "") || undefined,
-        pieceJustifieeAbsence: !piece && !pieceJointeNom && !!motif,
-        motifAbsencePiece: motif || undefined,
-        pieceJointeNom,
-        pieceJointeBase64,
-        lignes: [
-          {
-            compteId: compteDebit,
-            debit: montantDebit,
-            credit: 0,
-            devise: deviseDebit,
-            taux_cdf: tauxCdfDebit || 1,
-            montant_saisi: montant,
-            devise_saisie: deviseSaisie,
-          },
-          {
-            compteId: compteCredit,
-            debit: 0,
-            credit: montantCredit,
-            devise: deviseCredit,
-            taux_cdf: tauxCdfCredit || 1,
-            montant_saisi: montant,
-            devise_saisie: deviseSaisie,
-          },
-        ],
-      });
-      if (!res.ok) {
-        error = res.erreur || "Écriture refusée";
-        render();
-        return;
-      }
-      message =
-        deviseDebit === deviseCredit
-          ? `Écriture enregistrée · ${montantDebit.toFixed(2)} ${deviseDebit} (pas de conversion).`
-          : `Écriture mixte · D ${montantDebit.toFixed(2)} ${deviseDebit} / C ${montantCredit.toFixed(2)} ${deviseCredit}.`;
-      if (online) await doSync(true);
-      else {
-        await refreshSnap();
-        render();
+      try {
+        const motif = String(fd.get("motifAbsencePiece") || "").trim();
+        const piece = String(fd.get("piece") || "").trim();
+        const fileInput = (fEcr as HTMLFormElement).querySelector(
+          'input[name="pieceFichier"]'
+        ) as HTMLInputElement | null;
+        const file = fileInput?.files?.[0];
+        const pieceJointeNom = file?.name || undefined;
+        let pieceJointeBase64: string | undefined;
+        if (file) {
+          const buf = await file.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          let binary = "";
+          for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+          pieceJointeBase64 = btoa(binary);
+        }
+        const res = await window.dinac.createEcriture({
+          journalCode: String(fd.get("journalCode") || "OD"),
+          dateEcriture: String(fd.get("dateEcriture")),
+          piece,
+          libelle: String(fd.get("libelle")),
+          axeProjetId: String(fd.get("axeProjetId") || "") || undefined,
+          axeFondsId: String(fd.get("axeFondsId") || "") || undefined,
+          axeBailleurId: String(fd.get("axeBailleurId") || "") || undefined,
+          pieceJustifieeAbsence: !piece && !pieceJointeNom && !!motif,
+          motifAbsencePiece: motif || undefined,
+          pieceJointeNom,
+          pieceJointeBase64,
+          lignes: [
+            {
+              compteId: compteDebit,
+              debit: montantDebit,
+              credit: 0,
+              devise: deviseDebit,
+              taux_cdf: tauxCdfDebit || 1,
+              montant_saisi: montant,
+              devise_saisie: deviseSaisie,
+            },
+            {
+              compteId: compteCredit,
+              debit: 0,
+              credit: montantCredit,
+              devise: deviseCredit,
+              taux_cdf: tauxCdfCredit || 1,
+              montant_saisi: montant,
+              devise_saisie: deviseSaisie,
+            },
+          ],
+        });
+        if (!res.ok) {
+          error = res.erreur || "Écriture refusée";
+          render();
+          return;
+        }
+        message =
+          deviseDebit === deviseCredit
+            ? `Écriture enregistrée · ${montantDebit.toFixed(2)} ${deviseDebit} (pas de conversion).`
+            : `Écriture mixte · D ${montantDebit.toFixed(2)} ${deviseDebit} / C ${montantCredit.toFixed(2)} ${deviseCredit}.`;
+        if (online) await doSync(true);
+        else {
+          await refreshSnap();
+          render();
+        }
+      } finally {
+        actionBusy = false;
       }
     });
   }
