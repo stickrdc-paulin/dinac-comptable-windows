@@ -43,10 +43,13 @@ function computeSoldes(ecritures, comptes) {
 }
 
 function lignePoste(c, montant, libelleSuffix) {
+  const devise = String(c.devise || "CDF").toUpperCase();
+  const base = libelleSuffix ? `${c.libelle}${libelleSuffix}` : c.libelle;
   return {
     numero: c.numero,
-    libelle: libelleSuffix ? `${c.libelle}${libelleSuffix}` : c.libelle,
+    libelle: `${base} (${devise})`,
     montant: roundMoney(montant),
+    devise,
   };
 }
 
@@ -129,11 +132,21 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
   repartir(class4Actif, creances, dettes, " (solde créditeur)");
   repartir(class4Passif, dettes, creances, " (solde débiteur)");
 
+  const tresorerieCdf = [];
+  const tresorerieUsd = [];
   for (const c of soldes.filter((c) => Number(c.classe) === 5)) {
     const m = Number(c.montant || 0);
     if (Math.abs(m) < 0.0001) continue;
-    if (m > 0) tresorerie.push(lignePoste(c, m));
-    else decouverts.push(lignePoste(c, -m, " — découvert bancaire"));
+    const row = m > 0 ? lignePoste(c, m) : null;
+    const dec = m < 0 ? lignePoste(c, -m, " — découvert bancaire") : null;
+    if (row) {
+      tresorerie.push(row);
+      if (row.devise === "USD") tresorerieUsd.push(row);
+      else tresorerieCdf.push(row);
+    }
+    if (dec) {
+      decouverts.push(dec);
+    }
   }
 
   repartir(
@@ -154,7 +167,8 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     poste("AI", "Actif immobilisé", immoPos),
     poste("AC-ST", "Stocks et en-cours", stocksPos),
     poste("AC-CR", "Créances et emplois assimilés", creances),
-    poste("AC-TR", "Trésorerie (disponibilités)", tresorerie),
+    poste("AC-TR-CDF", "Trésorerie CDF", tresorerieCdf),
+    poste("AC-TR-USD", "Trésorerie USD", tresorerieUsd),
   ];
   const passifPostes = [
     poste("CP", "Fonds propres / ressources stables", fondsPos),
@@ -183,12 +197,30 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     passifPostes.reduce((s, p) => s + p.montant, 0)
   );
 
+  function totauxDevise(code) {
+    const s = soldes.filter(
+      (c) => String(c.devise || "CDF").toUpperCase() === code
+    );
+    const treso = s.filter((c) => Number(c.classe) === 5);
+    return {
+      devise: code,
+      nbComptes: s.filter((c) => Math.abs(Number(c.montant || 0)) > 0.0001)
+        .length,
+      tresorerie: roundMoney(
+        treso.reduce((acc, c) => acc + Number(c.montant || 0), 0)
+      ),
+      totalSoldes: roundMoney(
+        s.reduce((acc, c) => acc + Math.abs(Number(c.montant || 0)), 0)
+      ),
+    };
+  }
+
   return {
     referentiel: "SYCEBNL",
     norme: "OHADA SYCEBNL (EBNL)",
     titre: "Bilan",
     sousTitre:
-      "État de la situation financière — régime SMT / entité à but non lucratif",
+      "État de la situation financière — multi-devises CDF / USD (trésorerie séparée)",
     date: (meta && meta.date) || new Date().toISOString().slice(0, 10),
     libelleEntite: (meta && meta.libelleEntite) || "",
     exercice: (meta && meta.exercice) || "",
@@ -200,6 +232,16 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     resultatN1: null,
     equilibre: Math.abs(totalActif - totalPassif) < 0.02,
     ecart: roundMoney(totalActif - totalPassif),
+    multiDevises: true,
+    parDevise: {
+      CDF: totauxDevise("CDF"),
+      USD: totauxDevise("USD"),
+    },
+    tresorerie: {
+      CDF: roundMoney(tresorerieCdf.reduce((s, l) => s + l.montant, 0)),
+      USD: roundMoney(tresorerieUsd.reduce((s, l) => s + l.montant, 0)),
+      lignes: tresorerie,
+    },
   };
 }
 

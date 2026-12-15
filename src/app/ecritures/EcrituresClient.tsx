@@ -3,8 +3,14 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import {
+  buildLignesSommeUnique,
+  DeviseCode,
+  normalizeDevise,
+  roundMoney,
+} from "@/lib/currency";
 
-type Compte = { id: string; numero: string; libelle: string };
+type Compte = { id: string; numero: string; libelle: string; devise?: string };
 type Journal = { code: string; libelle: string };
 type Axe = { id: string; code: string; libelle: string; type_axe: string };
 type Ecriture = {
@@ -33,10 +39,6 @@ function todayIso() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function roundMoney(n: number) {
-  return Math.round(n * 100) / 100;
-}
-
 export function EcrituresClient({
   comptes,
   journaux,
@@ -44,6 +46,7 @@ export function EcrituresClient({
   ecritures,
   canWrite,
   journalInitial,
+  tauxUsdCdfInitial,
 }: {
   comptes: Compte[];
   journaux: Journal[];
@@ -51,6 +54,7 @@ export function EcrituresClient({
   ecritures: Ecriture[];
   canWrite: boolean;
   journalInitial?: string;
+  tauxUsdCdfInitial?: number | null;
 }) {
   const router = useRouter();
   const defaultJournal =
@@ -72,12 +76,28 @@ export function EcrituresClient({
   const [compteDebitId, setCompteDebitId] = useState("");
   const [compteCreditId, setCompteCreditId] = useState("");
   const [montantUnique, setMontantUnique] = useState("");
+  const [deviseSaisie, setDeviseSaisie] = useState<DeviseCode>("CDF");
+  const [tauxUsdCdf, setTauxUsdCdf] = useState(
+    tauxUsdCdfInitial && tauxUsdCdfInitial > 0 ? String(tauxUsdCdfInitial) : ""
+  );
   const [lignes, setLignes] = useState<Ligne[]>([
     { compteId: "", debit: "", credit: "" },
     { compteId: "", debit: "", credit: "" },
   ]);
   const [erreur, setErreur] = useState("");
   const [ok, setOk] = useState("");
+
+  const compteDebit = useMemo(
+    () => comptes.find((c) => c.id === compteDebitId) || null,
+    [comptes, compteDebitId]
+  );
+  const compteCredit = useMemo(
+    () => comptes.find((c) => c.id === compteCreditId) || null,
+    [comptes, compteCreditId]
+  );
+  const deviseDebit = normalizeDevise(compteDebit?.devise);
+  const deviseCredit = normalizeDevise(compteCredit?.devise);
+  const mixte = !!compteDebit && !!compteCredit && deviseDebit !== deviseCredit;
 
   const axesProjet = useMemo(
     () => axes.filter((a) => a.type_axe === "projet"),
@@ -98,40 +118,88 @@ export function EcrituresClient({
     }
   }, [journalInitial, journaux]);
 
-  const lignesEffectives = useMemo((): Ligne[] => {
-    if (modeSaisie === "simple") {
-      const m = montantUnique.trim();
-      return [
-        { compteId: compteDebitId, debit: m, credit: "" },
-        { compteId: compteCreditId, debit: "", credit: m },
-      ];
+  useEffect(() => {
+    if (compteDebit) {
+      setDeviseSaisie(normalizeDevise(compteDebit.devise));
     }
-    return lignes;
+  }, [compteDebitId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/taux-change?date=${dateEcriture}`);
+        const data = await res.json().catch(() => ({}));
+        if (!cancelled && data.tauxUsdCdf) {
+          setTauxUsdCdf(String(data.tauxUsdCdf));
+        }
+      } catch {
+        /* ignore */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [dateEcriture]);
+
+  const previewSimple = useMemo(() => {
+    if (modeSaisie !== "simple") return null;
+    if (!compteDebitId || !compteCreditId || !(Number(montantUnique) > 0)) {
+      return null;
+    }
+    try {
+      return buildLignesSommeUnique({
+        compteDebitId,
+        compteCreditId,
+        deviseDebit,
+        deviseCredit,
+        montant: Number(montantUnique),
+        deviseSaisie,
+        tauxUsdCdf: Number(tauxUsdCdf) || 0,
+      });
+    } catch {
+      return null;
+    }
   }, [
     modeSaisie,
     compteDebitId,
     compteCreditId,
+    deviseDebit,
+    deviseCredit,
     montantUnique,
-    lignes,
+    deviseSaisie,
+    tauxUsdCdf,
   ]);
 
   const totaux = useMemo(() => {
-    const debit = lignesEffectives.reduce(
-      (s, l) => s + Number(l.debit || 0),
-      0
-    );
-    const credit = lignesEffectives.reduce(
-      (s, l) => s + Number(l.credit || 0),
-      0
-    );
+    if (modeSaisie === "simple" && previewSimple) {
+      const debit = previewSimple.lignes.reduce(
+        (s, l) => s + l.debit * l.taux_cdf,
+        0
+      );
+      const credit = previewSimple.lignes.reduce(
+        (s, l) => s + l.credit * l.taux_cdf,
+        0
+      );
+      return {
+        debit: roundMoney(debit),
+        credit: roundMoney(credit),
+        montantDebit: previewSimple.conversion.montantDebit,
+        montantCredit: previewSimple.conversion.montantCredit,
+      };
+    }
+    const debit = lignes.reduce((s, l) => s + Number(l.debit || 0), 0);
+    const credit = lignes.reduce((s, l) => s + Number(l.credit || 0), 0);
     return {
       debit: roundMoney(debit),
       credit: roundMoney(credit),
+      montantDebit: roundMoney(debit),
+      montantCredit: roundMoney(credit),
     };
-  }, [lignesEffectives]);
+  }, [modeSaisie, previewSimple, lignes]);
 
   const equilibree =
-    totaux.debit === totaux.credit && totaux.debit > 0;
+    Math.abs(totaux.debit - totaux.credit) < 0.02 && totaux.debit > 0;
 
   function resetApresOk() {
     setCompteDebitId("");
@@ -153,6 +221,16 @@ export function EcrituresClient({
     setErreur("");
     setOk("");
 
+    let payloadLignes: {
+      compteId: string;
+      debit: number;
+      credit: number;
+      devise?: string;
+      taux_cdf?: number;
+      montant_saisi?: number;
+      devise_saisie?: string;
+    }[] = [];
+
     if (modeSaisie === "simple") {
       if (!compteDebitId || !compteCreditId) {
         setErreur("Choisir le compte à débiter et le compte à créditer.");
@@ -167,6 +245,39 @@ export function EcrituresClient({
         setErreur("Saisir une somme supérieure à zéro.");
         return;
       }
+      if (mixte && !(Number(tauxUsdCdf) > 0)) {
+        setErreur("Taux du jour requis pour un paiement mixte USD/CDF.");
+        return;
+      }
+      try {
+        const built = buildLignesSommeUnique({
+          compteDebitId,
+          compteCreditId,
+          deviseDebit,
+          deviseCredit,
+          montant: m,
+          deviseSaisie,
+          tauxUsdCdf: Number(tauxUsdCdf) || 0,
+          libelle,
+        });
+        payloadLignes = built.lignes;
+      } catch (err) {
+        const code = err instanceof Error ? err.message : "ECRITURE_INVALIDE";
+        setErreur(
+          code === "TAUX_MANQUANT"
+            ? "Taux du jour manquant pour convertir USD ↔ CDF."
+            : code === "ECRITURE_NON_EQUILIBREE"
+              ? "Écriture non équilibrée après conversion."
+              : "Saisie refusée."
+        );
+        return;
+      }
+    } else {
+      payloadLignes = lignes.map((l) => ({
+        compteId: l.compteId,
+        debit: Number(l.debit || 0),
+        credit: Number(l.credit || 0),
+      }));
     }
 
     const res = await fetch("/api/ecritures", {
@@ -185,11 +296,7 @@ export function EcrituresClient({
         motifAbsencePiece: motifAbsencePiece || undefined,
         pieceJustifieeAbsence:
           !piece && !pieceJointeNom && !!motifAbsencePiece,
-        lignes: lignesEffectives.map((l) => ({
-          compteId: l.compteId,
-          debit: Number(l.debit || 0),
-          credit: Number(l.credit || 0),
-        })),
+        lignes: payloadLignes,
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -210,9 +317,9 @@ export function EcrituresClient({
         <form className="panel" onSubmit={soumettre}>
           <h2>Nouvelle écriture · SYCEBNL</h2>
           <p className="page-sub" style={{ marginTop: 0 }}>
-            Une seule somme : le logiciel pose le débit et la contrepartie au
-            crédit. Axes projet / fonds / bailleur + pièce. Trésorerie /
-            dépense : pièce, fichier ou motif d&apos;absence.
+            Une seule somme : débit + contrepartie. Comptes USD ou CDF — si les
+            devises diffèrent, conversion au taux du jour ; sinon aucune
+            conversion. Axes + pièce pour trésorerie / dépense.
           </p>
           <div className="grid-form">
             <label>
@@ -361,7 +468,7 @@ export function EcrituresClient({
                   <option value="">Choisir…</option>
                   {comptes.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.numero} — {c.libelle}
+                      {c.numero} — {c.libelle} ({c.devise || "CDF"})
                     </option>
                   ))}
                 </select>
@@ -376,9 +483,21 @@ export function EcrituresClient({
                   <option value="">Choisir…</option>
                   {comptes.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.numero} — {c.libelle}
+                      {c.numero} — {c.libelle} ({c.devise || "CDF"})
                     </option>
                   ))}
+                </select>
+              </label>
+              <label>
+                Devise de la somme
+                <select
+                  value={deviseSaisie}
+                  onChange={(e) =>
+                    setDeviseSaisie(normalizeDevise(e.target.value))
+                  }
+                >
+                  <option value="CDF">CDF</option>
+                  <option value="USD">USD</option>
                 </select>
               </label>
               <label>
@@ -392,14 +511,55 @@ export function EcrituresClient({
                   onChange={(e) => setMontantUnique(e.target.value)}
                 />
               </label>
-              <div className="muted" style={{ alignSelf: "end", paddingBottom: "0.35rem" }}>
-                {equilibree ? (
+              <label>
+                Taux USD → CDF (jour)
+                <input
+                  className="num"
+                  inputMode="decimal"
+                  placeholder="ex. 2850"
+                  value={tauxUsdCdf}
+                  onChange={(e) => setTauxUsdCdf(e.target.value)}
+                  onBlur={async () => {
+                    const t = Number(tauxUsdCdf);
+                    if (!(t > 0)) return;
+                    await fetch("/api/taux-change", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        dateTaux: dateEcriture,
+                        deviseSource: "USD",
+                        deviseCible: "CDF",
+                        taux: t,
+                        sourceInfo: "saisie-ecriture",
+                      }),
+                    }).catch(() => null);
+                  }}
+                />
+              </label>
+              <div
+                className="muted"
+                style={{ alignSelf: "end", paddingBottom: "0.35rem" }}
+              >
+                {mixte ? (
+                  <span className="badge warn">
+                    Mixte {deviseDebit}/{deviseCredit} — conversion au taux
+                  </span>
+                ) : compteDebit && compteCredit ? (
                   <span className="badge ok">
-                    Équilibrée automatiquement · {totaux.debit.toFixed(2)}
+                    Même devise ({deviseDebit}) — pas de conversion
                   </span>
                 ) : (
-                  <span className="badge warn">Saisir la somme</span>
+                  <span className="badge warn">Choisir les comptes</span>
                 )}
+                {equilibree && previewSimple ? (
+                  <div style={{ marginTop: "0.35rem" }}>
+                    Débit {totaux.montantDebit.toFixed(2)} {deviseDebit} · Crédit{" "}
+                    {totaux.montantCredit.toFixed(2)} {deviseCredit}
+                    {mixte
+                      ? ` · contrevaleur CDF ${totaux.debit.toFixed(2)}`
+                      : ""}
+                  </div>
+                ) : null}
               </div>
             </div>
           ) : (

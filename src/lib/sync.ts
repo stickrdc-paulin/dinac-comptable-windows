@@ -476,6 +476,16 @@ export async function applyEcritureOp(
         libelle: l.libelle ? asString(l.libelle) : undefined,
         debit: Number(l.debit || 0),
         credit: Number(l.credit || 0),
+        devise: l.devise ? asString(l.devise) : undefined,
+        taux_cdf:
+          l.taux_cdf != null && Number(l.taux_cdf) > 0
+            ? Number(l.taux_cdf)
+            : undefined,
+        montant_saisi:
+          l.montant_saisi != null ? Number(l.montant_saisi) : undefined,
+        devise_saisie: l.devise_saisie
+          ? asString(l.devise_saisie)
+          : undefined,
         tiersId: l.tiersId || l.tiers_id ? asString(l.tiersId || l.tiers_id) : undefined,
       })),
       utilisateurId: user.id,

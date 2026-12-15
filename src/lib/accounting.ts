@@ -5,6 +5,7 @@ import {
   validateEcritureSycebnl,
 } from "./sycebnl-rules.js";
 import { savePieceJointeLocale } from "./pieces";
+import { getTauxUsdCdf } from "./taux-change";
 
 export type LigneSaisie = {
   compteId: string;
@@ -12,6 +13,10 @@ export type LigneSaisie = {
   debit: number;
   credit: number;
   tiersId?: string;
+  devise?: string;
+  taux_cdf?: number;
+  montant_saisi?: number;
+  devise_saisie?: string;
 };
 
 export function roundMoney(n: number) {
@@ -58,11 +63,49 @@ export async function createEcritureEquilibree(input: {
       autorise_saisie: boolean;
       type_compte: string;
       classe: number;
+      devise: string;
     }>(
-      `SELECT id, numero, actif, autorise_saisie, type_compte, classe
+      `SELECT id, numero, actif, autorise_saisie, type_compte, classe,
+              COALESCE(devise, 'CDF') AS devise
        FROM comptes WHERE id = ANY($1::uuid[])`,
       [compteIds]
     );
+    const comptesById = new Map(comptesRes.rows.map((c) => [c.id, c]));
+    const needsUsdTaux = input.lignes.some((l) => {
+      const c = comptesById.get(l.compteId);
+      const d = String(l.devise || c?.devise || "CDF").toUpperCase();
+      return d === "USD" && !(l.taux_cdf != null && Number(l.taux_cdf) > 1);
+    });
+    let tauxUsdCdfJour = 0;
+    if (needsUsdTaux) {
+      const t = await getTauxUsdCdf(input.dateEcriture);
+      if (!(t && t > 0)) throw new Error("TAUX_MANQUANT");
+      tauxUsdCdfJour = t;
+    }
+
+    // Enrichir devise / taux_cdf (défaut compte ; CDF = 1 ; USD = taux du jour).
+    const lignesEnrichies: LigneSaisie[] = input.lignes.map((l) => {
+      const c = comptesById.get(l.compteId);
+      const devise = String(l.devise || c?.devise || "CDF").toUpperCase();
+      let taux =
+        l.taux_cdf != null && Number(l.taux_cdf) > 0
+          ? Number(l.taux_cdf)
+          : 1;
+      if (devise === "USD" && (!(taux > 1) || l.taux_cdf == null)) {
+        taux = tauxUsdCdfJour > 0 ? tauxUsdCdfJour : taux;
+      }
+      if (devise === "CDF") taux = 1;
+      return {
+        ...l,
+        devise,
+        taux_cdf: taux,
+        montant_saisi:
+          l.montant_saisi != null
+            ? Number(l.montant_saisi)
+            : roundMoney(l.debit || l.credit || 0),
+        devise_saisie: l.devise_saisie || devise,
+      };
+    });
     const journauxRes = await q<{
       code: string;
       type_journal: string;
@@ -80,7 +123,7 @@ export async function createEcritureEquilibree(input: {
 
     const syceCheck = validateEcritureSycebnl({
       journalCode: input.journalCode,
-      lignes: input.lignes,
+      lignes: lignesEnrichies,
       comptes: comptesRes.rows,
       journaux: journauxMeta,
       piece: input.piece,
@@ -138,13 +181,14 @@ export async function createEcritureEquilibree(input: {
       }
     }
 
-    for (const l of input.lignes) {
+    for (const l of lignesEnrichies) {
       await q(
         `INSERT INTO lignes_ecriture (
            ecriture_id, compte_id, libelle, debit, credit, tiers_id,
-           axe_projet_id, axe_fonds_id, axe_bailleur_id
+           axe_projet_id, axe_fonds_id, axe_bailleur_id,
+           devise, taux_cdf, montant_saisi, devise_saisie
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
         [
           ecriture.rows[0].id,
           l.compteId,
@@ -155,6 +199,10 @@ export async function createEcritureEquilibree(input: {
           input.axeProjetId || null,
           input.axeFondsId || null,
           input.axeBailleurId || null,
+          l.devise || "CDF",
+          Number(l.taux_cdf || 1),
+          l.montant_saisi != null ? roundMoney(l.montant_saisi) : null,
+          l.devise_saisie || null,
         ]
       );
     }

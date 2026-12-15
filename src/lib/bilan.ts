@@ -89,8 +89,10 @@ export async function getBilanSycebnl(opts?: {
       type_compte: string;
       sens_solde: string;
       actif: boolean;
+      devise: string;
     }>(
-      `SELECT id, numero, libelle, classe, type_compte, sens_solde, actif
+      `SELECT id, numero, libelle, classe, type_compte, sens_solde, actif,
+              COALESCE(devise, 'CDF') AS devise
        FROM comptes WHERE actif = TRUE ORDER BY numero`
     ),
     query<{ libelle: string; referentiel: string; regime: string }>(

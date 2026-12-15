@@ -2,12 +2,14 @@ import { AppFrame } from "@/components/AppFrame";
 import { query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { canWriteComptes } from "@/lib/roles";
+import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { PlanComptableClient } from "./PlanComptableClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function PlanComptablePage() {
   const user = await getCurrentUser();
+  await ensureSycebnlSchema();
 
   const res = await query<{
     id: string;
@@ -19,10 +21,12 @@ export default async function PlanComptablePage() {
     actif: boolean;
     referentiel: string;
     autorise_saisie: boolean;
+    devise: string;
   }>(
     `SELECT id, numero, libelle, classe, type_compte, sens_solde, actif,
             COALESCE(referentiel, 'SYCEBNL') AS referentiel,
-            COALESCE(autorise_saisie, TRUE) AS autorise_saisie
+            COALESCE(autorise_saisie, TRUE) AS autorise_saisie,
+            COALESCE(devise, 'CDF') AS devise
      FROM comptes ORDER BY numero`
   );
 

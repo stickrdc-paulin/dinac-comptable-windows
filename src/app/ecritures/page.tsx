@@ -3,6 +3,7 @@ import { query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { canSaisirEcritures } from "@/lib/roles";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
+import { getTauxUsdCdf } from "@/lib/taux-change";
 import { EcrituresClient } from "./EcrituresClient";
 
 export default async function EcrituresPage({
@@ -15,10 +16,13 @@ export default async function EcrituresPage({
   const journalInitial = sp.journal || "";
 
   await ensureSycebnlSchema();
+  const today = new Date().toISOString().slice(0, 10);
+  const tauxUsdCdf = await getTauxUsdCdf(today);
 
   const [comptes, journaux, axes, ecritures] = await Promise.all([
-    query<{ id: string; numero: string; libelle: string }>(
-      `SELECT id, numero, libelle FROM comptes WHERE actif = TRUE ORDER BY numero`
+    query<{ id: string; numero: string; libelle: string; devise: string }>(
+      `SELECT id, numero, libelle, COALESCE(devise, 'CDF') AS devise
+       FROM comptes WHERE actif = TRUE ORDER BY numero`
     ),
     query<{ code: string; libelle: string }>(
       `SELECT code, libelle FROM journaux ORDER BY code`
@@ -66,7 +70,7 @@ export default async function EcrituresPage({
     <AppFrame>
       <h1>Saisie d&apos;écritures</h1>
       <p className="page-sub">
-        OHADA SYCEBNL — partie double, axes analytiques, pièces jointes
+        OHADA SYCEBNL — somme unique, USD/CDF, axes, pièces jointes
       </p>
       <EcrituresClient
         comptes={comptes.rows}
@@ -75,6 +79,7 @@ export default async function EcrituresPage({
         ecritures={ecritures.rows}
         canWrite={user ? canSaisirEcritures(user.role) : false}
         journalInitial={journalInitial}
+        tauxUsdCdfInitial={tauxUsdCdf}
       />
     </AppFrame>
   );

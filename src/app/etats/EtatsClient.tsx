@@ -17,6 +17,7 @@ type BilanLigne = {
   numero: string;
   libelle: string;
   montant: number;
+  devise?: string;
   montantN1?: number | null;
   variation?: number | null;
 };
@@ -44,6 +45,12 @@ type Bilan = {
   resultat: number;
   resultatN1?: number | null;
   variationResultat?: number | null;
+  multiDevises?: boolean;
+  parDevise?: {
+    CDF?: { devise: string; tresorerie: number; totalSoldes: number };
+    USD?: { devise: string; tresorerie: number; totalSoldes: number };
+  };
+  tresorerie?: { CDF: number; USD: number };
   actif: {
     total: number;
     totalN1?: number | null;
@@ -202,6 +209,20 @@ function BilanBlock({
             ? "Bilan équilibré (actif = passif)"
             : `Écart actif/passif : ${money(bilan.ecart)}`}
         </p>
+        {bilan.multiDevises && bilan.tresorerie ? (
+          <p className="page-sub" style={{ marginBottom: 0 }}>
+            Trésorerie multi-devises — CDF :{" "}
+            <strong>{money(bilan.tresorerie.CDF)}</strong> · USD :{" "}
+            <strong>{money(bilan.tresorerie.USD)}</strong>
+            {bilan.parDevise?.USD ? (
+              <>
+                {" "}
+                · Soldes USD suivis à part (pas de conversion forcée sur le
+                bilan)
+              </>
+            ) : null}
+          </p>
+        ) : null}
       </div>
       <div
         style={{

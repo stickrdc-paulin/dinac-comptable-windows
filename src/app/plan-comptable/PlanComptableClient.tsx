@@ -13,6 +13,7 @@ type Compte = {
   actif: boolean;
   referentiel?: string;
   autorise_saisie?: boolean;
+  devise?: string;
 };
 
 export function PlanComptableClient({
@@ -29,6 +30,7 @@ export function PlanComptableClient({
   const [classeDraft, setClasseDraft] = useState("6");
   const [typeDraft, setTypeDraft] = useState("charge");
   const [sensDraft, setSensDraft] = useState("debiteur");
+  const [deviseDraft, setDeviseDraft] = useState("CDF");
   const [erreur, setErreur] = useState("");
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,6 +56,7 @@ export function PlanComptableClient({
     setClasseDraft("6");
     setTypeDraft("charge");
     setSensDraft("debiteur");
+    setDeviseDraft("CDF");
   }
 
   const doublon = findDoublon(numeroDraft);
@@ -73,6 +76,7 @@ export function PlanComptableClient({
       classe: Number(classeDraft),
       type_compte: typeDraft,
       sens_solde: sensDraft,
+      devise: deviseDraft,
     };
     if (!payload.numero || !payload.libelle) {
       setErreur("Numéro et libellé sont obligatoires.");
@@ -243,6 +247,17 @@ export function PlanComptableClient({
                 <option value="crediteur">Créditeur</option>
               </select>
             </label>
+            <label>
+              Devise
+              <select
+                name="devise"
+                value={deviseDraft}
+                onChange={(e) => setDeviseDraft(e.target.value)}
+              >
+                <option value="CDF">CDF</option>
+                <option value="USD">USD</option>
+              </select>
+            </label>
           </div>
           {alerteDoublon ? <p className="error">{alerteDoublon}</p> : null}
           {ok ? <p className="okmsg">{ok}</p> : null}
@@ -276,6 +291,7 @@ export function PlanComptableClient({
               <th>Type</th>
               <th>Réf.</th>
               <th>Sens</th>
+              <th>Devise</th>
               <th>Saisie</th>
               <th>Actif</th>
               {canWrite ? <th>Actions</th> : null}
@@ -299,6 +315,7 @@ export function PlanComptableClient({
                 <td>{c.type_compte}</td>
                 <td>{c.referentiel || "SYCEBNL"}</td>
                 <td>{c.sens_solde}</td>
+                <td>{c.devise || "CDF"}</td>
                 <td>{c.autorise_saisie === false ? "Non" : "Oui"}</td>
                 <td>{c.actif ? "Oui" : "Non"}</td>
                 {canWrite ? (

@@ -43,12 +43,26 @@ export async function POST(req: Request) {
             debit?: number;
             credit?: number;
             tiersId?: string;
+            devise?: string;
+            taux_cdf?: number;
+            montant_saisi?: number;
+            devise_saisie?: string;
           }) => ({
             compteId: String(l.compteId || ""),
             libelle: l.libelle ? String(l.libelle) : undefined,
             debit: Number(l.debit || 0),
             credit: Number(l.credit || 0),
             tiersId: l.tiersId ? String(l.tiersId) : undefined,
+            devise: l.devise ? String(l.devise) : undefined,
+            taux_cdf:
+              l.taux_cdf != null && Number(l.taux_cdf) > 0
+                ? Number(l.taux_cdf)
+                : undefined,
+            montant_saisi:
+              l.montant_saisi != null ? Number(l.montant_saisi) : undefined,
+            devise_saisie: l.devise_saisie
+              ? String(l.devise_saisie)
+              : undefined,
           })
         )
       : [];
@@ -87,10 +101,15 @@ export async function POST(req: Request) {
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Erreur";
     const map: Record<string, string> = {
-      ECRITURE_NON_EQUILIBREE: "L'écriture doit être équilibrée (débit = crédit > 0).",
+      ECRITURE_NON_EQUILIBREE:
+        "L'écriture doit être équilibrée (contrevaleur CDF : débit = crédit > 0).",
       LIGNE_INVALIDE: "Chaque ligne doit avoir soit un débit, soit un crédit.",
       AUCUN_EXERCICE: "Aucun exercice ouvert.",
       JOURNAL_INCONNU: "Journal inconnu.",
+      TAUX_MANQUANT:
+        "Taux du jour manquant pour convertir USD ↔ CDF. Saisir le taux avant l'écriture mixte.",
+      MONTANT_INVALIDE: "Saisir une somme supérieure à zéro.",
+      CONTREPARTIE_IDENTIQUE: "La contrepartie doit être un compte différent.",
     };
     return NextResponse.json(
       { erreur: map[msg] || msg },
