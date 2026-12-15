@@ -233,6 +233,15 @@ export function EtatsClient({
             e.preventDefault();
             apply(e.currentTarget);
           }}
+          onChange={(e) => {
+            const t = e.target as HTMLElement;
+            if (
+              t instanceof HTMLSelectElement ||
+              (t instanceof HTMLInputElement && t.type === "date")
+            ) {
+              apply(e.currentTarget);
+            }
+          }}
         >
           <label>
             État
