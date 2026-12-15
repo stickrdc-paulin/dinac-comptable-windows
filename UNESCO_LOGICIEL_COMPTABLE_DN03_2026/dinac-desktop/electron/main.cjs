@@ -851,6 +851,8 @@ ipcMain.handle("comptes:createLocal", (_e, payload) => {
   const classe = Number(payload.classe);
   const type_compte = String(payload.type_compte || "").trim();
   const sens_solde = String(payload.sens_solde || "").trim();
+  const deviseRaw = String(payload.devise || "CDF").trim().toUpperCase();
+  const devise = deviseRaw === "USD" ? "USD" : "CDF";
   if (!numero || !libelle || !classe || !type_compte || !sens_solde) {
     throw new Error("Champs incomplets pour le nouveau compte.");
   }
@@ -869,6 +871,7 @@ ipcMain.handle("comptes:createLocal", (_e, payload) => {
     classe,
     type_compte,
     sens_solde,
+    devise,
     actif: true,
     referentiel: "SYCEBNL",
     autorise_saisie: true,

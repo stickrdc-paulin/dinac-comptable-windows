@@ -356,17 +356,19 @@ function moduleBody(): string {
         <div><label>Classe</label><input name="classe" type="number" min="1" max="8" value="4"/></div>
         <div><label>Type</label><select name="type_compte"><option value="passif">passif</option><option value="actif">actif</option><option value="charge">charge</option><option value="produit">produit</option><option value="hors_bilan">hors_bilan</option></select></div>
         <div><label>Sens</label><select name="sens_solde"><option value="crediteur">créditeur</option><option value="debiteur">débiteur</option></select></div>
+        <div><label>Devise</label><select name="devise"><option value="CDF">CDF</option><option value="USD">USD</option></select></div>
         <div style="display:flex;align-items:flex-end"><button type="submit" id="btn-add-compte">Ajouter</button></div>
       </form>
       <p id="compte-dup-hint" class="err" hidden></p>
       <p id="compte-ok-hint" class="okmsg" hidden></p>
-      <p class="hint">Sans mouvement → suppression ; avec mouvement → désactivation (archivage).</p>
-      <table><thead><tr><th>N°</th><th>Libellé</th><th>Cl.</th><th>Type</th><th>Réf.</th><th>Actif</th><th>Saisie</th><th>Actions</th></tr></thead>
-      <tbody>${s.comptes.map((c: { id: string; numero: string; libelle: string; classe: number; type_compte: string; referentiel?: string; autorise_saisie?: boolean; actif?: boolean }) => `<tr data-compte-id="${esc(c.id)}">
+      <p class="hint">Sans mouvement → suppression ; avec mouvement → désactivation (archivage). Trésorerie : créer un compte CDF et un compte USD si besoin.</p>
+      <table><thead><tr><th>N°</th><th>Libellé</th><th>Cl.</th><th>Type</th><th>Devise</th><th>Réf.</th><th>Actif</th><th>Saisie</th><th>Actions</th></tr></thead>
+      <tbody>${s.comptes.map((c: { id: string; numero: string; libelle: string; classe: number; type_compte: string; referentiel?: string; autorise_saisie?: boolean; actif?: boolean; devise?: string }) => `<tr data-compte-id="${esc(c.id)}">
         <td class="num">${esc(c.numero)}</td>
         <td class="compte-libelle">${esc(c.libelle)}</td>
         <td>${c.classe}</td>
         <td>${esc(c.type_compte)}</td>
+        <td>${esc(c.devise || "CDF")}</td>
         <td>${esc(c.referentiel || "SYCEBNL")}</td>
         <td>${c.actif === false ? "non" : "oui"}</td>
         <td>${c.autorise_saisie === false ? "non" : "oui"}</td>
@@ -379,8 +381,8 @@ function moduleBody(): string {
 
   if (moduleId === "ecritures") {
     const comptesOpts = s.comptes
-      .filter((c: { id: string; numero: string; libelle: string; actif?: boolean; autorise_saisie?: boolean }) => c.actif !== false && c.autorise_saisie !== false)
-      .map((c) => `<option value="${esc(c.id)}">${esc(c.numero)} — ${esc(c.libelle)}</option>`)
+      .filter((c: { id: string; numero: string; libelle: string; actif?: boolean; autorise_saisie?: boolean; devise?: string }) => c.actif !== false && c.autorise_saisie !== false)
+      .map((c) => `<option value="${esc(c.id)}" data-devise="${esc(c.devise || "CDF")}">${esc(c.numero)} — ${esc(c.libelle)} (${esc(c.devise || "CDF")})</option>`)
       .join("");
     const journauxOpts = (s.journaux || [])
       .map((j: { code: string; libelle: string }) => `<option value="${esc(j.code)}">${esc(j.code)} — ${esc(j.libelle)}</option>`)
@@ -404,11 +406,13 @@ function moduleBody(): string {
           <div><label>Motif si pas de pièce</label><input name="motifAbsencePiece" placeholder="ex. reçu oral en attente"/></div>
           <div><label>Fichier pièce</label><input name="pieceFichier" type="file" accept="image/*,.pdf"/></div>
         </div>
-        <p class="hint">Une seule somme : débit + contrepartie au crédit (équilibrage automatique). Axes projet / fonds / bailleur. Trésorerie / dépense : pièce, fichier ou motif d’absence.</p>
+        <p class="hint">Une seule somme : débit + contrepartie. Comptes USD/CDF — conversion au taux du jour si devises différentes, sinon aucune conversion.</p>
         <div class="grid-2">
           <div><label>Compte à débiter</label><select id="c1" required>${comptesOpts}</select></div>
           <div><label>Compte à créditer (contrepartie)</label><select id="c2" required>${comptesOpts}</select></div>
-          <div><label>Somme</label><input id="montant" type="number" step="0.01" min="0.01" required placeholder="0,00"/><span id="eq-hint" class="hint">Équilibrée automatiquement dès la saisie</span></div>
+          <div><label>Devise de la somme</label><select id="devise-saisie"><option value="CDF">CDF</option><option value="USD">USD</option></select></div>
+          <div><label>Somme</label><input id="montant" type="number" step="0.01" min="0.01" required placeholder="0,00"/></div>
+          <div><label>Taux USD → CDF (jour)</label><input id="taux-usd-cdf" type="number" step="0.01" min="0.01" placeholder="ex. 2850" value="2850"/><span id="eq-hint" class="hint">Équilibrée automatiquement</span></div>
         </div>
         <button type="submit" style="margin-top:.75rem">Enregistrer (file sync)</button>
       </form>
@@ -931,6 +935,7 @@ function bindModuleEvents() {
       const classe = Number(fd.get("classe"));
       const type_compte = String(fd.get("type_compte") || "").trim();
       const sens_solde = String(fd.get("sens_solde") || "").trim();
+      const devise = String(fd.get("devise") || "CDF").trim().toUpperCase();
       error = "";
       message = "";
       if (!numero || !libelle || !classe || !type_compte || !sens_solde) {
@@ -955,6 +960,7 @@ function bindModuleEvents() {
           classe,
           type_compte,
           sens_solde,
+          devise: devise === "USD" ? "USD" : "CDF",
         });
         if (!created?.record?.id) {
           error = "Création locale refusée.";
@@ -975,28 +981,78 @@ function bindModuleEvents() {
 
   const fEcr = document.getElementById("f-ecriture");
   if (fEcr) {
+    const round2 = (n: number) => Math.round(Number(n || 0) * 100) / 100;
+    const deviseOf = (sel: HTMLSelectElement) => {
+      const opt = sel.selectedOptions[0];
+      return String(opt?.getAttribute("data-devise") || "CDF").toUpperCase();
+    };
+    const convertVers = (
+      montant: number,
+      from: string,
+      to: string,
+      tauxUsdCdf: number
+    ) => {
+      if (from === to) return { montant: round2(montant), converti: false };
+      if (!(tauxUsdCdf > 0)) throw new Error("TAUX_MANQUANT");
+      if (from === "USD" && to === "CDF") {
+        return { montant: round2(montant * tauxUsdCdf), converti: true };
+      }
+      if (from === "CDF" && to === "USD") {
+        return { montant: round2(montant / tauxUsdCdf), converti: true };
+      }
+      return { montant: round2(montant), converti: false };
+    };
     const montantInput = document.getElementById("montant") as HTMLInputElement | null;
     const eqHint = document.getElementById("eq-hint");
-    if (montantInput && eqHint) {
-      const refreshEq = () => {
-        const m = Math.round(Number(montantInput.value || 0) * 100) / 100;
+    const c1 = document.getElementById("c1") as HTMLSelectElement | null;
+    const c2 = document.getElementById("c2") as HTMLSelectElement | null;
+    const deviseSel = document.getElementById("devise-saisie") as HTMLSelectElement | null;
+    const tauxInput = document.getElementById("taux-usd-cdf") as HTMLInputElement | null;
+    const refreshEq = () => {
+      if (!eqHint || !montantInput || !c1 || !c2) return;
+      const m = round2(Number(montantInput.value || 0));
+      if (!(m > 0)) {
+        eqHint.textContent = "Équilibrée automatiquement dès la saisie";
+        return;
+      }
+      const d1 = deviseOf(c1);
+      const d2 = deviseOf(c2);
+      const ds = String(deviseSel?.value || d1).toUpperCase();
+      const taux = Number(tauxInput?.value || 0);
+      try {
+        const md = convertVers(m, ds, d1, taux).montant;
+        const mc = convertVers(m, ds, d2, taux).montant;
         eqHint.textContent =
-          m > 0
-            ? `Équilibrée automatiquement · ${m.toFixed(2)} (débit = crédit)`
-            : "Équilibrée automatiquement dès la saisie";
-      };
-      montantInput.addEventListener("input", refreshEq);
-      refreshEq();
-    }
+          d1 === d2
+            ? `Même devise (${d1}) — pas de conversion · ${md.toFixed(2)}`
+            : `Mixte ${d1}/${d2} — conversion · D ${md.toFixed(2)} ${d1} / C ${mc.toFixed(2)} ${d2}`;
+      } catch {
+        eqHint.textContent = "Taux USD→CDF requis pour conversion";
+      }
+    };
+    [montantInput, c1, c2, deviseSel, tauxInput].forEach((el) => {
+      el?.addEventListener("input", refreshEq);
+      el?.addEventListener("change", refreshEq);
+    });
+    refreshEq();
     fEcr.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const fd = new FormData(fEcr as HTMLFormElement);
       const compteDebit = (document.getElementById("c1") as HTMLSelectElement).value;
       const compteCredit = (document.getElementById("c2") as HTMLSelectElement).value;
-      const montant =
-        Math.round(
-          Number((document.getElementById("montant") as HTMLInputElement).value || 0) * 100
-        ) / 100;
+      const montant = round2(
+        Number((document.getElementById("montant") as HTMLInputElement).value || 0)
+      );
+      const sel1 = document.getElementById("c1") as HTMLSelectElement;
+      const sel2 = document.getElementById("c2") as HTMLSelectElement;
+      const deviseDebit = deviseOf(sel1);
+      const deviseCredit = deviseOf(sel2);
+      const deviseSaisie = String(
+        (document.getElementById("devise-saisie") as HTMLSelectElement).value || deviseDebit
+      ).toUpperCase();
+      const tauxUsdCdf = Number(
+        (document.getElementById("taux-usd-cdf") as HTMLInputElement).value || 0
+      );
       if (!compteDebit || !compteCredit) {
         error = "Choisir le compte à débiter et le compte à créditer.";
         render();
@@ -1009,6 +1065,21 @@ function bindModuleEvents() {
       }
       if (!(montant > 0)) {
         error = "Saisir une somme supérieure à zéro.";
+        render();
+        return;
+      }
+      let montantDebit = montant;
+      let montantCredit = montant;
+      let tauxCdfDebit = deviseDebit === "USD" ? tauxUsdCdf : 1;
+      let tauxCdfCredit = deviseCredit === "USD" ? tauxUsdCdf : 1;
+      try {
+        montantDebit = convertVers(montant, deviseSaisie, deviseDebit, tauxUsdCdf).montant;
+        montantCredit = convertVers(montant, deviseSaisie, deviseCredit, tauxUsdCdf).montant;
+        if (deviseDebit === "USD" || deviseCredit === "USD") {
+          if (!(tauxUsdCdf > 0)) throw new Error("TAUX_MANQUANT");
+        }
+      } catch {
+        error = "Taux du jour requis pour convertir USD ↔ CDF.";
         render();
         return;
       }
@@ -1040,8 +1111,24 @@ function bindModuleEvents() {
         pieceJointeNom,
         pieceJointeBase64,
         lignes: [
-          { compteId: compteDebit, debit: montant, credit: 0 },
-          { compteId: compteCredit, debit: 0, credit: montant },
+          {
+            compteId: compteDebit,
+            debit: montantDebit,
+            credit: 0,
+            devise: deviseDebit,
+            taux_cdf: tauxCdfDebit || 1,
+            montant_saisi: montant,
+            devise_saisie: deviseSaisie,
+          },
+          {
+            compteId: compteCredit,
+            debit: 0,
+            credit: montantCredit,
+            devise: deviseCredit,
+            taux_cdf: tauxCdfCredit || 1,
+            montant_saisi: montant,
+            devise_saisie: deviseSaisie,
+          },
         ],
       });
       if (!res.ok) {
@@ -1049,7 +1136,10 @@ function bindModuleEvents() {
         render();
         return;
       }
-      message = `Écriture enregistrée · somme ${montant.toFixed(2)} équilibrée.`;
+      message =
+        deviseDebit === deviseCredit
+          ? `Écriture enregistrée · ${montantDebit.toFixed(2)} ${deviseDebit} (pas de conversion).`
+          : `Écriture mixte · D ${montantDebit.toFixed(2)} ${deviseDebit} / C ${montantCredit.toFixed(2)} ${deviseCredit}.`;
       if (online) await doSync(true);
       else {
         await refreshSnap();

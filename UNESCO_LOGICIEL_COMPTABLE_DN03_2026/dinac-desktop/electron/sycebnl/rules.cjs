@@ -11,12 +11,18 @@ function roundMoney(n) {
 
 function isBalanced(lignes) {
   const debit = roundMoney(
-    (lignes || []).reduce((s, l) => s + Number(l.debit || 0), 0)
+    (lignes || []).reduce(
+      (s, l) => s + Number(l.debit || 0) * Number(l.taux_cdf != null ? l.taux_cdf : 1),
+      0
+    )
   );
   const credit = roundMoney(
-    (lignes || []).reduce((s, l) => s + Number(l.credit || 0), 0)
+    (lignes || []).reduce(
+      (s, l) => s + Number(l.credit || 0) * Number(l.taux_cdf != null ? l.taux_cdf : 1),
+      0
+    )
   );
-  return debit === credit && debit > 0;
+  return Math.abs(debit - credit) < 0.02 && debit > 0;
 }
 
 function isTresorerieJournal(journal, journauxMeta) {
