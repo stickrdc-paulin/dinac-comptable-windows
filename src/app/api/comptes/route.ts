@@ -37,9 +37,13 @@ export async function POST(req: Request) {
 
   try {
     const res = await query(
-      `INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, cree_par)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, numero, libelle, classe, type_compte, sens_solde, actif`,
+      `INSERT INTO comptes (
+         numero, libelle, classe, type_compte, sens_solde, cree_par,
+         referentiel, autorise_saisie
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, 'SYCEBNL', TRUE)
+       RETURNING id, numero, libelle, classe, type_compte, sens_solde, actif,
+                 referentiel, autorise_saisie`,
       [numero, libelle, classe, typeCompte, sensSolde, user.id]
     );
     await query(

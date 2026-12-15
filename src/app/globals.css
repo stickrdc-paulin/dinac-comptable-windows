@@ -583,6 +583,12 @@ textarea:focus {
   margin: 0.4rem 0;
 }
 
+.okmsg {
+  color: #1f5c3a;
+  font-weight: 600;
+  margin: 0.4rem 0;
+}
+
 .demo-accounts {
   margin-top: 1rem;
   padding-top: 0.85rem;

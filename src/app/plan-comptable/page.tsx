@@ -4,6 +4,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { canWriteComptes } from "@/lib/roles";
 import { PlanComptableClient } from "./PlanComptableClient";
 
+export const dynamic = "force-dynamic";
+
 export default async function PlanComptablePage() {
   const user = await getCurrentUser();
 

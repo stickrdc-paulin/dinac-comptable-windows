@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 type Compte = {
@@ -23,59 +23,137 @@ export function PlanComptableClient({
   canWrite: boolean;
 }) {
   const router = useRouter();
+  const [comptes, setComptes] = useState<Compte[]>(initial);
+  const [numeroDraft, setNumeroDraft] = useState("");
   const [erreur, setErreur] = useState("");
+  const [ok, setOk] = useState("");
+  const [busy, setBusy] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [editLibelle, setEditLibelle] = useState("");
 
+  useEffect(() => {
+    setComptes(initial);
+  }, [initial]);
+
+  function findDoublon(numero: string) {
+    const n = numero.trim();
+    if (!n) return null;
+    return (
+      comptes.find((c) => c.numero.trim().toLowerCase() === n.toLowerCase()) ||
+      null
+    );
+  }
+
+  const doublon = findDoublon(numeroDraft);
+  const alerteDoublon = doublon
+    ? `Numéro de compte déjà utilisé${
+        doublon.libelle ? ` — ${doublon.libelle}` : ""
+      }.`
+    : "";
+
   async function creer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     setErreur("");
-    const fd = new FormData(e.currentTarget);
-    const res = await fetch("/api/comptes", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        numero: fd.get("numero"),
-        libelle: fd.get("libelle"),
-        classe: Number(fd.get("classe")),
-        type_compte: fd.get("type_compte"),
-        sens_solde: fd.get("sens_solde"),
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setErreur(data.erreur || "Création impossible.");
+    setOk("");
+    const fd = new FormData(form);
+    const payload = {
+      numero: String(fd.get("numero") || "").trim(),
+      libelle: String(fd.get("libelle") || "").trim(),
+      classe: Number(fd.get("classe")),
+      type_compte: String(fd.get("type_compte") || ""),
+      sens_solde: String(fd.get("sens_solde") || ""),
+    };
+    const existant = findDoublon(payload.numero);
+    if (existant) {
+      setErreur(
+        `Numéro de compte déjà utilisé${
+          existant.libelle ? ` — ${existant.libelle}` : ""
+        }.`
+      );
       return;
     }
-    e.currentTarget.reset();
-    router.refresh();
+    setBusy(true);
+    try {
+      const res = await fetch("/api/comptes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(data.erreur || "Création impossible.");
+        return;
+      }
+      const compte = data.compte as Compte | undefined;
+      if (compte?.id) {
+        setComptes((prev) =>
+          [...prev.filter((c) => c.id !== compte.id), compte].sort((a, b) =>
+            a.numero.localeCompare(b.numero, "fr")
+          )
+        );
+      }
+      form.reset();
+      setNumeroDraft("");
+      setOk(`Compte ${payload.numero} ajouté.`);
+      router.refresh();
+    } catch (err) {
+      setErreur(
+        err instanceof Error ? err.message : "Création impossible (réseau)."
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function sauverEdit(id: string) {
     setErreur("");
-    const res = await fetch(`/api/comptes/${id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ libelle: editLibelle, actif: true }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setErreur(data.erreur || "Modification impossible.");
-      return;
+    setOk("");
+    try {
+      const res = await fetch(`/api/comptes/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ libelle: editLibelle, actif: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(data.erreur || "Modification impossible.");
+        return;
+      }
+      setComptes((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, libelle: editLibelle } : c))
+      );
+      setEditId(null);
+      setOk("Libellé enregistré.");
+      router.refresh();
+    } catch (err) {
+      setErreur(
+        err instanceof Error ? err.message : "Modification impossible (réseau)."
+      );
     }
-    setEditId(null);
-    router.refresh();
   }
 
   async function supprimer(id: string) {
     if (!confirm("Supprimer ou désactiver ce compte ?")) return;
-    const res = await fetch(`/api/comptes/${id}`, { method: "DELETE" });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setErreur(data.erreur || "Suppression impossible.");
-      return;
+    setErreur("");
+    setOk("");
+    try {
+      const res = await fetch(`/api/comptes/${id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(data.erreur || "Suppression impossible.");
+        return;
+      }
+      setComptes((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, actif: false } : c))
+      );
+      setOk("Compte désactivé.");
+      router.refresh();
+    } catch (err) {
+      setErreur(
+        err instanceof Error ? err.message : "Suppression impossible (réseau)."
+      );
     }
-    router.refresh();
   }
 
   return (
@@ -86,7 +164,18 @@ export function PlanComptableClient({
           <div className="grid-form">
             <label>
               Numéro
-              <input name="numero" required placeholder="ex. 601100" />
+              <input
+                name="numero"
+                required
+                placeholder="ex. 601100"
+                value={numeroDraft}
+                aria-invalid={!!doublon}
+                onChange={(e) => {
+                  setNumeroDraft(e.target.value);
+                  setErreur("");
+                  setOk("");
+                }}
+              />
             </label>
             <label>
               Libellé
@@ -120,8 +209,13 @@ export function PlanComptableClient({
               </select>
             </label>
           </div>
-          <button className="btn" type="submit">
-            Ajouter
+          {alerteDoublon ? <p className="error">{alerteDoublon}</p> : null}
+          <button
+            className="btn"
+            type="submit"
+            disabled={busy || !!doublon || !numeroDraft.trim()}
+          >
+            {busy ? "Ajout…" : "Ajouter"}
           </button>
         </form>
       ) : (
@@ -131,6 +225,7 @@ export function PlanComptableClient({
       )}
 
       {erreur ? <p className="error">{erreur}</p> : null}
+      {ok ? <p className="okmsg">{ok}</p> : null}
 
       <div className="panel">
         <table className="table">
@@ -148,7 +243,7 @@ export function PlanComptableClient({
             </tr>
           </thead>
           <tbody>
-            {initial.map((c) => (
+            {comptes.map((c) => (
               <tr key={c.id}>
                 <td>{c.numero}</td>
                 <td>
