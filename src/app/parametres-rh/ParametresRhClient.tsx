@@ -1,10 +1,11 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   alerteSousSmig,
+  coeffDepuisMontantsAbsolus,
   isSmigDefined,
   salairesDepuisCoeff,
   type RhSmig,
@@ -27,6 +28,15 @@ function money(v: number) {
   });
 }
 
+function resetFormFields() {
+  return {
+    classification: "",
+    echelon: "",
+    libelle: "",
+    coeff: "1",
+  };
+}
+
 export function ParametresRhClient({
   bareme: initialBareme,
   smig: initialSmig,
@@ -37,6 +47,7 @@ export function ParametresRhClient({
   canWrite: boolean;
 }) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
   const [bareme, setBareme] = useState(initialBareme);
   const [smig, setSmig] = useState(initialSmig);
   const [smigMois, setSmigMois] = useState(
@@ -48,10 +59,15 @@ export function ParametresRhClient({
   const [smigDevise, setSmigDevise] = useState(initialSmig.devise || "CDF");
   const [smigNotes, setSmigNotes] = useState(initialSmig.notes || "");
   const [convertirBareme, setConvertirBareme] = useState(true);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [classification, setClassification] = useState("");
+  const [echelon, setEchelon] = useState("");
+  const [libelle, setLibelle] = useState("");
   const [coeff, setCoeff] = useState("1");
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
   const smigOk = isSmigDefined(smig);
+  const enEdition = editId != null;
 
   const apercuCoeff = useMemo(() => {
     const c = Number(coeff);
@@ -76,6 +92,39 @@ export function ParametresRhClient({
       })
       .filter(Boolean) as { id: string; label: string; texte: string }[];
   }, [bareme, smig]);
+
+  function viderFormulaireBareme() {
+    setEditId(null);
+    const r = resetFormFields();
+    setClassification(r.classification);
+    setEchelon(r.echelon);
+    setLibelle(r.libelle);
+    setCoeff(r.coeff);
+  }
+
+  function preparerModification(b: BaremeEchelon) {
+    setErreur("");
+    setMsg("");
+    setEditId(b.id);
+    setClassification(b.classification || "");
+    setEchelon(b.echelon || "");
+    setLibelle(b.libelle || "");
+    let c =
+      b.coeff_smig != null && Number(b.coeff_smig) > 0
+        ? Number(b.coeff_smig)
+        : null;
+    if (c == null && smigOk) {
+      c = coeffDepuisMontantsAbsolus({
+        baseJour: b.salaire_base_jour != null ? Number(b.salaire_base_jour) : null,
+        baseMois: b.salaire_base_mois != null ? Number(b.salaire_base_mois) : null,
+        smig,
+      });
+    }
+    setCoeff(c != null && c > 0 ? String(c) : "1");
+    requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
 
   async function sauverSmig(e: FormEvent) {
     e.preventDefault();
@@ -116,7 +165,7 @@ export function ParametresRhClient({
     router.refresh();
   }
 
-  async function creerBareme(e: FormEvent<HTMLFormElement>) {
+  async function sauverBareme(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErreur("");
     setMsg("");
@@ -130,10 +179,10 @@ export function ParametresRhClient({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        classification: String(fd.get("classification") || ""),
-        echelon: String(fd.get("echelon") || ""),
-        libelle: String(fd.get("libelle") || "") || undefined,
-        coeffSmig: Number(fd.get("coeffSmig") || coeff),
+        classification,
+        echelon,
+        libelle: libelle || undefined,
+        coeffSmig: Number(coeff),
         forcerSousSmig: fd.get("forcerSousSmig") === "on",
       }),
     });
@@ -158,9 +207,13 @@ export function ParametresRhClient({
         );
       });
     }
-    form.reset();
-    setCoeff("1");
-    setMsg("Échelon enregistré (salaire = coefficient × SMIG).");
+    const etaitEdition = enEdition;
+    viderFormulaireBareme();
+    setMsg(
+      etaitEdition
+        ? "Échelon mis à jour (salaire = coefficient × SMIG)."
+        : "Échelon enregistré (salaire = coefficient × SMIG)."
+    );
     router.refresh();
   }
 
@@ -280,9 +333,9 @@ export function ParametresRhClient({
       <div className="panel">
         <h2>Barème salarial</h2>
         <p className="muted">
-          Classification / échelon → <strong>coefficient × SMIG</strong>. Sur la
-          fiche agent (RH), choisir un échelon préremplit le salaire calculé ;
-          le taux reste ensuite modifiable.
+          Classification / échelon → <strong>coefficient × SMIG</strong>. Bouton{" "}
+          <strong>Modifier</strong> : préremplit le formulaire pour une mise à
+          jour ciblée sans tout retaper.
         </p>
         {!smigOk ? (
           <p className="error">
@@ -307,18 +360,26 @@ export function ParametresRhClient({
               <th>Coeff. SMIG</th>
               <th>Base jour</th>
               <th>Base mois</th>
+              {canWrite ? <th></th> : null}
             </tr>
           </thead>
           <tbody>
             {bareme.length === 0 ? (
               <tr>
-                <td colSpan={6} className="muted">
+                <td colSpan={canWrite ? 7 : 6} className="muted">
                   Aucun échelon — ajoutez-en ci-dessous.
                 </td>
               </tr>
             ) : (
               bareme.map((b) => (
-                <tr key={b.id}>
+                <tr
+                  key={b.id}
+                  style={
+                    editId === b.id
+                      ? { outline: "2px solid #2f6fed", outlineOffset: "-2px" }
+                      : undefined
+                  }
+                >
                   <td>{b.classification}</td>
                   <td>{b.echelon}</td>
                   <td>{b.libelle || "—"}</td>
@@ -341,6 +402,17 @@ export function ParametresRhClient({
                       ? money(Number(b.salaire_base_mois))
                       : "—"}
                   </td>
+                  {canWrite ? (
+                    <td>
+                      <button
+                        type="button"
+                        className="btn secondary"
+                        onClick={() => preparerModification(b)}
+                      >
+                        Modifier
+                      </button>
+                    </td>
+                  ) : null}
                 </tr>
               ))
             )}
@@ -348,16 +420,37 @@ export function ParametresRhClient({
         </table>
         {canWrite ? (
           <form
+            ref={formRef}
             className="grid-form"
-            onSubmit={creerBareme}
+            onSubmit={sauverBareme}
             style={{ marginTop: "0.75rem" }}
           >
+            <h3 style={{ gridColumn: "1 / -1", margin: "0.25rem 0 0" }}>
+              {enEdition
+                ? `Modifier l’échelon ${classification}${echelon}`
+                : "Nouvel échelon"}
+            </h3>
+            {enEdition ? (
+              <p className="muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
+                Formulaire prérempli — ajustez le coefficient ou le libellé, puis
+                enregistrez.{" "}
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={viderFormulaireBareme}
+                >
+                  Annuler la modification
+                </button>
+              </p>
+            ) : null}
             <label>
               Classification
               <input
                 name="classification"
                 required
                 placeholder="A"
+                value={classification}
+                onChange={(e) => setClassification(e.target.value)}
                 disabled={!smigOk}
               />
             </label>
@@ -367,6 +460,8 @@ export function ParametresRhClient({
                 name="echelon"
                 required
                 placeholder="1"
+                value={echelon}
+                onChange={(e) => setEchelon(e.target.value)}
                 disabled={!smigOk}
               />
             </label>
@@ -375,6 +470,8 @@ export function ParametresRhClient({
               <input
                 name="libelle"
                 placeholder="Cadre A1"
+                value={libelle}
+                onChange={(e) => setLibelle(e.target.value)}
                 disabled={!smigOk}
               />
             </label>
@@ -422,7 +519,7 @@ export function ParametresRhClient({
             </label>
             <div className="actions">
               <button className="btn" type="submit" disabled={!smigOk}>
-                Ajouter / maj échelon
+                {enEdition ? "Enregistrer la modification" : "Ajouter l’échelon"}
               </button>
             </div>
           </form>
