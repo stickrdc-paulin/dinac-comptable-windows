@@ -3,6 +3,33 @@ import { getCurrentUser } from "@/lib/auth";
 import { canWriteRh } from "@/lib/roles";
 import { isRhAgentType } from "@/lib/rh";
 import { query } from "@/lib/db";
+import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
+
+const AGENT_RETURNING = `id, code, nom, type_agent, matricule, telephone, actif,
+  fonction, departement,
+  salaire_base_jour::text, salaire_base_mois::text,
+  indemnite_logement::text, indemnite_transport::text,
+  jours_ouvrables_defaut`;
+
+export async function GET(
+  _req: Request,
+  ctx: { params: Promise<{ id: string }> }
+) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
+  }
+  await ensureSycebnlSchema();
+  const { id } = await ctx.params;
+  const res = await query(
+    `SELECT ${AGENT_RETURNING} FROM rh_agents WHERE id = $1`,
+    [id]
+  );
+  if (!res.rows[0]) {
+    return NextResponse.json({ erreur: "Agent introuvable." }, { status: 404 });
+  }
+  return NextResponse.json({ agent: res.rows[0] });
+}
 
 export async function PATCH(
   req: Request,
@@ -15,6 +42,7 @@ export async function PATCH(
   if (!canWriteRh(user.role)) {
     return NextResponse.json({ erreur: "Droit insuffisant." }, { status: 403 });
   }
+  await ensureSycebnlSchema();
   const { id } = await ctx.params;
   const body = await req.json().catch(() => null);
   const nom = body?.nom != null ? String(body.nom).trim() : null;
@@ -34,6 +62,41 @@ export async function PATCH(
         ? String(body.telephone).trim()
         : null
       : undefined;
+  const fonction =
+    body?.fonction !== undefined
+      ? body.fonction
+        ? String(body.fonction).trim()
+        : null
+      : undefined;
+  const departement =
+    body?.departement !== undefined
+      ? body.departement
+        ? String(body.departement).trim()
+        : null
+      : undefined;
+  const salaireBaseJour =
+    body?.salaireBaseJour !== undefined || body?.salaire_base_jour !== undefined
+      ? Number(body?.salaireBaseJour ?? body?.salaire_base_jour)
+      : undefined;
+  const salaireBaseMois =
+    body?.salaireBaseMois !== undefined || body?.salaire_base_mois !== undefined
+      ? Number(body?.salaireBaseMois ?? body?.salaire_base_mois)
+      : undefined;
+  const indemniteLogement =
+    body?.indemniteLogement !== undefined ||
+    body?.indemnite_logement !== undefined
+      ? Number(body?.indemniteLogement ?? body?.indemnite_logement)
+      : undefined;
+  const indemniteTransport =
+    body?.indemniteTransport !== undefined ||
+    body?.indemnite_transport !== undefined
+      ? Number(body?.indemniteTransport ?? body?.indemnite_transport)
+      : undefined;
+  const joursOuvrables =
+    body?.joursOuvrablesDefaut !== undefined ||
+    body?.jours_ouvrables_defaut !== undefined
+      ? Number(body?.joursOuvrablesDefaut ?? body?.jours_ouvrables_defaut)
+      : undefined;
   const actif = typeof body?.actif === "boolean" ? body.actif : undefined;
 
   if (typeAgent != null && !isRhAgentType(typeAgent)) {
@@ -46,10 +109,17 @@ export async function PATCH(
          type_agent = COALESCE($3, type_agent),
          matricule = CASE WHEN $4::boolean THEN $5 ELSE matricule END,
          telephone = CASE WHEN $6::boolean THEN $7 ELSE telephone END,
-         actif = COALESCE($8, actif),
+         fonction = CASE WHEN $8::boolean THEN $9 ELSE fonction END,
+         departement = CASE WHEN $10::boolean THEN $11 ELSE departement END,
+         salaire_base_jour = CASE WHEN $12::boolean THEN $13 ELSE salaire_base_jour END,
+         salaire_base_mois = CASE WHEN $14::boolean THEN $15 ELSE salaire_base_mois END,
+         indemnite_logement = CASE WHEN $16::boolean THEN $17 ELSE indemnite_logement END,
+         indemnite_transport = CASE WHEN $18::boolean THEN $19 ELSE indemnite_transport END,
+         jours_ouvrables_defaut = CASE WHEN $20::boolean THEN $21 ELSE jours_ouvrables_defaut END,
+         actif = COALESCE($22, actif),
          modifie_le = NOW()
      WHERE id = $1
-     RETURNING id, code, nom, type_agent, matricule, telephone, actif`,
+     RETURNING ${AGENT_RETURNING}`,
     [
       id,
       nom,
@@ -58,6 +128,20 @@ export async function PATCH(
       matricule ?? null,
       telephone !== undefined,
       telephone ?? null,
+      fonction !== undefined,
+      fonction ?? null,
+      departement !== undefined,
+      departement ?? null,
+      salaireBaseJour !== undefined,
+      salaireBaseJour != null && salaireBaseJour > 0 ? salaireBaseJour : null,
+      salaireBaseMois !== undefined,
+      salaireBaseMois != null && salaireBaseMois > 0 ? salaireBaseMois : null,
+      indemniteLogement !== undefined,
+      indemniteLogement ?? 0,
+      indemniteTransport !== undefined,
+      indemniteTransport ?? 0,
+      joursOuvrables !== undefined,
+      joursOuvrables && joursOuvrables > 0 ? joursOuvrables : 26,
       actif ?? null,
     ]
   );
@@ -65,9 +149,18 @@ export async function PATCH(
     return NextResponse.json({ erreur: "Agent introuvable." }, { status: 404 });
   }
   await query(
-    `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id)
-     VALUES ($1, 'modification', 'rh_agent', $2)`,
-    [user.id, id]
+    `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
+     VALUES ($1, 'modification', 'rh_agent', $2, $3::jsonb)`,
+    [
+      user.id,
+      id,
+      JSON.stringify({
+        salaireBaseJour,
+        salaireBaseMois,
+        fonction,
+        departement,
+      }),
+    ]
   );
   return NextResponse.json({ agent: res.rows[0] });
 }

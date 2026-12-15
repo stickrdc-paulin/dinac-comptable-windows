@@ -7,6 +7,7 @@ import {
   RH_AGENT_TYPE_LABELS,
   RH_ELEMENT_TYPE_LABELS,
   RH_STATUT_LABELS,
+  calculerBulletin,
   type RhStatut,
 } from "@/lib/rh";
 
@@ -18,6 +19,13 @@ type Agent = {
   matricule: string | null;
   telephone: string | null;
   actif: boolean;
+  fonction?: string | null;
+  departement?: string | null;
+  salaire_base_jour?: string | null;
+  salaire_base_mois?: string | null;
+  indemnite_logement?: string | null;
+  indemnite_transport?: string | null;
+  jours_ouvrables_defaut?: number;
 };
 
 type Paiement = {
@@ -35,6 +43,8 @@ type Paiement = {
   agent_code: string;
   agent_nom: string;
   type_agent: string;
+  jours_pointes?: string | null;
+  net_a_payer?: string | null;
 };
 
 type Compte = { id: string; numero: string; libelle: string };
@@ -48,12 +58,31 @@ function currentPeriode() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
+function money(v: number) {
+  return v.toLocaleString("fr-FR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function agentNums(a: Agent) {
+  return {
+    salaire_base_jour: a.salaire_base_jour != null ? Number(a.salaire_base_jour) : null,
+    salaire_base_mois: a.salaire_base_mois != null ? Number(a.salaire_base_mois) : null,
+    indemnite_logement: a.indemnite_logement != null ? Number(a.indemnite_logement) : 0,
+    indemnite_transport:
+      a.indemnite_transport != null ? Number(a.indemnite_transport) : 0,
+    jours_ouvrables_defaut: a.jours_ouvrables_defaut ?? 26,
+  };
+}
+
 export function RhClient({
-  agents,
+  agents: initialAgents,
   paiements,
   comptes,
   periode,
   statut,
+  initialAgentId,
   canWrite,
 }: {
   agents: Agent[];
@@ -61,18 +90,49 @@ export function RhClient({
   comptes: Compte[];
   periode: string;
   statut: string;
+  initialAgentId?: string;
   canWrite: boolean;
 }) {
   const router = useRouter();
+  const [agents, setAgents] = useState(initialAgents);
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
+  const [ficheId, setFicheId] = useState<string | null>(
+    initialAgentId || null
+  );
+  const [joursPointes, setJoursPointes] = useState("");
+  const [bulletinPeriode, setBulletinPeriode] = useState(
+    periode || currentPeriode()
+  );
 
   const actifs = useMemo(() => agents.filter((a) => a.actif), [agents]);
   const charges = comptes.filter((c) => c.numero.startsWith("6"));
   const reglements = comptes.filter(
     (c) => c.numero.startsWith("4") || c.numero.startsWith("5")
   );
+  const fiche = agents.find((a) => a.id === ficheId) || null;
+
+  const bulletin = useMemo(() => {
+    if (!fiche) return null;
+    const nums = agentNums(fiche);
+    const jDef = nums.jours_ouvrables_defaut || 26;
+    const jp = Number(joursPointes);
+    return calculerBulletin({
+      agent: nums,
+      periode: bulletinPeriode,
+      joursPointes: Number.isFinite(jp) && jp > 0 ? jp : jDef,
+      primes: paiements
+        .filter(
+          (p) =>
+            p.agent_id === fiche.id &&
+            p.periode === bulletinPeriode &&
+            p.type_element === "prime" &&
+            p.statut !== "annule"
+        )
+        .reduce((s, p) => s + Number(p.montant || 0), 0),
+    });
+  }, [fiche, joursPointes, bulletinPeriode, paiements]);
 
   function toggle(id: string) {
     setSelected((prev) =>
@@ -80,11 +140,18 @@ export function RhClient({
     );
   }
 
+  function printBulletin() {
+    document.body.classList.add("print-rh");
+    window.print();
+    setTimeout(() => document.body.classList.remove("print-rh"), 400);
+  }
+
   async function creerAgent(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     setErreur("");
     setMsg("");
-    const fd = new FormData(e.currentTarget);
+    const fd = new FormData(form);
     const res = await fetch("/api/rh/agents", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -94,6 +161,13 @@ export function RhClient({
         typeAgent: fd.get("typeAgent"),
         matricule: fd.get("matricule") || null,
         telephone: fd.get("telephone") || null,
+        fonction: fd.get("fonction") || null,
+        departement: fd.get("departement") || null,
+        salaireBaseJour: fd.get("salaireBaseJour") || null,
+        salaireBaseMois: fd.get("salaireBaseMois") || null,
+        indemniteLogement: fd.get("indemniteLogement") || 0,
+        indemniteTransport: fd.get("indemniteTransport") || 0,
+        joursOuvrablesDefaut: fd.get("joursOuvrables") || 26,
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -101,16 +175,61 @@ export function RhClient({
       setErreur(data.erreur || "Création agent impossible.");
       return;
     }
-    e.currentTarget.reset();
-    setMsg("Agent enregistré.");
+    form.reset();
+    if (data.agent) setAgents((prev) => [...prev, data.agent].sort((a, b) => a.code.localeCompare(b.code)));
+    setMsg("Agent enregistré — salaire de base saisi sur la fiche.");
+    router.refresh();
+  }
+
+  async function sauverFiche(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!fiche) return;
+    setErreur("");
+    setMsg("");
+    const fd = new FormData(e.currentTarget);
+    const res = await fetch(`/api/rh/agents/${fiche.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        nom: fd.get("nom"),
+        typeAgent: fd.get("typeAgent"),
+        matricule: fd.get("matricule") || null,
+        telephone: fd.get("telephone") || null,
+        fonction: fd.get("fonction") || null,
+        departement: fd.get("departement") || null,
+        salaireBaseJour: fd.get("salaireBaseJour")
+          ? Number(fd.get("salaireBaseJour"))
+          : null,
+        salaireBaseMois: fd.get("salaireBaseMois")
+          ? Number(fd.get("salaireBaseMois"))
+          : null,
+        indemniteLogement: Number(fd.get("indemniteLogement") || 0),
+        indemniteTransport: Number(fd.get("indemniteTransport") || 0),
+        joursOuvrablesDefaut: Number(fd.get("joursOuvrables") || 26),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErreur(data.erreur || "Enregistrement fiche impossible.");
+      return;
+    }
+    if (data.agent) {
+      setAgents((prev) =>
+        prev.map((a) => (a.id === data.agent.id ? data.agent : a))
+      );
+    }
+    setMsg(
+      "Fiche enregistrée — salaire de base mis à jour manuellement (le pointage s’appliquera sur ce taux)."
+    );
     router.refresh();
   }
 
   async function creerPaiement(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     setErreur("");
     setMsg("");
-    const fd = new FormData(e.currentTarget);
+    const fd = new FormData(form);
     const res = await fetch("/api/rh/paiements", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -129,7 +248,7 @@ export function RhClient({
       setErreur(data.erreur || "Création paiement impossible.");
       return;
     }
-    e.currentTarget.reset();
+    form.reset();
     setMsg("Élément de paiement préparé.");
     router.refresh();
   }
@@ -185,25 +304,32 @@ export function RhClient({
 
   return (
     <>
-      {erreur ? <p className="error">{erreur}</p> : null}
-      {msg ? <p className="muted">{msg}</p> : null}
+      {erreur ? <p className="error no-print">{erreur}</p> : null}
+      {msg ? <p className="okmsg no-print">{msg}</p> : null}
 
-      <div className="panel">
-        <h2>Agents / fonctionnaires</h2>
+      <div className="panel no-print">
+        <h2>Agents — fiches</h2>
+        <p className="muted">
+          Le salaire de base se définit <strong>manuellement</strong> sur la
+          fiche (il peut évoluer). Le pointage du mois s’applique sur ce taux
+          pour le bulletin — pas de recalcul automatique du taux.
+        </p>
         <table className="table">
           <thead>
             <tr>
               <th>Code</th>
               <th>Nom</th>
-              <th>Type</th>
-              <th>Matricule</th>
+              <th>Fonction</th>
+              <th>Base jour</th>
+              <th>Base mois</th>
               <th>Statut</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
             {agents.length === 0 ? (
               <tr>
-                <td colSpan={5} className="muted">
+                <td colSpan={7} className="muted">
                   Aucun agent — créez le premier ci-dessous.
                 </td>
               </tr>
@@ -212,18 +338,37 @@ export function RhClient({
                 <tr key={a.id}>
                   <td>{a.code}</td>
                   <td>{a.nom}</td>
+                  <td>{a.fonction || "—"}</td>
                   <td>
-                    {RH_AGENT_TYPE_LABELS[
-                      a.type_agent as keyof typeof RH_AGENT_TYPE_LABELS
-                    ] || a.type_agent}
+                    {a.salaire_base_jour != null
+                      ? money(Number(a.salaire_base_jour))
+                      : "—"}
                   </td>
-                  <td>{a.matricule || "—"}</td>
+                  <td>
+                    {a.salaire_base_mois != null
+                      ? money(Number(a.salaire_base_mois))
+                      : "—"}
+                  </td>
                   <td>
                     {a.actif ? (
                       <span className="badge ok">Actif</span>
                     ) : (
                       <span className="badge warn">Inactif</span>
                     )}
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      onClick={() => {
+                        setFicheId(a.id);
+                        setJoursPointes(
+                          String(a.jours_ouvrables_defaut || 26)
+                        );
+                      }}
+                    >
+                      Fiche / bulletin
+                    </button>
                   </td>
                 </tr>
               ))
@@ -249,12 +394,40 @@ export function RhClient({
               </select>
             </label>
             <label>
+              Fonction
+              <input name="fonction" placeholder="ex. Comptable" />
+            </label>
+            <label>
+              Département
+              <input name="departement" placeholder="ex. Finance" />
+            </label>
+            <label>
+              Salaire base / jour
+              <input name="salaireBaseJour" type="number" step="0.01" min="0" placeholder="manuel" />
+            </label>
+            <label>
+              Salaire base / mois
+              <input name="salaireBaseMois" type="number" step="0.01" min="0" placeholder="manuel" />
+            </label>
+            <label>
+              Jours ouvrables (défaut)
+              <input name="joursOuvrables" type="number" min="1" defaultValue={26} />
+            </label>
+            <label>
+              Ind. logement
+              <input name="indemniteLogement" type="number" step="0.01" min="0" defaultValue={0} />
+            </label>
+            <label>
+              Ind. transport
+              <input name="indemniteTransport" type="number" step="0.01" min="0" defaultValue={0} />
+            </label>
+            <label>
               Matricule
-              <input name="matricule" placeholder="optionnel" />
+              <input name="matricule" />
             </label>
             <label>
               Téléphone
-              <input name="telephone" placeholder="optionnel" />
+              <input name="telephone" />
             </label>
             <div className="actions">
               <button className="btn" type="submit">
@@ -262,15 +435,221 @@ export function RhClient({
               </button>
             </div>
           </form>
-        ) : (
-          <p className="muted">
-            Lecture seule — préparation réservée Ordonnateur / Validateur /
-            Préparateur.
-          </p>
-        )}
+        ) : null}
       </div>
 
-      <div className="panel">
+      {fiche ? (
+        <>
+          <div className="panel no-print">
+            <h2>
+              Fiche — {fiche.code} · {fiche.nom}
+            </h2>
+            {canWrite ? (
+              <form className="grid-form" onSubmit={sauverFiche}>
+                <label>
+                  Nom
+                  <input name="nom" required defaultValue={fiche.nom} key={`n-${fiche.id}`} />
+                </label>
+                <label>
+                  Type
+                  <select name="typeAgent" defaultValue={fiche.type_agent} key={`t-${fiche.id}`}>
+                    <option value="agent">Agent</option>
+                    <option value="fonctionnaire">Fonctionnaire</option>
+                  </select>
+                </label>
+                <label>
+                  Fonction
+                  <input name="fonction" defaultValue={fiche.fonction || ""} key={`f-${fiche.id}`} />
+                </label>
+                <label>
+                  Département
+                  <input name="departement" defaultValue={fiche.departement || ""} key={`d-${fiche.id}`} />
+                </label>
+                <label>
+                  Salaire base / jour
+                  <input
+                    name="salaireBaseJour"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    defaultValue={fiche.salaire_base_jour || ""}
+                    key={`sj-${fiche.id}`}
+                  />
+                </label>
+                <label>
+                  Salaire base / mois
+                  <input
+                    name="salaireBaseMois"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    defaultValue={fiche.salaire_base_mois || ""}
+                    key={`sm-${fiche.id}`}
+                  />
+                </label>
+                <label>
+                  Jours ouvrables
+                  <input
+                    name="joursOuvrables"
+                    type="number"
+                    min="1"
+                    defaultValue={fiche.jours_ouvrables_defaut || 26}
+                    key={`j-${fiche.id}`}
+                  />
+                </label>
+                <label>
+                  Ind. logement
+                  <input
+                    name="indemniteLogement"
+                    type="number"
+                    step="0.01"
+                    defaultValue={fiche.indemnite_logement || "0"}
+                    key={`il-${fiche.id}`}
+                  />
+                </label>
+                <label>
+                  Ind. transport
+                  <input
+                    name="indemniteTransport"
+                    type="number"
+                    step="0.01"
+                    defaultValue={fiche.indemnite_transport || "0"}
+                    key={`it-${fiche.id}`}
+                  />
+                </label>
+                <label>
+                  Matricule
+                  <input name="matricule" defaultValue={fiche.matricule || ""} key={`m-${fiche.id}`} />
+                </label>
+                <label>
+                  Téléphone
+                  <input name="telephone" defaultValue={fiche.telephone || ""} key={`tel-${fiche.id}`} />
+                </label>
+                <div className="actions">
+                  <button className="btn" type="submit">
+                    Enregistrer la fiche
+                  </button>
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    onClick={() => setFicheId(null)}
+                  >
+                    Fermer
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <p className="muted">Lecture seule.</p>
+            )}
+          </div>
+
+          {bulletin ? (
+            <div className="panel etat-formel" id="bulletin-paie">
+              <div className="no-print grid-form" style={{ marginBottom: "0.75rem" }}>
+                <label>
+                  Période bulletin
+                  <input
+                    type="month"
+                    value={bulletinPeriode}
+                    onChange={(e) => setBulletinPeriode(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Jours pointés
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={joursPointes}
+                    onChange={(e) => setJoursPointes(e.target.value)}
+                    placeholder={String(bulletin.joursOuvrables)}
+                  />
+                </label>
+                <div className="actions">
+                  <button type="button" className="btn" onClick={printBulletin}>
+                    Imprimer / PDF bulletin
+                  </button>
+                </div>
+              </div>
+
+              <div className="etat-formel-brand">
+                DINAC · Bulletin de paie (modèle BP)
+              </div>
+              <h2>Bulletin de paie — {bulletin.periode}</h2>
+              <p>
+                <strong>{fiche.nom}</strong> ({fiche.code})
+                {fiche.fonction ? ` · ${fiche.fonction}` : ""}
+                {fiche.departement ? ` · ${fiche.departement}` : ""}
+                {fiche.matricule ? ` · Mat. ${fiche.matricule}` : ""}
+              </p>
+              <p className="page-sub">
+                Type :{" "}
+                {RH_AGENT_TYPE_LABELS[
+                  fiche.type_agent as keyof typeof RH_AGENT_TYPE_LABELS
+                ] || fiche.type_agent}{" "}
+                · Pointage {bulletin.joursPointes} / {bulletin.joursOuvrables}{" "}
+                jours · Base jour {money(bulletin.salaireBaseJour)} · Base mois{" "}
+                {money(bulletin.salaireBaseMois)}
+              </p>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Gains</th>
+                    <th className="num">Montant</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {bulletin.lignesGain.map((l) => (
+                    <tr key={l.libelle}>
+                      <td>{l.libelle}</td>
+                      <td className="num">{money(l.montant)}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <td>
+                      <strong>Brut</strong>
+                    </td>
+                    <td className="num">
+                      <strong>{money(bulletin.brut)}</strong>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <table className="table" style={{ marginTop: "0.75rem" }}>
+                <thead>
+                  <tr>
+                    <th>Retenues</th>
+                    <th className="num">Montant</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {bulletin.lignesRetenue.map((l) => (
+                    <tr key={l.libelle}>
+                      <td>{l.libelle}</td>
+                      <td className="num">{money(l.montant)}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <td>Base imposable</td>
+                    <td className="num">{money(bulletin.baseImposable)}</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <strong>Net à payer</strong>
+                    </td>
+                    <td className="num">
+                      <strong>{money(bulletin.netAPayer)}</strong>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <p className="etat-formel-foot">{bulletin.note}</p>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      <div className="panel no-print">
         <h2>Préparation des paiements</h2>
         <form className="grid-form" method="get" style={{ marginBottom: "0.75rem" }}>
           <label>
@@ -380,7 +759,8 @@ export function RhClient({
                         Marquer payé
                       </button>
                     ) : null}
-                    {canWrite && (p.statut === "prepare" || p.statut === "valide") ? (
+                    {canWrite &&
+                    (p.statut === "prepare" || p.statut === "valide") ? (
                       <button
                         type="button"
                         className="btn secondary"
@@ -389,7 +769,16 @@ export function RhClient({
                         Annuler
                       </button>
                     ) : null}
-                    {!canWrite ? <span className="muted">—</span> : null}
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      onClick={() => {
+                        setFicheId(p.agent_id);
+                        setBulletinPeriode(p.periode);
+                      }}
+                    >
+                      Bulletin
+                    </button>
                   </td>
                 </tr>
               ))
@@ -416,7 +805,12 @@ export function RhClient({
               </label>
               <label>
                 Période
-                <input name="periode" required defaultValue={currentPeriode()} placeholder="AAAA-MM" />
+                <input
+                  name="periode"
+                  required
+                  defaultValue={currentPeriode()}
+                  placeholder="AAAA-MM"
+                />
               </label>
               <label>
                 Type
@@ -432,7 +826,13 @@ export function RhClient({
               </label>
               <label>
                 Montant
-                <input name="montant" type="number" step="0.01" min="0.01" required />
+                <input
+                  name="montant"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                />
               </label>
               <label>
                 Date prévue
@@ -449,11 +849,9 @@ export function RhClient({
               </div>
             </form>
 
-            <h3 style={{ marginTop: "1rem" }}>Comptabiliser la sélection (validés)</h3>
-            <p className="muted">
-              Crée une écriture OD équilibrée (charge ↔ règlement) et passe les
-              lignes en « Payé ».
-            </p>
+            <h3 style={{ marginTop: "1rem" }}>
+              Comptabiliser la sélection (validés)
+            </h3>
             <form className="grid-form" onSubmit={comptabiliser}>
               <label>
                 Compte de charge (débit)
@@ -483,10 +881,19 @@ export function RhClient({
               </label>
               <label>
                 Date d’écriture
-                <input name="dateEcriture" type="date" required defaultValue={todayIso()} />
+                <input
+                  name="dateEcriture"
+                  type="date"
+                  required
+                  defaultValue={todayIso()}
+                />
               </label>
               <div className="actions">
-                <button className="btn" type="submit" disabled={!selected.length}>
+                <button
+                  className="btn"
+                  type="submit"
+                  disabled={!selected.length}
+                >
                   Comptabiliser ({selected.length})
                 </button>
               </div>

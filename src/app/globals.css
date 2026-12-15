@@ -918,14 +918,25 @@ a.func-card:hover,
   body.print-etats .sidebar,
   body.print-etats nav,
   body.print-etats .topbar,
-  body.print-etats .mobile-bar {
+  body.print-etats .mobile-bar,
+  body.print-rh .no-print,
+  body.print-rh aside,
+  body.print-rh .sidebar,
+  body.print-rh nav,
+  body.print-rh .topbar,
+  body.print-rh .mobile-bar {
     display: none !important;
   }
-  body.print-etats {
+  body.print-etats,
+  body.print-rh {
     background: #fff !important;
   }
-  body.print-etats .panel {
+  body.print-etats .panel,
+  body.print-rh .panel {
     border: none !important;
     box-shadow: none !important;
+  }
+  body.print-rh .panel:not(#bulletin-paie) {
+    display: none !important;
   }
 }

@@ -2,17 +2,22 @@ import { AppFrame } from "@/components/AppFrame";
 import { getCurrentUser } from "@/lib/auth";
 import { canWriteRh } from "@/lib/roles";
 import { query } from "@/lib/db";
+import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { RhClient } from "./RhClient";
+
+export const dynamic = "force-dynamic";
 
 export default async function RhPage({
   searchParams,
 }: {
-  searchParams: Promise<{ periode?: string; statut?: string }>;
+  searchParams: Promise<{ periode?: string; statut?: string; agent?: string }>;
 }) {
   const user = await getCurrentUser();
+  await ensureSycebnlSchema();
   const sp = await searchParams;
   const periode = sp.periode || "";
   const statut = sp.statut || "";
+  const agentId = sp.agent || "";
 
   const [agents, paiements, comptes] = await Promise.all([
     query<{
@@ -23,8 +28,19 @@ export default async function RhPage({
       matricule: string | null;
       telephone: string | null;
       actif: boolean;
+      fonction: string | null;
+      departement: string | null;
+      salaire_base_jour: string | null;
+      salaire_base_mois: string | null;
+      indemnite_logement: string | null;
+      indemnite_transport: string | null;
+      jours_ouvrables_defaut: number;
     }>(
-      `SELECT id, code, nom, type_agent, matricule, telephone, actif
+      `SELECT id, code, nom, type_agent, matricule, telephone, actif,
+              fonction, departement,
+              salaire_base_jour::text, salaire_base_mois::text,
+              indemnite_logement::text, indemnite_transport::text,
+              COALESCE(jours_ouvrables_defaut, 26) AS jours_ouvrables_defaut
        FROM rh_agents
        ORDER BY code`
     ),
@@ -43,10 +59,13 @@ export default async function RhPage({
       agent_code: string;
       agent_nom: string;
       type_agent: string;
+      jours_pointes: string | null;
+      net_a_payer: string | null;
     }>(
       `SELECT p.id, p.agent_id, p.periode, p.type_element, p.libelle,
               p.montant::text, p.statut, p.date_prevue::text, p.date_paiement::text,
               p.notes, p.ecriture_id,
+              p.jours_pointes::text, p.net_a_payer::text,
               a.code AS agent_code, a.nom AS agent_nom, a.type_agent
        FROM rh_paiements p
        JOIN rh_agents a ON a.id = p.agent_id
@@ -65,11 +84,10 @@ export default async function RhPage({
 
   return (
     <AppFrame>
-      <h1>RH — paiements agents</h1>
+      <h1>RH — fiches &amp; bulletins</h1>
       <p className="page-sub">
-        Module bonus : préparation et suivi des salaires / primes (agents &amp;
-        fonctionnaires). Écriture type Préparateur, limitée à ce module (pas de
-        6ᵉ login).
+        Salaire de base saisi manuellement sur la fiche agent (évolutif). Le
+        pointage s’applique sur ce taux pour le bulletin (modèle BP).
       </p>
       <RhClient
         agents={agents.rows}
@@ -77,6 +95,7 @@ export default async function RhPage({
         comptes={comptes.rows}
         periode={periode}
         statut={statut}
+        initialAgentId={agentId}
         canWrite={user ? canWriteRh(user.role) : false}
       />
     </AppFrame>
