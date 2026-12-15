@@ -1,6 +1,23 @@
 import { NextResponse } from "next/server";
 import { clearSessionCookieOnResponse, logout } from "@/lib/auth";
 
+/** Base publique derrière reverse-proxy (évite 0.0.0.0:3000). */
+function publicOrigin(req: Request): string {
+  const env = process.env.DINAC_PUBLIC_URL || process.env.NEXT_PUBLIC_APP_URL;
+  if (env) {
+    try {
+      return new URL(env).origin;
+    } catch {
+      /* ignore */
+    }
+  }
+  const xfProto = req.headers.get("x-forwarded-proto") || "https";
+  const xfHost =
+    req.headers.get("x-forwarded-host") || req.headers.get("host");
+  if (xfHost) return `${xfProto.split(",")[0].trim()}://${xfHost.split(",")[0].trim()}`;
+  return new URL(req.url).origin;
+}
+
 /**
  * POST /api/auth/logout
  * - JSON : { ok: true } (fetch SPA)
@@ -22,7 +39,7 @@ export async function POST(req: Request) {
   if (wantsRedirect) {
     const dest =
       redirectParam && redirectParam.startsWith("/") ? redirectParam : "/login";
-    const res = NextResponse.redirect(new URL(dest, req.url), 303);
+    const res = NextResponse.redirect(new URL(dest, publicOrigin(req)), 303);
     clearSessionCookieOnResponse(res);
     return res;
   }
