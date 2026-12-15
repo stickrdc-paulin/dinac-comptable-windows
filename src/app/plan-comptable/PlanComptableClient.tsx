@@ -25,6 +25,10 @@ export function PlanComptableClient({
   const router = useRouter();
   const [comptes, setComptes] = useState<Compte[]>(initial);
   const [numeroDraft, setNumeroDraft] = useState("");
+  const [libelleDraft, setLibelleDraft] = useState("");
+  const [classeDraft, setClasseDraft] = useState("6");
+  const [typeDraft, setTypeDraft] = useState("charge");
+  const [sensDraft, setSensDraft] = useState("debiteur");
   const [erreur, setErreur] = useState("");
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState(false);
@@ -44,6 +48,14 @@ export function PlanComptableClient({
     );
   }
 
+  function viderFormulaire() {
+    setNumeroDraft("");
+    setLibelleDraft("");
+    setClasseDraft("6");
+    setTypeDraft("charge");
+    setSensDraft("debiteur");
+  }
+
   const doublon = findDoublon(numeroDraft);
   const alerteDoublon = doublon
     ? `Numéro de compte déjà utilisé${
@@ -53,17 +65,19 @@ export function PlanComptableClient({
 
   async function creer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = e.currentTarget;
     setErreur("");
     setOk("");
-    const fd = new FormData(form);
     const payload = {
-      numero: String(fd.get("numero") || "").trim(),
-      libelle: String(fd.get("libelle") || "").trim(),
-      classe: Number(fd.get("classe")),
-      type_compte: String(fd.get("type_compte") || ""),
-      sens_solde: String(fd.get("sens_solde") || ""),
+      numero: numeroDraft.trim(),
+      libelle: libelleDraft.trim(),
+      classe: Number(classeDraft),
+      type_compte: typeDraft,
+      sens_solde: sensDraft,
     };
+    if (!payload.numero || !payload.libelle) {
+      setErreur("Numéro et libellé sont obligatoires.");
+      return;
+    }
     const existant = findDoublon(payload.numero);
     if (existant) {
       setErreur(
@@ -93,9 +107,10 @@ export function PlanComptableClient({
           )
         );
       }
-      form.reset();
-      setNumeroDraft("");
-      setOk(`Compte ${payload.numero} ajouté.`);
+      viderFormulaire();
+      setOk(
+        `Compte ${payload.numero} « ${payload.libelle} » ajouté avec succès.`
+      );
       router.refresh();
     } catch (err) {
       setErreur(
@@ -179,11 +194,23 @@ export function PlanComptableClient({
             </label>
             <label>
               Libellé
-              <input name="libelle" required />
+              <input
+                name="libelle"
+                required
+                value={libelleDraft}
+                onChange={(e) => {
+                  setLibelleDraft(e.target.value);
+                  setOk("");
+                }}
+              />
             </label>
             <label>
               Classe
-              <select name="classe" defaultValue="6">
+              <select
+                name="classe"
+                value={classeDraft}
+                onChange={(e) => setClasseDraft(e.target.value)}
+              >
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -193,7 +220,11 @@ export function PlanComptableClient({
             </label>
             <label>
               Type
-              <select name="type_compte" defaultValue="charge">
+              <select
+                name="type_compte"
+                value={typeDraft}
+                onChange={(e) => setTypeDraft(e.target.value)}
+              >
                 <option value="actif">Actif</option>
                 <option value="passif">Passif</option>
                 <option value="charge">Charge</option>
@@ -203,17 +234,28 @@ export function PlanComptableClient({
             </label>
             <label>
               Sens solde
-              <select name="sens_solde" defaultValue="debiteur">
+              <select
+                name="sens_solde"
+                value={sensDraft}
+                onChange={(e) => setSensDraft(e.target.value)}
+              >
                 <option value="debiteur">Débiteur</option>
                 <option value="crediteur">Créditeur</option>
               </select>
             </label>
           </div>
           {alerteDoublon ? <p className="error">{alerteDoublon}</p> : null}
+          {ok ? <p className="okmsg">{ok}</p> : null}
+          {erreur ? <p className="error">{erreur}</p> : null}
           <button
             className="btn"
             type="submit"
-            disabled={busy || !!doublon || !numeroDraft.trim()}
+            disabled={
+              busy ||
+              !!doublon ||
+              !numeroDraft.trim() ||
+              !libelleDraft.trim()
+            }
           >
             {busy ? "Ajout…" : "Ajouter"}
           </button>
@@ -223,9 +265,6 @@ export function PlanComptableClient({
           Lecture seule — création réservée Ordonnateur / Validateur.
         </div>
       )}
-
-      {erreur ? <p className="error">{erreur}</p> : null}
-      {ok ? <p className="okmsg">{ok}</p> : null}
 
       <div className="panel">
         <table className="table">
