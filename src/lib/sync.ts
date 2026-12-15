@@ -327,6 +327,8 @@ export async function applyCompteOp(
       const classe = Number(p.classe);
       const typeCompte = asString(p.type_compte);
       const sensSolde = asString(p.sens_solde);
+      const devise =
+        asString(p.devise).toUpperCase() === "USD" ? "USD" : "CDF";
       if (!numero || !libelle || !classe || !typeCompte || !sensSolde) {
         return {
           client_op_id: clientOpId,
@@ -337,15 +339,15 @@ export async function applyCompteOp(
       const id = asString(p.id) || null;
       const res = await query(
         id
-          ? `INSERT INTO comptes (id, numero, libelle, classe, type_compte, sens_solde, cree_par)
-             VALUES ($1::uuid, $2, $3, $4, $5, $6, $7)
+          ? `INSERT INTO comptes (id, numero, libelle, classe, type_compte, sens_solde, cree_par, devise)
+             VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8)
              RETURNING id`
-          : `INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, cree_par)
-             VALUES ($1, $2, $3, $4, $5, $6)
+          : `INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, cree_par, devise)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
              RETURNING id`,
         id
-          ? [id, numero, libelle, classe, typeCompte, sensSolde, user.id]
-          : [numero, libelle, classe, typeCompte, sensSolde, user.id]
+          ? [id, numero, libelle, classe, typeCompte, sensSolde, user.id, devise]
+          : [numero, libelle, classe, typeCompte, sensSolde, user.id, devise]
       );
       await recordOp(clientOpId, user.id, "comptes", "create", res.rows[0].id);
       return { client_op_id: clientOpId, status: "applied", entite_id: res.rows[0].id };
