@@ -161,11 +161,282 @@ function BilanTable({
   );
 }
 
+function BilanBlock({
+  bilan,
+  comparatif,
+}: {
+  bilan: Bilan;
+  comparatif: boolean;
+}) {
+  return (
+    <div className="bilan-print-area etat-formel">
+      <div className="panel">
+        <div className="etat-formel-brand">
+          DINAC · Comptabilité OHADA SYCEBNL
+        </div>
+        <h2>{bilan.titre}</h2>
+        <p className="page-sub">
+          {bilan.norme} — {bilan.sousTitre}
+        </p>
+        <p>
+          <strong>{bilan.libelleEntite}</strong>
+          {bilan.exercice ? ` · Exercice ${bilan.exercice}` : ""}
+          {comparatif && bilan.exerciceN1
+            ? ` · comparatif ${bilan.exerciceN1}`
+            : ""}{" "}
+          · au {bilan.date}
+        </p>
+        <p className="page-sub">
+          Document destiné à la consultation, au dépôt ou au contrôle.
+          {comparatif
+            ? " Comparatif N−1 affiché."
+            : " N−1 dès qu’un exercice antérieur existe."}
+        </p>
+        <p
+          style={{
+            color: bilan.equilibre ? "#1f5c3a" : "#8b2e2e",
+            fontWeight: 600,
+          }}
+        >
+          {bilan.equilibre
+            ? "Bilan équilibré (actif = passif)"
+            : `Écart actif/passif : ${money(bilan.ecart)}`}
+        </p>
+      </div>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr",
+          gap: "1rem",
+        }}
+      >
+        <BilanTable
+          titre="ACTIF"
+          postes={bilan.actif.postes}
+          total={bilan.actif.total}
+          totalN1={bilan.actif.totalN1}
+          variation={bilan.actif.variation}
+          comparatif={comparatif}
+        />
+        <BilanTable
+          titre="PASSIF"
+          postes={bilan.passif.postes}
+          total={bilan.passif.total}
+          totalN1={bilan.passif.totalN1}
+          variation={bilan.passif.variation}
+          comparatif={comparatif}
+        />
+      </div>
+      <p className="etat-formel-foot">
+        Généré par DINAC Comptable — référentiel OHADA SYCEBNL (EBNL) — ne
+        constitue pas une certification externe.
+      </p>
+    </div>
+  );
+}
+
+function ChargesProduitsBlock({
+  mode,
+  lignes,
+  totalCharges,
+  totalProduits,
+  resultat,
+  totalChargesN1,
+  totalProduitsN1,
+  resultatN1,
+}: {
+  mode: "cdr" | "emplois-ressources";
+  lignes: Ligne[];
+  totalCharges: number;
+  totalProduits: number;
+  resultat: number;
+  totalChargesN1?: number;
+  totalProduitsN1?: number;
+  resultatN1?: number;
+}) {
+  const er = mode === "emplois-ressources";
+  return (
+    <div className="panel etat-formel">
+      <div className="etat-formel-brand">
+        DINAC · Comptabilité OHADA SYCEBNL
+      </div>
+      <h2>
+        {er
+          ? "Emplois–ressources (SMT) — classes 6 et 7"
+          : "Compte de résultat (CDR) — classes 6 et 7"}
+      </h2>
+      <p className="page-sub">
+        {er
+          ? "Lecture projet SYCEBNL : emplois (charges) et ressources (produits)."
+          : "Résultat = produits − charges."}
+      </p>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Compte</th>
+            <th>Libellé</th>
+            <th>Classe</th>
+            <th className="num">Débit</th>
+            <th className="num">Crédit</th>
+            <th className="num">{er ? "Montant" : "Solde"}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lignes.map((l) => (
+            <tr key={`${mode}-${l.numero}`}>
+              <td>{l.numero}</td>
+              <td>{l.libelle}</td>
+              <td>{l.classe}</td>
+              <td className="num">{Number(l.total_debit).toFixed(2)}</td>
+              <td className="num">{Number(l.total_credit).toFixed(2)}</td>
+              <td className="num">
+                {er
+                  ? (
+                      l.classe === 6
+                        ? Number(l.total_debit) - Number(l.total_credit)
+                        : Number(l.total_credit) - Number(l.total_debit)
+                    ).toFixed(2)
+                  : Number(l.solde).toFixed(2)}
+              </td>
+            </tr>
+          ))}
+          {lignes.length === 0 ? (
+            <tr>
+              <td colSpan={6} className="muted">
+                Aucun mouvement charges/produits sur la période.
+              </td>
+            </tr>
+          ) : null}
+        </tbody>
+      </table>
+      <div className="grid-form" style={{ marginTop: "0.75rem" }}>
+        <div>
+          <span className="muted">
+            {er ? "Total emplois N (cl. 6)" : "Total charges N (cl. 6)"}
+          </span>
+          <div className="num">{totalCharges.toFixed(2)}</div>
+          {typeof totalChargesN1 === "number" ? (
+            <div className="muted">N−1 : {totalChargesN1.toFixed(2)}</div>
+          ) : null}
+        </div>
+        <div>
+          <span className="muted">
+            {er ? "Total ressources N (cl. 7)" : "Total produits N (cl. 7)"}
+          </span>
+          <div className="num">{totalProduits.toFixed(2)}</div>
+          {typeof totalProduitsN1 === "number" ? (
+            <div className="muted">N−1 : {totalProduitsN1.toFixed(2)}</div>
+          ) : null}
+        </div>
+        <div>
+          <span className="muted">
+            {er
+              ? "Solde N (ressources − emplois)"
+              : "Résultat N (produits − charges)"}
+          </span>
+          <div className="num">
+            <strong>{resultat.toFixed(2)}</strong>
+          </div>
+          {typeof resultatN1 === "number" ? (
+            <div className="muted">N−1 : {resultatN1.toFixed(2)}</div>
+          ) : null}
+        </div>
+      </div>
+      <p className="etat-formel-foot">
+        Généré par DINAC Comptable — OHADA SYCEBNL — dépôt / contrôle.
+      </p>
+    </div>
+  );
+}
+
+function AnnexesBlock({
+  annexes,
+}: {
+  annexes: NonNullable<Bilan["annexes"]>;
+}) {
+  return (
+    <div className="panel etat-formel">
+      <div className="etat-formel-brand">
+        DINAC · Comptabilité OHADA SYCEBNL
+      </div>
+      <h2>{annexes.titre}</h2>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Réf.</th>
+            <th>Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          {annexes.items.map((a) => (
+            <tr key={a.code}>
+              <td>{a.code}</td>
+              <td>
+                <strong>{a.libelle}</strong>
+                <div className="page-sub">{a.texte}</div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="etat-formel-foot">
+        Notes minimales utiles au dépôt / contrôle — DINAC Comptable.
+      </p>
+    </div>
+  );
+}
+
+function LignesConsultationBlock({
+  titre,
+  lignes,
+}: {
+  titre: string;
+  lignes: Ligne[];
+}) {
+  return (
+    <div className="panel">
+      <h2>{titre}</h2>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Compte</th>
+            <th>Libellé</th>
+            <th>Classe</th>
+            <th className="num">Débit</th>
+            <th className="num">Crédit</th>
+            <th className="num">Solde</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lignes.map((l) => (
+            <tr key={`${titre}-${l.numero}`}>
+              <td>{l.numero}</td>
+              <td>{l.libelle}</td>
+              <td>{l.classe}</td>
+              <td className="num">{Number(l.total_debit).toFixed(2)}</td>
+              <td className="num">{Number(l.total_credit).toFixed(2)}</td>
+              <td className="num">{Number(l.solde).toFixed(2)}</td>
+            </tr>
+          ))}
+          {lignes.length === 0 ? (
+            <tr>
+              <td colSpan={6} className="muted">
+                Aucun mouvement sur la période.
+              </td>
+            </tr>
+          ) : null}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function EtatsClient({
   type,
   dateDebut,
   dateFin,
   lignes,
+  lignesBalance = [],
   totalCharges,
   totalProduits,
   resultat,
@@ -178,6 +449,7 @@ export function EtatsClient({
   dateDebut: string;
   dateFin: string;
   lignes: Ligne[];
+  lignesBalance?: Ligne[];
   totalCharges: number;
   totalProduits: number;
   resultat: number;
@@ -188,6 +460,7 @@ export function EtatsClient({
 }) {
   const router = useRouter();
   const comparatif = !!bilan?.comparatif;
+  const tout = type === "tout";
 
   function apply(form: HTMLFormElement) {
     const fd = new FormData(form);
@@ -201,7 +474,7 @@ export function EtatsClient({
   }
 
   const exportType =
-    type === "bilan"
+    type === "bilan" || type === "tout"
       ? "bilan"
       : type === "cdr"
         ? "cdr"
@@ -210,7 +483,7 @@ export function EtatsClient({
           : "balance";
 
   const exportLabel =
-    type === "bilan"
+    type === "bilan" || type === "tout"
       ? "Export Bilan CSV"
       : type === "cdr"
         ? "Export CDR CSV"
@@ -223,6 +496,30 @@ export function EtatsClient({
     window.print();
     setTimeout(() => document.body.classList.remove("print-etats"), 400);
   }
+
+  const showBilan = (type === "bilan" || tout) && !!bilan;
+  const showCdr = type === "cdr" || tout;
+  const showEr = type === "emplois-ressources" || tout;
+  const showAnnexes = (type === "annexes" || tout) && !!bilan?.annexes;
+  const showBalance = type === "balance" || tout;
+  const showSituation = type === "situation" || tout;
+
+  const balanceRows = tout ? lignesBalance : type === "balance" ? lignes : [];
+  const situationRows = tout
+    ? lignesBalance.filter((l) => l.classe >= 1 && l.classe <= 5)
+    : type === "situation"
+      ? lignes
+      : [];
+
+  const cdrProps = {
+    lignes,
+    totalCharges,
+    totalProduits,
+    resultat,
+    totalChargesN1,
+    totalProduitsN1,
+    resultatN1,
+  };
 
   return (
     <>
@@ -246,6 +543,7 @@ export function EtatsClient({
           <label>
             État
             <select name="type" defaultValue={type}>
+              <option value="tout">Tout voir</option>
               <option value="bilan">Bilan (OHADA SYCEBNL)</option>
               <option value="cdr">Compte de résultat (CDR)</option>
               <option value="emplois-ressources">Emplois–ressources (SMT)</option>
@@ -273,247 +571,62 @@ export function EtatsClient({
               {exportLabel}
             </Link>
           ) : null}
+          {tout ? (
+            <>
+              <Link
+                className="btn secondary"
+                href={`/api/export/cdr?debut=${dateDebut}&fin=${dateFin}`}
+              >
+                Export CDR CSV
+              </Link>
+              <Link
+                className="btn secondary"
+                href={`/api/export/emplois-ressources?debut=${dateDebut}&fin=${dateFin}`}
+              >
+                Export Emplois–ressources CSV
+              </Link>
+            </>
+          ) : null}
           <button className="btn secondary" type="button" onClick={printDoc}>
             Imprimer / PDF
           </button>
         </form>
+        {tout ? (
+          <p className="page-sub" style={{ marginTop: "0.75rem" }}>
+            Vue complète : Bilan, CDR, Emplois–ressources, Annexes, Balance et
+            Situation sur une seule page.
+          </p>
+        ) : null}
       </div>
 
-      {type === "bilan" && bilan ? (
-        <div className="bilan-print-area etat-formel">
-          <div className="panel">
-            <div className="etat-formel-brand">
-              DINAC · Comptabilité OHADA SYCEBNL
-            </div>
-            <h2>{bilan.titre}</h2>
-            <p className="page-sub">
-              {bilan.norme} — {bilan.sousTitre}
-            </p>
-            <p>
-              <strong>{bilan.libelleEntite}</strong>
-              {bilan.exercice ? ` · Exercice ${bilan.exercice}` : ""}
-              {comparatif && bilan.exerciceN1
-                ? ` · comparatif ${bilan.exerciceN1}`
-                : ""}{" "}
-              · au {bilan.date}
-            </p>
-            <p className="page-sub">
-              Document destiné à la consultation, au dépôt ou au contrôle.
-              {comparatif
-                ? " Comparatif N−1 affiché."
-                : " N−1 dès qu’un exercice antérieur existe."}
-            </p>
-            <p
-              style={{
-                color: bilan.equilibre ? "#1f5c3a" : "#8b2e2e",
-                fontWeight: 600,
-              }}
-            >
-              {bilan.equilibre
-                ? "Bilan équilibré (actif = passif)"
-                : `Écart actif/passif : ${money(bilan.ecart)}`}
-            </p>
-          </div>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: "1rem",
-            }}
-          >
-            <BilanTable
-              titre="ACTIF"
-              postes={bilan.actif.postes}
-              total={bilan.actif.total}
-              totalN1={bilan.actif.totalN1}
-              variation={bilan.actif.variation}
-              comparatif={comparatif}
-            />
-            <BilanTable
-              titre="PASSIF"
-              postes={bilan.passif.postes}
-              total={bilan.passif.total}
-              totalN1={bilan.passif.totalN1}
-              variation={bilan.passif.variation}
-              comparatif={comparatif}
-            />
-          </div>
-          <p className="etat-formel-foot">
-            Généré par DINAC Comptable — référentiel OHADA SYCEBNL (EBNL) — ne
-            constitue pas une certification externe.
-          </p>
-        </div>
+      {showBilan && bilan ? (
+        <BilanBlock bilan={bilan} comparatif={comparatif} />
       ) : null}
 
-      {type === "cdr" || type === "emplois-ressources" ? (
-        <div className="panel etat-formel">
-          <div className="etat-formel-brand">
-            DINAC · Comptabilité OHADA SYCEBNL
-          </div>
-          <h2>
-            {type === "emplois-ressources"
-              ? "Emplois–ressources (SMT) — classes 6 et 7"
-              : "Compte de résultat (CDR) — classes 6 et 7"}
-          </h2>
-          <p className="page-sub">
-            {type === "emplois-ressources"
-              ? "Lecture projet SYCEBNL : emplois (charges) et ressources (produits)."
-              : "Résultat = produits − charges."}
-          </p>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Compte</th>
-                <th>Libellé</th>
-                <th>Classe</th>
-                <th className="num">Débit</th>
-                <th className="num">Crédit</th>
-                <th className="num">
-                  {type === "emplois-ressources" ? "Montant" : "Solde"}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {lignes.map((l) => (
-                <tr key={l.numero}>
-                  <td>{l.numero}</td>
-                  <td>{l.libelle}</td>
-                  <td>{l.classe}</td>
-                  <td className="num">{Number(l.total_debit).toFixed(2)}</td>
-                  <td className="num">{Number(l.total_credit).toFixed(2)}</td>
-                  <td className="num">
-                    {type === "emplois-ressources"
-                      ? (
-                          l.classe === 6
-                            ? Number(l.total_debit) - Number(l.total_credit)
-                            : Number(l.total_credit) - Number(l.total_debit)
-                        ).toFixed(2)
-                      : Number(l.solde).toFixed(2)}
-                  </td>
-                </tr>
-              ))}
-              {lignes.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="muted">
-                    Aucun mouvement charges/produits sur la période.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-          <div className="grid-form" style={{ marginTop: "0.75rem" }}>
-            <div>
-              <span className="muted">
-                {type === "emplois-ressources"
-                  ? "Total emplois N (cl. 6)"
-                  : "Total charges N (cl. 6)"}
-              </span>
-              <div className="num">{totalCharges.toFixed(2)}</div>
-              {typeof totalChargesN1 === "number" ? (
-                <div className="muted">N−1 : {totalChargesN1.toFixed(2)}</div>
-              ) : null}
-            </div>
-            <div>
-              <span className="muted">
-                {type === "emplois-ressources"
-                  ? "Total ressources N (cl. 7)"
-                  : "Total produits N (cl. 7)"}
-              </span>
-              <div className="num">{totalProduits.toFixed(2)}</div>
-              {typeof totalProduitsN1 === "number" ? (
-                <div className="muted">N−1 : {totalProduitsN1.toFixed(2)}</div>
-              ) : null}
-            </div>
-            <div>
-              <span className="muted">
-                {type === "emplois-ressources"
-                  ? "Solde N (ressources − emplois)"
-                  : "Résultat N (produits − charges)"}
-              </span>
-              <div className="num">
-                <strong>{resultat.toFixed(2)}</strong>
-              </div>
-              {typeof resultatN1 === "number" ? (
-                <div className="muted">N−1 : {resultatN1.toFixed(2)}</div>
-              ) : null}
-            </div>
-          </div>
-          <p className="etat-formel-foot">
-            Généré par DINAC Comptable — OHADA SYCEBNL — dépôt / contrôle.
-          </p>
-        </div>
+      {showCdr ? (
+        <ChargesProduitsBlock mode="cdr" {...cdrProps} />
       ) : null}
 
-      {type === "annexes" && bilan?.annexes ? (
-        <div className="panel etat-formel">
-          <div className="etat-formel-brand">
-            DINAC · Comptabilité OHADA SYCEBNL
-          </div>
-          <h2>{bilan.annexes.titre}</h2>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Réf.</th>
-                <th>Note</th>
-              </tr>
-            </thead>
-            <tbody>
-              {bilan.annexes.items.map((a) => (
-                <tr key={a.code}>
-                  <td>{a.code}</td>
-                  <td>
-                    <strong>{a.libelle}</strong>
-                    <div className="page-sub">{a.texte}</div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="etat-formel-foot">
-            Notes minimales utiles au dépôt / contrôle — DINAC Comptable.
-          </p>
-        </div>
+      {showEr ? (
+        <ChargesProduitsBlock mode="emplois-ressources" {...cdrProps} />
       ) : null}
 
-      {type === "situation" || type === "balance" ? (
-        <div className="panel">
-          <h2>
-            {type === "situation"
-              ? "Situation — classes 1 à 5"
-              : "Balance générale"}
-          </h2>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Compte</th>
-                <th>Libellé</th>
-                <th>Classe</th>
-                <th className="num">Débit</th>
-                <th className="num">Crédit</th>
-                <th className="num">Solde</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lignes.map((l) => (
-                <tr key={l.numero}>
-                  <td>{l.numero}</td>
-                  <td>{l.libelle}</td>
-                  <td>{l.classe}</td>
-                  <td className="num">{Number(l.total_debit).toFixed(2)}</td>
-                  <td className="num">{Number(l.total_credit).toFixed(2)}</td>
-                  <td className="num">{Number(l.solde).toFixed(2)}</td>
-                </tr>
-              ))}
-              {lignes.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="muted">
-                    Aucun mouvement sur la période.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
+      {showAnnexes && bilan?.annexes ? (
+        <AnnexesBlock annexes={bilan.annexes} />
+      ) : null}
+
+      {showBalance ? (
+        <LignesConsultationBlock
+          titre="Balance générale"
+          lignes={balanceRows}
+        />
+      ) : null}
+
+      {showSituation ? (
+        <LignesConsultationBlock
+          titre="Situation — classes 1 à 5"
+          lignes={situationRows}
+        />
       ) : null}
     </>
   );
