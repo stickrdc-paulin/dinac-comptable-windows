@@ -663,7 +663,7 @@ function moduleBody(): string {
       </header>`;
     const formalFoot = `<footer class="etat-formel-foot">Généré par DINAC Comptable — référentiel OHADA SYCEBNL (EBNL) — ne constitue pas une certification externe.</footer>`;
     return `<h2 class="no-print">États financiers · OHADA SYCEBNL</h2>
-      <p class="page-sub no-print">Bilan PDF formel, CDR et Emplois–ressources imprimables${cmp ? " · comparatif N−1 actif" : " · N−1 dès qu’un exercice antérieur existe"}.</p>
+      <p class="page-sub no-print"><strong>Tout voir</strong> — Bilan, CDR, Emplois–ressources et Annexes sur une seule page${cmp ? " · comparatif N−1 actif" : " · N−1 dès qu’un exercice antérieur existe"}.</p>
       <div class="actions no-print">
         <button type="button" data-print="bilan">Imprimer Bilan / PDF</button>
         <button type="button" class="secondary" data-print="cdr">Imprimer CDR</button>
