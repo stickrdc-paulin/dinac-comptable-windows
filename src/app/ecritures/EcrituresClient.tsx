@@ -27,8 +27,14 @@ type Ligne = {
   credit: string;
 };
 
+type ModeSaisie = "simple" | "multi";
+
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
+}
+
+function roundMoney(n: number) {
+  return Math.round(n * 100) / 100;
 }
 
 export function EcrituresClient({
@@ -62,6 +68,10 @@ export function EcrituresClient({
   const [motifAbsencePiece, setMotifAbsencePiece] = useState("");
   const [pieceJointeNom, setPieceJointeNom] = useState("");
   const [pieceJointeBase64, setPieceJointeBase64] = useState("");
+  const [modeSaisie, setModeSaisie] = useState<ModeSaisie>("simple");
+  const [compteDebitId, setCompteDebitId] = useState("");
+  const [compteCreditId, setCompteCreditId] = useState("");
+  const [montantUnique, setMontantUnique] = useState("");
   const [lignes, setLignes] = useState<Ligne[]>([
     { compteId: "", debit: "", credit: "" },
     { compteId: "", debit: "", credit: "" },
@@ -88,19 +98,77 @@ export function EcrituresClient({
     }
   }, [journalInitial, journaux]);
 
+  const lignesEffectives = useMemo((): Ligne[] => {
+    if (modeSaisie === "simple") {
+      const m = montantUnique.trim();
+      return [
+        { compteId: compteDebitId, debit: m, credit: "" },
+        { compteId: compteCreditId, debit: "", credit: m },
+      ];
+    }
+    return lignes;
+  }, [
+    modeSaisie,
+    compteDebitId,
+    compteCreditId,
+    montantUnique,
+    lignes,
+  ]);
+
   const totaux = useMemo(() => {
-    const debit = lignes.reduce((s, l) => s + Number(l.debit || 0), 0);
-    const credit = lignes.reduce((s, l) => s + Number(l.credit || 0), 0);
+    const debit = lignesEffectives.reduce(
+      (s, l) => s + Number(l.debit || 0),
+      0
+    );
+    const credit = lignesEffectives.reduce(
+      (s, l) => s + Number(l.credit || 0),
+      0
+    );
     return {
-      debit: Math.round(debit * 100) / 100,
-      credit: Math.round(credit * 100) / 100,
+      debit: roundMoney(debit),
+      credit: roundMoney(credit),
     };
-  }, [lignes]);
+  }, [lignesEffectives]);
+
+  const equilibree =
+    totaux.debit === totaux.credit && totaux.debit > 0;
+
+  function resetApresOk() {
+    setCompteDebitId("");
+    setCompteCreditId("");
+    setMontantUnique("");
+    setLignes([
+      { compteId: "", debit: "", credit: "" },
+      { compteId: "", debit: "", credit: "" },
+    ]);
+    setPiece("");
+    setLibelle("");
+    setPieceJointeNom("");
+    setPieceJointeBase64("");
+    setMotifAbsencePiece("");
+  }
 
   async function soumettre(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErreur("");
     setOk("");
+
+    if (modeSaisie === "simple") {
+      if (!compteDebitId || !compteCreditId) {
+        setErreur("Choisir le compte à débiter et le compte à créditer.");
+        return;
+      }
+      if (compteDebitId === compteCreditId) {
+        setErreur("La contrepartie doit être un compte différent.");
+        return;
+      }
+      const m = roundMoney(Number(montantUnique || 0));
+      if (!(m > 0)) {
+        setErreur("Saisir une somme supérieure à zéro.");
+        return;
+      }
+    }
+
     const res = await fetch("/api/ecritures", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -117,7 +185,7 @@ export function EcrituresClient({
         motifAbsencePiece: motifAbsencePiece || undefined,
         pieceJustifieeAbsence:
           !piece && !pieceJointeNom && !!motifAbsencePiece,
-        lignes: lignes.map((l) => ({
+        lignes: lignesEffectives.map((l) => ({
           compteId: l.compteId,
           debit: Number(l.debit || 0),
           credit: Number(l.credit || 0),
@@ -132,15 +200,7 @@ export function EcrituresClient({
     setOk(
       `Écriture n° ${data.ecriture.numero} enregistrée — journal ${journalCode} conservé.`
     );
-    setLignes([
-      { compteId: "", debit: "", credit: "" },
-      { compteId: "", debit: "", credit: "" },
-    ]);
-    setPiece("");
-    setLibelle("");
-    setPieceJointeNom("");
-    setPieceJointeBase64("");
-    setMotifAbsencePiece("");
+    resetApresOk();
     router.refresh();
   }
 
@@ -150,8 +210,9 @@ export function EcrituresClient({
         <form className="panel" onSubmit={soumettre}>
           <h2>Nouvelle écriture · SYCEBNL</h2>
           <p className="page-sub" style={{ marginTop: 0 }}>
-            Partie double + axes analytiques (projet / fonds / bailleur) + pièce
-            jointe. Trésorerie / dépense : pièce, fichier ou motif d&apos;absence.
+            Une seule somme : le logiciel pose le débit et la contrepartie au
+            crédit. Axes projet / fonds / bailleur + pièce. Trésorerie /
+            dépense : pièce, fichier ou motif d&apos;absence.
           </p>
           <div className="grid-form">
             <label>
@@ -271,113 +332,189 @@ export function EcrituresClient({
             </label>
           </div>
 
-          <table className="table saisie-grid">
-            <thead>
-              <tr>
-                <th>Compte</th>
-                <th className="num">Débit</th>
-                <th className="num">Crédit</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {lignes.map((l, idx) => (
-                <tr key={idx}>
-                  <td>
-                    <select
-                      value={l.compteId}
-                      onChange={(e) => {
-                        const next = [...lignes];
-                        next[idx] = { ...l, compteId: e.target.value };
-                        setLignes(next);
-                      }}
-                      required
-                    >
-                      <option value="">Choisir…</option>
-                      {comptes.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.numero} — {c.libelle}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <input
-                      className="num"
-                      inputMode="decimal"
-                      value={l.debit}
-                      onChange={(e) => {
-                        const next = [...lignes];
-                        next[idx] = {
-                          ...l,
-                          debit: e.target.value,
-                          credit: e.target.value ? "" : l.credit,
-                        };
-                        setLignes(next);
-                      }}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      className="num"
-                      inputMode="decimal"
-                      value={l.credit}
-                      onChange={(e) => {
-                        const next = [...lignes];
-                        next[idx] = {
-                          ...l,
-                          credit: e.target.value,
-                          debit: e.target.value ? "" : l.debit,
-                        };
-                        setLignes(next);
-                      }}
-                    />
-                  </td>
-                  <td>
-                    {lignes.length > 2 ? (
-                      <button
-                        type="button"
-                        className="btn secondary"
-                        onClick={() =>
-                          setLignes(lignes.filter((_, i) => i !== idx))
-                        }
-                      >
-                        Retirer
-                      </button>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th>Totaux</th>
-                <th className="num">{totaux.debit.toFixed(2)}</th>
-                <th className="num">{totaux.credit.toFixed(2)}</th>
-                <th>
-                  {totaux.debit === totaux.credit && totaux.debit > 0 ? (
-                    <span className="badge ok">Équilibrée</span>
-                  ) : (
-                    <span className="badge warn">Non équilibrée</span>
-                  )}
-                </th>
-              </tr>
-            </tfoot>
-          </table>
-
-          <div className="actions" style={{ marginTop: "0.55rem" }}>
+          <div className="actions" style={{ marginTop: "0.75rem", gap: "0.5rem" }}>
             <button
               type="button"
-              className="btn secondary"
-              onClick={() =>
-                setLignes([
-                  ...lignes,
-                  { compteId: "", debit: "", credit: "" },
-                ])
-              }
+              className={modeSaisie === "simple" ? "btn" : "btn secondary"}
+              onClick={() => setModeSaisie("simple")}
             >
-              Ajouter une ligne
+              Somme unique
             </button>
+            <button
+              type="button"
+              className={modeSaisie === "multi" ? "btn" : "btn secondary"}
+              onClick={() => setModeSaisie("multi")}
+            >
+              Multi-lignes
+            </button>
+          </div>
+
+          {modeSaisie === "simple" ? (
+            <div className="grid-form" style={{ marginTop: "0.75rem" }}>
+              <label>
+                Compte à débiter
+                <select
+                  value={compteDebitId}
+                  onChange={(e) => setCompteDebitId(e.target.value)}
+                  required
+                >
+                  <option value="">Choisir…</option>
+                  {comptes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.numero} — {c.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Compte à créditer (contrepartie)
+                <select
+                  value={compteCreditId}
+                  onChange={(e) => setCompteCreditId(e.target.value)}
+                  required
+                >
+                  <option value="">Choisir…</option>
+                  {comptes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.numero} — {c.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Somme
+                <input
+                  className="num"
+                  inputMode="decimal"
+                  required
+                  placeholder="0,00"
+                  value={montantUnique}
+                  onChange={(e) => setMontantUnique(e.target.value)}
+                />
+              </label>
+              <div className="muted" style={{ alignSelf: "end", paddingBottom: "0.35rem" }}>
+                {equilibree ? (
+                  <span className="badge ok">
+                    Équilibrée automatiquement · {totaux.debit.toFixed(2)}
+                  </span>
+                ) : (
+                  <span className="badge warn">Saisir la somme</span>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <table className="table saisie-grid" style={{ marginTop: "0.75rem" }}>
+                <thead>
+                  <tr>
+                    <th>Compte</th>
+                    <th className="num">Débit</th>
+                    <th className="num">Crédit</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lignes.map((l, idx) => (
+                    <tr key={idx}>
+                      <td>
+                        <select
+                          value={l.compteId}
+                          onChange={(e) => {
+                            const next = [...lignes];
+                            next[idx] = { ...l, compteId: e.target.value };
+                            setLignes(next);
+                          }}
+                          required
+                        >
+                          <option value="">Choisir…</option>
+                          {comptes.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.numero} — {c.libelle}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <input
+                          className="num"
+                          inputMode="decimal"
+                          value={l.debit}
+                          onChange={(e) => {
+                            const next = [...lignes];
+                            next[idx] = {
+                              ...l,
+                              debit: e.target.value,
+                              credit: e.target.value ? "" : l.credit,
+                            };
+                            setLignes(next);
+                          }}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="num"
+                          inputMode="decimal"
+                          value={l.credit}
+                          onChange={(e) => {
+                            const next = [...lignes];
+                            next[idx] = {
+                              ...l,
+                              credit: e.target.value,
+                              debit: e.target.value ? "" : l.debit,
+                            };
+                            setLignes(next);
+                          }}
+                        />
+                      </td>
+                      <td>
+                        {lignes.length > 2 ? (
+                          <button
+                            type="button"
+                            className="btn secondary"
+                            onClick={() =>
+                              setLignes(lignes.filter((_, i) => i !== idx))
+                            }
+                          >
+                            Retirer
+                          </button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th>Totaux</th>
+                    <th className="num">{totaux.debit.toFixed(2)}</th>
+                    <th className="num">{totaux.credit.toFixed(2)}</th>
+                    <th>
+                      {equilibree ? (
+                        <span className="badge ok">Équilibrée</span>
+                      ) : (
+                        <span className="badge warn">Non équilibrée</span>
+                      )}
+                    </th>
+                  </tr>
+                </tfoot>
+              </table>
+              <div className="actions" style={{ marginTop: "0.55rem" }}>
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={() =>
+                    setLignes([
+                      ...lignes,
+                      { compteId: "", debit: "", credit: "" },
+                    ])
+                  }
+                >
+                  Ajouter une ligne
+                </button>
+              </div>
+            </>
+          )}
+
+          <div className="actions" style={{ marginTop: "0.75rem" }}>
             <button className="btn" type="submit">
               Enregistrer
             </button>
@@ -430,9 +567,7 @@ export function EcrituresClient({
                   </Link>
                 </td>
                 <td>{e.axe_projet || "—"}</td>
-                <td>
-                  {e.piece_jointe_nom || e.piece || "—"}
-                </td>
+                <td>{e.piece_jointe_nom || e.piece || "—"}</td>
                 <td className="num">{Number(e.total_debit).toFixed(2)}</td>
                 <td className="num">{Number(e.total_credit).toFixed(2)}</td>
                 <td>{e.saisi_par}</td>
