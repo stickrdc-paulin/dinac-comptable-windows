@@ -7,6 +7,13 @@ export const MODULES = [
     statut: "actif" as const,
   },
   {
+    id: 13,
+    slug: "parametres-rh",
+    titre: "Paramètres RH",
+    groupe: "parametres" as const,
+    statut: "actif" as const,
+  },
+  {
     id: 2,
     slug: "ecritures",
     titre: "Saisie d'écritures",
@@ -58,7 +65,7 @@ export const MODULES = [
   {
     id: 12,
     slug: "rh",
-    titre: "RH — paiements agents",
+    titre: "RH — paiements salaires",
     groupe: "rh" as const,
     statut: "actif" as const,
   },

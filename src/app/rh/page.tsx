@@ -98,11 +98,10 @@ export default async function RhPage({
 
   return (
     <AppFrame>
-      <h1>RH — fiches &amp; bulletins</h1>
+      <h1>RH — paiements salaires</h1>
       <p className="page-sub">
-        Barème (classification / échelon) + salaire de base manuel sur fiche.
-        Le pointage s’applique sur le taux de la fiche pour le bulletin (modèle
-        BP).
+        Fiches agents, pointage, bulletins et paiements. Barème et SMIG → menu{" "}
+        <a href="/parametres-rh">Paramètres RH</a>.
       </p>
       <RhClient
         agents={agents.rows}

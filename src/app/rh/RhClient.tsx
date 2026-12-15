@@ -107,7 +107,7 @@ export function RhClient({
 }) {
   const router = useRouter();
   const [agents, setAgents] = useState(initialAgents);
-  const [bareme, setBareme] = useState(initialBareme);
+  const [bareme] = useState(initialBareme);
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -256,42 +256,6 @@ export function RhClient({
     router.refresh();
   }
 
-  async function creerBareme(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    setErreur("");
-    setMsg("");
-    const fd = new FormData(form);
-    const res = await fetch("/api/rh/bareme", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        classification: fd.get("classification"),
-        echelon: fd.get("echelon"),
-        libelle: fd.get("libelle") || null,
-        salaireBaseJour: fd.get("salaireBaseJour") || null,
-        salaireBaseMois: fd.get("salaireBaseMois") || null,
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setErreur(data.erreur || "Création échelon impossible.");
-      return;
-    }
-    if (data.echelon) {
-      setBareme((prev) =>
-        [...prev.filter((b) => b.id !== data.echelon.id), data.echelon].sort(
-          (a, b) =>
-            a.classification.localeCompare(b.classification) ||
-            a.echelon.localeCompare(b.echelon)
-        )
-      );
-    }
-    form.reset();
-    setMsg("Échelon barème enregistré.");
-    router.refresh();
-  }
-
   async function creerPaiement(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -376,86 +340,22 @@ export function RhClient({
       {msg ? <p className="okmsg no-print">{msg}</p> : null}
 
       <div className="panel no-print">
-        <h2>Barème salarial</h2>
-        <p className="muted">
-          Classification / échelon → taux. Sur la fiche agent, choisir un
-          échelon préremplit le salaire de base ; le taux reste ensuite
-          modifiable manuellement.
+        <h2>Paramètres RH</h2>
+        <p className="muted" style={{ marginBottom: "0.55rem" }}>
+          SMIG, barème (classification / échelon) et références salariales se
+          règlent dans le menu Paramètres.
         </p>
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Class.</th>
-              <th>Échelon</th>
-              <th>Libellé</th>
-              <th>Base jour</th>
-              <th>Base mois</th>
-            </tr>
-          </thead>
-          <tbody>
-            {bareme.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="muted">
-                  Aucun échelon — ajoutez-en ci-dessous.
-                </td>
-              </tr>
-            ) : (
-              bareme.map((b) => (
-                <tr key={b.id}>
-                  <td>{b.classification}</td>
-                  <td>{b.echelon}</td>
-                  <td>{b.libelle || "—"}</td>
-                  <td>
-                    {b.salaire_base_jour != null
-                      ? money(Number(b.salaire_base_jour))
-                      : "—"}
-                  </td>
-                  <td>
-                    {b.salaire_base_mois != null
-                      ? money(Number(b.salaire_base_mois))
-                      : "—"}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-        {canWrite ? (
-          <form className="grid-form" onSubmit={creerBareme} style={{ marginTop: "0.75rem" }}>
-            <label>
-              Classification
-              <input name="classification" required placeholder="A" />
-            </label>
-            <label>
-              Échelon
-              <input name="echelon" required placeholder="1" />
-            </label>
-            <label>
-              Libellé
-              <input name="libelle" placeholder="Cadre A1" />
-            </label>
-            <label>
-              Base / jour
-              <input name="salaireBaseJour" type="number" step="0.01" min="0" />
-            </label>
-            <label>
-              Base / mois
-              <input name="salaireBaseMois" type="number" step="0.01" min="0" />
-            </label>
-            <div className="actions">
-              <button className="btn" type="submit">
-                Ajouter / maj échelon
-              </button>
-            </div>
-          </form>
-        ) : null}
+        <Link className="btn secondary" href="/parametres-rh">
+          Ouvrir Paramètres RH
+        </Link>
       </div>
 
       <div className="panel no-print">
         <h2>Agents — fiches</h2>
         <p className="muted">
-          Salaire de base = barème (optionnel) + saisie manuelle sur fiche
-          (évolutif). Le pointage s’applique sur le taux de la fiche.
+          Salaire de base = barème (Paramètres RH) + saisie manuelle sur fiche
+          (évolutif). Le pointage s’applique sur le taux de la fiche pour le
+          paiement.
         </p>
         <table className="table">
           <thead>

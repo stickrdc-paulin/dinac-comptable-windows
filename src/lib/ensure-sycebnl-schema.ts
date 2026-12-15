@@ -164,6 +164,32 @@ VALUES
   (CURRENT_DATE, 'USD', 'CDF', 2850, 'seed'),
   (CURRENT_DATE, 'CDF', 'USD', ROUND((1::numeric / 2850), 6), 'seed')
 ON CONFLICT (date_taux, devise_source, devise_cible) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS rh_parametres (
+  cle          TEXT PRIMARY KEY,
+  libelle      TEXT NOT NULL,
+  valeur_num   NUMERIC(18,2),
+  devise       TEXT NOT NULL DEFAULT 'CDF',
+  notes        TEXT,
+  modifie_le   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+INSERT INTO rh_parametres (cle, libelle, valeur_num, devise, notes)
+VALUES
+  (
+    'smig_mois',
+    'SMIG mensuel',
+    NULL,
+    'CDF',
+    'Salaire minimum interprofessionnel garanti (mensuel). Éditable — référence barème / contrôle fiches.'
+  ),
+  (
+    'smig_jour',
+    'SMIG journalier',
+    NULL,
+    'CDF',
+    'SMIG par jour ouvrable (optionnel). Si vide, dérivé du mensuel ÷ 26.'
+  )
+ON CONFLICT (cle) DO NOTHING;
 `;
 
 export async function ensureSycebnlSchema(): Promise<void> {
