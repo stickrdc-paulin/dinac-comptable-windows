@@ -351,7 +351,7 @@ export async function applyCompteOp(
       return { client_op_id: clientOpId, status: "applied", entite_id: res.rows[0].id };
     }
 
-    if (action === "update" || action === "deactivate") {
+    if (action === "update" || action === "deactivate" || action === "delete") {
       const id = asString(p.id);
       if (!id) {
         return { client_op_id: clientOpId, status: "rejected", message: "id requis." };
@@ -383,6 +383,30 @@ export async function applyCompteOp(
           serveur: row,
         };
       }
+
+      if (action === "delete") {
+        const used = await query(
+          `SELECT 1 FROM lignes_ecriture WHERE compte_id = $1 LIMIT 1`,
+          [id]
+        );
+        if (used.rows[0]) {
+          await query(
+            `UPDATE comptes SET actif = FALSE, modifie_le = NOW() WHERE id = $1`,
+            [id]
+          );
+          await recordOp(clientOpId, user.id, "comptes", "deactivate", id);
+          return {
+            client_op_id: clientOpId,
+            status: "applied",
+            entite_id: id,
+            message: "Compte désactivé (mouvements existants).",
+          };
+        }
+        await query(`DELETE FROM comptes WHERE id = $1`, [id]);
+        await recordOp(clientOpId, user.id, "comptes", "delete", id);
+        return { client_op_id: clientOpId, status: "applied", entite_id: id };
+      }
+
       const libelle =
         action === "deactivate" ? row.libelle : asString(p.libelle) || row.libelle;
       const actif =
