@@ -333,17 +333,16 @@ function moduleBody(): string {
     const agents = (s.tiers || []).filter((t: { type_tiers: string }) =>
       ["agent", "prestataire"].includes(t.type_tiers)
     );
-    return `<h2>RH — paiements agents</h2>
-      <p class="page-sub">Vue locale des tiers agents / prestataires (préparation). Comptabilisation complète → web connecté.</p>
-      <p>Session : <strong>${esc(user?.nomComplet || "")}</strong> · ${esc(ROLE_LABELS[user?.role || ""] || user?.role || "")}</p>
+    return `<h2>RH — fiches & bulletins</h2>
+      <p class="page-sub"><strong>Barème</strong> (classification/échelon) + <strong>salaire de base manuel</strong> sur fiche (évolutif). Le <strong>pointage</strong> s’applique sur le taux de la fiche.</p>
+      <p class="hint">Barème, fiches, bulletins PDF (modèle BP) → <a href="https://dinac.stickrdc.cd/rh" target="_blank" rel="noreferrer">dinac.stickrdc.cd/rh</a></p>
       <table><thead><tr><th>Code</th><th>Nom</th><th>Type</th></tr></thead>
       <tbody>${agents.map((t: { code: string; nom: string; type_tiers: string }) =>
         `<tr><td>${esc(t.code)}</td><td>${esc(t.nom)}</td><td>${esc(t.type_tiers)}</td></tr>`
-      ).join("") || `<tr><td colspan="3">Aucun agent / prestataire en cache — créez-les dans Auxiliaire ou sur le web.</td></tr>`}</tbody></table>
+      ).join("") || `<tr><td colspan="3">Aucun agent / prestataire en cache — créez-les dans Auxiliaire ou sur le web RH.</td></tr>`}</tbody></table>
       <div class="actions" style="margin-top:.75rem">
         <button type="button" class="secondary nav-mod" data-mod="auxiliaire">Gérer les tiers</button>
-        <button type="button" class="secondary nav-mod" data-mod="ecritures">Saisir une écriture</button>
-        <a class="btn secondary" href="https://dinac.stickrdc.cd/rh" target="_blank" rel="noreferrer">Ouvrir RH web</a>
+        <a class="btn" href="https://dinac.stickrdc.cd/rh" target="_blank" rel="noreferrer">Barème & bulletins web</a>
       </div>`;
   }
 
