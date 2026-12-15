@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -9,6 +9,7 @@ import {
   TIERS_TYPES,
   type TiersType,
 } from "@/lib/tiers";
+import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 
 type Compte = { id: string; numero: string; libelle: string };
 type Tiers = {
@@ -52,6 +53,8 @@ export function AuxiliaireClient({
   const router = useRouter();
   const [erreur, setErreur] = useState("");
   const [ok, setOk] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submitLock = useRef(false);
   const [selectedLignes, setSelectedLignes] = useState<string[]>([]);
   const [codeLettrage, setCodeLettrage] = useState("A");
   const [typeTiers, setTypeTiers] = useState<TiersType>("fournisseur");
@@ -71,29 +74,36 @@ export function AuxiliaireClient({
 
   async function creer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!beginSubmit(submitLock)) return;
     setErreur("");
     setOk("");
-    const fd = new FormData(e.currentTarget);
-    const res = await fetch("/api/tiers", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        code: fd.get("code"),
-        nom: fd.get("nom"),
-        typeTiers: fd.get("typeTiers"),
-        compteId: fd.get("compteId") || null,
-        telephone: fd.get("telephone") || null,
-        email: fd.get("email") || null,
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setErreur(data.erreur || "Création impossible.");
-      return;
+    setBusy(true);
+    const form = e.currentTarget;
+    try {
+      const fd = new FormData(form);
+      const res = await fetch("/api/tiers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: fd.get("code"),
+          nom: fd.get("nom"),
+          typeTiers: fd.get("typeTiers"),
+          compteId: fd.get("compteId") || null,
+          telephone: fd.get("telephone") || null,
+          email: fd.get("email") || null,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(data.erreur || "Création impossible.");
+        return;
+      }
+      setOk(`Tiers ${data.tiers.code} créé.`);
+      form.reset();
+      router.refresh();
+    } finally {
+      endSubmit(submitLock, setBusy);
     }
-    setOk(`Tiers ${data.tiers.code} créé.`);
-    e.currentTarget.reset();
-    router.refresh();
   }
 
   async function desactiver(id: string) {
@@ -185,8 +195,8 @@ export function AuxiliaireClient({
               <input name="email" type="email" />
             </label>
           </div>
-          <button className="btn" type="submit">
-            Enregistrer le tiers
+          <button className="btn" type="submit" disabled={busy}>
+            {busy ? "Enregistrement…" : "Enregistrer le tiers"}
           </button>
         </form>
       ) : null}

@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -9,6 +9,7 @@ import {
   normalizeDevise,
   roundMoney,
 } from "@/lib/currency";
+import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 
 type Compte = { id: string; numero: string; libelle: string; devise?: string };
 type Journal = { code: string; libelle: string };
@@ -86,6 +87,8 @@ export function EcrituresClient({
   ]);
   const [erreur, setErreur] = useState("");
   const [ok, setOk] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submitLock = useRef(false);
 
   const compteDebit = useMemo(
     () => comptes.find((c) => c.id === compteDebitId) || null,
@@ -218,97 +221,102 @@ export function EcrituresClient({
 
   async function soumettre(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!beginSubmit(submitLock)) return;
     setErreur("");
     setOk("");
+    setBusy(true);
+    try {
+      let payloadLignes: {
+        compteId: string;
+        debit: number;
+        credit: number;
+        devise?: string;
+        taux_cdf?: number;
+        montant_saisi?: number;
+        devise_saisie?: string;
+      }[] = [];
 
-    let payloadLignes: {
-      compteId: string;
-      debit: number;
-      credit: number;
-      devise?: string;
-      taux_cdf?: number;
-      montant_saisi?: number;
-      devise_saisie?: string;
-    }[] = [];
+      if (modeSaisie === "simple") {
+        if (!compteDebitId || !compteCreditId) {
+          setErreur("Choisir le compte à débiter et le compte à créditer.");
+          return;
+        }
+        if (compteDebitId === compteCreditId) {
+          setErreur("La contrepartie doit être un compte différent.");
+          return;
+        }
+        const m = roundMoney(Number(montantUnique || 0));
+        if (!(m > 0)) {
+          setErreur("Saisir une somme supérieure à zéro.");
+          return;
+        }
+        if (mixte && !(Number(tauxUsdCdf) > 0)) {
+          setErreur("Taux du jour requis pour un paiement mixte USD/CDF.");
+          return;
+        }
+        try {
+          const built = buildLignesSommeUnique({
+            compteDebitId,
+            compteCreditId,
+            deviseDebit,
+            deviseCredit,
+            montant: m,
+            deviseSaisie,
+            tauxUsdCdf: Number(tauxUsdCdf) || 0,
+            libelle,
+          });
+          payloadLignes = built.lignes;
+        } catch (err) {
+          const code = err instanceof Error ? err.message : "ECRITURE_INVALIDE";
+          setErreur(
+            code === "TAUX_MANQUANT"
+              ? "Taux du jour manquant pour convertir USD ↔ CDF."
+              : code === "ECRITURE_NON_EQUILIBREE"
+                ? "Écriture non équilibrée après conversion."
+                : "Saisie refusée."
+          );
+          return;
+        }
+      } else {
+        payloadLignes = lignes.map((l) => ({
+          compteId: l.compteId,
+          debit: Number(l.debit || 0),
+          credit: Number(l.credit || 0),
+        }));
+      }
 
-    if (modeSaisie === "simple") {
-      if (!compteDebitId || !compteCreditId) {
-        setErreur("Choisir le compte à débiter et le compte à créditer.");
-        return;
-      }
-      if (compteDebitId === compteCreditId) {
-        setErreur("La contrepartie doit être un compte différent.");
-        return;
-      }
-      const m = roundMoney(Number(montantUnique || 0));
-      if (!(m > 0)) {
-        setErreur("Saisir une somme supérieure à zéro.");
-        return;
-      }
-      if (mixte && !(Number(tauxUsdCdf) > 0)) {
-        setErreur("Taux du jour requis pour un paiement mixte USD/CDF.");
-        return;
-      }
-      try {
-        const built = buildLignesSommeUnique({
-          compteDebitId,
-          compteCreditId,
-          deviseDebit,
-          deviseCredit,
-          montant: m,
-          deviseSaisie,
-          tauxUsdCdf: Number(tauxUsdCdf) || 0,
+      const res = await fetch("/api/ecritures", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          journalCode,
+          dateEcriture,
+          piece,
           libelle,
-        });
-        payloadLignes = built.lignes;
-      } catch (err) {
-        const code = err instanceof Error ? err.message : "ECRITURE_INVALIDE";
-        setErreur(
-          code === "TAUX_MANQUANT"
-            ? "Taux du jour manquant pour convertir USD ↔ CDF."
-            : code === "ECRITURE_NON_EQUILIBREE"
-              ? "Écriture non équilibrée après conversion."
-              : "Saisie refusée."
-        );
+          axeProjetId: axeProjetId || undefined,
+          axeFondsId: axeFondsId || undefined,
+          axeBailleurId: axeBailleurId || undefined,
+          pieceJointeNom: pieceJointeNom || undefined,
+          pieceJointeBase64: pieceJointeBase64 || undefined,
+          motifAbsencePiece: motifAbsencePiece || undefined,
+          pieceJustifieeAbsence:
+            !piece && !pieceJointeNom && !!motifAbsencePiece,
+          lignes: payloadLignes,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(data.erreur || "Saisie refusée.");
         return;
       }
-    } else {
-      payloadLignes = lignes.map((l) => ({
-        compteId: l.compteId,
-        debit: Number(l.debit || 0),
-        credit: Number(l.credit || 0),
-      }));
+      setOk(
+        `Écriture n° ${data.ecriture.numero} enregistrée — journal ${journalCode} conservé.`
+      );
+      resetApresOk();
+      router.refresh();
+    } finally {
+      endSubmit(submitLock, setBusy);
     }
-
-    const res = await fetch("/api/ecritures", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        journalCode,
-        dateEcriture,
-        piece,
-        libelle,
-        axeProjetId: axeProjetId || undefined,
-        axeFondsId: axeFondsId || undefined,
-        axeBailleurId: axeBailleurId || undefined,
-        pieceJointeNom: pieceJointeNom || undefined,
-        pieceJointeBase64: pieceJointeBase64 || undefined,
-        motifAbsencePiece: motifAbsencePiece || undefined,
-        pieceJustifieeAbsence:
-          !piece && !pieceJointeNom && !!motifAbsencePiece,
-        lignes: payloadLignes,
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setErreur(data.erreur || "Saisie refusée.");
-      return;
-    }
-    setOk(
-      `Écriture n° ${data.ecriture.numero} enregistrée — journal ${journalCode} conservé.`
-    );
-    resetApresOk();
-    router.refresh();
   }
 
   return (
@@ -675,8 +683,8 @@ export function EcrituresClient({
           )}
 
           <div className="actions" style={{ marginTop: "0.75rem" }}>
-            <button className="btn" type="submit">
-              Enregistrer
+            <button className="btn" type="submit" disabled={busy}>
+              {busy ? "Enregistrement…" : "Enregistrer"}
             </button>
           </div>
         </form>

@@ -1,9 +1,10 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DemoAccounts } from "@/components/DemoAccounts";
 import { NativeAppOffer } from "@/components/NativeAppOffer";
+import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -11,27 +12,32 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [loginVal, setLoginVal] = useState("");
   const [passVal, setPassVal] = useState("");
+  const submitLock = useRef(false);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!beginSubmit(submitLock)) return;
     setErreur("");
     setLoading(true);
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        login: loginVal,
-        password: passVal,
-      }),
-    });
-    setLoading(false);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setErreur(data.erreur || "Échec de connexion.");
-      return;
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          login: loginVal,
+          password: passVal,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setErreur(data.erreur || "Échec de connexion.");
+        return;
+      }
+      router.push("/");
+      router.refresh();
+    } finally {
+      endSubmit(submitLock, setLoading);
     }
-    router.push("/");
-    router.refresh();
   }
 
   return (

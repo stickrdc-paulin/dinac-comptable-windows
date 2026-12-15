@@ -1,7 +1,8 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 
 type Compte = {
   id: string;
@@ -34,8 +35,13 @@ export function PlanComptableClient({
   const [erreur, setErreur] = useState("");
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState(false);
+  const submitLock = useRef(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [editLibelle, setEditLibelle] = useState("");
+  const [editBusy, setEditBusy] = useState(false);
+  const editLock = useRef(false);
+  const [delBusyId, setDelBusyId] = useState<string | null>(null);
+  const delLock = useRef(false);
 
   useEffect(() => {
     setComptes(initial);
@@ -68,6 +74,7 @@ export function PlanComptableClient({
 
   async function creer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!beginSubmit(submitLock)) return;
     setErreur("");
     setOk("");
     const payload = {
@@ -80,6 +87,7 @@ export function PlanComptableClient({
     };
     if (!payload.numero || !payload.libelle) {
       setErreur("Numéro et libellé sont obligatoires.");
+      endSubmit(submitLock);
       return;
     }
     const existant = findDoublon(payload.numero);
@@ -89,6 +97,7 @@ export function PlanComptableClient({
           existant.libelle ? ` — ${existant.libelle}` : ""
         }.`
       );
+      endSubmit(submitLock);
       return;
     }
     setBusy(true);
@@ -121,13 +130,15 @@ export function PlanComptableClient({
         err instanceof Error ? err.message : "Création impossible (réseau)."
       );
     } finally {
-      setBusy(false);
+      endSubmit(submitLock, setBusy);
     }
   }
 
   async function sauverEdit(id: string) {
+    if (!beginSubmit(editLock)) return;
     setErreur("");
     setOk("");
+    setEditBusy(true);
     try {
       const res = await fetch(`/api/comptes/${id}`, {
         method: "PUT",
@@ -149,13 +160,18 @@ export function PlanComptableClient({
       setErreur(
         err instanceof Error ? err.message : "Modification impossible (réseau)."
       );
+    } finally {
+      endSubmit(editLock, setEditBusy);
     }
   }
 
   async function supprimer(id: string) {
+    if (delLock.current) return;
     if (!confirm("Supprimer ou désactiver ce compte ?")) return;
+    if (!beginSubmit(delLock)) return;
     setErreur("");
     setOk("");
+    setDelBusyId(id);
     try {
       const res = await fetch(`/api/comptes/${id}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
@@ -172,6 +188,9 @@ export function PlanComptableClient({
       setErreur(
         err instanceof Error ? err.message : "Suppression impossible (réseau)."
       );
+    } finally {
+      delLock.current = false;
+      setDelBusyId(null);
     }
   }
 
@@ -326,13 +345,15 @@ export function PlanComptableClient({
                           <button
                             type="button"
                             className="btn"
+                            disabled={editBusy}
                             onClick={() => sauverEdit(c.id)}
                           >
-                            Enregistrer
+                            {editBusy ? "Enregistrement…" : "Enregistrer"}
                           </button>
                           <button
                             type="button"
                             className="btn secondary"
+                            disabled={editBusy}
                             onClick={() => setEditId(null)}
                           >
                             Annuler
@@ -343,6 +364,7 @@ export function PlanComptableClient({
                           <button
                             type="button"
                             className="btn secondary"
+                            disabled={delBusyId === c.id}
                             onClick={() => {
                               setEditId(c.id);
                               setEditLibelle(c.libelle);
@@ -353,9 +375,10 @@ export function PlanComptableClient({
                           <button
                             type="button"
                             className="btn danger"
+                            disabled={delBusyId === c.id}
                             onClick={() => supprimer(c.id)}
                           >
-                            Supprimer
+                            {delBusyId === c.id ? "Suppression…" : "Supprimer"}
                           </button>
                         </>
                       )}

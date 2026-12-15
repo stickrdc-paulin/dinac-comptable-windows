@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -10,6 +10,7 @@ import {
   calculerBulletin,
   type RhStatut,
 } from "@/lib/rh";
+import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 
 type BaremeEchelon = {
   id: string;
@@ -110,6 +111,10 @@ export function RhClient({
   const [bareme] = useState(initialBareme);
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
+  const [busyPaiement, setBusyPaiement] = useState(false);
+  const [busyCompta, setBusyCompta] = useState(false);
+  const paiementLock = useRef(false);
+  const comptaLock = useRef(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [ficheId, setFicheId] = useState<string | null>(
     initialAgentId || null
@@ -258,9 +263,12 @@ export function RhClient({
 
   async function creerPaiement(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!beginSubmit(paiementLock)) return;
     const form = e.currentTarget;
     setErreur("");
     setMsg("");
+    setBusyPaiement(true);
+    try {
     const fd = new FormData(form);
     const res = await fetch("/api/rh/paiements", {
       method: "POST",
@@ -283,6 +291,9 @@ export function RhClient({
     form.reset();
     setMsg("Élément de paiement préparé.");
     router.refresh();
+    } finally {
+      endSubmit(paiementLock, setBusyPaiement);
+    }
   }
 
   async function changerStatut(id: string, next: RhStatut) {
@@ -304,34 +315,41 @@ export function RhClient({
 
   async function comptabiliser(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!beginSubmit(comptaLock)) return;
     setErreur("");
     setMsg("");
     if (!selected.length) {
       setErreur("Sélectionnez au moins un paiement validé.");
+      endSubmit(comptaLock);
       return;
     }
-    const fd = new FormData(e.currentTarget);
-    const res = await fetch("/api/rh/paiements/comptabiliser", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        paiementIds: selected,
-        compteChargeId: fd.get("compteChargeId"),
-        compteReglementId: fd.get("compteReglementId"),
-        dateEcriture: fd.get("dateEcriture"),
-        journalCode: "OD",
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setErreur(data.erreur || "Comptabilisation impossible.");
-      return;
+    setBusyCompta(true);
+    try {
+      const fd = new FormData(e.currentTarget);
+      const res = await fetch("/api/rh/paiements/comptabiliser", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          paiementIds: selected,
+          compteChargeId: fd.get("compteChargeId"),
+          compteReglementId: fd.get("compteReglementId"),
+          dateEcriture: fd.get("dateEcriture"),
+          journalCode: "OD",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(data.erreur || "Comptabilisation impossible.");
+        return;
+      }
+      setSelected([]);
+      setMsg(
+        `Comptabilisé : ${data.paiements} paiement(s), total ${data.total}. Écriture n°${data.ecriture?.numero}.`
+      );
+      router.refresh();
+    } finally {
+      endSubmit(comptaLock, setBusyCompta);
     }
-    setSelected([]);
-    setMsg(
-      `Comptabilisé : ${data.paiements} paiement(s), total ${data.total}. Écriture n°${data.ecriture?.numero}.`
-    );
-    router.refresh();
   }
 
   return (
@@ -899,8 +917,8 @@ export function RhClient({
                 <input name="notes" placeholder="optionnel" />
               </label>
               <div className="actions">
-                <button className="btn" type="submit">
-                  Préparer
+                <button className="btn" type="submit" disabled={busyPaiement}>
+                  {busyPaiement ? "Préparation…" : "Préparer"}
                 </button>
               </div>
             </form>
@@ -948,9 +966,11 @@ export function RhClient({
                 <button
                   className="btn"
                   type="submit"
-                  disabled={!selected.length}
+                  disabled={!selected.length || busyCompta}
                 >
-                  Comptabiliser ({selected.length})
+                  {busyCompta
+                    ? "Comptabilisation…"
+                    : `Comptabiliser (${selected.length})`}
                 </button>
               </div>
             </form>
