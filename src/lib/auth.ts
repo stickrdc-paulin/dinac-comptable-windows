@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
+import type { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { query } from "./db";
 import type { Role } from "./roles";
@@ -17,8 +18,25 @@ export type LoginResult = {
   expireLe: string;
 };
 
-const COOKIE = "dinac_session";
+export const SESSION_COOKIE = "dinac_session";
+const COOKIE = SESSION_COOKIE;
 const DAYS = 7;
+
+function cookieSecure() {
+  return process.env.NODE_ENV === "production";
+}
+
+/** Efface le cookie sur la réponse HTTP (fiable en route handler). */
+export function clearSessionCookieOnResponse(res: NextResponse) {
+  res.cookies.set(COOKIE, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: cookieSecure(),
+    path: "/",
+    maxAge: 0,
+    expires: new Date(0),
+  });
+}
 
 function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -90,7 +108,7 @@ async function createSessionForUser(
     jar.set(COOKIE, token, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: cookieSecure(),
       path: "/",
       expires: expire,
     });
@@ -168,6 +186,14 @@ export async function logout(req?: Request) {
     await query(`DELETE FROM sessions WHERE jeton = $1`, [hashToken(token)]);
   }
   const jar = await cookies();
+  jar.set(COOKIE, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: cookieSecure(),
+    path: "/",
+    maxAge: 0,
+    expires: new Date(0),
+  });
   jar.delete(COOKIE);
 }
 

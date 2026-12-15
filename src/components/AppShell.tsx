@@ -2,30 +2,51 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { MODULES, NAV_GROUPES } from "@/lib/modules";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 import type { ExerciceCourant } from "@/lib/exercice";
+import { ConnectionStatus } from "@/components/ConnectionStatus";
+import { AboutVersion } from "@/components/AboutVersion";
 
 type Props = {
   user: { nomComplet: string; login: string; role: Role };
   exercice: ExerciceCourant | null;
+  appVersion: string;
+  appBuild?: string;
   children: React.ReactNode;
 };
 
-export function AppShell({ user, exercice, children }: Props) {
+export function AppShell({
+  user,
+  exercice,
+  appVersion,
+  appBuild = "",
+  children,
+}: Props) {
   const pathname = usePathname();
-  const router = useRouter();
   const [navOpen, setNavOpen] = useState(false);
 
   useEffect(() => {
     setNavOpen(false);
   }, [pathname]);
 
-  async function deconnecter() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-    router.refresh();
+  /**
+   * Déconnexion sans dépendre uniquement du JS React :
+   * formulaire POST natif → /api/auth/logout?redirect=/login (303 + clear cookie).
+   * Fallback fetch + hard redirect si le submit est intercepté.
+   */
+  async function deconnecterFetch() {
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+      });
+    } catch {
+      /* réseau coupé : on force quand même la sortie UI */
+    }
+    window.location.assign("/login");
   }
 
   return (
@@ -41,9 +62,15 @@ export function AppShell({ user, exercice, children }: Props) {
           {navOpen ? "Fermer menu" : "Menu"}
         </button>
         <div className="mobile-bar-brand">DINAC Comptable</div>
-        <button type="button" className="btn secondary" onClick={deconnecter}>
-          Quitter
-        </button>
+        <form
+          className="logout-form"
+          method="POST"
+          action="/api/auth/logout?redirect=/login"
+        >
+          <button type="submit" className="btn secondary">
+            Quitter
+          </button>
+        </form>
       </header>
       {navOpen ? (
         <button
@@ -83,8 +110,12 @@ export function AppShell({ user, exercice, children }: Props) {
             );
           })}
         </nav>
+        <div className="sidebar-foot">
+          <AboutVersion version={appVersion} build={appBuild} />
+        </div>
       </aside>
       <div className="main">
+        <ConnectionStatus />
         <div className="topbar">
           <div className="topbar-left">
             <span className="exercice-chip" title={exercice?.libelle || "Aucun exercice"}>
@@ -102,9 +133,20 @@ export function AppShell({ user, exercice, children }: Props) {
             <div className="muted topbar-user">
               {user.nomComplet} · {ROLE_LABELS[user.role]} ({user.login})
             </div>
-            <button type="button" className="btn secondary topbar-logout" onClick={deconnecter}>
-              Déconnexion
-            </button>
+            <form
+              className="logout-form topbar-logout"
+              method="POST"
+              action="/api/auth/logout?redirect=/login"
+              onSubmit={(e) => {
+                // Si JS actif : fetch + hard redirect (cookie + cache navigateur)
+                e.preventDefault();
+                void deconnecterFetch();
+              }}
+            >
+              <button type="submit" className="btn secondary">
+                Déconnexion
+              </button>
+            </form>
           </div>
         </div>
         {children}

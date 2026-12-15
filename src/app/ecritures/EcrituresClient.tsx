@@ -454,31 +454,57 @@ export function EcrituresClient({
             </label>
           </div>
 
-          <div className="actions" style={{ marginTop: "0.75rem", gap: "0.5rem" }}>
-            <button
-              type="button"
-              className={modeSaisie === "simple" ? "btn" : "btn secondary"}
-              onClick={() => setModeSaisie("simple")}
+          <fieldset className="mode-saisie-toggle" data-testid="mode-saisie">
+            <legend className="sr-only">Mode de saisie</legend>
+            <label
+              className={
+                modeSaisie === "simple" ? "mode-saisie-opt active" : "mode-saisie-opt"
+              }
             >
+              <input
+                id="mode-saisie-simple"
+                type="radio"
+                name="modeSaisie"
+                value="simple"
+                checked={modeSaisie === "simple"}
+                onChange={() => setModeSaisie("simple")}
+              />
               Somme unique
-            </button>
-            <button
-              type="button"
-              className={modeSaisie === "multi" ? "btn" : "btn secondary"}
-              onClick={() => setModeSaisie("multi")}
+            </label>
+            <label
+              className={
+                modeSaisie === "multi" ? "mode-saisie-opt active" : "mode-saisie-opt"
+              }
             >
+              <input
+                id="mode-saisie-multi"
+                type="radio"
+                name="modeSaisie"
+                value="multi"
+                checked={modeSaisie === "multi"}
+                onChange={() => setModeSaisie("multi")}
+              />
               Multi-lignes
-            </button>
-          </div>
+            </label>
+          </fieldset>
 
-          {modeSaisie === "simple" ? (
-            <div className="grid-form" style={{ marginTop: "0.75rem" }}>
+          <div
+            className="mode-saisie-panels"
+            data-mode={modeSaisie}
+          >
+            <div
+              className="mode-panel mode-panel-simple grid-form"
+              style={{ marginTop: "0.75rem" }}
+              hidden={modeSaisie !== "simple"}
+              aria-hidden={modeSaisie !== "simple"}
+            >
               <label>
                 Compte à débiter
                 <select
                   value={compteDebitId}
                   onChange={(e) => setCompteDebitId(e.target.value)}
-                  required
+                  required={modeSaisie === "simple"}
+                  disabled={modeSaisie !== "simple"}
                 >
                   <option value="">Choisir…</option>
                   {comptes.map((c) => (
@@ -493,7 +519,8 @@ export function EcrituresClient({
                 <select
                   value={compteCreditId}
                   onChange={(e) => setCompteCreditId(e.target.value)}
-                  required
+                  required={modeSaisie === "simple"}
+                  disabled={modeSaisie !== "simple"}
                 >
                   <option value="">Choisir…</option>
                   {comptes.map((c) => (
@@ -510,6 +537,7 @@ export function EcrituresClient({
                   onChange={(e) =>
                     setDeviseSaisie(normalizeDevise(e.target.value))
                   }
+                  disabled={modeSaisie !== "simple"}
                 >
                   <option value="CDF">CDF</option>
                   <option value="USD">USD</option>
@@ -520,7 +548,8 @@ export function EcrituresClient({
                 <input
                   className="num"
                   inputMode="decimal"
-                  required
+                  required={modeSaisie === "simple"}
+                  disabled={modeSaisie !== "simple"}
                   placeholder="0,00"
                   value={montantUnique}
                   onChange={(e) => setMontantUnique(e.target.value)}
@@ -533,6 +562,7 @@ export function EcrituresClient({
                   inputMode="decimal"
                   placeholder="ex. 2850"
                   value={tauxUsdCdf}
+                  disabled={modeSaisie !== "simple"}
                   onChange={(e) => setTauxUsdCdf(e.target.value)}
                   onBlur={async () => {
                     const t = Number(tauxUsdCdf);
@@ -577,8 +607,11 @@ export function EcrituresClient({
                 ) : null}
               </div>
             </div>
-          ) : (
-            <>
+            <div
+              className="mode-panel mode-panel-multi"
+              hidden={modeSaisie !== "multi"}
+              aria-hidden={modeSaisie !== "multi"}
+            >
               <table className="table saisie-grid" style={{ marginTop: "0.75rem" }}>
                 <thead>
                   <tr>
@@ -599,7 +632,8 @@ export function EcrituresClient({
                             next[idx] = { ...l, compteId: e.target.value };
                             setLignes(next);
                           }}
-                          required
+                          required={modeSaisie === "multi"}
+                          disabled={modeSaisie !== "multi"}
                         >
                           <option value="">Choisir…</option>
                           {comptes.map((c) => (
@@ -686,8 +720,8 @@ export function EcrituresClient({
                   Ajouter une ligne
                 </button>
               </div>
-            </>
-          )}
+            </div>
+          </div>
 
           <div className="actions" style={{ marginTop: "0.75rem" }}>
             <button className="btn" type="submit" disabled={busy}>
