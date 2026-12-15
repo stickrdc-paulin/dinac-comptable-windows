@@ -360,6 +360,7 @@ function moduleBody(): string {
         <div style="display:flex;align-items:flex-end"><button type="submit" id="btn-add-compte">Ajouter</button></div>
       </form>
       <p id="compte-dup-hint" class="err" hidden></p>
+      <p id="compte-ok-hint" class="okmsg" hidden></p>
       <table><thead><tr><th>N°</th><th>Libellé</th><th>Cl.</th><th>Type</th><th>Réf.</th><th>Saisie</th></tr></thead>
       <tbody>${s.comptes.map((c: { numero: string; libelle: string; classe: number; type_compte: string; referentiel?: string; autorise_saisie?: boolean }) => `<tr><td class="num">${esc(c.numero)}</td><td>${esc(c.libelle)}</td><td>${c.classe}</td><td>${esc(c.type_compte)}</td><td>${esc(c.referentiel || "SYCEBNL")}</td><td>${c.autorise_saisie === false ? "non" : "oui"}</td></tr>`).join("")}</tbody></table>`;
   }
@@ -865,10 +866,8 @@ function bindModuleEvents() {
           render();
           return;
         }
-        form.reset();
-        message = `Compte ${numero} ajouté.`;
+        message = `Compte ${numero} « ${libelle} » ajouté avec succès.`;
         await refreshSnap();
-        render();
         if (online) {
           const pushed = await window.dinac.push();
           if (!pushed.ok) {
@@ -884,9 +883,17 @@ function bindModuleEvents() {
             render();
             return;
           }
-          await doSync(false, true);
-          if (!error) message = `Compte ${numero} ajouté et synchronisé.`;
-          render();
+          await doSync(false, false);
+          if (!error) {
+            message = `Compte ${numero} « ${libelle} » ajouté et synchronisé.`;
+          }
+        }
+        // render() reconstruit un formulaire vide + message de confirmation visible
+        render();
+        const okHint = document.getElementById("compte-ok-hint");
+        if (okHint && message) {
+          okHint.textContent = message;
+          okHint.hidden = false;
         }
       } catch (e) {
         error = e instanceof Error ? e.message : "Création compte impossible.";
