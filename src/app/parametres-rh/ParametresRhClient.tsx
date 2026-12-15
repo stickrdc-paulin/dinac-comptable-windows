@@ -3,13 +3,19 @@
 import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { alerteSousSmig, type RhSmig } from "@/lib/rh-smig";
+import {
+  alerteSousSmig,
+  isSmigDefined,
+  salairesDepuisCoeff,
+  type RhSmig,
+} from "@/lib/rh-smig";
 
 type BaremeEchelon = {
   id: string;
   classification: string;
   echelon: string;
   libelle: string | null;
+  coeff_smig: string | null;
   salaire_base_jour: string | null;
   salaire_base_mois: string | null;
 };
@@ -41,8 +47,17 @@ export function ParametresRhClient({
   );
   const [smigDevise, setSmigDevise] = useState(initialSmig.devise || "CDF");
   const [smigNotes, setSmigNotes] = useState(initialSmig.notes || "");
+  const [convertirBareme, setConvertirBareme] = useState(true);
+  const [coeff, setCoeff] = useState("1");
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
+  const smigOk = isSmigDefined(smig);
+
+  const apercuCoeff = useMemo(() => {
+    const c = Number(coeff);
+    if (!(c > 0) || !smigOk) return null;
+    return salairesDepuisCoeff(c, smig);
+  }, [coeff, smig, smigOk]);
 
   const alertesBareme = useMemo(() => {
     return bareme
@@ -52,6 +67,7 @@ export function ParametresRhClient({
             b.salaire_base_jour != null ? Number(b.salaire_base_jour) : null,
           baseMois:
             b.salaire_base_mois != null ? Number(b.salaire_base_mois) : null,
+          coeffSmig: b.coeff_smig != null ? Number(b.coeff_smig) : null,
           smig,
         });
         return a
@@ -73,6 +89,7 @@ export function ParametresRhClient({
         montantJour: smigJour === "" ? 0 : Number(smigJour),
         devise: smigDevise,
         notes: smigNotes || undefined,
+        convertirBareme,
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -87,8 +104,14 @@ export function ParametresRhClient({
     setSmigJour(
       data.smig.montantJour != null ? String(data.smig.montantJour) : ""
     );
+    const mig = data.migration;
+    let extra = "";
+    if (mig && (mig.convertis > 0 || mig.recalcules > 0)) {
+      extra = ` Barème : ${mig.convertis} échelon(s) converti(s) en coefficients, ${mig.recalcules} recalculé(s).`;
+    }
     setMsg(
-      "SMIG enregistré — référence pour le barème et le contrôle des salaires."
+      "SMIG enregistré — base de calcul du barème et contrôle des salaires." +
+        extra
     );
     router.refresh();
   }
@@ -97,6 +120,10 @@ export function ParametresRhClient({
     e.preventDefault();
     setErreur("");
     setMsg("");
+    if (!smigOk) {
+      setErreur("Enregistrez d’abord le SMIG avant de saisir le barème.");
+      return;
+    }
     const form = e.currentTarget;
     const fd = new FormData(form);
     const res = await fetch("/api/rh/bareme", {
@@ -106,12 +133,8 @@ export function ParametresRhClient({
         classification: String(fd.get("classification") || ""),
         echelon: String(fd.get("echelon") || ""),
         libelle: String(fd.get("libelle") || "") || undefined,
-        salaireBaseJour: fd.get("salaireBaseJour")
-          ? Number(fd.get("salaireBaseJour"))
-          : undefined,
-        salaireBaseMois: fd.get("salaireBaseMois")
-          ? Number(fd.get("salaireBaseMois"))
-          : undefined,
+        coeffSmig: Number(fd.get("coeffSmig") || coeff),
+        forcerSousSmig: fd.get("forcerSousSmig") === "on",
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -136,7 +159,8 @@ export function ParametresRhClient({
       });
     }
     form.reset();
-    setMsg("Échelon enregistré.");
+    setCoeff("1");
+    setMsg("Échelon enregistré (salaire = coefficient × SMIG).");
     router.refresh();
   }
 
@@ -148,11 +172,17 @@ export function ParametresRhClient({
       <div className="panel">
         <h2>SMIG</h2>
         <p className="muted">
-          Salaire minimum interprofessionnel garanti — paramètre éditable.
-          Sert de référence pour le barème et le contrôle des salaires. Les
+          Salaire minimum interprofessionnel garanti — <strong>base de calcul</strong>{" "}
+          du barème. Journalier = saisie optionnelle, sinon mensuel ÷ 26. Les
           paiements se gèrent dans{" "}
           <Link href="/rh">RH — paiements salaires</Link>.
         </p>
+        {!smigOk ? (
+          <p className="error">
+            SMIG non défini — aucun salaire inventé. Enregistrez le SMIG avant
+            le barème ou la paie sur échelon.
+          </p>
+        ) : null}
         <div className="grid-form" style={{ marginBottom: "0.75rem" }}>
           <div>
             <strong>Consultation</strong>
@@ -189,6 +219,7 @@ export function ParametresRhClient({
                 value={smigMois}
                 onChange={(e) => setSmigMois(e.target.value)}
                 placeholder="ex. 183950"
+                required
               />
             </label>
             <label>
@@ -219,6 +250,22 @@ export function ParametresRhClient({
                 placeholder="ex. décret / circulaire"
               />
             </label>
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.4rem",
+                gridColumn: "1 / -1",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={convertirBareme}
+                onChange={(e) => setConvertirBareme(e.target.checked)}
+              />
+              Convertir / recalculer le barème (montants absolus → coefficients ×
+              SMIG)
+            </label>
             <div className="actions">
               <button className="btn" type="submit">
                 Enregistrer le SMIG
@@ -233,16 +280,22 @@ export function ParametresRhClient({
       <div className="panel">
         <h2>Barème salarial</h2>
         <p className="muted">
-          Classification / échelon → taux. Sur la fiche agent (section RH),
-          choisir un échelon préremplit le salaire de base ; le taux reste
-          ensuite modifiable manuellement.
+          Classification / échelon → <strong>coefficient × SMIG</strong>. Sur la
+          fiche agent (RH), choisir un échelon préremplit le salaire calculé ;
+          le taux reste ensuite modifiable.
         </p>
+        {!smigOk ? (
+          <p className="error">
+            Barème verrouillé tant que le SMIG n’est pas enregistré. Les montants
+            absolus historiques restent visibles mais ne sont pas recalculés.
+          </p>
+        ) : null}
         {alertesBareme.length > 0 ? (
           <p className="error">
             Sous SMIG :{" "}
             {alertesBareme.map((a) => `${a.label} (${a.texte})`).join(" ; ")}
           </p>
-        ) : smig.montantMois || smig.montantJourEffectif ? (
+        ) : smigOk ? (
           <p className="okmsg">Aucun échelon sous le SMIG actuel.</p>
         ) : null}
         <table className="table">
@@ -251,6 +304,7 @@ export function ParametresRhClient({
               <th>Class.</th>
               <th>Échelon</th>
               <th>Libellé</th>
+              <th>Coeff. SMIG</th>
               <th>Base jour</th>
               <th>Base mois</th>
             </tr>
@@ -258,7 +312,7 @@ export function ParametresRhClient({
           <tbody>
             {bareme.length === 0 ? (
               <tr>
-                <td colSpan={5} className="muted">
+                <td colSpan={6} className="muted">
                   Aucun échelon — ajoutez-en ci-dessous.
                 </td>
               </tr>
@@ -268,6 +322,15 @@ export function ParametresRhClient({
                   <td>{b.classification}</td>
                   <td>{b.echelon}</td>
                   <td>{b.libelle || "—"}</td>
+                  <td>
+                    {b.coeff_smig != null
+                      ? `${Number(b.coeff_smig).toLocaleString("fr-FR", {
+                          maximumFractionDigits: 4,
+                        })}×`
+                      : smigOk
+                        ? "à convertir"
+                        : "—"}
+                  </td>
                   <td>
                     {b.salaire_base_jour != null
                       ? money(Number(b.salaire_base_jour))
@@ -291,26 +354,74 @@ export function ParametresRhClient({
           >
             <label>
               Classification
-              <input name="classification" required placeholder="A" />
+              <input
+                name="classification"
+                required
+                placeholder="A"
+                disabled={!smigOk}
+              />
             </label>
             <label>
               Échelon
-              <input name="echelon" required placeholder="1" />
+              <input
+                name="echelon"
+                required
+                placeholder="1"
+                disabled={!smigOk}
+              />
             </label>
             <label>
               Libellé
-              <input name="libelle" placeholder="Cadre A1" />
+              <input
+                name="libelle"
+                placeholder="Cadre A1"
+                disabled={!smigOk}
+              />
             </label>
             <label>
-              Base / jour
-              <input name="salaireBaseJour" type="number" step="0.01" min="0" />
+              Coefficient × SMIG
+              <input
+                name="coeffSmig"
+                type="number"
+                step="0.0001"
+                min="0.0001"
+                required
+                value={coeff}
+                onChange={(e) => setCoeff(e.target.value)}
+                disabled={!smigOk}
+                placeholder="1 = SMIG"
+              />
             </label>
-            <label>
-              Base / mois
-              <input name="salaireBaseMois" type="number" step="0.01" min="0" />
+            {apercuCoeff ? (
+              <p className="muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
+                Aperçu : jour{" "}
+                {apercuCoeff.baseJour != null
+                  ? money(apercuCoeff.baseJour)
+                  : "—"}{" "}
+                · mois{" "}
+                {apercuCoeff.baseMois != null
+                  ? money(apercuCoeff.baseMois)
+                  : "—"}{" "}
+                {smig.devise}
+              </p>
+            ) : null}
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.4rem",
+                gridColumn: "1 / -1",
+              }}
+            >
+              <input
+                type="checkbox"
+                name="forcerSousSmig"
+                disabled={!smigOk}
+              />
+              Autoriser exceptionnellement un coefficient &lt; 1 (sous SMIG)
             </label>
             <div className="actions">
-              <button className="btn" type="submit">
+              <button className="btn" type="submit" disabled={!smigOk}>
                 Ajouter / maj échelon
               </button>
             </div>

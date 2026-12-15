@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { canWriteRh } from "@/lib/roles";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
+import { buildSmigFromParams } from "@/lib/rh-smig";
 import { RhClient } from "./RhClient";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ export default async function RhPage({
   const statut = sp.statut || "";
   const agentId = sp.agent || "";
 
-  const [agents, paiements, comptes, bareme] = await Promise.all([
+  const [agents, paiements, comptes, bareme, params] = await Promise.all([
     query<{
       id: string;
       code: string;
@@ -86,15 +87,30 @@ export default async function RhPage({
       classification: string;
       echelon: string;
       libelle: string | null;
+      coeff_smig: string | null;
       salaire_base_jour: string | null;
       salaire_base_mois: string | null;
     }>(
       `SELECT id, classification, echelon, libelle,
+              coeff_smig::text,
               salaire_base_jour::text, salaire_base_mois::text
        FROM rh_bareme WHERE actif = TRUE
        ORDER BY classification, echelon`
     ),
+    query<{
+      cle: string;
+      valeur_num: string | null;
+      devise: string;
+      notes: string | null;
+      modifie_le: string;
+    }>(
+      `SELECT cle, valeur_num::text, devise, notes, modifie_le::text
+       FROM rh_parametres
+       WHERE cle IN ('smig_mois', 'smig_jour')`
+    ),
   ]);
+
+  const smig = buildSmigFromParams(params.rows);
 
   return (
     <AppFrame>
@@ -108,6 +124,7 @@ export default async function RhPage({
         paiements={paiements.rows}
         comptes={comptes.rows}
         bareme={bareme.rows}
+        smig={smig}
         periode={periode}
         statut={statut}
         initialAgentId={agentId}

@@ -10,6 +10,12 @@ import {
   calculerBulletin,
   type RhStatut,
 } from "@/lib/rh";
+import {
+  alerteSousSmig,
+  isSmigDefined,
+  salairesDepuisCoeff,
+  type RhSmig,
+} from "@/lib/rh-smig";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 
 type BaremeEchelon = {
@@ -17,6 +23,7 @@ type BaremeEchelon = {
   classification: string;
   echelon: string;
   libelle: string | null;
+  coeff_smig: string | null;
   salaire_base_jour: string | null;
   salaire_base_mois: string | null;
 };
@@ -92,6 +99,7 @@ export function RhClient({
   paiements,
   comptes,
   bareme: initialBareme,
+  smig,
   periode,
   statut,
   initialAgentId,
@@ -101,6 +109,7 @@ export function RhClient({
   paiements: Paiement[];
   comptes: Compte[];
   bareme: BaremeEchelon[];
+  smig: RhSmig;
   periode: string;
   statut: string;
   initialAgentId?: string;
@@ -109,6 +118,7 @@ export function RhClient({
   const router = useRouter();
   const [agents, setAgents] = useState(initialAgents);
   const [bareme] = useState(initialBareme);
+  const smigOk = isSmigDefined(smig);
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
   const [busyPaiement, setBusyPaiement] = useState(false);
@@ -146,9 +156,35 @@ export function RhClient({
     setFicheBaremeId(baremeId);
     const e = bareme.find((b) => b.id === baremeId);
     if (!e) return;
+    const coeff =
+      e.coeff_smig != null && Number(e.coeff_smig) > 0
+        ? Number(e.coeff_smig)
+        : null;
+    if (coeff != null && smigOk) {
+      const calc = salairesDepuisCoeff(coeff, smig);
+      setFicheBaseJour(calc.baseJour != null ? String(calc.baseJour) : "");
+      setFicheBaseMois(calc.baseMois != null ? String(calc.baseMois) : "");
+      return;
+    }
+    if (!smigOk) {
+      setErreur(
+        "SMIG non défini : ouvrez Paramètres RH pour l’enregistrer avant d’appliquer un échelon."
+      );
+      setFicheBaremeId("");
+      return;
+    }
     if (e.salaire_base_jour) setFicheBaseJour(e.salaire_base_jour);
     if (e.salaire_base_mois) setFicheBaseMois(e.salaire_base_mois);
   }
+
+  const alerteFicheSmig = useMemo(() => {
+    if (!smigOk) return null;
+    return alerteSousSmig({
+      baseJour: ficheBaseJour ? Number(ficheBaseJour) : null,
+      baseMois: ficheBaseMois ? Number(ficheBaseMois) : null,
+      smig,
+    });
+  }, [ficheBaseJour, ficheBaseMois, smig, smigOk]);
 
   const bulletin = useMemo(() => {
     if (!fiche) return null;
@@ -255,8 +291,11 @@ export function RhClient({
       setFicheBaseMois(data.agent.salaire_base_mois || "");
       setFicheBaremeId(data.agent.bareme_id || "");
     }
+    if (data.alerteSousSmig) {
+      setErreur(String(data.alerteSousSmig));
+    }
     setMsg(
-      "Fiche enregistrée — taux issus du barème et/ou saisie manuelle. Le pointage s’applique sur ce taux."
+      "Fiche enregistrée — salaire = barème (coeff × SMIG) et/ou saisie manuelle. Le pointage s’applique sur ce taux."
     );
     router.refresh();
   }
@@ -360,9 +399,22 @@ export function RhClient({
       <div className="panel no-print">
         <h2>Paramètres RH</h2>
         <p className="muted" style={{ marginBottom: "0.55rem" }}>
-          SMIG, barème (classification / échelon) et références salariales se
-          règlent dans le menu Paramètres.
+          SMIG, barème (coefficients × SMIG) et références salariales se règlent
+          dans le menu Paramètres.
         </p>
+        {!smigOk ? (
+          <p className="error">
+            SMIG non défini — enregistrez-le avant d’appliquer un échelon ou de
+            calculer un salaire de base depuis le barème.
+          </p>
+        ) : (
+          <p className="okmsg" style={{ marginBottom: "0.55rem" }}>
+            SMIG :{" "}
+            {smig.montantMois != null
+              ? `${money(smig.montantMois)} ${smig.devise}/mois`
+              : `${money(smig.montantJourEffectif || 0)} ${smig.devise}/jour`}
+          </p>
+        )}
         <Link className="btn secondary" href="/parametres-rh">
           Ouvrir Paramètres RH
         </Link>
@@ -371,9 +423,9 @@ export function RhClient({
       <div className="panel no-print">
         <h2>Agents — fiches</h2>
         <p className="muted">
-          Salaire de base = barème (Paramètres RH) + saisie manuelle sur fiche
-          (évolutif). Le pointage s’applique sur le taux de la fiche pour le
-          paiement.
+          Salaire de base = coefficient × SMIG (barème) + saisie manuelle sur
+          fiche (évolutif). Le pointage s’applique sur le taux de la fiche pour
+          le paiement.
         </p>
         <table className="table">
           <thead>
@@ -533,10 +585,18 @@ export function RhClient({
                         {b.classification}
                         {b.echelon}
                         {b.libelle ? ` — ${b.libelle}` : ""}
+                        {b.coeff_smig != null
+                          ? ` (${Number(b.coeff_smig)}× SMIG)`
+                          : ""}
                       </option>
                     ))}
                   </select>
                 </label>
+                {alerteFicheSmig ? (
+                  <p className="error" style={{ gridColumn: "1 / -1" }}>
+                    Sous SMIG : {alerteFicheSmig}
+                  </p>
+                ) : null}
                 <label>
                   Salaire base / jour
                   <input

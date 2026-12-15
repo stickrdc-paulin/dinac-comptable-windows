@@ -106,8 +106,11 @@ CREATE TABLE IF NOT EXISTS rh_bareme (
   modifie_le         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (classification, echelon)
 );
+ALTER TABLE rh_bareme
+  ADD COLUMN IF NOT EXISTS coeff_smig NUMERIC(12,4);
 ALTER TABLE rh_agents
   ADD COLUMN IF NOT EXISTS bareme_id UUID REFERENCES rh_bareme(id);
+-- Seed historique en montants absolus (migration → coeff dès SMIG défini).
 INSERT INTO rh_bareme (classification, echelon, libelle, salaire_base_jour, salaire_base_mois)
 VALUES
   ('A', '1', 'Cadre A1', 45000, 1170000),

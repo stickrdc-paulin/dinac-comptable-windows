@@ -18,10 +18,12 @@ export default async function ParametresRhPage() {
       classification: string;
       echelon: string;
       libelle: string | null;
+      coeff_smig: string | null;
       salaire_base_jour: string | null;
       salaire_base_mois: string | null;
     }>(
       `SELECT id, classification, echelon, libelle,
+              coeff_smig::text,
               salaire_base_jour::text, salaire_base_mois::text
        FROM rh_bareme WHERE actif = TRUE
        ORDER BY classification, echelon`

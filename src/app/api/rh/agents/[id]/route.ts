@@ -4,6 +4,12 @@ import { canWriteRh } from "@/lib/roles";
 import { isRhAgentType } from "@/lib/rh";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
+import {
+  alerteSousSmig,
+  buildSmigFromParams,
+  isSmigDefined,
+  salairesDepuisCoeff,
+} from "@/lib/rh-smig";
 
 const AGENT_RETURNING = `id, code, nom, type_agent, matricule, telephone, actif,
   fonction, departement, bareme_id,
@@ -109,31 +115,69 @@ export async function PATCH(
     return NextResponse.json({ erreur: "Type agent invalide." }, { status: 400 });
   }
 
-  // Appliquer barème → copie les taux sur la fiche (toujours modifiables ensuite).
+  // Appliquer barème → coeff × SMIG (taux toujours modifiables ensuite).
   let applyJour: number | null | undefined = salaireBaseJour;
   let applyMois: number | null | undefined = salaireBaseMois;
+  let alerteSmig: string | null = null;
   if (baremeId) {
     const b = await query<{
+      coeff_smig: string | null;
       salaire_base_jour: string | null;
       salaire_base_mois: string | null;
     }>(
-      `SELECT salaire_base_jour::text, salaire_base_mois::text
+      `SELECT coeff_smig::text, salaire_base_jour::text, salaire_base_mois::text
        FROM rh_bareme WHERE id = $1 AND actif = TRUE`,
       [baremeId]
     );
     if (!b.rows[0]) {
       return NextResponse.json({ erreur: "Échelon barème introuvable." }, { status: 404 });
     }
-    if (applyJour === undefined) {
-      applyJour = b.rows[0].salaire_base_jour
-        ? Number(b.rows[0].salaire_base_jour)
+    const params = await query<{
+      cle: string;
+      valeur_num: string | null;
+      devise: string;
+      notes: string | null;
+      modifie_le: string;
+    }>(
+      `SELECT cle, valeur_num::text, devise, notes, modifie_le::text
+       FROM rh_parametres WHERE cle IN ('smig_mois', 'smig_jour')`
+    );
+    const smig = buildSmigFromParams(params.rows);
+    const coeff =
+      b.rows[0].coeff_smig != null && Number(b.rows[0].coeff_smig) > 0
+        ? Number(b.rows[0].coeff_smig)
         : null;
+    if (coeff != null && isSmigDefined(smig)) {
+      const calc = salairesDepuisCoeff(coeff, smig);
+      if (applyJour === undefined) applyJour = calc.baseJour;
+      if (applyMois === undefined) applyMois = calc.baseMois;
+    } else {
+      if (!isSmigDefined(smig)) {
+        return NextResponse.json(
+          {
+            erreur:
+              "SMIG non défini : enregistrez le SMIG avant d’appliquer un échelon du barème.",
+          },
+          { status: 400 }
+        );
+      }
+      if (applyJour === undefined) {
+        applyJour = b.rows[0].salaire_base_jour
+          ? Number(b.rows[0].salaire_base_jour)
+          : null;
+      }
+      if (applyMois === undefined) {
+        applyMois = b.rows[0].salaire_base_mois
+          ? Number(b.rows[0].salaire_base_mois)
+          : null;
+      }
     }
-    if (applyMois === undefined) {
-      applyMois = b.rows[0].salaire_base_mois
-        ? Number(b.rows[0].salaire_base_mois)
-        : null;
-    }
+    alerteSmig = alerteSousSmig({
+      baseJour: applyJour ?? null,
+      baseMois: applyMois ?? null,
+      coeffSmig: coeff,
+      smig,
+    });
   }
 
   const res = await query(
@@ -198,5 +242,8 @@ export async function PATCH(
       }),
     ]
   );
-  return NextResponse.json({ agent: res.rows[0] });
+  return NextResponse.json({
+    agent: res.rows[0],
+    alerteSousSmig: alerteSmig,
+  });
 }

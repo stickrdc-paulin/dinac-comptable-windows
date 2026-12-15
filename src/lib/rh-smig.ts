@@ -1,4 +1,4 @@
-/** SMIG RH — paramètre éditable pour barème / contrôle salaires. */
+/** SMIG RH — base de calcul du barème (coefficients) et contrôle salaires. */
 
 export type RhSmig = {
   montantMois: number | null;
@@ -24,6 +24,14 @@ export function deriveSmigJour(
     return Math.round((montantMois / joursOuvrables) * 100) / 100;
   }
   return null;
+}
+
+export function isSmigDefined(smig: RhSmig | null | undefined): boolean {
+  if (!smig) return false;
+  return (
+    (smig.montantMois != null && smig.montantMois > 0) ||
+    (smig.montantJourEffectif != null && smig.montantJourEffectif > 0)
+  );
 }
 
 export function buildSmigFromParams(
@@ -56,15 +64,87 @@ export function buildSmigFromParams(
   };
 }
 
-/** Alerte douce si un taux est sous le SMIG (ne bloque pas la saisie). */
-export function alerteSousSmig(opts: {
+export function roundMoney(n: number) {
+  return Math.round(Number(n || 0) * 100) / 100;
+}
+
+export function roundCoeff(n: number) {
+  return Math.round(Number(n || 0) * 10000) / 10000;
+}
+
+/** Salaire de base = coefficient × SMIG (jour / mois). */
+export function salairesDepuisCoeff(
+  coeff: number,
+  smig: RhSmig
+): { baseJour: number | null; baseMois: number | null } {
+  if (!(coeff > 0) || !isSmigDefined(smig)) {
+    return { baseJour: null, baseMois: null };
+  }
+  const baseJour =
+    smig.montantJourEffectif != null && smig.montantJourEffectif > 0
+      ? roundMoney(coeff * smig.montantJourEffectif)
+      : null;
+  let baseMois =
+    smig.montantMois != null && smig.montantMois > 0
+      ? roundMoney(coeff * smig.montantMois)
+      : null;
+  if (baseMois == null && baseJour != null) {
+    baseMois = roundMoney(baseJour * RH_JOURS_OUVRABLES_SMIG);
+  }
+  if (baseJour == null && baseMois != null) {
+    return {
+      baseJour: roundMoney(baseMois / RH_JOURS_OUVRABLES_SMIG),
+      baseMois,
+    };
+  }
+  return { baseJour, baseMois };
+}
+
+/**
+ * Convertit un montant absolu historique en coefficient SMIG.
+ * Préférence : base mensuelle / SMIG mensuel, sinon journalier.
+ */
+export function coeffDepuisMontantsAbsolus(opts: {
   baseJour?: number | null;
   baseMois?: number | null;
   smig: RhSmig;
+}): number | null {
+  const { smig } = opts;
+  if (!isSmigDefined(smig)) return null;
+  if (
+    opts.baseMois != null &&
+    opts.baseMois > 0 &&
+    smig.montantMois != null &&
+    smig.montantMois > 0
+  ) {
+    return roundCoeff(opts.baseMois / smig.montantMois);
+  }
+  if (
+    opts.baseJour != null &&
+    opts.baseJour > 0 &&
+    smig.montantJourEffectif != null &&
+    smig.montantJourEffectif > 0
+  ) {
+    return roundCoeff(opts.baseJour / smig.montantJourEffectif);
+  }
+  return null;
+}
+
+/** Alerte si taux / coefficient sous le SMIG (coeff < 1). */
+export function alerteSousSmig(opts: {
+  baseJour?: number | null;
+  baseMois?: number | null;
+  coeffSmig?: number | null;
+  smig: RhSmig;
 }): string | null {
   const { smig } = opts;
-  if (!smig.montantMois && !smig.montantJourEffectif) return null;
+  if (!isSmigDefined(smig)) return null;
   const msgs: string[] = [];
+  if (opts.coeffSmig != null && opts.coeffSmig > 0 && opts.coeffSmig + 0.0001 < 1) {
+    msgs.push(
+      `Coefficient ${opts.coeffSmig} < 1× SMIG (sous le minimum légal de référence)`
+    );
+  }
   if (
     opts.baseMois != null &&
     opts.baseMois > 0 &&
@@ -86,4 +166,14 @@ export function alerteSousSmig(opts: {
     );
   }
   return msgs.length ? msgs.join(" · ") : null;
+}
+
+/** Blocage API : true si clairement sous SMIG. */
+export function estSousSmig(opts: {
+  baseJour?: number | null;
+  baseMois?: number | null;
+  coeffSmig?: number | null;
+  smig: RhSmig;
+}): boolean {
+  return alerteSousSmig(opts) != null;
 }
