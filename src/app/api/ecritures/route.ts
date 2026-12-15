@@ -102,7 +102,9 @@ export async function POST(req: Request) {
     const msg = e instanceof Error ? e.message : "Erreur";
     const map: Record<string, string> = {
       ECRITURE_NON_EQUILIBREE:
-        "L'écriture doit être équilibrée (contrevaleur CDF : débit = crédit > 0).",
+        "Écriture refusée : elle déséquilibre la pièce (contrevaleur CDF : débit = crédit > 0).",
+      BILAN_DESEQUILIBRE:
+        "Écriture refusée : elle déséquilibrerait le bilan (actif ≠ passif). Vérifiez les comptes et les montants.",
       LIGNE_INVALIDE: "Chaque ligne doit avoir soit un débit, soit un crédit.",
       AUCUN_EXERCICE: "Aucun exercice ouvert.",
       JOURNAL_INCONNU: "Journal inconnu.",
@@ -110,10 +112,17 @@ export async function POST(req: Request) {
         "Taux du jour manquant pour convertir USD ↔ CDF. Saisir le taux avant l'écriture mixte.",
       MONTANT_INVALIDE: "Saisir une somme supérieure à zéro.",
       CONTREPARTIE_IDENTIQUE: "La contrepartie doit être un compte différent.",
+      COMPTE_NON_AUTORISE:
+        "Compte non autorisé à la saisie (inactif ou interdit SYCEBNL).",
+      PIECE_REQUISE:
+        "Pièce jointe obligatoire (ou motif d’absence) pour trésorerie / dépense.",
     };
-    return NextResponse.json(
-      { erreur: map[msg] || msg },
-      { status: 400 }
-    );
+    let erreur = map[msg] || msg;
+    if (msg.startsWith("COMPTE_INACTIF:")) {
+      erreur = `Écriture refusée : le compte ${msg.slice("COMPTE_INACTIF:".length)} est inactif — le réactiver avant saisie (sinon le bilan se déséquilibre).`;
+    } else if (msg.startsWith("COMPTE_HORS_BILAN:")) {
+      erreur = `Écriture refusée : le compte ${msg.slice("COMPTE_HORS_BILAN:".length)} est hors périmètre bilan (classes 1–7).`;
+    }
+    return NextResponse.json({ erreur }, { status: 400 });
   }
 }

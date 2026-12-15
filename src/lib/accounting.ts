@@ -215,6 +215,51 @@ export async function createEcritureEquilibree(input: {
       throw new Error("ECRITURE_NON_EQUILIBREE");
     }
 
+    // Garde-fou bilan : tout compte touché doit rester dans le périmètre
+    // classes 1–7 (hors bilan / inactif exclus → écart actif/passif).
+    const horsPerimetre = await q<{
+      numero: string;
+      libelle: string;
+      actif: boolean;
+      classe: number;
+      type_compte: string;
+    }>(
+      `SELECT c.numero, c.libelle, c.actif, c.classe, c.type_compte
+       FROM comptes c
+       WHERE c.id = ANY($1::uuid[])
+         AND (
+           c.actif = FALSE
+           OR c.type_compte = 'hors_bilan'
+           OR c.classe < 1
+           OR c.classe > 7
+         )`,
+      [compteIds]
+    );
+    if (horsPerimetre.rows[0]) {
+      const c = horsPerimetre.rows[0];
+      throw new Error(
+        !c.actif
+          ? `COMPTE_INACTIF:${c.numero}`
+          : `COMPTE_HORS_BILAN:${c.numero}`
+      );
+    }
+
+    // Identité comptable globale (contrevaleur CDF) après insertion.
+    const globalEq = await q<{ ecart: string }>(
+      `SELECT ROUND((
+          COALESCE(SUM(ROUND(l.debit * COALESCE(NULLIF(l.taux_cdf, 0), 1), 2)), 0)
+        - COALESCE(SUM(ROUND(l.credit * COALESCE(NULLIF(l.taux_cdf, 0), 1), 2)), 0)
+       )::numeric, 2)::text AS ecart
+       FROM lignes_ecriture l
+       JOIN ecritures e ON e.id = l.ecriture_id
+       WHERE e.exercice_id = $1`,
+      [exercice.rows[0].id]
+    );
+    const ecartGlobal = Math.abs(Number(globalEq.rows[0]?.ecart || 0));
+    if (ecartGlobal >= 0.02) {
+      throw new Error("BILAN_DESEQUILIBRE");
+    }
+
     await q(
       `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
        VALUES ($1, 'creation', 'ecriture', $2, $3::jsonb)`,

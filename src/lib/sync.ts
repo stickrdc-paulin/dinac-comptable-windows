@@ -392,6 +392,20 @@ export async function applyCompteOp(
           [id]
         );
         if (used.rows[0]) {
+          const solde = await query<{ solde: string }>(
+            `SELECT ROUND(COALESCE(SUM(debit - credit), 0)::numeric, 2)::text AS solde
+             FROM lignes_ecriture WHERE compte_id = $1`,
+            [id]
+          );
+          if (Math.abs(Number(solde.rows[0]?.solde || 0)) >= 0.02) {
+            return {
+              client_op_id: clientOpId,
+              status: "rejected",
+              entite_id: id,
+              message:
+                "Compte avec solde non nul : désactivation refusée (bilan).",
+            };
+          }
           await query(
             `UPDATE comptes SET actif = FALSE, modifie_le = NOW() WHERE id = $1`,
             [id]
@@ -401,7 +415,7 @@ export async function applyCompteOp(
             client_op_id: clientOpId,
             status: "applied",
             entite_id: id,
-            message: "Compte désactivé (mouvements existants).",
+            message: "Compte désactivé (mouvements soldés à zéro).",
           };
         }
         await query(`DELETE FROM comptes WHERE id = $1`, [id]);
@@ -413,6 +427,22 @@ export async function applyCompteOp(
         action === "deactivate" ? row.libelle : asString(p.libelle) || row.libelle;
       const actif =
         action === "deactivate" ? false : Boolean(p.actif ?? row.actif);
+      if (!actif) {
+        const solde = await query<{ solde: string }>(
+          `SELECT ROUND(COALESCE(SUM(debit - credit), 0)::numeric, 2)::text AS solde
+           FROM lignes_ecriture WHERE compte_id = $1`,
+          [id]
+        );
+        if (Math.abs(Number(solde.rows[0]?.solde || 0)) >= 0.02) {
+          return {
+            client_op_id: clientOpId,
+            status: "rejected",
+            entite_id: id,
+            message:
+              "Compte avec solde non nul : désactivation refusée (bilan).",
+          };
+        }
+      }
       await query(
         `UPDATE comptes SET libelle = $1, actif = $2, modifie_le = NOW() WHERE id = $3`,
         [libelle, actif, id]

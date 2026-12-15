@@ -207,18 +207,18 @@ function BilanBlock({
         >
           {bilan.equilibre
             ? "Bilan équilibré (actif = passif)"
-            : `Écart actif/passif : ${money(bilan.ecart)}`}
+            : `Bilan déséquilibré — écart actif/passif : ${money(bilan.ecart)}. Vérifiez les écritures et les comptes inactifs avec solde.`}
         </p>
         {bilan.multiDevises && bilan.tresorerie ? (
           <p className="page-sub" style={{ marginBottom: 0 }}>
-            Trésorerie multi-devises — CDF :{" "}
+            Trésorerie (contrevaleur CDF) — CDF :{" "}
             <strong>{money(bilan.tresorerie.CDF)}</strong> · USD :{" "}
             <strong>{money(bilan.tresorerie.USD)}</strong>
             {bilan.parDevise?.USD ? (
               <>
                 {" "}
-                · Soldes USD suivis à part (pas de conversion forcée sur le
-                bilan)
+                · Les montants du bilan sont en contrevaleur CDF (taux de
+                chaque ligne)
               </>
             ) : null}
           </p>

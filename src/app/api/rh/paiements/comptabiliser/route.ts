@@ -131,11 +131,21 @@ export async function POST(req: Request) {
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Erreur";
     const map: Record<string, string> = {
-      ECRITURE_NON_EQUILIBREE: "Écriture non équilibrée.",
+      ECRITURE_NON_EQUILIBREE:
+        "Écriture refusée : pièce non équilibrée (débit ≠ crédit).",
+      BILAN_DESEQUILIBRE:
+        "Écriture refusée : elle déséquilibrerait le bilan (actif ≠ passif).",
       LIGNE_INVALIDE: "Lignes d’écriture invalides.",
       AUCUN_EXERCICE: "Aucun exercice ouvert.",
       JOURNAL_INCONNU: "Journal inconnu (utiliser OD).",
+      COMPTE_NON_AUTORISE: "Compte non autorisé ou inactif.",
     };
-    return NextResponse.json({ erreur: map[msg] || msg }, { status: 400 });
+    let erreur = map[msg] || msg;
+    if (msg.startsWith("COMPTE_INACTIF:")) {
+      erreur = `Compte inactif ${msg.slice("COMPTE_INACTIF:".length)} — réactivation requise.`;
+    } else if (msg.startsWith("COMPTE_HORS_BILAN:")) {
+      erreur = `Compte hors bilan ${msg.slice("COMPTE_HORS_BILAN:".length)}.`;
+    }
+    return NextResponse.json({ erreur }, { status: 400 });
   }
 }

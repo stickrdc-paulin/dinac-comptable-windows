@@ -20,6 +20,22 @@ export async function PUT(req: Request, ctx: Ctx) {
   if (!libelle) {
     return NextResponse.json({ erreur: "Libellé requis." }, { status: 400 });
   }
+  if (!actif) {
+    const solde = await query<{ solde: string }>(
+      `SELECT ROUND(COALESCE(SUM(debit - credit), 0)::numeric, 2)::text AS solde
+       FROM lignes_ecriture WHERE compte_id = $1`,
+      [id]
+    );
+    if (Math.abs(Number(solde.rows[0]?.solde || 0)) >= 0.02) {
+      return NextResponse.json(
+        {
+          erreur:
+            "Impossible de désactiver un compte avec un solde non nul — cela déséquilibrerait le bilan. Soldez le compte d’abord.",
+        },
+        { status: 400 }
+      );
+    }
+  }
   const res = await query(
     `UPDATE comptes
      SET libelle = $1, actif = $2, modifie_le = NOW()
@@ -52,13 +68,28 @@ export async function DELETE(_req: Request, ctx: Ctx) {
     [id]
   );
   if (used.rows[0]) {
+    const solde = await query<{ solde: string }>(
+      `SELECT ROUND(COALESCE(SUM(debit - credit), 0)::numeric, 2)::text AS solde
+       FROM lignes_ecriture WHERE compte_id = $1`,
+      [id]
+    );
+    if (Math.abs(Number(solde.rows[0]?.solde || 0)) >= 0.02) {
+      return NextResponse.json(
+        {
+          erreur:
+            "Impossible de désactiver ce compte : solde non nul. Une désactivation exclurait le compte du bilan et créerait un écart actif/passif.",
+        },
+        { status: 400 }
+      );
+    }
     await query(
       `UPDATE comptes SET actif = FALSE, modifie_le = NOW() WHERE id = $1`,
       [id]
     );
     return NextResponse.json({
       ok: true,
-      message: "Compte désactivé (mouvements existants).",
+      message:
+        "Compte désactivé (mouvements soldés à zéro — historique conservé).",
     });
   }
   await query(`DELETE FROM comptes WHERE id = $1`, [id]);

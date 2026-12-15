@@ -285,6 +285,13 @@ export function EcrituresClient({
         }));
       }
 
+      if (!equilibree) {
+        setErreur(
+          "Écriture refusée : pièce non équilibrée (débit ≠ crédit). Le bilan ne peut pas être déséquilibré."
+        );
+        return;
+      }
+
       const res = await fetch("/api/ecritures", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

@@ -22,24 +22,50 @@ function soldeComptable(compte, debit, credit) {
   return roundMoney(brut);
 }
 
+function tauxLigne(l) {
+  const t = Number(l && l.taux_cdf != null ? l.taux_cdf : 1);
+  return t > 0 ? t : 1;
+}
+
+/**
+ * Soldes en contrevaleur CDF (debit/credit × taux_cdf).
+ * Sans conversion, un mouvement USD mélangé au CDF déséquilibre actif/passif.
+ */
 function computeSoldes(ecritures, comptes) {
   const byId = new Map(
-    (comptes || []).map((c) => [c.id, { ...c, debit: 0, credit: 0 }])
+    (comptes || []).map((c) => [
+      c.id,
+      { ...c, debit: 0, credit: 0, debit_nat: 0, credit_nat: 0 },
+    ])
   );
+  const orphelins = [];
   for (const e of ecritures || []) {
     for (const l of e.lignes || []) {
       const id = l.compte_id || l.compteId;
       const row = byId.get(id);
-      if (!row) continue;
-      row.debit = roundMoney(row.debit + Number(l.debit || 0));
-      row.credit = roundMoney(row.credit + Number(l.credit || 0));
+      const taux = tauxLigne(l);
+      const d = Number(l.debit || 0);
+      const c = Number(l.credit || 0);
+      if (!row) {
+        orphelins.push({
+          compte_id: id,
+          debit_cdf: roundMoney(d * taux),
+          credit_cdf: roundMoney(c * taux),
+        });
+        continue;
+      }
+      row.debit_nat = roundMoney(row.debit_nat + d);
+      row.credit_nat = roundMoney(row.credit_nat + c);
+      row.debit = roundMoney(row.debit + d * taux);
+      row.credit = roundMoney(row.credit + c * taux);
     }
   }
-  return [...byId.values()].map((c) => ({
+  const soldes = [...byId.values()].map((c) => ({
     ...c,
     solde_brut: roundMoney(c.debit - c.credit),
     montant: soldeComptable(c, c.debit, c.credit),
   }));
+  return { soldes, orphelins };
 }
 
 function lignePoste(c, montant, libelleSuffix) {
@@ -80,7 +106,7 @@ function repartir(soldes, versPositif, versNegatif, suffixNegatif) {
 }
 
 export function computeBilanSycebnl(ecritures, comptes, meta) {
-  const soldes = computeSoldes(ecritures, comptes);
+  const { soldes, orphelins } = computeSoldes(ecritures, comptes);
   const charges = soldes.filter(
     (c) => c.type_compte === "charge" || Number(c.classe) === 6
   );
@@ -119,16 +145,26 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     " (solde créditeur)"
   );
 
-  const class4Actif = soldes.filter(
-    (c) =>
-      Number(c.classe) === 4 &&
-      (c.type_compte === "actif" || c.sens_solde === "debiteur")
-  );
-  const class4Passif = soldes.filter(
-    (c) =>
-      Number(c.classe) === 4 &&
-      (c.type_compte === "passif" || c.sens_solde === "crediteur")
-  );
+  const class4 = soldes.filter((c) => Number(c.classe) === 4);
+  const class4Actif = [];
+  const class4Passif = [];
+  for (const c of class4) {
+    const estActif =
+      c.type_compte === "actif" || c.sens_solde === "debiteur";
+    const estPassif =
+      c.type_compte === "passif" || c.sens_solde === "crediteur";
+    if (estActif && !estPassif) class4Actif.push(c);
+    else if (estPassif && !estActif) class4Passif.push(c);
+    else if (estActif && estPassif) {
+      // Ambigu : ranger selon le sens du solde brut (D−C).
+      if (Number(c.solde_brut || 0) >= 0) class4Actif.push(c);
+      else class4Passif.push(c);
+    } else {
+      // Type / sens non renseignés : ne jamais exclure du bilan.
+      if (Number(c.solde_brut || 0) >= 0) class4Actif.push(c);
+      else class4Passif.push(c);
+    }
+  }
   repartir(class4Actif, creances, dettes, " (solde créditeur)");
   repartir(class4Passif, dettes, creances, " (solde débiteur)");
 
@@ -197,6 +233,16 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     passifPostes.reduce((s, p) => s + p.montant, 0)
   );
 
+  const ecartOrphelins = roundMoney(
+    (orphelins || []).reduce(
+      (s, o) => s + Number(o.debit_cdf || 0) - Number(o.credit_cdf || 0),
+      0
+    )
+  );
+  const equilibreBase = Math.abs(totalActif - totalPassif) < 0.02;
+  const equilibre =
+    equilibreBase && Math.abs(ecartOrphelins) < 0.02 && !(orphelins || []).length;
+
   function totauxDevise(code) {
     const s = soldes.filter(
       (c) => String(c.devise || "CDF").toUpperCase() === code
@@ -220,7 +266,7 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     norme: "OHADA SYCEBNL (EBNL)",
     titre: "Bilan",
     sousTitre:
-      "État de la situation financière — multi-devises CDF / USD (trésorerie séparée)",
+      "État de la situation financière — montants en contrevaleur CDF (trésorerie USD / CDF séparée)",
     date: (meta && meta.date) || new Date().toISOString().slice(0, 10),
     libelleEntite: (meta && meta.libelleEntite) || "",
     exercice: (meta && meta.exercice) || "",
@@ -230,8 +276,10 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     passif: { postes: passifPostes, total: totalPassif, totalN1: null },
     resultat,
     resultatN1: null,
-    equilibre: Math.abs(totalActif - totalPassif) < 0.02,
+    equilibre,
     ecart: roundMoney(totalActif - totalPassif),
+    comptesOrphelins: (orphelins || []).length,
+    ecartComptesOrphelins: ecartOrphelins,
     multiDevises: true,
     parDevise: {
       CDF: totauxDevise("CDF"),

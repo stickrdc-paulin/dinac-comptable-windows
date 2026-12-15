@@ -19,6 +19,7 @@ type LigneRow = {
   compte_id: string;
   debit: number;
   credit: number;
+  taux_cdf: number;
   libelle: string | null;
 };
 
@@ -46,7 +47,10 @@ async function loadEcrituresBundle(opts: {
   let lignes: LigneRow[] = [];
   if (ids.length) {
     const lr = await query<LigneRow>(
-      `SELECT ecriture_id, compte_id, debit::float8 AS debit, credit::float8 AS credit, libelle
+      `SELECT ecriture_id, compte_id,
+              debit::float8 AS debit, credit::float8 AS credit,
+              COALESCE(NULLIF(taux_cdf, 0), 1)::float8 AS taux_cdf,
+              libelle
        FROM lignes_ecriture WHERE ecriture_id = ANY($1::uuid[])`,
       [ids]
     );
@@ -66,6 +70,7 @@ async function loadEcrituresBundle(opts: {
       compte_id: l.compte_id,
       debit: l.debit,
       credit: l.credit,
+      taux_cdf: l.taux_cdf,
       libelle: l.libelle,
     })),
   }));
@@ -93,7 +98,10 @@ export async function getBilanSycebnl(opts?: {
     }>(
       `SELECT id, numero, libelle, classe, type_compte, sens_solde, actif,
               COALESCE(devise, 'CDF') AS devise
-       FROM comptes WHERE actif = TRUE ORDER BY numero`
+       FROM comptes
+       WHERE actif = TRUE
+          OR id IN (SELECT DISTINCT compte_id FROM lignes_ecriture)
+       ORDER BY numero`
     ),
     query<{ libelle: string; referentiel: string; regime: string }>(
       `SELECT libelle, referentiel, regime FROM organisation_profil
