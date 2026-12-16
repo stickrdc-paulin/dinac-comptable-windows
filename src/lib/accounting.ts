@@ -6,6 +6,10 @@ import {
 } from "./sycebnl-rules.js";
 import { savePieceJointeLocale } from "./pieces";
 import { getTauxUsdCdf } from "./taux-change";
+import {
+  controlerFondsPrealables,
+  messageFondsInsuffisants,
+} from "./fonds-prealables";
 
 export type LigneSaisie = {
   compteId: string;
@@ -59,22 +63,26 @@ export async function createEcritureEquilibree(input: {
     const comptesRes = await q<{
       id: string;
       numero: string;
+      libelle: string;
       actif: boolean;
       autorise_saisie: boolean;
       type_compte: string;
       classe: number;
       devise: string;
+      sens_solde: string;
     }>(
-      `SELECT id, numero, actif, autorise_saisie, type_compte, classe,
-              COALESCE(devise, 'CDF') AS devise
+      `SELECT id, numero, libelle, actif, autorise_saisie, type_compte, classe,
+              COALESCE(devise, 'CDF') AS devise,
+              COALESCE(sens_solde, 'debiteur') AS sens_solde
        FROM comptes WHERE id = ANY($1::uuid[])`,
       [compteIds]
     );
     const comptesById = new Map(comptesRes.rows.map((c) => [c.id, c]));
+    // Taux admin uniquement : jamais le taux libre saisi côté client.
     const needsUsdTaux = input.lignes.some((l) => {
       const c = comptesById.get(l.compteId);
       const d = String(l.devise || c?.devise || "CDF").toUpperCase();
-      return d === "USD" && !(l.taux_cdf != null && Number(l.taux_cdf) > 1);
+      return d === "USD";
     });
     let tauxUsdCdfJour = 0;
     if (needsUsdTaux) {
@@ -83,18 +91,14 @@ export async function createEcritureEquilibree(input: {
       tauxUsdCdfJour = t;
     }
 
-    // Enrichir devise / taux_cdf (défaut compte ; CDF = 1 ; USD = taux du jour).
+    // Enrichir devise / taux_cdf (défaut compte ; CDF = 1 ; USD = paramètre admin).
     const lignesEnrichies: LigneSaisie[] = input.lignes.map((l) => {
       const c = comptesById.get(l.compteId);
       const devise = String(l.devise || c?.devise || "CDF").toUpperCase();
-      let taux =
-        l.taux_cdf != null && Number(l.taux_cdf) > 0
-          ? Number(l.taux_cdf)
-          : 1;
-      if (devise === "USD" && (!(taux > 1) || l.taux_cdf == null)) {
-        taux = tauxUsdCdfJour > 0 ? tauxUsdCdfJour : taux;
+      let taux = 1;
+      if (devise === "USD") {
+        taux = tauxUsdCdfJour;
       }
-      if (devise === "CDF") taux = 1;
       return {
         ...l,
         devise,
@@ -136,6 +140,49 @@ export async function createEcritureEquilibree(input: {
         profil.rows[0]?.type_entite === "projet_developpement",
     }) as { ok: boolean; code?: string };
     if (!syceCheck.ok) throw new Error(syceCheck.code || "ECRITURE_INVALIDE");
+
+    // Fonds préalables : sortie de trésorerie ≤ solde disponible (exercice ouvert).
+    const soldesRes = await q<{ compte_id: string; solde: string }>(
+      `SELECT c.id AS compte_id,
+              (
+                CASE
+                  WHEN LOWER(COALESCE(c.sens_solde, 'debiteur')) = 'crediteur'
+                  THEN COALESCE(SUM(CASE WHEN e.id IS NULL THEN 0 ELSE l.credit END), 0)
+                     - COALESCE(SUM(CASE WHEN e.id IS NULL THEN 0 ELSE l.debit END), 0)
+                  ELSE COALESCE(SUM(CASE WHEN e.id IS NULL THEN 0 ELSE l.debit END), 0)
+                     - COALESCE(SUM(CASE WHEN e.id IS NULL THEN 0 ELSE l.credit END), 0)
+                END
+              )::text AS solde
+       FROM comptes c
+       LEFT JOIN lignes_ecriture l ON l.compte_id = c.id
+       LEFT JOIN ecritures e ON e.id = l.ecriture_id AND e.exercice_id = $1
+       WHERE c.id = ANY($2::uuid[])
+       GROUP BY c.id, c.sens_solde`,
+      [exercice.rows[0].id, compteIds]
+    );
+    const soldesAvant = new Map<string, number>();
+    for (const row of soldesRes.rows) {
+      soldesAvant.set(row.compte_id, Number(row.solde || 0));
+    }
+    const fondsCheck = controlerFondsPrealables({
+      lignes: lignesEnrichies.map((l) => ({
+        compteId: l.compteId,
+        debit: Number(l.debit || 0),
+        credit: Number(l.credit || 0),
+      })),
+      comptes: comptesRes.rows.map((c) => ({
+        id: c.id,
+        numero: c.numero,
+        libelle: c.libelle,
+        classe: Number(c.classe),
+        type_compte: c.type_compte,
+        sens_solde: c.sens_solde,
+      })),
+      soldesAvant,
+    });
+    if (!fondsCheck.ok) {
+      throw new Error(messageFondsInsuffisants(fondsCheck.detail));
+    }
 
     const num = await q<{ n: number }>(
       `SELECT COALESCE(MAX(numero), 0) + 1 AS n

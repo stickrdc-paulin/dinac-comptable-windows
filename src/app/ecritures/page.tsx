@@ -20,8 +20,14 @@ export default async function EcrituresPage({
   const tauxUsdCdf = await getTauxUsdCdf(today);
 
   const [comptes, journaux, axes, ecritures] = await Promise.all([
-    query<{ id: string; numero: string; libelle: string; devise: string }>(
-      `SELECT id, numero, libelle, COALESCE(devise, 'CDF') AS devise
+    query<{
+      id: string;
+      numero: string;
+      libelle: string;
+      devise: string;
+      classe: number;
+    }>(
+      `SELECT id, numero, libelle, COALESCE(devise, 'CDF') AS devise, classe
        FROM comptes WHERE actif = TRUE ORDER BY numero`
     ),
     query<{ code: string; libelle: string }>(

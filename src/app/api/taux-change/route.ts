@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { canSaisirEcritures, canWriteComptes } from "@/lib/roles";
+import { canWriteComptes } from "@/lib/roles";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { isDevise, normalizeDevise } from "@/lib/currency";
 import {
@@ -33,8 +33,15 @@ export async function POST(req: Request) {
   if (!user) {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }
-  if (!canSaisirEcritures(user.role) && !canWriteComptes(user.role)) {
-    return NextResponse.json({ erreur: "Droit insuffisant." }, { status: 403 });
+  // Paramètre admin / validateur uniquement — pas de fixation depuis /ecritures.
+  if (!canWriteComptes(user.role)) {
+    return NextResponse.json(
+      {
+        erreur:
+          "Seul l’ordonnateur ou le validateur peut fixer le taux USD → CDF (Paramètres → Taux de change).",
+      },
+      { status: 403 }
+    );
   }
   await ensureSycebnlSchema();
   const body = await req.json().catch(() => null);

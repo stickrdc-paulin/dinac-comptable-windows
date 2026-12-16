@@ -109,7 +109,7 @@ export async function POST(req: Request) {
       AUCUN_EXERCICE: "Aucun exercice ouvert.",
       JOURNAL_INCONNU: "Journal inconnu.",
       TAUX_MANQUANT:
-        "Taux du jour manquant pour convertir USD ↔ CDF. Saisir le taux avant l'écriture mixte.",
+        "Taux du jour manquant (paramètre admin). Fixez le taux USD → CDF dans Paramètres → Taux de change.",
       MONTANT_INVALIDE: "Saisir une somme supérieure à zéro.",
       CONTREPARTIE_IDENTIQUE: "La contrepartie doit être un compte différent.",
       COMPTE_NON_AUTORISE:
@@ -122,6 +122,8 @@ export async function POST(req: Request) {
       erreur = `Écriture refusée : le compte ${msg.slice("COMPTE_INACTIF:".length)} est inactif — le réactiver avant saisie (sinon le bilan se déséquilibre).`;
     } else if (msg.startsWith("COMPTE_HORS_BILAN:")) {
       erreur = `Écriture refusée : le compte ${msg.slice("COMPTE_HORS_BILAN:".length)} est hors périmètre bilan (classes 1–7).`;
+    } else if (msg.startsWith("Fonds insuffisants")) {
+      erreur = msg;
     }
     return NextResponse.json({ erreur }, { status: 400 });
   }

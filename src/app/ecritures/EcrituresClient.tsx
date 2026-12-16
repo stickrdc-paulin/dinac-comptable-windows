@@ -9,9 +9,19 @@ import {
   normalizeDevise,
   roundMoney,
 } from "@/lib/currency";
+import {
+  isCompteTresorerieDisponible,
+  sortieNettePiece,
+} from "@/lib/fonds-prealables";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 
-type Compte = { id: string; numero: string; libelle: string; devise?: string };
+type Compte = {
+  id: string;
+  numero: string;
+  libelle: string;
+  devise?: string;
+  classe?: number;
+};
 type Journal = { code: string; libelle: string };
 type Axe = { id: string; code: string; libelle: string; type_axe: string };
 type Ecriture = {
@@ -81,6 +91,7 @@ export function EcrituresClient({
   const [tauxUsdCdf, setTauxUsdCdf] = useState(
     tauxUsdCdfInitial && tauxUsdCdfInitial > 0 ? String(tauxUsdCdfInitial) : ""
   );
+  const [soldesTreso, setSoldesTreso] = useState<Record<string, number>>({});
   const [lignes, setLignes] = useState<Ligne[]>([
     { compteId: "", debit: "", credit: "" },
     { compteId: "", debit: "", credit: "" },
@@ -133,8 +144,12 @@ export function EcrituresClient({
       try {
         const res = await fetch(`/api/taux-change?date=${dateEcriture}`);
         const data = await res.json().catch(() => ({}));
-        if (!cancelled && data.tauxUsdCdf) {
-          setTauxUsdCdf(String(data.tauxUsdCdf));
+        if (!cancelled) {
+          setTauxUsdCdf(
+            data.tauxUsdCdf && Number(data.tauxUsdCdf) > 0
+              ? String(data.tauxUsdCdf)
+              : ""
+          );
         }
       } catch {
         /* ignore */
@@ -144,6 +159,27 @@ export function EcrituresClient({
       cancelled = true;
     };
   }, [dateEcriture]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/comptes/soldes");
+        const data = await res.json().catch(() => ({}));
+        if (cancelled || !Array.isArray(data.soldes)) return;
+        const map: Record<string, number> = {};
+        for (const s of data.soldes) {
+          if (s?.compteId) map[String(s.compteId)] = Number(s.solde || 0);
+        }
+        setSoldesTreso(map);
+      } catch {
+        /* ignore */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ok]);
 
   const previewSimple = useMemo(() => {
     if (modeSaisie !== "simple") return null;
@@ -204,6 +240,69 @@ export function EcrituresClient({
   const equilibree =
     Math.abs(totaux.debit - totaux.credit) < 0.02 && totaux.debit > 0;
 
+  const alerteFonds = useMemo(() => {
+    const avis: string[] = [];
+    const check = (
+      compte: Compte | null | undefined,
+      debit: number,
+      credit: number
+    ) => {
+      if (!compte) return;
+      // Soldes API = classe 5 uniquement ; hors trésorerie → pas d’alerte fonds.
+      if (soldesTreso[compte.id] == null) {
+        if (
+          compte.classe != null &&
+          isCompteTresorerieDisponible({
+            id: compte.id,
+            numero: compte.numero,
+            classe: Number(compte.classe),
+          })
+        ) {
+          // Compte trésorerie sans solde chargé → traité comme 0.
+        } else {
+          return;
+        }
+      }
+      const sortie = sortieNettePiece(debit, credit, "debiteur");
+      if (!(sortie > 0.009)) return;
+      const dispo = roundMoney(Number(soldesTreso[compte.id] || 0));
+      if (dispo + 0.009 >= sortie) return;
+      avis.push(
+        `${compte.numero} — ${compte.libelle} : disponible ${dispo.toFixed(2)}, sortie ${sortie.toFixed(2)}`
+      );
+    };
+
+    if (modeSaisie === "simple" && previewSimple) {
+      for (const l of previewSimple.lignes) {
+        const c = comptes.find((x) => x.id === l.compteId);
+        check(c, l.debit, l.credit);
+      }
+    } else if (modeSaisie === "multi") {
+      const agregat = new Map<string, { debit: number; credit: number }>();
+      for (const l of lignes) {
+        if (!l.compteId) continue;
+        const cur = agregat.get(l.compteId) || { debit: 0, credit: 0 };
+        cur.debit = roundMoney(cur.debit + Number(l.debit || 0));
+        cur.credit = roundMoney(cur.credit + Number(l.credit || 0));
+        agregat.set(l.compteId, cur);
+      }
+      for (const [id, m] of agregat) {
+        check(
+          comptes.find((c) => c.id === id),
+          m.debit,
+          m.credit
+        );
+      }
+    }
+    return avis;
+  }, [
+    modeSaisie,
+    previewSimple,
+    lignes,
+    comptes,
+    soldesTreso,
+  ]);
+
   function resetApresOk() {
     setCompteDebitId("");
     setCompteCreditId("");
@@ -251,7 +350,15 @@ export function EcrituresClient({
           return;
         }
         if (mixte && !(Number(tauxUsdCdf) > 0)) {
-          setErreur("Taux du jour requis pour un paiement mixte USD/CDF.");
+          setErreur(
+            "Taux du jour manquant : l’ordonnateur doit le fixer dans Paramètres → Taux de change."
+          );
+          return;
+        }
+        if (alerteFonds.length > 0) {
+          setErreur(
+            `Fonds insuffisants : ${alerteFonds.join(" ; ")}. Corrigez le montant ou le compte de trésorerie.`
+          );
           return;
         }
         try {
@@ -270,7 +377,7 @@ export function EcrituresClient({
           const code = err instanceof Error ? err.message : "ECRITURE_INVALIDE";
           setErreur(
             code === "TAUX_MANQUANT"
-              ? "Taux du jour manquant pour convertir USD ↔ CDF."
+              ? "Taux du jour manquant : fixez-le dans Paramètres → Taux de change."
               : code === "ECRITURE_NON_EQUILIBREE"
                 ? "Écriture non équilibrée après conversion."
                 : "Saisie refusée."
@@ -278,6 +385,12 @@ export function EcrituresClient({
           return;
         }
       } else {
+        if (alerteFonds.length > 0) {
+          setErreur(
+            `Fonds insuffisants : ${alerteFonds.join(" ; ")}. Corrigez le montant ou le compte de trésorerie.`
+          );
+          return;
+        }
         payloadLignes = lignes.map((l) => ({
           compteId: l.compteId,
           debit: Number(l.debit || 0),
@@ -333,8 +446,10 @@ export function EcrituresClient({
           <h2>Nouvelle écriture · SYCEBNL</h2>
           <p className="page-sub" style={{ marginTop: 0 }}>
             Une seule somme : débit + contrepartie. Comptes USD ou CDF — si les
-            devises diffèrent, conversion au taux du jour ; sinon aucune
-            conversion. Axes + pièce pour trésorerie / dépense.
+            devises diffèrent, conversion au taux du jour (paramètre admin,
+            non modifiable ici). Les sorties de trésorerie (caisse, banque,
+            mobile money) exigent un solde suffisant. Axes + pièce pour
+            trésorerie / dépense.
           </p>
           <div className="grid-form">
             <label>
@@ -563,27 +678,17 @@ export function EcrituresClient({
                 Taux USD → CDF (jour)
                 <input
                   className="num"
-                  inputMode="decimal"
-                  placeholder="ex. 2850"
+                  readOnly
+                  tabIndex={-1}
+                  title="Fixé dans Paramètres → Taux de change"
+                  placeholder="Non défini (paramètre admin)"
                   value={tauxUsdCdf}
-                  disabled={modeSaisie !== "simple"}
-                  onChange={(e) => setTauxUsdCdf(e.target.value)}
-                  onBlur={async () => {
-                    const t = Number(tauxUsdCdf);
-                    if (!(t > 0)) return;
-                    await fetch("/api/taux-change", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        dateTaux: dateEcriture,
-                        deviseSource: "USD",
-                        deviseCible: "CDF",
-                        taux: t,
-                        sourceInfo: "saisie-ecriture",
-                      }),
-                    }).catch(() => null);
-                  }}
+                  aria-readonly="true"
                 />
+                <span className="muted" style={{ fontSize: "0.85em" }}>
+                  Lecture seule —{" "}
+                  <Link href="/parametres-change">Paramètres → Taux de change</Link>
+                </span>
               </label>
               <div
                 className="muted"
@@ -592,6 +697,7 @@ export function EcrituresClient({
                 {mixte ? (
                   <span className="badge warn">
                     Mixte {deviseDebit}/{deviseCredit} — conversion au taux
+                    admin
                   </span>
                 ) : compteDebit && compteCredit ? (
                   <span className="badge ok">
@@ -600,6 +706,20 @@ export function EcrituresClient({
                 ) : (
                   <span className="badge warn">Choisir les comptes</span>
                 )}
+                {compteCredit && soldesTreso[compteCredit.id] != null ? (
+                  <div style={{ marginTop: "0.35rem" }}>
+                    Solde {compteCredit.numero} :{" "}
+                    {Number(soldesTreso[compteCredit.id]).toFixed(2)}{" "}
+                    {compteCredit.devise || "CDF"}
+                  </div>
+                ) : null}
+                {compteDebit && soldesTreso[compteDebit.id] != null ? (
+                  <div style={{ marginTop: "0.2rem" }}>
+                    Solde {compteDebit.numero} :{" "}
+                    {Number(soldesTreso[compteDebit.id]).toFixed(2)}{" "}
+                    {compteDebit.devise || "CDF"}
+                  </div>
+                ) : null}
                 {equilibree && previewSimple ? (
                   <div style={{ marginTop: "0.35rem" }}>
                     Débit {totaux.montantDebit.toFixed(2)} {deviseDebit} · Crédit{" "}
@@ -607,6 +727,11 @@ export function EcrituresClient({
                     {mixte
                       ? ` · contrevaleur CDF ${totaux.debit.toFixed(2)}`
                       : ""}
+                  </div>
+                ) : null}
+                {alerteFonds.length > 0 ? (
+                  <div className="error" style={{ marginTop: "0.35rem" }}>
+                    Fonds insuffisants : {alerteFonds.join(" ; ")}
                   </div>
                 ) : null}
               </div>
@@ -710,6 +835,11 @@ export function EcrituresClient({
                   </tr>
                 </tfoot>
               </table>
+              {alerteFonds.length > 0 ? (
+                <p className="error" style={{ marginTop: "0.55rem" }}>
+                  Fonds insuffisants sur trésorerie : {alerteFonds.join(" ; ")}
+                </p>
+              ) : null}
               <div className="actions" style={{ marginTop: "0.55rem" }}>
                 <button
                   type="button"
