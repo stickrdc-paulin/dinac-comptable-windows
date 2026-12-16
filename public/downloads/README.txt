@@ -1,15 +1,11 @@
-DINAC Comptable — téléchargements
-=================================
+DINAC Comptable Windows
+=======================
 
-Les binaires ne sont plus hébergés sur ce serveur (quota Verpex).
-Utilisez GitHub Releases :
+Les installateurs ne sont plus hébergés sur ce serveur (quota Verpex).
 
-Windows :
-  https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest/download/DINAC-Comptable-Setup.exe
-
-Android (APK) :
-  https://github.com/stickrdc-paulin/dinac-comptable-android/releases/latest/download/DINAC-Comptable.apk
+Téléchargement : https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest/download/DINAC-Comptable-Setup.exe
+Releases       : https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/latest
 
 Éditeur : STICK RDC SARLU (stickrdc.cd)
-Windows : SmartScreen « éditeur inconnu » sans cert EV.
-Android : autoriser l’installation hors Play Store.
+SmartScreen : sans certificat EV Code Signing, Windows affiche « éditeur inconnu »
+malgré les métadonnées éditeur. Contournement : Informations complémentaires → Exécuter quand même.
