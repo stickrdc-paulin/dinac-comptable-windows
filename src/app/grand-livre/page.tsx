@@ -1,6 +1,9 @@
 import { AppFrame } from "@/components/AppFrame";
 import { query } from "@/lib/db";
-import { getGrandLivre } from "@/lib/accounting";
+import {
+  getGrandLivre,
+  getSoldesOuvertureGrandLivre,
+} from "@/lib/accounting";
 import { getExerciceCourant } from "@/lib/exercice";
 import { GrandLivreClient } from "./GrandLivreClient";
 
@@ -19,7 +22,7 @@ export default async function GrandLivrePage({
   const dateDebut = sp.debut || exercice?.dateDebut || "";
   const dateFin = sp.fin || exercice?.dateFin || "";
 
-  const [comptes, mouvements] = await Promise.all([
+  const [comptes, mouvements, soldesRes] = await Promise.all([
     query<{ id: string; numero: string; libelle: string }>(
       `SELECT id, numero, libelle FROM comptes WHERE actif = TRUE ORDER BY numero`
     ),
@@ -29,14 +32,29 @@ export default async function GrandLivrePage({
       dateFin: dateFin || undefined,
       exerciceId: exercice?.id,
     }),
+    getSoldesOuvertureGrandLivre({
+      compteId: compteId || undefined,
+      dateDebut: dateDebut || undefined,
+      exerciceId: exercice?.id,
+    }),
   ]);
+
+  const soldesOuverture: Record<string, number> = {};
+  for (const row of soldesRes.rows) {
+    soldesOuverture[row.compte_id] = Number(row.solde) || 0;
+  }
 
   return (
     <AppFrame>
       <h1>Grand livre</h1>
       <p className="page-sub">
-        Mouvements par compte avec solde cumulé
+        Mouvements d&apos;un compte, avec le solde qui évolue
         {exercice ? ` — exercice ${exercice.code}` : ""}
+      </p>
+      <p className="muted gl-aide">
+        Chaque compte est présenté à part : solde d&apos;ouverture, mouvements
+        en débit ou crédit, puis solde de clôture. « Solde après mouvement » =
+        solde du compte juste après la ligne.
       </p>
       <GrandLivreClient
         comptes={comptes.rows}
@@ -44,6 +62,7 @@ export default async function GrandLivrePage({
         dateDebut={dateDebut}
         dateFin={dateFin}
         mouvements={mouvements.rows}
+        soldesOuverture={soldesOuverture}
       />
     </AppFrame>
   );

@@ -374,6 +374,34 @@ export async function getGrandLivre(opts?: {
   );
 }
 
+/** Soldes avant la date de début (solde d’ouverture du grand livre). */
+export async function getSoldesOuvertureGrandLivre(opts?: {
+  compteId?: string;
+  dateDebut?: string;
+  exerciceId?: string;
+}) {
+  const compteId = opts?.compteId || null;
+  const dateDebut = opts?.dateDebut || null;
+  const exerciceId = opts?.exerciceId || null;
+  if (!dateDebut) {
+    return { rows: [] as { compte_id: string; solde: string }[] };
+  }
+  return query<{ compte_id: string; solde: string }>(
+    `SELECT
+       c.id AS compte_id,
+       (COALESCE(SUM(l.debit), 0) - COALESCE(SUM(l.credit), 0))::text AS solde
+     FROM comptes c
+     JOIN lignes_ecriture l ON l.compte_id = c.id
+     JOIN ecritures e ON e.id = l.ecriture_id
+     WHERE ($1::uuid IS NULL OR c.id = $1)
+       AND e.date_ecriture < $2::date
+       AND ($3::uuid IS NULL OR e.exercice_id = $3)
+     GROUP BY c.id
+     HAVING COALESCE(SUM(l.debit), 0) <> 0 OR COALESCE(SUM(l.credit), 0) <> 0`,
+    [compteId, dateDebut, exerciceId]
+  );
+}
+
 export async function getBalance(opts?: {
   dateDebut?: string;
   dateFin?: string;

@@ -370,6 +370,74 @@ h2 {
   color: var(--ink);
 }
 
+/* Grand livre — lecture dirigeants (regroupement par compte) */
+.gl-aide {
+  margin: -0.35rem 0 0.75rem;
+  font-size: 0.88rem;
+  max-width: 52rem;
+}
+
+.gl-filtre-hint {
+  margin: 0 0 0.55rem;
+  font-size: 0.88rem;
+}
+
+.gl-compte {
+  padding-top: 0.75rem;
+}
+
+.gl-compte-head {
+  margin-bottom: 0.55rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.gl-compte-titre {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+
+.gl-compte-meta {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.gl-compte-meta strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.gl-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.gl-row-ouverture td {
+  background: #f4f7fa;
+  font-style: italic;
+}
+
+.gl-sens-debit,
+.gl-sens-credit {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.gl-mvt-sens {
+  display: inline;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 400;
+  font-style: normal;
+}
+
+.gl-sens-debit + .gl-mvt-sens,
+.gl-sens-credit + .gl-mvt-sens,
+td .gl-mvt-sens {
+  display: block;
+  margin-top: 0.1rem;
+}
+
 .grid-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
