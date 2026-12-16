@@ -145,14 +145,28 @@ export async function GET(
       exerciceId: exercice?.id,
     });
     csv = toCsv(
-      ["compte", "libelle", "debit", "credit", "solde"],
-      bal.rows.map((r) => [
-        r.numero,
-        r.libelle,
-        r.total_debit,
-        r.total_credit,
-        r.solde,
-      ])
+      [
+        "compte",
+        "libelle",
+        "debit",
+        "credit",
+        "solde_debiteur",
+        "solde_crediteur",
+      ],
+      bal.rows.map((r) => {
+        const d = Number(r.total_debit);
+        const c = Number(r.total_credit);
+        const sd = d - c;
+        const sc = c - d;
+        return [
+          r.numero,
+          r.libelle,
+          r.total_debit,
+          r.total_credit,
+          sd > 0 ? sd.toFixed(2) : "0.00",
+          sc > 0 ? sc.toFixed(2) : "0.00",
+        ];
+      })
     );
     filename = "balance.csv";
   } else if (type === "tiers") {

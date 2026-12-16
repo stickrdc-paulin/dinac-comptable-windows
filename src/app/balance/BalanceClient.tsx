@@ -12,6 +12,22 @@ type Ligne = {
   solde: string;
 };
 
+/** Solde débiteur = max(D − C, 0) */
+function soldeDebiteur(debit: number, credit: number): number {
+  const s = debit - credit;
+  return s > 0 ? s : 0;
+}
+
+/** Solde créditeur = max(C − D, 0) */
+function soldeCrediteur(debit: number, credit: number): number {
+  const s = credit - debit;
+  return s > 0 ? s : 0;
+}
+
+function fmtSolde(n: number): string {
+  return n > 0 ? n.toFixed(2) : "";
+}
+
 export function BalanceClient({
   lignes,
   dateDebut,
@@ -24,6 +40,14 @@ export function BalanceClient({
   const router = useRouter();
   const totD = lignes.reduce((s, l) => s + Number(l.total_debit), 0);
   const totC = lignes.reduce((s, l) => s + Number(l.total_credit), 0);
+  const totSoldeD = lignes.reduce(
+    (s, l) => s + soldeDebiteur(Number(l.total_debit), Number(l.total_credit)),
+    0
+  );
+  const totSoldeC = lignes.reduce(
+    (s, l) => s + soldeCrediteur(Number(l.total_debit), Number(l.total_credit)),
+    0
+  );
 
   function applyFilters(form: HTMLFormElement) {
     const fd = new FormData(form);
@@ -67,26 +91,34 @@ export function BalanceClient({
               <th>Libellé</th>
               <th className="num">Total débit</th>
               <th className="num">Total crédit</th>
-              <th className="num">Solde (D−C)</th>
+              <th className="num">Solde débiteur</th>
+              <th className="num">Solde créditeur</th>
             </tr>
           </thead>
           <tbody>
-            {lignes.map((l) => (
-              <tr key={l.compte_id}>
-                <td>
-                  <Link href={`/grand-livre?compteId=${l.compte_id}&debut=${dateDebut}&fin=${dateFin}`}>
-                    {l.numero}
-                  </Link>
-                </td>
-                <td>{l.libelle}</td>
-                <td className="num">{Number(l.total_debit).toFixed(2)}</td>
-                <td className="num">{Number(l.total_credit).toFixed(2)}</td>
-                <td className="num">{Number(l.solde).toFixed(2)}</td>
-              </tr>
-            ))}
+            {lignes.map((l) => {
+              const d = Number(l.total_debit);
+              const c = Number(l.total_credit);
+              return (
+                <tr key={l.compte_id}>
+                  <td>
+                    <Link
+                      href={`/grand-livre?compteId=${l.compte_id}&debut=${dateDebut}&fin=${dateFin}`}
+                    >
+                      {l.numero}
+                    </Link>
+                  </td>
+                  <td>{l.libelle}</td>
+                  <td className="num">{d.toFixed(2)}</td>
+                  <td className="num">{c.toFixed(2)}</td>
+                  <td className="num">{fmtSolde(soldeDebiteur(d, c))}</td>
+                  <td className="num">{fmtSolde(soldeCrediteur(d, c))}</td>
+                </tr>
+              );
+            })}
             {lignes.length === 0 ? (
               <tr>
-                <td colSpan={5} className="muted">
+                <td colSpan={6} className="muted">
                   Aucun mouvement sur la période.
                 </td>
               </tr>
@@ -97,7 +129,8 @@ export function BalanceClient({
               <th colSpan={2}>Totaux</th>
               <th className="num">{totD.toFixed(2)}</th>
               <th className="num">{totC.toFixed(2)}</th>
-              <th className="num">{(totD - totC).toFixed(2)}</th>
+              <th className="num">{totSoldeD.toFixed(2)}</th>
+              <th className="num">{totSoldeC.toFixed(2)}</th>
             </tr>
           </tfoot>
         </table>

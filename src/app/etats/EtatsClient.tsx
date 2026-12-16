@@ -407,6 +407,20 @@ function AnnexesBlock({
   );
 }
 
+function soldeDebiteurLigne(debit: number, credit: number): number {
+  const s = debit - credit;
+  return s > 0 ? s : 0;
+}
+
+function soldeCrediteurLigne(debit: number, credit: number): number {
+  const s = credit - debit;
+  return s > 0 ? s : 0;
+}
+
+function fmtSoldeLigne(n: number): string {
+  return n > 0 ? n.toFixed(2) : "";
+}
+
 function LignesConsultationBlock({
   titre,
   lignes,
@@ -414,6 +428,19 @@ function LignesConsultationBlock({
   titre: string;
   lignes: Ligne[];
 }) {
+  const totD = lignes.reduce((s, l) => s + Number(l.total_debit), 0);
+  const totC = lignes.reduce((s, l) => s + Number(l.total_credit), 0);
+  const totSoldeD = lignes.reduce(
+    (s, l) =>
+      s + soldeDebiteurLigne(Number(l.total_debit), Number(l.total_credit)),
+    0
+  );
+  const totSoldeC = lignes.reduce(
+    (s, l) =>
+      s + soldeCrediteurLigne(Number(l.total_debit), Number(l.total_credit)),
+    0
+  );
+
   return (
     <div className="panel">
       <h2>{titre}</h2>
@@ -423,30 +450,49 @@ function LignesConsultationBlock({
             <th>Compte</th>
             <th>Libellé</th>
             <th>Classe</th>
-            <th className="num">Débit</th>
-            <th className="num">Crédit</th>
-            <th className="num">Solde</th>
+            <th className="num">Total débit</th>
+            <th className="num">Total crédit</th>
+            <th className="num">Solde débiteur</th>
+            <th className="num">Solde créditeur</th>
           </tr>
         </thead>
         <tbody>
-          {lignes.map((l) => (
-            <tr key={`${titre}-${l.numero}`}>
-              <td>{l.numero}</td>
-              <td>{l.libelle}</td>
-              <td>{l.classe}</td>
-              <td className="num">{Number(l.total_debit).toFixed(2)}</td>
-              <td className="num">{Number(l.total_credit).toFixed(2)}</td>
-              <td className="num">{Number(l.solde).toFixed(2)}</td>
-            </tr>
-          ))}
+          {lignes.map((l) => {
+            const d = Number(l.total_debit);
+            const c = Number(l.total_credit);
+            return (
+              <tr key={`${titre}-${l.numero}`}>
+                <td>{l.numero}</td>
+                <td>{l.libelle}</td>
+                <td>{l.classe}</td>
+                <td className="num">{d.toFixed(2)}</td>
+                <td className="num">{c.toFixed(2)}</td>
+                <td className="num">{fmtSoldeLigne(soldeDebiteurLigne(d, c))}</td>
+                <td className="num">
+                  {fmtSoldeLigne(soldeCrediteurLigne(d, c))}
+                </td>
+              </tr>
+            );
+          })}
           {lignes.length === 0 ? (
             <tr>
-              <td colSpan={6} className="muted">
+              <td colSpan={7} className="muted">
                 Aucun mouvement sur la période.
               </td>
             </tr>
           ) : null}
         </tbody>
+        {lignes.length > 0 ? (
+          <tfoot>
+            <tr>
+              <th colSpan={3}>Totaux</th>
+              <th className="num">{totD.toFixed(2)}</th>
+              <th className="num">{totC.toFixed(2)}</th>
+              <th className="num">{totSoldeD.toFixed(2)}</th>
+              <th className="num">{totSoldeC.toFixed(2)}</th>
+            </tr>
+          </tfoot>
+        ) : null}
       </table>
     </div>
   );
