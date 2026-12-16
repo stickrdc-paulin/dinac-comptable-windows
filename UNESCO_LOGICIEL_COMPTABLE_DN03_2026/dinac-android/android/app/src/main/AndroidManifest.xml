@@ -26,12 +26,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Deep link web → app (dinac://open) — filtre séparé, ne remplace pas LAUNCHER -->
+            <!-- Deep link web → app (dinac://open | dinac://auth) — filtre séparé, ne remplace pas LAUNCHER -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dinac" android:host="open" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dinac" android:host="auth" />
             </intent-filter>
         </activity>
 

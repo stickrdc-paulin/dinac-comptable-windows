@@ -544,6 +544,9 @@ function renderLogin() {
     <p>Android · validation <strong>en ligne</strong> puis session offline (comme Windows).</p>
     ${error ? `<div class="err">${esc(error)}</div>` : ""}
     ${message && !user ? `<div class="okmsg">${esc(message)}</div>` : ""}
+    <button type="button" class="btn-google" id="btn-gmail">Continuer avec Google</button>
+    <p class="hint">Nouveau Gmail : en attente jusqu’à validation Ordonnateur (qui attribue le rôle). Max 2 sessions (catégories différentes).</p>
+    <p class="hint" style="text-align:center;margin:.5rem 0">— ou identifiant —</p>
     <label>Identifiant</label><input id="login" required autocomplete="username" />
     <label>Mot de passe</label><input id="password" type="password" required autocomplete="current-password" />
     <button type="submit">Connexion (Internet requis)</button>
@@ -567,6 +570,24 @@ function renderLogin() {
   </form></div>`;
   void store.getConfig().then((c) => {
     (document.getElementById("apiUrl") as HTMLInputElement).value = c.apiUrl;
+  });
+  document.getElementById("btn-gmail")?.addEventListener("click", async () => {
+    error = "";
+    message = "Ouverture de Google…";
+    renderLogin();
+    if (!(await api.isOnline())) {
+      error = "Internet requis pour Gmail.";
+      message = "";
+      renderLogin();
+      return;
+    }
+    await store.setConfig({
+      apiUrl: (document.getElementById("apiUrl") as HTMLInputElement).value,
+    });
+    const cfg = await store.getConfig();
+    const base = String(cfg.apiUrl || "").replace(/\/$/, "");
+    const url = `${base}/api/auth/google/start?client=android`;
+    window.open(url, "_blank");
   });
   document.querySelectorAll(".demo-account-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -773,21 +794,67 @@ function render() {
 function parseHandoffUrl(raw: string | undefined | null): {
   token?: string;
   expire_le?: string;
+  status?: string;
+  email?: string;
+  message?: string;
+  host?: string;
 } {
   if (!raw) return {};
   try {
     const u = new URL(raw);
     return {
+      host: u.hostname,
       token: u.searchParams.get("token") || undefined,
       expire_le: u.searchParams.get("expire_le") || undefined,
+      status: u.searchParams.get("status") || undefined,
+      email: u.searchParams.get("email") || undefined,
+      message: u.searchParams.get("message") || undefined,
     };
   } catch {
     const m = /[?&]token=([^&]+)/.exec(raw);
     const e = /[?&]expire_le=([^&]+)/.exec(raw);
+    const s = /[?&]status=([^&]+)/.exec(raw);
+    const em = /[?&]email=([^&]+)/.exec(raw);
+    const msg = /[?&]message=([^&]+)/.exec(raw);
     return {
+      host: /dinac:\/\/auth/i.test(raw)
+        ? "auth"
+        : /dinac:\/\/open/i.test(raw)
+          ? "open"
+          : undefined,
       token: m ? decodeURIComponent(m[1]) : undefined,
       expire_le: e ? decodeURIComponent(e[1]) : undefined,
+      status: s ? decodeURIComponent(s[1]) : undefined,
+      email: em ? decodeURIComponent(em[1]) : undefined,
+      message: msg ? decodeURIComponent(msg[1]) : undefined,
     };
+  }
+}
+
+function handleAuthDeepLink(raw: string | undefined | null) {
+  const parsed = parseHandoffUrl(raw);
+  if (parsed.token) {
+    void applyHandoffToken(parsed.token, parsed.expire_le);
+    return;
+  }
+  if (parsed.status === "pending") {
+    error = "";
+    message =
+      `Demande Gmail enregistrée${parsed.email ? ` (${parsed.email})` : ""}. ` +
+      `Un Ordonnateur doit valider le compte et attribuer un rôle.`;
+    renderLogin();
+    return;
+  }
+  if (parsed.status === "refuse") {
+    message = "";
+    error = `Inscription refusée${parsed.email ? ` (${parsed.email})` : ""}.`;
+    renderLogin();
+    return;
+  }
+  if (parsed.status === "error" || parsed.message) {
+    message = "";
+    error = parsed.message || "Échec connexion Gmail.";
+    renderLogin();
   }
 }
 
@@ -821,8 +888,7 @@ async function applyHandoffToken(token: string, expire?: string) {
 
 function watchDeepLinks() {
   void CapApp.addListener("appUrlOpen", ({ url }) => {
-    const { token, expire_le } = parseHandoffUrl(url);
-    if (token) void applyHandoffToken(token, expire_le);
+    handleAuthDeepLink(url);
   });
 }
 
@@ -905,10 +971,12 @@ async function boot() {
 
   try {
     const launch = await CapApp.getLaunchUrl();
-    const { token, expire_le } = parseHandoffUrl(launch?.url);
-    if (token) {
-      await applyHandoffToken(token, expire_le);
-      return;
+    if (launch?.url) {
+      const parsed = parseHandoffUrl(launch.url);
+      if (parsed.token || parsed.status) {
+        handleAuthDeepLink(launch.url);
+        if (parsed.token) return;
+      }
     }
   } catch {
     /* pas de launch URL */

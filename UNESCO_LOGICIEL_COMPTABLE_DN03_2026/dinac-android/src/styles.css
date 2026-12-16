@@ -124,6 +124,23 @@ label {
   padding: 1.35rem 1.25rem 1.5rem;
 }
 
+.btn-google {
+  display: block;
+  width: 100%;
+  margin: 0.65rem 0 0.25rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line, #c5d0db);
+  border-radius: 6px;
+  background: #fff;
+  color: #1f1f1f;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-google:hover {
+  background: #f4f6f8;
+}
+
 .login-card h1 {
   margin: 0 0 0.35rem;
   font-size: 1.35rem;
