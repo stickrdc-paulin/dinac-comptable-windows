@@ -77,11 +77,17 @@ export function UtilisateursClient({
   ) {
     setErreur("");
     setOk("");
+    if (action === "valider") {
+      const role = rolesChoisis[userId];
+      if (!role) {
+        setErreur(
+          "Choisissez un des 5 niveaux (Ordonnateur, Validateur, Préparateur, Vérificateur ou Lecteur) avant de valider."
+        );
+        return;
+      }
+    }
     setPendingId(userId);
-    const role =
-      rolesChoisis[userId] ||
-      demandes.find((d) => d.id === userId)?.roleProvisoire ||
-      "consultation";
+    const role = rolesChoisis[userId];
     const res = await fetch("/api/utilisateurs/inscriptions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -132,10 +138,7 @@ export function UtilisateursClient({
             const g = ROLE_GUIDES[role];
             return (
               <div key={role} className="role-card">
-                <h3>
-                  {ROLE_LABELS[role]}
-                  <span className="badge">{role}</span>
-                </h3>
+                <h3>{ROLE_LABELS[role]}</h3>
                 <p>{g.resume}</p>
                 <div className="role-cols">
                   <div>
@@ -166,10 +169,18 @@ export function UtilisateursClient({
 
       {canManage ? (
         <div className="panel">
-          <h2>Demandes d’enregistrement</h2>
+          <h2>
+            Demandes d’enregistrement
+            {demandes.length > 0 ? (
+              <span className="badge" style={{ marginLeft: "0.5rem" }}>
+                {demandes.length} en attente
+              </span>
+            ) : null}
+          </h2>
           <p className="page-sub" style={{ marginTop: 0 }}>
-            Nouveaux comptes (Gmail ou autre) non opérationnels jusqu’à votre
-            validation. Vous devez attribuer le rôle à la validation.
+            Comptes Gmail (ou autre) non opérationnels tant que vous n’avez pas
+            validé et attribué un des 5 niveaux : Ordonnateur, Validateur,
+            Préparateur, Vérificateur, Lecteur.
           </p>
           {demandes.length === 0 ? (
             <p className="muted" style={{ marginBottom: 0 }}>
@@ -182,14 +193,13 @@ export function UtilisateursClient({
                   <th>Demande</th>
                   <th>E-mail</th>
                   <th>Source</th>
-                  <th>Rôle à attribuer</th>
+                  <th>Niveau à attribuer</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {demandes.map((d) => {
-                  const roleSel =
-                    rolesChoisis[d.id] || d.roleProvisoire || "consultation";
+                  const roleSel = rolesChoisis[d.id] || "";
                   return (
                     <tr key={d.id}>
                       <td>
@@ -209,7 +219,7 @@ export function UtilisateursClient({
                       </td>
                       <td>
                         <select
-                          aria-label={`Rôle pour ${d.login}`}
+                          aria-label={`Niveau pour ${d.login}`}
                           value={roleSel}
                           disabled={pendingId === d.id}
                           onChange={(e) =>
@@ -219,6 +229,7 @@ export function UtilisateursClient({
                             }))
                           }
                         >
+                          <option value="">Choisir un niveau…</option>
                           {ROLES.map((r) => (
                             <option key={r} value={r}>
                               {ROLE_LABELS[r]}
@@ -231,7 +242,7 @@ export function UtilisateursClient({
                           <button
                             type="button"
                             className="btn"
-                            disabled={pendingId === d.id}
+                            disabled={pendingId === d.id || !roleSel}
                             onClick={() => void traiterDemande(d.id, "valider")}
                           >
                             Valider
