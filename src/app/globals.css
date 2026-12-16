@@ -593,6 +593,46 @@ textarea:focus {
   margin-bottom: 0.25rem;
 }
 
+.gmail-login-block {
+  margin: 0.85rem 0 0.35rem;
+}
+
+.btn-google {
+  background: #fff !important;
+  color: #1f1f1f !important;
+  border: 1px solid var(--line);
+  font-weight: 600;
+}
+
+.btn-google:hover {
+  background: #f4f6f8 !important;
+  border-color: #9aa8b5;
+}
+
+.gmail-hint {
+  margin: 0.45rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.login-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0.9rem 0 0.75rem;
+  color: var(--muted, #667788);
+  font-size: 0.8rem;
+}
+
+.login-divider::before,
+.login-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line-soft, #dde3ea);
+}
+
+
 .error {
   color: var(--danger);
   margin: 0.4rem 0;

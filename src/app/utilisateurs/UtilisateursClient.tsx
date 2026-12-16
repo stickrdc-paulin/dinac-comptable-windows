@@ -16,14 +16,29 @@ type UserRow = {
   nom_complet: string;
   role: Role;
   actif: boolean;
+  email?: string | null;
+  auth_provider?: string | null;
+  inscription_statut?: string | null;
+};
+
+type DemandeRow = {
+  id: string;
+  login: string;
+  nomComplet: string;
+  email: string | null;
+  roleProvisoire: Role;
+  authProvider: string;
+  creeLe: string;
 };
 
 export function UtilisateursClient({
   users,
+  demandes,
   canManage,
   currentUserId,
 }: {
   users: UserRow[];
+  demandes: DemandeRow[];
   canManage: boolean;
   currentUserId: string;
 }) {
@@ -31,6 +46,7 @@ export function UtilisateursClient({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [erreur, setErreur] = useState("");
   const [ok, setOk] = useState("");
+  const [rolesChoisis, setRolesChoisis] = useState<Record<string, Role>>({});
 
   async function changerRole(userId: string, role: Role) {
     setErreur("");
@@ -55,6 +71,40 @@ export function UtilisateursClient({
     router.refresh();
   }
 
+  async function traiterDemande(
+    userId: string,
+    action: "valider" | "refuser"
+  ) {
+    setErreur("");
+    setOk("");
+    setPendingId(userId);
+    const role =
+      rolesChoisis[userId] ||
+      demandes.find((d) => d.id === userId)?.roleProvisoire ||
+      "consultation";
+    const res = await fetch("/api/utilisateurs/inscriptions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(
+        action === "valider" ? { userId, action, role } : { userId, action }
+      ),
+    });
+    const data = await res.json().catch(() => ({}));
+    setPendingId(null);
+    if (!res.ok) {
+      setErreur(data.erreur || "Action impossible.");
+      return;
+    }
+    if (action === "valider") {
+      setOk(
+        `Compte ${data.utilisateur.login} validé — rôle ${data.utilisateur.label} attribué.`
+      );
+    } else {
+      setOk(`Demande refusée (${data.utilisateur.login}).`);
+    }
+    router.refresh();
+  }
+
   function roleOptionsFor(u: UserRow) {
     return ROLES.map((r) => ({
       value: r,
@@ -64,13 +114,18 @@ export function UtilisateursClient({
     }));
   }
 
+  const comptesActifs = users.filter(
+    (u) => u.inscription_statut !== "en_attente"
+  );
+
   return (
     <>
       <div className="panel">
         <h2>Guide des rôles</h2>
         <p className="page-sub" style={{ marginTop: 0 }}>
-          Chaque compte a un seul rôle. L’administrateur peut monter
-          (upgrade) ou descendre (downgrade) le rôle d’un utilisateur.
+          Chaque compte a un seul rôle. Pour une inscription Gmail, l’Ordonnateur
+          choisit le rôle au moment de la validation (aucun rôle opérationnel
+          automatique).
         </p>
         <div className="role-guides">
           {ROLES.map((role) => {
@@ -109,8 +164,99 @@ export function UtilisateursClient({
       {erreur ? <p className="error">{erreur}</p> : null}
       {ok ? <p className="muted">{ok}</p> : null}
 
+      {canManage ? (
+        <div className="panel">
+          <h2>Demandes d’enregistrement</h2>
+          <p className="page-sub" style={{ marginTop: 0 }}>
+            Nouveaux comptes (Gmail ou autre) non opérationnels jusqu’à votre
+            validation. Vous devez attribuer le rôle à la validation.
+          </p>
+          {demandes.length === 0 ? (
+            <p className="muted" style={{ marginBottom: 0 }}>
+              Aucune demande en attente.
+            </p>
+          ) : (
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Demande</th>
+                  <th>E-mail</th>
+                  <th>Source</th>
+                  <th>Rôle à attribuer</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {demandes.map((d) => {
+                  const roleSel =
+                    rolesChoisis[d.id] || d.roleProvisoire || "consultation";
+                  return (
+                    <tr key={d.id}>
+                      <td>
+                        <strong>{d.nomComplet}</strong>
+                        <div className="muted">{d.login}</div>
+                        <div className="muted">
+                          {d.creeLe
+                            ? new Date(d.creeLe).toLocaleString("fr-FR")
+                            : ""}
+                        </div>
+                      </td>
+                      <td>{d.email || "—"}</td>
+                      <td>
+                        <span className="badge">
+                          {d.authProvider === "google" ? "Gmail" : d.authProvider}
+                        </span>
+                      </td>
+                      <td>
+                        <select
+                          aria-label={`Rôle pour ${d.login}`}
+                          value={roleSel}
+                          disabled={pendingId === d.id}
+                          onChange={(e) =>
+                            setRolesChoisis((prev) => ({
+                              ...prev,
+                              [d.id]: e.target.value as Role,
+                            }))
+                          }
+                        >
+                          {ROLES.map((r) => (
+                            <option key={r} value={r}>
+                              {ROLE_LABELS[r]}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <div className="actions">
+                          <button
+                            type="button"
+                            className="btn"
+                            disabled={pendingId === d.id}
+                            onClick={() => void traiterDemande(d.id, "valider")}
+                          >
+                            Valider
+                          </button>
+                          <button
+                            type="button"
+                            className="btn danger"
+                            disabled={pendingId === d.id}
+                            onClick={() => void traiterDemande(d.id, "refuser")}
+                          >
+                            Refuser
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      ) : null}
+
       <div className="panel">
-        <h2>Comptes nominatifs (5)</h2>
+        <h2>Comptes</h2>
         <table className="table">
           <thead>
             <tr>
@@ -122,17 +268,28 @@ export function UtilisateursClient({
             </tr>
           </thead>
           <tbody>
-            {users.map((u) => (
+            {comptesActifs.map((u) => (
               <tr key={u.id}>
-                <td>{u.login}</td>
+                <td>
+                  {u.login}
+                  {u.auth_provider === "google" ? (
+                    <span className="muted"> · Gmail</span>
+                  ) : null}
+                </td>
                 <td>
                   {u.nom_complet}
                   {u.id === currentUserId ? (
                     <span className="muted"> (vous)</span>
                   ) : null}
+                  {u.email ? (
+                    <div className="muted">{u.email}</div>
+                  ) : null}
                 </td>
                 <td>
                   <span className="badge">{ROLE_LABELS[u.role]}</span>
+                  {u.inscription_statut === "refuse" ? (
+                    <span className="badge">refusé</span>
+                  ) : null}
                 </td>
                 <td>{u.actif ? "Oui" : "Non"}</td>
                 {canManage ? (
@@ -142,7 +299,7 @@ export function UtilisateursClient({
                         key={`${u.id}-${u.role}`}
                         aria-label={`Rôle de ${u.login}`}
                         value={u.role}
-                        disabled={pendingId === u.id}
+                        disabled={pendingId === u.id || !u.actif}
                         onChange={(e) =>
                           changerRole(u.id, e.target.value as Role)
                         }
@@ -167,7 +324,8 @@ export function UtilisateursClient({
         </table>
         {!canManage ? (
           <p className="muted" style={{ marginBottom: 0 }}>
-            Lecture seule — seul un Ordonnateur peut modifier les rôles.
+            Lecture seule — seul un Ordonnateur peut modifier les rôles et
+            valider les inscriptions.
           </p>
         ) : null}
       </div>

@@ -42,11 +42,12 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     peut: [
       "Tout ce que les autres rôles peuvent faire",
       "Gérer le plan comptable et les utilisateurs",
+      "Valider / refuser les demandes d’enregistrement (Gmail) et attribuer le rôle",
       "Module RH bonus (agents / paiements)",
       "Exporter et consulter toute la traçabilité",
     ],
     nePeutPas: [
-      "Créer plus de 5 utilisateurs (plafond DAO)",
+      "Laisser un compte Gmail opérationnel sans validation ni rôle attribué",
       "Modifier la marque ou les licences hors périmètre STICK",
     ],
   },

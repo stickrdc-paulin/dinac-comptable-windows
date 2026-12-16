@@ -18,9 +18,67 @@ export type LoginResult = {
   expireLe: string;
 };
 
+export type InscriptionStatut = "en_attente" | "actif" | "refuse";
+
+export type ClientCategorie = "web" | "windows" | "android";
+
+export const CLIENT_CATEGORIE_LABELS: Record<ClientCategorie, string> = {
+  web: "navigateur web",
+  windows: "application Windows",
+  android: "application Android",
+};
+
+export type LoginFailure =
+  | { kind: "invalid" }
+  | { kind: "pending"; email?: string | null }
+  | { kind: "refuse"; email?: string | null }
+  | { kind: "google_only" }
+  | {
+      kind: "session_limit";
+      message: string;
+      categories: ClientCategorie[];
+    };
+
+export type PasswordLoginOutcome =
+  | { ok: true; result: LoginResult }
+  | { ok: false; failure: LoginFailure };
+
+export type GoogleAuthOutcome =
+  | { status: "ok"; result: LoginResult }
+  | {
+      status: "pending" | "refuse";
+      email: string;
+      nomComplet: string;
+      created: boolean;
+    }
+  | {
+      status: "session_limit";
+      message: string;
+      categories: ClientCategorie[];
+    };
+
+export class SessionLimitError extends Error {
+  categories: ClientCategorie[];
+  constructor(message: string, categories: ClientCategorie[]) {
+    super(message);
+    this.name = "SessionLimitError";
+    this.categories = categories;
+  }
+}
+
 export const SESSION_COOKIE = "dinac_session";
 const COOKIE = SESSION_COOKIE;
 const DAYS = 7;
+const MAX_SESSIONS = 2;
+
+export function parseClientCategorie(
+  raw: string | null | undefined
+): ClientCategorie {
+  const c = String(raw || "web").toLowerCase();
+  if (c === "desktop" || c === "windows") return "windows";
+  if (c === "android" || c === "mobile" || c === "ios") return "android";
+  return "web";
+}
 
 function cookieSecure() {
   return process.env.NODE_ENV === "production";
@@ -90,17 +148,84 @@ export async function extractSessionToken(
   return jar.get(COOKIE)?.value ?? null;
 }
 
+async function listActiveSessions(userId: string) {
+  await query(
+    `DELETE FROM sessions WHERE utilisateur_id = $1 AND expire_le <= NOW()`,
+    [userId]
+  );
+  const res = await query<{
+    id: string;
+    client_categorie: ClientCategorie;
+    expire_le: string;
+  }>(
+    `SELECT id, client_categorie, expire_le
+     FROM sessions
+     WHERE utilisateur_id = $1 AND expire_le > NOW()
+     ORDER BY cree_le ASC`,
+    [userId]
+  );
+  return res.rows;
+}
+
+function sessionLimitMessage(
+  kind: "same_category" | "max_reached",
+  categorie: ClientCategorie,
+  active: ClientCategorie[]
+): string {
+  const list = active
+    .map((c) => CLIENT_CATEGORIE_LABELS[c] || c)
+    .join(" + ");
+  if (kind === "same_category") {
+    return (
+      `Vous êtes déjà connecté sur ${CLIENT_CATEGORIE_LABELS[categorie]}. ` +
+      `Déconnectez cette session avant d’en ouvrir une autre sur le même type d’appareil. ` +
+      `(Sessions actives : ${list || CLIENT_CATEGORIE_LABELS[categorie]}.)`
+    );
+  }
+  return (
+    `Maximum ${MAX_SESSIONS} sessions actives, sur des appareils de catégories différentes ` +
+    `(ex. Windows + web, ou Android + web). ` +
+    `Sessions actuelles : ${list}. Déconnectez-en une avant de continuer.`
+  );
+}
+
+/**
+ * Crée une session.
+ * Règles Stick : max 2 sessions ; catégories distinctes (web | windows | android) ;
+ * doublon de catégorie ou 3ᵉ session → refus (message clair).
+ */
 async function createSessionForUser(
   user: { id: string; login: string; nom_complet: string; role: Role },
-  options?: { setCookie?: boolean; auditAction?: string }
+  options?: {
+    setCookie?: boolean;
+    auditAction?: string;
+    clientCategorie?: ClientCategorie;
+  }
 ): Promise<LoginResult> {
+  const categorie = options?.clientCategorie || "web";
+  const active = await listActiveSessions(user.id);
+  const categories = active.map((s) => s.client_categorie);
+
+  if (categories.includes(categorie)) {
+    throw new SessionLimitError(
+      sessionLimitMessage("same_category", categorie, categories),
+      categories
+    );
+  }
+  if (active.length >= MAX_SESSIONS) {
+    throw new SessionLimitError(
+      sessionLimitMessage("max_reached", categorie, categories),
+      categories
+    );
+  }
+
   const token = randomBytes(32).toString("hex");
   const expire = new Date(Date.now() + DAYS * 24 * 60 * 60 * 1000);
   const expireLe = expire.toISOString();
   await query(
-    `INSERT INTO sessions (utilisateur_id, jeton, expire_le)
-     VALUES ($1, $2, $3)`,
-    [user.id, hashToken(token), expireLe]
+    `INSERT INTO sessions (utilisateur_id, jeton, expire_le, client_categorie)
+     VALUES ($1, $2, $3, $4)`,
+    [user.id, hashToken(token), expireLe, categorie]
   );
 
   if (options?.setCookie !== false) {
@@ -121,7 +246,7 @@ async function createSessionForUser(
       user.id,
       options?.auditAction || "connexion",
       user.id,
-      JSON.stringify({ login: user.login }),
+      JSON.stringify({ login: user.login, client: categorie }),
     ]
   );
 
@@ -132,40 +257,273 @@ async function createSessionForUser(
   };
 }
 
-export async function login(
+export async function loginWithPassword(
   loginName: string,
   password: string,
-  options?: { setCookie?: boolean }
-): Promise<LoginResult | null> {
+  options?: { setCookie?: boolean; clientCategorie?: ClientCategorie }
+): Promise<PasswordLoginOutcome> {
   const res = await query<{
     id: string;
     login: string;
     nom_complet: string;
-    mot_de_passe: string;
+    mot_de_passe: string | null;
     role: Role;
     actif: boolean;
+    email: string | null;
+    auth_provider: string;
+    inscription_statut: InscriptionStatut;
   }>(
-    `SELECT id, login, nom_complet, mot_de_passe, role, actif
+    `SELECT id, login, nom_complet, mot_de_passe, role, actif,
+            email, auth_provider, inscription_statut
      FROM utilisateurs WHERE login = $1`,
     [loginName.trim()]
   );
   const user = res.rows[0];
-  if (!user || !user.actif) return null;
-  const ok = await bcrypt.compare(password, user.mot_de_passe);
-  if (!ok) return null;
+  if (!user) return { ok: false, failure: { kind: "invalid" } };
 
-  return createSessionForUser(user, {
-    setCookie: options?.setCookie,
-    auditAction: "connexion",
-  });
+  if (user.inscription_statut === "en_attente" || !user.actif) {
+    if (user.inscription_statut === "refuse") {
+      return {
+        ok: false,
+        failure: { kind: "refuse", email: user.email },
+      };
+    }
+    if (user.inscription_statut === "en_attente" || !user.actif) {
+      return {
+        ok: false,
+        failure: { kind: "pending", email: user.email },
+      };
+    }
+  }
+
+  if (!user.mot_de_passe) {
+    return { ok: false, failure: { kind: "google_only" } };
+  }
+  const ok = await bcrypt.compare(password, user.mot_de_passe);
+  if (!ok) return { ok: false, failure: { kind: "invalid" } };
+
+  try {
+    const result = await createSessionForUser(user, {
+      setCookie: options?.setCookie,
+      auditAction: "connexion",
+      clientCategorie: options?.clientCategorie || "web",
+    });
+    return { ok: true, result };
+  } catch (e) {
+    if (e instanceof SessionLimitError) {
+      return {
+        ok: false,
+        failure: {
+          kind: "session_limit",
+          message: e.message,
+          categories: e.categories,
+        },
+      };
+    }
+    throw e;
+  }
 }
+
+/** Compat : null si échec (sans distinguer le motif). */
+export async function login(
+  loginName: string,
+  password: string,
+  options?: { setCookie?: boolean; clientCategorie?: ClientCategorie }
+): Promise<LoginResult | null> {
+  const outcome = await loginWithPassword(loginName, password, options);
+  return outcome.ok ? outcome.result : null;
+}
+
+function loginFromEmail(email: string): string {
+  const local = email.split("@")[0] || "user";
+  const base = local
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, ".")
+    .replace(/^\.+|\.+$/g, "")
+    .slice(0, 40);
+  return base || "gmail.user";
+}
+
+async function uniqueGoogleLogin(email: string): Promise<string> {
+  const base = loginFromEmail(email);
+  for (let i = 0; i < 40; i++) {
+    const candidate = i === 0 ? base : `${base}${i + 1}`;
+    const exists = await query<{ id: string }>(
+      `SELECT id FROM utilisateurs WHERE login = $1 LIMIT 1`,
+      [candidate]
+    );
+    if (!exists.rows[0]) return candidate;
+  }
+  return `g${randomBytes(6).toString("hex")}`;
+}
+
+/**
+ * Connexion / inscription Gmail.
+ * Nouveau compte → non opérationnel (en_attente). Rôle technique provisoire
+ * `consultation` ; l’Ordonnateur attribue le rôle réel à la validation.
+ * Compte déjà actif lié → session immédiate (sous réserve des limites sessions).
+ */
+export async function loginOrRegisterWithGoogle(
+  profile: { sub: string; email: string; name: string },
+  options?: { setCookie?: boolean; clientCategorie?: ClientCategorie }
+): Promise<GoogleAuthOutcome> {
+  type UserAuthRow = {
+    id: string;
+    login: string;
+    nom_complet: string;
+    role: Role;
+    actif: boolean;
+    email: string | null;
+    inscription_statut: InscriptionStatut;
+    google_sub: string | null;
+  };
+
+  const bySub = await query<UserAuthRow>(
+    `SELECT id, login, nom_complet, role, actif, email, inscription_statut, google_sub
+     FROM utilisateurs WHERE google_sub = $1`,
+    [profile.sub]
+  );
+  let user: UserAuthRow | undefined = bySub.rows[0];
+
+  if (!user) {
+    const byEmail = await query<UserAuthRow>(
+      `SELECT id, login, nom_complet, role, actif, email, inscription_statut, google_sub
+       FROM utilisateurs WHERE lower(email) = lower($1)`,
+      [profile.email]
+    );
+    user = byEmail.rows[0];
+    if (user && !user.google_sub) {
+      await query(
+        `UPDATE utilisateurs
+         SET google_sub = $2,
+             auth_provider = CASE
+               WHEN auth_provider = 'password' AND mot_de_passe IS NOT NULL THEN auth_provider
+               ELSE 'google'
+             END,
+             email = COALESCE(email, $3),
+             modifie_le = NOW()
+         WHERE id = $1`,
+        [user.id, profile.sub, profile.email]
+      );
+    }
+  }
+
+  if (!user) {
+    const loginName = await uniqueGoogleLogin(profile.email);
+    const inserted = await query<{
+      id: string;
+      login: string;
+      nom_complet: string;
+      role: Role;
+      actif: boolean;
+      email: string | null;
+      inscription_statut: InscriptionStatut;
+    }>(
+      `INSERT INTO utilisateurs (
+         login, nom_complet, mot_de_passe, role, actif,
+         email, google_sub, auth_provider, inscription_statut
+       ) VALUES (
+         $1, $2, NULL, 'consultation', FALSE,
+         $3, $4, 'google', 'en_attente'
+       )
+       RETURNING id, login, nom_complet, role, actif, email, inscription_statut`,
+      [loginName, profile.name, profile.email, profile.sub]
+    );
+    const created = inserted.rows[0];
+    await query(
+      `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
+       VALUES ($1, 'inscription_google', 'utilisateur', $1, $2::jsonb)`,
+      [
+        created.id,
+        JSON.stringify({
+          email: profile.email,
+          role_provisoire: "consultation",
+          role_attribue_par_admin: false,
+          statut: "en_attente",
+        }),
+      ]
+    );
+    return {
+      status: "pending",
+      email: profile.email,
+      nomComplet: created.nom_complet,
+      created: true,
+    };
+  }
+
+  if (user.inscription_statut === "refuse") {
+    return {
+      status: "refuse",
+      email: user.email || profile.email,
+      nomComplet: user.nom_complet,
+      created: false,
+    };
+  }
+
+  if (user.inscription_statut === "en_attente" || !user.actif) {
+    await query(
+      `UPDATE utilisateurs
+       SET nom_complet = COALESCE(NULLIF($2, ''), nom_complet),
+           email = COALESCE(email, $3),
+           google_sub = COALESCE(google_sub, $4),
+           modifie_le = NOW()
+       WHERE id = $1`,
+      [user.id, profile.name, profile.email, profile.sub]
+    );
+    return {
+      status: "pending",
+      email: user.email || profile.email,
+      nomComplet: user.nom_complet,
+      created: false,
+    };
+  }
+
+  await query(
+    `UPDATE utilisateurs
+     SET nom_complet = COALESCE(NULLIF($2, ''), nom_complet),
+         email = COALESCE(email, $3),
+         google_sub = COALESCE(google_sub, $4),
+         modifie_le = NOW()
+     WHERE id = $1`,
+    [user.id, profile.name, profile.email, profile.sub]
+  );
+
+  try {
+    const result = await createSessionForUser(
+      {
+        id: user.id,
+        login: user.login,
+        nom_complet: user.nom_complet || profile.name,
+        role: user.role,
+      },
+      {
+        setCookie: options?.setCookie,
+        auditAction: "connexion_google",
+        clientCategorie: options?.clientCategorie || "web",
+      }
+    );
+    return { status: "ok", result };
+  } catch (e) {
+    if (e instanceof SessionLimitError) {
+      return {
+        status: "session_limit",
+        message: e.message,
+        categories: e.categories,
+      };
+    }
+    throw e;
+  }
+}
+
+export { createSessionForUser };
 
 /**
  * Session navigateur (cookie) → nouveau Bearer pour l’app native (deep link).
  * Ne réutilise pas le cookie httpOnly côté client.
  */
 export async function handoffNativeSession(
-  req?: Request
+  req?: Request,
+  options?: { clientCategorie?: ClientCategorie }
 ): Promise<LoginResult | null> {
   const current = await getCurrentUser(req);
   if (!current) return null;
@@ -176,7 +534,11 @@ export async function handoffNativeSession(
       nom_complet: current.nomComplet,
       role: current.role,
     },
-    { setCookie: false, auditAction: "handoff_native" }
+    {
+      setCookie: false,
+      auditAction: "handoff_native",
+      clientCategorie: options?.clientCategorie || "android",
+    }
   );
 }
 

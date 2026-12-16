@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { login } from "@/lib/auth";
+import { loginWithPassword, parseClientCategorie } from "@/lib/auth";
 
 /** Clients natifs : Bearer token (pas de cookie WebView). */
 function isNativeClient(client: string) {
@@ -18,16 +18,62 @@ export async function POST(req: Request) {
     );
   }
   const native = isNativeClient(client);
-  const result = await login(loginName, password, {
-    // Cookie uniquement pour le navigateur ; Android/Desktop utilisent Bearer.
+  const clientCategorie = parseClientCategorie(client);
+  const outcome = await loginWithPassword(loginName, password, {
     setCookie: !native,
+    clientCategorie,
   });
-  if (!result) {
+
+  if (!outcome.ok) {
+    const f = outcome.failure;
+    if (f.kind === "pending") {
+      return NextResponse.json(
+        {
+          erreur:
+            "Compte en attente de validation par un Ordonnateur. Aucun accès tant que le compte n’est pas validé et qu’un rôle n’a pas été attribué.",
+          code: "EN_ATTENTE",
+          email: f.email || undefined,
+        },
+        { status: 403 }
+      );
+    }
+    if (f.kind === "refuse") {
+      return NextResponse.json(
+        {
+          erreur:
+            "Inscription refusée par l’Ordonnateur. Contactez l’administration DINAC.",
+          code: "REFUSE",
+        },
+        { status: 403 }
+      );
+    }
+    if (f.kind === "google_only") {
+      return NextResponse.json(
+        {
+          erreur:
+            "Ce compte utilise Gmail. Cliquez sur « Continuer avec Google ».",
+          code: "GOOGLE_ONLY",
+        },
+        { status: 401 }
+      );
+    }
+    if (f.kind === "session_limit") {
+      return NextResponse.json(
+        {
+          erreur: f.message,
+          code: "SESSION_LIMIT",
+          categories: f.categories,
+        },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       { erreur: "Identifiants incorrects." },
       { status: 401 }
     );
   }
+
+  const result = outcome.result;
   const payload: Record<string, unknown> = {
     utilisateur: result.user,
   };

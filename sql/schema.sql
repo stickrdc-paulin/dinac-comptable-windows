@@ -28,19 +28,33 @@ CREATE TABLE utilisateurs (
   id            UUID PRIMARY KEY DEFAULT dinac_uuid(),
   login         TEXT NOT NULL UNIQUE,
   nom_complet   TEXT NOT NULL,
-  mot_de_passe  TEXT NOT NULL,
+  mot_de_passe  TEXT,
   role          role_utilisateur NOT NULL,
   actif         BOOLEAN NOT NULL DEFAULT TRUE,
+  email         TEXT,
+  google_sub    TEXT,
+  auth_provider TEXT NOT NULL DEFAULT 'password'
+                CHECK (auth_provider IN ('password', 'google')),
+  inscription_statut TEXT NOT NULL DEFAULT 'actif'
+                CHECK (inscription_statut IN ('en_attente', 'actif', 'refuse')),
   cree_le       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   modifie_le    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE UNIQUE INDEX idx_utilisateurs_google_sub
+  ON utilisateurs (google_sub) WHERE google_sub IS NOT NULL;
+CREATE UNIQUE INDEX idx_utilisateurs_email_lower
+  ON utilisateurs (lower(email)) WHERE email IS NOT NULL;
 
 CREATE TABLE sessions (
   id            UUID PRIMARY KEY DEFAULT dinac_uuid(),
   utilisateur_id UUID NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
   jeton         TEXT NOT NULL UNIQUE,
   expire_le     TIMESTAMPTZ NOT NULL,
-  cree_le       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  client_categorie TEXT NOT NULL DEFAULT 'web'
+                   CHECK (client_categorie IN ('web', 'windows', 'android')),
+  cree_le       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (utilisateur_id, client_categorie)
 );
 
 CREATE TABLE exercices (
