@@ -4,6 +4,15 @@ import { FormEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 
+/** Affiche correctement les petits taux (ex. CDF → USD ≈ 0,000351). */
+function formatTaux(n: number | null | undefined): string {
+  if (n == null || !(Number(n) > 0)) return "non défini";
+  return Number(n).toLocaleString("fr-FR", {
+    maximumFractionDigits: 8,
+    minimumFractionDigits: 0,
+  });
+}
+
 type TauxRow = {
   id: string;
   date_taux: string;
@@ -71,7 +80,7 @@ export function ParametresChangeClient({
         return;
       }
       setOk(
-        `Taux validés pour le ${dateTaux} : USD → CDF = ${tUsd.toLocaleString("fr-FR")} ; CDF → USD = ${tCdf.toLocaleString("fr-FR")}.`
+        `Taux validés pour le ${dateTaux} : USD → CDF = ${formatTaux(tUsd)} ; CDF → USD = ${formatTaux(tCdf)}.`
       );
       router.refresh();
     } finally {
@@ -91,13 +100,13 @@ export function ParametresChangeClient({
             <strong>USD → CDF</strong> (payer / convertir une dépense USD en
             CDF) :{" "}
             {tauxUsdCdf && tauxUsdCdf > 0
-              ? `${tauxUsdCdf.toLocaleString("fr-FR")} CDF pour 1 USD`
+              ? `${formatTaux(tauxUsdCdf)} CDF pour 1 USD`
               : "non défini"}
           </li>
           <li>
             <strong>CDF → USD</strong> (taux inverse) :{" "}
             {tauxCdfUsd && tauxCdfUsd > 0
-              ? `${tauxCdfUsd.toLocaleString("fr-FR")} USD pour 1 CDF`
+              ? `${formatTaux(tauxCdfUsd)} USD pour 1 CDF`
               : "non défini"}
           </li>
         </ul>
@@ -182,7 +191,7 @@ export function ParametresChangeClient({
                 <td>
                   {r.devise_source} → {r.devise_cible}
                 </td>
-                <td className="num">{Number(r.taux).toLocaleString("fr-FR")}</td>
+                <td className="num">{formatTaux(Number(r.taux))}</td>
                 <td>{r.source_info || "—"}</td>
               </tr>
             ))}
