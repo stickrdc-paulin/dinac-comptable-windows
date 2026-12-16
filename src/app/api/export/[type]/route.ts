@@ -2,6 +2,14 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getBalance, getEtatParClasses, toCsv } from "@/lib/accounting";
 import { exportBilanCsv, getBilanSycebnl } from "@/lib/bilan";
+import { ensureBudgetSeed } from "@/lib/budget";
+import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
+import {
+  getCompteExploitation,
+  getEmploisRessources,
+  getExecutionBudgetaire,
+  getRecoTresorerie,
+} from "@/lib/etats-sycebnl";
 import { getExerciceCourant } from "@/lib/exercice";
 import { query } from "@/lib/db";
 
@@ -17,7 +25,16 @@ export async function GET(
   const sp = new URL(req.url).searchParams;
   const debut = sp.get("debut") || undefined;
   const fin = sp.get("fin") || undefined;
+  const projet = sp.get("projet") || undefined;
+  await ensureSycebnlSchema();
   const exercice = await getExerciceCourant();
+  if (exercice?.id) await ensureBudgetSeed(exercice.id);
+  const periodSyce = {
+    dateDebut: debut || exercice?.dateDebut,
+    dateFin: fin || exercice?.dateFin,
+    exerciceId: exercice?.id,
+    axeProjetId: projet,
+  };
 
   let filename = "export.csv";
   let csv = "";
@@ -88,7 +105,89 @@ export async function GET(
     });
     csv = exportBilanCsv(bilan);
     filename = "bilan-sycebnl.csv";
-  } else if (type === "cdr" || type === "emplois-ressources") {
+  } else if (type === "emplois-ressources") {
+    const er = await getEmploisRessources(periodSyce);
+    const rows: Array<Array<string | number>> = [
+      ["cote", "numero", "libelle", "nature", "montant"],
+      ["total_ressources", "", "", "", er.ressources],
+      ["total_emplois", "", "", "", er.emplois],
+      ["solde", "", "", "", er.solde],
+    ];
+    for (const l of er.lignesRessources) {
+      rows.push(["ressource", l.numero, l.libelle, l.nature || "", l.montant]);
+    }
+    for (const l of er.lignesEmplois) {
+      rows.push(["emploi", l.numero, l.libelle, l.nature || "", l.montant]);
+    }
+    csv = toCsv(rows[0] as string[], rows.slice(1));
+    filename = "emplois-ressources-sycebnl.csv";
+  } else if (type === "compte-exploitation") {
+    const ce = await getCompteExploitation(periodSyce);
+    const rows: Array<Array<string | number>> = [
+      ["cote", "numero", "libelle", "montant"],
+      ["total_charges", "", "", ce.totalCharges],
+      ["total_ressources", "", "", ce.totalRessources],
+      ["solde_operations", "", "", ce.soldeOperations],
+      ["equilibre", "", "", ce.equilibre ? "oui" : "non"],
+    ];
+    for (const l of ce.lignesCharges) {
+      rows.push(["charge", l.numero, l.libelle, l.montant]);
+    }
+    for (const l of ce.lignesRessources) {
+      rows.push(["ressource", l.numero, l.libelle, l.montant]);
+    }
+    for (const l of ce.lignesChargesExclues) {
+      rows.push(["exclu_amort_deprec", l.numero, l.libelle, l.montant]);
+    }
+    csv = toCsv(rows[0] as string[], rows.slice(1));
+    filename = "compte-exploitation-sycebnl.csv";
+  } else if (type === "reco-tresorerie") {
+    const rt = await getRecoTresorerie(periodSyce);
+    csv = toCsv(
+      [
+        "numero",
+        "libelle",
+        "famille",
+        "ouverture",
+        "debits",
+        "credits",
+        "cloture",
+      ],
+      rt.lignes.map((l) => [
+        l.numero,
+        l.libelle,
+        l.famille,
+        l.ouverture,
+        l.debits,
+        l.credits,
+        l.cloture,
+      ])
+    );
+    filename = "reco-tresorerie-sycebnl.csv";
+  } else if (type === "execution-budgetaire") {
+    const eb = await getExecutionBudgetaire(periodSyce);
+    csv = toCsv(
+      [
+        "code",
+        "libelle",
+        "compte_prefixe",
+        "previsionnel",
+        "realise",
+        "ecart",
+        "taux_pct",
+      ],
+      eb.lignes.map((l) => [
+        l.code,
+        l.libelle,
+        l.compte_prefixe,
+        l.previsionnel,
+        l.realise,
+        l.ecart,
+        l.tauxExecution == null ? "" : l.tauxExecution,
+      ])
+    );
+    filename = "execution-budgetaire-sycebnl.csv";
+  } else if (type === "cdr") {
     const etat = await getEtatParClasses({
       classes: [6, 7],
       dateDebut: debut || exercice?.dateDebut,
@@ -109,35 +208,24 @@ export async function GET(
         0
       );
     const resultat = Math.round((produits - charges) * 100) / 100;
-    const labelEmplois =
-      type === "emplois-ressources" ? "emplois" : "charges";
-    const labelRessources =
-      type === "emplois-ressources" ? "ressources" : "produits";
-    const labelSolde =
-      type === "emplois-ressources"
-        ? "solde_ressources_moins_emplois"
-        : "resultat_produits_moins_charges";
     const lines = [
       "etat;cote;numero;libelle;montant",
-      `${type};${labelEmplois};;;${Math.round(charges * 100) / 100}`,
-      `${type};${labelRessources};;;${Math.round(produits * 100) / 100}`,
-      `${type};${labelSolde};;;${resultat}`,
+      `cdr;charges;;;${Math.round(charges * 100) / 100}`,
+      `cdr;produits;;;${Math.round(produits * 100) / 100}`,
+      `cdr;resultat_produits_moins_charges;;;${resultat}`,
     ];
     for (const r of lignes) {
-      const cote = Number(r.classe) === 6 ? labelEmplois : labelRessources;
+      const cote = Number(r.classe) === 6 ? "charges" : "produits";
       const montant =
         Number(r.classe) === 6
           ? Number(r.total_debit) - Number(r.total_credit)
           : Number(r.total_credit) - Number(r.total_debit);
       lines.push(
-        `${type};${cote};${r.numero};${r.libelle};${Math.round(montant * 100) / 100}`
+        `cdr;${cote};${r.numero};${r.libelle};${Math.round(montant * 100) / 100}`
       );
     }
     csv = lines.join("\n");
-    filename =
-      type === "emplois-ressources"
-        ? "emplois-ressources-sycebnl.csv"
-        : "cdr-compte-de-resultat.csv";
+    filename = "cdr-compte-de-resultat.csv";
   } else if (type === "balance") {
     const bal = await getBalance({
       dateDebut: debut || exercice?.dateDebut,
