@@ -235,6 +235,9 @@ export type DinacApi = {
   onUpdateStatus?: (
     cb: (data: { state: string; version?: string; erreur?: string }) => void
   ) => () => void;
+  onMenuExportDay?: (cb: () => void) => () => void;
+  onMenuImportDay?: (cb: () => void) => () => void;
+  onMenuCheckUpdate?: (cb: () => void) => () => void;
 };
 
 declare global {

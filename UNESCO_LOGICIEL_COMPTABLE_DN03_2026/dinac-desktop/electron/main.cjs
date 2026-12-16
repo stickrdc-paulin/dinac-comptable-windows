@@ -6,6 +6,7 @@ const {
   dialog,
   net,
   shell,
+  Menu,
 } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
@@ -285,6 +286,209 @@ function createWindow() {
   }
 }
 
+function focusedWebContents() {
+  const win = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
+  return win ? win.webContents : null;
+}
+
+function focusedWindow() {
+  return BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
+}
+
+/** Menu natif Windows en français — actions branchées (pas de stubs). */
+function buildAppMenu() {
+  const isMac = process.platform === "darwin";
+  const template = [
+    ...(isMac
+      ? [
+          {
+            label: app.name,
+            submenu: [
+              { role: "about", label: "À propos de DINAC Comptable" },
+              { type: "separator" },
+              { role: "services", label: "Services" },
+              { type: "separator" },
+              { role: "hide", label: "Masquer DINAC" },
+              { role: "hideOthers", label: "Masquer les autres" },
+              { role: "unhide", label: "Tout afficher" },
+              { type: "separator" },
+              { role: "quit", label: "Quitter DINAC Comptable" },
+            ],
+          },
+        ]
+      : []),
+    {
+      label: "Fichier",
+      submenu: [
+        {
+          label: "Exporter le jour…",
+          accelerator: "CmdOrCtrl+E",
+          click: () => {
+            const wc = focusedWebContents();
+            if (wc) wc.send("menu:export-day");
+          },
+        },
+        {
+          label: "Importer un pack jour…",
+          accelerator: "CmdOrCtrl+I",
+          click: () => {
+            const wc = focusedWebContents();
+            if (wc) wc.send("menu:import-day");
+          },
+        },
+        { type: "separator" },
+        {
+          label: "Vérifier les mises à jour…",
+          click: () => {
+            const wc = focusedWebContents();
+            if (wc) wc.send("menu:check-update");
+            else void autoUpdater.checkForUpdates().catch(() => {});
+          },
+        },
+        { type: "separator" },
+        isMac
+          ? { role: "close", label: "Fermer la fenêtre" }
+          : { role: "quit", label: "Quitter" },
+      ],
+    },
+    {
+      label: "Édition",
+      submenu: [
+        { role: "undo", label: "Annuler" },
+        { role: "redo", label: "Rétablir" },
+        { type: "separator" },
+        { role: "cut", label: "Couper" },
+        { role: "copy", label: "Copier" },
+        { role: "paste", label: "Coller" },
+        { role: "delete", label: "Supprimer" },
+        { type: "separator" },
+        { role: "selectAll", label: "Tout sélectionner" },
+      ],
+    },
+    {
+      label: "Affichage",
+      submenu: [
+        {
+          label: "Recharger",
+          accelerator: "CmdOrCtrl+R",
+          click: () => {
+            const wc = focusedWebContents();
+            if (wc) wc.reload();
+          },
+        },
+        {
+          label: "Recharger sans cache",
+          accelerator: "CmdOrCtrl+Shift+R",
+          click: () => {
+            const wc = focusedWebContents();
+            if (wc) wc.reloadIgnoringCache();
+          },
+        },
+        { type: "separator" },
+        {
+          role: "resetZoom",
+          label: "Zoom normal",
+        },
+        {
+          role: "zoomIn",
+          label: "Zoom avant",
+        },
+        {
+          role: "zoomOut",
+          label: "Zoom arrière",
+        },
+        { type: "separator" },
+        {
+          role: "togglefullscreen",
+          label: "Plein écran",
+        },
+        ...(isDev
+          ? [
+              { type: "separator" },
+              {
+                label: "Outils de développement",
+                accelerator: "F12",
+                click: () => {
+                  const wc = focusedWebContents();
+                  if (wc) wc.toggleDevTools();
+                },
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      label: "Fenêtre",
+      submenu: [
+        { role: "minimize", label: "Réduire" },
+        {
+          label: "Agrandir / Restaurer",
+          click: () => {
+            const win = focusedWindow();
+            if (!win) return;
+            if (win.isMaximized()) win.unmaximize();
+            else win.maximize();
+          },
+        },
+        { type: "separator" },
+        {
+          label: "Fermer",
+          accelerator: "CmdOrCtrl+W",
+          click: () => {
+            const win = focusedWindow();
+            if (win) win.close();
+          },
+        },
+      ],
+    },
+    {
+      label: "Aide",
+      submenu: [
+        {
+          label: "À propos de DINAC Comptable",
+          click: () => {
+            const version = app.getVersion();
+            dialog.showMessageBox(focusedWindow() || undefined, {
+              type: "info",
+              title: "À propos",
+              message: "DINAC Comptable",
+              detail: [
+                `Version ${version}`,
+                "Comptabilité OHADA SYCEBNL",
+                "Éditeur : STICK RDC SARLU",
+                "https://dinac.stickrdc.cd",
+              ].join("\n"),
+              buttons: ["OK"],
+            });
+          },
+        },
+        {
+          label: "Ouvrir le site DINAC…",
+          click: () => {
+            void shell.openExternal("https://dinac.stickrdc.cd");
+          },
+        },
+        {
+          label: "Releases / mises à jour (GitHub)…",
+          click: () => {
+            void shell.openExternal(
+              `https://github.com/${UPDATE_OWNER}/${UPDATE_REPO}/releases/latest`
+            );
+          },
+        },
+        { type: "separator" },
+        {
+          label: "Site STICK RDC…",
+          click: () => {
+            void shell.openExternal("https://stickrdc.cd");
+          },
+        },
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
 let updatePromptOpen = false;
 let pendingUpdateInfo = null;
 
@@ -503,6 +707,7 @@ app.whenReady().then(() => {
   rememberInstalledVersion();
   cleanupUpdaterArtifacts();
   registerProtocol();
+  buildAppMenu();
   createWindow();
   setupAutoUpdater();
   app.on("activate", () => {

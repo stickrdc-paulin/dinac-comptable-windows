@@ -2024,8 +2024,39 @@ function watchUpdates() {
   });
 }
 
+/** Actions du menu natif Fichier (export / import / MAJ). */
+function watchNativeMenu() {
+  window.dinac.onMenuExportDay?.(() => {
+    void (async () => {
+      if (!user) return;
+      const res = await window.dinac.exportDay();
+      if (res.annule) return;
+      message = res.ok
+        ? `Export ${res.jour} — ${res.ops} ops · ${res.jsonPath}`
+        : "";
+      error = res.ok ? "" : res.erreur || "Export KO";
+      render();
+    })();
+  });
+  window.dinac.onMenuImportDay?.(() => {
+    void (async () => {
+      if (!user) return;
+      const res = await window.dinac.importDay();
+      if (res.annule) return;
+      await refreshSnap();
+      message = res.ok ? `Import +${res.added} ops` : "";
+      error = res.ok ? "" : res.erreur || "Import KO";
+      render();
+    })();
+  });
+  window.dinac.onMenuCheckUpdate?.(() => {
+    void manualCheckUpdates();
+  });
+}
+
 async function boot() {
   watchUpdates();
+  watchNativeMenu();
   try {
     const v = await window.dinac.getVersion?.();
     appVersion = v?.version || "";

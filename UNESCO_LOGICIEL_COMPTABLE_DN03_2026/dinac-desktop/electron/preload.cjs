@@ -57,4 +57,19 @@ contextBridge.exposeInMainWorld("dinac", {
     ipcRenderer.on("updater:status", handler);
     return () => ipcRenderer.removeListener("updater:status", handler);
   },
+  onMenuExportDay: (cb) => {
+    const handler = () => cb();
+    ipcRenderer.on("menu:export-day", handler);
+    return () => ipcRenderer.removeListener("menu:export-day", handler);
+  },
+  onMenuImportDay: (cb) => {
+    const handler = () => cb();
+    ipcRenderer.on("menu:import-day", handler);
+    return () => ipcRenderer.removeListener("menu:import-day", handler);
+  },
+  onMenuCheckUpdate: (cb) => {
+    const handler = () => cb();
+    ipcRenderer.on("menu:check-update", handler);
+    return () => ipcRenderer.removeListener("menu:check-update", handler);
+  },
 });
