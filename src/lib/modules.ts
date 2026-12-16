@@ -97,6 +97,13 @@ export const MODULES = [
     groupe: "admin" as const,
     statut: "actif" as const,
   },
+  {
+    id: 15,
+    slug: "aide",
+    titre: "Guide / FAQ",
+    groupe: "aide" as const,
+    statut: "actif" as const,
+  },
 ] as const;
 
 export const NAV_GROUPES = [
@@ -105,4 +112,5 @@ export const NAV_GROUPES = [
   { id: "parametres" as const, label: "Paramètres" },
   { id: "rh" as const, label: "RH" },
   { id: "admin" as const, label: "Administration" },
+  { id: "aide" as const, label: "Aide" },
 ];

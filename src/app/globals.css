@@ -527,6 +527,21 @@ textarea:focus {
   border-radius: var(--radius);
 }
 
+.role-card-me {
+  border-color: var(--accent, #0b5);
+  box-shadow: inset 0 0 0 1px rgba(0, 140, 80, 0.25);
+}
+
+.aide-faq-body ol,
+.aide-faq-body ul {
+  margin: 0.35rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.aide-faq-body li {
+  margin-bottom: 0.35rem;
+}
+
 .role-card h3 {
   margin: 0 0 0.35rem;
   font-size: 1rem;

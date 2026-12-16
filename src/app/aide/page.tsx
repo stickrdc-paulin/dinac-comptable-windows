@@ -1,0 +1,195 @@
+import Link from "next/link";
+import { AppFrame } from "@/components/AppFrame";
+import {
+  ROLE_GUIDES,
+  ROLE_LABELS,
+  ROLES,
+  type Role,
+} from "@/lib/roles";
+import { getCurrentUser } from "@/lib/auth";
+
+const FAQ = [
+  {
+    id: "saisie",
+    titre: "Comment saisir une écriture ?",
+    corps: (
+      <>
+        <ol>
+          <li>
+            Ouvrir{" "}
+            <Link href="/ecritures">Saisie d&apos;écritures</Link> (rôles
+            Ordonnateur, Validateur ou Préparateur).
+          </li>
+          <li>
+            Choisir le journal, la date et le libellé. Une seule somme : compte à
+            débiter + contrepartie à créditer.
+          </li>
+          <li>
+            Si USD et CDF sont mélangés, la conversion utilise le{" "}
+            <strong>taux d&apos;achat USD</strong> fixé par l&apos;Ordonnateur
+            dans <Link href="/parametres-change">Taux de change</Link> (non
+            éditable à la saisie).
+          </li>
+          <li>
+            Enregistrer : l&apos;écriture est équilibrée automatiquement. Sur
+            Windows / Android hors ligne, elle part en file sync puis remonte
+            dès que le réseau revient.
+          </li>
+        </ol>
+      </>
+    ),
+  },
+  {
+    id: "sync",
+    titre: "Comment fonctionne la synchronisation ?",
+    corps: (
+      <>
+        <ul>
+          <li>
+            <strong>Premier login</strong> : Internet obligatoire pour valider
+            le compte (web, Windows ou Android).
+          </li>
+          <li>
+            Ensuite vous travaillez sur le cache local hors ligne (Windows /
+            Android).
+          </li>
+          <li>
+            La sync est <strong>automatique</strong> au retour du réseau — pas
+            de bouton « Synchroniser ».
+          </li>
+          <li>
+            Sans réseau durable : export du jour (Windows · Fichier → Exporter
+            le jour) pour un collègue qui importera puis synchronisera.
+          </li>
+          <li>
+            Les droits de rôle s&apos;appliquent aussi hors ligne : une action
+            refusée l&apos;est avant le sync serveur.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: "roles",
+    titre: "Que peut faire chaque rôle ?",
+    corps: (
+      <>
+        <p>
+          Cinq comptes nominatifs (plafond DAO). Chaque utilisateur a un seul
+          rôle. L&apos;Ordonnateur peut changer un rôle dans{" "}
+          <Link href="/utilisateurs">Droits / utilisateurs</Link>.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "etats",
+    titre: "Quels états financiers SYCEBNL ?",
+    corps: (
+      <>
+        <ol>
+          <li>
+            <Link href="/etats?type=emplois-ressources">Emplois–ressources</Link>
+          </li>
+          <li>
+            <Link href="/etats?type=execution-budgetaire">
+              Exécution budgétaire
+            </Link>{" "}
+            (paramétrer le{" "}
+            <Link href="/parametres-budget">budget prévisionnel</Link>)
+          </li>
+          <li>
+            <Link href="/etats?type=reco-tresorerie">
+              Réconciliation de trésorerie
+            </Link>{" "}
+            (classe 5)
+          </li>
+          <li>
+            <Link href="/etats?type=bilan">Bilan</Link>
+          </li>
+          <li>
+            <Link href="/etats?type=compte-exploitation">
+              Compte d&apos;exploitation
+            </Link>{" "}
+            (hors amortissements / dépréciations ; solde des opérations attendu
+            = 0)
+          </li>
+        </ol>
+        <p>
+          Tout voir : <Link href="/etats?type=tout">/etats?type=tout</Link> ·
+          exports CSV dans <Link href="/export">Export</Link>.
+        </p>
+      </>
+    ),
+  },
+] as const;
+
+export default async function AidePage() {
+  const user = await getCurrentUser();
+  const monRole: Role | null = user?.role ?? null;
+
+  return (
+    <AppFrame>
+      <h1>Guide / FAQ</h1>
+      <p className="page-sub">
+        Parcours DINAC — saisie, sync, rôles, états. Pas d&apos;assistant IA :
+        réponses figées à partir des guides de rôles et de la documentation
+        produit.
+      </p>
+
+      {FAQ.map((f) => (
+        <div key={f.id} className="panel" id={f.id}>
+          <h2>{f.titre}</h2>
+          <div className="aide-faq-body">{f.corps}</div>
+          {f.id === "roles" ? (
+            <div className="role-guides" style={{ marginTop: "0.75rem" }}>
+              {ROLES.map((role) => {
+                const g = ROLE_GUIDES[role];
+                const mine = role === monRole;
+                return (
+                  <div
+                    key={role}
+                    className={`role-card${mine ? " role-card-me" : ""}`}
+                  >
+                    <h3>
+                      {ROLE_LABELS[role]}
+                      <span className="badge">{role}</span>
+                      {mine ? <span className="badge">vous</span> : null}
+                    </h3>
+                    <p>{g.resume}</p>
+                    <div className="role-cols">
+                      <div>
+                        <strong>Peut</strong>
+                        <ul>
+                          {g.peut.map((x) => (
+                            <li key={x}>{x}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <strong>Ne peut pas</strong>
+                        <ul>
+                          {g.nePeutPas.map((x) => (
+                            <li key={x}>{x}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+      ))}
+
+      <div className="panel muted">
+        <p style={{ marginBottom: 0 }}>
+          Applications natives :{" "}
+          <Link href="/#apps">téléchargements Windows / Android</Link> · support
+          STICK RDC — sans mots de passe dans cette page.
+        </p>
+      </div>
+    </AppFrame>
+  );
+}
