@@ -1,9 +1,20 @@
 import { AppFrame } from "@/components/AppFrame";
 import { getBalance, getEtatParClasses } from "@/lib/accounting";
 import { getBilanSycebnl } from "@/lib/bilan";
+import { ensureBudgetSeed } from "@/lib/budget";
+import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
+import {
+  getCompteExploitation,
+  getEmploisRessources,
+  getExecutionBudgetaire,
+  getRecoTresorerie,
+  listAxesProjet,
+} from "@/lib/etats-sycebnl";
 import { getExerciceCourant } from "@/lib/exercice";
 import { query } from "@/lib/db";
 import { EtatsClient } from "./EtatsClient";
+
+export const dynamic = "force-dynamic";
 
 type LigneEtat = {
   classe: number;
@@ -75,17 +86,42 @@ async function loadBalanceLignes(
   }));
 }
 
+const TYPES_5 = new Set([
+  "emplois-ressources",
+  "execution-budgetaire",
+  "reco-tresorerie",
+  "bilan",
+  "compte-exploitation",
+  "tout",
+]);
+
 export default async function EtatsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; debut?: string; fin?: string }>;
+  searchParams: Promise<{
+    type?: string;
+    debut?: string;
+    fin?: string;
+    projet?: string;
+  }>;
 }) {
+  await ensureSycebnlSchema();
   const sp = await searchParams;
   const type = sp.type || "bilan";
   const exercice = await getExerciceCourant();
+  if (exercice?.id) {
+    await ensureBudgetSeed(exercice.id);
+  }
   const dateDebut = sp.debut || exercice?.dateDebut || "";
   const dateFin = sp.fin || exercice?.dateFin || "";
+  const axeProjetId = sp.projet || "";
   const period = {
+    dateDebut: dateDebut || undefined,
+    dateFin: dateFin || undefined,
+    exerciceId: exercice?.id,
+    axeProjetId: axeProjetId || undefined,
+  };
+  const periodSansAxe = {
     dateDebut: dateDebut || undefined,
     dateFin: dateFin || undefined,
     exerciceId: exercice?.id,
@@ -94,27 +130,55 @@ export default async function EtatsPage({
   let lignes: LigneEtat[] = [];
   let lignesBalance: LigneEtat[] = [];
   let bilan = null as Awaited<ReturnType<typeof getBilanSycebnl>> | null;
+  let emploisRessources = null as Awaited<
+    ReturnType<typeof getEmploisRessources>
+  > | null;
+  let compteExploitation = null as Awaited<
+    ReturnType<typeof getCompteExploitation>
+  > | null;
+  let recoTresorerie = null as Awaited<
+    ReturnType<typeof getRecoTresorerie>
+  > | null;
+  let executionBudgetaire = null as Awaited<
+    ReturnType<typeof getExecutionBudgetaire>
+  > | null;
   let totalChargesN1: number | undefined;
   let totalProduitsN1: number | undefined;
   let resultatN1: number | undefined;
 
+  const axes = await listAxesProjet();
+
   if (type === "tout") {
-    const [bilanRes, cdrRes, balRes, n1] = await Promise.all([
-      getBilanSycebnl(period),
-      getEtatParClasses({ classes: [6, 7], ...period }),
+    const [bilanRes, er, expl, reco, exec, balRes, n1] = await Promise.all([
+      getBilanSycebnl(periodSansAxe),
+      getEmploisRessources(period),
+      getCompteExploitation(period),
+      getRecoTresorerie(period),
+      getExecutionBudgetaire(period),
       loadBalanceLignes(dateDebut, dateFin, exercice?.id),
       loadCdrN1(exercice?.id),
     ]);
     bilan = bilanRes;
-    lignes = cdrRes.rows;
+    emploisRessources = er;
+    compteExploitation = expl;
+    recoTresorerie = reco;
+    executionBudgetaire = exec;
     lignesBalance = balRes;
     totalChargesN1 = n1.totalChargesN1;
     totalProduitsN1 = n1.totalProduitsN1;
     resultatN1 = n1.resultatN1;
   } else if (type === "bilan" || type === "annexes") {
-    bilan = await getBilanSycebnl(period);
-  } else if (type === "cdr" || type === "emplois-ressources") {
-    const res = await getEtatParClasses({ classes: [6, 7], ...period });
+    bilan = await getBilanSycebnl(periodSansAxe);
+  } else if (type === "emplois-ressources") {
+    emploisRessources = await getEmploisRessources(period);
+  } else if (type === "compte-exploitation") {
+    compteExploitation = await getCompteExploitation(period);
+  } else if (type === "reco-tresorerie") {
+    recoTresorerie = await getRecoTresorerie(period);
+  } else if (type === "execution-budgetaire") {
+    executionBudgetaire = await getExecutionBudgetaire(period);
+  } else if (type === "cdr") {
+    const res = await getEtatParClasses({ classes: [6, 7], ...periodSansAxe });
     lignes = res.rows;
     const n1 = await loadCdrN1(exercice?.id);
     totalChargesN1 = n1.totalChargesN1;
@@ -123,7 +187,7 @@ export default async function EtatsPage({
   } else if (type === "situation") {
     const res = await getEtatParClasses({
       classes: [1, 2, 3, 4, 5],
-      ...period,
+      ...periodSansAxe,
     });
     lignes = res.rows;
   } else {
@@ -137,23 +201,33 @@ export default async function EtatsPage({
     .filter((l) => l.classe === 7)
     .reduce((s, l) => s + Number(l.total_credit) - Number(l.total_debit), 0);
 
+  const sousTitre = TYPES_5.has(type)
+    ? "Cinq états financiers SYCEBNL projet / ONG"
+    : "Consultation complémentaire";
+
   return (
     <AppFrame>
       <h1>États financiers · OHADA SYCEBNL</h1>
       <p className="page-sub">
-        Bilan PDF formel · CDR · Emplois–ressources · Annexes · Tout voir
+        {sousTitre}
         {exercice ? ` · exercice ${exercice.code}` : ""}
       </p>
       <EtatsClient
         type={type}
         dateDebut={dateDebut}
         dateFin={dateFin}
+        axeProjetId={axeProjetId}
+        axesProjet={axes.rows}
         lignes={lignes}
         lignesBalance={lignesBalance}
         totalCharges={totalCharges}
         totalProduits={totalProduits}
         resultat={totalProduits - totalCharges}
         bilan={bilan}
+        emploisRessources={emploisRessources}
+        compteExploitation={compteExploitation}
+        recoTresorerie={recoTresorerie}
+        executionBudgetaire={executionBudgetaire}
         totalChargesN1={totalChargesN1}
         totalProduitsN1={totalProduitsN1}
         resultatN1={resultatN1}

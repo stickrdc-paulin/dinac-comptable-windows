@@ -43,6 +43,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
       "Tout ce que les autres rôles peuvent faire",
       "Gérer le plan comptable et les utilisateurs",
       "Valider / refuser les demandes d’enregistrement (Gmail) et attribuer le rôle",
+      "Paramétrer le budget prévisionnel",
       "Module RH bonus (agents / paiements)",
       "Exporter et consulter toute la traçabilité",
     ],
@@ -57,6 +58,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     peut: [
       "Créer / modifier le plan comptable",
       "Saisir et consulter écritures, journaux, grand livre, balance",
+      "Paramétrer le budget prévisionnel (sans bloquer la saisie)",
       "Gérer tiers, banque, états et exports métier",
       "Module RH bonus (agents / paiements)",
     ],
@@ -69,13 +71,14 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     resume:
       "Préparateur — prépare les écritures et les éléments RH agents (pas le plan ni la banque).",
     peut: [
-      "Préparer des écritures équilibrées",
+      "Préparer des écritures équilibrées (sans obligation budgétaire)",
       "Créer / modifier des tiers",
       "Module RH bonus : agents et préparation des paiements (uniquement ce module)",
-      "Consulter journaux, grand livre, balance, états et banque (lecture)",
+      "Consulter journaux, grand livre, balance, états, budget (lecture)",
     ],
     nePeutPas: [
       "Modifier le plan comptable",
+      "Modifier le budget prévisionnel",
       "Pointer ou importer un relevé bancaire (rôle Vérificateur)",
       "Changer les rôles ou droits des utilisateurs",
     ],
@@ -86,11 +89,12 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     peut: [
       "Créer un compte bancaire, importer un relevé CSV",
       "Pointer / dépointer les mouvements bancaires",
-      "Consulter journaux, grand livre, balance, états, tiers et RH (lecture)",
+      "Consulter journaux, grand livre, balance, états, budget, tiers et RH (lecture)",
     ],
     nePeutPas: [
       "Saisir ou modifier une écriture comptable",
       "Créer / modifier des tiers ou le plan comptable",
+      "Modifier le budget prévisionnel",
       "Préparer les paiements RH (Préparateur / Validateur / Ordonnateur)",
       "Changer les rôles utilisateurs",
     ],
@@ -99,12 +103,13 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     resume: "Lecteur — consultation seule, sans écriture ni préparation RH.",
     peut: [
       "Consulter plan, écritures, journaux, grand livre, balance",
-      "Consulter tiers, banque, RH, états et traçabilité",
+      "Consulter tiers, banque, RH, états, budget et traçabilité",
       "Télécharger les exports CSV (lecture)",
     ],
     nePeutPas: [
       "Saisir ou modifier une écriture",
       "Créer un tiers, pointer la banque, changer un rôle",
+      "Modifier le budget prévisionnel",
       "Préparer ou valider les paiements RH",
       "Modifier le plan comptable",
     ],
@@ -129,6 +134,11 @@ export function canSaisirEcritures(role: Role) {
 
 export function canManageUsers(role: Role) {
   return role === "administrateur";
+}
+
+/** Budget prévisionnel : Ordonnateur / Validateur paramètrent ; les autres en lecture. */
+export function canWriteBudget(role: Role) {
+  return role === "administrateur" || role === "validateur";
 }
 
 /** Tiers / lettrage (hors banque) */

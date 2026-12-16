@@ -70,14 +70,45 @@ const FAQ = [
     ),
   },
   {
+    id: "gmail",
+    titre: "Comment valider un compte Gmail ?",
+    corps: (
+      <>
+        <ol>
+          <li>
+            La personne se connecte avec « Continuer avec Google » : le compte
+            reste <strong>en attente</strong> (non opérationnel).
+          </li>
+          <li>
+            L&apos;Ordonnateur ouvre{" "}
+            <Link href="/utilisateurs">Droits / utilisateurs</Link> → section{" "}
+            <strong>Demandes d&apos;enregistrement</strong>.
+          </li>
+          <li>
+            Il choisit un des 5 niveaux (Ordonnateur, Validateur, Préparateur,
+            Vérificateur, Lecteur) puis clique <strong>Valider</strong>.
+          </li>
+          <li>
+            Après validation, la personne se reconnecte avec Google et accède
+            aux fonctions de son rôle.
+          </li>
+        </ol>
+      </>
+    ),
+  },
+  {
     id: "roles",
     titre: "Que peut faire chaque rôle ?",
     corps: (
       <>
         <p>
           Cinq comptes nominatifs (plafond DAO). Chaque utilisateur a un seul
-          rôle. L&apos;Ordonnateur peut changer un rôle dans{" "}
-          <Link href="/utilisateurs">Droits / utilisateurs</Link>.
+          rôle. L&apos;Ordonnateur peut changer un rôle et valider les demandes
+          Gmail dans <Link href="/utilisateurs">Droits / utilisateurs</Link>.
+        </p>
+        <p>
+          Le budget prévisionnel est paramétré par l&apos;Ordonnateur ou le
+          Validateur ; il ne bloque jamais la saisie d&apos;écritures.
         </p>
       </>
     ),
