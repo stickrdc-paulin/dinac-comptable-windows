@@ -430,10 +430,13 @@ export async function loginOrRegisterWithGoogle(
       [loginName, profile.name, profile.email, profile.sub]
     );
     const created = inserted.rows[0];
+    // $1 uuid (utilisateur_id) et $2 text (entite_id) — ne pas réutiliser le même
+    // paramètre sinon Postgres 42P08 « uuid versus text ».
     await query(
       `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
-       VALUES ($1, 'inscription_google', 'utilisateur', $1, $2::jsonb)`,
+       VALUES ($1, 'inscription_google', 'utilisateur', $2, $3::jsonb)`,
       [
+        created.id,
         created.id,
         JSON.stringify({
           email: profile.email,

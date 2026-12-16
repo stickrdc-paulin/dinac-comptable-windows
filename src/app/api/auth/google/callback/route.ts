@@ -86,10 +86,22 @@ export async function GET(req: Request) {
         ? "android"
         : "web";
 
-  const outcome = await loginOrRegisterWithGoogle(profile, {
-    setCookie: !native,
-    clientCategorie,
-  });
+  let outcome;
+  try {
+    outcome = await loginOrRegisterWithGoogle(profile, {
+      setCookie: !native,
+      clientCategorie,
+    });
+  } catch (e) {
+    console.error("[google/callback]", e);
+    return loginRedirect(req, {
+      gmail: "erreur",
+      msg:
+        e instanceof Error
+          ? e.message
+          : "Échec inscription / connexion Google.",
+    });
+  }
 
   if (outcome.status === "pending") {
     if (native) {
