@@ -11,10 +11,22 @@ type Ecriture = {
   piece: string | null;
   libelle: string;
   journal: string;
+  journal_libelle: string;
   saisi_par: string;
   total_debit: string;
   total_credit: string;
 };
+
+function formatMontant(value: string | number) {
+  return Number(value).toLocaleString("fr-FR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function estEquilibree(debit: string, credit: string) {
+  return Math.abs(Number(debit) - Number(credit)) < 0.005;
+}
 
 export function JournauxClient({
   journaux,
@@ -30,6 +42,10 @@ export function JournauxClient({
   dateFin: string;
 }) {
   const router = useRouter();
+  const journalFiltre = journaux.find((j) => j.code === code);
+  const titreEcritures = journalFiltre
+    ? `Écritures — ${journalFiltre.libelle} (${journalFiltre.code})`
+    : "Écritures — tous les journaux";
 
   function apply(form: HTMLFormElement) {
     const fd = new FormData(form);
@@ -59,7 +75,7 @@ export function JournauxClient({
               <option value="">Tous</option>
               {journaux.map((j) => (
                 <option key={j.code} value={j.code}>
-                  {j.code} — {j.libelle}
+                  {j.libelle} ({j.code})
                 </option>
               ))}
             </select>
@@ -77,7 +93,7 @@ export function JournauxClient({
           </button>
           {code ? (
             <Link className="btn secondary" href={`/ecritures?journal=${code}`}>
-              Saisir dans {code}
+              Saisir dans {journalFiltre?.libelle || code}
             </Link>
           ) : (
             <Link className="btn secondary" href="/ecritures">
@@ -92,21 +108,23 @@ export function JournauxClient({
         <table className="table">
           <thead>
             <tr>
+              <th>Journal</th>
               <th>Code</th>
-              <th>Libellé</th>
               <th>Type</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
             {journaux.map((j) => (
-              <tr key={j.code} className={code === j.code ? "clickable" : "clickable"}>
+              <tr key={j.code} className="clickable">
                 <td>
-                  <Link href={`/journaux?code=${j.code}&debut=${dateDebut}&fin=${dateFin}`}>
-                    {j.code}
+                  <Link
+                    href={`/journaux?code=${j.code}&debut=${dateDebut}&fin=${dateFin}`}
+                  >
+                    {j.libelle}
                   </Link>
                 </td>
-                <td>{j.libelle}</td>
+                <td>{j.code}</td>
                 <td>{j.type_journal}</td>
                 <td>
                   <Link href={`/ecritures?journal=${j.code}`}>Saisir</Link>
@@ -118,50 +136,77 @@ export function JournauxClient({
       </div>
 
       <div className="panel">
-        <h2>
-          Écritures
-          {code ? ` — journal ${code}` : " — tous journaux"}
-        </h2>
+        <h2>{titreEcritures}</h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Liste résumé des pièces : un montant par écriture. Ouvrez le détail
+          pour voir les comptes en débit et crédit.
+        </p>
         <table className="table">
           <thead>
             <tr>
               <th>Date</th>
               <th>Journal</th>
-              <th>N°</th>
+              <th>N° écriture</th>
               <th>Pièce</th>
               <th>Libellé</th>
-              <th className="num">Débit</th>
-              <th className="num">Crédit</th>
+              <th className="num">Montant</th>
+              <th>Statut</th>
               <th>Saisi par</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
-            {ecritures.map((e) => (
-              <tr
-                key={e.id}
-                className="clickable"
-                onClick={() => router.push(`/ecritures/${e.id}`)}
-              >
-                <td>{e.date_ecriture}</td>
-                <td>{e.journal}</td>
-                <td>{e.numero}</td>
-                <td>{e.piece || "—"}</td>
-                <td>
-                  <Link
-                    href={`/ecritures/${e.id}`}
-                    onClick={(ev) => ev.stopPropagation()}
-                  >
-                    {e.libelle}
-                  </Link>
-                </td>
-                <td className="num">{Number(e.total_debit).toFixed(2)}</td>
-                <td className="num">{Number(e.total_credit).toFixed(2)}</td>
-                <td>{e.saisi_par}</td>
-              </tr>
-            ))}
+            {ecritures.map((e) => {
+              const ok = estEquilibree(e.total_debit, e.total_credit);
+              const montant = formatMontant(e.total_debit);
+              return (
+                <tr
+                  key={e.id}
+                  className="clickable"
+                  onClick={() => router.push(`/ecritures/${e.id}`)}
+                >
+                  <td>{e.date_ecriture}</td>
+                  <td>
+                    <span>{e.journal_libelle || e.journal}</span>
+                    <div className="muted" style={{ fontSize: "0.78rem" }}>
+                      {e.journal}
+                    </div>
+                  </td>
+                  <td>
+                    {e.journal}-{e.numero}
+                  </td>
+                  <td>{e.piece || "—"}</td>
+                  <td>
+                    <Link
+                      href={`/ecritures/${e.id}`}
+                      onClick={(ev) => ev.stopPropagation()}
+                    >
+                      {e.libelle}
+                    </Link>
+                  </td>
+                  <td className="num">{montant}</td>
+                  <td>
+                    {ok ? (
+                      <span className="badge ok">Équilibrée</span>
+                    ) : (
+                      <span className="badge warn">Non équilibrée</span>
+                    )}
+                  </td>
+                  <td>{e.saisi_par}</td>
+                  <td>
+                    <Link
+                      href={`/ecritures/${e.id}`}
+                      onClick={(ev) => ev.stopPropagation()}
+                    >
+                      Détail
+                    </Link>
+                  </td>
+                </tr>
+              );
+            })}
             {ecritures.length === 0 ? (
               <tr>
-                <td colSpan={8} className="muted">
+                <td colSpan={9} className="muted">
                   Aucune écriture pour ce filtre.
                 </td>
               </tr>

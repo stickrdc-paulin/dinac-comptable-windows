@@ -423,12 +423,13 @@ export async function listEcrituresJournal(opts: {
     piece: string | null;
     libelle: string;
     journal: string;
+    journal_libelle: string;
     saisi_par: string;
     total_debit: string;
     total_credit: string;
   }>(
     `SELECT e.id, e.numero, e.date_ecriture::text, e.piece, e.libelle,
-            j.code AS journal, u.login AS saisi_par,
+            j.code AS journal, j.libelle AS journal_libelle, u.login AS saisi_par,
             COALESCE(SUM(l.debit),0)::text AS total_debit,
             COALESCE(SUM(l.credit),0)::text AS total_credit
      FROM ecritures e
@@ -439,7 +440,7 @@ export async function listEcrituresJournal(opts: {
        AND ($2::date IS NULL OR e.date_ecriture >= $2::date)
        AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
        AND ($4::uuid IS NULL OR e.exercice_id = $4)
-     GROUP BY e.id, j.code, u.login
+     GROUP BY e.id, j.code, j.libelle, u.login
      ORDER BY e.date_ecriture DESC, e.numero DESC
      LIMIT $5`,
     [

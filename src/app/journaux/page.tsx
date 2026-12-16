@@ -32,7 +32,8 @@ export default async function JournauxPage({
     <AppFrame>
       <h1>Journaux</h1>
       <p className="page-sub">
-        Consultation des écritures par journal et période
+        Consultation des écritures par journal et période — montant de chaque
+        pièce en résumé ; détail des comptes au clic
       </p>
       <JournauxClient
         journaux={journaux.rows}

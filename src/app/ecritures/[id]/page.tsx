@@ -15,6 +15,11 @@ export default async function EcritureDetailPage({
   const { entete, lignes } = detail;
   const totalDebit = lignes.reduce((s, l) => s + Number(l.debit), 0);
   const totalCredit = lignes.reduce((s, l) => s + Number(l.credit), 0);
+  const equilibre = Math.abs(totalDebit - totalCredit) < 0.005;
+  const montant = totalDebit.toLocaleString("fr-FR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
   return (
     <AppFrame>
@@ -22,11 +27,11 @@ export default async function EcritureDetailPage({
         Écriture {entete.journal}-{entete.numero}
       </h1>
       <p className="page-sub">
-        <Link href="/ecritures">← Retour saisie</Link>
-        {" · "}
         <Link href={`/journaux?code=${entete.journal}`}>
-          Journal {entete.journal}
+          ← Retour aux écritures ({entete.journal_libelle})
         </Link>
+        {" · "}
+        <Link href="/ecritures">Nouvelle saisie</Link>
       </p>
 
       <div className="panel detail-drawer">
@@ -38,7 +43,7 @@ export default async function EcritureDetailPage({
           <div>
             <span className="muted">Journal</span>
             <div>
-              {entete.journal} — {entete.journal_libelle}
+              {entete.journal_libelle} ({entete.journal})
             </div>
           </div>
           <div>
@@ -48,6 +53,18 @@ export default async function EcritureDetailPage({
           <div>
             <span className="muted">N° pièce</span>
             <div>{entete.piece || "—"}</div>
+          </div>
+          <div>
+            <span className="muted">Montant de la pièce</span>
+            <div>
+              {montant}
+              {" · "}
+              {equilibre ? (
+                <span className="badge ok">Équilibrée</span>
+              ) : (
+                <span className="badge warn">Non équilibrée</span>
+              )}
+            </div>
           </div>
           <div>
             <span className="muted">Saisi par</span>
@@ -60,7 +77,10 @@ export default async function EcritureDetailPage({
       </div>
 
       <div className="panel">
-        <h2>Lignes</h2>
+        <h2>Comptes mouvementés</h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Débit et crédit par compte (lecture comptable précise).
+        </p>
         <table className="table">
           <thead>
             <tr>
