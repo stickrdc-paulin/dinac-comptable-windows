@@ -5,8 +5,14 @@ contextBridge.exposeInMainWorld("dinac", {
   setConfig: (partial) => ipcRenderer.invoke("config:set", partial),
   login: (login, password) =>
     ipcRenderer.invoke("auth:login", { login, password }),
+  loginGoogle: () => ipcRenderer.invoke("auth:loginGoogle"),
   logout: () => ipcRenderer.invoke("auth:logout"),
   session: () => ipcRenderer.invoke("auth:session"),
+  onDeepLink: (cb) => {
+    const handler = (_e, data) => cb(data);
+    ipcRenderer.on("auth:deep-link", handler);
+    return () => ipcRenderer.removeListener("auth:deep-link", handler);
+  },
   online: () => ipcRenderer.invoke("net:online"),
   pull: () => ipcRenderer.invoke("sync:pull"),
   push: () => ipcRenderer.invoke("sync:push"),

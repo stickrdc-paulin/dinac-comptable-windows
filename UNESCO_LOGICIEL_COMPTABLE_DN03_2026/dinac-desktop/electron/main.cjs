@@ -700,6 +700,90 @@ function focusMainWindow() {
   }
   if (win.isMinimized()) win.restore();
   win.focus();
+  return win;
+}
+
+function parseDinacUrl(raw) {
+  const out = { url: String(raw || "") };
+  try {
+    const u = new URL(out.url);
+    out.host = u.hostname;
+    out.token = u.searchParams.get("token") || undefined;
+    out.expire_le = u.searchParams.get("expire_le") || undefined;
+    out.status = u.searchParams.get("status") || undefined;
+    out.email = u.searchParams.get("email") || undefined;
+    out.message = u.searchParams.get("message") || undefined;
+  } catch {
+    const m = /[?&]token=([^&]+)/.exec(out.url);
+    const e = /[?&]expire_le=([^&]+)/.exec(out.url);
+    const s = /[?&]status=([^&]+)/.exec(out.url);
+    if (m) out.token = decodeURIComponent(m[1]);
+    if (e) out.expire_le = decodeURIComponent(e[1]);
+    if (s) out.status = decodeURIComponent(s[1]);
+    if (/dinac:\/\/open/i.test(out.url)) out.host = "open";
+    if (/dinac:\/\/auth/i.test(out.url)) out.host = "auth";
+  }
+  if (out.host === "open" && out.token && !out.status) out.status = "ok";
+  return out;
+}
+
+async function applyDeepLinkSession(parsed) {
+  if (!parsed?.token) return { ok: false, erreur: "Jeton manquant." };
+  const cfg = loadConfig();
+  const base = String(cfg.apiUrl || "").replace(/\/$/, "");
+  let res;
+  try {
+    res = await fetch(`${base}/api/auth/me`, {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${parsed.token}`,
+      },
+    });
+  } catch (e) {
+    return {
+      ok: false,
+      erreur: "Internet requis pour finaliser la connexion Gmail.",
+      detail: e instanceof Error ? e.message : "network",
+    };
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.utilisateur) {
+    return { ok: false, erreur: data.erreur || "Jeton Gmail invalide." };
+  }
+  saveToken(parsed.token);
+  writeJson(userDataPaths().meta, {
+    ...readJson(userDataPaths().meta, {}),
+    user: data.utilisateur,
+    expire_le: parsed.expire_le || null,
+    logged_in_at: new Date().toISOString(),
+    poste_id: getPosteId(),
+  });
+  return {
+    ok: true,
+    utilisateur: data.utilisateur,
+    expire_le: parsed.expire_le || null,
+  };
+}
+
+async function handleProtocolUrl(rawUrl) {
+  const parsed = parseDinacUrl(rawUrl);
+  const win = focusMainWindow();
+  if (parsed.status === "ok" && parsed.token) {
+    const applied = await applyDeepLinkSession(parsed);
+    if (win && !win.isDestroyed()) {
+      win.webContents.send("auth:deep-link", {
+        ...parsed,
+        status: applied.ok ? "ok" : "error",
+        message: applied.ok ? undefined : applied.erreur,
+        utilisateur: applied.utilisateur,
+        expire_le: applied.expire_le || parsed.expire_le,
+      });
+    }
+    return;
+  }
+  if (win && !win.isDestroyed()) {
+    win.webContents.send("auth:deep-link", parsed);
+  }
 }
 
 const gotLock = app.requestSingleInstanceLock();
@@ -708,8 +792,9 @@ if (!gotLock) {
 } else {
   app.on("second-instance", (_event, argv) => {
     // Windows : dinac://… arrive dans argv
-    if (argv.some((a) => String(a).startsWith(`${PROTOCOL}://`))) {
-      focusMainWindow();
+    const deep = argv.find((a) => String(a).startsWith(`${PROTOCOL}://`));
+    if (deep) {
+      void handleProtocolUrl(deep);
     } else {
       focusMainWindow();
     }
@@ -724,6 +809,11 @@ app.whenReady().then(() => {
   buildAppMenu();
   createWindow();
   setupAutoUpdater();
+  // Cold start via dinac://…
+  const cold = process.argv.find((a) => String(a).startsWith(`${PROTOCOL}://`));
+  if (cold) {
+    setTimeout(() => void handleProtocolUrl(cold), 600);
+  }
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -731,7 +821,9 @@ app.whenReady().then(() => {
 
 app.on("open-url", (event, url) => {
   event.preventDefault();
-  if (String(url || "").startsWith(`${PROTOCOL}://`)) focusMainWindow();
+  if (String(url || "").startsWith(`${PROTOCOL}://`)) {
+    void handleProtocolUrl(url);
+  }
 });
 
 ipcMain.handle("app:version", () => ({
@@ -948,6 +1040,24 @@ ipcMain.handle("auth:login", async (_e, { login, password }) => {
     expire_le: data.expire_le,
     mode: "session_locale",
   };
+});
+
+ipcMain.handle("auth:loginGoogle", async () => {
+  const cfg = loadConfig();
+  const base = String(cfg.apiUrl || "").replace(/\/$/, "");
+  const url = `${base}/api/auth/google/start?client=desktop`;
+  try {
+    await shell.openExternal(url);
+    return { ok: true };
+  } catch (e) {
+    return {
+      ok: false,
+      erreur:
+        e instanceof Error
+          ? e.message
+          : "Impossible d’ouvrir le navigateur pour Google.",
+    };
+  }
 });
 
 ipcMain.handle("auth:logout", async () => {

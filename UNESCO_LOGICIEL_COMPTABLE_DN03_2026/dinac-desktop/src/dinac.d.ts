@@ -38,6 +38,7 @@ export type DinacApi = {
     erreur?: string;
     offline?: boolean;
   }>;
+  loginGoogle?: () => Promise<{ ok: boolean; erreur?: string }>;
   logout: () => Promise<{ ok: boolean }>;
   session: () => Promise<{
     ok: boolean;
@@ -46,6 +47,16 @@ export type DinacApi = {
     utilisateur: DinacUser | null;
     expire_le?: string | null;
   }>;
+  onDeepLink?: (
+    cb: (data: {
+      status?: string;
+      token?: string;
+      expire_le?: string;
+      email?: string;
+      message?: string;
+      url?: string;
+    }) => void
+  ) => () => void;
   online: () => Promise<{
     online: boolean;
     status?: number;

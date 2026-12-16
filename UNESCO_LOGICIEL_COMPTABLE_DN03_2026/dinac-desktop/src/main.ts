@@ -338,6 +338,10 @@ function renderLogin() {
     <h1>DINAC Comptable · SYCEBNL</h1>
     <p>Validation <strong>uniquement en ligne</strong>. Ensuite : tous les modules en session locale offline.</p>
     ${error ? `<div class="err">${esc(error)}</div>` : ""}
+    ${message && !user ? `<div class="okmsg">${esc(message)}</div>` : ""}
+    <button type="button" class="btn-google" id="btn-gmail">Continuer avec Google</button>
+    <p class="hint">Nouveau Gmail : en attente jusqu’à validation Ordonnateur (qui attribue le rôle). Max 2 sessions (catégories différentes).</p>
+    <p class="hint" style="text-align:center;margin:.5rem 0">— ou identifiant —</p>
     <label>Identifiant</label><input id="login" required />
     <label>Mot de passe</label><input id="password" type="password" required />
     <button type="submit" id="btn-login">Connexion (Internet requis)</button>
@@ -363,6 +367,28 @@ function renderLogin() {
   void window.dinac.getConfig().then((c) => {
     (document.getElementById("apiUrl") as HTMLInputElement).value = c.apiUrl;
     (document.getElementById("nasPath") as HTMLInputElement).value = c.nasPath || "";
+  });
+  document.getElementById("btn-gmail")?.addEventListener("click", async () => {
+    error = "";
+    message = "Ouverture de Google dans le navigateur…";
+    renderLogin();
+    const st = await window.dinac.online();
+    if (!st.online) {
+      error = "Internet requis pour Gmail.";
+      message = "";
+      renderLogin();
+      return;
+    }
+    await window.dinac.setConfig({
+      apiUrl: (document.getElementById("apiUrl") as HTMLInputElement).value,
+      nasPath: (document.getElementById("nasPath") as HTMLInputElement).value,
+    });
+    const res = await window.dinac.loginGoogle?.();
+    if (res && !res.ok) {
+      error = res.erreur || "Impossible d’ouvrir Google.";
+      message = "";
+      renderLogin();
+    }
   });
   document.querySelectorAll(".demo-account-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -2280,9 +2306,46 @@ function watchNativeMenu() {
   });
 }
 
+function watchDeepLinks() {
+  window.dinac.onDeepLink?.((data) => {
+    void (async () => {
+      if (data.status === "ok" && data.utilisateur) {
+        user = data.utilisateur as User;
+        expireLe = data.expire_le || null;
+        error = "";
+        message = "Connexion Gmail réussie.";
+        await doSync(true);
+        startSyncLoop((await window.dinac.getConfig()).syncIntervalSec);
+        render();
+        return;
+      }
+      if (data.status === "pending") {
+        error = "";
+        message =
+          `Demande Gmail enregistrée${data.email ? ` (${data.email})` : ""}. ` +
+          `Un Ordonnateur doit valider le compte et attribuer un rôle.`;
+        renderLogin();
+        return;
+      }
+      if (data.status === "refuse") {
+        message = "";
+        error = `Inscription refusée${data.email ? ` (${data.email})` : ""}.`;
+        renderLogin();
+        return;
+      }
+      if (data.status === "error" || data.message) {
+        message = "";
+        error = data.message || "Échec connexion Gmail.";
+        renderLogin();
+      }
+    })();
+  });
+}
+
 async function boot() {
   watchUpdates();
   watchNativeMenu();
+  watchDeepLinks();
   try {
     const v = await window.dinac.getVersion?.();
     appVersion = v?.version || "";
