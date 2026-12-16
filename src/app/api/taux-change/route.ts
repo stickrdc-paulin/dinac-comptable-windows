@@ -22,8 +22,8 @@ export async function GET(req: Request) {
   ]);
   return NextResponse.json({
     date: pair.date,
-    tauxUsdCdf: pair.tauxUsdCdf,
-    tauxCdfUsd: pair.tauxCdfUsd,
+    tauxAchatUsd: pair.tauxAchatUsd,
+    tauxVenteUsd: pair.tauxVenteUsd,
     historique,
   });
 }
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         erreur:
-          "Seul l’ordonnateur peut fixer et valider les taux USD → CDF et CDF → USD (Paramètres → Taux de change).",
+          "Seul l’ordonnateur peut fixer et valider les taux d’achat et de vente USD (Paramètres → Taux de change).",
       },
       { status: 403 }
     );
@@ -46,16 +46,16 @@ export async function POST(req: Request) {
   await ensureSycebnlSchema();
   const body = await req.json().catch(() => null);
   const dateTaux = String(body?.dateTaux || "").slice(0, 10);
-  const tauxUsdCdf = Number(body?.tauxUsdCdf);
-  const tauxCdfUsd = Number(body?.tauxCdfUsd);
+  const tauxAchatUsd = Number(body?.tauxAchatUsd);
+  const tauxVenteUsd = Number(body?.tauxVenteUsd);
   if (!dateTaux) {
     return NextResponse.json({ erreur: "Date d’effet requise." }, { status: 400 });
   }
-  if (!(tauxUsdCdf > 0) || !(tauxCdfUsd > 0)) {
+  if (!(tauxAchatUsd > 0) || !(tauxVenteUsd > 0)) {
     return NextResponse.json(
       {
         erreur:
-          "Les deux taux sont obligatoires et doivent être > 0 (USD → CDF et CDF → USD).",
+          "Les deux taux sont obligatoires et doivent être > 0 (achat et vente : FC pour 1 USD).",
       },
       { status: 400 }
     );
@@ -63,16 +63,16 @@ export async function POST(req: Request) {
   try {
     const pair = await upsertTauxPairAdmin({
       dateTaux,
-      tauxUsdCdf,
-      tauxCdfUsd,
+      tauxAchatUsd,
+      tauxVenteUsd,
       sourceInfo: body?.sourceInfo
         ? String(body.sourceInfo)
         : "parametre-admin",
     });
     return NextResponse.json(
       {
-        tauxUsdCdf: pair.usdCdf,
-        tauxCdfUsd: pair.cdfUsd,
+        tauxAchatUsd: pair.achat,
+        tauxVenteUsd: pair.vente,
       },
       { status: 201 }
     );
@@ -81,6 +81,8 @@ export async function POST(req: Request) {
     const map: Record<string, string> = {
       DEVISES_IDENTIQUES: "Choisir deux devises différentes.",
       TAUX_INVALIDE: "Taux invalide (doit être > 0).",
+      TAUX_FC_PAR_USD_ATTENDU:
+        "Indiquer les taux en FC pour 1 USD (ex. achat 2300, vente 2280) — plus de taux inverse.",
     };
     return NextResponse.json({ erreur: map[msg] || msg }, { status: 400 });
   }

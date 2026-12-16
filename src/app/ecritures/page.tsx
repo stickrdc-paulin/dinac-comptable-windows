@@ -85,8 +85,8 @@ export default async function EcrituresPage({
         ecritures={ecritures.rows}
         canWrite={user ? canSaisirEcritures(user.role) : false}
         journalInitial={journalInitial}
-        tauxUsdCdfInitial={tauxPair.tauxUsdCdf}
-        tauxCdfUsdInitial={tauxPair.tauxCdfUsd}
+        tauxAchatUsdInitial={tauxPair.tauxAchatUsd}
+        tauxVenteUsdInitial={tauxPair.tauxVenteUsd}
       />
     </AppFrame>
   );

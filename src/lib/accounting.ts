@@ -5,7 +5,7 @@ import {
   validateEcritureSycebnl,
 } from "./sycebnl-rules.js";
 import { savePieceJointeLocale } from "./pieces";
-import { getTauxUsdCdf } from "./taux-change";
+import { getTauxAchatUsd } from "./taux-change";
 import {
   controlerFondsPrealables,
   messageFondsInsuffisants,
@@ -84,20 +84,20 @@ export async function createEcritureEquilibree(input: {
       const d = String(l.devise || c?.devise || "CDF").toUpperCase();
       return d === "USD";
     });
-    let tauxUsdCdfJour = 0;
+    let tauxAchatUsdJour = 0;
     if (needsUsdTaux) {
-      const t = await getTauxUsdCdf(input.dateEcriture);
+      const t = await getTauxAchatUsd(input.dateEcriture);
       if (!(t && t > 0)) throw new Error("TAUX_MANQUANT");
-      tauxUsdCdfJour = t;
+      tauxAchatUsdJour = t;
     }
 
-    // Enrichir devise / taux_cdf (défaut compte ; CDF = 1 ; USD = paramètre admin).
+    // Enrichir devise / taux_cdf (défaut compte ; CDF = 1 ; USD = taux d’achat admin).
     const lignesEnrichies: LigneSaisie[] = input.lignes.map((l) => {
       const c = comptesById.get(l.compteId);
       const devise = String(l.devise || c?.devise || "CDF").toUpperCase();
       let taux = 1;
       if (devise === "USD") {
-        taux = tauxUsdCdfJour;
+        taux = tauxAchatUsdJour;
       }
       return {
         ...l,

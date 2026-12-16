@@ -162,11 +162,20 @@ BEGIN
 END;
 $$;
 
+-- Achat / vente USD : tous deux en FC pour 1 USD (défauts Stick 2300 / 2280).
 INSERT INTO taux_change (date_taux, devise_source, devise_cible, taux, source_info)
 VALUES
-  (CURRENT_DATE, 'USD', 'CDF', 2850, 'seed'),
-  (CURRENT_DATE, 'CDF', 'USD', ROUND((1::numeric / 2850), 6), 'seed')
+  (CURRENT_DATE, 'USD', 'CDF', 2300, 'seed|achat'),
+  (CURRENT_DATE, 'CDF', 'USD', 2280, 'seed|vente')
 ON CONFLICT (date_taux, devise_source, devise_cible) DO NOTHING;
+
+-- Migrer un ancien taux inverse CDF→USD (< 1) vers FC pour 1 USD.
+UPDATE taux_change
+SET taux = ROUND((1::numeric / NULLIF(taux, 0)), 6),
+    source_info = COALESCE(source_info, '') || '|migre-fc-par-usd'
+WHERE devise_source = 'CDF' AND devise_cible = 'USD'
+  AND taux > 0 AND taux < 1
+  AND (source_info IS NULL OR source_info NOT LIKE '%migre-fc-par-usd%');
 
 CREATE TABLE IF NOT EXISTS rh_parametres (
   cle          TEXT PRIMARY KEY,

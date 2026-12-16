@@ -1,5 +1,9 @@
 import { query } from "./db";
-import { DeviseCode, normalizeDevise } from "./currency";
+import {
+  asFcParUsd,
+  DeviseCode,
+  normalizeDevise,
+} from "./currency";
 
 export type TauxChangeRow = {
   id: string;
@@ -12,11 +16,17 @@ export type TauxChangeRow = {
 
 export type TauxPairJour = {
   date: string;
-  /** USD → CDF : combien de CDF pour 1 USD (dépenses / conversion USD vers CDF). */
-  tauxUsdCdf: number | null;
-  /** CDF → USD : combien d’USD pour 1 CDF (taux inverse admin, distinct). */
-  tauxCdfUsd: number | null;
+  /** Achat USD : combien de FC pour 1 USD. */
+  tauxAchatUsd: number | null;
+  /** Vente USD : combien de FC pour 1 USD (paramètre distinct). */
+  tauxVenteUsd: number | null;
 };
+
+/** Défauts Stick : achat 2300 / vente 2280 FC pour 1 USD. */
+export const TAUX_ACHAT_USD_DEFAUT = 2300;
+export const TAUX_VENTE_USD_DEFAUT = 2280;
+
+export { asFcParUsd, libellePaireTaux } from "./currency";
 
 async function getTauxDirect(
   dateIso: string,
@@ -36,23 +46,28 @@ async function getTauxDirect(
   return t > 0 ? t : null;
 }
 
-/** Taux USD→CDF le plus récent à la date (ou avant). */
+/** Taux d’achat USD (FC pour 1 USD) — stocké USD→CDF. */
+export async function getTauxAchatUsd(dateIso: string): Promise<number | null> {
+  return asFcParUsd(await getTauxDirect(dateIso, "USD", "CDF"));
+}
+
+/** Taux de vente USD (FC pour 1 USD) — stocké sur la paire CDF→USD (valeur FC/USD). */
+export async function getTauxVenteUsd(dateIso: string): Promise<number | null> {
+  return asFcParUsd(await getTauxDirect(dateIso, "CDF", "USD"));
+}
+
+/** @deprecated alias lecture — préférer getTauxAchatUsd */
 export async function getTauxUsdCdf(dateIso: string): Promise<number | null> {
-  return getTauxDirect(dateIso, "USD", "CDF");
+  return getTauxAchatUsd(dateIso);
 }
 
-/** Taux CDF→USD le plus récent à la date (ou avant) — paramètre distinct. */
-export async function getTauxCdfUsd(dateIso: string): Promise<number | null> {
-  return getTauxDirect(dateIso, "CDF", "USD");
-}
-
-/** Les deux taux admin du jour (jamais dérivés l’un de l’autre). */
+/** Les deux taux admin du jour (tous deux en FC pour 1 USD). */
 export async function getTauxPairJour(dateIso: string): Promise<TauxPairJour> {
-  const [tauxUsdCdf, tauxCdfUsd] = await Promise.all([
-    getTauxUsdCdf(dateIso),
-    getTauxCdfUsd(dateIso),
+  const [tauxAchatUsd, tauxVenteUsd] = await Promise.all([
+    getTauxAchatUsd(dateIso),
+    getTauxVenteUsd(dateIso),
   ]);
-  return { date: dateIso, tauxUsdCdf, tauxCdfUsd };
+  return { date: dateIso, tauxAchatUsd, tauxVenteUsd };
 }
 
 export async function listTauxChange(limit = 30): Promise<TauxChangeRow[]> {
@@ -99,33 +114,38 @@ export async function upsertTauxChange(input: {
 }
 
 /**
- * Fixe les deux taux admin du jour (USD→CDF et CDF→USD), indépendants.
+ * Fixe les deux taux admin du jour (achat + vente), tous deux en FC pour 1 USD.
  * Aucun calcul d’inverse : l’ordonnateur valide les deux valeurs.
+ *
+ * Stockage :
+ * - achat → ligne USD→CDF
+ * - vente → ligne CDF→USD (valeur = FC pour 1 USD, pas un inverse)
  */
 export async function upsertTauxPairAdmin(input: {
   dateTaux: string;
-  tauxUsdCdf: number;
-  tauxCdfUsd: number;
+  tauxAchatUsd: number;
+  tauxVenteUsd: number;
   sourceInfo?: string;
-}): Promise<{ usdCdf: TauxChangeRow; cdfUsd: TauxChangeRow }> {
-  const usd = Number(input.tauxUsdCdf);
-  const cdf = Number(input.tauxCdfUsd);
-  if (!(usd > 0) || !(cdf > 0)) throw new Error("TAUX_INVALIDE");
+}): Promise<{ achat: TauxChangeRow; vente: TauxChangeRow }> {
+  const achat = Number(input.tauxAchatUsd);
+  const vente = Number(input.tauxVenteUsd);
+  if (!(achat > 0) || !(vente > 0)) throw new Error("TAUX_INVALIDE");
+  if (achat < 1 || vente < 1) throw new Error("TAUX_FC_PAR_USD_ATTENDU");
   const note = input.sourceInfo || "parametre-admin";
 
-  const usdCdf = await upsertTauxChange({
+  const rowAchat = await upsertTauxChange({
     dateTaux: input.dateTaux,
     deviseSource: "USD",
     deviseCible: "CDF",
-    taux: usd,
-    sourceInfo: note,
+    taux: achat,
+    sourceInfo: note.startsWith("achat") ? note : `achat|${note}`,
   });
-  const cdfUsd = await upsertTauxChange({
+  const rowVente = await upsertTauxChange({
     dateTaux: input.dateTaux,
     deviseSource: "CDF",
     deviseCible: "USD",
-    taux: cdf,
-    sourceInfo: note,
+    taux: vente,
+    sourceInfo: note.startsWith("vente") ? note : `vente|${note}`,
   });
-  return { usdCdf, cdfUsd };
+  return { achat: rowAchat, vente: rowVente };
 }

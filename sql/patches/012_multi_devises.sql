@@ -64,9 +64,9 @@ BEGIN
 END;
 $$;
 
--- Taux indicatif si aucun saisi (peut être écrasé).
+-- Achat / vente USD : tous deux en FC pour 1 USD (défauts Stick 2300 / 2280).
 INSERT INTO taux_change (date_taux, devise_source, devise_cible, taux, source_info)
 VALUES
-  (CURRENT_DATE, 'USD', 'CDF', 2850, 'seed'),
-  (CURRENT_DATE, 'CDF', 'USD', ROUND((1::numeric / 2850), 6), 'seed')
+  (CURRENT_DATE, 'USD', 'CDF', 2300, 'seed|achat'),
+  (CURRENT_DATE, 'CDF', 'USD', 2280, 'seed|vente')
 ON CONFLICT (date_taux, devise_source, devise_cible) DO NOTHING;

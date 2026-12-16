@@ -2,13 +2,13 @@
 
 import { FormEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { asFcParUsd, libellePaireTaux } from "@/lib/currency";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 
-/** Affiche correctement les petits taux (ex. CDF → USD ≈ 0,000351). */
 function formatTaux(n: number | null | undefined): string {
   if (n == null || !(Number(n) > 0)) return "non défini";
   return Number(n).toLocaleString("fr-FR", {
-    maximumFractionDigits: 8,
+    maximumFractionDigits: 4,
     minimumFractionDigits: 0,
   });
 }
@@ -23,14 +23,14 @@ type TauxRow = {
 };
 
 export function ParametresChangeClient({
-  tauxUsdCdf,
-  tauxCdfUsd,
+  tauxAchatUsd,
+  tauxVenteUsd,
   historique,
   canWrite,
   dateInitiale,
 }: {
-  tauxUsdCdf: number | null;
-  tauxCdfUsd: number | null;
+  tauxAchatUsd: number | null;
+  tauxVenteUsd: number | null;
   historique: TauxRow[];
   canWrite: boolean;
   dateInitiale: string;
@@ -38,11 +38,11 @@ export function ParametresChangeClient({
   const router = useRouter();
   const submitLock = useRef(false);
   const [dateTaux, setDateTaux] = useState(dateInitiale);
-  const [usdCdf, setUsdCdf] = useState(
-    tauxUsdCdf && tauxUsdCdf > 0 ? String(tauxUsdCdf) : ""
+  const [achat, setAchat] = useState(
+    tauxAchatUsd && tauxAchatUsd > 0 ? String(tauxAchatUsd) : ""
   );
-  const [cdfUsd, setCdfUsd] = useState(
-    tauxCdfUsd && tauxCdfUsd > 0 ? String(tauxCdfUsd) : ""
+  const [vente, setVente] = useState(
+    tauxVenteUsd && tauxVenteUsd > 0 ? String(tauxVenteUsd) : ""
   );
   const [sourceInfo, setSourceInfo] = useState("parametre-admin");
   const [busy, setBusy] = useState(false);
@@ -56,11 +56,17 @@ export function ParametresChangeClient({
     setOk("");
     setBusy(true);
     try {
-      const tUsd = Number(usdCdf);
-      const tCdf = Number(cdfUsd);
-      if (!(tUsd > 0) || !(tCdf > 0)) {
+      const tAchat = Number(achat);
+      const tVente = Number(vente);
+      if (!(tAchat > 0) || !(tVente > 0)) {
         setErreur(
-          "Indiquer les deux taux (USD → CDF et CDF → USD), strictement positifs."
+          "Indiquer les deux taux (achat et vente USD), en FC pour 1 USD, strictement positifs."
+        );
+        return;
+      }
+      if (tAchat < 1 || tVente < 1) {
+        setErreur(
+          "Les taux s’expriment en FC pour 1 USD (ex. 2300 et 2280) — plus de taux inverse."
         );
         return;
       }
@@ -69,8 +75,8 @@ export function ParametresChangeClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           dateTaux,
-          tauxUsdCdf: tUsd,
-          tauxCdfUsd: tCdf,
+          tauxAchatUsd: tAchat,
+          tauxVenteUsd: tVente,
           sourceInfo: sourceInfo || "parametre-admin",
         }),
       });
@@ -80,7 +86,7 @@ export function ParametresChangeClient({
         return;
       }
       setOk(
-        `Taux validés pour le ${dateTaux} : USD → CDF = ${formatTaux(tUsd)} ; CDF → USD = ${formatTaux(tCdf)}.`
+        `Taux validés pour le ${dateTaux} : achat = ${formatTaux(tAchat)} FC / 1 USD ; vente = ${formatTaux(tVente)} FC / 1 USD.`
       );
       router.refresh();
     } finally {
@@ -91,22 +97,21 @@ export function ParametresChangeClient({
   return (
     <>
       <div className="panel">
-        <h2>Deux taux du jour (paramètre admin)</h2>
+        <h2>Taux d’achat et de vente USD (paramètre admin)</h2>
         <p className="page-sub" style={{ marginTop: 0 }}>
-          En vigueur à la saisie :
+          En vigueur à la saisie — les deux en FC pour 1 USD :
         </p>
         <ul className="page-sub" style={{ marginTop: 0 }}>
           <li>
-            <strong>USD → CDF</strong> (payer / convertir une dépense USD en
-            CDF) :{" "}
-            {tauxUsdCdf && tauxUsdCdf > 0
-              ? `${formatTaux(tauxUsdCdf)} CDF pour 1 USD`
+            <strong>Achat USD</strong> (conversion USD → FC) :{" "}
+            {tauxAchatUsd && tauxAchatUsd > 0
+              ? `${formatTaux(tauxAchatUsd)} FC pour 1 USD`
               : "non défini"}
           </li>
           <li>
-            <strong>CDF → USD</strong> (taux inverse) :{" "}
-            {tauxCdfUsd && tauxCdfUsd > 0
-              ? `${formatTaux(tauxCdfUsd)} USD pour 1 CDF`
+            <strong>Vente USD</strong> (conversion FC → USD) :{" "}
+            {tauxVenteUsd && tauxVenteUsd > 0
+              ? `${formatTaux(tauxVenteUsd)} FC pour 1 USD`
               : "non défini"}
           </li>
         </ul>
@@ -122,31 +127,32 @@ export function ParametresChangeClient({
               />
             </label>
             <label>
-              Taux USD → CDF
+              Taux d’achat USD
               <input
                 className="num"
                 inputMode="decimal"
                 required
-                placeholder="ex. 2850"
-                value={usdCdf}
-                onChange={(e) => setUsdCdf(e.target.value)}
+                placeholder="ex. 2300"
+                value={achat}
+                onChange={(e) => setAchat(e.target.value)}
               />
               <span className="muted" style={{ fontSize: "0.85em" }}>
-                Combien de CDF pour 1 USD
+                Combien de FC pour 1 USD (achat)
               </span>
             </label>
             <label>
-              Taux CDF → USD
+              Taux de vente USD
               <input
                 className="num"
                 inputMode="decimal"
                 required
-                placeholder="ex. 0,000351"
-                value={cdfUsd}
-                onChange={(e) => setCdfUsd(e.target.value)}
+                placeholder="ex. 2280"
+                value={vente}
+                onChange={(e) => setVente(e.target.value)}
               />
               <span className="muted" style={{ fontSize: "0.85em" }}>
-                Combien d’USD pour 1 CDF (valeur distincte, pas un calcul auto)
+                Combien de FC pour 1 USD (vente) — valeur distincte, pas un
+                calcul auto
               </span>
             </label>
             <label>
@@ -179,22 +185,23 @@ export function ParametresChangeClient({
           <thead>
             <tr>
               <th>Date</th>
-              <th>Paire</th>
-              <th className="num">Taux</th>
+              <th>Nature</th>
+              <th className="num">FC / 1 USD</th>
               <th>Source</th>
             </tr>
           </thead>
           <tbody>
-            {historique.map((r) => (
-              <tr key={r.id}>
-                <td>{r.date_taux}</td>
-                <td>
-                  {r.devise_source} → {r.devise_cible}
-                </td>
-                <td className="num">{formatTaux(Number(r.taux))}</td>
-                <td>{r.source_info || "—"}</td>
-              </tr>
-            ))}
+            {historique.map((r) => {
+              const fc = asFcParUsd(Number(r.taux));
+              return (
+                <tr key={r.id}>
+                  <td>{r.date_taux}</td>
+                  <td>{libellePaireTaux(r.devise_source, r.devise_cible)}</td>
+                  <td className="num">{formatTaux(fc)}</td>
+                  <td>{r.source_info || "—"}</td>
+                </tr>
+              );
+            })}
             {historique.length === 0 ? (
               <tr>
                 <td colSpan={4} className="muted">

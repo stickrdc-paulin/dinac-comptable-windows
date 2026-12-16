@@ -57,8 +57,8 @@ export function EcrituresClient({
   ecritures,
   canWrite,
   journalInitial,
-  tauxUsdCdfInitial,
-  tauxCdfUsdInitial,
+  tauxAchatUsdInitial,
+  tauxVenteUsdInitial,
 }: {
   comptes: Compte[];
   journaux: Journal[];
@@ -66,8 +66,8 @@ export function EcrituresClient({
   ecritures: Ecriture[];
   canWrite: boolean;
   journalInitial?: string;
-  tauxUsdCdfInitial?: number | null;
-  tauxCdfUsdInitial?: number | null;
+  tauxAchatUsdInitial?: number | null;
+  tauxVenteUsdInitial?: number | null;
 }) {
   const router = useRouter();
   const defaultJournal =
@@ -90,11 +90,15 @@ export function EcrituresClient({
   const [compteCreditId, setCompteCreditId] = useState("");
   const [montantUnique, setMontantUnique] = useState("");
   const [deviseSaisie, setDeviseSaisie] = useState<DeviseCode>("CDF");
-  const [tauxUsdCdf, setTauxUsdCdf] = useState(
-    tauxUsdCdfInitial && tauxUsdCdfInitial > 0 ? String(tauxUsdCdfInitial) : ""
+  const [tauxAchatUsd, setTauxAchatUsd] = useState(
+    tauxAchatUsdInitial && tauxAchatUsdInitial > 0
+      ? String(tauxAchatUsdInitial)
+      : ""
   );
-  const [tauxCdfUsd, setTauxCdfUsd] = useState(
-    tauxCdfUsdInitial && tauxCdfUsdInitial > 0 ? String(tauxCdfUsdInitial) : ""
+  const [tauxVenteUsd, setTauxVenteUsd] = useState(
+    tauxVenteUsdInitial && tauxVenteUsdInitial > 0
+      ? String(tauxVenteUsdInitial)
+      : ""
   );
   const [soldesTreso, setSoldesTreso] = useState<Record<string, number>>({});
   const [lignes, setLignes] = useState<Ligne[]>([
@@ -150,14 +154,14 @@ export function EcrituresClient({
         const res = await fetch(`/api/taux-change?date=${dateEcriture}`);
         const data = await res.json().catch(() => ({}));
         if (!cancelled) {
-          setTauxUsdCdf(
-            data.tauxUsdCdf && Number(data.tauxUsdCdf) > 0
-              ? String(data.tauxUsdCdf)
+          setTauxAchatUsd(
+            data.tauxAchatUsd && Number(data.tauxAchatUsd) > 0
+              ? String(data.tauxAchatUsd)
               : ""
           );
-          setTauxCdfUsd(
-            data.tauxCdfUsd && Number(data.tauxCdfUsd) > 0
-              ? String(data.tauxCdfUsd)
+          setTauxVenteUsd(
+            data.tauxVenteUsd && Number(data.tauxVenteUsd) > 0
+              ? String(data.tauxVenteUsd)
               : ""
           );
         }
@@ -204,8 +208,8 @@ export function EcrituresClient({
         deviseCredit,
         montant: Number(montantUnique),
         deviseSaisie,
-        tauxUsdCdf: Number(tauxUsdCdf) || 0,
-        tauxCdfUsd: Number(tauxCdfUsd) || 0,
+        tauxAchatUsd: Number(tauxAchatUsd) || 0,
+        tauxVenteUsd: Number(tauxVenteUsd) || 0,
       });
     } catch {
       return null;
@@ -218,8 +222,8 @@ export function EcrituresClient({
     deviseCredit,
     montantUnique,
     deviseSaisie,
-    tauxUsdCdf,
-    tauxCdfUsd,
+    tauxAchatUsd,
+    tauxVenteUsd,
   ]);
 
   const totaux = useMemo(() => {
@@ -362,19 +366,19 @@ export function EcrituresClient({
           return;
         }
         if (mixte) {
-          const needUsdCdf =
+          const needAchat =
             deviseSaisie === "USD" ||
             deviseDebit === "CDF" ||
             deviseCredit === "CDF";
-          const needCdfUsd =
+          const needVente =
             deviseSaisie === "CDF" &&
             (deviseDebit === "USD" || deviseCredit === "USD");
           if (
-            (needUsdCdf && !(Number(tauxUsdCdf) > 0)) ||
-            (needCdfUsd && !(Number(tauxCdfUsd) > 0))
+            (needAchat && !(Number(tauxAchatUsd) > 0)) ||
+            (needVente && !(Number(tauxVenteUsd) > 0))
           ) {
             setErreur(
-              "Taux admin manquant (USD → CDF et/ou CDF → USD) : l’ordonnateur doit les valider dans Paramètres → Taux de change."
+              "Taux admin manquant (achat et/ou vente USD) : l’ordonnateur doit les valider dans Paramètres → Taux de change."
             );
             return;
           }
@@ -393,8 +397,8 @@ export function EcrituresClient({
             deviseCredit,
             montant: m,
             deviseSaisie,
-            tauxUsdCdf: Number(tauxUsdCdf) || 0,
-            tauxCdfUsd: Number(tauxCdfUsd) || 0,
+            tauxAchatUsd: Number(tauxAchatUsd) || 0,
+            tauxVenteUsd: Number(tauxVenteUsd) || 0,
             libelle,
           });
           payloadLignes = built.lignes;
@@ -402,7 +406,7 @@ export function EcrituresClient({
           const code = err instanceof Error ? err.message : "ECRITURE_INVALIDE";
           setErreur(
             code === "TAUX_MANQUANT"
-              ? "Taux admin manquant : validez USD → CDF et CDF → USD dans Paramètres → Taux de change."
+              ? "Taux admin manquant : validez l’achat et la vente USD (FC pour 1 USD) dans Paramètres → Taux de change."
               : code === "ECRITURE_NON_EQUILIBREE"
                 ? "Écriture non équilibrée après conversion."
                 : "Saisie refusée."
@@ -700,33 +704,33 @@ export function EcrituresClient({
                 />
               </label>
               <label>
-                Taux USD → CDF (admin)
+                Taux d’achat USD (admin)
                 <input
                   className="num"
                   readOnly
                   tabIndex={-1}
                   title="Fixé par l’ordonnateur — Paramètres → Taux de change"
                   placeholder="Non défini"
-                  value={tauxUsdCdf}
+                  value={tauxAchatUsd}
                   aria-readonly="true"
                 />
                 <span className="muted" style={{ fontSize: "0.85em" }}>
-                  Lecture seule — dépenses USD → CDF
+                  Lecture seule — FC pour 1 USD (achat)
                 </span>
               </label>
               <label>
-                Taux CDF → USD (admin)
+                Taux de vente USD (admin)
                 <input
                   className="num"
                   readOnly
                   tabIndex={-1}
                   title="Fixé par l’ordonnateur — Paramètres → Taux de change"
                   placeholder="Non défini"
-                  value={tauxCdfUsd}
+                  value={tauxVenteUsd}
                   aria-readonly="true"
                 />
                 <span className="muted" style={{ fontSize: "0.85em" }}>
-                  Lecture seule — taux inverse ·{" "}
+                  Lecture seule — FC pour 1 USD (vente) ·{" "}
                   <Link href="/parametres-change">Paramètres → Taux de change</Link>
                 </span>
               </label>

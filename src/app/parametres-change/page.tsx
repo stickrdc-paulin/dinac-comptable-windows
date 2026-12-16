@@ -19,13 +19,13 @@ export default async function ParametresChangePage() {
     <AppFrame>
       <h1>Taux de change</h1>
       <p className="page-sub">
-        Deux paramètres distincts, validés par l’ordonnateur : USD → CDF
-        (dépenses / conversion vers francs) et CDF → USD (taux inverse). Aucune
-        écriture ne peut les modifier ; la saisie les applique en lecture seule.
+        Deux paramètres distincts, validés par l’ordonnateur : taux d’achat USD
+        et taux de vente USD — tous deux en FC pour 1 USD. Aucune écriture ne
+        peut les modifier ; la saisie les applique en lecture seule.
       </p>
       <ParametresChangeClient
-        tauxUsdCdf={pair.tauxUsdCdf}
-        tauxCdfUsd={pair.tauxCdfUsd}
+        tauxAchatUsd={pair.tauxAchatUsd}
+        tauxVenteUsd={pair.tauxVenteUsd}
         historique={historique}
         canWrite={user?.role === "administrateur"}
         dateInitiale={today}
