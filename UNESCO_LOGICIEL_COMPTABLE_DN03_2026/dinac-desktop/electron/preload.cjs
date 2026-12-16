@@ -33,6 +33,11 @@ contextBridge.exposeInMainWorld("dinac", {
   openPieceJointe: (chemin) =>
     ipcRenderer.invoke("modules:openPieceJointe", chemin),
   exportCsv: (type) => ipcRenderer.invoke("modules:exportCsv", type),
+  apiRequest: (payload) => ipcRenderer.invoke("api:request", payload),
+  saveTauxCache: (data) => ipcRenderer.invoke("cache:saveTaux", data),
+  saveBudgetCache: (data) => ipcRenderer.invoke("cache:saveBudget", data),
+  saveRhAgentsCache: (records) =>
+    ipcRenderer.invoke("cache:saveRhAgents", records),
   getVersion: () => ipcRenderer.invoke("app:version"),
   checkUpdate: () => ipcRenderer.invoke("updater:check"),
   installUpdate: () => ipcRenderer.invoke("updater:install"),

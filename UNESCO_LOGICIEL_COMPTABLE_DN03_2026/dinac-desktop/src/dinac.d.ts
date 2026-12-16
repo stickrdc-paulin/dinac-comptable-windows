@@ -131,12 +131,27 @@ export type DinacApi = {
     } | null;
     axes?: { id: string; code: string; libelle: string; type_axe: string }[];
     balance: unknown[];
+    taux?: {
+      date?: string | null;
+      tauxAchatUsd?: number | null;
+      tauxVenteUsd?: number | null;
+      historique?: unknown[];
+    };
+    budget?: { exercice?: unknown; lignes?: unknown[] };
+    rhAgents?: unknown[];
     etats: {
       charges: number;
       produits: number;
       resultat: number;
       actifs: number;
       passifs: number;
+      emploisRessources?: unknown;
+      compteExploitation?: unknown;
+      recoTresorerie?: unknown;
+      executionBudgetaire?: unknown;
+      bilan?: unknown;
+      annexes?: unknown;
+      cdrN1?: unknown;
     };
   }>;
   grandLivre: (compteId: string | null) => Promise<
@@ -175,6 +190,29 @@ export type DinacApi = {
   exportCsv: (
     type: string
   ) => Promise<{ ok: boolean; csv?: string; erreur?: string }>;
+  apiRequest?: (payload: {
+    method?: string;
+    path: string;
+    body?: unknown;
+  }) => Promise<{
+    ok: boolean;
+    status?: number;
+    data?: Record<string, unknown> & {
+      agents?: unknown[];
+      lignes?: unknown[];
+      erreur?: string;
+      message?: string;
+      crees?: number;
+      created?: number;
+      valeur_num?: number | string;
+      smig?: number | string;
+      valeur?: number | string;
+    };
+    erreur?: string;
+  }>;
+  saveTauxCache?: (data: unknown) => Promise<{ ok: boolean }>;
+  saveBudgetCache?: (data: unknown) => Promise<{ ok: boolean }>;
+  saveRhAgentsCache?: (records: unknown[]) => Promise<{ ok: boolean }>;
   getVersion?: () => Promise<{ version: string; packaged: boolean }>;
   checkUpdate?: () => Promise<{
     ok: boolean;

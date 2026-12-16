@@ -1,5 +1,6 @@
 type User = { id: string; login: string; nomComplet: string; role: string };
 
+/** Parité menus web (AppShell / modules.ts) + À propos Windows (MAJ). */
 const MODULES = [
   { id: "accueil", label: "Accueil", groupe: "accueil" },
   { id: "ecritures", label: "Saisie d'écritures", groupe: "saisie" },
@@ -11,6 +12,8 @@ const MODULES = [
   { id: "etats", label: "États financiers", groupe: "consultation" },
   { id: "plan", label: "Plan SYCEBNL", groupe: "parametres" },
   { id: "parametres-rh", label: "Paramètres RH", groupe: "parametres" },
+  { id: "parametres-change", label: "Taux de change", groupe: "parametres" },
+  { id: "parametres-budget", label: "Budget prévisionnel", groupe: "parametres" },
   { id: "a-propos", label: "À propos", groupe: "parametres" },
   { id: "rh", label: "RH — paiements salaires", groupe: "rh" },
   { id: "utilisateurs", label: "Droits / utilisateurs", groupe: "admin" },
@@ -19,7 +22,6 @@ const MODULES = [
 ] as const;
 
 const NAV_GROUPES = [
-  { id: "accueil", label: "Démarrer" },
   { id: "saisie", label: "Saisie" },
   { id: "consultation", label: "Consultation" },
   { id: "parametres", label: "Paramètres" },
@@ -74,7 +76,10 @@ function exerciceCourant(): { code?: string; libelle?: string; cloture?: boolean
 }
 
 function navHtml() {
-  return NAV_GROUPES.map((g) => {
+  const accueilBtn = `<button type="button" class="nav-mod${
+    moduleId === "accueil" ? " active" : ""
+  }" data-mod="accueil">Accueil</button>`;
+  const groups = NAV_GROUPES.map((g) => {
     const items = MODULES.filter((m) => m.groupe === g.id);
     if (!items.length) return "";
     return `<div class="nav-group">
@@ -87,6 +92,7 @@ function navHtml() {
         .join("")}
     </div>`;
   }).join("");
+  return accueilBtn + groups;
 }
 
 function money(n: number) {
@@ -145,6 +151,15 @@ async function doSync(full = true, rerender = true) {
       error = pulled.erreur || "Échec pull (API T2 entity=all requise sur le serveur)";
       if (rerender) render();
       return;
+    }
+    // Caches métier web (taux / budget) — best effort, silencieux (pas d’erreur UI).
+    try {
+      const prevErr = error;
+      await refreshTauxFromApi();
+      await refreshBudgetFromApi();
+      error = prevErr;
+    } catch {
+      /* ignore */
     }
     await refreshSnap();
     if (!message) {
@@ -352,30 +367,139 @@ function moduleBody(): string {
 
   if (moduleId === "parametres-rh") {
     return `<h2>Paramètres RH</h2>
-      <p class="page-sub">SMIG, barème salarial (classification / échelon) et références.</p>
-      <p class="hint">Édition complète sur le web → <a href="https://dinac.stickrdc.cd/parametres-rh" target="_blank" rel="noreferrer">dinac.stickrdc.cd/parametres-rh</a></p>
+      <p class="page-sub">SMIG, barème salarial, comptes charge / règlement / trésorerie salaires.</p>
+      <p class="hint">${online ? "Connecté — chargez le SMIG depuis l’API, ou ouvrez l’édition complète web." : "Hors ligne — SMIG / barème se synchronisent à la reconnexion."}</p>
+      <div id="rh-smig-box" class="panel" style="margin:.5rem 0"><p class="hint">SMIG : —</p></div>
       <div class="actions" style="margin-top:.75rem">
-        <a class="btn" href="https://dinac.stickrdc.cd/parametres-rh" target="_blank" rel="noreferrer">Ouvrir Paramètres RH</a>
+        <button type="button" id="btn-rh-smig" ${online ? "" : "disabled"}>Charger SMIG / barème</button>
         <button type="button" class="secondary nav-mod" data-mod="rh">Paiements salaires</button>
+        <a class="btn secondary" href="https://dinac.stickrdc.cd/parametres-rh" target="_blank" rel="noreferrer">Édition complète web</a>
       </div>`;
   }
 
+  if (moduleId === "parametres-change") {
+    const t = (s as { taux?: { date?: string; tauxAchatUsd?: number | null; tauxVenteUsd?: number | null; historique?: unknown[] } }).taux || {};
+    const hist = (t.historique || []) as {
+      date_taux: string;
+      devise_source: string;
+      devise_cible: string;
+      taux: string;
+    }[];
+    const canWrite = user?.role === "administrateur";
+    const today = new Date().toISOString().slice(0, 10);
+    return `<h2>Taux de change</h2>
+      <p class="page-sub">Deux taux admin distincts en FC pour 1 USD : <strong>achat USD</strong> et <strong>vente USD</strong> (non éditables à la saisie d’écritures).</p>
+      <table><tbody>
+        <tr><td>Date d’effet (cache)</td><td>${esc(t.date || "—")}</td></tr>
+        <tr><td>Achat USD</td><td><strong>${t.tauxAchatUsd != null ? money(Number(t.tauxAchatUsd)) : "—"}</strong> FC / 1 USD</td></tr>
+        <tr><td>Vente USD</td><td><strong>${t.tauxVenteUsd != null ? money(Number(t.tauxVenteUsd)) : "—"}</strong> FC / 1 USD</td></tr>
+      </tbody></table>
+      ${
+        canWrite && online
+          ? `<form id="f-taux" class="grid-2" style="margin-top:.75rem">
+        <div><label>Date d’effet</label><input name="dateTaux" type="date" required value="${esc(t.date || today)}"/></div>
+        <div><label>Achat USD (FC / 1 USD)</label><input name="tauxAchatUsd" type="number" step="0.01" min="1" required value="${t.tauxAchatUsd != null ? esc(String(t.tauxAchatUsd)) : ""}" placeholder="ex. 2300"/></div>
+        <div><label>Vente USD (FC / 1 USD)</label><input name="tauxVenteUsd" type="number" step="0.01" min="1" required value="${t.tauxVenteUsd != null ? esc(String(t.tauxVenteUsd)) : ""}" placeholder="ex. 2280"/></div>
+        <div style="display:flex;align-items:flex-end"><button type="submit" id="btn-save-taux">Valider les taux</button></div>
+      </form>`
+          : `<p class="hint">${canWrite ? "Connectez-vous pour valider de nouveaux taux." : "Seul l’ordonnateur peut fixer et valider les taux."}</p>`
+      }
+      <div class="actions" style="margin-top:.5rem">
+        <button type="button" id="btn-load-taux" ${online ? "" : "disabled"}>Actualiser depuis le serveur</button>
+      </div>
+      <h3 style="margin-top:1rem">Historique</h3>
+      <table><thead><tr><th>Date</th><th>Paire</th><th class="num">Taux</th></tr></thead>
+      <tbody>${hist
+        .slice(0, 20)
+        .map(
+          (h) =>
+            `<tr><td>${esc(h.date_taux)}</td><td>${esc(h.devise_source)}→${esc(h.devise_cible)}</td><td class="num">${esc(String(h.taux))}</td></tr>`
+        )
+        .join("") || `<tr><td colspan="3">Aucun historique en cache — actualisez en ligne.</td></tr>`}</tbody></table>`;
+  }
+
+  if (moduleId === "parametres-budget") {
+    const b = (s as { budget?: { exercice?: { code?: string; libelle?: string }; lignes?: { id: string; code: string; libelle: string; compte_prefixe?: string; comptePrefixe?: string; montant_previsionnel?: number; montantPrevisionnel?: number }[] } }).budget || {};
+    const lignes = b.lignes || [];
+    const canWrite =
+      user?.role === "administrateur" || user?.role === "validateur";
+    return `<h2>Budget prévisionnel</h2>
+      <p class="page-sub">Lignes de budget pour l’exécution budgétaire (états SYCEBNL). Exercice : <strong>${esc(b.exercice?.libelle || b.exercice?.code || "—")}</strong></p>
+      <div class="actions">
+        <button type="button" id="btn-load-budget" ${online ? "" : "disabled"}>Charger / synchroniser le budget</button>
+        <button type="button" class="secondary nav-mod" data-mod="etats">Voir exécution budgétaire</button>
+      </div>
+      <table style="margin-top:.75rem"><thead><tr><th>Code</th><th>Libellé</th><th>Préfixe</th><th class="num">Prévisionnel</th>${canWrite && online ? `<th></th>` : ""}</tr></thead>
+      <tbody>${lignes
+        .map((l) => {
+          const prev = Number(l.montant_previsionnel ?? l.montantPrevisionnel ?? 0);
+          const pref = l.compte_prefixe || l.comptePrefixe || "";
+          return `<tr data-budget-id="${esc(l.id)}"><td>${esc(l.code)}</td><td>${esc(l.libelle)}</td><td class="num">${esc(pref)}</td><td class="num">${money(prev)}</td>${
+            canWrite && online
+              ? `<td><button type="button" class="secondary btn-budget-edit" data-id="${esc(l.id)}" data-code="${esc(l.code)}" data-libelle="${esc(l.libelle)}" data-prefixe="${esc(pref)}" data-montant="${prev}">Modifier</button></td>`
+              : ""
+          }</tr>`;
+        })
+        .join("") || `<tr><td colspan="5">Aucune ligne — chargez le budget en ligne (seed serveur).</td></tr>`}</tbody></table>
+      ${
+        canWrite && online
+          ? `<form id="f-budget" class="grid-2" style="margin-top:.75rem">
+        <input type="hidden" name="id" id="budget-id" value=""/>
+        <div><label>Code</label><input name="code" id="budget-code" required placeholder="ACH"/></div>
+        <div><label>Libellé</label><input name="libelle" id="budget-libelle" required placeholder="Achats"/></div>
+        <div><label>Préfixe compte</label><input name="comptePrefixe" id="budget-prefixe" required placeholder="60"/></div>
+        <div><label>Montant prévisionnel</label><input name="montantPrevisionnel" id="budget-montant" type="number" step="0.01" min="0" required value="0"/></div>
+        <div style="display:flex;align-items:flex-end"><button type="submit">Enregistrer la ligne</button></div>
+      </form>`
+          : `<p class="hint">${online ? "Consultation seule pour ce rôle." : "Hors ligne — budget en cache local."}</p>`
+      }`;
+  }
+
   if (moduleId === "rh") {
-    const agents = (s.tiers || []).filter((t: { type_tiers: string }) =>
+    const cachedAgents = ((s as { rhAgents?: { id: string; code: string; nom: string; salaire_base_mois?: number; jours_ouvrables_defaut?: number }[] }).rhAgents || []) as {
+      id: string;
+      code: string;
+      nom: string;
+      salaire_base_mois?: number | string;
+      jours_ouvrables_defaut?: number;
+    }[];
+    const tiersAgents = (s.tiers || []).filter((t: { type_tiers: string }) =>
       ["agent", "prestataire"].includes(t.type_tiers)
     );
+    const agents = cachedAgents.length
+      ? cachedAgents
+      : tiersAgents.map((t: { id: string; code: string; nom: string }) => ({
+          id: t.id,
+          code: t.code,
+          nom: t.nom,
+        }));
+    const periodeDef = new Date().toISOString().slice(0, 7);
     return `<h2>RH — paiements salaires</h2>
-      <p class="page-sub">Fiches agents, pointage, bulletins et paiements. <strong>SMIG / barème</strong> → menu Paramètres RH.</p>
-      <p class="hint">Paiements & bulletins → <a href="https://dinac.stickrdc.cd/rh" target="_blank" rel="noreferrer">dinac.stickrdc.cd/rh</a> · Paramètres → <a href="https://dinac.stickrdc.cd/parametres-rh" target="_blank" rel="noreferrer">/parametres-rh</a></p>
-      <table><thead><tr><th>Code</th><th>Nom</th><th>Type</th></tr></thead>
-      <tbody>${agents.map((t: { code: string; nom: string; type_tiers: string }) =>
-        `<tr><td>${esc(t.code)}</td><td>${esc(t.nom)}</td><td>${esc(t.type_tiers)}</td></tr>`
-      ).join("") || `<tr><td colspan="3">Aucun agent / prestataire en cache — créez-les dans Auxiliaire ou sur le web RH.</td></tr>`}</tbody></table>
-      <div class="actions" style="margin-top:.75rem">
-        <button type="button" class="secondary nav-mod" data-mod="auxiliaire">Gérer les tiers</button>
+      <p class="page-sub">Paiement du mois en masse → ordre aux finances (statut validé). Contrôle des fonds trésorerie salaires côté serveur.</p>
+      <div class="actions">
+        <button type="button" id="btn-rh-agents" ${online ? "" : "disabled"}>Charger les agents (API)</button>
         <button type="button" class="secondary nav-mod" data-mod="parametres-rh">Paramètres RH</button>
-        <a class="btn" href="https://dinac.stickrdc.cd/rh" target="_blank" rel="noreferrer">Paiements & bulletins web</a>
-      </div>`;
+      </div>
+      <form id="f-rh-masse" style="margin-top:.75rem">
+        <div class="grid-2">
+          <div><label>Période (AAAA-MM)</label><input name="periode" id="rh-periode" required pattern="\\d{4}-\\d{2}" value="${periodeDef}"/></div>
+          <div style="display:flex;align-items:flex-end"><button type="submit" id="btn-rh-masse" ${online ? "" : "disabled"}>Envoyer ordre aux finances</button></div>
+        </div>
+        <p class="hint" id="rh-fonds-hint">${online ? "Les fonds sont vérifiés par le serveur à l’envoi." : "Hors ligne — consultation locale uniquement."}</p>
+        <table style="margin-top:.5rem"><thead><tr><th></th><th>Code</th><th>Nom</th><th class="num">Base mois</th><th class="num">Jours</th></tr></thead>
+        <tbody>${agents
+          .map((a) => {
+            const jours = a.jours_ouvrables_defaut != null ? a.jours_ouvrables_defaut : 26;
+            const base = a.salaire_base_mois != null ? money(Number(a.salaire_base_mois)) : "—";
+            return `<tr>
+              <td><input type="checkbox" class="rh-agent-cb" name="agentId" value="${esc(a.id)}" checked/></td>
+              <td>${esc(a.code)}</td><td>${esc(a.nom)}</td>
+              <td class="num">${base}</td>
+              <td class="num"><input type="number" class="rh-jours" data-agent="${esc(a.id)}" min="0" step="0.5" value="${jours}" style="width:4.5rem"/></td>
+            </tr>`;
+          })
+          .join("") || `<tr><td colspan="5">Aucun agent — chargez l’API ou créez des tiers agent.</td></tr>`}</tbody></table>
+      </form>`;
   }
 
   if (moduleId === "plan") {
@@ -438,14 +562,28 @@ function moduleBody(): string {
           <div><label>Motif si pas de pièce</label><input name="motifAbsencePiece" placeholder="ex. reçu oral en attente"/></div>
           <div><label>Fichier pièce</label><input name="pieceFichier" type="file" accept="image/*,.pdf"/></div>
         </div>
-        <p class="hint">Une seule somme : débit + contrepartie. Comptes USD/CDF — conversion au taux du jour si devises différentes, sinon aucune conversion.</p>
+        <p class="hint">Une seule somme : débit + contrepartie. Conversion au <strong>taux d’achat USD</strong> admin (Paramètres → Taux de change) — non éditable ici.</p>
         <div class="grid-2">
           <div><label>Compte à débiter</label><select id="c1" required>${comptesOpts}</select></div>
           <div><label>Compte à créditer (contrepartie)</label><select id="c2" required>${comptesOpts}</select></div>
           <div><label>Devise de la somme</label><select id="devise-saisie"><option value="CDF">CDF</option><option value="USD">USD</option></select></div>
           <div><label>Somme</label><input id="montant" type="number" step="0.01" min="0.01" required placeholder="0,00"/></div>
-          <div><label>Taux USD → CDF (jour)</label><input id="taux-usd-cdf" type="number" step="0.01" min="0.01" placeholder="ex. 2850" value="2850"/><span id="eq-hint" class="hint">Équilibrée automatiquement</span></div>
+          <div><label>Achat USD (FC / 1 USD)</label><input id="taux-achat-usd" type="number" step="0.01" min="0.01" readonly value="${
+            ((s as { taux?: { tauxAchatUsd?: number | null } }).taux?.tauxAchatUsd != null
+              ? String((s as { taux?: { tauxAchatUsd?: number | null } }).taux!.tauxAchatUsd)
+              : "")
+          }" placeholder="charger taux"/><span class="hint">lecture seule</span></div>
+          <div><label>Vente USD (FC / 1 USD)</label><input id="taux-vente-usd" type="number" step="0.01" min="0.01" readonly value="${
+            ((s as { taux?: { tauxVenteUsd?: number | null } }).taux?.tauxVenteUsd != null
+              ? String((s as { taux?: { tauxVenteUsd?: number | null } }).taux!.tauxVenteUsd)
+              : "")
+          }" placeholder="info"/><span id="eq-hint" class="hint">Conversion = taux d’achat</span></div>
         </div>
+        <input type="hidden" id="taux-usd-cdf" value="${
+          ((s as { taux?: { tauxAchatUsd?: number | null } }).taux?.tauxAchatUsd != null
+            ? String((s as { taux?: { tauxAchatUsd?: number | null } }).taux!.tauxAchatUsd)
+            : "")
+        }"/>
         <button type="submit" id="btn-save-ecriture" style="margin-top:.75rem">Enregistrer (file sync)</button>
       </form>
       <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Jnl</th><th>N°</th><th>Libellé</th><th>Pièce</th></tr></thead>
@@ -713,19 +851,135 @@ function moduleBody(): string {
         <p class="etat-formel-usage">Document destiné à la consultation, au dépôt ou au contrôle.</p>
       </header>`;
     const formalFoot = `<footer class="etat-formel-foot">Généré par DINAC Comptable — référentiel OHADA SYCEBNL (EBNL) — ne constitue pas une certification externe.</footer>`;
+    const ce = (e as {
+      compteExploitation?: {
+        totalCharges?: number;
+        totalRessources?: number;
+        soldeOperations?: number;
+        equilibre?: boolean;
+        totalChargesExclues?: number;
+        lignesCharges?: { numero: string; libelle: string; montant: number }[];
+        lignesRessources?: { numero: string; libelle: string; montant: number }[];
+      };
+    }).compteExploitation || {};
+    const rt = (e as {
+      recoTresorerie?: {
+        lignes?: {
+          numero: string;
+          libelle: string;
+          famille: string;
+          ouverture: number;
+          debits: number;
+          credits: number;
+          cloture: number;
+        }[];
+        totalOuverture?: number;
+        totalDebits?: number;
+        totalCredits?: number;
+        totalCloture?: number;
+        equilibreMouvements?: boolean;
+        banques?: { cloture: number };
+        caisse?: { cloture: number };
+        mobile?: { cloture: number };
+      };
+    }).recoTresorerie || {};
+    const eb = (e as {
+      executionBudgetaire?: {
+        lignes?: {
+          code: string;
+          libelle: string;
+          compte_prefixe: string;
+          previsionnel: number;
+          realise: number;
+          ecart: number;
+          tauxExecution: number | null;
+        }[];
+        totalPrevisionnel?: number;
+        totalRealise?: number;
+        totalEcart?: number;
+        tauxGlobal?: number | null;
+      };
+    }).executionBudgetaire || {};
+    const ceCharges = (ce.lignesCharges || [])
+      .map(
+        (l) =>
+          `<tr><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td></tr>`
+      )
+      .join("");
+    const ceRess = (ce.lignesRessources || [])
+      .map(
+        (l) =>
+          `<tr><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td></tr>`
+      )
+      .join("");
+    const rtRows = (rt.lignes || [])
+      .map(
+        (l) =>
+          `<tr><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td>${esc(l.famille)}</td><td class="num">${money(l.ouverture)}</td><td class="num">${money(l.debits)}</td><td class="num">${money(l.credits)}</td><td class="num">${money(l.cloture)}</td></tr>`
+      )
+      .join("");
+    const ebRows = (eb.lignes || [])
+      .map(
+        (l) =>
+          `<tr><td>${esc(l.code)}</td><td>${esc(l.libelle)}</td><td class="num">${esc(l.compte_prefixe)}</td><td class="num">${money(l.previsionnel)}</td><td class="num">${money(l.realise)}</td><td class="num">${money(l.ecart)}</td><td class="num">${l.tauxExecution != null ? `${l.tauxExecution} %` : "—"}</td></tr>`
+      )
+      .join("");
     return `<h2 class="no-print">États financiers · OHADA SYCEBNL</h2>
-      <p class="page-sub no-print"><strong>Tout voir</strong> — Bilan, CDR, Emplois–ressources et Annexes sur une seule page${cmp ? " · comparatif N−1 actif" : " · N−1 dès qu’un exercice antérieur existe"}.</p>
+      <p class="page-sub no-print"><strong>Cinq états</strong> — emplois–ressources · exécution budgétaire · réconciliation trésorerie · bilan · compte d’exploitation${cmp ? " · comparatif N−1" : ""}.</p>
       <div class="actions no-print">
-        <button type="button" data-print="bilan">Imprimer Bilan / PDF</button>
-        <button type="button" class="secondary" data-print="cdr">Imprimer CDR</button>
-        <button type="button" class="secondary" data-print="er">Imprimer Emplois–ressources</button>
-        <button type="button" class="secondary" data-print="annexes">Imprimer Annexes</button>
-        ${canExport ? `<button type="button" class="secondary" data-exp="bilan">Export Bilan CSV</button>
-        <button type="button" class="secondary" data-exp="cdr">Export CDR CSV</button>
-        <button type="button" class="secondary" data-exp="emplois-ressources">Export Emplois–ressources CSV</button>` : ""}
+        <button type="button" data-print="er">1. Emplois–ressources</button>
+        <button type="button" class="secondary" data-print="budget">2. Exécution budgétaire</button>
+        <button type="button" class="secondary" data-print="reco">3. Réco. trésorerie</button>
+        <button type="button" class="secondary" data-print="bilan">4. Bilan</button>
+        <button type="button" class="secondary" data-print="cexpl">5. Compte d’exploitation</button>
+        ${canExport ? `<button type="button" class="secondary" data-exp="emplois-ressources">CSV ER</button>
+        <button type="button" class="secondary" data-exp="execution-budgetaire">CSV Budget</button>
+        <button type="button" class="secondary" data-exp="reco-tresorerie">CSV Réco</button>
+        <button type="button" class="secondary" data-exp="bilan">CSV Bilan</button>
+        <button type="button" class="secondary" data-exp="compte-exploitation">CSV Exploitation</button>` : ""}
       </div>
+      <section id="print-er" class="bilan-doc etat-print-block" data-print-doc="er">
+        ${formalHead("1. Tableau emplois–ressources", "Emplois (cl. 6 + immo. cl. 2) / ressources (cl. 7).")}
+        <div class="bilan-grid">
+          <div>
+            <h4>Emplois</h4>
+            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th class="num">Montant</th></tr></thead>
+            <tbody>${lignesEmplois || `<tr><td colspan="3">Aucun emploi</td></tr>`}
+            <tr class="bilan-total"><td colspan="2"><strong>Total emplois</strong></td><td class="num"><strong>${money(er.emplois)}</strong></td></tr>
+            </tbody></table>
+          </div>
+          <div>
+            <h4>Ressources</h4>
+            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th class="num">Montant</th></tr></thead>
+            <tbody>${lignesRessources || `<tr><td colspan="3">Aucune ressource</td></tr>`}
+            <tr class="bilan-total"><td colspan="2"><strong>Total ressources</strong></td><td class="num"><strong>${money(er.ressources)}</strong></td></tr>
+            </tbody></table>
+          </div>
+        </div>
+        <p style="margin-top:.5rem"><strong>Solde (ressources − emplois)</strong> : <span class="num">${money(er.solde)}</span></p>
+        ${formalFoot}
+      </section>
+      <section id="print-budget" class="bilan-doc etat-print-block" data-print-doc="budget">
+        ${formalHead("2. Tableau d’exécution budgétaire", "Prévisionnel (Paramètres → Budget) vs réalisé.")}
+        <p class="page-sub no-print">Sans lignes budget en cache : <button type="button" class="secondary nav-mod" data-mod="parametres-budget">charger le budget</button>.</p>
+        <table class="bilan-table"><thead><tr><th>Code</th><th>Libellé</th><th>Préfixe</th><th class="num">Prév.</th><th class="num">Réalisé</th><th class="num">Écart</th><th class="num">Taux</th></tr></thead>
+        <tbody>${ebRows || `<tr><td colspan="7">Aucune ligne budgétaire</td></tr>`}
+        <tr class="bilan-total"><td colspan="3"><strong>Totaux</strong></td><td class="num"><strong>${money(eb.totalPrevisionnel || 0)}</strong></td><td class="num"><strong>${money(eb.totalRealise || 0)}</strong></td><td class="num"><strong>${money(eb.totalEcart || 0)}</strong></td><td class="num"><strong>${eb.tauxGlobal != null ? `${eb.tauxGlobal} %` : "—"}</strong></td></tr>
+        </tbody></table>
+        ${formalFoot}
+      </section>
+      <section id="print-reco" class="bilan-doc etat-print-block" data-print-doc="reco">
+        ${formalHead("3. Réconciliation de trésorerie", "Classe 5 — banques (52) / caisse (53) / mobile (57).")}
+        <p class="${rt.equilibreMouvements ? "ok-text" : "err"}">${rt.equilibreMouvements ? "Contrôle mouvements OK (ouverture + débits − crédits = clôture)" : "Écart sur le contrôle des mouvements"}</p>
+        <p class="page-sub">Clôture banques ${money(rt.banques?.cloture || 0)} · caisse ${money(rt.caisse?.cloture || 0)} · mobile ${money(rt.mobile?.cloture || 0)}</p>
+        <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th>Famille</th><th class="num">Ouverture</th><th class="num">Débits</th><th class="num">Crédits</th><th class="num">Clôture</th></tr></thead>
+        <tbody>${rtRows || `<tr><td colspan="7">Aucun mouvement classe 5</td></tr>`}
+        <tr class="bilan-total"><td colspan="3"><strong>Totaux</strong></td><td class="num"><strong>${money(rt.totalOuverture || 0)}</strong></td><td class="num"><strong>${money(rt.totalDebits || 0)}</strong></td><td class="num"><strong>${money(rt.totalCredits || 0)}</strong></td><td class="num"><strong>${money(rt.totalCloture || 0)}</strong></td></tr>
+        </tbody></table>
+        ${formalFoot}
+      </section>
       <section id="print-bilan" class="bilan-doc etat-print-block" data-print-doc="bilan">
-        ${formalHead(b?.titre || "Bilan", `${b?.norme || "OHADA SYCEBNL (EBNL)"} — ${b?.sousTitre || ""}`)}
+        ${formalHead(b?.titre || "4. Bilan", `${b?.norme || "OHADA SYCEBNL (EBNL)"} — ${b?.sousTitre || ""}`)}
         <p class="${b?.equilibre ? "ok-text" : "err"}">${b?.equilibre ? "Bilan équilibré (actif = passif)" : `Écart actif/passif : ${money(b?.ecart || 0)}`}</p>
         <div class="bilan-grid">
           <div>
@@ -745,35 +999,35 @@ function moduleBody(): string {
         </div>
         ${formalFoot}
       </section>
+      <section id="print-cexpl" class="bilan-doc etat-print-block" data-print-doc="cexpl">
+        ${formalHead("5. Compte d’exploitation", "Charges hors amort. / dépréc. (68x–69x) + ressources — solde opérations attendu = 0.")}
+        <p class="${ce.equilibre ? "ok-text" : "err"}">${ce.equilibre ? "Solde des opérations = 0" : `Solde opérations : ${money(ce.soldeOperations || 0)}`}${ce.totalChargesExclues ? ` · exclus amort./dépréc. ${money(ce.totalChargesExclues)}` : ""}</p>
+        <div class="bilan-grid">
+          <div>
+            <h4>Charges (hors amort.)</h4>
+            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th class="num">Montant</th></tr></thead>
+            <tbody>${ceCharges || `<tr><td colspan="3">Aucune charge</td></tr>`}
+            <tr class="bilan-total"><td colspan="2"><strong>Total</strong></td><td class="num"><strong>${money(ce.totalCharges || 0)}</strong></td></tr>
+            </tbody></table>
+          </div>
+          <div>
+            <h4>Ressources</h4>
+            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th class="num">Montant</th></tr></thead>
+            <tbody>${ceRess || `<tr><td colspan="3">Aucune ressource</td></tr>`}
+            <tr class="bilan-total"><td colspan="2"><strong>Total</strong></td><td class="num"><strong>${money(ce.totalRessources || 0)}</strong></td></tr>
+            </tbody></table>
+          </div>
+        </div>
+        ${formalFoot}
+      </section>
       <section id="print-cdr" class="bilan-doc etat-print-block" data-print-doc="cdr">
-        ${formalHead("Compte de résultat (CDR)", "Charges (classe 6) et produits (classe 7) — résultat = produits − charges.")}
+        ${formalHead("Compte de résultat (CDR) — complémentaire", "Charges (classe 6) et produits (classe 7).")}
         <table class="bilan-table"><thead><tr><th>Libellé</th><th class="num">N</th>${cmp ? `<th class="num">N−1</th><th class="num">Var.</th>` : ""}</tr></thead>
         <tbody>
           <tr><td>Total charges (cl. 6)</td><td class="num">${money(e.charges)}</td>${cmp ? `<td class="num">${money(cdrN1?.charges || 0)}</td><td class="num">${money(e.charges - (cdrN1?.charges || 0))}</td>` : ""}</tr>
           <tr><td>Total produits (cl. 7)</td><td class="num">${money(e.produits)}</td>${cmp ? `<td class="num">${money(cdrN1?.produits || 0)}</td><td class="num">${money(e.produits - (cdrN1?.produits || 0))}</td>` : ""}</tr>
           <tr class="bilan-total"><td><strong>Résultat net (CDR)</strong></td><td class="num"><strong>${money(e.resultat)}</strong></td>${cmp ? `<td class="num"><strong>${money(cdrN1?.resultat || 0)}</strong></td><td class="num"><strong>${money(e.resultat - (cdrN1?.resultat || 0))}</strong></td>` : ""}</tr>
         </tbody></table>
-        ${formalFoot}
-      </section>
-      <section id="print-er" class="bilan-doc etat-print-block" data-print-doc="er">
-        ${formalHead("Emplois–ressources (SMT)", "Lecture projet SYCEBNL : emplois (cl. 6) / ressources (cl. 7).")}
-        <div class="bilan-grid">
-          <div>
-            <h4>Emplois</h4>
-            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th class="num">Montant</th></tr></thead>
-            <tbody>${lignesEmplois || `<tr><td colspan="3">Aucun emploi</td></tr>`}
-            <tr class="bilan-total"><td colspan="2"><strong>Total emplois</strong></td><td class="num"><strong>${money(er.emplois)}</strong></td></tr>
-            </tbody></table>
-          </div>
-          <div>
-            <h4>Ressources</h4>
-            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th class="num">Montant</th></tr></thead>
-            <tbody>${lignesRessources || `<tr><td colspan="3">Aucune ressource</td></tr>`}
-            <tr class="bilan-total"><td colspan="2"><strong>Total ressources</strong></td><td class="num"><strong>${money(er.ressources)}</strong></td></tr>
-            </tbody></table>
-          </div>
-        </div>
-        <p style="margin-top:.5rem"><strong>Solde (ressources − emplois)</strong> : <span class="num">${money(er.solde)}</span></p>
         ${formalFoot}
       </section>
       <section id="print-annexes" class="bilan-doc etat-print-block" data-print-doc="annexes">
@@ -822,11 +1076,14 @@ function moduleBody(): string {
 
   if (moduleId === "export") {
     return `<h2>Export local</h2>
-      <p class="page-sub">Exports étiquetés OHADA SYCEBNL — Bilan, CDR, Emplois–ressources, Balance.</p>
+      <p class="page-sub">Exports étiquetés OHADA SYCEBNL — cinq états + balance.</p>
       <div class="actions">
-        <button type="button" data-exp="bilan">Bilan CSV</button>
+        <button type="button" data-exp="emplois-ressources">Emplois–ressources CSV</button>
+        <button type="button" data-exp="execution-budgetaire" class="secondary">Exécution budgétaire CSV</button>
+        <button type="button" data-exp="reco-tresorerie" class="secondary">Réco. trésorerie CSV</button>
+        <button type="button" data-exp="bilan" class="secondary">Bilan CSV</button>
+        <button type="button" data-exp="compte-exploitation" class="secondary">Compte d’exploitation CSV</button>
         <button type="button" data-exp="cdr" class="secondary">CDR CSV</button>
-        <button type="button" data-exp="emplois-ressources" class="secondary">Emplois–ressources CSV</button>
         <button type="button" data-exp="balance" class="secondary">Balance CSV</button>
         <button type="button" data-exp="comptes" class="secondary">Comptes CSV</button>
         <button type="button" data-exp="ecritures" class="secondary">Écritures CSV</button>
@@ -1298,6 +1555,9 @@ function bindModuleEvents() {
         bilan: "bilan-sycebnl",
         cdr: "cdr-compte-de-resultat",
         "emplois-ressources": "emplois-ressources-sycebnl",
+        "execution-budgetaire": "execution-budgetaire-sycebnl",
+        "reco-tresorerie": "reco-tresorerie-sycebnl",
+        "compte-exploitation": "compte-exploitation-sycebnl",
         balance: "balance",
         comptes: "comptes",
         ecritures: "ecritures",
@@ -1314,6 +1574,9 @@ function bindModuleEvents() {
     "bilan",
     "cdr",
     "er",
+    "budget",
+    "reco",
+    "cexpl",
     "annexes",
     "journaux",
     "gl",
@@ -1343,12 +1606,19 @@ function renderApp() {
   const exLabel = ex
     ? `Exercice ${esc(ex.code || ex.libelle || "—")} · ouvert`
     : "Aucun exercice ouvert";
+  const roleLabel = user
+    ? `${esc(user.nomComplet)} · ${esc(ROLE_LABELS[user.role] || user.role)} (${esc(user.login)})`
+    : "";
   appEl.innerHTML = `<div class="shell">
     <aside class="sidebar">
-      <div class="brand">DINAC · SYCEBNL
-        <small>${online ? "Sync cloud" : "Offline · modules locaux"}</small>
+      <div class="brand">DINAC Comptable
+        <small>Comptabilité · SYCEBNL · ${online ? "sync cloud" : "hors ligne"}</small>
       </div>
       <nav class="nav">${navHtml()}</nav>
+      <div class="sidebar-foot">
+        <div class="about-version">v${esc(appVersion || "—")}</div>
+        <button type="button" class="nav-mod" data-mod="a-propos">À propos / MAJ</button>
+      </div>
     </aside>
     <div class="workspace">
       <header class="topbar">
@@ -1357,7 +1627,7 @@ function renderApp() {
           ${chips()}
         </div>
         <div class="topbar-right">
-          <span class="muted">${user ? esc(user.nomComplet) : ""}</span>
+          <span class="muted topbar-user">${roleLabel}</span>
           <button type="button" class="secondary" id="btn-export">Exporter le jour</button>
           <button type="button" class="secondary" id="btn-import">Importer</button>
           <button type="button" class="secondary" id="btn-logout">Déconnexion</button>
@@ -1388,7 +1658,6 @@ function renderApp() {
         ${error ? `<div class="err">${esc(error)}</div>` : ""}
         ${message ? `<div class="okmsg">${esc(message)}</div>` : ""}
         ${expireLe ? `<p class="hint">Session locale jusqu’au ${esc(new Date(expireLe).toLocaleString("fr-FR"))}</p>` : ""}
-        ${appVersion ? `<p class="hint">DINAC Comptable Windows · v${esc(appVersion)}</p>` : ""}
         <div class="panel">${moduleBody()}</div>
       </main>
     </div>
@@ -1448,7 +1717,235 @@ function renderApp() {
           : r?.erreur || "Nettoyage impossible.";
     render();
   });
+  bindWebParityEvents();
   bindModuleEvents();
+}
+
+async function refreshTauxFromApi() {
+  if (!window.dinac.apiRequest) return false;
+  const res = await window.dinac.apiRequest({
+    method: "GET",
+    path: `/api/taux-change?date=${new Date().toISOString().slice(0, 10)}`,
+  });
+  if (!res.ok) {
+    error = res.erreur || "Impossible de charger les taux.";
+    return false;
+  }
+  await window.dinac.saveTauxCache?.(res.data || {});
+  await refreshSnap();
+  return true;
+}
+
+async function refreshBudgetFromApi() {
+  if (!window.dinac.apiRequest) return false;
+  const res = await window.dinac.apiRequest({
+    method: "GET",
+    path: "/api/budget",
+  });
+  if (!res.ok) {
+    error = res.erreur || "Impossible de charger le budget.";
+    return false;
+  }
+  await window.dinac.saveBudgetCache?.(res.data || { lignes: [] });
+  await refreshSnap();
+  return true;
+}
+
+function bindWebParityEvents() {
+  document.getElementById("btn-load-taux")?.addEventListener("click", async () => {
+    message = "";
+    error = "";
+    if (await refreshTauxFromApi()) {
+      message = "Taux actualisés depuis le serveur.";
+    }
+    render();
+  });
+
+  const fTaux = document.getElementById("f-taux") as HTMLFormElement | null;
+  fTaux?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (actionBusy || !window.dinac.apiRequest) return;
+    actionBusy = true;
+    error = "";
+    message = "";
+    try {
+      const fd = new FormData(fTaux);
+      const res = await window.dinac.apiRequest({
+        method: "POST",
+        path: "/api/taux-change",
+        body: {
+          dateTaux: String(fd.get("dateTaux") || ""),
+          tauxAchatUsd: Number(fd.get("tauxAchatUsd")),
+          tauxVenteUsd: Number(fd.get("tauxVenteUsd")),
+          sourceInfo: "parametre-admin-windows",
+        },
+      });
+      if (!res.ok) {
+        error = res.erreur || "Enregistrement taux refusé.";
+        render();
+        return;
+      }
+      await refreshTauxFromApi();
+      message = "Taux d’achat et de vente validés.";
+      render();
+    } finally {
+      actionBusy = false;
+    }
+  });
+
+  document.getElementById("btn-load-budget")?.addEventListener("click", async () => {
+    message = "";
+    error = "";
+    if (await refreshBudgetFromApi()) {
+      message = "Budget synchronisé.";
+    }
+    render();
+  });
+
+  document.querySelectorAll(".btn-budget-edit").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const el = btn as HTMLElement;
+      (document.getElementById("budget-id") as HTMLInputElement | null)!.value =
+        el.getAttribute("data-id") || "";
+      (document.getElementById("budget-code") as HTMLInputElement | null)!.value =
+        el.getAttribute("data-code") || "";
+      (document.getElementById("budget-libelle") as HTMLInputElement | null)!.value =
+        el.getAttribute("data-libelle") || "";
+      (document.getElementById("budget-prefixe") as HTMLInputElement | null)!.value =
+        el.getAttribute("data-prefixe") || "";
+      (document.getElementById("budget-montant") as HTMLInputElement | null)!.value =
+        el.getAttribute("data-montant") || "0";
+    });
+  });
+
+  const fBudget = document.getElementById("f-budget") as HTMLFormElement | null;
+  fBudget?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (actionBusy || !window.dinac.apiRequest) return;
+    actionBusy = true;
+    error = "";
+    message = "";
+    try {
+      const fd = new FormData(fBudget);
+      const id = String(fd.get("id") || "").trim();
+      const res = await window.dinac.apiRequest({
+        method: "POST",
+        path: "/api/budget",
+        body: {
+          action: "upsert",
+          id: id || undefined,
+          code: String(fd.get("code") || ""),
+          libelle: String(fd.get("libelle") || ""),
+          comptePrefixe: String(fd.get("comptePrefixe") || ""),
+          montantPrevisionnel: Number(fd.get("montantPrevisionnel")),
+        },
+      });
+      if (!res.ok) {
+        error = res.erreur || "Enregistrement budget refusé.";
+        render();
+        return;
+      }
+      if (res.data?.lignes) {
+        await window.dinac.saveBudgetCache?.({
+          exercice: (snap as { budget?: { exercice?: unknown } })?.budget?.exercice || null,
+          lignes: res.data.lignes,
+        });
+      } else {
+        await refreshBudgetFromApi();
+      }
+      await refreshSnap();
+      message = "Ligne budgétaire enregistrée.";
+      render();
+    } finally {
+      actionBusy = false;
+    }
+  });
+
+  document.getElementById("btn-rh-smig")?.addEventListener("click", async () => {
+    if (!window.dinac.apiRequest) return;
+    const box = document.getElementById("rh-smig-box");
+    const smig = await window.dinac.apiRequest({ method: "GET", path: "/api/rh/smig" });
+    const bareme = await window.dinac.apiRequest({ method: "GET", path: "/api/rh/bareme" });
+    if (!smig.ok) {
+      error = smig.erreur || "SMIG indisponible.";
+      render();
+      return;
+    }
+    const val = smig.data?.valeur_num ?? smig.data?.smig ?? smig.data?.valeur ?? "—";
+    const baremeRows = bareme.data?.lignes ?? bareme.data;
+    const nBareme = Array.isArray(baremeRows) ? baremeRows.length : 0;
+    if (box) {
+      box.innerHTML = `<p>SMIG : <strong>${esc(String(val))}</strong> · barème : ${nBareme} ligne(s)</p>
+        <p class="hint">Édition complète (comptes trésorerie salaires…) sur le web Paramètres RH.</p>`;
+    }
+    message = "Paramètres RH chargés.";
+  });
+
+  document.getElementById("btn-rh-agents")?.addEventListener("click", async () => {
+    if (!window.dinac.apiRequest) return;
+    error = "";
+    const res = await window.dinac.apiRequest({ method: "GET", path: "/api/rh/agents" });
+    if (!res.ok) {
+      error = res.erreur || "Agents RH indisponibles.";
+      render();
+      return;
+    }
+    const agents = Array.isArray(res.data?.agents)
+      ? res.data.agents
+      : Array.isArray(res.data)
+        ? res.data
+        : [];
+    await window.dinac.saveRhAgentsCache?.(agents);
+    await refreshSnap();
+    message = `${agents.length} agent(s) chargé(s).`;
+    render();
+  });
+
+  const fRh = document.getElementById("f-rh-masse") as HTMLFormElement | null;
+  fRh?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (actionBusy || !window.dinac.apiRequest) return;
+    actionBusy = true;
+    error = "";
+    message = "";
+    try {
+      const periode = String(
+        (document.getElementById("rh-periode") as HTMLInputElement)?.value || ""
+      ).trim();
+      const lignes: { agentId: string; joursPointes?: number }[] = [];
+      document.querySelectorAll(".rh-agent-cb:checked").forEach((cb) => {
+        const id = (cb as HTMLInputElement).value;
+        const joursEl = document.querySelector(
+          `.rh-jours[data-agent="${id}"]`
+        ) as HTMLInputElement | null;
+        lignes.push({
+          agentId: id,
+          joursPointes: joursEl ? Number(joursEl.value) : undefined,
+        });
+      });
+      if (!lignes.length) {
+        error = "Sélectionnez au moins un agent.";
+        render();
+        return;
+      }
+      const res = await window.dinac.apiRequest({
+        method: "POST",
+        path: "/api/rh/paiements/ordre-masse",
+        body: { periode, lignes },
+      });
+      if (!res.ok) {
+        error = res.erreur || "Ordre de paiement refusé.";
+        render();
+        return;
+      }
+      message =
+        res.data?.message ||
+        `Ordre masse envoyé — ${res.data?.crees ?? res.data?.created ?? lignes.length} paiement(s).`;
+      render();
+    } finally {
+      actionBusy = false;
+    }
+  });
 }
 
 async function manualCheckUpdates() {

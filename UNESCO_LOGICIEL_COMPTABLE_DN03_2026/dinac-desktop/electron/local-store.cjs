@@ -37,6 +37,11 @@ const {
   bilanToCsv,
   buildAnnexesSycebnl,
 } = require(path.join(sycebnlDir, "bilan.cjs"));
+const {
+  computeCompteExploitation,
+  computeRecoTresorerie,
+  computeExecutionBudgetaire,
+} = require(path.join(sycebnlDir, "etats-extra.cjs"));
 
 function createLocalStore(getRoot) {
   function ensureDir(p) {
@@ -69,6 +74,9 @@ function createLocalStore(getRoot) {
       audit: path.join(root, "snapshot-audit.json"),
       profil: path.join(root, "snapshot-profil.json"),
       axes: path.join(root, "snapshot-axes.json"),
+      taux: path.join(root, "cache-taux-change.json"),
+      budget: path.join(root, "cache-budget.json"),
+      rhAgents: path.join(root, "cache-rh-agents.json"),
       outbox: path.join(root, "outbox.jsonl"),
       meta: path.join(root, "meta.json"),
     };
@@ -110,6 +118,9 @@ function createLocalStore(getRoot) {
       audit: p.audit,
       profil: p.profil,
       axes: p.axes,
+      taux: p.taux,
+      budget: p.budget,
+      rhAgents: p.rhAgents,
     };
     const file = map[name];
     if (!file) return null;
@@ -119,6 +130,17 @@ function createLocalStore(getRoot) {
     if (name === "profil") {
       const data = readJson(file, { record: null });
       return data.record || data || null;
+    }
+    if (name === "taux") {
+      return readJson(file, {
+        date: null,
+        tauxAchatUsd: null,
+        tauxVenteUsd: null,
+        historique: [],
+      });
+    }
+    if (name === "budget") {
+      return readJson(file, { exercice: null, lignes: [] });
     }
     const data = readJson(file, { records: [] });
     const records = Array.isArray(data) ? data : data.records || [];
@@ -136,6 +158,12 @@ function createLocalStore(getRoot) {
         serveur_heure: serveurHeure || null,
         record: records,
       });
+    } else if (name === "taux" || name === "budget") {
+      writeJson(p[name], {
+        ...(records && typeof records === "object" ? records : {}),
+        serveur_heure: serveurHeure || null,
+        cached_at: new Date().toISOString(),
+      });
     } else {
       const file = {
         comptes: p.comptes,
@@ -145,6 +173,7 @@ function createLocalStore(getRoot) {
         tiers: p.tiers,
         audit: p.audit,
         axes: p.axes,
+        rhAgents: p.rhAgents,
       }[name];
       writeJson(file, { serveur_heure: serveurHeure || null, records });
     }
@@ -380,6 +409,21 @@ function createLocalStore(getRoot) {
         }
       : null;
 
+    const compteExploitation = computeCompteExploitation(ecrituresN, comptes);
+    const dateDebut =
+      (courant && (courant.date_debut || courant.dateDebut)) || null;
+    const recoTresorerie = computeRecoTresorerie(
+      ecrituresN,
+      comptes,
+      dateDebut
+    );
+    const budgetCache = loadEntity("budget") || { lignes: [] };
+    const executionBudgetaire = computeExecutionBudgetaire(
+      ecrituresN,
+      comptes,
+      budgetCache.lignes || []
+    );
+
     return {
       resultat: roundMoney(produits - charges),
       charges,
@@ -391,6 +435,9 @@ function createLocalStore(getRoot) {
       cdrN1,
       bilan,
       annexes,
+      compteExploitation,
+      recoTresorerie,
+      executionBudgetaire,
       exerciceCourant: courant
         ? {
             id: courant.id,
@@ -674,6 +721,46 @@ function createLocalStore(getRoot) {
       for (const l of er.lignesRessources || []) {
         lines.push(
           `${type};${labelRessources};${l.numero || ""};${l.libelle || ""};${roundMoney(l.montant || 0)}`
+        );
+      }
+      return lines.join("\n");
+    }
+    if (type === "compte-exploitation") {
+      const ce = computeEtats().compteExploitation || {};
+      const lines = ["cote;numero;libelle;montant"];
+      for (const l of ce.lignesCharges || []) {
+        lines.push(`charges;${l.numero};${l.libelle};${roundMoney(l.montant)}`);
+      }
+      for (const l of ce.lignesRessources || []) {
+        lines.push(
+          `ressources;${l.numero};${l.libelle};${roundMoney(l.montant)}`
+        );
+      }
+      lines.push(`total_charges;;;${roundMoney(ce.totalCharges || 0)}`);
+      lines.push(`total_ressources;;;${roundMoney(ce.totalRessources || 0)}`);
+      lines.push(`solde_operations;;;${roundMoney(ce.soldeOperations || 0)}`);
+      return lines.join("\n");
+    }
+    if (type === "reco-tresorerie") {
+      const rt = computeEtats().recoTresorerie || {};
+      const lines = [
+        "numero;libelle;famille;ouverture;debits;credits;cloture",
+      ];
+      for (const l of rt.lignes || []) {
+        lines.push(
+          `${l.numero};${l.libelle};${l.famille};${l.ouverture};${l.debits};${l.credits};${l.cloture}`
+        );
+      }
+      return lines.join("\n");
+    }
+    if (type === "execution-budgetaire") {
+      const eb = computeEtats().executionBudgetaire || {};
+      const lines = [
+        "code;libelle;prefixe;previsionnel;realise;ecart;taux_pct",
+      ];
+      for (const l of eb.lignes || []) {
+        lines.push(
+          `${l.code};${l.libelle};${l.compte_prefixe};${l.previsionnel};${l.realise};${l.ecart};${l.tauxExecution ?? ""}`
         );
       }
       return lines.join("\n");

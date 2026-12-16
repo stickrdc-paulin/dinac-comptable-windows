@@ -996,10 +996,48 @@ ipcMain.handle("modules:snapshot", () => {
     audit: store.loadEntity("audit"),
     profil: store.loadEntity("profil"),
     axes: store.loadEntity("axes"),
+    taux: store.loadEntity("taux"),
+    budget: store.loadEntity("budget"),
+    rhAgents: store.loadEntity("rhAgents"),
     balance: store.computeBalance(),
     etats: store.computeEtats(),
     mouvementsBanque: store.mouvementsBanqueLocaux(),
   };
+});
+
+/** Proxy API authentifié (Bearer) — écrans alignés web (taux, budget, RH). */
+ipcMain.handle("api:request", async (_e, payload) => {
+  const method = String(payload?.method || "GET").toUpperCase();
+  const pathname = String(payload?.path || "");
+  if (!pathname.startsWith("/api/")) {
+    return { ok: false, status: 400, erreur: "Chemin API invalide." };
+  }
+  const opts = { method };
+  if (payload?.body != null && method !== "GET" && method !== "HEAD") {
+    opts.body = JSON.stringify(payload.body);
+  }
+  const res = await apiFetch(pathname, opts);
+  return {
+    ok: res.ok,
+    status: res.status,
+    data: res.data,
+    erreur: res.ok ? undefined : res.data?.erreur || `HTTP ${res.status}`,
+  };
+});
+
+ipcMain.handle("cache:saveTaux", (_e, data) => {
+  store.saveEntity("taux", data || {});
+  return { ok: true };
+});
+
+ipcMain.handle("cache:saveBudget", (_e, data) => {
+  store.saveEntity("budget", data || { lignes: [] });
+  return { ok: true };
+});
+
+ipcMain.handle("cache:saveRhAgents", (_e, records) => {
+  store.saveEntity("rhAgents", Array.isArray(records) ? records : []);
+  return { ok: true };
 });
 
 ipcMain.handle("modules:setRelevePointe", (_e, payload) => {

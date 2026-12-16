@@ -14,15 +14,17 @@ function computeEmploisRessources(ecritures, comptes) {
       const c = byId.get(l.compte_id || l.compteId);
       if (!c) continue;
       const classe = Number(c.classe || String(c.numero || "0")[0] || 0);
-      const d = Number(l.debit || 0);
-      const cr = Number(l.credit || 0);
-      if (classe === 6) {
+      const taux = Number(l.taux_cdf != null ? l.taux_cdf : 1) || 1;
+      const d = Number(l.debit || 0) * taux;
+      const cr = Number(l.credit || 0) * taux;
+      if (classe === 6 || classe === 2) {
         const m = d - cr;
         if (!m) continue;
         const row = emp.get(c.numero) || {
           numero: c.numero,
           libelle: c.libelle,
           montant: 0,
+          nature: classe === 2 ? "acquisition immobilisation" : "dépense",
         };
         row.montant = roundMoney(row.montant + m);
         emp.set(c.numero, row);
@@ -33,6 +35,9 @@ function computeEmploisRessources(ecritures, comptes) {
           numero: c.numero,
           libelle: c.libelle,
           montant: 0,
+          nature: /^70/.test(String(c.numero || ""))
+            ? "fonds bailleurs"
+            : "autres financements",
         };
         row.montant = roundMoney(row.montant + m);
         res.set(c.numero, row);
