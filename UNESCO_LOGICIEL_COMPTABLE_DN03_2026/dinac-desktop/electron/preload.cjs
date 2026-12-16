@@ -72,4 +72,9 @@ contextBridge.exposeInMainWorld("dinac", {
     ipcRenderer.on("menu:check-update", handler);
     return () => ipcRenderer.removeListener("menu:check-update", handler);
   },
+  onMenuOpenModule: (cb) => {
+    const handler = (_e, moduleId) => cb(moduleId);
+    ipcRenderer.on("menu:open-module", handler);
+    return () => ipcRenderer.removeListener("menu:open-module", handler);
+  },
 });

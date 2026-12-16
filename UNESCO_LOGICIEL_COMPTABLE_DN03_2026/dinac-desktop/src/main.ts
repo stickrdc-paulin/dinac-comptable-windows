@@ -19,6 +19,7 @@ const MODULES = [
   { id: "utilisateurs", label: "Droits / utilisateurs", groupe: "admin" },
   { id: "tracabilite", label: "Traçabilité", groupe: "admin" },
   { id: "export", label: "Export", groupe: "admin" },
+  { id: "aide", label: "Guide / FAQ", groupe: "aide" },
 ] as const;
 
 const NAV_GROUPES = [
@@ -27,6 +28,7 @@ const NAV_GROUPES = [
   { id: "parametres", label: "Paramètres" },
   { id: "rh", label: "RH" },
   { id: "admin", label: "Administration" },
+  { id: "aide", label: "Aide" },
 ] as const;
 
 type ModuleId = (typeof MODULES)[number]["id"];
@@ -55,6 +57,121 @@ const ROLE_LABELS: Record<string, string> = {
   tresorerie: "Vérificateur",
   consultation: "Lecteur",
 };
+
+/** Aligné web `roles.ts` / electron `roles.cjs` — droits offline. */
+type RoleGuide = { resume: string; peut: string[]; nePeutPas: string[] };
+const ROLE_GUIDES: Record<string, RoleGuide> = {
+  administrateur: {
+    resume: "Ordonnateur — pilotage complet et 5 comptes nominatifs (plafond DAO).",
+    peut: [
+      "Tout ce que les autres rôles peuvent faire",
+      "Gérer le plan comptable et les utilisateurs",
+      "Module RH bonus (agents / paiements)",
+      "Exporter et consulter toute la traçabilité",
+    ],
+    nePeutPas: [
+      "Créer plus de 5 utilisateurs (plafond DAO)",
+      "Modifier la marque ou les licences hors périmètre STICK",
+    ],
+  },
+  validateur: {
+    resume: "Validateur — contrôle métier et paramétrage, sans gestion des comptes nominatifs.",
+    peut: [
+      "Créer / modifier le plan comptable",
+      "Saisir et consulter écritures, journaux, grand livre, balance",
+      "Gérer tiers, banque, états et exports métier",
+      "Module RH bonus (agents / paiements)",
+    ],
+    nePeutPas: [
+      "Changer le rôle d’un autre utilisateur",
+      "Administrer la liste des comptes nominatifs",
+    ],
+  },
+  saisie: {
+    resume: "Préparateur — prépare les écritures et les éléments RH agents (pas le plan ni la banque).",
+    peut: [
+      "Préparer des écritures équilibrées",
+      "Créer / modifier des tiers",
+      "Module RH bonus : agents et préparation des paiements",
+      "Consulter journaux, grand livre, balance, états et banque (lecture)",
+    ],
+    nePeutPas: [
+      "Modifier le plan comptable",
+      "Pointer ou importer un relevé bancaire (rôle Vérificateur)",
+      "Changer les rôles ou droits des utilisateurs",
+    ],
+  },
+  tresorerie: {
+    resume: "Vérificateur — rapprochement bancaire / pointage, distinct de la préparation d’écritures.",
+    peut: [
+      "Pointer / dépointer les mouvements bancaires",
+      "Consulter journaux, grand livre, balance, états, tiers et RH (lecture)",
+    ],
+    nePeutPas: [
+      "Saisir ou modifier une écriture comptable",
+      "Créer / modifier des tiers ou le plan comptable",
+      "Changer les rôles utilisateurs",
+    ],
+  },
+  consultation: {
+    resume: "Lecteur — consultation seule, sans écriture ni préparation RH.",
+    peut: [
+      "Consulter plan, écritures, journaux, grand livre, balance",
+      "Consulter tiers, banque, RH, états et traçabilité",
+      "Télécharger les exports CSV (lecture)",
+    ],
+    nePeutPas: [
+      "Saisir ou modifier une écriture",
+      "Créer un tiers, pointer la banque, changer un rôle",
+      "Modifier le plan comptable",
+    ],
+  },
+};
+
+function canWriteComptes(role: string | undefined) {
+  return role === "administrateur" || role === "validateur";
+}
+function canSaisirEcritures(role: string | undefined) {
+  return role === "administrateur" || role === "validateur" || role === "saisie";
+}
+function canManageUsers(role: string | undefined) {
+  return role === "administrateur";
+}
+function canWriteMetier(role: string | undefined) {
+  return role === "administrateur" || role === "validateur" || role === "saisie";
+}
+function canWriteBanque(role: string | undefined) {
+  return role === "administrateur" || role === "validateur" || role === "tresorerie";
+}
+function canWriteRh(role: string | undefined) {
+  return role === "administrateur" || role === "validateur" || role === "saisie";
+}
+function canWriteTaux(role: string | undefined) {
+  return role === "administrateur";
+}
+function canWriteBudget(role: string | undefined) {
+  return role === "administrateur" || role === "validateur";
+}
+
+/** Menus masqués si le rôle n’a pas le droit d’écriture associé. */
+function canOpenModule(role: string | undefined, id: ModuleId) {
+  switch (id) {
+    case "ecritures":
+      return canSaisirEcritures(role);
+    case "utilisateurs":
+      return canManageUsers(role);
+    default:
+      return true;
+  }
+}
+
+function ensureModuleAllowed() {
+  if (!user) return;
+  if (!canOpenModule(user.role, moduleId)) {
+    moduleId = "accueil";
+    message = "Menu non autorisé pour votre rôle — retour à l’accueil.";
+  }
+}
 let appVersion = "";
 let updateBanner: { version: string; state: "available" | "downloading" | "downloaded" } | null =
   null;
@@ -76,11 +193,14 @@ function exerciceCourant(): { code?: string; libelle?: string; cloture?: boolean
 }
 
 function navHtml() {
+  const role = user?.role;
   const accueilBtn = `<button type="button" class="nav-mod${
     moduleId === "accueil" ? " active" : ""
   }" data-mod="accueil">Accueil</button>`;
   const groups = NAV_GROUPES.map((g) => {
-    const items = MODULES.filter((m) => m.groupe === g.id);
+    const items = MODULES.filter(
+      (m) => m.groupe === g.id && canOpenModule(role, m.id)
+    );
     if (!items.length) return "";
     return `<div class="nav-group">
       <div class="nav-group-label">${esc(g.label)}</div>
@@ -298,7 +418,9 @@ function moduleBody(): string {
   if (!s) return `<p class="hint">Chargez les données (sync online une fois).</p>`;
 
   if (moduleId === "accueil") {
-    const tiles = MODULES.filter((m) => m.id !== "accueil")
+    const tiles = MODULES.filter(
+      (m) => m.id !== "accueil" && canOpenModule(user?.role, m.id)
+    )
       .map(
         (m) =>
           `<button type="button" class="func-card nav-mod" data-mod="${m.id}"><strong>${esc(m.label)}</strong><span class="func-card-action">Ouvrir</span></button>`
@@ -385,7 +507,7 @@ function moduleBody(): string {
       devise_cible: string;
       taux: string;
     }[];
-    const canWrite = user?.role === "administrateur";
+    const canWrite = canWriteTaux(user?.role);
     const today = new Date().toISOString().slice(0, 10);
     return `<h2>Taux de change</h2>
       <p class="page-sub">Deux taux admin distincts en FC pour 1 USD : <strong>achat USD</strong> et <strong>vente USD</strong> (non éditables à la saisie d’écritures).</p>
@@ -421,8 +543,7 @@ function moduleBody(): string {
   if (moduleId === "parametres-budget") {
     const b = (s as { budget?: { exercice?: { code?: string; libelle?: string }; lignes?: { id: string; code: string; libelle: string; compte_prefixe?: string; comptePrefixe?: string; montant_previsionnel?: number; montantPrevisionnel?: number }[] } }).budget || {};
     const lignes = b.lignes || [];
-    const canWrite =
-      user?.role === "administrateur" || user?.role === "validateur";
+    const canWrite = canWriteBudget(user?.role);
     return `<h2>Budget prévisionnel</h2>
       <p class="page-sub">Lignes de budget pour l’exécution budgétaire (états SYCEBNL). Exercice : <strong>${esc(b.exercice?.libelle || b.exercice?.code || "—")}</strong></p>
       <div class="actions">
@@ -474,13 +595,16 @@ function moduleBody(): string {
           nom: t.nom,
         }));
     const periodeDef = new Date().toISOString().slice(0, 7);
+    const canWrite = canWriteRh(user?.role);
     return `<h2>RH — paiements salaires</h2>
       <p class="page-sub">Paiement du mois en masse → ordre aux finances (statut validé). Contrôle des fonds trésorerie salaires côté serveur.</p>
       <div class="actions">
         <button type="button" id="btn-rh-agents" ${online ? "" : "disabled"}>Charger les agents (API)</button>
         <button type="button" class="secondary nav-mod" data-mod="parametres-rh">Paramètres RH</button>
       </div>
-      <form id="f-rh-masse" style="margin-top:.75rem">
+      ${
+        canWrite
+          ? `<form id="f-rh-masse" style="margin-top:.75rem">
         <div class="grid-2">
           <div><label>Période (AAAA-MM)</label><input name="periode" id="rh-periode" required pattern="\\d{4}-\\d{2}" value="${periodeDef}"/></div>
           <div style="display:flex;align-items:flex-end"><button type="submit" id="btn-rh-masse" ${online ? "" : "disabled"}>Envoyer ordre aux finances</button></div>
@@ -499,14 +623,26 @@ function moduleBody(): string {
             </tr>`;
           })
           .join("") || `<tr><td colspan="5">Aucun agent — chargez l’API ou créez des tiers agent.</td></tr>`}</tbody></table>
-      </form>`;
+      </form>`
+          : `<p class="hint" style="margin-top:.75rem">Lecture seule — votre rôle ne permet pas de préparer les paiements RH.</p>
+        <table style="margin-top:.5rem"><thead><tr><th>Code</th><th>Nom</th><th class="num">Base mois</th></tr></thead>
+        <tbody>${agents
+          .map((a) => {
+            const base = a.salaire_base_mois != null ? money(Number(a.salaire_base_mois)) : "—";
+            return `<tr><td>${esc(a.code)}</td><td>${esc(a.nom)}</td><td class="num">${base}</td></tr>`;
+          })
+          .join("") || `<tr><td colspan="3">Aucun agent en cache.</td></tr>`}</tbody></table>`
+      }`;
   }
 
   if (moduleId === "plan") {
     const profil = (s as { profil?: { referentiel?: string; regime?: string } }).profil;
+    const canWrite = canWriteComptes(user?.role);
     return `<h2>Plan SYCEBNL</h2>
       <p class="page-sub">Plan légal <strong>OHADA SYCEBNL</strong>${profil?.regime ? ` · régime ${esc(profil.regime.toUpperCase())}` : ""} — tous les comptes suivent ce plan (héritages convertis).</p>
-      <form id="f-compte" class="grid-2">
+      ${
+        canWrite
+          ? `<form id="f-compte" class="grid-2">
         <div><label>N°</label><input name="numero" id="compte-numero" required placeholder="401000" autocomplete="off"/></div>
         <div><label>Libellé</label><input name="libelle" required/></div>
         <div><label>Classe</label><input name="classe" type="number" min="1" max="8" value="4"/></div>
@@ -517,8 +653,10 @@ function moduleBody(): string {
       </form>
       <p id="compte-dup-hint" class="err" hidden></p>
       <p id="compte-ok-hint" class="okmsg" hidden></p>
-      <p class="hint">Sans mouvement → suppression ; avec mouvement → désactivation (archivage). Trésorerie : créer un compte CDF et un compte USD si besoin.</p>
-      <table><thead><tr><th>N°</th><th>Libellé</th><th>Cl.</th><th>Type</th><th>Devise</th><th>Réf.</th><th>Actif</th><th>Saisie</th><th>Actions</th></tr></thead>
+      <p class="hint">Sans mouvement → suppression ; avec mouvement → désactivation (archivage). Trésorerie : créer un compte CDF et un compte USD si besoin.</p>`
+          : `<p class="hint">Lecture seule — votre rôle ne permet pas de modifier le plan comptable.</p>`
+      }
+      <table><thead><tr><th>N°</th><th>Libellé</th><th>Cl.</th><th>Type</th><th>Devise</th><th>Réf.</th><th>Actif</th><th>Saisie</th>${canWrite ? "<th>Actions</th>" : ""}</tr></thead>
       <tbody>${s.comptes.map((c: { id: string; numero: string; libelle: string; classe: number; type_compte: string; referentiel?: string; autorise_saisie?: boolean; actif?: boolean; devise?: string }) => `<tr data-compte-id="${esc(c.id)}">
         <td class="num">${esc(c.numero)}</td>
         <td class="compte-libelle">${esc(c.libelle)}</td>
@@ -528,10 +666,14 @@ function moduleBody(): string {
         <td>${esc(c.referentiel || "SYCEBNL")}</td>
         <td>${c.actif === false ? "non" : "oui"}</td>
         <td>${c.autorise_saisie === false ? "non" : "oui"}</td>
-        <td class="actions">
+        ${
+          canWrite
+            ? `<td class="actions">
           <button type="button" class="secondary btn-edit-compte" data-id="${esc(c.id)}" data-libelle="${esc(c.libelle)}">Modifier</button>
           <button type="button" class="secondary btn-del-compte" data-id="${esc(c.id)}" data-numero="${esc(c.numero)}">Supprimer</button>
-        </td>
+        </td>`
+            : ""
+        }
       </tr>`).join("")}</tbody></table>`;
   }
 
@@ -607,7 +749,11 @@ function moduleBody(): string {
       )
       .slice(0, 80);
     return `<h2>Journaux · OHADA SYCEBNL</h2>
-      <p class="page-sub">Pièces par journal (réf. / libellé / pièce). Saisie : <button type="button" class="secondary nav-mod" data-mod="ecritures">Saisie d'écritures</button></p>
+      <p class="page-sub">Pièces par journal (réf. / libellé / pièce).${
+        canSaisirEcritures(user?.role)
+          ? ` Saisie : <button type="button" class="secondary nav-mod" data-mod="ecritures">Saisie d'écritures</button>`
+          : " Consultation seule pour votre rôle."
+      }</p>
       <div class="actions no-print">
         <label>Journal <select id="jnl-filter">${journaux.map((j: { id: string; code: string; libelle: string }) =>
           `<option value="${esc(j.id)}"${j.id === sid ? " selected" : ""}>${esc(j.code)} — ${esc(j.libelle)}</option>`
@@ -690,14 +836,19 @@ function moduleBody(): string {
         mvByTiers.set(tid, (mvByTiers.get(tid) || 0) + 1);
       }
     }
+    const canWrite = canWriteMetier(user?.role);
     return `<h2>Auxiliaire (tiers) · SYCEBNL</h2>
       <p class="page-sub">Fournisseurs / clients / agents — compte collectif et mouvements locaux.</p>
-      <form id="f-tiers" class="grid-2 no-print">
+      ${
+        canWrite
+          ? `<form id="f-tiers" class="grid-2 no-print">
         <div><label>Code</label><input name="code" required/></div>
         <div><label>Nom</label><input name="nom" required/></div>
         <div><label>Type</label><select name="type_tiers"><option>fournisseur</option><option>client</option><option>autre</option><option>agent</option><option>prestataire</option></select></div>
         <div style="display:flex;align-items:flex-end"><button type="submit">Ajouter</button></div>
-      </form>
+      </form>`
+          : `<p class="hint no-print">Lecture seule — votre rôle ne permet pas de créer des tiers.</p>`
+      }
       <div class="actions no-print"><button type="button" class="secondary" data-print-doc="aux">Imprimer / PDF</button></div>
       <section id="print-aux" class="bilan-doc etat-print-block" data-print-doc="aux">
         <header class="etat-formel-head">
@@ -714,25 +865,26 @@ function moduleBody(): string {
 
   if (moduleId === "banque") {
     const b = s.banque || { comptes_bancaires: [], releves: [] };
+    const canWrite = canWriteBanque(user?.role);
     const mvt = ((s as { mouvementsBanque?: Array<{
       ligne_id: string; date: string; journal: string; compte: string; libelle: string;
       debit: number; credit: number; pointe: boolean;
     }> }).mouvementsBanque || []).slice(0, 80);
     return `<h2>Rapprochement bancaire · local</h2>
       <p class="page-sub">Pointage local des relevés et des écritures classe 5 (indépendant du NAS). Import CSV avancé = web.</p>
-      <p class="hint">Comptes banque : ${(b.comptes_bancaires || []).length} · Relevés : ${(b.releves || []).length}</p>
+      <p class="hint">Comptes banque : ${(b.comptes_bancaires || []).length} · Relevés : ${(b.releves || []).length}${canWrite ? "" : " · lecture seule (pas de pointage)"}</p>
       <h3>Relevés</h3>
-      <table><thead><tr><th>Date</th><th>Libellé</th><th class="num">Montant</th><th>Pointé</th><th class="no-print"></th></tr></thead>
+      <table><thead><tr><th>Date</th><th>Libellé</th><th class="num">Montant</th><th>Pointé</th>${canWrite ? `<th class="no-print"></th>` : ""}</tr></thead>
       <tbody>${(b.releves || []).slice(0, 50).map((r: { id?: string; date_operation: string; libelle: string; montant: number; pointe: boolean }) =>
         `<tr><td>${esc(r.date_operation)}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.montant)}</td><td>${r.pointe ? "oui" : "non"}</td>
-        <td class="no-print">${r.id ? `<button type="button" class="secondary btn-pointe-releve" data-id="${esc(r.id)}" data-pointe="${r.pointe ? "0" : "1"}">${r.pointe ? "Dépointer" : "Pointer"}</button>` : ""}</td></tr>`
-      ).join("") || "<tr><td colspan=5>Aucun relevé en cache — sync ou web.</td></tr>"}</tbody></table>
+        ${canWrite ? `<td class="no-print">${r.id ? `<button type="button" class="secondary btn-pointe-releve" data-id="${esc(r.id)}" data-pointe="${r.pointe ? "0" : "1"}">${r.pointe ? "Dépointer" : "Pointer"}</button>` : ""}</td>` : ""}</tr>`
+      ).join("") || `<tr><td colspan="${canWrite ? 5 : 4}">Aucun relevé en cache — sync ou web.</td></tr>`}</tbody></table>
       <h3 style="margin-top:1rem">Écritures trésorerie (cl. 5)</h3>
-      <table><thead><tr><th>Date</th><th>Jnl</th><th>Compte</th><th>Libellé</th><th class="num">D</th><th class="num">C</th><th>Pointé</th><th class="no-print"></th></tr></thead>
+      <table><thead><tr><th>Date</th><th>Jnl</th><th>Compte</th><th>Libellé</th><th class="num">D</th><th class="num">C</th><th>Pointé</th>${canWrite ? `<th class="no-print"></th>` : ""}</tr></thead>
       <tbody>${mvt.map((r) =>
         `<tr><td>${esc(r.date)}</td><td>${esc(r.journal)}</td><td class="num">${esc(r.compte)}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.debit)}</td><td class="num">${money(r.credit)}</td><td>${r.pointe ? "oui" : "non"}</td>
-        <td class="no-print"><button type="button" class="secondary btn-pointe-ligne" data-id="${esc(r.ligne_id)}" data-pointe="${r.pointe ? "0" : "1"}">${r.pointe ? "Dépointer" : "Pointer"}</button></td></tr>`
-      ).join("") || "<tr><td colspan=8>Aucun mouvement classe 5 local.</td></tr>"}</tbody></table>`;
+        ${canWrite ? `<td class="no-print"><button type="button" class="secondary btn-pointe-ligne" data-id="${esc(r.ligne_id)}" data-pointe="${r.pointe ? "0" : "1"}">${r.pointe ? "Dépointer" : "Pointer"}</button></td>` : ""}</tr>`
+      ).join("") || `<tr><td colspan="${canWrite ? 8 : 7}">Aucun mouvement classe 5 local.</td></tr>`}</tbody></table>`;
   }
 
   if (moduleId === "etats") {
@@ -1089,6 +1241,61 @@ function moduleBody(): string {
         <button type="button" data-exp="ecritures" class="secondary">Écritures CSV</button>
       </div>
       <pre id="export-out" class="hint" style="white-space:pre-wrap;max-height:320px;overflow:auto"></pre>`;
+  }
+
+  if (moduleId === "aide") {
+    const role = user?.role || "";
+    const guidesHtml = Object.keys(ROLE_GUIDES)
+      .map((k) => {
+        const g = ROLE_GUIDES[k];
+        const mine = k === role;
+        return `<article class="role-card${mine ? " bilan-poste" : ""}">
+          <h3>${esc(ROLE_LABELS[k] || k)} <span class="badge">${esc(k)}</span>${mine ? " · vous" : ""}</h3>
+          <p>${esc(g.resume)}</p>
+          <div class="role-cols">
+            <div><strong>Peut</strong><ul>${g.peut.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+            <div><strong>Ne peut pas</strong><ul>${g.nePeutPas.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+          </div>
+        </article>`;
+      })
+      .join("");
+    return `<h2>Guide / FAQ</h2>
+      <p class="page-sub">Parcours DINAC — saisie, sync, rôles, états. Pas d’assistant IA : réponses figées et sourcées.</p>
+      <div class="panel">
+        <h3>1. Saisie d’une écriture</h3>
+        <ol>
+          <li>Ouvrir <strong>Saisie d’écritures</strong> (rôles Ordonnateur, Validateur, Préparateur).</li>
+          <li>Choisir journal, date, libellé ; une seule somme avec compte à débiter et contrepartie.</li>
+          <li>Conversion USD/CDF au <strong>taux d’achat</strong> fixé par l’Ordonnateur (lecture seule à la saisie).</li>
+          <li>Enregistrer → file sync locale ; envoi auto dès que vous êtes connecté.</li>
+        </ol>
+      </div>
+      <div class="panel">
+        <h3>2. Synchronisation (online / hors ligne)</h3>
+        <ul>
+          <li>Premier login : Internet obligatoire pour valider le compte.</li>
+          <li>Ensuite : travail hors ligne sur le cache local.</li>
+          <li>Sync <strong>automatique</strong> au retour du réseau (pas de bouton Synchroniser).</li>
+          <li>Sans réseau : export jour (Fichier → Exporter le jour) pour un collègue qui importera puis synchronisera.</li>
+          <li>Les droits de rôle s’appliquent aussi hors ligne : une action refusée reste refusée avant le sync.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>3. Rôles (5 comptes nominatifs)</h3>
+        <div class="role-guides">${guidesHtml}</div>
+      </div>
+      <div class="panel">
+        <h3>4. États financiers SYCEBNL</h3>
+        <ol>
+          <li>Emplois–ressources</li>
+          <li>Exécution budgétaire (besoin du budget prévisionnel)</li>
+          <li>Réconciliation de trésorerie (classe 5)</li>
+          <li>Bilan</li>
+          <li>Compte d’exploitation (hors amort. / dépréc. ; solde opérations = 0)</li>
+        </ol>
+        <p class="hint">Menu <strong>États financiers</strong> · impression / PDF · exports CSV dans <strong>Export</strong>.</p>
+      </div>
+      <p class="hint">Guide web : <a href="https://dinac.stickrdc.cd/aide" target="_blank" rel="noreferrer">dinac.stickrdc.cd/aide</a></p>`;
   }
 
   return "";
@@ -1602,6 +1809,7 @@ function bindModuleEvents() {
 }
 
 function renderApp() {
+  ensureModuleAllowed();
   const ex = exerciceCourant();
   const exLabel = ex
     ? `Exercice ${esc(ex.code || ex.libelle || "—")} · ouvert`
@@ -1609,6 +1817,10 @@ function renderApp() {
   const roleLabel = user
     ? `${esc(user.nomComplet)} · ${esc(ROLE_LABELS[user.role] || user.role)} (${esc(user.login)})`
     : "";
+  const canImport =
+    canSaisirEcritures(user?.role) ||
+    canWriteComptes(user?.role) ||
+    canWriteMetier(user?.role);
   appEl.innerHTML = `<div class="shell">
     <aside class="sidebar">
       <div class="brand">DINAC Comptable
@@ -1617,6 +1829,7 @@ function renderApp() {
       <nav class="nav">${navHtml()}</nav>
       <div class="sidebar-foot">
         <div class="about-version">v${esc(appVersion || "—")}</div>
+        <button type="button" class="nav-mod" data-mod="aide">Guide / FAQ</button>
         <button type="button" class="nav-mod" data-mod="a-propos">À propos / MAJ</button>
       </div>
     </aside>
@@ -1629,7 +1842,7 @@ function renderApp() {
         <div class="topbar-right">
           <span class="muted topbar-user">${roleLabel}</span>
           <button type="button" class="secondary" id="btn-export">Exporter le jour</button>
-          <button type="button" class="secondary" id="btn-import">Importer</button>
+          ${canImport ? `<button type="button" class="secondary" id="btn-import">Importer</button>` : ""}
           <button type="button" class="secondary" id="btn-logout">Déconnexion</button>
         </div>
       </header>
@@ -2051,6 +2264,19 @@ function watchNativeMenu() {
   });
   window.dinac.onMenuCheckUpdate?.(() => {
     void manualCheckUpdates();
+  });
+  window.dinac.onMenuOpenModule?.((id) => {
+    if (!user) return;
+    const next = String(id || "") as ModuleId;
+    if (!MODULES.some((m) => m.id === next)) return;
+    if (!canOpenModule(user.role, next)) {
+      error = "Menu non autorisé pour votre rôle.";
+      render();
+      return;
+    }
+    moduleId = next;
+    error = "";
+    render();
   });
 }
 

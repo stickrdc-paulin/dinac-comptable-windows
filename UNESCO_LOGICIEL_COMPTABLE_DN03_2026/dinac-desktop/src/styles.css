@@ -642,6 +642,51 @@ button.func-card:focus,
   color: var(--muted);
   margin-top: 0.15rem;
 }
+.role-guides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.65rem;
+}
+.role-card {
+  border: 1px solid var(--line);
+  background: #f8fafc;
+  padding: 0.65rem 0.75rem;
+}
+.role-card h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.role-card p {
+  margin: 0 0 0.45rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.role-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.role-cols ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.86rem;
+}
+.role-cols li {
+  margin-bottom: 0.2rem;
+}
+.badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--muted);
+}
 
 @media print {
   body[class*="print-"] .sidebar,

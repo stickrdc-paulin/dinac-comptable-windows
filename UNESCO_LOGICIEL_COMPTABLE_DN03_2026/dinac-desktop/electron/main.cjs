@@ -12,6 +12,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { randomUUID } = require("node:crypto");
 const { createLocalStore } = require("./local-store.cjs");
+const roles = require("./roles.cjs");
 const { autoUpdater } = require("electron-updater");
 
 const isDev = !app.isPackaged;
@@ -445,6 +446,13 @@ function buildAppMenu() {
       label: "Aide",
       submenu: [
         {
+          label: "Guide / FAQ…",
+          click: () => {
+            const wc = focusedWebContents();
+            if (wc) wc.send("menu:open-module", "aide");
+          },
+        },
+        {
           label: "À propos de DINAC Comptable",
           click: () => {
             const version = app.getVersion();
@@ -466,6 +474,12 @@ function buildAppMenu() {
           label: "Ouvrir le site DINAC…",
           click: () => {
             void shell.openExternal("https://dinac.stickrdc.cd");
+          },
+        },
+        {
+          label: "Ouvrir le guide web…",
+          click: () => {
+            void shell.openExternal("https://dinac.stickrdc.cd/aide");
           },
         },
         {
@@ -871,6 +885,22 @@ function readLocalSession() {
   };
 }
 
+/** Rôle session locale (offline) — null si pas de session. */
+function sessionRole() {
+  const s = readLocalSession();
+  const r = s.utilisateur && s.utilisateur.role;
+  return roles.isRole(r) ? r : null;
+}
+
+/** Refuse une écriture locale si le rôle n’a pas le droit (même hors ligne). */
+function assertLocalWrite(canFn) {
+  const role = sessionRole();
+  if (!role || !canFn(role)) {
+    throw new Error(roles.DROIT_INSUFFISANT);
+  }
+  return role;
+}
+
 ipcMain.handle("auth:login", async (_e, { login, password }) => {
   const cfg = loadConfig();
   const base = String(cfg.apiUrl || "").replace(/\/$/, "");
@@ -1049,6 +1079,7 @@ ipcMain.handle("comptes:list", () => {
 });
 
 ipcMain.handle("comptes:createLocal", (_e, payload) => {
+  assertLocalWrite(roles.canWriteComptes);
   const id = randomUUID();
   const now = new Date().toISOString();
   const numero = String(payload.numero || "").trim();
@@ -1110,6 +1141,7 @@ function compteHasMouvements(compteId) {
 }
 
 ipcMain.handle("comptes:updateLocal", (_e, payload) => {
+  assertLocalWrite(roles.canWriteComptes);
   const id = String(payload?.id || "").trim();
   const libelle = String(payload?.libelle || "").trim();
   if (!id || !libelle) throw new Error("id et libellé requis.");
@@ -1139,6 +1171,7 @@ ipcMain.handle("comptes:updateLocal", (_e, payload) => {
 });
 
 ipcMain.handle("comptes:deleteLocal", (_e, payload) => {
+  assertLocalWrite(roles.canWriteComptes);
   const id = String(payload?.id || "").trim();
   if (!id) throw new Error("id requis.");
   const now = new Date().toISOString();
@@ -1247,6 +1280,7 @@ ipcMain.handle("cache:saveRhAgents", (_e, records) => {
 
 ipcMain.handle("modules:setRelevePointe", (_e, payload) => {
   try {
+    assertLocalWrite(roles.canWriteBanque);
     return {
       ok: true,
       ...store.setRelevePointe(payload?.id, payload?.pointe),
@@ -1261,6 +1295,7 @@ ipcMain.handle("modules:setRelevePointe", (_e, payload) => {
 
 ipcMain.handle("modules:setLignePointe", (_e, payload) => {
   try {
+    assertLocalWrite(roles.canWriteBanque);
     return {
       ok: true,
       ...store.setLignePointe(payload?.ligneId, payload?.pointe),
@@ -1281,6 +1316,7 @@ ipcMain.handle("modules:createEcriture", (_e, payload) => {
   const meta = readJson(userDataPaths().meta, {});
   const userId = meta.user?.id || null;
   try {
+    assertLocalWrite(roles.canSaisirEcritures);
     const created = store.createEcritureLocal(payload, userId);
     // Miroir NAS optionnel — ne doit jamais bloquer si NAS KO
     try {
@@ -1325,6 +1361,7 @@ ipcMain.handle("modules:openPieceJointe", (_e, chemin) => {
 
 ipcMain.handle("modules:createTiers", (_e, payload) => {
   try {
+    assertLocalWrite(roles.canWriteMetier);
     return { ok: true, ...store.createTiersLocal(payload) };
   } catch (e) {
     return {
@@ -1474,6 +1511,20 @@ ipcMain.handle("day:export", async (_e, { jour } = {}) => {
 });
 
 ipcMain.handle("day:import", async () => {
+  try {
+    const role = assertLocalWrite(
+      (r) =>
+        roles.canSaisirEcritures(r) ||
+        roles.canWriteComptes(r) ||
+        roles.canWriteMetier(r)
+    );
+    void role;
+  } catch (e) {
+    return {
+      ok: false,
+      erreur: e instanceof Error ? e.message : roles.DROIT_INSUFFISANT,
+    };
+  }
   const win = BrowserWindow.getFocusedWindow();
   const open = await dialog.showOpenDialog(win || undefined, {
     title: "Importer un paquet jour DINAC",

@@ -238,6 +238,7 @@ export type DinacApi = {
   onMenuExportDay?: (cb: () => void) => () => void;
   onMenuImportDay?: (cb: () => void) => () => void;
   onMenuCheckUpdate?: (cb: () => void) => () => void;
+  onMenuOpenModule?: (cb: (moduleId: string) => void) => () => void;
 };
 
 declare global {
