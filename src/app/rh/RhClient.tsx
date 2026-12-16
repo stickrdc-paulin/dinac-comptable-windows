@@ -66,6 +66,7 @@ type Paiement = {
 };
 
 type Compte = { id: string; numero: string; libelle: string };
+type Axe = { id: string; code: string; libelle: string; type_axe: string };
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -98,6 +99,7 @@ export function RhClient({
   agents: initialAgents,
   paiements,
   comptes,
+  axes = [],
   bareme: initialBareme,
   smig,
   periode,
@@ -108,6 +110,7 @@ export function RhClient({
   agents: Agent[];
   paiements: Paiement[];
   comptes: Compte[];
+  axes?: Axe[];
   bareme: BaremeEchelon[];
   smig: RhSmig;
   periode: string;
@@ -142,6 +145,7 @@ export function RhClient({
   const reglements = comptes.filter(
     (c) => c.numero.startsWith("4") || c.numero.startsWith("5")
   );
+  const axesProjet = axes.filter((a) => a.type_axe === "projet");
   const fiche = agents.find((a) => a.id === ficheId) || null;
 
   function ouvrirFiche(a: Agent) {
@@ -374,6 +378,7 @@ export function RhClient({
           compteReglementId: fd.get("compteReglementId"),
           dateEcriture: fd.get("dateEcriture"),
           journalCode: "OD",
+          axeProjetId: fd.get("axeProjetId") || undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -1022,6 +1027,22 @@ export function RhClient({
                   defaultValue={todayIso()}
                 />
               </label>
+              {axesProjet.length > 0 ? (
+                <label>
+                  Axe projet
+                  <select
+                    name="axeProjetId"
+                    required
+                    defaultValue={axesProjet[0]?.id || ""}
+                  >
+                    {axesProjet.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.code} — {a.libelle}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
               <div className="actions">
                 <button
                   className="btn"

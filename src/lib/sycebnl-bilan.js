@@ -239,9 +239,11 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
       0
     )
   );
-  const equilibreBase = Math.abs(totalActif - totalPassif) < 0.02;
+  const equilibreBase = Math.abs(totalActif - totalPassif) < 0.005;
   const equilibre =
-    equilibreBase && Math.abs(ecartOrphelins) < 0.02 && !(orphelins || []).length;
+    equilibreBase &&
+    Math.abs(ecartOrphelins) < 0.005 &&
+    !(orphelins || []).length;
 
   function totauxDevise(code) {
     const s = soldes.filter(

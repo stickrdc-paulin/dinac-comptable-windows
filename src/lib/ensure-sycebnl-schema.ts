@@ -158,7 +158,7 @@ BEGIN
     INTO v_debit, v_credit
   FROM lignes_ecriture
   WHERE ecriture_id = p_ecriture_id;
-  RETURN ABS(v_debit - v_credit) < 0.02 AND v_debit > 0;
+  RETURN ABS(v_debit - v_credit) < 0.005 AND v_debit > 0;
 END;
 $$;
 

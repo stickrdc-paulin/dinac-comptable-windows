@@ -20,7 +20,7 @@ export default async function RhPage({
   const statut = sp.statut || "";
   const agentId = sp.agent || "";
 
-  const [agents, paiements, comptes, bareme, params] = await Promise.all([
+  const [agents, paiements, comptes, axes, bareme, params] = await Promise.all([
     query<{
       id: string;
       code: string;
@@ -82,6 +82,10 @@ export default async function RhPage({
          AND (numero LIKE '6%' OR numero LIKE '4%' OR numero LIKE '5%')
        ORDER BY numero`
     ),
+    query<{ id: string; code: string; libelle: string; type_axe: string }>(
+      `SELECT id, code, libelle, type_axe FROM axes_analytiques
+       WHERE actif = TRUE ORDER BY type_axe, code`
+    ),
     query<{
       id: string;
       classification: string;
@@ -123,6 +127,7 @@ export default async function RhPage({
         agents={agents.rows}
         paiements={paiements.rows}
         comptes={comptes.rows}
+        axes={axes.rows}
         bareme={bareme.rows}
         smig={smig}
         periode={periode}

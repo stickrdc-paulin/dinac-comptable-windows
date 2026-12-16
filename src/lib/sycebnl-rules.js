@@ -8,6 +8,9 @@ export function roundMoney(n) {
   return Math.round(Number(n || 0) * 100) / 100;
 }
 
+/** Tolérance d’équilibre après arrondi centime (demi-centime). */
+export const EQUILIBRE_TOLERANCE = 0.005;
+
 export function isBalanced(lignes) {
   // Contrevaleur CDF si taux_cdf fourni (multi-devises) ; sinon totaux bruts.
   const debit = roundMoney(
@@ -22,7 +25,7 @@ export function isBalanced(lignes) {
       0
     )
   );
-  return Math.abs(debit - credit) < 0.02 && debit > 0;
+  return Math.abs(debit - credit) < EQUILIBRE_TOLERANCE && debit > 0;
 }
 
 export function isTresorerieJournal(journal, journauxMeta) {
@@ -143,6 +146,7 @@ export const UI_SIGLE = "SYCEBNL";
 
 export default {
   roundMoney,
+  EQUILIBRE_TOLERANCE,
   isBalanced,
   isTresorerieJournal,
   validateEcritureSycebnl,

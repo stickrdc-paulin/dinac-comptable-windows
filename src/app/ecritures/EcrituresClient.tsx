@@ -254,7 +254,7 @@ export function EcrituresClient({
   }, [modeSaisie, previewSimple, lignes]);
 
   const equilibree =
-    Math.abs(totaux.debit - totaux.credit) < 0.02 && totaux.debit > 0;
+    Math.abs(totaux.debit - totaux.credit) < 0.005 && totaux.debit > 0;
 
   const alerteFonds = useMemo(() => {
     const avis: string[] = [];

@@ -303,7 +303,7 @@ export async function createEcritureEquilibree(input: {
       [exercice.rows[0].id]
     );
     const ecartGlobal = Math.abs(Number(globalEq.rows[0]?.ecart || 0));
-    if (ecartGlobal >= 0.02) {
+    if (ecartGlobal >= 0.005) {
       throw new Error("BILAN_DESEQUILIBRE");
     }
 

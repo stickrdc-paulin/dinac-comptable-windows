@@ -93,7 +93,8 @@ export function isBalancedContrevaleurCdf(
       0
     )
   );
-  return Math.abs(debit - credit) < 0.02 && debit > 0;
+  // Demi-centime : refuse un écart de 0,01 FC volontairement saisi.
+  return Math.abs(debit - credit) < 0.005 && debit > 0;
 }
 
 /**

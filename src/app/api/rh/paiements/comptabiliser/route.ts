@@ -25,6 +25,9 @@ export async function POST(req: Request) {
   const compteReglementId = String(body?.compteReglementId || "").trim();
   const dateEcriture = String(body?.dateEcriture || "").trim();
   const journalCode = String(body?.journalCode || "OD").trim() || "OD";
+  const axeProjetId = body?.axeProjetId
+    ? String(body.axeProjetId).trim()
+    : "";
 
   if (!ids.length || !compteChargeId || !compteReglementId || !dateEcriture) {
     return NextResponse.json(
@@ -101,6 +104,9 @@ export async function POST(req: Request) {
         },
       ],
       utilisateurId: user.id,
+      axeProjetId: axeProjetId || undefined,
+      motifAbsencePiece: "Comptabilisation RH",
+      pieceJustifieeAbsence: true,
     });
 
     await query(
@@ -139,6 +145,8 @@ export async function POST(req: Request) {
       AUCUN_EXERCICE: "Aucun exercice ouvert.",
       JOURNAL_INCONNU: "Journal inconnu (utiliser OD).",
       COMPTE_NON_AUTORISE: "Compte non autorisé ou inactif.",
+      AXE_PROJET_REQUIS:
+        "Axe projet requis pour comptabiliser (profil projet de développement).",
     };
     let erreur = map[msg] || msg;
     if (msg.startsWith("COMPTE_INACTIF:")) {
