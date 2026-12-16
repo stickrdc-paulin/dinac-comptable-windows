@@ -4,6 +4,7 @@ import { canWriteRh } from "@/lib/roles";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { buildSmigFromParams } from "@/lib/rh-smig";
+import { RH_COMPTE_CLES, buildRhComptesFromParams } from "@/lib/rh-comptes";
 import { RhClient } from "./RhClient";
 
 export const dynamic = "force-dynamic";
@@ -104,23 +105,28 @@ export default async function RhPage({
     query<{
       cle: string;
       valeur_num: string | null;
+      valeur_texte: string | null;
       devise: string;
       notes: string | null;
       modifie_le: string;
     }>(
-      `SELECT cle, valeur_num::text, devise, notes, modifie_le::text
+      `SELECT cle, valeur_num::text, valeur_texte, devise, notes, modifie_le::text
        FROM rh_parametres
-       WHERE cle IN ('smig_mois', 'smig_jour')`
+       WHERE cle IN ('smig_mois', 'smig_jour')
+          OR cle = ANY($1::text[])`,
+      [RH_COMPTE_CLES as unknown as string[]]
     ),
   ]);
 
   const smig = buildSmigFromParams(params.rows);
+  const rhComptes = buildRhComptesFromParams(params.rows);
 
   return (
     <AppFrame>
       <h1>RH — paiements salaires</h1>
       <p className="page-sub">
-        Fiches agents, pointage, bulletins et paiements. Barème et SMIG → menu{" "}
+        Paiement du mois (ordre masse → finances), fiches agents et bulletins.
+        SMIG, barème et compte trésorerie salaires →{" "}
         <a href="/parametres-rh">Paramètres RH</a>.
       </p>
       <RhClient
@@ -130,6 +136,7 @@ export default async function RhPage({
         axes={axes.rows}
         bareme={bareme.rows}
         smig={smig}
+        rhComptes={rhComptes}
         periode={periode}
         statut={statut}
         initialAgentId={agentId}

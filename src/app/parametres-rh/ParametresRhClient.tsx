@@ -10,6 +10,7 @@ import {
   salairesDepuisCoeff,
   type RhSmig,
 } from "@/lib/rh-smig";
+import type { RhComptesParams } from "@/lib/rh-comptes";
 
 type BaremeEchelon = {
   id: string;
@@ -19,6 +20,13 @@ type BaremeEchelon = {
   coeff_smig: string | null;
   salaire_base_jour: string | null;
   salaire_base_mois: string | null;
+};
+
+type CompteOpt = {
+  id: string;
+  numero: string;
+  libelle: string;
+  classe: number;
 };
 
 function money(v: number) {
@@ -40,16 +48,29 @@ function resetFormFields() {
 export function ParametresRhClient({
   bareme: initialBareme,
   smig: initialSmig,
+  rhComptes: initialRhComptes,
+  comptes,
   canWrite,
 }: {
   bareme: BaremeEchelon[];
   smig: RhSmig;
+  rhComptes: RhComptesParams;
+  comptes: CompteOpt[];
   canWrite: boolean;
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [bareme, setBareme] = useState(initialBareme);
   const [smig, setSmig] = useState(initialSmig);
+  const [compteTreso, setCompteTreso] = useState(
+    initialRhComptes.compteTresorerieSalairesId || ""
+  );
+  const [compteCharge, setCompteCharge] = useState(
+    initialRhComptes.compteChargeSalairesId || ""
+  );
+  const [compteAPayer, setCompteAPayer] = useState(
+    initialRhComptes.compteSalairesAPayerId || ""
+  );
   const [smigMois, setSmigMois] = useState(
     initialSmig.montantMois != null ? String(initialSmig.montantMois) : ""
   );
@@ -68,6 +89,21 @@ export function ParametresRhClient({
   const [erreur, setErreur] = useState("");
   const smigOk = isSmigDefined(smig);
   const enEdition = editId != null;
+  const comptesTreso = useMemo(
+    () => comptes.filter((c) => Number(c.classe) === 5 || /^(52|53|54|55|57|58)/.test(c.numero)),
+    [comptes]
+  );
+  const comptesCharge = useMemo(
+    () => comptes.filter((c) => c.numero.startsWith("6")),
+    [comptes]
+  );
+  const comptesReglement = useMemo(
+    () =>
+      comptes.filter(
+        (c) => c.numero.startsWith("4") || Number(c.classe) === 5
+      ),
+    [comptes]
+  );
 
   const apercuCoeff = useMemo(() => {
     const c = Number(coeff);
@@ -124,6 +160,34 @@ export function ParametresRhClient({
     requestAnimationFrame(() => {
       formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
+  }
+
+  async function sauverComptes(e: FormEvent) {
+    e.preventDefault();
+    setErreur("");
+    setMsg("");
+    const res = await fetch("/api/rh/parametres-comptes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        compteTresorerieSalairesId: compteTreso || null,
+        compteChargeSalairesId: compteCharge || null,
+        compteSalairesAPayerId: compteAPayer || null,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErreur(data.erreur || "Enregistrement des comptes RH impossible.");
+      return;
+    }
+    const c = data.comptes || {};
+    setCompteTreso(c.compteTresorerieSalairesId || "");
+    setCompteCharge(c.compteChargeSalairesId || "");
+    setCompteAPayer(c.compteSalairesAPayerId || "");
+    setMsg(
+      "Comptes RH enregistrés — trésorerie salaires utilisée pour le contrôle des fonds avant ordre masse."
+    );
+    router.refresh();
   }
 
   async function sauverSmig(e: FormEvent) {
@@ -221,6 +285,77 @@ export function ParametresRhClient({
     <>
       {erreur ? <p className="error">{erreur}</p> : null}
       {msg ? <p className="okmsg">{msg}</p> : null}
+
+      <div className="panel">
+        <h2>Comptes salaires</h2>
+        <p className="muted">
+          Compte de <strong>trésorerie destinée aux salaires</strong> (contrôle
+          des fonds avant ordre masse), compte de charge et compte salaires à
+          payer proposés à la comptabilisation. Pas de numéro figé — choisissez
+          dans le plan.
+        </p>
+        {canWrite ? (
+          <form className="grid-form" onSubmit={sauverComptes}>
+            <label>
+              Trésorerie salaires (classe 5)
+              <select
+                value={compteTreso}
+                onChange={(e) => setCompteTreso(e.target.value)}
+                required
+              >
+                <option value="">Choisir…</option>
+                {comptesTreso.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.numero} — {c.libelle}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Charge salaires (classe 6)
+              <select
+                value={compteCharge}
+                onChange={(e) => setCompteCharge(e.target.value)}
+              >
+                <option value="">Optionnel…</option>
+                {comptesCharge.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.numero} — {c.libelle}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Salaires à payer / règlement
+              <select
+                value={compteAPayer}
+                onChange={(e) => setCompteAPayer(e.target.value)}
+              >
+                <option value="">Optionnel…</option>
+                {comptesReglement.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.numero} — {c.libelle}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="actions">
+              <button className="btn" type="submit">
+                Enregistrer les comptes
+              </button>
+            </div>
+          </form>
+        ) : (
+          <p className="muted">
+            Consultation : trésorerie{" "}
+            {compteTreso
+              ? comptesTreso.find((c) => c.id === compteTreso)?.numero ||
+                compteTreso
+              : "non définie"}
+            .
+          </p>
+        )}
+      </div>
 
       <div className="panel">
         <h2>SMIG</h2>

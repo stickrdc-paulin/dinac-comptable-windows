@@ -17,6 +17,8 @@ import {
   type RhSmig,
 } from "@/lib/rh-smig";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
+import type { RhComptesParams } from "@/lib/rh-comptes";
+import { PaiementMoisPanel } from "./PaiementMoisPanel";
 
 type BaremeEchelon = {
   id: string;
@@ -102,6 +104,7 @@ export function RhClient({
   axes = [],
   bareme: initialBareme,
   smig,
+  rhComptes,
   periode,
   statut,
   initialAgentId,
@@ -113,6 +116,7 @@ export function RhClient({
   axes?: Axe[];
   bareme: BaremeEchelon[];
   smig: RhSmig;
+  rhComptes: RhComptesParams;
   periode: string;
   statut: string;
   initialAgentId?: string;
@@ -396,10 +400,23 @@ export function RhClient({
     }
   }
 
+  const defCharge = rhComptes.compteChargeSalairesId || "";
+  const defReglement =
+    rhComptes.compteSalairesAPayerId ||
+    rhComptes.compteTresorerieSalairesId ||
+    "";
+
   return (
     <>
       {erreur ? <p className="error no-print">{erreur}</p> : null}
       {msg ? <p className="okmsg no-print">{msg}</p> : null}
+
+      <PaiementMoisPanel
+        agents={agents}
+        rhComptes={rhComptes}
+        canWrite={canWrite}
+        periodeInitiale={periode}
+      />
 
       <div className="panel no-print">
         <h2>Paramètres RH</h2>
@@ -787,7 +804,11 @@ export function RhClient({
       ) : null}
 
       <div className="panel no-print">
-        <h2>Préparation des paiements</h2>
+        <h2>File finances — ordres à payer</h2>
+        <p className="muted">
+          Lignes au statut <strong>Validé</strong> = ordre reçu des RH, à
+          comptabiliser (OD / banque). Les ordres masse arrivent déjà validés.
+        </p>
         <form className="grid-form" method="get" style={{ marginBottom: "0.75rem" }}>
           <label>
             Période
@@ -927,11 +948,48 @@ export function RhClient({
 
         {canWrite ? (
           <>
-            <h3 style={{ marginTop: "1rem" }}>Nouvel élément</h3>
+            <h3 style={{ marginTop: "1rem" }}>
+              Élément ponctuel (hors ordre masse)
+            </h3>
+            <p className="muted">
+              Préférez « Paiement du mois » ci-dessus. Ici : prime / exception —
+              le montant se préremplit depuis la fiche si type Salaire.
+            </p>
             <form className="grid-form" onSubmit={creerPaiement}>
               <label>
                 Agent
-                <select name="agentId" required defaultValue="">
+                <select
+                  name="agentId"
+                  required
+                  defaultValue=""
+                  onChange={(e) => {
+                    const a = actifs.find((x) => x.id === e.target.value);
+                    if (!a) return;
+                    const form = e.currentTarget.form;
+                    if (!form) return;
+                    const per =
+                      (form.elements.namedItem("periode") as HTMLInputElement)
+                        ?.value || currentPeriode();
+                    const net = calculerBulletin({
+                      agent: agentNums(a),
+                      periode: per,
+                      joursPointes: a.jours_ouvrables_defaut || 26,
+                    }).netAPayer;
+                    const lib = form.elements.namedItem(
+                      "libelle"
+                    ) as HTMLInputElement;
+                    const mont = form.elements.namedItem(
+                      "montant"
+                    ) as HTMLInputElement;
+                    const typ = form.elements.namedItem(
+                      "typeElement"
+                    ) as HTMLSelectElement;
+                    if (typ?.value === "salaire") {
+                      if (lib && !lib.value) lib.value = `Salaire ${per}`;
+                      if (mont && net > 0) mont.value = String(net);
+                    }
+                  }}
+                >
                   <option value="" disabled>
                     Choisir…
                   </option>
@@ -994,7 +1052,13 @@ export function RhClient({
             <form className="grid-form" onSubmit={comptabiliser}>
               <label>
                 Compte de charge (débit)
-                <select name="compteChargeId" required defaultValue="">
+                <select
+                  name="compteChargeId"
+                  required
+                  defaultValue={
+                    charges.some((c) => c.id === defCharge) ? defCharge : ""
+                  }
+                >
                   <option value="" disabled>
                     Choisir…
                   </option>
@@ -1007,7 +1071,15 @@ export function RhClient({
               </label>
               <label>
                 Compte de règlement (crédit)
-                <select name="compteReglementId" required defaultValue="">
+                <select
+                  name="compteReglementId"
+                  required
+                  defaultValue={
+                    reglements.some((c) => c.id === defReglement)
+                      ? defReglement
+                      : ""
+                  }
+                >
                   <option value="" disabled>
                     Choisir…
                   </option>
