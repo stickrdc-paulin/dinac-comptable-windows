@@ -88,8 +88,13 @@ export function buildLignesSommeUnique(opts: {
   montant: number;
   /** Devise dans laquelle la somme est saisie (défaut = devise du compte débité). */
   deviseSaisie?: DeviseCode;
-  /** Taux USD → CDF du jour (obligatoire si devises mixtes ou saisie ≠ compte). */
+  /** Taux admin USD → CDF (dépenses / conversion vers CDF). */
   tauxUsdCdf: number;
+  /**
+   * Taux admin CDF → USD (paramètre distinct, jamais 1/tauxUsdCdf).
+   * Requis si la conversion va vers USD.
+   */
+  tauxCdfUsd?: number;
   libelle?: string;
 }): {
   lignes: {
@@ -109,6 +114,7 @@ export function buildLignesSommeUnique(opts: {
     deviseDebit: DeviseCode;
     deviseCredit: DeviseCode;
     tauxUsdCdf: number;
+    tauxCdfUsd: number;
   };
 } {
   const montant = roundMoney(opts.montant);
@@ -122,12 +128,14 @@ export function buildLignesSommeUnique(opts: {
 
   const deviseSaisie = opts.deviseSaisie || opts.deviseDebit;
   const tauxUsdCdf = Number(opts.tauxUsdCdf);
+  const tauxCdfUsd = Number(opts.tauxCdfUsd || 0);
 
   function versDevise(cible: DeviseCode): number {
     if (deviseSaisie === cible) {
       return montant;
     }
     if (deviseSaisie === "USD" && cible === "CDF") {
+      if (!(tauxUsdCdf > 0)) throw new Error("TAUX_MANQUANT");
       return convertirMontant({
         montant,
         deviseSource: "USD",
@@ -136,11 +144,12 @@ export function buildLignesSommeUnique(opts: {
       }).montant;
     }
     if (deviseSaisie === "CDF" && cible === "USD") {
+      if (!(tauxCdfUsd > 0)) throw new Error("TAUX_MANQUANT");
       return convertirMontant({
         montant,
         deviseSource: "CDF",
         deviseCible: "USD",
-        tauxDirect: 1 / tauxUsdCdf,
+        tauxDirect: tauxCdfUsd,
       }).montant;
     }
     return montant;
@@ -150,8 +159,24 @@ export function buildLignesSommeUnique(opts: {
   const montantCredit = versDevise(opts.deviseCredit);
   const conversionAppliquee = opts.deviseDebit !== opts.deviseCredit;
 
-  if (conversionAppliquee && !(tauxUsdCdf > 0)) {
-    throw new Error("TAUX_MANQUANT");
+  if (conversionAppliquee) {
+    const needUsdCdf =
+      deviseSaisie === "USD" ||
+      opts.deviseDebit === "CDF" ||
+      opts.deviseCredit === "CDF";
+    const needCdfUsd =
+      deviseSaisie === "CDF" ||
+      opts.deviseDebit === "USD" ||
+      opts.deviseCredit === "USD";
+    // Contrevaleur CDF des lignes USD exige toujours le taux USD→CDF admin.
+    if (needUsdCdf && !(tauxUsdCdf > 0)) throw new Error("TAUX_MANQUANT");
+    if (
+      (deviseSaisie === "CDF" &&
+        (opts.deviseDebit === "USD" || opts.deviseCredit === "USD")) ||
+      (needCdfUsd && deviseSaisie === "CDF")
+    ) {
+      if (!(tauxCdfUsd > 0)) throw new Error("TAUX_MANQUANT");
+    }
   }
 
   const lignes = [
@@ -196,6 +221,7 @@ export function buildLignesSommeUnique(opts: {
       deviseDebit: opts.deviseDebit,
       deviseCredit: opts.deviseCredit,
       tauxUsdCdf: tauxUsdCdf > 0 ? tauxUsdCdf : 1,
+      tauxCdfUsd: tauxCdfUsd > 0 ? tauxCdfUsd : 0,
     },
   };
 }

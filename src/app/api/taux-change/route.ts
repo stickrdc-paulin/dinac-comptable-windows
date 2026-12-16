@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { canWriteComptes } from "@/lib/roles";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
-import { isDevise, normalizeDevise } from "@/lib/currency";
 import {
-  getTauxUsdCdf,
+  getTauxPairJour,
   listTauxChange,
-  upsertTauxChange,
+  upsertTauxPairAdmin,
 } from "@/lib/taux-change";
 
 export async function GET(req: Request) {
@@ -16,14 +14,16 @@ export async function GET(req: Request) {
   }
   await ensureSycebnlSchema();
   const url = new URL(req.url);
-  const date = url.searchParams.get("date") || new Date().toISOString().slice(0, 10);
-  const [tauxUsdCdf, historique] = await Promise.all([
-    getTauxUsdCdf(date),
+  const date =
+    url.searchParams.get("date") || new Date().toISOString().slice(0, 10);
+  const [pair, historique] = await Promise.all([
+    getTauxPairJour(date),
     listTauxChange(40),
   ]);
   return NextResponse.json({
-    date,
-    tauxUsdCdf,
+    date: pair.date,
+    tauxUsdCdf: pair.tauxUsdCdf,
+    tauxCdfUsd: pair.tauxCdfUsd,
     historique,
   });
 }
@@ -33,12 +33,12 @@ export async function POST(req: Request) {
   if (!user) {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }
-  // Paramètre admin / validateur uniquement — pas de fixation depuis /ecritures.
-  if (!canWriteComptes(user.role)) {
+  // Stick : seul l’ordonnateur (admin) fixe et valide les deux taux.
+  if (user.role !== "administrateur") {
     return NextResponse.json(
       {
         erreur:
-          "Seul l’ordonnateur ou le validateur peut fixer le taux USD → CDF (Paramètres → Taux de change).",
+          "Seul l’ordonnateur peut fixer et valider les taux USD → CDF et CDF → USD (Paramètres → Taux de change).",
       },
       { status: 403 }
     );
@@ -46,21 +46,36 @@ export async function POST(req: Request) {
   await ensureSycebnlSchema();
   const body = await req.json().catch(() => null);
   const dateTaux = String(body?.dateTaux || "").slice(0, 10);
-  const deviseSource = normalizeDevise(body?.deviseSource || "USD");
-  const deviseCible = normalizeDevise(body?.deviseCible || "CDF");
-  const taux = Number(body?.taux);
-  if (!dateTaux || !isDevise(deviseSource) || !isDevise(deviseCible)) {
-    return NextResponse.json({ erreur: "Champs incomplets." }, { status: 400 });
+  const tauxUsdCdf = Number(body?.tauxUsdCdf);
+  const tauxCdfUsd = Number(body?.tauxCdfUsd);
+  if (!dateTaux) {
+    return NextResponse.json({ erreur: "Date d’effet requise." }, { status: 400 });
+  }
+  if (!(tauxUsdCdf > 0) || !(tauxCdfUsd > 0)) {
+    return NextResponse.json(
+      {
+        erreur:
+          "Les deux taux sont obligatoires et doivent être > 0 (USD → CDF et CDF → USD).",
+      },
+      { status: 400 }
+    );
   }
   try {
-    const row = await upsertTauxChange({
+    const pair = await upsertTauxPairAdmin({
       dateTaux,
-      deviseSource,
-      deviseCible,
-      taux,
-      sourceInfo: body?.sourceInfo ? String(body.sourceInfo) : "saisie",
+      tauxUsdCdf,
+      tauxCdfUsd,
+      sourceInfo: body?.sourceInfo
+        ? String(body.sourceInfo)
+        : "parametre-admin",
     });
-    return NextResponse.json({ taux: row }, { status: 201 });
+    return NextResponse.json(
+      {
+        tauxUsdCdf: pair.usdCdf,
+        tauxCdfUsd: pair.cdfUsd,
+      },
+      { status: 201 }
+    );
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Erreur";
     const map: Record<string, string> = {

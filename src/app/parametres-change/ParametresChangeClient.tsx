@@ -14,12 +14,14 @@ type TauxRow = {
 };
 
 export function ParametresChangeClient({
-  tauxDuJour,
+  tauxUsdCdf,
+  tauxCdfUsd,
   historique,
   canWrite,
   dateInitiale,
 }: {
-  tauxDuJour: number | null;
+  tauxUsdCdf: number | null;
+  tauxCdfUsd: number | null;
   historique: TauxRow[];
   canWrite: boolean;
   dateInitiale: string;
@@ -27,8 +29,11 @@ export function ParametresChangeClient({
   const router = useRouter();
   const submitLock = useRef(false);
   const [dateTaux, setDateTaux] = useState(dateInitiale);
-  const [taux, setTaux] = useState(
-    tauxDuJour && tauxDuJour > 0 ? String(tauxDuJour) : ""
+  const [usdCdf, setUsdCdf] = useState(
+    tauxUsdCdf && tauxUsdCdf > 0 ? String(tauxUsdCdf) : ""
+  );
+  const [cdfUsd, setCdfUsd] = useState(
+    tauxCdfUsd && tauxCdfUsd > 0 ? String(tauxCdfUsd) : ""
   );
   const [sourceInfo, setSourceInfo] = useState("parametre-admin");
   const [busy, setBusy] = useState(false);
@@ -42,9 +47,12 @@ export function ParametresChangeClient({
     setOk("");
     setBusy(true);
     try {
-      const t = Number(taux);
-      if (!(t > 0)) {
-        setErreur("Indiquer un taux strictement positif.");
+      const tUsd = Number(usdCdf);
+      const tCdf = Number(cdfUsd);
+      if (!(tUsd > 0) || !(tCdf > 0)) {
+        setErreur(
+          "Indiquer les deux taux (USD → CDF et CDF → USD), strictement positifs."
+        );
         return;
       }
       const res = await fetch("/api/taux-change", {
@@ -52,9 +60,8 @@ export function ParametresChangeClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           dateTaux,
-          deviseSource: "USD",
-          deviseCible: "CDF",
-          taux: t,
+          tauxUsdCdf: tUsd,
+          tauxCdfUsd: tCdf,
           sourceInfo: sourceInfo || "parametre-admin",
         }),
       });
@@ -64,7 +71,7 @@ export function ParametresChangeClient({
         return;
       }
       setOk(
-        `Taux USD → CDF enregistré : ${t} pour le ${dateTaux}. Il s’applique automatiquement à la saisie.`
+        `Taux validés pour le ${dateTaux} : USD → CDF = ${tUsd.toLocaleString("fr-FR")} ; CDF → USD = ${tCdf.toLocaleString("fr-FR")}.`
       );
       router.refresh();
     } finally {
@@ -75,16 +82,25 @@ export function ParametresChangeClient({
   return (
     <>
       <div className="panel">
-        <h2>Taux du jour (USD → CDF)</h2>
+        <h2>Deux taux du jour (paramètre admin)</h2>
         <p className="page-sub" style={{ marginTop: 0 }}>
-          Valeur en vigueur pour les conversions à la saisie :{" "}
-          <strong>
-            {tauxDuJour && tauxDuJour > 0
-              ? `${tauxDuJour.toLocaleString("fr-FR")} CDF pour 1 USD`
-              : "non défini"}
-          </strong>
-          .
+          En vigueur à la saisie :
         </p>
+        <ul className="page-sub" style={{ marginTop: 0 }}>
+          <li>
+            <strong>USD → CDF</strong> (payer / convertir une dépense USD en
+            CDF) :{" "}
+            {tauxUsdCdf && tauxUsdCdf > 0
+              ? `${tauxUsdCdf.toLocaleString("fr-FR")} CDF pour 1 USD`
+              : "non défini"}
+          </li>
+          <li>
+            <strong>CDF → USD</strong> (taux inverse) :{" "}
+            {tauxCdfUsd && tauxCdfUsd > 0
+              ? `${tauxCdfUsd.toLocaleString("fr-FR")} USD pour 1 CDF`
+              : "non défini"}
+          </li>
+        </ul>
         {canWrite ? (
           <form className="grid-form" onSubmit={enregistrer}>
             <label>
@@ -103,9 +119,26 @@ export function ParametresChangeClient({
                 inputMode="decimal"
                 required
                 placeholder="ex. 2850"
-                value={taux}
-                onChange={(e) => setTaux(e.target.value)}
+                value={usdCdf}
+                onChange={(e) => setUsdCdf(e.target.value)}
               />
+              <span className="muted" style={{ fontSize: "0.85em" }}>
+                Combien de CDF pour 1 USD
+              </span>
+            </label>
+            <label>
+              Taux CDF → USD
+              <input
+                className="num"
+                inputMode="decimal"
+                required
+                placeholder="ex. 0,000351"
+                value={cdfUsd}
+                onChange={(e) => setCdfUsd(e.target.value)}
+              />
+              <span className="muted" style={{ fontSize: "0.85em" }}>
+                Combien d’USD pour 1 CDF (valeur distincte, pas un calcul auto)
+              </span>
             </label>
             <label>
               Source / note
@@ -117,14 +150,14 @@ export function ParametresChangeClient({
             </label>
             <div className="actions" style={{ alignSelf: "end" }}>
               <button className="btn" type="submit" disabled={busy}>
-                {busy ? "Enregistrement…" : "Enregistrer le taux"}
+                {busy ? "Validation…" : "Valider les deux taux"}
               </button>
             </div>
           </form>
         ) : (
           <p className="muted">
-            Consultation seule — seuls l’ordonnateur et le validateur peuvent
-            modifier ce paramètre.
+            Consultation seule — seul l’ordonnateur peut fixer et valider ces
+            deux paramètres.
           </p>
         )}
         {erreur ? <p className="error">{erreur}</p> : null}

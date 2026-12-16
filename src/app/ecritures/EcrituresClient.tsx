@@ -58,6 +58,7 @@ export function EcrituresClient({
   canWrite,
   journalInitial,
   tauxUsdCdfInitial,
+  tauxCdfUsdInitial,
 }: {
   comptes: Compte[];
   journaux: Journal[];
@@ -66,6 +67,7 @@ export function EcrituresClient({
   canWrite: boolean;
   journalInitial?: string;
   tauxUsdCdfInitial?: number | null;
+  tauxCdfUsdInitial?: number | null;
 }) {
   const router = useRouter();
   const defaultJournal =
@@ -90,6 +92,9 @@ export function EcrituresClient({
   const [deviseSaisie, setDeviseSaisie] = useState<DeviseCode>("CDF");
   const [tauxUsdCdf, setTauxUsdCdf] = useState(
     tauxUsdCdfInitial && tauxUsdCdfInitial > 0 ? String(tauxUsdCdfInitial) : ""
+  );
+  const [tauxCdfUsd, setTauxCdfUsd] = useState(
+    tauxCdfUsdInitial && tauxCdfUsdInitial > 0 ? String(tauxCdfUsdInitial) : ""
   );
   const [soldesTreso, setSoldesTreso] = useState<Record<string, number>>({});
   const [lignes, setLignes] = useState<Ligne[]>([
@@ -150,6 +155,11 @@ export function EcrituresClient({
               ? String(data.tauxUsdCdf)
               : ""
           );
+          setTauxCdfUsd(
+            data.tauxCdfUsd && Number(data.tauxCdfUsd) > 0
+              ? String(data.tauxCdfUsd)
+              : ""
+          );
         }
       } catch {
         /* ignore */
@@ -195,6 +205,7 @@ export function EcrituresClient({
         montant: Number(montantUnique),
         deviseSaisie,
         tauxUsdCdf: Number(tauxUsdCdf) || 0,
+        tauxCdfUsd: Number(tauxCdfUsd) || 0,
       });
     } catch {
       return null;
@@ -208,6 +219,7 @@ export function EcrituresClient({
     montantUnique,
     deviseSaisie,
     tauxUsdCdf,
+    tauxCdfUsd,
   ]);
 
   const totaux = useMemo(() => {
@@ -349,11 +361,23 @@ export function EcrituresClient({
           setErreur("Saisir une somme supérieure à zéro.");
           return;
         }
-        if (mixte && !(Number(tauxUsdCdf) > 0)) {
-          setErreur(
-            "Taux du jour manquant : l’ordonnateur doit le fixer dans Paramètres → Taux de change."
-          );
-          return;
+        if (mixte) {
+          const needUsdCdf =
+            deviseSaisie === "USD" ||
+            deviseDebit === "CDF" ||
+            deviseCredit === "CDF";
+          const needCdfUsd =
+            deviseSaisie === "CDF" &&
+            (deviseDebit === "USD" || deviseCredit === "USD");
+          if (
+            (needUsdCdf && !(Number(tauxUsdCdf) > 0)) ||
+            (needCdfUsd && !(Number(tauxCdfUsd) > 0))
+          ) {
+            setErreur(
+              "Taux admin manquant (USD → CDF et/ou CDF → USD) : l’ordonnateur doit les valider dans Paramètres → Taux de change."
+            );
+            return;
+          }
         }
         if (alerteFonds.length > 0) {
           setErreur(
@@ -370,6 +394,7 @@ export function EcrituresClient({
             montant: m,
             deviseSaisie,
             tauxUsdCdf: Number(tauxUsdCdf) || 0,
+            tauxCdfUsd: Number(tauxCdfUsd) || 0,
             libelle,
           });
           payloadLignes = built.lignes;
@@ -377,7 +402,7 @@ export function EcrituresClient({
           const code = err instanceof Error ? err.message : "ECRITURE_INVALIDE";
           setErreur(
             code === "TAUX_MANQUANT"
-              ? "Taux du jour manquant : fixez-le dans Paramètres → Taux de change."
+              ? "Taux admin manquant : validez USD → CDF et CDF → USD dans Paramètres → Taux de change."
               : code === "ECRITURE_NON_EQUILIBREE"
                 ? "Écriture non équilibrée après conversion."
                 : "Saisie refusée."
@@ -675,18 +700,33 @@ export function EcrituresClient({
                 />
               </label>
               <label>
-                Taux USD → CDF (jour)
+                Taux USD → CDF (admin)
                 <input
                   className="num"
                   readOnly
                   tabIndex={-1}
-                  title="Fixé dans Paramètres → Taux de change"
-                  placeholder="Non défini (paramètre admin)"
+                  title="Fixé par l’ordonnateur — Paramètres → Taux de change"
+                  placeholder="Non défini"
                   value={tauxUsdCdf}
                   aria-readonly="true"
                 />
                 <span className="muted" style={{ fontSize: "0.85em" }}>
-                  Lecture seule —{" "}
+                  Lecture seule — dépenses USD → CDF
+                </span>
+              </label>
+              <label>
+                Taux CDF → USD (admin)
+                <input
+                  className="num"
+                  readOnly
+                  tabIndex={-1}
+                  title="Fixé par l’ordonnateur — Paramètres → Taux de change"
+                  placeholder="Non défini"
+                  value={tauxCdfUsd}
+                  aria-readonly="true"
+                />
+                <span className="muted" style={{ fontSize: "0.85em" }}>
+                  Lecture seule — taux inverse ·{" "}
                   <Link href="/parametres-change">Paramètres → Taux de change</Link>
                 </span>
               </label>

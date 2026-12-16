@@ -109,7 +109,7 @@ export async function POST(req: Request) {
       AUCUN_EXERCICE: "Aucun exercice ouvert.",
       JOURNAL_INCONNU: "Journal inconnu.",
       TAUX_MANQUANT:
-        "Taux du jour manquant (paramètre admin). Fixez le taux USD → CDF dans Paramètres → Taux de change.",
+        "Taux admin manquant. L’ordonnateur doit valider USD → CDF et CDF → USD dans Paramètres → Taux de change.",
       MONTANT_INVALIDE: "Saisir une somme supérieure à zéro.",
       CONTREPARTIE_IDENTIQUE: "La contrepartie doit être un compte différent.",
       COMPTE_NON_AUTORISE:

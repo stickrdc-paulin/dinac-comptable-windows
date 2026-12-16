@@ -1,8 +1,7 @@
 import { AppFrame } from "@/components/AppFrame";
 import { getCurrentUser } from "@/lib/auth";
-import { canWriteComptes } from "@/lib/roles";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
-import { getTauxUsdCdf, listTauxChange } from "@/lib/taux-change";
+import { getTauxPairJour, listTauxChange } from "@/lib/taux-change";
 import { ParametresChangeClient } from "./ParametresChangeClient";
 
 export const dynamic = "force-dynamic";
@@ -11,8 +10,8 @@ export default async function ParametresChangePage() {
   const user = await getCurrentUser();
   await ensureSycebnlSchema();
   const today = new Date().toISOString().slice(0, 10);
-  const [tauxDuJour, historique] = await Promise.all([
-    getTauxUsdCdf(today),
+  const [pair, historique] = await Promise.all([
+    getTauxPairJour(today),
     listTauxChange(40),
   ]);
 
@@ -20,14 +19,15 @@ export default async function ParametresChangePage() {
     <AppFrame>
       <h1>Taux de change</h1>
       <p className="page-sub">
-        Paramètre administrateur : taux USD → CDF du jour. Appliqué
-        automatiquement à la saisie d’écritures (lecture seule pour le
-        préparateur).
+        Deux paramètres distincts, validés par l’ordonnateur : USD → CDF
+        (dépenses / conversion vers francs) et CDF → USD (taux inverse). Aucune
+        écriture ne peut les modifier ; la saisie les applique en lecture seule.
       </p>
       <ParametresChangeClient
-        tauxDuJour={tauxDuJour}
+        tauxUsdCdf={pair.tauxUsdCdf}
+        tauxCdfUsd={pair.tauxCdfUsd}
         historique={historique}
-        canWrite={user ? canWriteComptes(user.role) : false}
+        canWrite={user?.role === "administrateur"}
         dateInitiale={today}
       />
     </AppFrame>

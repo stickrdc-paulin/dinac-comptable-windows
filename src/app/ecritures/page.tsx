@@ -3,7 +3,7 @@ import { query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { canSaisirEcritures } from "@/lib/roles";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
-import { getTauxUsdCdf } from "@/lib/taux-change";
+import { getTauxPairJour } from "@/lib/taux-change";
 import { EcrituresClient } from "./EcrituresClient";
 
 export default async function EcrituresPage({
@@ -17,7 +17,7 @@ export default async function EcrituresPage({
 
   await ensureSycebnlSchema();
   const today = new Date().toISOString().slice(0, 10);
-  const tauxUsdCdf = await getTauxUsdCdf(today);
+  const tauxPair = await getTauxPairJour(today);
 
   const [comptes, journaux, axes, ecritures] = await Promise.all([
     query<{
@@ -85,7 +85,8 @@ export default async function EcrituresPage({
         ecritures={ecritures.rows}
         canWrite={user ? canSaisirEcritures(user.role) : false}
         journalInitial={journalInitial}
-        tauxUsdCdfInitial={tauxUsdCdf}
+        tauxUsdCdfInitial={tauxPair.tauxUsdCdf}
+        tauxCdfUsdInitial={tauxPair.tauxCdfUsd}
       />
     </AppFrame>
   );
