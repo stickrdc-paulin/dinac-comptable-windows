@@ -181,7 +181,7 @@ export async function handoffNativeSession(
       nom_complet: current.nomComplet,
       role: current.role,
     },
-    { setCookie: false, auditAction: "handoff_native" }
+    { auditAction: "handoff_native", clientCategorie: "windows" }
   );
 }
 
