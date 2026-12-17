@@ -153,6 +153,34 @@ const FAQ = [
       </>
     ),
   },
+  {
+    id: "windows-choix",
+    titre: "Pourquoi le dialogue Windows / web revient-il ?",
+    corps: (
+      <>
+        <p>
+          Sur Windows, la page de connexion peut proposer : rester sur le web,
+          ouvrir l&apos;application, ou télécharger la mise à jour. Ce dialogue
+          (et la sonde d&apos;ouverture de l&apos;app) ne revient pas tant que
+          votre choix est actif : <strong>même session navigateur</strong> et{" "}
+          <strong>moins de 24 heures</strong>.
+        </p>
+        <ul>
+          <li>
+            Après 24 h, ou si vous fermez le navigateur (nouvelle session), le
+            choix est à refaire.
+          </li>
+          <li>
+            Le bouton « Revoir le choix » réaffiche immédiatement le dialogue.
+          </li>
+          <li>
+            SmartScreen peut signaler « éditeur inconnu » sans certificat EV —
+            l&apos;installateur reste celui de Stick RDC (GitHub Releases).
+          </li>
+        </ul>
+      </>
+    ),
+  },
 ] as const;
 
 export default async function AidePage() {
