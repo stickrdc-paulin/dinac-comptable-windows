@@ -98,6 +98,13 @@ async function createSessionForUser(
   const expire = new Date(Date.now() + DAYS * 24 * 60 * 60 * 1000);
   const expireLe = expire.toISOString();
   const categorie = options?.clientCategorie || "web";
+  // Une seule session active par catégorie (contrainte idx_sessions_user_categorie).
+  await query(
+    `DELETE FROM sessions
+     WHERE utilisateur_id = $1
+       AND (client_categorie = $2 OR expire_le <= NOW())`,
+    [user.id, categorie]
+  );
   await query(
     `INSERT INTO sessions (utilisateur_id, jeton, expire_le, client_categorie)
      VALUES ($1, $2, $3, $4)`,
