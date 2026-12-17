@@ -6,6 +6,12 @@ import Link from "next/link";
 import { calculerBulletin } from "@/lib/rh";
 import type { RhComptesParams } from "@/lib/rh-comptes";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
+import {
+  alerteSousSmig,
+  estSousSmig,
+  isSmigDefined,
+  type RhSmig,
+} from "@/lib/rh-smig";
 
 type Agent = {
   id: string;
@@ -70,11 +76,13 @@ export function PaiementMoisPanel({
   rhComptes,
   canWrite,
   periodeInitiale,
+  smig,
 }: {
   agents: Agent[];
   rhComptes: RhComptesParams;
   canWrite: boolean;
   periodeInitiale?: string;
+  smig: RhSmig;
 }) {
   const router = useRouter();
   const lock = useRef(false);
@@ -92,20 +100,30 @@ export function PaiementMoisPanel({
   const [erreur, setErreur] = useState("");
   const [fonds, setFonds] = useState<FondsInfo | null>(null);
 
-  // Sélection initiale = tous les actifs avec base renseignée
+  // Sélection initiale = actifs avec base ≥ SMIG
   useEffect(() => {
-    const withBase = actifs.filter(
-      (a) =>
+    const withBaseOk = actifs.filter((a) => {
+      const hasBase =
         (a.salaire_base_jour != null && Number(a.salaire_base_jour) > 0) ||
-        (a.salaire_base_mois != null && Number(a.salaire_base_mois) > 0)
-    );
-    setSelected(withBase.map((a) => a.id));
+        (a.salaire_base_mois != null && Number(a.salaire_base_mois) > 0);
+      if (!hasBase) return false;
+      if (!isSmigDefined(smig)) return true;
+      return !estSousSmig({
+        baseJour:
+          a.salaire_base_jour != null ? Number(a.salaire_base_jour) : null,
+        baseMois:
+          a.salaire_base_mois != null ? Number(a.salaire_base_mois) : null,
+        smig,
+        exigerBase: true,
+      });
+    });
+    setSelected(withBaseOk.map((a) => a.id));
     const j: Record<string, string> = {};
     for (const a of actifs) {
       j[a.id] = String(a.jours_ouvrables_defaut || 26);
     }
     setJoursMap(j);
-  }, [actifs]);
+  }, [actifs, smig]);
 
   const lignes = useMemo(() => {
     return selected
@@ -127,6 +145,37 @@ export function PaiementMoisPanel({
       net: number;
     }[];
   }, [selected, actifs, joursMap, varMap, periode]);
+
+  const smigOk = isSmigDefined(smig);
+
+  function agentSousSmig(a: Agent) {
+    if (!smigOk) return false;
+    return estSousSmig({
+      baseJour:
+        a.salaire_base_jour != null ? Number(a.salaire_base_jour) : null,
+      baseMois:
+        a.salaire_base_mois != null ? Number(a.salaire_base_mois) : null,
+      smig,
+      exigerBase: true,
+    });
+  }
+
+  const sousSmigSelected = useMemo(() => {
+    if (!smigOk) return [] as Agent[];
+    return selected
+      .map((id) => actifs.find((a) => a.id === id))
+      .filter((a): a is Agent => {
+        if (!a) return false;
+        return estSousSmig({
+          baseJour:
+            a.salaire_base_jour != null ? Number(a.salaire_base_jour) : null,
+          baseMois:
+            a.salaire_base_mois != null ? Number(a.salaire_base_mois) : null,
+          smig,
+          exigerBase: true,
+        });
+      });
+  }, [selected, actifs, smig, smigOk]);
 
   const totalNet = useMemo(
     () =>
@@ -221,11 +270,13 @@ export function PaiementMoisPanel({
     }
   }
 
+  const smigBloque = sousSmigSelected.length > 0;
   const fondsBloque =
     !fonds?.configure ||
     !fonds.fondsOk ||
     !rhComptes.compteTresorerieSalairesId ||
-    nbOk === 0;
+    nbOk === 0 ||
+    smigBloque;
 
   return (
     <div className="panel no-print" id="paiement-du-mois">
@@ -239,6 +290,14 @@ export function PaiementMoisPanel({
 
       {erreur ? <p className="error">{erreur}</p> : null}
       {msg ? <p className="okmsg">{msg}</p> : null}
+      {smigBloque ? (
+        <p className="error">
+          Ordre bloqué — agent(s) sous le SMIG × 1 :{" "}
+          {sousSmigSelected.map((a) => a.code).join(", ")}. Corrigez les fiches
+          ou réenregistrez le SMIG (upgrade auto) dans{" "}
+          <Link href="/parametres-rh">Paramètres RH</Link>.
+        </p>
+      ) : null}
 
       <div className="grid-form" style={{ marginBottom: "0.75rem" }}>
         <label>
@@ -307,9 +366,11 @@ export function PaiementMoisPanel({
             disabled={busy || fondsBloque}
             onClick={envoyerOrdre}
             title={
-              fondsBloque
-                ? "Sélectionnez des agents avec net > 0 et fonds suffisants"
-                : "Créer les lignes Validé pour les finances"
+              smigBloque
+                ? "Des agents sélectionnés sont sous le SMIG"
+                : fondsBloque
+                  ? "Sélectionnez des agents avec net > 0 et fonds suffisants"
+                  : "Créer les lignes Validé pour les finances"
             }
           >
             {busy ? "Envoi…" : "Envoyer ordre aux finances"}
@@ -352,6 +413,21 @@ export function PaiementMoisPanel({
                     Number(a.salaire_base_jour) > 0) ||
                   (a.salaire_base_mois != null && Number(a.salaire_base_mois) > 0)
                 );
+              const sousSmig = !incomplete && agentSousSmig(a);
+              const motifSmig = sousSmig
+                ? alerteSousSmig({
+                    baseJour:
+                      a.salaire_base_jour != null
+                        ? Number(a.salaire_base_jour)
+                        : null,
+                    baseMois:
+                      a.salaire_base_mois != null
+                        ? Number(a.salaire_base_mois)
+                        : null,
+                    smig,
+                    exigerBase: true,
+                  })
+                : null;
               return (
                 <tr key={a.id}>
                   {canWrite ? (
@@ -360,11 +436,13 @@ export function PaiementMoisPanel({
                         type="checkbox"
                         checked={checked}
                         onChange={() => toggle(a.id)}
-                        disabled={incomplete}
+                        disabled={incomplete || sousSmig}
                         title={
-                          incomplete
-                            ? "Complétez la fiche (salaire de base)"
-                            : undefined
+                          sousSmig
+                            ? motifSmig || "Sous SMIG — corrigez la fiche"
+                            : incomplete
+                              ? "Complétez la fiche (salaire de base)"
+                              : undefined
                         }
                       />
                     </td>
@@ -374,6 +452,9 @@ export function PaiementMoisPanel({
                     {a.nom}
                     {incomplete ? (
                       <span className="muted"> — fiche incomplète</span>
+                    ) : null}
+                    {sousSmig ? (
+                      <span className="error"> — sous SMIG</span>
                     ) : null}
                   </td>
                   <td>

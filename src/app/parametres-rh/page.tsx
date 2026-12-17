@@ -39,7 +39,7 @@ export default async function ParametresRhPage() {
     }>(
       `SELECT cle, valeur_num::text, valeur_texte, devise, notes, modifie_le::text
        FROM rh_parametres
-       WHERE cle IN ('smig_mois', 'smig_jour')
+       WHERE cle IN ('smig_mois', 'smig_jour', 'smig_heure')
           OR cle = ANY($1::text[])`,
       [RH_COMPTE_CLES as unknown as string[]]
     ),

@@ -7,6 +7,13 @@ import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { buildRhComptesFromParams } from "@/lib/rh-comptes";
 import { isCompteTresorerieDisponible } from "@/lib/fonds-prealables";
 import { roundMoney } from "@/lib/currency";
+import {
+  alerteSousSmig,
+  estSousSmig,
+  isSmigDefined,
+  messageBlocageSousSmig,
+} from "@/lib/rh-smig";
+import { loadSmigFromDb } from "@/lib/rh-smig-upgrade";
 
 type LigneMasse = {
   agentId: string;
@@ -104,6 +111,13 @@ export async function POST(req: Request) {
   );
   const deja = new Set(existants.rows.map((r) => r.agent_id));
 
+  const smig = await loadSmigFromDb();
+  const sousSmigSelection: {
+    agentId: string;
+    code: string;
+    motif: string;
+  }[] = [];
+
   const prepares: {
     agentId: string;
     code: string;
@@ -129,6 +143,36 @@ export async function POST(req: Request) {
       });
       continue;
     }
+
+    const baseJour =
+      a.salaire_base_jour != null ? Number(a.salaire_base_jour) : null;
+    const baseMois =
+      a.salaire_base_mois != null ? Number(a.salaire_base_mois) : null;
+    if (
+      isSmigDefined(smig) &&
+      estSousSmig({
+        baseJour,
+        baseMois,
+        smig,
+        exigerBase: true,
+      })
+    ) {
+      const motif =
+        alerteSousSmig({
+          baseJour,
+          baseMois,
+          smig,
+          exigerBase: true,
+        }) || "Salaire de base inférieur au SMIG (plancher SMIG × 1)";
+      sousSmigSelection.push({ agentId: a.id, code: a.code, motif });
+      ignores.push({
+        agentId: a.id,
+        code: a.code,
+        motif: `Sous SMIG — ${motif}`,
+      });
+      continue;
+    }
+
     const joursDef = Number(a.jours_ouvrables_defaut) || 26;
     const jp =
       ligne.joursPointes != null &&
@@ -181,6 +225,25 @@ export async function POST(req: Request) {
       ipr: bulletin.ipr,
       salaireBase: bulletin.salairePeriode,
     });
+  }
+
+  // Si des agents sélectionnés sont sous SMIG : bloquer tout l’ordre (pas de paiement partiel sous plancher).
+  if (sousSmigSelection.length) {
+    return NextResponse.json(
+      {
+        erreur: messageBlocageSousSmig({
+          smig,
+          contexte: "paiement",
+        }) +
+          ` Agents concernés : ${sousSmigSelection
+            .map((x) => `${x.code} (${x.motif})`)
+            .join(" ; ")}. Corrigez les fiches (Paramètres RH → rehausser au SMIG) avant de renvoyer l’ordre.`,
+        code: "SOUS_SMIG",
+        sousSmig: sousSmigSelection,
+        ignores,
+      },
+      { status: 400 }
+    );
   }
 
   if (!prepares.length) {

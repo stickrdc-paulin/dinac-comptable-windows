@@ -5,27 +5,14 @@ import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { normalizeDevise } from "@/lib/currency";
 import {
-  buildSmigFromParams,
   coeffDepuisMontantsAbsolus,
   isSmigDefined,
   salairesDepuisCoeff,
 } from "@/lib/rh-smig";
-
-async function loadSmig() {
-  const res = await query<{
-    cle: string;
-    libelle: string;
-    valeur_num: string | null;
-    devise: string;
-    notes: string | null;
-    modifie_le: string;
-  }>(
-    `SELECT cle, libelle, valeur_num::text, devise, notes, modifie_le::text
-     FROM rh_parametres
-     WHERE cle IN ('smig_mois', 'smig_jour')`
-  );
-  return buildSmigFromParams(res.rows);
-}
+import {
+  loadSmigFromDb,
+  upgradeAgentsSousSmig,
+} from "@/lib/rh-smig-upgrade";
 
 /**
  * Convertit les échelons en montants absolus (sans coeff) vers coeff × SMIG,
@@ -33,7 +20,7 @@ async function loadSmig() {
  * recalculés si le SMIG change.
  */
 async function migrerOuRecalculerBareme() {
-  const smig = await loadSmig();
+  const smig = await loadSmigFromDb();
   if (!isSmigDefined(smig)) {
     return { convertis: 0, recalcules: 0, details: [] as string[] };
   }
@@ -67,9 +54,15 @@ async function migrerOuRecalculerBareme() {
         smig,
       });
       if (coeff == null) continue;
+      // Plancher coeff ≥ 1
+      if (coeff + 0.0001 < 1) coeff = 1;
       convertis += 1;
       details.push(`${label}: absolu → coeff ${coeff}`);
     } else {
+      if (coeff + 0.0001 < 1) {
+        coeff = 1;
+        details.push(`${label}: coeff remonté à 1× SMIG`);
+      }
       recalcules += 1;
     }
     const { baseJour, baseMois } = salairesDepuisCoeff(coeff, smig);
@@ -92,7 +85,7 @@ export async function GET() {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }
   await ensureSycebnlSchema();
-  const smig = await loadSmig();
+  const smig = await loadSmigFromDb();
   return NextResponse.json({ smig });
 }
 
@@ -110,11 +103,15 @@ export async function POST(req: Request) {
   const notes = body?.notes != null ? String(body.notes).trim() : null;
   const convertirBareme =
     body?.convertirBareme !== false && body?.convertir_bareme !== false;
+  const upgradeAgents =
+    body?.upgradeAgents !== false && body?.upgrade_agents !== false;
 
   const hasMois =
     body?.montantMois !== undefined || body?.montant_mois !== undefined;
   const hasJour =
     body?.montantJour !== undefined || body?.montant_jour !== undefined;
+  const hasHeure =
+    body?.montantHeure !== undefined || body?.montant_heure !== undefined;
 
   const montantMois = hasMois
     ? Number(body?.montantMois ?? body?.montant_mois)
@@ -122,10 +119,13 @@ export async function POST(req: Request) {
   const montantJour = hasJour
     ? Number(body?.montantJour ?? body?.montant_jour)
     : undefined;
+  const montantHeure = hasHeure
+    ? Number(body?.montantHeure ?? body?.montant_heure)
+    : undefined;
 
-  if (!hasMois && !hasJour) {
+  if (!hasMois && !hasJour && !hasHeure) {
     return NextResponse.json(
-      { erreur: "Indiquer le SMIG mensuel et/ou journalier." },
+      { erreur: "Indiquer le SMIG mensuel, journalier et/ou horaire." },
       { status: 400 }
     );
   }
@@ -138,6 +138,12 @@ export async function POST(req: Request) {
   if (hasJour && montantJour != null && !(montantJour >= 0)) {
     return NextResponse.json(
       { erreur: "SMIG journalier invalide." },
+      { status: 400 }
+    );
+  }
+  if (hasHeure && montantHeure != null && !(montantHeure >= 0)) {
+    return NextResponse.json(
+      { erreur: "SMIG horaire invalide." },
       { status: 400 }
     );
   }
@@ -169,13 +175,40 @@ export async function POST(req: Request) {
         [val, devise, notes]
       );
     }
+    if (hasHeure) {
+      const val = montantHeure != null && montantHeure > 0 ? montantHeure : null;
+      await query(
+        `INSERT INTO rh_parametres (cle, libelle, valeur_num, devise, notes, modifie_le)
+         VALUES ('smig_heure', 'SMIG horaire', $1, $2, $3, NOW())
+         ON CONFLICT (cle) DO UPDATE SET
+           valeur_num = EXCLUDED.valeur_num,
+           devise = EXCLUDED.devise,
+           notes = COALESCE(EXCLUDED.notes, rh_parametres.notes),
+           modifie_le = NOW()`,
+        [val, devise, notes]
+      );
+    }
 
-    const smig = await loadSmig();
+    const smig = await loadSmigFromDb();
     let migration = { convertis: 0, recalcules: 0, details: [] as string[] };
     if (convertirBareme && isSmigDefined(smig)) {
       migration = await migrerOuRecalculerBareme();
     }
-    return NextResponse.json({ smig, migration }, { status: 200 });
+    let agentsUpgrade = { corriges: 0, details: [] as unknown[] };
+    if (upgradeAgents && isSmigDefined(smig)) {
+      agentsUpgrade = await upgradeAgentsSousSmig(smig);
+    }
+    return NextResponse.json(
+      {
+        smig,
+        migration,
+        agentsUpgrade: {
+          corriges: agentsUpgrade.corriges,
+          details: agentsUpgrade.details,
+        },
+      },
+      { status: 200 }
+    );
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Erreur";
     return NextResponse.json({ erreur: msg }, { status: 400 });

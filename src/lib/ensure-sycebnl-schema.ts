@@ -194,7 +194,7 @@ VALUES
     'SMIG mensuel',
     NULL,
     'CDF',
-    'Salaire minimum interprofessionnel garanti (mensuel). Éditable — référence barème / contrôle fiches.'
+    'Salaire minimum interprofessionnel garanti (mensuel). Éditable — référence barème / contrôle fiches. Plancher = SMIG × 1.'
   ),
   (
     'smig_jour',
@@ -202,6 +202,13 @@ VALUES
     NULL,
     'CDF',
     'SMIG par jour ouvrable (optionnel). Si vide, dérivé du mensuel ÷ 26.'
+  ),
+  (
+    'smig_heure',
+    'SMIG horaire',
+    NULL,
+    'CDF',
+    'SMIG par heure (optionnel). Si vide, dérivé du journalier ÷ 8 heures ouvrables.'
   )
 ON CONFLICT (cle) DO NOTHING;
 INSERT INTO rh_parametres (cle, libelle, valeur_num, valeur_texte, devise, notes)

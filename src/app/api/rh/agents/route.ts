@@ -4,6 +4,13 @@ import { canWriteRh } from "@/lib/roles";
 import { isRhAgentType } from "@/lib/rh";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
+import {
+  appliquerPlancherSmig,
+  estSousSmig,
+  isSmigDefined,
+  messageBlocageSousSmig,
+} from "@/lib/rh-smig";
+import { loadSmigFromDb } from "@/lib/rh-smig-upgrade";
 
 const AGENT_SELECT = `id, code, nom, type_agent, matricule, telephone, actif,
   fonction, departement, bareme_id,
@@ -44,11 +51,11 @@ export async function POST(req: Request) {
   const departement = body?.departement
     ? String(body.departement).trim()
     : null;
-  const salaireBaseJour =
+  let salaireBaseJour =
     body?.salaireBaseJour != null || body?.salaire_base_jour != null
       ? Number(body?.salaireBaseJour ?? body?.salaire_base_jour)
       : null;
-  const salaireBaseMois =
+  let salaireBaseMois =
     body?.salaireBaseMois != null || body?.salaire_base_mois != null
       ? Number(body?.salaireBaseMois ?? body?.salaire_base_mois)
       : null;
@@ -67,6 +74,44 @@ export async function POST(req: Request) {
       { erreur: "Code, nom et type (agent / fonctionnaire) requis." },
       { status: 400 }
     );
+  }
+
+  const smig = await loadSmigFromDb();
+  let plancherApplique = false;
+  if (isSmigDefined(smig)) {
+    // Création : imposer le plancher SMIG × 1 (vide ou sous SMIG → remontée).
+    const applied = appliquerPlancherSmig({
+      baseJour:
+        salaireBaseJour != null && salaireBaseJour > 0 ? salaireBaseJour : null,
+      baseMois:
+        salaireBaseMois != null && salaireBaseMois > 0 ? salaireBaseMois : null,
+      smig,
+    });
+    salaireBaseJour = applied.baseJour;
+    salaireBaseMois = applied.baseMois;
+    plancherApplique = applied.ajuste;
+
+    if (
+      estSousSmig({
+        baseJour: salaireBaseJour,
+        baseMois: salaireBaseMois,
+        smig,
+        exigerBase: true,
+      })
+    ) {
+      return NextResponse.json(
+        {
+          erreur: messageBlocageSousSmig({
+            baseJour: salaireBaseJour,
+            baseMois: salaireBaseMois,
+            smig,
+            contexte: "creation",
+          }),
+          code: "SOUS_SMIG",
+        },
+        { status: 400 }
+      );
+    }
   }
 
   try {
@@ -106,10 +151,20 @@ export async function POST(req: Request) {
           typeAgent,
           salaireBaseJour,
           salaireBaseMois,
+          plancherSmigApplique: plancherApplique,
         }),
       ]
     );
-    return NextResponse.json({ agent: res.rows[0] }, { status: 201 });
+    return NextResponse.json(
+      {
+        agent: res.rows[0],
+        plancherSmigApplique: plancherApplique,
+        message: plancherApplique
+          ? "Agent créé — salaire de base ramené au plancher SMIG × 1."
+          : undefined,
+      },
+      { status: 201 }
+    );
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Erreur";
     if (/unique|duplicate/i.test(msg)) {

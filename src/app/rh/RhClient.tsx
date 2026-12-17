@@ -13,6 +13,7 @@ import {
 import {
   alerteSousSmig,
   isSmigDefined,
+  plancherSmig,
   salairesDepuisCoeff,
   type RhSmig,
 } from "@/lib/rh-smig";
@@ -233,6 +234,7 @@ export function RhClient({
     setErreur("");
     setMsg("");
     const fd = new FormData(form);
+    const floor = smigOk ? plancherSmig(smig) : null;
     const res = await fetch("/api/rh/agents", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -244,8 +246,8 @@ export function RhClient({
         telephone: fd.get("telephone") || null,
         fonction: fd.get("fonction") || null,
         departement: fd.get("departement") || null,
-        salaireBaseJour: fd.get("salaireBaseJour") || null,
-        salaireBaseMois: fd.get("salaireBaseMois") || null,
+        salaireBaseJour: fd.get("salaireBaseJour") || floor?.baseJour || null,
+        salaireBaseMois: fd.get("salaireBaseMois") || floor?.baseMois || null,
         indemniteLogement: fd.get("indemniteLogement") || 0,
         indemniteTransport: fd.get("indemniteTransport") || 0,
         joursOuvrablesDefaut: fd.get("joursOuvrables") || 26,
@@ -258,7 +260,12 @@ export function RhClient({
     }
     form.reset();
     if (data.agent) setAgents((prev) => [...prev, data.agent].sort((a, b) => a.code.localeCompare(b.code)));
-    setMsg("Agent enregistré — salaire de base saisi sur la fiche.");
+    setMsg(
+      data.plancherSmigApplique || data.message
+        ? data.message ||
+            "Agent créé — salaire de base imposé au plancher SMIG × 1."
+        : "Agent enregistré — salaire de base saisi sur la fiche."
+    );
     router.refresh();
   }
 
@@ -267,6 +274,12 @@ export function RhClient({
     if (!fiche) return;
     setErreur("");
     setMsg("");
+    if (alerteFicheSmig) {
+      setErreur(
+        `Enregistrement bloqué — ${alerteFicheSmig}. Plancher = SMIG × 1.`
+      );
+      return;
+    }
     const fd = new FormData(e.currentTarget);
     const res = await fetch(`/api/rh/agents/${fiche.id}`, {
       method: "PATCH",
@@ -299,11 +312,8 @@ export function RhClient({
       setFicheBaseMois(data.agent.salaire_base_mois || "");
       setFicheBaremeId(data.agent.bareme_id || "");
     }
-    if (data.alerteSousSmig) {
-      setErreur(String(data.alerteSousSmig));
-    }
     setMsg(
-      "Fiche enregistrée — salaire = barème (coeff × SMIG) et/ou saisie manuelle. Le pointage s’applique sur ce taux."
+      "Fiche enregistrée — salaire ≥ SMIG × 1 (barème coeff × SMIG et/ou saisie)."
     );
     router.refresh();
   }
@@ -416,6 +426,7 @@ export function RhClient({
         rhComptes={rhComptes}
         canWrite={canWrite}
         periodeInitiale={periode}
+        smig={smig}
       />
 
       <div className="panel no-print">
@@ -431,10 +442,16 @@ export function RhClient({
           </p>
         ) : (
           <p className="okmsg" style={{ marginBottom: "0.55rem" }}>
-            SMIG :{" "}
+            Plancher SMIG × 1 :{" "}
             {smig.montantMois != null
               ? `${money(smig.montantMois)} ${smig.devise}/mois`
               : `${money(smig.montantJourEffectif || 0)} ${smig.devise}/jour`}
+            {smig.montantJourEffectif != null
+              ? ` · ${money(smig.montantJourEffectif)} ${smig.devise}/jour`
+              : ""}
+            {smig.montantHeureEffectif != null
+              ? ` · ${money(smig.montantHeureEffectif)} ${smig.devise}/h`
+              : ""}
           </p>
         )}
         <Link className="btn secondary" href="/parametres-rh">
@@ -533,11 +550,31 @@ export function RhClient({
             </label>
             <label>
               Salaire base / jour
-              <input name="salaireBaseJour" type="number" step="0.01" min="0" placeholder="manuel" />
+              <input
+                name="salaireBaseJour"
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder={
+                  smigOk && smig.montantJourEffectif != null
+                    ? `min ${smig.montantJourEffectif} (SMIG)`
+                    : "≥ SMIG jour"
+                }
+              />
             </label>
             <label>
               Salaire base / mois
-              <input name="salaireBaseMois" type="number" step="0.01" min="0" placeholder="manuel" />
+              <input
+                name="salaireBaseMois"
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder={
+                  smigOk && smig.montantMois != null
+                    ? `min ${smig.montantMois} (SMIG)`
+                    : "≥ SMIG mois"
+                }
+              />
             </label>
             <label>
               Jours ouvrables (défaut)
@@ -616,7 +653,7 @@ export function RhClient({
                 </label>
                 {alerteFicheSmig ? (
                   <p className="error" style={{ gridColumn: "1 / -1" }}>
-                    Sous SMIG : {alerteFicheSmig}
+                    Enregistrement impossible — {alerteFicheSmig}
                   </p>
                 ) : null}
                 <label>
@@ -680,7 +717,16 @@ export function RhClient({
                   <input name="telephone" defaultValue={fiche.telephone || ""} key={`tel-${fiche.id}`} />
                 </label>
                 <div className="actions">
-                  <button className="btn" type="submit">
+                  <button
+                    className="btn"
+                    type="submit"
+                    disabled={!!alerteFicheSmig}
+                    title={
+                      alerteFicheSmig
+                        ? "Corrigez le salaire de base (≥ SMIG × 1)"
+                        : undefined
+                    }
+                  >
                     Enregistrer la fiche
                   </button>
                   <button

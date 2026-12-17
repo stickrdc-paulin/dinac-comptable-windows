@@ -77,6 +77,9 @@ export function ParametresRhClient({
   const [smigJour, setSmigJour] = useState(
     initialSmig.montantJour != null ? String(initialSmig.montantJour) : ""
   );
+  const [smigHeure, setSmigHeure] = useState(
+    initialSmig.montantHeure != null ? String(initialSmig.montantHeure) : ""
+  );
   const [smigDevise, setSmigDevise] = useState(initialSmig.devise || "CDF");
   const [smigNotes, setSmigNotes] = useState(initialSmig.notes || "");
   const [convertirBareme, setConvertirBareme] = useState(true);
@@ -200,9 +203,11 @@ export function ParametresRhClient({
       body: JSON.stringify({
         montantMois: smigMois === "" ? 0 : Number(smigMois),
         montantJour: smigJour === "" ? 0 : Number(smigJour),
+        montantHeure: smigHeure === "" ? 0 : Number(smigHeure),
         devise: smigDevise,
         notes: smigNotes || undefined,
         convertirBareme,
+        upgradeAgents: true,
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -217,13 +222,20 @@ export function ParametresRhClient({
     setSmigJour(
       data.smig.montantJour != null ? String(data.smig.montantJour) : ""
     );
+    setSmigHeure(
+      data.smig.montantHeure != null ? String(data.smig.montantHeure) : ""
+    );
     const mig = data.migration;
     let extra = "";
     if (mig && (mig.convertis > 0 || mig.recalcules > 0)) {
       extra = ` Barème : ${mig.convertis} échelon(s) converti(s) en coefficients, ${mig.recalcules} recalculé(s).`;
     }
+    const up = data.agentsUpgrade;
+    if (up && up.corriges > 0) {
+      extra += ` Fiches agents : ${up.corriges} ramenée(s) au plancher SMIG × 1.`;
+    }
     setMsg(
-      "SMIG enregistré — base de calcul du barème et contrôle des salaires." +
+      "SMIG enregistré — plancher SMIG × 1 appliqué (mois / jour / heure)." +
         extra
     );
     router.refresh();
@@ -237,8 +249,12 @@ export function ParametresRhClient({
       setErreur("Enregistrez d’abord le SMIG avant de saisir le barème.");
       return;
     }
-    const form = e.currentTarget;
-    const fd = new FormData(form);
+    if (!(Number(coeff) + 0.0001 >= 1)) {
+      setErreur(
+        "Coefficient minimum = 1× SMIG. Aucun échelon sous le plancher légal."
+      );
+      return;
+    }
     const res = await fetch("/api/rh/bareme", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -247,7 +263,6 @@ export function ParametresRhClient({
         echelon,
         libelle: libelle || undefined,
         coeffSmig: Number(coeff),
-        forcerSousSmig: fd.get("forcerSousSmig") === "on",
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -360,9 +375,11 @@ export function ParametresRhClient({
       <div className="panel">
         <h2>SMIG</h2>
         <p className="muted">
-          Salaire minimum interprofessionnel garanti — <strong>base de calcul</strong>{" "}
-          du barème. Journalier = saisie optionnelle, sinon mensuel ÷ 26. Les
-          paiements se gèrent dans{" "}
+          Salaire minimum interprofessionnel garanti — <strong>plancher SMIG × 1</strong>{" "}
+          pour toute fiche et tout ordre de paiement. Journalier = optionnel
+          (sinon mensuel ÷ 26) ; horaire = optionnel (sinon jour ÷ 8). Enregistrer
+          le SMIG recalcule le barème et remonte les fiches agents sous le
+          plancher. Paiements :{" "}
           <Link href="/rh">RH — paiements salaires</Link>.
         </p>
         {!smigOk ? (
@@ -386,6 +403,14 @@ export function ParametresRhClient({
                 : "non défini"}
               {smig.montantJour == null && smig.montantMois != null
                 ? " (dérivé ÷ 26)"
+                : ""}
+              <br />
+              Horaire :{" "}
+              {smig.montantHeureEffectif != null
+                ? `${money(smig.montantHeureEffectif)} ${smig.devise}`
+                : "non défini"}
+              {smig.montantHeure == null && smig.montantJourEffectif != null
+                ? " (dérivé ÷ 8)"
                 : ""}
               {smig.modifieLe ? (
                 <>
@@ -421,6 +446,16 @@ export function ParametresRhClient({
               />
             </label>
             <label>
+              SMIG horaire (optionnel)
+              <input
+                className="num"
+                inputMode="decimal"
+                value={smigHeure}
+                onChange={(e) => setSmigHeure(e.target.value)}
+                placeholder="sinon jour ÷ 8"
+              />
+            </label>
+            <label>
               Devise
               <select
                 value={smigDevise}
@@ -451,8 +486,8 @@ export function ParametresRhClient({
                 checked={convertirBareme}
                 onChange={(e) => setConvertirBareme(e.target.checked)}
               />
-              Convertir / recalculer le barème (montants absolus → coefficients ×
-              SMIG)
+              Convertir / recalculer le barème et remonter les fiches agents sous
+              SMIG × 1
             </label>
             <div className="actions">
               <button className="btn" type="submit">
@@ -634,24 +669,13 @@ export function ParametresRhClient({
                 {apercuCoeff.baseMois != null
                   ? money(apercuCoeff.baseMois)
                   : "—"}{" "}
-                {smig.devise}
+                · heure{" "}
+                {apercuCoeff.baseHeure != null
+                  ? money(apercuCoeff.baseHeure)
+                  : "—"}{" "}
+                {smig.devise} (min. coeff = 1)
               </p>
             ) : null}
-            <label
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.4rem",
-                gridColumn: "1 / -1",
-              }}
-            >
-              <input
-                type="checkbox"
-                name="forcerSousSmig"
-                disabled={!smigOk}
-              />
-              Autoriser exceptionnellement un coefficient &lt; 1 (sous SMIG)
-            </label>
             <div className="actions">
               <button className="btn" type="submit" disabled={!smigOk}>
                 {enEdition ? "Enregistrer la modification" : "Ajouter l’échelon"}

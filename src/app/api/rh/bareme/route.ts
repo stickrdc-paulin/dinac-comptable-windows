@@ -4,26 +4,16 @@ import { canWriteRh } from "@/lib/roles";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import {
-  buildSmigFromParams,
   estSousSmig,
   isSmigDefined,
+  messageBlocageSousSmig,
   roundCoeff,
   salairesDepuisCoeff,
 } from "@/lib/rh-smig";
+import { loadSmigFromDb } from "@/lib/rh-smig-upgrade";
 
 async function loadSmig() {
-  const res = await query<{
-    cle: string;
-    valeur_num: string | null;
-    devise: string;
-    notes: string | null;
-    modifie_le: string;
-  }>(
-    `SELECT cle, valeur_num::text, devise, notes, modifie_le::text
-     FROM rh_parametres
-     WHERE cle IN ('smig_mois', 'smig_jour')`
-  );
-  return buildSmigFromParams(res.rows);
+  return loadSmigFromDb();
 }
 
 const BAREME_RETURNING = `id, classification, echelon, libelle,
@@ -68,8 +58,6 @@ export async function POST(req: Request) {
   const classification = String(body?.classification || "").trim().toUpperCase();
   const echelon = String(body?.echelon || "").trim();
   const libelle = body?.libelle ? String(body.libelle).trim() : null;
-  const forcerSousSmig = !!body?.forcerSousSmig || !!body?.force_sous_smig;
-
   let coeff =
     body?.coeffSmig != null || body?.coeff_smig != null
       ? Number(body?.coeffSmig ?? body?.coeff_smig)
@@ -113,14 +101,16 @@ export async function POST(req: Request) {
   }
   coeff = roundCoeff(coeff);
   const { baseJour, baseMois } = salairesDepuisCoeff(coeff, smig);
-  if (
-    !forcerSousSmig &&
-    estSousSmig({ coeffSmig: coeff, baseJour, baseMois, smig })
-  ) {
+  if (estSousSmig({ coeffSmig: coeff, baseJour, baseMois, smig })) {
     return NextResponse.json(
       {
-        erreur:
-          "Échelon sous le SMIG (coefficient < 1). Corrigez le coefficient ou cochez l’exception RH explicitement.",
+        erreur: messageBlocageSousSmig({
+          coeffSmig: coeff,
+          baseJour,
+          baseMois,
+          smig,
+          contexte: "bareme",
+        }),
         code: "SOUS_SMIG",
       },
       { status: 400 }
