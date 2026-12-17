@@ -92,27 +92,17 @@ export async function extractSessionToken(
 
 async function createSessionForUser(
   user: { id: string; login: string; nom_complet: string; role: Role },
-  options?: { setCookie?: boolean; auditAction?: string }
+  options?: { auditAction?: string; clientCategorie?: string }
 ): Promise<LoginResult> {
   const token = randomBytes(32).toString("hex");
   const expire = new Date(Date.now() + DAYS * 24 * 60 * 60 * 1000);
   const expireLe = expire.toISOString();
+  const categorie = options?.clientCategorie || "web";
   await query(
-    `INSERT INTO sessions (utilisateur_id, jeton, expire_le)
-     VALUES ($1, $2, $3)`,
-    [user.id, hashToken(token), expireLe]
+    `INSERT INTO sessions (utilisateur_id, jeton, expire_le, client_categorie)
+     VALUES ($1, $2, $3, $4)`,
+    [user.id, hashToken(token), expireLe, categorie]
   );
-
-  if (options?.setCookie !== false) {
-    const jar = await cookies();
-    jar.set(COOKIE, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: cookieSecure(),
-      path: "/",
-      expires: expire,
-    });
-  }
 
   await query(
     `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
@@ -121,7 +111,7 @@ async function createSessionForUser(
       user.id,
       options?.auditAction || "connexion",
       user.id,
-      JSON.stringify({ login: user.login }),
+      JSON.stringify({ login: user.login, client: categorie }),
     ]
   );
 
@@ -132,10 +122,25 @@ async function createSessionForUser(
   };
 }
 
+/** Pose le cookie de session sur la réponse HTTP (fiable en route handler). */
+export function setSessionCookieOnResponse(
+  res: NextResponse,
+  token: string,
+  expireLe: string
+) {
+  res.cookies.set(COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: cookieSecure(),
+    path: "/",
+    expires: new Date(expireLe),
+  });
+}
+
 export async function login(
   loginName: string,
   password: string,
-  options?: { setCookie?: boolean }
+  options?: { clientCategorie?: string }
 ): Promise<LoginResult | null> {
   const res = await query<{
     id: string;
@@ -155,8 +160,8 @@ export async function login(
   if (!ok) return null;
 
   return createSessionForUser(user, {
-    setCookie: options?.setCookie,
     auditAction: "connexion",
+    clientCategorie: options?.clientCategorie || "web",
   });
 }
 
