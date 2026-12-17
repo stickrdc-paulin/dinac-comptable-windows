@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   NATIVE_APP,
+  clearNativeAppChoice,
   detectNativePlatform,
   downloadOrUpdateNative,
   downloadUrlFor,
@@ -10,33 +11,18 @@ import {
   openNativeWithSession,
   platformLabel,
   probeNativeAppInstalled,
+  readNativeAppChoice,
+  storeNativeAppChoice,
+  type NativeAppChoice,
   type NativePlatform,
 } from "@/lib/native-app";
 // NATIVE_APP.windowsLatestYml exposé dans le CTA Windows
 
-type Choice = "web" | "app" | null;
+type Choice = NativeAppChoice | null;
 type Props = {
   /** login = compact sous le formulaire ; home = panneau accueil */
   variant?: "login" | "home";
 };
-
-function readStoredChoice(): Choice {
-  try {
-    const v = sessionStorage.getItem(NATIVE_APP.choiceKey);
-    if (v === "web" || v === "app") return v;
-  } catch {
-    /* ignore */
-  }
-  return null;
-}
-
-function storeChoice(c: Choice) {
-  try {
-    if (c) sessionStorage.setItem(NATIVE_APP.choiceKey, c);
-  } catch {
-    /* ignore */
-  }
-}
 
 export function NativeAppOffer({ variant = "home" }: Props) {
   const [platform, setPlatform] = useState<NativePlatform>("other");
@@ -50,14 +36,21 @@ export function NativeAppOffer({ variant = "home" }: Props) {
   useEffect(() => {
     const p = detectNativePlatform();
     setPlatform(p);
-    const stored = readStoredChoice();
+    const stored = readNativeAppChoice();
     setChoice(stored);
     setReady(true);
     if (p === "other") return;
 
     // Dialogue bloquant seulement sur /login — pas sur l’accueil authentifié
     // (sinon le backdrop fixe intercepte Déconnexion / navigation).
+    // Si choix actif (< 24 h + même session) : pas de dialogue ni de sonde dinac://.
     if (!stored && variant === "login") setDialogOpen(true);
+
+    if (stored) {
+      // Choix mémorisé : ne pas relancer le protocole custom (Chrome « Ouvrir DINAC ? »).
+      setInstalled(stored === "app" ? true : null);
+      return;
+    }
 
     let cancelled = false;
     (async () => {
@@ -72,7 +65,7 @@ export function NativeAppOffer({ variant = "home" }: Props) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [variant]);
 
   if (!ready || platform === "other") {
     if (variant === "home" && ready) {
@@ -104,7 +97,7 @@ export function NativeAppOffer({ variant = "home" }: Props) {
         const data = await hr.json();
         if (data?.token) {
           openNativeWithSession(platform, data.token, data.expire_le);
-          storeChoice("app");
+          storeNativeAppChoice("app");
           setChoice("app");
           setDialogOpen(false);
           setInstalled(true);
@@ -116,7 +109,7 @@ export function NativeAppOffer({ variant = "home" }: Props) {
       /* pas de session web */
     }
     openNativeApp(platform);
-    storeChoice("app");
+    storeNativeAppChoice("app");
     setChoice("app");
     setDialogOpen(false);
     setInstalled(true);
@@ -126,7 +119,7 @@ export function NativeAppOffer({ variant = "home" }: Props) {
   /** Toujours le fichier GitHub latest — jamais dinac:// */
   function downloadUpdate() {
     setBusy(true);
-    storeChoice("app");
+    storeNativeAppChoice("app");
     setChoice("app");
     setDialogOpen(false);
     downloadOrUpdateNative(platform);
@@ -134,9 +127,22 @@ export function NativeAppOffer({ variant = "home" }: Props) {
   }
 
   function stayOnWeb() {
-    storeChoice("web");
+    storeNativeAppChoice("web");
     setChoice("web");
     setDialogOpen(false);
+  }
+
+  function reviewChoice() {
+    clearNativeAppChoice();
+    setChoice(null);
+    setDialogOpen(true);
+    setInstalled(null);
+    setProbing(true);
+    void (async () => {
+      const ok = await probeNativeAppInstalled(platform, 1100);
+      setInstalled(ok);
+      setProbing(false);
+    })();
   }
 
   const note =
@@ -246,11 +252,11 @@ export function NativeAppOffer({ variant = "home" }: Props) {
                 ? "Télécharger Android (APK)"
                 : `Télécharger ${label}`}
           </button>
-          {choice === "web" ? (
+          {choice ? (
             <button
               type="button"
               className={`btn secondary${block}`}
-              onClick={() => setDialogOpen(true)}
+              onClick={reviewChoice}
             >
               Revoir le choix
             </button>

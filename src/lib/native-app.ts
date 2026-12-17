@@ -1,4 +1,11 @@
 export type NativePlatform = "windows" | "android" | "other";
+export type NativeAppChoice = "web" | "app";
+
+export type NativeAppChoiceRecord = {
+  choice: NativeAppChoice;
+  /** Epoch ms du choix */
+  at: number;
+};
 
 export const NATIVE_APP = {
   scheme: "dinac",
@@ -20,8 +27,77 @@ export const NATIVE_APP = {
   androidReleases:
     "https://github.com/stickrdc-paulin/dinac-comptable-android/releases/latest",
   androidPackage: "cd.stickrdc.dinac.android",
+  /** Préférence durable (localStorage) : { choice, at } */
   choiceKey: "dinac-app-choice-v1",
+  /** Marqueur de session navigateur (sessionStorage) — absent = nouvelle session logique */
+  choiceSessionKey: "dinac-app-choice-session-v1",
+  /** Ne pas relancer le flux protocole tant que < 24 h et session active */
+  choiceTtlMs: 24 * 60 * 60 * 1000,
 } as const;
+
+function isNativeAppChoice(v: unknown): v is NativeAppChoice {
+  return v === "web" || v === "app";
+}
+
+/** Préférence active : même session navigateur ET âge < 24 h. */
+export function readNativeAppChoice(now = Date.now()): NativeAppChoice | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(NATIVE_APP.choiceKey);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<NativeAppChoiceRecord>;
+      if (isNativeAppChoice(parsed.choice) && typeof parsed.at === "number") {
+        if (now - parsed.at >= NATIVE_APP.choiceTtlMs) {
+          clearNativeAppChoice();
+          return null;
+        }
+        const sessionOk = sessionStorage.getItem(NATIVE_APP.choiceSessionKey);
+        if (!sessionOk) {
+          // Nouvelle session navigateur : réafficher l’option (localStorage conservé jusqu’au prochain choix).
+          return null;
+        }
+        return parsed.choice;
+      }
+    }
+    // Migration ancienne clé sessionStorage seule (« web » / « app »).
+    const legacy = sessionStorage.getItem(NATIVE_APP.choiceKey);
+    if (isNativeAppChoice(legacy)) {
+      storeNativeAppChoice(legacy, now);
+      return legacy;
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+export function storeNativeAppChoice(choice: NativeAppChoice, now = Date.now()) {
+  if (typeof window === "undefined") return;
+  const record: NativeAppChoiceRecord = { choice, at: now };
+  try {
+    localStorage.setItem(NATIVE_APP.choiceKey, JSON.stringify(record));
+    sessionStorage.setItem(NATIVE_APP.choiceSessionKey, String(now));
+    sessionStorage.removeItem(NATIVE_APP.choiceKey);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearNativeAppChoice() {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(NATIVE_APP.choiceKey);
+    sessionStorage.removeItem(NATIVE_APP.choiceKey);
+    sessionStorage.removeItem(NATIVE_APP.choiceSessionKey);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** True tant qu’on ne doit pas auto-sonder / auto-ouvrir dinac://. */
+export function isNativeAppChoiceActive(now = Date.now()): boolean {
+  return readNativeAppChoice(now) != null;
+}
 
 export function detectNativePlatform(
   ua = typeof navigator !== "undefined" ? navigator.userAgent : ""
