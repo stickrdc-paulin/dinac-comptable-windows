@@ -3,7 +3,11 @@
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { normalizeDevise, type DeviseCode } from "@/lib/currency";
+import {
+  formatMontantDevise,
+  normalizeDevise,
+  type DeviseCode,
+} from "@/lib/currency";
 
 type Ligne = {
   compte_id: string;
@@ -29,17 +33,9 @@ type LigneUnite = {
   soldeUsd: number;
 };
 
-function money(n: number) {
-  return n.toLocaleString("fr-FR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
 /** Style Sage : zéro affiché « 0,00 DEVISE », jamais « — ». */
 function fmt(n: number, devise: DeviseCode) {
-  const v = Number.isFinite(n) ? n : 0;
-  return `${money(v)} ${devise}`;
+  return formatMontantDevise(n, devise);
 }
 
 /** Une ligne = un compte ; soldes CDF et USD côte à côte (pas de contrevaleur). */

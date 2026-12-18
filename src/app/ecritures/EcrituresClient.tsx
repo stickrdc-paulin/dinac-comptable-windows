@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   buildLignesSommeUnique,
   DeviseCode,
+  formatMontantDevise,
   normalizeDevise,
   roundMoney,
 } from "@/lib/currency";
@@ -55,6 +56,7 @@ type Ecriture = {
   total_debit: string;
   total_credit: string;
   axe_projet: string | null;
+  devise?: string | null;
 };
 
 type Ligne = {
@@ -321,7 +323,7 @@ export function EcrituresClient({
       const dispo = roundMoney(Number(soldesTreso[compte.id] || 0));
       if (dispo + 0.009 >= sortie) return;
       avis.push(
-        `${compte.numero} — ${compte.libelle} : disponible ${dispo.toFixed(2)}, sortie ${sortie.toFixed(2)}`
+        `${compte.numero} — ${compte.libelle} : disponible ${formatMontantDevise(dispo, deviseSaisie)}, sortie ${formatMontantDevise(sortie, deviseSaisie)}`
       );
     };
 
@@ -823,23 +825,28 @@ export function EcrituresClient({
                 {compteCredit && soldesTreso[compteCredit.id] != null ? (
                   <div style={{ marginTop: "0.35rem" }}>
                     Solde {compteCredit.numero} :{" "}
-                    {Number(soldesTreso[compteCredit.id]).toFixed(2)}{" "}
-                    {compteCredit.devise || "CDF"}
+                    {formatMontantDevise(
+                      soldesTreso[compteCredit.id],
+                      deviseCredit
+                    )}
                   </div>
                 ) : null}
                 {compteDebit && soldesTreso[compteDebit.id] != null ? (
                   <div style={{ marginTop: "0.2rem" }}>
                     Solde {compteDebit.numero} :{" "}
-                    {Number(soldesTreso[compteDebit.id]).toFixed(2)}{" "}
-                    {compteDebit.devise || "CDF"}
+                    {formatMontantDevise(
+                      soldesTreso[compteDebit.id],
+                      deviseDebit
+                    )}
                   </div>
                 ) : null}
                 {equilibree && previewSimple ? (
                   <div style={{ marginTop: "0.35rem" }}>
-                    Débit {totaux.montantDebit.toFixed(2)} {deviseDebit} · Crédit{" "}
-                    {totaux.montantCredit.toFixed(2)} {deviseCredit}
+                    Débit {formatMontantDevise(totaux.montantDebit, deviseDebit)}{" "}
+                    · Crédit{" "}
+                    {formatMontantDevise(totaux.montantCredit, deviseCredit)}
                     {mixte
-                      ? ` · contrevaleur CDF ${totaux.debit.toFixed(2)}`
+                      ? ` · conversion ${formatMontantDevise(totaux.debit, "CDF")}`
                       : ""}
                   </div>
                 ) : null}
@@ -942,8 +949,12 @@ export function EcrituresClient({
                 <tfoot>
                   <tr>
                     <th>Totaux</th>
-                    <th className="num">{totaux.debit.toFixed(2)}</th>
-                    <th className="num">{totaux.credit.toFixed(2)}</th>
+                    <th className="num">
+                      {formatMontantDevise(totaux.debit, deviseSaisie)}
+                    </th>
+                    <th className="num">
+                      {formatMontantDevise(totaux.credit, deviseSaisie)}
+                    </th>
                     <th>
                       {equilibree ? (
                         <span className="badge ok">Équilibrée</span>
@@ -1039,8 +1050,12 @@ export function EcrituresClient({
                 </td>
                 <td>{e.axe_projet || "—"}</td>
                 <td>{e.piece_jointe_nom || e.piece || "—"}</td>
-                <td className="num">{Number(e.total_debit).toFixed(2)}</td>
-                <td className="num">{Number(e.total_credit).toFixed(2)}</td>
+                <td className="num">
+                  {formatMontantDevise(e.total_debit, e.devise || "CDF")}
+                </td>
+                <td className="num">
+                  {formatMontantDevise(e.total_credit, e.devise || "CDF")}
+                </td>
                 <td>{e.saisi_par}</td>
               </tr>
             ))}

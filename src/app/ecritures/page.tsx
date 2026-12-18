@@ -52,6 +52,7 @@ export default async function EcrituresPage({
       total_debit: string;
       total_credit: string;
       axe_projet: string | null;
+      devise: string;
     }>(
       `SELECT e.id, e.numero, e.date_ecriture::text, e.piece, e.piece_jointe_nom,
               e.libelle, j.code AS journal, u.login AS saisi_par,
@@ -64,11 +65,23 @@ export default async function EcrituresPage({
                   WHERE l2.ecriture_id = e.id AND l2.axe_projet_id IS NOT NULL
                   LIMIT 1
                 )
-              ) AS axe_projet
+              ) AS axe_projet,
+              COALESCE(
+                NULLIF(
+                  CASE
+                    WHEN COUNT(DISTINCT COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')) = 1
+                    THEN MIN(COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF'))
+                    ELSE NULL
+                  END,
+                  ''
+                ),
+                'CDF'
+              ) AS devise
        FROM ecritures e
        JOIN journaux j ON j.id = e.journal_id
        JOIN utilisateurs u ON u.id = e.cree_par
        LEFT JOIN lignes_ecriture l ON l.ecriture_id = e.id
+       LEFT JOIN comptes c ON c.id = l.compte_id
        GROUP BY e.id, j.code, u.login
        ORDER BY e.date_ecriture DESC, e.numero DESC
        LIMIT 50`

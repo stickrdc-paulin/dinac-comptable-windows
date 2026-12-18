@@ -17,6 +17,7 @@ import {
   type RhSmig,
 } from "@/lib/rh-smig";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
+import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 
 type BaremeEchelon = {
   id: string;
@@ -77,11 +78,8 @@ function currentPeriode() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-function money(v: number) {
-  return v.toLocaleString("fr-FR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+function money(v: number, devise?: string | null) {
+  return formatMontantDevise(v, normalizeDevise(devise || "CDF"));
 }
 
 function agentNums(a: Agent) {
@@ -416,8 +414,8 @@ export function RhClient({
           <p className="okmsg" style={{ marginBottom: "0.55rem" }}>
             SMIG :{" "}
             {smig.montantMois != null
-              ? `${money(smig.montantMois)} ${smig.devise}/mois`
-              : `${money(smig.montantJourEffectif || 0)} ${smig.devise}/jour`}
+              ? `${money(smig.montantMois, smig.devise)}/mois`
+              : `${money(smig.montantJourEffectif || 0, smig.devise)}/jour`}
           </p>
         )}
         <Link className="btn secondary" href="/parametres-rh">
@@ -459,12 +457,12 @@ export function RhClient({
                   <td>{a.fonction || "—"}</td>
                   <td>
                     {a.salaire_base_jour != null
-                      ? money(Number(a.salaire_base_jour))
+                      ? money(Number(a.salaire_base_jour), smig.devise)
                       : "—"}
                   </td>
                   <td>
                     {a.salaire_base_mois != null
-                      ? money(Number(a.salaire_base_mois))
+                      ? money(Number(a.salaire_base_mois), smig.devise)
                       : "—"}
                   </td>
                   <td>
@@ -725,8 +723,9 @@ export function RhClient({
                   fiche.type_agent as keyof typeof RH_AGENT_TYPE_LABELS
                 ] || fiche.type_agent}{" "}
                 · Pointage {bulletin.joursPointes} / {bulletin.joursOuvrables}{" "}
-                jours · Base jour {money(bulletin.salaireBaseJour)} · Base mois{" "}
-                {money(bulletin.salaireBaseMois)}
+                jours · Base jour{" "}
+                {money(bulletin.salaireBaseJour, smig.devise)} · Base mois{" "}
+                {money(bulletin.salaireBaseMois, smig.devise)}
               </p>
               <table className="table">
                 <thead>
@@ -739,7 +738,9 @@ export function RhClient({
                   {bulletin.lignesGain.map((l) => (
                     <tr key={l.libelle}>
                       <td>{l.libelle}</td>
-                      <td className="num">{money(l.montant)}</td>
+                      <td className="num">
+                        {money(l.montant, smig.devise)}
+                      </td>
                     </tr>
                   ))}
                   <tr>
@@ -747,7 +748,7 @@ export function RhClient({
                       <strong>Brut</strong>
                     </td>
                     <td className="num">
-                      <strong>{money(bulletin.brut)}</strong>
+                      <strong>{money(bulletin.brut, smig.devise)}</strong>
                     </td>
                   </tr>
                 </tbody>
@@ -763,19 +764,25 @@ export function RhClient({
                   {bulletin.lignesRetenue.map((l) => (
                     <tr key={l.libelle}>
                       <td>{l.libelle}</td>
-                      <td className="num">{money(l.montant)}</td>
+                      <td className="num">
+                        {money(l.montant, smig.devise)}
+                      </td>
                     </tr>
                   ))}
                   <tr>
                     <td>Base imposable</td>
-                    <td className="num">{money(bulletin.baseImposable)}</td>
+                    <td className="num">
+                      {money(bulletin.baseImposable, smig.devise)}
+                    </td>
                   </tr>
                   <tr>
                     <td>
                       <strong>Net à payer</strong>
                     </td>
                     <td className="num">
-                      <strong>{money(bulletin.netAPayer)}</strong>
+                      <strong>
+                        {money(bulletin.netAPayer, smig.devise)}
+                      </strong>
                     </td>
                   </tr>
                 </tbody>
@@ -857,7 +864,7 @@ export function RhClient({
                     ] || p.type_element}
                   </td>
                   <td>{p.libelle}</td>
-                  <td>{Number(p.montant).toLocaleString("fr-FR")}</td>
+                  <td>{money(Number(p.montant), smig.devise)}</td>
                   <td>
                     <span
                       className={`badge ${

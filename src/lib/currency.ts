@@ -28,6 +28,29 @@ export function roundMoney(n: number) {
   return Math.round(Number(n || 0) * 100) / 100;
 }
 
+/** Nombre fr-FR à 2 décimales — zéro → « 0,00 », jamais tiret. */
+export function formatMoneyNumber(
+  n: number | string | null | undefined
+): string {
+  const v = Number(n);
+  const safe = Number.isFinite(v) ? v : 0;
+  return safe.toLocaleString("fr-FR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+/**
+ * Style Sage bi-devises : toujours « 1 234,00 CDF » / « 0,00 USD ».
+ * Jamais de montant nu ni de tiret « — » pour un zéro.
+ */
+export function formatMontantDevise(
+  n: number | string | null | undefined,
+  devise?: string | null
+): string {
+  return `${formatMoneyNumber(n)} ${normalizeDevise(devise)}`;
+}
+
 /**
  * Interprète une valeur stockée comme FC pour 1 USD.
  * Ancien modèle : CDF→USD pouvait être un inverse (< 1) → conversion en FC/USD.

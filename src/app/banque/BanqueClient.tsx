@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 
 type CompteBanque = {
   id: string;
@@ -23,6 +24,7 @@ type LigneCompta = {
   libelle: string;
   debit: string;
   credit: string;
+  devise?: string;
   pointe: boolean;
 };
 type Releve = {
@@ -282,10 +284,16 @@ export function BanqueClient({
                     </td>
                     <td>{l.libelle}</td>
                     <td className="num">
-                      {Number(l.debit) > 0 ? Number(l.debit).toFixed(2) : ""}
+                      {formatMontantDevise(
+                        l.debit,
+                        normalizeDevise(l.devise)
+                      )}
                     </td>
                     <td className="num">
-                      {Number(l.credit) > 0 ? Number(l.credit).toFixed(2) : ""}
+                      {formatMontantDevise(
+                        l.credit,
+                        normalizeDevise(l.devise)
+                      )}
                     </td>
                     <td>
                       {l.pointe ? (
@@ -344,7 +352,9 @@ export function BanqueClient({
                   <tr key={r.id}>
                     <td>{r.date_operation}</td>
                     <td>{r.libelle}</td>
-                    <td className="num">{Number(r.montant).toFixed(2)}</td>
+                    <td className="num">
+                      {formatMontantDevise(r.montant, "CDF")}
+                    </td>
                   </tr>
                 ))}
                 {releves.length === 0 ? (

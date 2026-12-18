@@ -50,6 +50,7 @@ export default async function BanquePage({
     libelle: string;
     debit: string;
     credit: string;
+    devise: string;
     pointe: boolean;
   }> = [];
   let releves: Array<{
@@ -70,15 +71,19 @@ export default async function BanquePage({
       libelle: string;
       debit: string;
       credit: string;
+      devise: string;
       pointe: boolean;
     }>(
       `SELECT l.id AS ligne_id, e.id AS ecriture_id, e.date_ecriture::text,
               j.code AS journal_code, e.numero AS numero_ecriture,
               COALESCE(l.libelle, e.libelle) AS libelle,
-              l.debit::text, l.credit::text, COALESCE(l.pointe, FALSE) AS pointe
+              l.debit::text, l.credit::text,
+              COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF') AS devise,
+              COALESCE(l.pointe, FALSE) AS pointe
        FROM lignes_ecriture l
        JOIN ecritures e ON e.id = l.ecriture_id
        JOIN journaux j ON j.id = e.journal_id
+       JOIN comptes c ON c.id = l.compte_id
        WHERE l.compte_id = $1
        ORDER BY l.pointe ASC, e.date_ecriture DESC, e.numero DESC
        LIMIT 200`,

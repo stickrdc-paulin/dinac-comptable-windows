@@ -3,6 +3,11 @@
 import { Fragment } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import {
+  formatMoneyNumber,
+  formatMontantDevise,
+  type DeviseCode,
+} from "@/lib/currency";
 
 type Ligne = {
   classe: number;
@@ -193,21 +198,24 @@ const TYPES_SYCEBNL = [
   { value: "compte-exploitation", label: "5. Compte d’exploitation" },
 ] as const;
 
-function money(n: number) {
-  return Number(n || 0).toLocaleString("fr-FR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+function money(n: number, devise: DeviseCode = "CDF") {
+  return formatMontantDevise(n, devise);
+}
+
+function moneyBare(n: number) {
+  return formatMoneyNumber(n);
 }
 
 function roundMoneySafe(n: number) {
   return Math.round(Number(n || 0) * 100) / 100;
 }
 
-/** Style Sage : zéro / null → « 0,00 », jamais « — » (montants). */
-function fmtBilanCell(n: number | null | undefined) {
-  if (n == null || !Number.isFinite(Number(n))) return money(0);
-  return money(Number(n));
+/** Style Sage : zéro / null → « 0,00 DEVISE », jamais « — ». */
+function fmtBilanCell(
+  n: number | null | undefined,
+  devise: DeviseCode = "CDF"
+) {
+  return formatMontantDevise(n, devise);
 }
 
 function BilanTable({
@@ -272,10 +280,10 @@ function BilanTable({
                 ) : (
                   <>
                     <td className="num">
-                      <strong>{money(p.montant)}</strong>
+                      <strong>{money(p.montant, "CDF")}</strong>
                     </td>
                     <td className="num">
-                      <strong>{fmtBilanCell(p.montantUsd)}</strong>
+                      <strong>{fmtBilanCell(p.montantUsd, "USD")}</strong>
                     </td>
                   </>
                 )}
@@ -298,8 +306,12 @@ function BilanTable({
                       </>
                     ) : (
                       <>
-                        <td className="num">{fmtBilanCell(cdfAffiche)}</td>
-                        <td className="num">{fmtBilanCell(usdAffiche)}</td>
+                        <td className="num">
+                          {fmtBilanCell(cdfAffiche, "CDF")}
+                        </td>
+                        <td className="num">
+                          {fmtBilanCell(usdAffiche, "USD")}
+                        </td>
                       </>
                     )}
                   </tr>
@@ -326,10 +338,10 @@ function BilanTable({
             ) : (
               <>
                 <td className="num">
-                  <strong>{money(total)}</strong>
+                  <strong>{money(total, "CDF")}</strong>
                 </td>
                 <td className="num">
-                  <strong>{fmtBilanCell(totalUsd)}</strong>
+                  <strong>{fmtBilanCell(totalUsd, "USD")}</strong>
                 </td>
               </>
             )}
@@ -377,9 +389,9 @@ function BilanBlock({
         </p>
         {bilan.multiDevises && bilan.tresorerie ? (
           <p className="page-sub" style={{ marginBottom: 0 }}>
-            Trésorerie soldes natifs — CDF :{" "}
-            <strong>{money(bilan.tresorerie.CDF)}</strong> · USD :{" "}
-            <strong>{money(bilan.tresorerie.USD)}</strong>
+            Trésorerie soldes natifs —{" "}
+            <strong>{money(bilan.tresorerie.CDF, "CDF")}</strong> ·{" "}
+            <strong>{money(bilan.tresorerie.USD, "USD")}</strong>
             {" "}(pas de contrevaleur fictive ; totaux Actif=Passif en{" "}
             {bilan.devisePrincipale || "CDF"})
           </p>
@@ -778,7 +790,7 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
                 <td className="num">
                   {l.tauxExecution == null
                     ? "—"
-                    : `${money(l.tauxExecution)} %`}
+                    : `${moneyBare(l.tauxExecution)} %`}
                 </td>
               </tr>
             );
@@ -800,7 +812,9 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
               )}
             </th>
             <th className="num">
-              {data.tauxGlobal == null ? "—" : `${money(data.tauxGlobal)} %`}
+              {data.tauxGlobal == null
+                ? "—"
+                : `${moneyBare(data.tauxGlobal)} %`}
             </th>
           </tr>
         </tfoot>
@@ -885,13 +899,19 @@ function LignesConsultationBlock({
                 <td>{l.classe}</td>
                 <td>{devise}</td>
                 <td className="num">
-                  {money(Number(l.total_debit))} {devise}
+                  {money(
+                    Number(l.total_debit),
+                    devise === "USD" ? "USD" : "CDF"
+                  )}
                 </td>
                 <td className="num">
-                  {money(Number(l.total_credit))} {devise}
+                  {money(
+                    Number(l.total_credit),
+                    devise === "USD" ? "USD" : "CDF"
+                  )}
                 </td>
                 <td className="num">
-                  {money(Number(l.solde))} {devise}
+                  {money(Number(l.solde), devise === "USD" ? "USD" : "CDF")}
                 </td>
               </tr>
             );
@@ -1147,9 +1167,13 @@ export function EtatsClient({
                   <td>{l.numero}</td>
                   <td>{l.libelle}</td>
                   <td>{l.classe}</td>
-                  <td className="num">{Number(l.total_debit).toFixed(2)}</td>
-                  <td className="num">{Number(l.total_credit).toFixed(2)}</td>
-                  <td className="num">{Number(l.solde).toFixed(2)}</td>
+                  <td className="num">
+                    {money(Number(l.total_debit), "CDF")}
+                  </td>
+                  <td className="num">
+                    {money(Number(l.total_credit), "CDF")}
+                  </td>
+                  <td className="num">{money(Number(l.solde), "CDF")}</td>
                 </tr>
               ))}
             </tbody>
@@ -1157,25 +1181,29 @@ export function EtatsClient({
           <div className="grid-form" style={{ marginTop: "0.75rem" }}>
             <div>
               <span className="muted">Total charges N</span>
-              <div className="num">{totalCharges.toFixed(2)}</div>
+              <div className="num">{money(totalCharges, "CDF")}</div>
               {typeof totalChargesN1 === "number" ? (
-                <div className="muted">N−1 : {totalChargesN1.toFixed(2)}</div>
+                <div className="muted">
+                  N−1 : {money(totalChargesN1, "CDF")}
+                </div>
               ) : null}
             </div>
             <div>
               <span className="muted">Total produits N</span>
-              <div className="num">{totalProduits.toFixed(2)}</div>
+              <div className="num">{money(totalProduits, "CDF")}</div>
               {typeof totalProduitsN1 === "number" ? (
-                <div className="muted">N−1 : {totalProduitsN1.toFixed(2)}</div>
+                <div className="muted">
+                  N−1 : {money(totalProduitsN1, "CDF")}
+                </div>
               ) : null}
             </div>
             <div>
               <span className="muted">Résultat N</span>
               <div className="num">
-                <strong>{resultat.toFixed(2)}</strong>
+                <strong>{money(resultat, "CDF")}</strong>
               </div>
               {typeof resultatN1 === "number" ? (
-                <div className="muted">N−1 : {resultatN1.toFixed(2)}</div>
+                <div className="muted">N−1 : {money(resultatN1, "CDF")}</div>
               ) : null}
             </div>
           </div>

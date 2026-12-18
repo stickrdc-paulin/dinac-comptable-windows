@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 
 type Compte = { id: string; numero: string; libelle: string };
 type Mouvement = {
@@ -13,6 +14,7 @@ type Mouvement = {
   ecriture_libelle: string;
   debit: string;
   credit: string;
+  devise?: string;
   journal_code: string;
   numero_ecriture: number;
   ecriture_id: string;
@@ -33,10 +35,14 @@ export function GrandLivreClient({
 }) {
   const router = useRouter();
 
-  let solde = 0;
+  const soldesParDevise = new Map<string, number>();
   const rows = mouvements.map((m) => {
-    solde += Number(m.debit) - Number(m.credit);
-    return { ...m, solde: Math.round(solde * 100) / 100 };
+    const devise = normalizeDevise(m.devise);
+    const prev = soldesParDevise.get(devise) || 0;
+    const solde =
+      Math.round((prev + Number(m.debit) - Number(m.credit)) * 100) / 100;
+    soldesParDevise.set(devise, solde);
+    return { ...m, devise, solde };
   });
 
   function apply(form: HTMLFormElement) {
@@ -120,9 +126,15 @@ export function GrandLivreClient({
                     {m.ecriture_libelle}
                   </Link>
                 </td>
-                <td className="num">{Number(m.debit).toFixed(2)}</td>
-                <td className="num">{Number(m.credit).toFixed(2)}</td>
-                <td className="num">{m.solde.toFixed(2)}</td>
+                <td className="num">
+                  {formatMontantDevise(m.debit, m.devise)}
+                </td>
+                <td className="num">
+                  {formatMontantDevise(m.credit, m.devise)}
+                </td>
+                <td className="num">
+                  {formatMontantDevise(m.solde, m.devise)}
+                </td>
               </tr>
             ))}
             {rows.length === 0 ? (

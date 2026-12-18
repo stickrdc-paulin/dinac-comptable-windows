@@ -10,6 +10,7 @@ import {
   type TiersType,
 } from "@/lib/tiers";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
+import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 
 type Compte = { id: string; numero: string; libelle: string };
 type Tiers = {
@@ -33,6 +34,7 @@ type Mouvement = {
   libelle: string;
   debit: string;
   credit: string;
+  devise?: string;
   lettrage: string | null;
   compte_numero: string;
 };
@@ -340,10 +342,10 @@ export function AuxiliaireClient({
                   <td>{m.compte_numero}</td>
                   <td>{m.libelle}</td>
                   <td className="num">
-                    {Number(m.debit) > 0 ? Number(m.debit).toFixed(2) : ""}
+                    {formatMontantDevise(m.debit, normalizeDevise(m.devise))}
                   </td>
                   <td className="num">
-                    {Number(m.credit) > 0 ? Number(m.credit).toFixed(2) : ""}
+                    {formatMontantDevise(m.credit, normalizeDevise(m.devise))}
                   </td>
                   <td>{m.lettrage || "—"}</td>
                 </tr>
@@ -359,9 +361,11 @@ export function AuxiliaireClient({
             <tfoot>
               <tr>
                 <th colSpan={6}>Totaux</th>
-                <th className="num">{totD.toFixed(2)}</th>
-                <th className="num">{totC.toFixed(2)}</th>
-                <th className="num">{(totD - totC).toFixed(2)}</th>
+                <th className="num">{formatMontantDevise(totD, "CDF")}</th>
+                <th className="num">{formatMontantDevise(totC, "CDF")}</th>
+                <th className="num">
+                  {formatMontantDevise(totD - totC, "CDF")}
+                </th>
               </tr>
             </tfoot>
           </table>

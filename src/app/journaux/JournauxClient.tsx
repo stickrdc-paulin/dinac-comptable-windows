@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { formatMontantDevise } from "@/lib/currency";
 
 type Journal = { code: string; libelle: string; type_journal: string };
 type Ecriture = {
@@ -15,14 +16,8 @@ type Ecriture = {
   saisi_par: string;
   total_debit: string;
   total_credit: string;
+  devise?: string;
 };
-
-function formatMontant(value: string | number) {
-  return Number(value).toLocaleString("fr-FR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
 
 function estEquilibree(debit: string, credit: string) {
   return Math.abs(Number(debit) - Number(credit)) < 0.005;
@@ -158,7 +153,7 @@ export function JournauxClient({
           <tbody>
             {ecritures.map((e) => {
               const ok = estEquilibree(e.total_debit, e.total_credit);
-              const montant = formatMontant(e.total_debit);
+              const montant = formatMontantDevise(e.total_debit, e.devise);
               return (
                 <tr
                   key={e.id}

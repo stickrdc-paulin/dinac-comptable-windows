@@ -543,6 +543,7 @@ export async function getGrandLivre(opts?: {
     ligne_libelle: string | null;
     debit: string;
     credit: string;
+    devise: string;
     journal_code: string;
     numero_ecriture: number;
     ecriture_id: string;
@@ -557,6 +558,7 @@ export async function getGrandLivre(opts?: {
        l.libelle AS ligne_libelle,
        l.debit::text,
        l.credit::text,
+       COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF') AS devise,
        j.code AS journal_code,
        e.numero AS numero_ecriture,
        e.id AS ecriture_id
@@ -663,9 +665,11 @@ export async function getEcritureDetail(ecritureId: string) {
     libelle: string | null;
     debit: string;
     credit: string;
+    devise: string;
   }>(
     `SELECT l.id, c.numero, c.libelle AS compte_libelle, l.libelle,
-            l.debit::text, l.credit::text
+            l.debit::text, l.credit::text,
+            COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF') AS devise
      FROM lignes_ecriture l
      JOIN comptes c ON c.id = l.compte_id
      WHERE l.ecriture_id = $1
@@ -693,15 +697,28 @@ export async function listEcrituresJournal(opts: {
     saisi_par: string;
     total_debit: string;
     total_credit: string;
+    devise: string;
   }>(
     `SELECT e.id, e.numero, e.date_ecriture::text, e.piece, e.libelle,
             j.code AS journal, j.libelle AS journal_libelle, u.login AS saisi_par,
             COALESCE(SUM(l.debit),0)::text AS total_debit,
-            COALESCE(SUM(l.credit),0)::text AS total_credit
+            COALESCE(SUM(l.credit),0)::text AS total_credit,
+            COALESCE(
+              NULLIF(
+                CASE
+                  WHEN COUNT(DISTINCT COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')) = 1
+                  THEN MIN(COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF'))
+                  ELSE NULL
+                END,
+                ''
+              ),
+              'CDF'
+            ) AS devise
      FROM ecritures e
      JOIN journaux j ON j.id = e.journal_id
      JOIN utilisateurs u ON u.id = e.cree_par
      LEFT JOIN lignes_ecriture l ON l.ecriture_id = e.id
+     LEFT JOIN comptes c ON c.id = l.compte_id
      WHERE ($1::text IS NULL OR j.code = $1)
        AND ($2::date IS NULL OR e.date_ecriture >= $2::date)
        AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
@@ -734,13 +751,16 @@ export async function getMouvementsTiers(opts: {
     libelle: string;
     debit: string;
     credit: string;
+    devise: string;
     lettrage: string | null;
     compte_numero: string;
   }>(
     `SELECT l.id AS ligne_id, e.id AS ecriture_id, e.date_ecriture::text,
             j.code AS journal_code, e.numero AS numero_ecriture,
             COALESCE(l.libelle, e.libelle) AS libelle,
-            l.debit::text, l.credit::text, l.lettrage,
+            l.debit::text, l.credit::text,
+            COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF') AS devise,
+            l.lettrage,
             c.numero AS compte_numero
      FROM lignes_ecriture l
      JOIN ecritures e ON e.id = l.ecriture_id

@@ -2,6 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppFrame } from "@/components/AppFrame";
 import { getEcritureDetail } from "@/lib/accounting";
+import {
+  formatMontantDevise,
+  normalizeDevise,
+  type DeviseCode,
+} from "@/lib/currency";
 
 export default async function EcritureDetailPage({
   params,
@@ -16,10 +21,11 @@ export default async function EcritureDetailPage({
   const totalDebit = lignes.reduce((s, l) => s + Number(l.debit), 0);
   const totalCredit = lignes.reduce((s, l) => s + Number(l.credit), 0);
   const equilibre = Math.abs(totalDebit - totalCredit) < 0.005;
-  const montant = totalDebit.toLocaleString("fr-FR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  const devises = [
+    ...new Set(lignes.map((l) => normalizeDevise(l.devise))),
+  ] as DeviseCode[];
+  const devisePiece = devises.length === 1 ? devises[0] : "CDF";
+  const montant = formatMontantDevise(totalDebit, devisePiece);
 
   return (
     <AppFrame>
@@ -58,6 +64,7 @@ export default async function EcritureDetailPage({
             <span className="muted">Montant de la pièce</span>
             <div>
               {montant}
+              {devises.length > 1 ? " (totaux multi-devises — détail ci-dessous)" : ""}
               {" · "}
               {equilibre ? (
                 <span className="badge ok">Équilibrée</span>
@@ -79,38 +86,48 @@ export default async function EcritureDetailPage({
       <div className="panel">
         <h2>Comptes mouvementés</h2>
         <p className="muted" style={{ marginTop: 0 }}>
-          Débit et crédit par compte (lecture comptable précise).
+          Débit et crédit par compte (lecture comptable précise), devise native
+          de chaque ligne.
         </p>
         <table className="table">
           <thead>
             <tr>
               <th>Compte</th>
               <th>Libellé</th>
+              <th>Devise</th>
               <th className="num">Débit</th>
               <th className="num">Crédit</th>
             </tr>
           </thead>
           <tbody>
-            {lignes.map((l) => (
-              <tr key={l.id}>
-                <td>
-                  {l.numero} — {l.compte_libelle}
-                </td>
-                <td>{l.libelle || entete.libelle}</td>
-                <td className="num">
-                  {Number(l.debit) > 0 ? Number(l.debit).toFixed(2) : ""}
-                </td>
-                <td className="num">
-                  {Number(l.credit) > 0 ? Number(l.credit).toFixed(2) : ""}
-                </td>
-              </tr>
-            ))}
+            {lignes.map((l) => {
+              const devise = normalizeDevise(l.devise);
+              return (
+                <tr key={l.id}>
+                  <td>
+                    {l.numero} — {l.compte_libelle}
+                  </td>
+                  <td>{l.libelle || entete.libelle}</td>
+                  <td>{devise}</td>
+                  <td className="num">
+                    {formatMontantDevise(l.debit, devise)}
+                  </td>
+                  <td className="num">
+                    {formatMontantDevise(l.credit, devise)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
           <tfoot>
             <tr>
-              <th colSpan={2}>Totaux</th>
-              <th className="num">{totalDebit.toFixed(2)}</th>
-              <th className="num">{totalCredit.toFixed(2)}</th>
+              <th colSpan={3}>Totaux</th>
+              <th className="num">
+                {formatMontantDevise(totalDebit, devisePiece)}
+              </th>
+              <th className="num">
+                {formatMontantDevise(totalCredit, devisePiece)}
+              </th>
             </tr>
           </tfoot>
         </table>
