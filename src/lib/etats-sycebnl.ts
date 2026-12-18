@@ -480,7 +480,10 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
   };
 
   /** Engagement : soldes créditeurs 40x / 481 sur préfixe lié — V1 = 0. */
-  const engagementPourPrefixe = (_prefixe: string) => 0;
+  const engagementPourPrefixe = (prefixe: string) => {
+    void prefixe;
+    return 0;
+  };
 
   const lignes: BudgetExecLigne[] = lignesBudget.rows.map((b) => {
     const previsionnel = roundMoney(Number(b.montant_previsionnel));
