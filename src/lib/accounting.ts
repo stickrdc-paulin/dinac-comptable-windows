@@ -10,10 +10,8 @@ import {
   controlerFondsPrealables,
   messageFondsInsuffisants,
 } from "./fonds-prealables";
-import {
-  isCompteParent,
-  resolveComptePourDevise,
-} from "./compte-hierarchie";
+import { isCompteParent } from "./compte-hierarchie";
+import { resolveComptePourDevise } from "./compte-hierarchie-db";
 import { normalizeDevise } from "./currency";
 import {
   COMPTE_FONDS_ADMIN,

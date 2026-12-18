@@ -4,10 +4,8 @@ import { canWriteComptes } from "@/lib/roles";
 import { query, withTransaction } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { normalizeDevise, parseDeviseCompte } from "@/lib/currency";
-import {
-  numeroLibre,
-  numerosSousComptesSuggeres,
-} from "@/lib/compte-hierarchie";
+import { numerosSousComptesSuggeres } from "@/lib/compte-hierarchie";
+import { numeroLibre } from "@/lib/compte-hierarchie-db";
 
 export async function GET() {
   const user = await getCurrentUser();

@@ -9,7 +9,7 @@
 
 import { query, withTransaction } from "./db";
 import { createEcritureEquilibree } from "./accounting";
-import { resolveComptePourDevise } from "./compte-hierarchie";
+import { resolveComptePourDevise } from "./compte-hierarchie-db";
 import {
   normalizeDevise,
   roundMoney,
