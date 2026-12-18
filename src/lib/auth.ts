@@ -577,7 +577,7 @@ export async function loginOrRegisterWithUNESCO(
      FROM utilisateurs WHERE lower(email) = lower($1)`,
     [profile.email]
   );
-  let user: UserAuthRow | undefined = byEmail.rows[0];
+  const user: UserAuthRow | undefined = byEmail.rows[0];
 
   if (!user) {
     const loginName = await uniqueGoogleLogin(profile.email);

@@ -6,6 +6,7 @@ import {
   UNESCO_EMAIL_REFUS_MESSAGE,
 } from "./unesco-email";
 import type { ClientCategorie } from "./auth";
+// type-only import — pas de cycle runtime avec auth.ts
 
 const CODE_TTL_MS = 15 * 60 * 1000;
 const MAX_SEND_PER_HOUR = 5;
