@@ -10,6 +10,23 @@ import { getCurrentUser } from "@/lib/auth";
 
 const FAQ = [
   {
+    id: "bi-devises",
+    titre: "Deux devises sur une caisse / banque ?",
+    corps: (
+      <>
+        <p>
+          <strong>Modèle Stick</strong> : une caisse, une banque ou un mobile
+          money = <em>un numéro</em> avec <strong>deux soldes</strong> (CDF et
+          USD) — pas de sous-comptes ni de numéros séparés. Au{" "}
+          <Link href="/plan-comptable">plan</Link>, choisir « Trésorerie
+          bi-devises ». En saisie, la devise de la somme cible le bon solde. La{" "}
+          <Link href="/balance">balance</Link> montre CDF | USD sur la même
+          ligne (sans contrevaleur).
+        </p>
+      </>
+    ),
+  },
+  {
     id: "saisie",
     titre: "Comment saisir une écriture ?",
     corps: (
@@ -22,7 +39,8 @@ const FAQ = [
           </li>
           <li>
             Choisir le journal, la date et le libellé. Une seule somme : compte à
-            débiter + contrepartie à créditer.
+            débiter + contrepartie à créditer. Sur une trésorerie bi-devises,
+            la devise de la somme choisit le solde CDF ou USD.
           </li>
           <li>
             Si USD et CDF sont mélangés, la conversion utilise le{" "}

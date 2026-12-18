@@ -9,11 +9,16 @@
 
 import { query, withTransaction } from "./db";
 import { createEcritureEquilibree } from "./accounting";
+import { resolveComptePourDevise } from "./compte-hierarchie-db";
+import {
+  normalizeDevise,
+  roundMoney,
+  type DeviseCode,
+} from "./currency";
 import {
   isCompteTresorerieDisponible,
   soldeDisponible,
 } from "./fonds-prealables";
-import { roundMoney } from "./currency";
 import {
   COMPTE_FONDS_ADMIN,
   COMPTE_FONDS_INVEST,
@@ -195,11 +200,14 @@ export async function ensureComptesTresorerieCles(creePar?: string | null) {
     await query(
       `INSERT INTO comptes (
          numero, libelle, classe, type_compte, sens_solde, cree_par,
-         referentiel, autorise_saisie, compte_systeme, actif
-       ) VALUES ($1, $2, $3, $4, $5, $6, 'SYCEBNL', TRUE, TRUE, TRUE)
+         referentiel, autorise_saisie, compte_systeme, actif, devise
+       ) VALUES ($1, $2, $3, $4, $5, $6, 'SYCEBNL', TRUE, TRUE, TRUE, 'CDF')
        ON CONFLICT (numero) DO UPDATE SET
          actif = TRUE,
-         autorise_saisie = TRUE,
+         autorise_saisie = CASE
+           WHEN comptes.devise IS NULL THEN FALSE
+           ELSE TRUE
+         END,
          referentiel = 'SYCEBNL',
          libelle = COALESCE(comptes.libelle, EXCLUDED.libelle),
          modifie_le = NOW()`,
@@ -254,7 +262,7 @@ export async function listerSoldesTresorerie(
      LEFT JOIN ecritures e
        ON e.id = l.ecriture_id
       AND ($1::uuid IS NULL OR e.exercice_id = $1)
-     WHERE c.actif = TRUE AND c.classe = 5
+     WHERE c.actif = TRUE AND c.classe = 5 AND c.devise IS NOT NULL
      GROUP BY c.id
      ORDER BY c.numero`,
     [eid]
@@ -392,6 +400,8 @@ export async function creerRecuFonds(opts: {
   contrepartie: ContrepartieDepot;
   montant: number;
   dateEcriture: string;
+  /** Devise du paiement → sous-compte feuille si destination = parent MULTI. */
+  devise?: DeviseCode | string;
   piece?: string;
   pieceJointeNom?: string;
   pieceJointeBase64?: string;
@@ -410,18 +420,43 @@ export async function creerRecuFonds(opts: {
 
   await ensureComptesTresorerieCles(opts.utilisateurId);
 
+  const devisePaiement = normalizeDevise(opts.devise || "CDF");
+  let destinationId = opts.destinationCompteId;
+  try {
+    const feuille = await resolveComptePourDevise(
+      opts.destinationCompteId,
+      devisePaiement
+    );
+    destinationId = feuille.id;
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : "";
+    if (
+      msg.startsWith("SOUS_COMPTE_DEVISE_MANQUANT") ||
+      msg.startsWith("COMPTE_PARENT_SANS_SOUS")
+    ) {
+      throw new Error("SOUS_COMPTE_DEVISE_MANQUANT");
+    }
+    if (msg.startsWith("DEVISE_COMPTE_INCOMPATIBLE")) {
+      throw new Error("DEVISE_COMPTE_INCOMPATIBLE");
+    }
+  }
+
   const dest = await query<{
     id: string;
     numero: string;
     libelle: string;
     classe: number;
     actif: boolean;
+    devise: string | null;
   }>(
-    `SELECT id, numero, libelle, classe, actif FROM comptes WHERE id = $1`,
-    [opts.destinationCompteId]
+    `SELECT id, numero, libelle, classe, actif, devise FROM comptes WHERE id = $1`,
+    [destinationId]
   );
   const compteDest = dest.rows[0];
   if (!compteDest || !compteDest.actif) throw new Error("COMPTE_DEST_INCONNU");
+  if (compteDest.devise == null) {
+    throw new Error("SOUS_COMPTE_DEVISE_MANQUANT");
+  }
   if (
     !isCompteTresorerieDisponible({
       id: compteDest.id,
@@ -439,7 +474,13 @@ export async function creerRecuFonds(opts: {
     opts.contrepartie === "bailleur_162_462" ||
     opts.contrepartie === "bailleur_701";
 
-  let lignes: { compteId: string; debit: number; credit: number }[];
+  const deviseLigne = normalizeDevise(compteDest.devise || devisePaiement);
+  let lignes: {
+    compteId: string;
+    debit: number;
+    credit: number;
+    devise?: string;
+  }[];
   let numContre = numeroContrepartieDepot(opts.contrepartie);
   let split: { invest: number; admin: number } | null = null;
 
@@ -468,20 +509,47 @@ export async function creerRecuFonds(opts: {
       );
     }
 
-    lignes = [{ compteId: compteDest.id, debit: montant, credit: 0 }];
+    lignes = [
+      {
+        compteId: compteDest.id,
+        debit: montant,
+        credit: 0,
+        devise: deviseLigne,
+      },
+    ];
     if (split.invest > 0.009) {
-      lignes.push({ compteId: investId, debit: 0, credit: split.invest });
+      lignes.push({
+        compteId: investId,
+        debit: 0,
+        credit: split.invest,
+        devise: deviseLigne,
+      });
     }
     if (split.admin > 0.009) {
-      lignes.push({ compteId: adminId, debit: 0, credit: split.admin });
+      lignes.push({
+        compteId: adminId,
+        debit: 0,
+        credit: split.admin,
+        devise: deviseLigne,
+      });
     }
     numContre = `${COMPTE_FONDS_INVEST}+${COMPTE_FONDS_ADMIN}`;
   } else {
     const contreId = await compteIdParNumero(numContre);
     if (!contreId) throw new Error(`CONTREPARTIE_MANQUANTE:${numContre}`);
     lignes = [
-      { compteId: compteDest.id, debit: montant, credit: 0 },
-      { compteId: contreId, debit: 0, credit: montant },
+      {
+        compteId: compteDest.id,
+        debit: montant,
+        credit: 0,
+        devise: deviseLigne,
+      },
+      {
+        compteId: contreId,
+        debit: 0,
+        credit: montant,
+        devise: deviseLigne,
+      },
     ];
   }
 
@@ -512,6 +580,7 @@ export async function creerRecuFonds(opts: {
       id: compteDest.id,
       numero: compteDest.numero,
       libelle: compteDest.libelle,
+      devise: deviseLigne,
       famille,
     },
     contrepartie: {

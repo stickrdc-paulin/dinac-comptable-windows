@@ -2,6 +2,9 @@
 
 export type DeviseCode = "CDF" | "USD";
 
+/** Devise d’un compte feuille, ou null pour un parent multi-devises. */
+export type DeviseCompte = DeviseCode | null;
+
 export const DEVISES: DeviseCode[] = ["CDF", "USD"];
 
 export function isDevise(v: unknown): v is DeviseCode {
@@ -11,6 +14,14 @@ export function isDevise(v: unknown): v is DeviseCode {
 export function normalizeDevise(v: unknown, fallback: DeviseCode = "CDF"): DeviseCode {
   const s = String(v || "").toUpperCase();
   return isDevise(s) ? s : fallback;
+}
+
+/** Parse devise compte : null / "" / MULTI → parent ; sinon CDF|USD. */
+export function parseDeviseCompte(v: unknown): DeviseCompte {
+  if (v == null) return null;
+  const s = String(v).trim().toUpperCase();
+  if (!s || s === "MULTI" || s === "PARENT" || s === "NONE") return null;
+  return isDevise(s) ? s : null;
 }
 
 export function roundMoney(n: number) {

@@ -3,7 +3,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { canWriteComptes } from "@/lib/roles";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
-import { normalizeDevise } from "@/lib/currency";
+import { normalizeDevise, parseDeviseCompte } from "@/lib/currency";
+import { isCompteParent } from "@/lib/compte-hierarchie";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -36,11 +37,12 @@ export async function PUT(req: Request, ctx: Ctx) {
     type_compte: string;
     sens_solde: string;
     actif: boolean;
-    devise: string;
+    devise: string | null;
+    parent_id: string | null;
     autorise_saisie: boolean;
   }>(
     `SELECT id, numero, libelle, classe, type_compte, sens_solde, actif,
-            COALESCE(devise, 'CDF') AS devise,
+            devise, parent_id,
             COALESCE(autorise_saisie, TRUE) AS autorise_saisie
      FROM comptes WHERE id = $1`,
     [id]
@@ -68,16 +70,30 @@ export async function PUT(req: Request, ctx: Ctx) {
     body?.sens_solde !== undefined
       ? String(body.sens_solde || "").trim()
       : current.sens_solde;
-  const devise =
+  const resteParent = isCompteParent(current);
+  let devise: string | null =
     body?.devise !== undefined
-      ? normalizeDevise(body.devise)
-      : normalizeDevise(current.devise);
+      ? parseDeviseCompte(body.devise)
+      : current.devise == null
+        ? null
+        : normalizeDevise(current.devise);
   const actif =
     body?.actif !== undefined ? Boolean(body.actif) : Boolean(current.actif);
-  const autoriseSaisie =
+  let autoriseSaisie =
     body?.autorise_saisie !== undefined
       ? Boolean(body.autorise_saisie)
       : Boolean(current.autorise_saisie);
+
+  // Parent bi-devises : pas de devise, pas de saisie (pas de solde multi-devises).
+  if (resteParent || devise === null) {
+    devise = null;
+    autoriseSaisie = false;
+  } else {
+    devise = normalizeDevise(devise);
+    if (body?.autorise_saisie === undefined && current.parent_id) {
+      autoriseSaisie = true;
+    }
+  }
 
   if (!numero || !libelle) {
     return NextResponse.json(
@@ -129,7 +145,7 @@ export async function PUT(req: Request, ctx: Ctx) {
            modifie_le = NOW()
        WHERE id = $9
        RETURNING id, numero, libelle, classe, type_compte, sens_solde, actif,
-                 referentiel, autorise_saisie, COALESCE(devise, 'CDF') AS devise`,
+                 referentiel, autorise_saisie, devise, parent_id`,
       [
         numero,
         libelle,

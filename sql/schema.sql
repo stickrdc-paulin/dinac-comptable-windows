@@ -85,10 +85,14 @@ CREATE TABLE comptes (
   referentiel   TEXT NOT NULL DEFAULT 'SYCEBNL',
   autorise_saisie BOOLEAN NOT NULL DEFAULT TRUE,
   compte_systeme BOOLEAN NOT NULL DEFAULT FALSE,
+  -- NULL = parent bi-devises (pas de saisie) ; défaut CDF pour feuilles
+  devise        TEXT DEFAULT 'CDF' CHECK (devise IS NULL OR devise IN ('CDF', 'USD')),
+  parent_id     UUID REFERENCES comptes(id),
   cree_par      UUID REFERENCES utilisateurs(id),
   cree_le       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   modifie_le    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+CREATE INDEX IF NOT EXISTS idx_comptes_parent ON comptes(parent_id);
 
 -- Module 2 — Partie double (écriture + lignes)
 CREATE TABLE ecritures (

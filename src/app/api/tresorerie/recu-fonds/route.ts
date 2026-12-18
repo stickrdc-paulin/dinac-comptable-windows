@@ -43,6 +43,7 @@ export async function POST(req: Request) {
       destinationCompteId: String(body?.destinationCompteId || ""),
       contrepartie,
       montant: Number(body?.montant || 0),
+      devise: body?.devise ? String(body.devise) : undefined,
       dateEcriture: String(body?.dateEcriture || ""),
       piece: body?.piece ? String(body.piece) : undefined,
       pieceJointeNom: body?.pieceJointeNom
@@ -80,6 +81,10 @@ export async function POST(req: Request) {
       REPARTITION_162_462_INVALIDE:
         "Répartition 162/462 invalide : investissement + administration doit égaler le montant.",
       COMPTE_DEST_INCONNU: "Compte de destination inconnu ou inactif.",
+      SOUS_COMPTE_DEVISE_MANQUANT:
+        "Compte parent sans sous-compte pour cette devise — créez les sous-comptes CDF et USD.",
+      DEVISE_COMPTE_INCOMPATIBLE:
+        "La devise du paiement ne correspond pas au compte (utilisez le sous-compte CDF ou USD).",
       DEST_PAS_TRESORERIE:
         "La destination doit être un compte de trésorerie (caisse, banque ou mobile money).",
       PIECE_REQUISE:
