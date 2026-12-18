@@ -28,20 +28,32 @@ async function loadEcrituresBundle(opts: {
   dateDebut?: string | null;
   dateFin?: string | null;
   exerciceId?: string | null;
+  /**
+   * Si true avec exerciceId : restreint aussi aux dates.
+   * Défaut false — aligné Balance : toutes les écritures de l’exercice
+   * (y compris dates hors calendrier, ex. OD au 1er janv. N+1).
+   */
+  strictDates?: boolean;
 }) {
   const dateDebut = opts.dateDebut || null;
   const dateFin = opts.dateFin || null;
   const exerciceId = opts.exerciceId || null;
+  const applyDates = !exerciceId || opts.strictDates === true;
 
   const ecrituresRes = await query<EcritureRow>(
     `SELECT e.id, e.date_ecriture::text, e.libelle, j.code AS journal_code, e.numero
      FROM ecritures e
      JOIN journaux j ON j.id = e.journal_id
-     WHERE ($1::date IS NULL OR e.date_ecriture >= $1::date)
-       AND ($2::date IS NULL OR e.date_ecriture <= $2::date)
-       AND ($3::uuid IS NULL OR e.exercice_id = $3)
+     WHERE ($3::uuid IS NULL OR e.exercice_id = $3)
+       AND (
+         $4::boolean = FALSE
+         OR (
+           ($1::date IS NULL OR e.date_ecriture >= $1::date)
+           AND ($2::date IS NULL OR e.date_ecriture <= $2::date)
+         )
+       )
      ORDER BY e.date_ecriture, e.numero`,
-    [dateDebut, dateFin, exerciceId]
+    [dateDebut, dateFin, exerciceId, applyDates]
   );
 
   const ids = ecrituresRes.rows.map((e) => e.id);
