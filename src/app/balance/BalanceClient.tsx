@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { normalizeDevise, type DeviseCode } from "@/lib/currency";
+import { normalizeDevise, type DeviseCode, DEVISES } from "@/lib/currency";
 
 type Ligne = {
   compte_id: string;
@@ -25,6 +25,82 @@ function fmtMontant(n: number, devise: DeviseCode) {
   return `${money(n)} ${devise}`;
 }
 
+function totauxOf(rows: Ligne[], devise: DeviseCode) {
+  const totD = rows.reduce((s, l) => s + Number(l.total_debit), 0);
+  const totC = rows.reduce((s, l) => s + Number(l.total_credit), 0);
+  return { totD, totC, solde: totD - totC, devise };
+}
+
+function BalanceTable({
+  devise,
+  lignes,
+  dateDebut,
+  dateFin,
+}: {
+  devise: DeviseCode;
+  lignes: Ligne[];
+  dateDebut: string;
+  dateFin: string;
+}) {
+  const tot = totauxOf(lignes, devise);
+  return (
+    <div className="panel">
+      <h2 style={{ marginTop: 0 }}>Balance {devise}</h2>
+      <p className="page-sub" style={{ marginTop: 0 }}>
+        Soldes des comptes en {devise}
+        {lignes.length === 0 ? " — aucun mouvement" : ` — ${lignes.length} compte(s)`}
+      </p>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Compte</th>
+            <th>Libellé</th>
+            <th>Devise</th>
+            <th className="num">Total débit</th>
+            <th className="num">Total crédit</th>
+            <th className="num">Solde (D−C)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lignes.map((l) => (
+            <tr key={l.compte_id}>
+              <td>
+                <Link
+                  href={`/grand-livre?compteId=${l.compte_id}&debut=${dateDebut}&fin=${dateFin}`}
+                >
+                  {l.numero}
+                </Link>
+              </td>
+              <td>{l.libelle}</td>
+              <td>{devise}</td>
+              <td className="num">{fmtMontant(Number(l.total_debit), devise)}</td>
+              <td className="num">
+                {fmtMontant(Number(l.total_credit), devise)}
+              </td>
+              <td className="num">{fmtMontant(Number(l.solde), devise)}</td>
+            </tr>
+          ))}
+          {lignes.length === 0 ? (
+            <tr>
+              <td colSpan={6} className="muted">
+                Aucun compte {devise} avec mouvement sur l&apos;exercice.
+              </td>
+            </tr>
+          ) : null}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th colSpan={3}>Totaux {devise}</th>
+            <th className="num">{fmtMontant(tot.totD, devise)}</th>
+            <th className="num">{fmtMontant(tot.totC, devise)}</th>
+            <th className="num">{fmtMontant(tot.solde, devise)}</th>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}
+
 export function BalanceClient({
   lignes,
   dateDebut,
@@ -36,20 +112,10 @@ export function BalanceClient({
 }) {
   const router = useRouter();
 
-  const totauxParDevise = (["CDF", "USD"] as DeviseCode[])
-    .map((devise) => {
-      const rows = lignes.filter((l) => normalizeDevise(l.devise) === devise);
-      if (rows.length === 0) return null;
-      const totD = rows.reduce((s, l) => s + Number(l.total_debit), 0);
-      const totC = rows.reduce((s, l) => s + Number(l.total_credit), 0);
-      return { devise, totD, totC, solde: totD - totC };
-    })
-    .filter(Boolean) as {
-    devise: DeviseCode;
-    totD: number;
-    totC: number;
-    solde: number;
-  }[];
+  const parDevise = DEVISES.map((devise) => ({
+    devise,
+    lignes: lignes.filter((l) => normalizeDevise(l.devise) === devise),
+  }));
 
   function applyFilters(form: HTMLFormElement) {
     const fd = new FormData(form);
@@ -83,66 +149,21 @@ export function BalanceClient({
             Afficher
           </button>
         </form>
+        <p className="page-sub" style={{ marginBottom: 0 }}>
+          Balance de l&apos;exercice : toutes les écritures rattachées (CDF et
+          USD), y compris hors bornes calendaires.
+        </p>
       </div>
 
-      <div className="panel">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Compte</th>
-              <th>Libellé</th>
-              <th>Devise</th>
-              <th className="num">Total débit</th>
-              <th className="num">Total crédit</th>
-              <th className="num">Solde (D−C)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lignes.map((l) => {
-              const devise = normalizeDevise(l.devise);
-              return (
-                <tr key={l.compte_id}>
-                  <td>
-                    <Link
-                      href={`/grand-livre?compteId=${l.compte_id}&debut=${dateDebut}&fin=${dateFin}`}
-                    >
-                      {l.numero}
-                    </Link>
-                  </td>
-                  <td>{l.libelle}</td>
-                  <td>{devise}</td>
-                  <td className="num">
-                    {fmtMontant(Number(l.total_debit), devise)}
-                  </td>
-                  <td className="num">
-                    {fmtMontant(Number(l.total_credit), devise)}
-                  </td>
-                  <td className="num">
-                    {fmtMontant(Number(l.solde), devise)}
-                  </td>
-                </tr>
-              );
-            })}
-            {lignes.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="muted">
-                  Aucun mouvement sur la période.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-          <tfoot>
-            {totauxParDevise.map((t) => (
-              <tr key={t.devise}>
-                <th colSpan={3}>Totaux {t.devise}</th>
-                <th className="num">{fmtMontant(t.totD, t.devise)}</th>
-                <th className="num">{fmtMontant(t.totC, t.devise)}</th>
-                <th className="num">{fmtMontant(t.solde, t.devise)}</th>
-              </tr>
-            ))}
-          </tfoot>
-        </table>
-      </div>
+      {parDevise.map(({ devise, lignes: rows }) => (
+        <BalanceTable
+          key={devise}
+          devise={devise}
+          lignes={rows}
+          dateDebut={dateDebut}
+          dateFin={dateFin}
+        />
+      ))}
     </>
   );
 }

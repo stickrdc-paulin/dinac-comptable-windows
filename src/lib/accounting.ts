@@ -378,10 +378,18 @@ export async function getBalance(opts?: {
   dateDebut?: string;
   dateFin?: string;
   exerciceId?: string;
+  /**
+   * Si true avec exerciceId : restreint aussi aux dates.
+   * Défaut false — la balance d’un exercice inclut toutes ses écritures
+   * (y compris dates hors calendrier, ex. OD au 1er janv. N+1).
+   */
+  strictDates?: boolean;
 }) {
   const dateDebut = opts?.dateDebut || null;
   const dateFin = opts?.dateFin || null;
   const exerciceId = opts?.exerciceId || null;
+  // Exercice ouvert : ne pas exclure les écritures datées hors bornes calendaires.
+  const applyDates = !exerciceId || opts?.strictDates === true;
   return query<{
     compte_id: string;
     numero: string;
@@ -404,15 +412,20 @@ export async function getBalance(opts?: {
        SELECT l.compte_id, l.debit, l.credit
        FROM lignes_ecriture l
        JOIN ecritures e ON e.id = l.ecriture_id
-       WHERE ($1::date IS NULL OR e.date_ecriture >= $1::date)
-         AND ($2::date IS NULL OR e.date_ecriture <= $2::date)
-         AND ($3::uuid IS NULL OR e.exercice_id = $3)
+       WHERE ($3::uuid IS NULL OR e.exercice_id = $3)
+         AND (
+           $4::boolean = FALSE
+           OR (
+             ($1::date IS NULL OR e.date_ecriture >= $1::date)
+             AND ($2::date IS NULL OR e.date_ecriture <= $2::date)
+           )
+         )
      ) m ON m.compte_id = c.id
      WHERE c.actif = TRUE
      GROUP BY c.id, c.numero, c.libelle, c.devise
      HAVING COALESCE(SUM(m.debit), 0) <> 0 OR COALESCE(SUM(m.credit), 0) <> 0
-     ORDER BY c.numero`,
-    [dateDebut, dateFin, exerciceId]
+     ORDER BY COALESCE(c.devise, 'CDF'), c.numero`,
+    [dateDebut, dateFin, exerciceId, applyDates]
   );
 }
 
