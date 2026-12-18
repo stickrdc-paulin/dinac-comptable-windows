@@ -8,8 +8,10 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
+// Capacitor 7 / AGP exigent un JDK 21 — forcer le JBR Android Studio
+// (évite un JAVA_HOME système en 8/17 qui casse le toolchain Gradle).
 const javaHome =
-  process.env.JAVA_HOME ||
+  process.env.DINAC_JAVA_HOME ||
   "C:\\Program Files\\Android\\Android Studio\\jbr";
 const androidHome =
   process.env.ANDROID_HOME ||
