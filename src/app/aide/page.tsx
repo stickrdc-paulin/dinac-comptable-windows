@@ -10,6 +10,22 @@ import { getCurrentUser } from "@/lib/auth";
 
 const FAQ = [
   {
+    id: "bi-devises",
+    titre: "Comptes parent et sous-comptes USD / CDF ?",
+    corps: (
+      <>
+        <p>
+          Au <Link href="/plan-comptable">plan SYCEBNL</Link>, choisir « Parent
+          + sous-comptes CDF et USD ». Le parent n&apos;a pas de devise ni de
+          solde : chaque paiement cible le sous-compte de la devise (conforme
+          PCU — pas de solde multi-devises sur un seul compte). La{" "}
+          <Link href="/balance">balance</Link> affiche les totaux par devise sur
+          les comptes feuilles.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "saisie",
     titre: "Comment saisir une écriture ?",
     corps: (
@@ -22,7 +38,8 @@ const FAQ = [
           </li>
           <li>
             Choisir le journal, la date et le libellé. Une seule somme : compte à
-            débiter + contrepartie à créditer.
+            débiter + contrepartie à créditer (sous-comptes feuilles CDF ou
+            USD).
           </li>
           <li>
             Si USD et CDF sont mélangés, la conversion utilise le{" "}

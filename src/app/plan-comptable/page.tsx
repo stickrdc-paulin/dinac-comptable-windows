@@ -21,12 +21,13 @@ export default async function PlanComptablePage() {
     actif: boolean;
     referentiel: string;
     autorise_saisie: boolean;
-    devise: string;
+    devise: string | null;
+    parent_id: string | null;
   }>(
     `SELECT id, numero, libelle, classe, type_compte, sens_solde, actif,
             COALESCE(referentiel, 'SYCEBNL') AS referentiel,
             COALESCE(autorise_saisie, TRUE) AS autorise_saisie,
-            COALESCE(devise, 'CDF') AS devise
+            devise, parent_id
      FROM comptes ORDER BY numero`
   );
 
@@ -34,8 +35,9 @@ export default async function PlanComptablePage() {
     <AppFrame>
       <h1>Plan SYCEBNL</h1>
       <p className="page-sub">
-        Référentiel OHADA SYCEBNL — création et modification ouvertes sur tout
-        numéro ; devise du compte CDF ou USD
+        Référentiel OHADA SYCEBNL — numéro libre ; compte simple (CDF ou USD)
+        ou parent sans devise avec sous-comptes CDF et USD (pas de solde
+        multi-devises sur un seul compte)
       </p>
       <PlanComptableClient
         initial={res.rows}

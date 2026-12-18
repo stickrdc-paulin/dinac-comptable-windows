@@ -11,6 +11,11 @@ import {
   messageFondsInsuffisants,
 } from "./fonds-prealables";
 import {
+  isCompteParent,
+  resolveComptePourDevise,
+} from "./compte-hierarchie";
+import { normalizeDevise } from "./currency";
+import {
   COMPTE_FONDS_ADMIN,
   COMPTE_QUOTE_PART_ADMIN,
 } from "./sycebnl-projet";
@@ -86,7 +91,58 @@ export async function createEcritureEquilibree(input: {
     );
     if (!journal.rows[0]) throw new Error("JOURNAL_INCONNU");
 
-    const compteIds = [...new Set(input.lignes.map((l) => l.compteId))];
+    // Parent bi-devises → sous-compte feuille selon devise de la ligne (pas de solde multi).
+    const lignesResolues: LigneSaisie[] = [];
+    for (const l of input.lignes) {
+      const peek = await q<{
+        id: string;
+        devise: string | null;
+        autorise_saisie: boolean;
+        parent_id: string | null;
+      }>(
+        `SELECT id, devise, COALESCE(autorise_saisie, TRUE) AS autorise_saisie,
+                parent_id
+         FROM comptes WHERE id = $1`,
+        [l.compteId]
+      );
+      const raw = peek.rows[0];
+      if (
+        raw &&
+        (isCompteParent(raw) ||
+          (raw.devise == null && raw.autorise_saisie === false))
+      ) {
+        const deviseLigne = normalizeDevise(
+          l.devise || l.devise_saisie || "CDF"
+        );
+        const feuille = await resolveComptePourDevise(l.compteId, deviseLigne);
+        lignesResolues.push({
+          ...l,
+          compteId: feuille.id,
+          devise: normalizeDevise(feuille.devise || deviseLigne),
+        });
+      } else if (
+        raw &&
+        raw.devise &&
+        l.devise &&
+        normalizeDevise(raw.devise) !== normalizeDevise(l.devise) &&
+        raw.parent_id
+      ) {
+        // Feuille mauvaise devise : basculer vers le frère de la devise saisie.
+        const feuille = await resolveComptePourDevise(
+          l.compteId,
+          normalizeDevise(l.devise)
+        );
+        lignesResolues.push({
+          ...l,
+          compteId: feuille.id,
+          devise: normalizeDevise(feuille.devise || l.devise),
+        });
+      } else {
+        lignesResolues.push(l);
+      }
+    }
+
+    const compteIds = [...new Set(lignesResolues.map((l) => l.compteId))];
     const comptesRes = await q<{
       id: string;
       numero: string;
@@ -106,7 +162,7 @@ export async function createEcritureEquilibree(input: {
     );
     const comptesById = new Map(comptesRes.rows.map((c) => [c.id, c]));
     // Taux admin uniquement : jamais le taux libre saisi côté client.
-    const needsUsdTaux = input.lignes.some((l) => {
+    const needsUsdTaux = lignesResolues.some((l) => {
       const c = comptesById.get(l.compteId);
       const d = String(l.devise || c?.devise || "CDF").toUpperCase();
       return d === "USD";
@@ -119,7 +175,7 @@ export async function createEcritureEquilibree(input: {
     }
 
     // Enrichir devise / taux_cdf (défaut compte ; CDF = 1 ; USD = taux d’achat admin).
-    const lignesEnrichies: LigneSaisie[] = input.lignes.map((l) => {
+    const lignesEnrichies: LigneSaisie[] = lignesResolues.map((l) => {
       const c = comptesById.get(l.compteId);
       const devise = String(l.devise || c?.devise || "CDF").toUpperCase();
       let taux = 1;
@@ -553,6 +609,7 @@ export async function getBalance(opts?: {
          )
      ) m ON m.compte_id = c.id
      WHERE c.actif = TRUE
+       AND c.devise IS NOT NULL
      GROUP BY c.id, c.numero, c.libelle, c.devise
      ORDER BY COALESCE(c.devise, 'CDF'), c.numero`,
     [dateDebut, dateFin, exerciceId, applyDates]
@@ -714,7 +771,9 @@ export async function getEtatParClasses(opts: {
          AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
          AND ($4::uuid IS NULL OR e.exercice_id = $4)
      ) m ON m.compte_id = c.id
-     WHERE c.actif = TRUE AND c.classe = ANY($1::int[])
+     WHERE c.actif = TRUE
+       AND c.devise IS NOT NULL
+       AND c.classe = ANY($1::int[])
      GROUP BY c.classe, c.id, c.numero, c.libelle, c.devise
      ORDER BY c.classe, c.numero`,
     [opts.classes, opts.dateDebut || null, opts.dateFin || null, opts.exerciceId || null]

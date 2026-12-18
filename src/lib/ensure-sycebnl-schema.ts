@@ -121,7 +121,31 @@ VALUES
 ON CONFLICT (classification, echelon) DO NOTHING;
 
 ALTER TABLE comptes
-  ADD COLUMN IF NOT EXISTS devise TEXT NOT NULL DEFAULT 'CDF';
+  ADD COLUMN IF NOT EXISTS devise TEXT DEFAULT 'CDF';
+ALTER TABLE comptes
+  ADD COLUMN IF NOT EXISTS parent_id UUID REFERENCES comptes(id);
+-- Parents bi-devises : devise NULL (pas de solde multi-devises sur un seul compte).
+DO $$
+BEGIN
+  BEGIN
+    ALTER TABLE comptes ALTER COLUMN devise DROP NOT NULL;
+  EXCEPTION WHEN others THEN NULL;
+  END;
+  BEGIN
+    ALTER TABLE comptes ALTER COLUMN devise SET DEFAULT 'CDF';
+  EXCEPTION WHEN others THEN NULL;
+  END;
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'comptes_devise_check') THEN
+    ALTER TABLE comptes DROP CONSTRAINT comptes_devise_check;
+  END IF;
+  BEGIN
+    ALTER TABLE comptes
+      ADD CONSTRAINT comptes_devise_check
+      CHECK (devise IS NULL OR devise IN ('CDF', 'USD'));
+  EXCEPTION WHEN duplicate_object THEN NULL;
+  END;
+END $$;
+CREATE INDEX IF NOT EXISTS idx_comptes_parent ON comptes(parent_id);
 
 CREATE TABLE IF NOT EXISTS taux_change (
   id             UUID PRIMARY KEY DEFAULT dinac_uuid(),

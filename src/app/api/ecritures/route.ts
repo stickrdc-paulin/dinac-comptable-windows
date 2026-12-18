@@ -115,7 +115,9 @@ export async function POST(req: Request) {
       MONTANT_INVALIDE: "Saisir une somme supérieure à zéro.",
       CONTREPARTIE_IDENTIQUE: "La contrepartie doit être un compte différent.",
       COMPTE_NON_AUTORISE:
-        "Compte non autorisé à la saisie (inactif ou interdit SYCEBNL).",
+        "Compte non autorisé à la saisie (inactif, parent MULTI ou interdit SYCEBNL).",
+      SOUS_COMPTE_DEVISE_MANQUANT:
+        "Compte parent sans sous-compte pour cette devise — créez CDF et USD au plan.",
       PIECE_REQUISE:
         "Pièce jointe obligatoire (ou motif d’absence) pour trésorerie / dépense.",
       RESSOURCE_AU_DEBIT:
@@ -134,6 +136,12 @@ export async function POST(req: Request) {
       erreur = `Date hors exercice ouvert ${code} (${debut} → ${fin}). Redatez l’écriture ou ouvrez l’exercice correspondant.`;
     } else if (msg.startsWith("Fonds insuffisants")) {
       erreur = msg;
+    } else if (msg.startsWith("SOUS_COMPTE_DEVISE_MANQUANT")) {
+      erreur =
+        "Compte parent sans sous-compte pour cette devise — créez CDF et USD au plan.";
+    } else if (msg.startsWith("DEVISE_COMPTE_INCOMPATIBLE")) {
+      erreur =
+        "Devise incompatible avec le compte — utilisez le sous-compte CDF ou USD.";
     }
     return NextResponse.json({ erreur }, { status: 400 });
   }

@@ -28,7 +28,11 @@ export default async function EcrituresPage({
       classe: number;
     }>(
       `SELECT id, numero, libelle, COALESCE(devise, 'CDF') AS devise, classe
-       FROM comptes WHERE actif = TRUE ORDER BY numero`
+       FROM comptes
+       WHERE actif = TRUE
+         AND COALESCE(autorise_saisie, TRUE) = TRUE
+         AND devise IS NOT NULL
+       ORDER BY numero`
     ),
     query<{ code: string; libelle: string }>(
       `SELECT code, libelle FROM journaux ORDER BY code`
