@@ -11,16 +11,17 @@ import { getCurrentUser } from "@/lib/auth";
 const FAQ = [
   {
     id: "bi-devises",
-    titre: "Comptes parent et sous-comptes USD / CDF ?",
+    titre: "Deux devises sur une caisse / banque ?",
     corps: (
       <>
         <p>
-          Au <Link href="/plan-comptable">plan SYCEBNL</Link>, choisir « Parent
-          + sous-comptes CDF et USD ». Le parent n&apos;a pas de devise ni de
-          solde : chaque paiement cible le sous-compte de la devise (conforme
-          PCU — pas de solde multi-devises sur un seul compte). La{" "}
-          <Link href="/balance">balance</Link> affiche les totaux par devise sur
-          les comptes feuilles.
+          <strong>Modèle Stick</strong> : une caisse, une banque ou un mobile
+          money = <em>un numéro</em> avec <strong>deux soldes</strong> (CDF et
+          USD) — pas de sous-comptes ni de numéros séparés. Au{" "}
+          <Link href="/plan-comptable">plan</Link>, choisir « Trésorerie
+          bi-devises ». En saisie, la devise de la somme cible le bon solde. La{" "}
+          <Link href="/balance">balance</Link> montre CDF | USD sur la même
+          ligne (sans contrevaleur).
         </p>
       </>
     ),
@@ -38,8 +39,8 @@ const FAQ = [
           </li>
           <li>
             Choisir le journal, la date et le libellé. Une seule somme : compte à
-            débiter + contrepartie à créditer (sous-comptes feuilles CDF ou
-            USD).
+            débiter + contrepartie à créditer. Sur une trésorerie bi-devises,
+            la devise de la somme choisit le solde CDF ou USD.
           </li>
           <li>
             Si USD et CDF sont mélangés, la conversion utilise le{" "}

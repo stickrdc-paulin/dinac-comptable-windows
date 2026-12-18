@@ -1,6 +1,9 @@
 /**
- * Hiérarchie plan comptable bi-devises (PCU / SYCEBNL) — helpers purs (OK client).
- * parent sans devise (pas de saisie) + sous-comptes CDF et USD (soldes séparés).
+ * Hiérarchie / devises comptes DINAC.
+ *
+ * Modèle Stick : trésorerie cl.5 = **un numéro → deux soldes** (CDF + USD)
+ * portés par les lignes d’écriture. Pas de sous-comptes / numéros séparés.
+ * (Un parent structurel sans saisie peut exister pour d’autres regroupements.)
  */
 import { normalizeDevise, type DeviseCode } from "./currency";
 
@@ -17,7 +20,7 @@ export type CompteRow = {
   parent_id: string | null;
 };
 
-/** Parent de regroupement : pas de devise, pas de saisie directe. */
+/** Parent de regroupement structurel : pas de devise, pas de saisie. */
 export function isCompteParent(c: {
   devise?: string | null;
   autorise_saisie?: boolean | null;
@@ -31,19 +34,40 @@ export function isCompteParent(c: {
   );
 }
 
-/** Compte feuille saisissable (une seule devise). */
+/**
+ * Compte trésorerie à soldes multi-devises (même numéro).
+ * devise NULL + saisie autorisée, ou classe 5 (caisse / banque / MM).
+ */
+export function isCompteTresoMultiDevise(c: {
+  devise?: string | null;
+  autorise_saisie?: boolean | null;
+  classe?: number | null;
+  numero?: string | null;
+}): boolean {
+  if (c.autorise_saisie === false) return false;
+  const d = c.devise;
+  if (d == null || String(d).trim() === "") return true;
+  const classe = Number(c.classe);
+  if (classe === 5) return true;
+  const n = String(c.numero || "");
+  return /^(52|53|54|55|57|58)/.test(n);
+}
+
+/** Compte feuille mono-devise (hors trésorerie multi). */
 export function isCompteFeuille(c: {
   devise?: string | null;
   autorise_saisie?: boolean | null;
+  classe?: number | null;
+  numero?: string | null;
 }): boolean {
+  if (c.autorise_saisie === false) return false;
+  if (isCompteTresoMultiDevise(c) && (c.devise == null || String(c.devise).trim() === "")) {
+    return false;
+  }
   const d = String(c.devise || "").toUpperCase();
-  return (d === "CDF" || d === "USD") && c.autorise_saisie !== false;
+  return d === "CDF" || d === "USD";
 }
 
-/**
- * Numéros suggérés pour sous-comptes CDF / USD.
- * Si le parent se termine par 00 → …01 / …02 ; sinon suffixe 01 / 02.
- */
 export function numerosSousComptesSuggeres(numeroParent: string): {
   cdf: string;
   usd: string;
@@ -57,10 +81,24 @@ export function numerosSousComptesSuggeres(numeroParent: string): {
   return { cdf: `${base}01`, usd: `${base}02` };
 }
 
-/** Libellé d’affichage devise (parent = MULTI). */
+/** Libellé devise compte : MULTI = 2 soldes ou parent. */
 export function libelleDeviseCompte(devise: string | null | undefined): string {
   if (devise == null || String(devise).trim() === "") return "MULTI";
   return normalizeDevise(devise);
+}
+
+/** Devise effective d’une ligne (priorité ligne, sinon compte, défaut CDF). */
+export function deviseLigneEffective(
+  ligneDevise: unknown,
+  compte: { devise?: string | null; classe?: number | null; numero?: string | null }
+): DeviseCode {
+  if (ligneDevise != null && String(ligneDevise).trim() !== "") {
+    return normalizeDevise(ligneDevise);
+  }
+  if (compte.devise != null && String(compte.devise).trim() !== "") {
+    return normalizeDevise(compte.devise);
+  }
+  return "CDF";
 }
 
 export type { DeviseCode };

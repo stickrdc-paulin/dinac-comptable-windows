@@ -20,9 +20,24 @@ type Compte = {
   id: string;
   numero: string;
   libelle: string;
-  devise?: string;
+  devise?: string | null;
   classe?: number;
 };
+
+function isTresoMultiUi(c: Compte | null): boolean {
+  if (!c) return false;
+  if (c.devise == null || String(c.devise).trim() === "") return true;
+  return Number(c.classe) === 5;
+}
+
+function deviseComptePourSaisie(
+  c: Compte | null,
+  deviseSaisie: DeviseCode
+): DeviseCode {
+  if (!c) return deviseSaisie;
+  if (isTresoMultiUi(c)) return deviseSaisie;
+  return normalizeDevise(c.devise);
+}
 
 const MSG_RESSOURCE_AU_DEBIT =
   "Compte ressource (classe 7, ex. 702000) : saisir au crédit, pas au débit. Encaissement bailleur : D 52 · C 162/462 ; à l’emploi D 462 · C 702.";
@@ -122,8 +137,8 @@ export function EcrituresClient({
     () => comptes.find((c) => c.id === compteCreditId) || null,
     [comptes, compteCreditId]
   );
-  const deviseDebit = normalizeDevise(compteDebit?.devise);
-  const deviseCredit = normalizeDevise(compteCredit?.devise);
+  const deviseDebit = deviseComptePourSaisie(compteDebit, deviseSaisie);
+  const deviseCredit = deviseComptePourSaisie(compteCredit, deviseSaisie);
   const mixte = !!compteDebit && !!compteCredit && deviseDebit !== deviseCredit;
 
   const axesProjet = useMemo(
@@ -146,7 +161,7 @@ export function EcrituresClient({
   }, [journalInitial, journaux]);
 
   useEffect(() => {
-    if (compteDebit) {
+    if (compteDebit && !isTresoMultiUi(compteDebit)) {
       setDeviseSaisie(normalizeDevise(compteDebit.devise));
     }
   }, [compteDebitId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -698,7 +713,14 @@ export function EcrituresClient({
                   <option value="">Choisir…</option>
                   {comptes.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.numero} — {c.libelle} ({c.devise || "CDF"})
+                      {c.numero} — {c.libelle} (
+                      {c.devise == null || String(c.devise).trim() === ""
+                        ? "MULTI"
+                        : c.devise}
+                      {Number(c.classe) === 5 && c.devise
+                        ? " · tréso"
+                        : ""}
+                      )
                     </option>
                   ))}
                 </select>
@@ -714,7 +736,14 @@ export function EcrituresClient({
                   <option value="">Choisir…</option>
                   {comptes.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.numero} — {c.libelle} ({c.devise || "CDF"})
+                      {c.numero} — {c.libelle} (
+                      {c.devise == null || String(c.devise).trim() === ""
+                        ? "MULTI"
+                        : c.devise}
+                      {Number(c.classe) === 5 && c.devise
+                        ? " · tréso"
+                        : ""}
+                      )
                     </option>
                   ))}
                 </select>

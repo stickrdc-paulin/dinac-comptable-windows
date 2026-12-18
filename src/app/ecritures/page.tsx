@@ -27,11 +27,10 @@ export default async function EcrituresPage({
       devise: string;
       classe: number;
     }>(
-      `SELECT id, numero, libelle, COALESCE(devise, 'CDF') AS devise, classe
+      `SELECT id, numero, libelle, devise, classe
        FROM comptes
        WHERE actif = TRUE
          AND COALESCE(autorise_saisie, TRUE) = TRUE
-         AND devise IS NOT NULL
        ORDER BY numero`
     ),
     query<{ code: string; libelle: string }>(

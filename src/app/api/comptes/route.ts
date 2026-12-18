@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { canWriteComptes } from "@/lib/roles";
 import { query, withTransaction } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
-import { normalizeDevise, parseDeviseCompte } from "@/lib/currency";
+import { normalizeDevise } from "@/lib/currency";
 import { numerosSousComptesSuggeres } from "@/lib/compte-hierarchie";
 import { numeroLibre } from "@/lib/compte-hierarchie-db";
 
@@ -41,23 +41,59 @@ export async function POST(req: Request) {
   const sensSolde = String(body?.sens_solde || "");
   const mode = String(body?.mode || "").trim().toLowerCase();
   const deviseRaw = body?.devise;
-  const deviseParsed = parseDeviseCompte(deviseRaw);
+  /** Même numéro, 2 soldes CDF+USD (modèle Stick trésorerie). */
+  const tresoMulti =
+    mode === "treso_multi" ||
+    mode === "multi_solde" ||
+    body?.treso_multi === true;
+  /** Parent + 2 sous-comptes numéros distincts (optionnel PCU). */
   const biDevise =
     mode === "bi_devise" ||
-    mode === "multi" ||
-    body?.bi_devise === true ||
-    (deviseRaw !== undefined &&
-      deviseParsed === null &&
-      (deviseRaw === null ||
-        ["MULTI", "PARENT", "NONE", ""].includes(
-          String(deviseRaw).trim().toUpperCase()
-        )));
+    mode === "sous_comptes" ||
+    body?.bi_devise === true;
 
   if (!numero || !libelle || !classe || !typeCompte || !sensSolde) {
     return NextResponse.json({ erreur: "Champs incomplets." }, { status: 400 });
   }
 
   try {
+    if (tresoMulti) {
+      if (classe !== 5) {
+        return NextResponse.json(
+          {
+            erreur:
+              "Soldes multi-devises sur un même compte : réservé à la trésorerie (classe 5 — caisse, banque, mobile money).",
+          },
+          { status: 400 }
+        );
+      }
+      const res = await query(
+        `INSERT INTO comptes (
+           numero, libelle, classe, type_compte, sens_solde, cree_par,
+           referentiel, autorise_saisie, devise, parent_id
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, 'SYCEBNL', TRUE, NULL, NULL)
+         RETURNING id, numero, libelle, classe, type_compte, sens_solde, actif,
+                   referentiel, autorise_saisie, devise, parent_id`,
+        [numero, libelle, classe, typeCompte, sensSolde, user.id]
+      );
+      await query(
+        `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
+         VALUES ($1, 'creation', 'compte', $2, $3::jsonb)`,
+        [
+          user.id,
+          res.rows[0].id,
+          JSON.stringify({
+            mode: "treso_multi",
+            numero,
+            libelle,
+            note: "Même compte — soldes CDF et USD séparés",
+          }),
+        ]
+      );
+      return NextResponse.json({ compte: res.rows[0] }, { status: 201 });
+    }
+
     if (biDevise) {
       const sugg = numerosSousComptesSuggeres(numero);
       const numCdf = String(

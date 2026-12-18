@@ -10,7 +10,11 @@ import {
   controlerFondsPrealables,
   messageFondsInsuffisants,
 } from "./fonds-prealables";
-import { isCompteParent } from "./compte-hierarchie";
+import {
+  deviseLigneEffective,
+  isCompteParent,
+  isCompteTresoMultiDevise,
+} from "./compte-hierarchie";
 import { resolveComptePourDevise } from "./compte-hierarchie-db";
 import { normalizeDevise } from "./currency";
 import {
@@ -89,26 +93,25 @@ export async function createEcritureEquilibree(input: {
     );
     if (!journal.rows[0]) throw new Error("JOURNAL_INCONNU");
 
-    // Parent bi-devises → sous-compte feuille selon devise de la ligne (pas de solde multi).
+    // Parent structurel (sans saisie) → sous-compte ; trésorerie MULTI = même compte.
     const lignesResolues: LigneSaisie[] = [];
     for (const l of input.lignes) {
       const peek = await q<{
         id: string;
+        numero: string;
         devise: string | null;
         autorise_saisie: boolean;
         parent_id: string | null;
+        classe: number;
       }>(
-        `SELECT id, devise, COALESCE(autorise_saisie, TRUE) AS autorise_saisie,
-                parent_id
+        `SELECT id, numero, devise,
+                COALESCE(autorise_saisie, TRUE) AS autorise_saisie,
+                parent_id, classe
          FROM comptes WHERE id = $1`,
         [l.compteId]
       );
       const raw = peek.rows[0];
-      if (
-        raw &&
-        (isCompteParent(raw) ||
-          (raw.devise == null && raw.autorise_saisie === false))
-      ) {
+      if (raw && isCompteParent(raw)) {
         const deviseLigne = normalizeDevise(
           l.devise || l.devise_saisie || "CDF"
         );
@@ -120,12 +123,12 @@ export async function createEcritureEquilibree(input: {
         });
       } else if (
         raw &&
+        raw.parent_id &&
         raw.devise &&
         l.devise &&
         normalizeDevise(raw.devise) !== normalizeDevise(l.devise) &&
-        raw.parent_id
+        !isCompteTresoMultiDevise(raw)
       ) {
-        // Feuille mauvaise devise : basculer vers le frère de la devise saisie.
         const feuille = await resolveComptePourDevise(
           l.compteId,
           normalizeDevise(l.devise)
@@ -149,11 +152,11 @@ export async function createEcritureEquilibree(input: {
       autorise_saisie: boolean;
       type_compte: string;
       classe: number;
-      devise: string;
+      devise: string | null;
       sens_solde: string;
     }>(
       `SELECT id, numero, libelle, actif, autorise_saisie, type_compte, classe,
-              COALESCE(devise, 'CDF') AS devise,
+              devise,
               COALESCE(sens_solde, 'debiteur') AS sens_solde
        FROM comptes WHERE id = ANY($1::uuid[])`,
       [compteIds]
@@ -162,7 +165,8 @@ export async function createEcritureEquilibree(input: {
     // Taux admin uniquement : jamais le taux libre saisi côté client.
     const needsUsdTaux = lignesResolues.some((l) => {
       const c = comptesById.get(l.compteId);
-      const d = String(l.devise || c?.devise || "CDF").toUpperCase();
+      if (!c) return false;
+      const d = deviseLigneEffective(l.devise || l.devise_saisie, c);
       return d === "USD";
     });
     let tauxAchatUsdJour = 0;
@@ -172,10 +176,12 @@ export async function createEcritureEquilibree(input: {
       tauxAchatUsdJour = t;
     }
 
-    // Enrichir devise / taux_cdf (défaut compte ; CDF = 1 ; USD = taux d’achat admin).
+    // Enrichir devise / taux_cdf. Trésorerie MULTI : devise = celle de la ligne.
     const lignesEnrichies: LigneSaisie[] = lignesResolues.map((l) => {
       const c = comptesById.get(l.compteId);
-      const devise = String(l.devise || c?.devise || "CDF").toUpperCase();
+      const devise = c
+        ? deviseLigneEffective(l.devise || l.devise_saisie, c)
+        : normalizeDevise(l.devise || "CDF");
       let taux = 1;
       if (devise === "USD") {
         taux = tauxAchatUsdJour;
@@ -222,9 +228,14 @@ export async function createEcritureEquilibree(input: {
     }) as { ok: boolean; code?: string };
     if (!syceCheck.ok) throw new Error(syceCheck.code || "ECRITURE_INVALIDE");
 
-    // Fonds préalables : sortie de trésorerie ≤ solde disponible (exercice ouvert).
-    const soldesRes = await q<{ compte_id: string; solde: string }>(
+    // Fonds préalables : sortie ≤ solde **dans la même devise** (exercice ouvert).
+    const soldesRes = await q<{
+      compte_id: string;
+      devise: string;
+      solde: string;
+    }>(
       `SELECT c.id AS compte_id,
+              COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF') AS devise,
               (
                 CASE
                   WHEN LOWER(COALESCE(c.sens_solde, 'debiteur')) = 'crediteur'
@@ -238,18 +249,21 @@ export async function createEcritureEquilibree(input: {
        LEFT JOIN lignes_ecriture l ON l.compte_id = c.id
        LEFT JOIN ecritures e ON e.id = l.ecriture_id AND e.exercice_id = $1
        WHERE c.id = ANY($2::uuid[])
-       GROUP BY c.id, c.sens_solde`,
+       GROUP BY c.id, c.sens_solde, c.devise,
+                COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')`,
       [exercice.rows[0].id, compteIds]
     );
     const soldesAvant = new Map<string, number>();
     for (const row of soldesRes.rows) {
-      soldesAvant.set(row.compte_id, Number(row.solde || 0));
+      const d = normalizeDevise(row.devise);
+      soldesAvant.set(`${row.compte_id}:${d}`, Number(row.solde || 0));
     }
     const fondsCheck = controlerFondsPrealables({
       lignes: lignesEnrichies.map((l) => ({
         compteId: l.compteId,
         debit: Number(l.debit || 0),
         credit: Number(l.credit || 0),
+        devise: l.devise,
       })),
       comptes: comptesRes.rows.map((c) => ({
         id: c.id,
@@ -575,11 +589,13 @@ export async function getBalance(opts?: {
   const exerciceId = opts?.exerciceId || null;
   // Exercice ouvert : ne pas exclure les écritures datées hors bornes calendaires.
   const applyDates = !exerciceId || opts?.strictDates === true;
+  // Soldes par compte × devise de ligne (trésorerie MULTI = 2 soldes, même numéro).
   return query<{
     compte_id: string;
     numero: string;
     libelle: string;
     devise: string;
+    parent_id: string | null;
     total_debit: string;
     total_credit: string;
     solde: string;
@@ -588,13 +604,14 @@ export async function getBalance(opts?: {
        c.id AS compte_id,
        c.numero,
        c.libelle,
-       COALESCE(c.devise, 'CDF') AS devise,
+       COALESCE(NULLIF(m.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF') AS devise,
+       c.parent_id,
        COALESCE(SUM(m.debit), 0)::text AS total_debit,
        COALESCE(SUM(m.credit), 0)::text AS total_credit,
        (COALESCE(SUM(m.debit), 0) - COALESCE(SUM(m.credit), 0))::text AS solde
      FROM comptes c
      LEFT JOIN (
-       SELECT l.compte_id, l.debit, l.credit
+       SELECT l.compte_id, l.debit, l.credit, l.devise
        FROM lignes_ecriture l
        JOIN ecritures e ON e.id = l.ecriture_id
        WHERE ($3::uuid IS NULL OR e.exercice_id = $3)
@@ -607,9 +624,11 @@ export async function getBalance(opts?: {
          )
      ) m ON m.compte_id = c.id
      WHERE c.actif = TRUE
-       AND c.devise IS NOT NULL
-     GROUP BY c.id, c.numero, c.libelle, c.devise
-     ORDER BY COALESCE(c.devise, 'CDF'), c.numero`,
+       AND COALESCE(c.autorise_saisie, TRUE) = TRUE
+     GROUP BY c.id, c.numero, c.libelle, c.devise, c.parent_id,
+              COALESCE(NULLIF(m.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')
+     ORDER BY c.numero,
+              COALESCE(NULLIF(m.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')`,
     [dateDebut, dateFin, exerciceId, applyDates]
   );
 }

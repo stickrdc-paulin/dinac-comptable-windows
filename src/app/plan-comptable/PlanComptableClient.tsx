@@ -3,10 +3,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
-import {
-  libelleDeviseCompte,
-  numerosSousComptesSuggeres,
-} from "@/lib/compte-hierarchie";
+import { libelleDeviseCompte } from "@/lib/compte-hierarchie";
 
 type Compte = {
   id: string;
@@ -45,7 +42,9 @@ export function PlanComptableClient({
   const [classeDraft, setClasseDraft] = useState("6");
   const [typeDraft, setTypeDraft] = useState("charge");
   const [sensDraft, setSensDraft] = useState("debiteur");
-  const [modeDraft, setModeDraft] = useState<"simple" | "bi_devise">("simple");
+  const [modeDraft, setModeDraft] = useState<"simple" | "treso_multi">(
+    "simple"
+  );
   const [deviseDraft, setDeviseDraft] = useState("CDF");
   const [erreur, setErreur] = useState("");
   const [ok, setOk] = useState("");
@@ -61,11 +60,6 @@ export function PlanComptableClient({
   useEffect(() => {
     setComptes(initial);
   }, [initial]);
-
-  const suggSous = useMemo(
-    () => numerosSousComptesSuggeres(numeroDraft),
-    [numeroDraft]
-  );
 
   const comptesAffiches = useMemo(() => {
     const byParent = new Map<string, Compte[]>();
@@ -156,9 +150,10 @@ export function PlanComptableClient({
       type_compte: typeDraft,
       sens_solde: sensDraft,
     };
-    if (modeDraft === "bi_devise") {
-      payload.mode = "bi_devise";
+    if (modeDraft === "treso_multi") {
+      payload.mode = "treso_multi";
       payload.devise = null;
+      payload.classe = 5;
     } else {
       payload.devise = deviseDraft;
     }
@@ -189,31 +184,19 @@ export function PlanComptableClient({
         setErreur(data.erreur || "Création impossible.");
         return;
       }
-      if (Array.isArray(data.sous_comptes) && data.compte) {
-        const added = [data.compte as Compte, ...(data.sous_comptes as Compte[])];
+      const compte = data.compte as Compte | undefined;
+      if (compte?.id) {
         setComptes((prev) =>
-          [...prev.filter((c) => !added.some((a) => a.id === c.id)), ...added].sort(
-            (a, b) => a.numero.localeCompare(b.numero, "fr")
+          [...prev.filter((c) => c.id !== compte.id), compte].sort((a, b) =>
+            a.numero.localeCompare(b.numero, "fr")
           )
         );
-        setOk(
-          `Parent ${data.compte.numero} + sous-comptes ${data.sous_comptes
-            .map((s: Compte) => `${s.numero} (${s.devise})`)
-            .join(" / ")}.`
-        );
-      } else {
-        const compte = data.compte as Compte | undefined;
-        if (compte?.id) {
-          setComptes((prev) =>
-            [...prev.filter((c) => c.id !== compte.id), compte].sort((a, b) =>
-              a.numero.localeCompare(b.numero, "fr")
-            )
-          );
-        }
-        setOk(
-          `Compte ${payload.numero} « ${payload.libelle} » ajouté (${deviseDraft}).`
-        );
       }
+      const devisesLabel =
+        modeDraft === "treso_multi" ? "CDF + USD" : deviseDraft;
+      setOk(
+        `Compte ${payload.numero} « ${payload.libelle} » ajouté (${devisesLabel}).`
+      );
       viderFormulaire();
       router.refresh();
     } catch (err) {
@@ -321,28 +304,34 @@ export function PlanComptableClient({
         <form className="panel" onSubmit={creer}>
           <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Nouveau compte</h2>
           <p className="muted" style={{ marginTop: 0 }}>
-            Simple = une devise. Bi-devises = parent sans devise + sous-comptes
-            CDF et USD (soldes séparés, conforme PCU).
+            Trésorerie Stick : un numéro (caisse / banque / mobile money) =
+            deux soldes devises (CDF + USD). Pas de sous-comptes séparés.
           </p>
           <div className="grid-form">
             <label>
               Structure
               <select
                 value={modeDraft}
-                onChange={(e) =>
-                  setModeDraft(
-                    e.target.value === "bi_devise" ? "bi_devise" : "simple"
-                  )
-                }
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === "treso_multi") {
+                    setModeDraft("treso_multi");
+                    setClasseDraft("5");
+                    setTypeDraft("actif");
+                    setSensDraft("debiteur");
+                  } else {
+                    setModeDraft("simple");
+                  }
+                }}
               >
                 <option value="simple">Compte simple (une devise)</option>
-                <option value="bi_devise">
-                  Parent + sous-comptes CDF et USD
+                <option value="treso_multi">
+                  Trésorerie bi-devises (1 numéro → 2 soldes CDF + USD)
                 </option>
               </select>
             </label>
             <label>
-              Numéro {modeDraft === "bi_devise" ? "(parent)" : ""}
+              Numéro
               <input
                 name="numero"
                 required
@@ -421,14 +410,10 @@ export function PlanComptableClient({
               </label>
             ) : (
               <label>
-                Sous-comptes (auto)
+                Soldes
                 <input
                   readOnly
-                  value={
-                    suggSous.cdf
-                      ? `${suggSous.cdf} CDF · ${suggSous.usd} USD`
-                      : "Saisir le numéro parent"
-                  }
+                  value="CDF + USD sur ce numéro (pas de sous-compte)"
                 />
               </label>
             )}
@@ -448,8 +433,8 @@ export function PlanComptableClient({
           >
             {busy
               ? "Ajout…"
-              : modeDraft === "bi_devise"
-                ? "Créer parent + CDF/USD"
+              : modeDraft === "treso_multi"
+                ? "Créer trésorerie bi-devises"
                 : "Ajouter"}
           </button>
         </form>

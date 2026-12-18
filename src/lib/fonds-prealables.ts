@@ -1,25 +1,11 @@
 /**
  * Contrôle des fonds préalables (trésorerie / disponibles) — OHADA / SYCEBNL.
  *
- * Périmètre contrôlé : comptes de trésorerie et assimilés (classe 5),
- * typiquement banque (52x), caisse (53x), mobile money / valeurs à encaisser (57x).
- *
- * Hors contrôle : charges (6), produits (7), tiers (4), immobilisations (2),
- * stocks (3), capitaux (1) — un débit n’y exige pas de « fonds » au sens caisse.
- *
- * Lecture Stick « le compte débiteur doit avoir des fonds » :
- * en SYCEBNL les comptes de trésorerie sont à sens débiteur ; la sortie
- * d’argent est un crédit. On contrôle donc la diminution du solde disponible
- * (crédit net sur ces comptes), pas un débit d’ouverture / d’encaissement.
- *
- * Entrées légitimes (solde trésorerie à 0 ou négatif réparé) :
- * reçu de fonds, subvention, prêt (D 52x/53x / C 162000+462000|161000|101000|408000)
- * → débit net sur la caisse/banque → sortieNette ≤ 0 → pas de contrôle.
- * On ne bloque jamais le crédit d’un passif/produit « à partir de 0 »
- * (dette ou produit qui naît avec l’encaissement).
+ * Périmètre : classe 5 (banque / caisse / mobile money).
+ * Soldes contrôlés **par devise** (CDF et USD séparés sur le même compte).
  */
 
-import { roundMoney } from "./currency";
+import { normalizeDevise, roundMoney, type DeviseCode } from "./currency";
 
 export type CompteFondsMeta = {
   id: string;
@@ -34,6 +20,7 @@ export type LigneFonds = {
   compteId: string;
   debit: number;
   credit: number;
+  devise?: string;
 };
 
 /** Classe 5 SYCEBNL = trésorerie / disponibles. */
@@ -41,11 +28,9 @@ export function isCompteTresorerieDisponible(compte: CompteFondsMeta): boolean {
   const classe = Number(compte.classe);
   if (classe === 5) return true;
   const n = String(compte.numero || "");
-  // Filet si classe mal renseignée : préfixes usuels 52/53/54/55/57/58.
   return /^(52|53|54|55|57|58)/.test(n);
 }
 
-/** Solde disponible en unités du compte (débit − crédit pour sens débiteur). */
 export function soldeDisponible(
   totalDebit: number,
   totalCredit: number,
@@ -58,11 +43,6 @@ export function soldeDisponible(
   return brut;
 }
 
-/**
- * Montant de sortie nette exigée par la pièce sur un compte contrôlé.
- * sens débiteur : crédit − débit ; sens créditeur : débit − crédit.
- * Si ≤ 0 → encaissement / renforcement : pas de contrôle fonds.
- */
 export function sortieNettePiece(
   debit: number,
   credit: number,
@@ -76,11 +56,19 @@ export function sortieNettePiece(
   return roundMoney(c - d);
 }
 
+export function cleSoldeDevise(
+  compteId: string,
+  devise?: string | null
+): string {
+  return `${compteId}:${normalizeDevise(devise || "CDF")}`;
+}
+
 export type FondsInsuffisantDetail = {
   code: "FONDS_INSUFFISANTS";
   compteId: string;
   numero: string;
   libelle: string;
+  devise: DeviseCode;
   soldeDisponible: number;
   sortieDemandee: number;
   manque: number;
@@ -89,39 +77,56 @@ export type FondsInsuffisantDetail = {
 export function controlerFondsPrealables(opts: {
   lignes: LigneFonds[];
   comptes: CompteFondsMeta[];
-  /** Solde courant avant pièce (id → montant disponible). */
+  /**
+   * Solde avant pièce.
+   * Clé = compteId (legacy, toutes devises) ou `compteId:CDF` / `compteId:USD`.
+   */
   soldesAvant: Map<string, number>;
 }): { ok: true } | { ok: false; detail: FondsInsuffisantDetail } {
   const byId = new Map(opts.comptes.map((c) => [c.id, c]));
-  const agregat = new Map<string, { debit: number; credit: number }>();
+  const agregat = new Map<
+    string,
+    { compteId: string; devise: DeviseCode; debit: number; credit: number }
+  >();
 
   for (const l of opts.lignes) {
     if (!l.compteId) continue;
-    const cur = agregat.get(l.compteId) || { debit: 0, credit: 0 };
+    const devise = normalizeDevise(l.devise || "CDF");
+    const key = cleSoldeDevise(l.compteId, devise);
+    const cur = agregat.get(key) || {
+      compteId: l.compteId,
+      devise,
+      debit: 0,
+      credit: 0,
+    };
     cur.debit = roundMoney(cur.debit + Number(l.debit || 0));
     cur.credit = roundMoney(cur.credit + Number(l.credit || 0));
-    agregat.set(l.compteId, cur);
+    agregat.set(key, cur);
   }
 
-  for (const [compteId, mvt] of agregat) {
-    const compte = byId.get(compteId);
+  for (const [, mvt] of agregat) {
+    const compte = byId.get(mvt.compteId);
     if (!compte || !isCompteTresorerieDisponible(compte)) continue;
 
     const sortie = sortieNettePiece(mvt.debit, mvt.credit, compte.sens_solde);
     if (!(sortie > 0.009)) continue;
 
-    const dispo = roundMoney(Number(opts.soldesAvant.get(compteId) || 0));
-    if (dispo + 0.009 >= sortie) continue;
+    const key = cleSoldeDevise(mvt.compteId, mvt.devise);
+    const dispoDevise = opts.soldesAvant.has(key)
+      ? roundMoney(Number(opts.soldesAvant.get(key) || 0))
+      : roundMoney(Number(opts.soldesAvant.get(mvt.compteId) || 0));
+    if (dispoDevise + 0.009 >= sortie) continue;
 
-    const manque = roundMoney(sortie - dispo);
+    const manque = roundMoney(sortie - dispoDevise);
     return {
       ok: false,
       detail: {
         code: "FONDS_INSUFFISANTS",
-        compteId,
+        compteId: mvt.compteId,
         numero: compte.numero,
         libelle: compte.libelle || "",
-        soldeDisponible: dispo,
+        devise: mvt.devise,
+        soldeDisponible: dispoDevise,
         sortieDemandee: sortie,
         manque,
       },
@@ -133,11 +138,12 @@ export function controlerFondsPrealables(opts: {
 
 export function messageFondsInsuffisants(d: FondsInsuffisantDetail): string {
   const lib = d.libelle ? ` — ${d.libelle}` : "";
+  const devise = d.devise || "CDF";
   return (
-    `Fonds insuffisants sur le compte ${d.numero}${lib} : ` +
-    `disponible ${d.soldeDisponible.toFixed(2)}, ` +
-    `sortie demandée ${d.sortieDemandee.toFixed(2)} ` +
+    `Fonds insuffisants sur le compte ${d.numero}${lib} (${devise}) : ` +
+    `disponible ${d.soldeDisponible.toFixed(2)} ${devise}, ` +
+    `sortie demandée ${d.sortieDemandee.toFixed(2)} ${devise} ` +
     `(manque ${d.manque.toFixed(2)}). ` +
-    `Impossible de débiter la trésorerie au-delà du solde.`
+    `Impossible de sortir plus que le solde dans cette devise.`
   );
 }

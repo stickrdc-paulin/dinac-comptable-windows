@@ -23,8 +23,8 @@ export default async function BalancePage({
     <AppFrame>
       <h1>Balance</h1>
       <p className="page-sub">
-        Soldes débit / crédit — balances CDF et USD par compte feuille (les
-        parents MULTI n’ont pas de solde) ; y compris solde 0 / sans mouvement
+        Soldes CDF et USD sur la même ligne (natifs, sans contrevaleur).
+        Trésorerie : 2 soldes possibles sur le même compte
         {exercice ? ` — exercice ${exercice.code}` : ""}
       </p>
       <BalanceClient
