@@ -30,7 +30,7 @@ export default async function ParametresBudgetPage() {
       <p className="page-sub">
         Chaque ligne budgétaire appartient à un <strong>projet</strong> ou à un{" "}
         <strong>financement</strong> (fonds / bailleur). Le réalisé vient des
-        écritures ; les soldes fonds (décaissés / utilisés / disponibles) se
+        écritures ; les soldes fonds reçus (décaissés / utilisés / disponibles) se
         lisent par projet dans Paramètres → Projets.
         {exercice ? ` · Exercice ${exercice.code}` : ""}
       </p>

@@ -18,14 +18,15 @@ type SoldesFonds = {
   fondsDecaisses: number;
   fondsUtilises: number;
   fondsDisponible: number;
-  sourceDecaisses: "ecritures" | "budget" | "aucun";
+  sourceDecaisses: "ecritures" | "aucun";
+  devise?: "CDF";
 };
 
-function money(n: number) {
-  return Number(n || 0).toLocaleString("fr-FR", {
+function money(n: number, devise: string = "CDF") {
+  return `${Number(n || 0).toLocaleString("fr-FR", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  });
+  })} ${devise}`;
 }
 
 function soldesOf(
@@ -39,6 +40,7 @@ function soldesOf(
       fondsUtilises: 0,
       fondsDisponible: 0,
       sourceDecaisses: "aucun",
+      devise: "CDF",
     }
   );
 }
@@ -176,8 +178,11 @@ export function ParametresProjetsClient({
             <Link href="/etats">états financiers</Link>.
           </li>
           <li>
-            <strong>Fonds décaissés</strong> : ressources reçues (écritures
-            classe 7) ou, à défaut, envelope budgétaire rattachée au projet.
+            <strong>Fonds décaissés (reçus)</strong> : écritures sur le projet —
+            fonds propres <strong>101</strong>, emprunts <strong>161</strong>,
+            schéma officiel <strong>162/462</strong>, legacy{" "}
+            <strong>701/751</strong> (crédit net, CV CDF). Le budget n’alimente
+            pas ce solde.
           </li>
           <li>
             <strong>Fonds utilisés</strong> : dépenses / emplois (classes 6 et
@@ -185,7 +190,8 @@ export function ParametresProjetsClient({
           </li>
           <li>
             <strong>Fonds disponibles</strong> = décaissés − utilisés
-            {exerciceCode ? ` (exercice ${exerciceCode})` : ""}.
+            {exerciceCode ? ` (exercice ${exerciceCode})` : ""} — ne peut pas
+            devenir négatif à la saisie.
           </li>
           <li>
             Le projet <strong>{AXE_PROJET_SEED_CODE}</strong> (DINAC) est
@@ -280,7 +286,7 @@ export function ParametresProjetsClient({
             <tr>
               <th>Code</th>
               <th>Libellé</th>
-              <th className="num">Fonds décaissés</th>
+              <th className="num">Fonds décaissés (reçus)</th>
               <th className="num">Fonds utilisés</th>
               <th className="num">Fonds disponibles</th>
               <th>Actif</th>
@@ -290,6 +296,7 @@ export function ParametresProjetsClient({
           <tbody>
             {axes.map((a) => {
               const s = soldesOf(soldes, a.id);
+              const devise = s.devise || "CDF";
               return (
                 <tr key={a.id}>
                   <td>
@@ -300,12 +307,9 @@ export function ParametresProjetsClient({
                   </td>
                   <td>{a.libelle}</td>
                   <td className="num" title={s.sourceDecaisses}>
-                    {money(s.fondsDecaisses)}
-                    {s.sourceDecaisses === "budget" ? (
-                      <span className="muted"> · budget</span>
-                    ) : null}
+                    {money(s.fondsDecaisses, devise)}
                   </td>
-                  <td className="num">{money(s.fondsUtilises)}</td>
+                  <td className="num">{money(s.fondsUtilises, devise)}</td>
                   <td
                     className="num"
                     style={{
@@ -313,7 +317,7 @@ export function ParametresProjetsClient({
                       fontWeight: 600,
                     }}
                   >
-                    {money(s.fondsDisponible)}
+                    {money(s.fondsDisponible, devise)}
                   </td>
                   <td>{a.actif ? "oui" : "non"}</td>
                   {canWrite ? (

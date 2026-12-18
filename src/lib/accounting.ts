@@ -10,6 +10,12 @@ import {
   controlerFondsPrealables,
   messageFondsInsuffisants,
 } from "./fonds-prealables";
+import {
+  controlerFondsProjetApresPiece,
+  getSoldesFondsParProjets,
+  impactPieceFondsProjet,
+  messageFondsProjetInsuffisants,
+} from "./projet-fonds";
 
 export type LigneSaisie = {
   compteId: string;
@@ -199,6 +205,36 @@ export async function createEcritureEquilibree(input: {
     });
     if (!fondsCheck.ok) {
       throw new Error(messageFondsInsuffisants(fondsCheck.detail));
+    }
+
+    // Fonds projet : utilisés ≤ décaissés (reçus ; fonds propres = reçus).
+    // Disponible projet ne doit jamais devenir négatif.
+    const comptesMeta = new Map(
+      comptesRes.rows.map((c) => [
+        c.id,
+        { numero: c.numero, classe: Number(c.classe) },
+      ])
+    );
+    const impactProjet = impactPieceFondsProjet(
+      lignesEnrichies.map((l) => ({
+        compteId: l.compteId,
+        debit: Number(l.debit || 0),
+        credit: Number(l.credit || 0),
+        taux_cdf: Number(l.taux_cdf || 1),
+        axeProjetId: input.axeProjetId || null,
+      })),
+      comptesMeta,
+      input.axeProjetId || null
+    );
+    if (Object.keys(impactProjet).length > 0) {
+      const soldesProjet = await getSoldesFondsParProjets(exercice.rows[0].id);
+      const projetCheck = controlerFondsProjetApresPiece({
+        soldesAvant: soldesProjet,
+        impact: impactProjet,
+      });
+      if (!projetCheck.ok) {
+        throw new Error(messageFondsProjetInsuffisants(projetCheck.detail));
+      }
     }
 
     const num = await q<{ n: number }>(
