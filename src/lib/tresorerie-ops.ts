@@ -14,6 +14,14 @@ import {
   soldeDisponible,
 } from "./fonds-prealables";
 import { roundMoney } from "./currency";
+import {
+  COMPTE_FONDS_ADMIN,
+  COMPTE_FONDS_INVEST,
+  COMPTE_QUOTE_PART_ADMIN,
+  COMPTES_PROJET_OFFICIELS,
+  RATIO_INVEST_DEFAUT,
+  splitEncaissementBailleur,
+} from "./sycebnl-projet";
 
 export type FamilleTreso = "banque" | "caisse" | "mobile" | "autre";
 
@@ -30,6 +38,8 @@ export type ContrepartieDepot =
   | "fonds_propres"
   | "emprunt_161"
   | "bailleur_408"
+  | "bailleur_162_462"
+  /** @deprecated legacy Stick — redirigé vers bailleur_162_462 */
   | "bailleur_701";
 
 const COMPTES_CLES = [
@@ -48,11 +58,32 @@ const COMPTES_CLES = [
     sens_solde: "crediteur",
   },
   {
+    numero: COMPTE_FONDS_INVEST,
+    libelle: "Fonds affectés aux investissements",
+    classe: 1,
+    type_compte: "passif",
+    sens_solde: "crediteur",
+  },
+  {
     numero: "408000",
     libelle: "Bailleurs — ressources à recevoir",
     classe: 4,
     type_compte: "actif",
     sens_solde: "debiteur",
+  },
+  {
+    numero: COMPTE_FONDS_ADMIN,
+    libelle: "Fonds d’administration",
+    classe: 4,
+    type_compte: "passif",
+    sens_solde: "crediteur",
+  },
+  {
+    numero: COMPTE_QUOTE_PART_ADMIN,
+    libelle: "Quote-part de fonds d’administration transférés",
+    classe: 7,
+    type_compte: "produit",
+    sens_solde: "crediteur",
   },
   {
     numero: "467000",
@@ -91,7 +122,21 @@ const COMPTES_CLES = [
   },
   {
     numero: "701000",
-    libelle: "Subventions et ressources du projet",
+    libelle: "Subventions (legacy Stick — migrer vers 162/462)",
+    classe: 7,
+    type_compte: "produit",
+    sens_solde: "crediteur",
+  },
+  {
+    numero: "165000",
+    libelle: "Fonds non consommés en fin d’exercice",
+    classe: 1,
+    type_compte: "passif",
+    sens_solde: "crediteur",
+  },
+  {
+    numero: "707000",
+    libelle: "Produits accessoires / autres ressources",
     classe: 7,
     type_compte: "produit",
     sens_solde: "crediteur",
@@ -125,7 +170,8 @@ export function numeroContrepartieDepot(type: ContrepartieDepot): string {
   if (type === "fonds_propres") return "101000";
   if (type === "emprunt_161") return "161000";
   if (type === "bailleur_408") return "408000";
-  return "701000";
+  // bailleur_162_462 / bailleur_701 : multi-lignes — numéro principal = 462
+  return COMPTE_FONDS_ADMIN;
 }
 
 export function libelleContrepartieDepot(type: ContrepartieDepot): string {
@@ -134,12 +180,18 @@ export function libelleContrepartieDepot(type: ContrepartieDepot): string {
   if (type === "bailleur_408") {
     return "Bailleur — ressources à recevoir (408000)";
   }
-  return "Subventions / recettes bailleur (701000)";
+  return `Fonds bailleur SYCEBNL (${COMPTE_FONDS_INVEST}/${COMPTE_FONDS_ADMIN})`;
 }
 
 /** Garantit les comptes clés SYCEBNL manquants (ex. 101000 absents en live). */
 export async function ensureComptesTresorerieCles(creePar?: string | null) {
-  for (const c of COMPTES_CLES) {
+  const all = [
+    ...COMPTES_CLES,
+    ...COMPTES_PROJET_OFFICIELS.filter(
+      (c) => !COMPTES_CLES.some((k) => k.numero === c.numero)
+    ),
+  ];
+  for (const c of all) {
     await query(
       `INSERT INTO comptes (
          numero, libelle, classe, type_compte, sens_solde, cree_par,
@@ -149,6 +201,7 @@ export async function ensureComptesTresorerieCles(creePar?: string | null) {
          actif = TRUE,
          autorise_saisie = TRUE,
          referentiel = 'SYCEBNL',
+         libelle = COALESCE(comptes.libelle, EXCLUDED.libelle),
          modifie_le = NOW()`,
       [
         c.numero,
@@ -329,7 +382,8 @@ function assertPieceRecuFonds(opts: {
 }
 
 /**
- * Reçu de fonds : D caisse/banque (ou MM) / C fonds propres ou bailleur.
+ * Reçu de fonds : D caisse/banque (ou MM) / C fonds propres, emprunt ou bailleur.
+ * Bailleur projet (App. 8) : D 52 / C 162 + C 462 (répartition investissement / admin).
  * Pièce obligatoire (n° ou fichier) — pas de motif d’absence.
  */
 export async function creerRecuFonds(opts: {
@@ -345,6 +399,10 @@ export async function creerRecuFonds(opts: {
   axeProjetId?: string;
   axeFondsId?: string;
   axeBailleurId?: string;
+  /** Part investissements (0–1). Défaut App. 8 = 0,8. */
+  ratioInvestissement?: number;
+  montantInvestissement?: number;
+  montantAdministration?: number;
 }) {
   assertPieceRecuFonds(opts);
   const montant = roundMoney(Number(opts.montant || 0));
@@ -374,13 +432,58 @@ export async function creerRecuFonds(opts: {
     throw new Error("DEST_PAS_TRESORERIE");
   }
 
-  const numContre = numeroContrepartieDepot(opts.contrepartie);
-  const contreId = await compteIdParNumero(numContre);
-  if (!contreId) throw new Error(`CONTREPARTIE_MANQUANTE:${numContre}`);
-
   const famille = familleTresorerie(compteDest.numero, compteDest.libelle);
   const journalCode = journalPourFamille(famille);
   const axe = opts.axeProjetId || (await axeProjetDefaut()) || undefined;
+  const isBailleurProjet =
+    opts.contrepartie === "bailleur_162_462" ||
+    opts.contrepartie === "bailleur_701";
+
+  let lignes: { compteId: string; debit: number; credit: number }[];
+  let numContre = numeroContrepartieDepot(opts.contrepartie);
+  let split: { invest: number; admin: number } | null = null;
+
+  if (isBailleurProjet) {
+    const investId = await compteIdParNumero(COMPTE_FONDS_INVEST);
+    const adminId = await compteIdParNumero(COMPTE_FONDS_ADMIN);
+    if (!investId) throw new Error(`CONTREPARTIE_MANQUANTE:${COMPTE_FONDS_INVEST}`);
+    if (!adminId) throw new Error(`CONTREPARTIE_MANQUANTE:${COMPTE_FONDS_ADMIN}`);
+
+    if (
+      opts.montantInvestissement != null ||
+      opts.montantAdministration != null
+    ) {
+      const invest = roundMoney(Number(opts.montantInvestissement || 0));
+      const admin = roundMoney(Number(opts.montantAdministration || 0));
+      if (roundMoney(invest + admin) !== montant) {
+        throw new Error("REPARTITION_162_462_INVALIDE");
+      }
+      split = { invest, admin };
+    } else {
+      split = splitEncaissementBailleur(
+        montant,
+        opts.ratioInvestissement != null
+          ? Number(opts.ratioInvestissement)
+          : RATIO_INVEST_DEFAUT
+      );
+    }
+
+    lignes = [{ compteId: compteDest.id, debit: montant, credit: 0 }];
+    if (split.invest > 0.009) {
+      lignes.push({ compteId: investId, debit: 0, credit: split.invest });
+    }
+    if (split.admin > 0.009) {
+      lignes.push({ compteId: adminId, debit: 0, credit: split.admin });
+    }
+    numContre = `${COMPTE_FONDS_INVEST}+${COMPTE_FONDS_ADMIN}`;
+  } else {
+    const contreId = await compteIdParNumero(numContre);
+    if (!contreId) throw new Error(`CONTREPARTIE_MANQUANTE:${numContre}`);
+    lignes = [
+      { compteId: compteDest.id, debit: montant, credit: 0 },
+      { compteId: contreId, debit: 0, credit: montant },
+    ];
+  }
 
   const libelle =
     String(opts.libelle || "").trim() ||
@@ -391,10 +494,7 @@ export async function creerRecuFonds(opts: {
     dateEcriture: opts.dateEcriture,
     piece: opts.piece ? String(opts.piece).trim() : undefined,
     libelle,
-    lignes: [
-      { compteId: compteDest.id, debit: montant, credit: 0 },
-      { compteId: contreId, debit: 0, credit: montant },
-    ],
+    lignes,
     utilisateurId: opts.utilisateurId,
     axeProjetId: axe,
     axeFondsId: opts.axeFondsId,
@@ -402,6 +502,7 @@ export async function creerRecuFonds(opts: {
     pieceJointeNom: opts.pieceJointeNom,
     pieceJointeBase64: opts.pieceJointeBase64,
     pieceJustifieeAbsence: false,
+    skipAutoNeutralisation: true,
   });
 
   return {
@@ -414,12 +515,59 @@ export async function creerRecuFonds(opts: {
       famille,
     },
     contrepartie: {
-      type: opts.contrepartie,
+      type: isBailleurProjet ? "bailleur_162_462" : opts.contrepartie,
       numero: numContre,
-      libelle: libelleContrepartieDepot(opts.contrepartie),
+      libelle: libelleContrepartieDepot(
+        isBailleurProjet ? "bailleur_162_462" : opts.contrepartie
+      ),
+      repartition: split,
     },
     montant,
   };
+}
+
+/**
+ * Neutralisation App. 8 : D 462 / C 702 pour le montant des charges employées.
+ */
+export async function creerNeutralisationFondsAdmin(opts: {
+  utilisateurId: string;
+  montant: number;
+  dateEcriture: string;
+  piece?: string;
+  libelle?: string;
+  axeProjetId?: string;
+  axeFondsId?: string;
+  axeBailleurId?: string;
+}) {
+  const montant = roundMoney(Number(opts.montant || 0));
+  if (!(montant > 0)) throw new Error("MONTANT_INVALIDE");
+  await ensureComptesTresorerieCles(opts.utilisateurId);
+  const adminId = await compteIdParNumero(COMPTE_FONDS_ADMIN);
+  const qpId = await compteIdParNumero(COMPTE_QUOTE_PART_ADMIN);
+  if (!adminId) throw new Error(`CONTREPARTIE_MANQUANTE:${COMPTE_FONDS_ADMIN}`);
+  if (!qpId) throw new Error(`CONTREPARTIE_MANQUANTE:${COMPTE_QUOTE_PART_ADMIN}`);
+  const axe = opts.axeProjetId || (await axeProjetDefaut()) || undefined;
+  const libelle =
+    String(opts.libelle || "").trim() ||
+    `Quote-part fonds administration transférés (${COMPTE_FONDS_ADMIN} → ${COMPTE_QUOTE_PART_ADMIN})`;
+
+  return createEcritureEquilibree({
+    journalCode: "OD",
+    dateEcriture: opts.dateEcriture,
+    piece: opts.piece ? String(opts.piece).trim() : undefined,
+    libelle,
+    lignes: [
+      { compteId: adminId, debit: montant, credit: 0 },
+      { compteId: qpId, debit: 0, credit: montant },
+    ],
+    utilisateurId: opts.utilisateurId,
+    axeProjetId: axe,
+    axeFondsId: opts.axeFondsId,
+    axeBailleurId: opts.axeBailleurId,
+    pieceJustifieeAbsence: true,
+    motifAbsencePiece: "Neutralisation automatique SYCEBNL App. 8 (462→702)",
+    skipAutoNeutralisation: true,
+  });
 }
 
 /**

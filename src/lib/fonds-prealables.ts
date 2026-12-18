@@ -13,7 +13,7 @@
  * (crédit net sur ces comptes), pas un débit d’ouverture / d’encaissement.
  *
  * Entrées légitimes (solde trésorerie à 0 ou négatif réparé) :
- * reçu de fonds, subvention, prêt (D 52x/53x / C 701000|161000|101000|408000)
+ * reçu de fonds, subvention, prêt (D 52x/53x / C 162000+462000|161000|101000|408000)
  * → débit net sur la caisse/banque → sortieNette ≤ 0 → pas de contrôle.
  * On ne bloque jamais le crédit d’un passif/produit « à partir de 0 »
  * (dette ou produit qui naît avec l’encaissement).

@@ -8,6 +8,8 @@ export type BudgetLigne = {
   libelle: string;
   compte_prefixe: string;
   montant_previsionnel: number;
+  /** App. 22 (d) engagement complémentaire (commandes). */
+  montant_engagement: number;
   axe_projet_id: string | null;
   axe_fonds_id: string | null;
   axe_bailleur_id: string | null;
@@ -44,15 +46,27 @@ const SEED_LIGNES = [
     montant: 0,
   },
   {
-    code: "SUB",
-    libelle: "Subventions et ressources du projet",
-    compte_prefixe: "701",
+    code: "FINV",
+    libelle: "Fonds affectés aux investissements (162)",
+    compte_prefixe: "162",
     montant: 0,
   },
   {
-    code: "RES",
-    libelle: "Autres ressources",
-    compte_prefixe: "751",
+    code: "FADM",
+    libelle: "Fonds d’administration (462)",
+    compte_prefixe: "462",
+    montant: 0,
+  },
+  {
+    code: "QPAD",
+    libelle: "Quote-part fonds admin transférés (702)",
+    compte_prefixe: "702",
+    montant: 0,
+  },
+  {
+    code: "ARES",
+    libelle: "Autres ressources / produits accessoires (707)",
+    compte_prefixe: "707",
     montant: 0,
   },
 ] as const;
@@ -99,6 +113,7 @@ export async function listBudgetLignes(exerciceId: string) {
     libelle: string;
     compte_prefixe: string;
     montant_previsionnel: string;
+    montant_engagement: string;
     axe_projet_id: string | null;
     axe_fonds_id: string | null;
     axe_bailleur_id: string | null;
@@ -108,7 +123,9 @@ export async function listBudgetLignes(exerciceId: string) {
     axe_type: string | null;
   }>(
     `SELECT b.id, b.exercice_id, b.code, b.libelle, b.compte_prefixe,
-            b.montant_previsionnel::text, b.axe_projet_id, b.axe_fonds_id,
+            b.montant_previsionnel::text,
+            COALESCE(b.montant_engagement, 0)::text AS montant_engagement,
+            b.axe_projet_id, b.axe_fonds_id,
             b.axe_bailleur_id, b.actif,
             COALESCE(ap.code, af.code, ab.code) AS axe_code,
             COALESCE(ap.libelle, af.libelle, ab.libelle) AS axe_libelle,
@@ -129,6 +146,7 @@ export async function listBudgetLignes(exerciceId: string) {
       libelle: r.libelle,
       compte_prefixe: r.compte_prefixe,
       montant_previsionnel: Number(r.montant_previsionnel),
+      montant_engagement: Number(r.montant_engagement || 0),
       axe_projet_id: r.axe_projet_id,
       axe_fonds_id: r.axe_fonds_id,
       axe_bailleur_id: r.axe_bailleur_id,
@@ -190,6 +208,7 @@ export async function upsertBudgetLigne(input: {
   libelle: string;
   comptePrefixe: string;
   montantPrevisionnel: number;
+  montantEngagement?: number;
   axeProjetId?: string | null;
   axeFondsId?: string | null;
   axeBailleurId?: string | null;
@@ -201,11 +220,15 @@ export async function upsertBudgetLigne(input: {
   const libelle = String(input.libelle || "").trim();
   const prefixe = String(input.comptePrefixe || "").trim();
   const montant = Number(input.montantPrevisionnel);
+  const engagement = Number(input.montantEngagement ?? 0);
   if (!code || !libelle || !prefixe) {
     throw new Error("CODE_LIBELLE_PREFIXE_REQUIS");
   }
   if (!(montant >= 0) || Number.isNaN(montant)) {
     throw new Error("MONTANT_INVALIDE");
+  }
+  if (!(engagement >= 0) || Number.isNaN(engagement)) {
+    throw new Error("ENGAGEMENT_INVALIDE");
   }
 
   let { projet, fonds, bailleur } = resolveAxeIds(input);
@@ -263,10 +286,11 @@ export async function upsertBudgetLigne(input: {
          libelle = $3,
          compte_prefixe = $4,
          montant_previsionnel = $5,
-         axe_projet_id = $6,
-         axe_fonds_id = $7,
-         axe_bailleur_id = $8,
-         actif = COALESCE($9, actif),
+         montant_engagement = $6,
+         axe_projet_id = $7,
+         axe_fonds_id = $8,
+         axe_bailleur_id = $9,
+         actif = COALESCE($10, actif),
          modifie_le = NOW()
        WHERE id = $1
        RETURNING id`,
@@ -276,6 +300,7 @@ export async function upsertBudgetLigne(input: {
         libelle,
         prefixe,
         montant,
+        engagement,
         projet,
         fonds,
         bailleur,
@@ -289,12 +314,13 @@ export async function upsertBudgetLigne(input: {
   const res = await query<{ id: string }>(
     `INSERT INTO budget_lignes
        (exercice_id, code, libelle, compte_prefixe, montant_previsionnel,
-        axe_projet_id, axe_fonds_id, axe_bailleur_id, actif)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, TRUE))
+        montant_engagement, axe_projet_id, axe_fonds_id, axe_bailleur_id, actif)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE($10, TRUE))
      ON CONFLICT (exercice_id, code) DO UPDATE SET
        libelle = EXCLUDED.libelle,
        compte_prefixe = EXCLUDED.compte_prefixe,
        montant_previsionnel = EXCLUDED.montant_previsionnel,
+       montant_engagement = EXCLUDED.montant_engagement,
        axe_projet_id = EXCLUDED.axe_projet_id,
        axe_fonds_id = EXCLUDED.axe_fonds_id,
        axe_bailleur_id = EXCLUDED.axe_bailleur_id,
@@ -307,6 +333,7 @@ export async function upsertBudgetLigne(input: {
       libelle,
       prefixe,
       montant,
+      engagement,
       projet,
       fonds,
       bailleur,

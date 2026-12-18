@@ -1,4 +1,15 @@
 import { query } from "./db";
+import {
+  isChargeFonctionnementEmploi,
+  isPrefixeRessourceEmploisRessources,
+  natureRessourceApp21,
+} from "./sycebnl-projet";
+import {
+  calculerRetraitementsApp21,
+  hausseDettesCrediteures,
+  prefixeEngagementPourBudget,
+  type RetraitementLigne,
+} from "./sycebnl-retraitements";
 
 export type PeriodeOpts = {
   dateDebut?: string | null;
@@ -12,6 +23,7 @@ export type LigneMontant = {
   libelle: string;
   montant: number;
   nature?: string;
+  code?: string;
 };
 
 function roundMoney(n: number) {
@@ -68,96 +80,294 @@ async function mouvementsParCompte(opts: PeriodeOpts & { classes?: number[] }) {
 }
 
 /**
- * Tableau emplois–ressources (SYCEBNL projet) :
- * ressources = cl. 7 (fonds bailleurs / autres) ;
- * emplois = cl. 6 (dépenses) + acquisitions d’immobilisations (cl. 2, débit net).
+ * Tableau emplois–ressources — App. 21 (guide SYCEBNL) à 100 %.
+ * Ressources = mvt crédit 161/162/462 (+ 163/463, 164/464, 707, 77) ;
+ * Emplois = cl.2 + cl.6 avec retraitements notes (2)–(8) (base caisse) ;
+ * blocs FU–GZ (trésorerie début / fin).
  */
 export async function getEmploisRessources(opts: PeriodeOpts) {
-  const res = await mouvementsParCompte({ ...opts, classes: [2, 6, 7] });
+  const [res, retraitements, treso] = await Promise.all([
+    mouvementsParCompte({
+      ...opts,
+      classes: [1, 2, 4, 5, 6, 7],
+    }),
+    calculerRetraitementsApp21(opts),
+    getRecoTresorerie(opts),
+  ]);
   const lignesEmplois: LigneMontant[] = [];
   const lignesRessources: LigneMontant[] = [];
+  const lignesExclues: LigneMontant[] = [];
+
+  let brutImmo = 0;
+  let brutAchats = 0;
+  let brutTransports = 0;
+  let brutServices = 0;
+  let brutImpots = 0;
+  let brutAutres = 0;
+  let brutPersonnel = 0;
+  let brutFinancier = 0;
 
   for (const r of res.rows) {
     const d = Number(r.total_debit);
     const c = Number(r.total_credit);
-    if (r.classe === 6) {
-      const m = roundMoney(d - c);
+    const num = String(r.numero || "");
+
+    if (isPrefixeRessourceEmploisRessources(num) || /^(701|751)/.test(num)) {
+      const m = roundMoney(c - d);
       if (!m) continue;
-      lignesEmplois.push({
+      if (/^702/.test(num)) continue;
+      lignesRessources.push({
         numero: r.numero,
         libelle: r.libelle,
         montant: m,
-        nature: "dépense",
+        nature: natureRessourceApp21(num),
+        code: /^(161|162|462)/.test(num)
+          ? "FA/FB"
+          : /^(163|463)/.test(num)
+            ? "FC"
+            : "FD",
       });
-    } else if (r.classe === 2) {
+      continue;
+    }
+
+    if (r.classe === 2) {
+      // Note (3) : ignorer 276 intérêts courus
+      if (/^276/.test(num)) {
+        const m = roundMoney(d - c);
+        if (m) {
+          lignesExclues.push({
+            numero: r.numero,
+            libelle: `${r.libelle} (exclu note 3 — intérêts courus)`,
+            montant: m,
+            nature: "exclu",
+            code: "FL",
+          });
+        }
+        continue;
+      }
       const m = roundMoney(d - c);
       if (!m) continue;
+      brutImmo = roundMoney(brutImmo + m);
       lignesEmplois.push({
         numero: r.numero,
         libelle: r.libelle,
         montant: m,
         nature: "acquisition immobilisation",
+        code: /^21/.test(num)
+          ? "FE"
+          : /^22/.test(num)
+            ? "FF"
+            : /^23/.test(num)
+              ? "FG/FH"
+              : /^24/.test(num)
+                ? "FI/FJ"
+                : /^25/.test(num)
+                  ? "FK"
+                  : /^2[67]/.test(num)
+                    ? "FL"
+                    : "immo",
       });
-    } else if (r.classe === 7) {
-      const m = roundMoney(c - d);
+      continue;
+    }
+
+    if (r.classe === 6 && isChargeFonctionnementEmploi(num)) {
+      // Note (4) : exclure 603 variation de stocks
+      if (/^603/.test(num)) {
+        const m = roundMoney(d - c);
+        if (m) {
+          lignesExclues.push({
+            numero: r.numero,
+            libelle: `${r.libelle} (exclu note 4 — variation stocks)`,
+            montant: m,
+            nature: "exclu",
+            code: "FM",
+          });
+        }
+        continue;
+      }
+      // Notes (6)(8) : exclure 49 dépréciations CT
+      if (/^49/.test(num)) {
+        const m = roundMoney(d - c);
+        if (m) {
+          lignesExclues.push({
+            numero: r.numero,
+            libelle: `${r.libelle} (exclu notes 6/8 — provisions CT)`,
+            montant: m,
+            nature: "exclu",
+            code: "FQ",
+          });
+        }
+        continue;
+      }
+      const m = roundMoney(d - c);
       if (!m) continue;
-      const nature = /^70/.test(r.numero)
-        ? "fonds bailleurs"
-        : "autres financements";
-      lignesRessources.push({
+      const code = /^60/.test(num)
+        ? "FM"
+        : /^61/.test(num)
+          ? "FN"
+          : /^6[23]/.test(num)
+            ? "FO"
+            : /^64/.test(num)
+              ? "FP"
+              : /^65/.test(num)
+                ? "FQ"
+                : /^66/.test(num)
+                  ? "FR"
+                  : /^67/.test(num)
+                    ? "FS"
+                    : "charge";
+      if (code === "FM") brutAchats = roundMoney(brutAchats + m);
+      else if (code === "FN") brutTransports = roundMoney(brutTransports + m);
+      else if (code === "FO") brutServices = roundMoney(brutServices + m);
+      else if (code === "FP") brutImpots = roundMoney(brutImpots + m);
+      else if (code === "FQ") brutAutres = roundMoney(brutAutres + m);
+      else if (code === "FR") brutPersonnel = roundMoney(brutPersonnel + m);
+      else if (code === "FS") brutFinancier = roundMoney(brutFinancier + m);
+      lignesEmplois.push({
         numero: r.numero,
         libelle: r.libelle,
         montant: m,
-        nature,
+        nature: "charge de fonctionnement",
+        code,
       });
     }
   }
 
-  const emplois = roundMoney(
-    lignesEmplois.reduce((s, l) => s + l.montant, 0)
+  // Appliquer retraitements caisse notes (2)–(8) : soustraire hausses de dettes.
+  const acqNettes = roundMoney(
+    Math.max(0, brutImmo - retraitements.ajustementImmo)
   );
+  const achatsNets = roundMoney(
+    Math.max(0, brutAchats - retraitements.ajustementAchats)
+  );
+  const impotsNets = roundMoney(
+    Math.max(0, brutImpots - retraitements.ajustementImpots)
+  );
+  const autresNets = roundMoney(
+    Math.max(0, brutAutres - retraitements.ajustementAutresCharges)
+  );
+  const personnelNets = roundMoney(
+    Math.max(0, brutPersonnel - retraitements.ajustementPersonnel)
+  );
+  const financierNets = roundMoney(
+    Math.max(0, brutFinancier - retraitements.ajustementFinancier)
+  );
+
+  // Recaler montants affichés par famille (prorata) après retraitements caisse.
+  const scaleBy = (
+    match: (l: LigneMontant) => boolean,
+    brut: number,
+    net: number,
+    nature: string
+  ) => {
+    if (!brut || Math.abs(brut - net) < 0.005) return;
+    const ratio = net / brut;
+    for (const l of lignesEmplois) {
+      if (!match(l)) continue;
+      l.montant = roundMoney(l.montant * ratio);
+      l.nature = nature;
+    }
+  };
+  scaleBy(
+    (l) => !!l.nature?.startsWith("acquisition"),
+    brutImmo,
+    acqNettes,
+    "acquisition immobilisation (caisse, notes 2–3)"
+  );
+  scaleBy(
+    (l) => l.code === "FM",
+    brutAchats,
+    achatsNets,
+    "charge de fonctionnement (caisse, note 4)"
+  );
+  scaleBy(
+    (l) => l.code === "FP",
+    brutImpots,
+    impotsNets,
+    "charge de fonctionnement (caisse, note 5)"
+  );
+  scaleBy(
+    (l) => l.code === "FQ",
+    brutAutres,
+    autresNets,
+    "charge de fonctionnement (caisse, note 6)"
+  );
+  scaleBy(
+    (l) => l.code === "FR",
+    brutPersonnel,
+    personnelNets,
+    "charge de fonctionnement (caisse, note 7)"
+  );
+  scaleBy(
+    (l) => l.code === "FS",
+    brutFinancier,
+    financierNets,
+    "charge de fonctionnement (caisse, note 8)"
+  );
+
+  const depenses = roundMoney(
+    achatsNets +
+      brutTransports +
+      brutServices +
+      impotsNets +
+      autresNets +
+      personnelNets +
+      financierNets
+  );
+  const acquisitions = acqNettes;
+  const emplois = roundMoney(depenses + acquisitions);
   const ressources = roundMoney(
     lignesRessources.reduce((s, l) => s + l.montant, 0)
   );
-  const depenses = roundMoney(
-    lignesEmplois
-      .filter((l) => l.nature === "dépense")
-      .reduce((s, l) => s + l.montant, 0)
-  );
-  const acquisitions = roundMoney(
-    lignesEmplois
-      .filter((l) => l.nature === "acquisition immobilisation")
-      .reduce((s, l) => s + l.montant, 0)
-  );
   const fondsBailleurs = roundMoney(
     lignesRessources
-      .filter((l) => l.nature === "fonds bailleurs")
+      .filter((l) => (l.code || "").startsWith("FA") || l.code === "FA/FB")
       .reduce((s, l) => s + l.montant, 0)
   );
   const autresFinancements = roundMoney(
     lignesRessources
-      .filter((l) => l.nature === "autres financements")
+      .filter((l) => l.code === "FC" || l.code === "FD")
       .reduce((s, l) => s + l.montant, 0)
+  );
+
+  const excedentDeficit = roundMoney(ressources - emplois);
+  const fondsDisponibleDebut = treso.totalOuverture;
+  const fondsDisponibleFin = treso.totalCloture;
+  const montantNetEncaisse = roundMoney(
+    excedentDeficit + fondsDisponibleDebut
   );
 
   return {
     titre: "Tableau emplois–ressources",
-    norme: "OHADA SYCEBNL — projet / ONG",
+    norme:
+      "OHADA SYCEBNL — App. 21 complet (ressources 161/162/462… ; emplois cl.2+cl.6 + notes 2–8 ; FU–GZ)",
     emplois,
     ressources,
-    solde: roundMoney(ressources - emplois),
+    solde: excedentDeficit,
     depenses,
     acquisitions,
     fondsBailleurs,
     autresFinancements,
     lignesEmplois,
     lignesRessources,
+    lignesExclues,
+    retraitements: retraitements.lignes as RetraitementLigne[],
+    // Blocs App. 21
+    totalRessources: ressources, // I
+    totalEmplois: emplois, // II
+    excedentDeficit, // III = I−II (GV)
+    fondsDisponibleDebut, // IV (GW) — trésorerie cl.5
+    montantNetEncaisse, // V = III+IV (GX)
+    fondsDisponibleFin, // VI (GY)
+    controleEquilibre: Math.abs(montantNetEncaisse - fondsDisponibleFin) < 0.005, // VII
+    notes:
+      "Retraitements notes (2)–(8) en base caisse (emploi − hausse dettes liées). 603/276/49 exclus. 702 hors ressources. Trésorerie début/fin = cl.5 (FU–FZ agrégés).",
   };
 }
 
 /**
  * Compte d’exploitation : charges hors amortissements / dépréciations,
- * ressources correspondantes ; solde des opérations attendu = 0.
+ * ressources cl.7 (dont 702 quote-part) ; solde opérations cible = 0 (App. 8).
  */
 export async function getCompteExploitation(opts: PeriodeOpts) {
   const res = await mouvementsParCompte({ ...opts, classes: [6, 7] });
@@ -199,7 +409,8 @@ export async function getCompteExploitation(opts: PeriodeOpts) {
 
   return {
     titre: "Compte d’exploitation",
-    norme: "OHADA SYCEBNL — hors amortissements et dépréciations",
+    norme:
+      "OHADA SYCEBNL — hors amort./dépréc. ; neutralité via 462 → 702 (App. 8)",
     totalCharges,
     totalRessources,
     soldeOperations,
@@ -294,7 +505,6 @@ export async function getRecoTresorerie(opts: PeriodeOpts) {
   );
 
   const numeros = new Set([...ouvMap.keys(), ...mvtMap.keys()]);
-  // Inclure tous les comptes cl.5 actifs même à zéro pour le rapprochement
   const comptes5 = await query<{ numero: string; libelle: string }>(
     `SELECT numero, libelle FROM comptes WHERE actif = TRUE AND classe = 5 ORDER BY numero`
   );
@@ -360,15 +570,29 @@ export type BudgetExecLigne = {
   code: string;
   libelle: string;
   compte_prefixe: string;
+  /** App. 22 (b) Budget de l’exercice */
   previsionnel: number;
+  /** App. 22 (c) Décaissement */
+  decaissement: number;
+  /** App. 22 (d) Engagement (dettes / commandes) — 0 si non modélisé */
+  engagement: number;
+  /** App. 22 (4) Réalisation = décaissement + engagement */
+  realisation: number;
+  /** App. 22 (5) Crédit disponible = budget − réalisation */
+  disponible: number;
+  /** App. 22 Exécution % = réalisation / budget */
+  tauxExecution: number | null;
+  /** Alias rétrocompat UI */
   realise: number;
   ecart: number;
-  tauxExecution: number | null;
 };
 
 /**
- * Exécution budgétaire : prévisionnel (table budget_lignes) vs réalisé
- * (mouvements des comptes dont le numéro commence par compte_prefixe).
+ * Exécution budgétaire — App. 22 complet.
+ * (b) budget · (c) décaissement · (d) engagement · (4)=c+d · (5)=b−4 · % =4/b
+ * Engagement = solde créditeur fin des dettes liées (401/42/43/44/481…)
+ *            + montant_engagement manuel éventuel.
+ * Décaissement = réalisation brute − hausse des dettes liées (part payée).
  */
 export async function getExecutionBudgetaire(opts: PeriodeOpts) {
   const exerciceId = opts.exerciceId || null;
@@ -378,9 +602,12 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
     libelle: string;
     compte_prefixe: string;
     montant_previsionnel: string;
+    montant_engagement: string | null;
     axe_projet_id: string | null;
   }>(
-    `SELECT id, code, libelle, compte_prefixe, montant_previsionnel::text, axe_projet_id
+    `SELECT id, code, libelle, compte_prefixe, montant_previsionnel::text,
+            COALESCE(montant_engagement, 0)::text AS montant_engagement,
+            axe_projet_id
      FROM budget_lignes
      WHERE actif = TRUE
        AND ($1::uuid IS NULL OR exercice_id = $1)
@@ -391,10 +618,10 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
 
   const mvt = await mouvementsParCompte({
     ...opts,
-    classes: [2, 6, 7],
+    classes: [1, 2, 4, 6, 7],
   });
 
-  const realisePourPrefixe = (prefixe: string) => {
+  const brutPourPrefixe = (prefixe: string) => {
     const p = String(prefixe || "").trim();
     if (!p) return 0;
     let total = 0;
@@ -402,38 +629,92 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
       if (!r.numero.startsWith(p)) continue;
       const d = Number(r.total_debit);
       const c = Number(r.total_credit);
-      if (r.classe === 7) total += c - d;
-      else total += d - c;
+      if (isPrefixeRessourceEmploisRessources(r.numero) || /^7/.test(r.numero)) {
+        total += c - d;
+      } else {
+        total += d - c;
+      }
     }
     return roundMoney(total);
   };
 
-  const lignes: BudgetExecLigne[] = lignesBudget.rows.map((b) => {
+  // Précharger hausses / soldes d’engagement par famille de préfixes dettes.
+  const famillesEngagement = new Map<
+    string,
+    { cloture: number; hausse: number }
+  >();
+  const ensureFamille = async (key: string, prefixeLike: string[]) => {
+    if (famillesEngagement.has(key)) return famillesEngagement.get(key)!;
+    if (!prefixeLike.length) {
+      const z = { cloture: 0, hausse: 0 };
+      famillesEngagement.set(key, z);
+      return z;
+    }
+    const h = await hausseDettesCrediteures({
+      ...opts,
+      prefixeLike,
+      exclure: key === "481" ? /^4813/ : undefined,
+    });
+    const val = { cloture: h.cloture, hausse: h.hausse };
+    famillesEngagement.set(key, val);
+    return val;
+  };
+
+  const lignes: BudgetExecLigne[] = [];
+  for (const b of lignesBudget.rows) {
     const previsionnel = roundMoney(Number(b.montant_previsionnel));
-    const realise = realisePourPrefixe(b.compte_prefixe);
-    const ecart = roundMoney(realise - previsionnel);
+    const brut = brutPourPrefixe(b.compte_prefixe);
+    const engPrefixes = prefixeEngagementPourBudget(b.compte_prefixe);
+    const famKey = engPrefixes.join("|") || "none";
+    const fam = await ensureFamille(famKey, engPrefixes);
+    const manuel = roundMoney(Number(b.montant_engagement || 0));
+    // Engagement (d) = dettes ouvertes fin de période + saisie manuelle (commandes).
+    const engagement = roundMoney(Math.max(0, fam.cloture) + Math.max(0, manuel));
+    // Décaissement (c) = part payée = brut − hausse dettes (min 0) ; ressources : brut cash.
+    const isRessource =
+      /^(161|162|163|164|462|463|464|701|702|707|75)/.test(
+        String(b.compte_prefixe || "")
+      );
+    const decaissement = isRessource
+      ? Math.max(0, brut)
+      : roundMoney(Math.max(0, brut - fam.hausse));
+    const realisation = roundMoney(decaissement + engagement);
+    const disponible = roundMoney(previsionnel - realisation);
     const tauxExecution =
       previsionnel !== 0
-        ? roundMoney((realise / previsionnel) * 100)
-        : realise !== 0
+        ? roundMoney((realisation / previsionnel) * 100)
+        : realisation !== 0
           ? null
           : 0;
-    return {
+    lignes.push({
       id: b.id,
       code: b.code,
       libelle: b.libelle,
       compte_prefixe: b.compte_prefixe,
       previsionnel,
-      realise,
-      ecart,
+      decaissement,
+      engagement,
+      realisation,
+      disponible,
       tauxExecution,
-    };
-  });
+      realise: realisation,
+      ecart: roundMoney(realisation - previsionnel),
+    });
+  }
 
   const totalPrevisionnel = roundMoney(
     lignes.reduce((s, l) => s + l.previsionnel, 0)
   );
-  const totalRealise = roundMoney(lignes.reduce((s, l) => s + l.realise, 0));
+  const totalDecaissement = roundMoney(
+    lignes.reduce((s, l) => s + l.decaissement, 0)
+  );
+  const totalEngagement = roundMoney(
+    lignes.reduce((s, l) => s + l.engagement, 0)
+  );
+  const totalRealise = roundMoney(lignes.reduce((s, l) => s + l.realisation, 0));
+  const totalDisponible = roundMoney(
+    lignes.reduce((s, l) => s + l.disponible, 0)
+  );
   const totalEcart = roundMoney(totalRealise - totalPrevisionnel);
   const tauxGlobal =
     totalPrevisionnel !== 0
@@ -442,13 +723,19 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
 
   return {
     titre: "Tableau d’exécution budgétaire",
-    norme: "OHADA SYCEBNL — budget prévisionnel vs réalisé",
+    norme:
+      "OHADA SYCEBNL — App. 22 (1 budget · 2 décaissement · 3 engagement · 4=2+3 · 5=1−4 · %)",
     lignes,
     totalPrevisionnel,
+    totalDecaissement,
+    totalEngagement,
     totalRealise,
+    totalDisponible,
     totalEcart,
     tauxGlobal,
     sansBudget: lignes.length === 0,
+    notes:
+      "Engagement = solde créditeur fin (401/42/43/44/481 selon préfixe) + montant_engagement manuel. Décaissement = brut − hausse dettes (emplois) ou encaissement (ressources).",
   };
 }
 

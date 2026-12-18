@@ -119,7 +119,7 @@ export async function POST(req: Request) {
       PIECE_REQUISE:
         "Pièce jointe obligatoire (ou motif d’absence) pour trésorerie / dépense.",
       RESSOURCE_AU_DEBIT:
-        "Compte ressource (classe 7, ex. 701000) : saisir au crédit, pas au débit. Exemple : débit banque/caisse · crédit 701000. Sinon le solde d’exploitation devient déficitaire.",
+        "Compte ressource (classe 7, ex. 702000) : saisir au crédit. Encaissement bailleur : D 52 · C 162/462 ; à l’emploi D 462 · C 702.",
     };
     let erreur = map[msg] || msg;
     if (msg.startsWith("COMPTE_INACTIF:")) {

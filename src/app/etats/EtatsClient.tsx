@@ -75,6 +75,14 @@ type LigneMontant = {
   libelle: string;
   montant: number;
   nature?: string;
+  code?: string;
+};
+
+type RetraitementLigne = {
+  note: string;
+  libelle: string;
+  montant: number;
+  cible: string;
 };
 
 type EmploisRessources = {
@@ -89,6 +97,16 @@ type EmploisRessources = {
   autresFinancements: number;
   lignesEmplois: LigneMontant[];
   lignesRessources: LigneMontant[];
+  lignesExclues?: LigneMontant[];
+  retraitements?: RetraitementLigne[];
+  totalRessources?: number;
+  totalEmplois?: number;
+  excedentDeficit?: number;
+  fondsDisponibleDebut?: number;
+  montantNetEncaisse?: number;
+  fondsDisponibleFin?: number;
+  controleEquilibre?: boolean;
+  notes?: string;
 };
 
 type CompteExploitation = {
@@ -134,6 +152,10 @@ type BudgetExecLigne = {
   libelle: string;
   compte_prefixe: string;
   previsionnel: number;
+  decaissement?: number;
+  engagement?: number;
+  realisation?: number;
+  disponible?: number;
   realise: number;
   ecart: number;
   tauxExecution: number | null;
@@ -144,10 +166,14 @@ type ExecutionBudgetaire = {
   norme: string;
   lignes: BudgetExecLigne[];
   totalPrevisionnel: number;
+  totalDecaissement?: number;
+  totalEngagement?: number;
   totalRealise: number;
+  totalDisponible?: number;
   totalEcart: number;
   tauxGlobal: number | null;
   sansBudget: boolean;
+  notes?: string;
 };
 
 type AxeProjet = { id: string; code: string; libelle: string };
@@ -165,6 +191,10 @@ function money(n: number) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+}
+
+function roundMoneySafe(n: number) {
+  return Math.round(Number(n || 0) * 100) / 100;
 }
 
 function BilanTable({
@@ -342,26 +372,49 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
       <p className="page-sub">{data.norme}</p>
       <div className="grid-form" style={{ marginBottom: "1rem" }}>
         <div>
-          <span className="muted">Ressources — fonds bailleurs</span>
-          <div className="num">{money(data.fondsBailleurs)}</div>
+          <span className="muted">I. Ressources (FA–FD)</span>
+          <div className="num">{money(data.totalRessources ?? data.ressources)}</div>
         </div>
         <div>
-          <span className="muted">Ressources — autres financements</span>
-          <div className="num">{money(data.autresFinancements)}</div>
+          <span className="muted">II. Emplois (caisse, notes 2–8)</span>
+          <div className="num">{money(data.totalEmplois ?? data.emplois)}</div>
         </div>
         <div>
-          <span className="muted">Emplois — dépenses</span>
-          <div className="num">{money(data.depenses)}</div>
+          <span className="muted">III. Excédent / déficit (GV)</span>
+          <div className="num">
+            {money(data.excedentDeficit ?? data.solde)}
+          </div>
         </div>
         <div>
-          <span className="muted">Emplois — acquisitions d’immobilisations</span>
-          <div className="num">{money(data.acquisitions)}</div>
+          <span className="muted">IV. Fonds dispo début (GW)</span>
+          <div className="num">{money(data.fondsDisponibleDebut ?? 0)}</div>
+        </div>
+        <div>
+          <span className="muted">V. Net encaissé disponible (GX)</span>
+          <div className="num">{money(data.montantNetEncaisse ?? 0)}</div>
+        </div>
+        <div>
+          <span className="muted">VI. Fonds dispo fin (GY)</span>
+          <div className="num">{money(data.fondsDisponibleFin ?? 0)}</div>
         </div>
       </div>
+      {data.controleEquilibre != null ? (
+        <p
+          style={{
+            color: data.controleEquilibre ? "#1f5c3a" : "#8b2e2e",
+            fontWeight: 600,
+          }}
+        >
+          {data.controleEquilibre
+            ? "VII. Contrôle OK : total V = total VI."
+            : "VII. Écart de contrôle V ≠ VI — vérifier trésorerie / axes."}
+        </p>
+      ) : null}
       <table className="table">
         <thead>
           <tr>
             <th>Côté</th>
+            <th>Code</th>
             <th>Compte</th>
             <th>Libellé</th>
             <th>Nature</th>
@@ -372,6 +425,7 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
           {data.lignesRessources.map((l) => (
             <tr key={`r-${l.numero}`}>
               <td>Ressource</td>
+              <td>{l.code || ""}</td>
               <td>{l.numero}</td>
               <td>{l.libelle}</td>
               <td>{l.nature}</td>
@@ -381,6 +435,7 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
           {data.lignesEmplois.map((l) => (
             <tr key={`e-${l.numero}`}>
               <td>Emploi</td>
+              <td>{l.code || ""}</td>
               <td>{l.numero}</td>
               <td>{l.libelle}</td>
               <td>{l.nature}</td>
@@ -390,7 +445,7 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
           {data.lignesRessources.length === 0 &&
           data.lignesEmplois.length === 0 ? (
             <tr>
-              <td colSpan={5} className="muted">
+              <td colSpan={6} className="muted">
                 Aucun mouvement emplois / ressources sur la période.
               </td>
             </tr>
@@ -398,21 +453,47 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
         </tbody>
         <tfoot>
           <tr>
-            <th colSpan={4}>Total ressources mobilisées</th>
+            <th colSpan={5}>I. Total ressources</th>
             <th className="num">{money(data.ressources)}</th>
           </tr>
           <tr>
-            <th colSpan={4}>Total emplois (dépenses + immobilisations)</th>
+            <th colSpan={5}>II. Total emplois (après notes 2–8)</th>
             <th className="num">{money(data.emplois)}</th>
           </tr>
           <tr>
-            <th colSpan={4}>Solde (ressources − emplois)</th>
+            <th colSpan={5}>III. Excédent / déficit (I − II)</th>
             <th className="num">{money(data.solde)}</th>
           </tr>
         </tfoot>
       </table>
+      {data.retraitements && data.retraitements.length > 0 ? (
+        <>
+          <h3 style={{ marginTop: "1.25rem" }}>Retraitements App. 21 (2)–(8)</h3>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Note</th>
+                <th>Libellé</th>
+                <th>Cible</th>
+                <th className="num">Hausse dettes / mvt (déduit)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.retraitements.map((r) => (
+                <tr key={`${r.note}-${r.cible}`}>
+                  <td>{r.note}</td>
+                  <td>{r.libelle}</td>
+                  <td>{r.cible}</td>
+                  <td className="num">{money(r.montant)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : null}
+      {data.notes ? <p className="page-sub">{data.notes}</p> : null}
       <p className="etat-formel-foot">
-        Généré par DINAC Comptable — OHADA SYCEBNL — dépôt / contrôle.
+        Généré par DINAC Comptable — OHADA SYCEBNL App. 21 — dépôt / contrôle.
       </p>
     </div>
   );
@@ -437,8 +518,8 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
         {data.equilibre
           ? "Solde des opérations de l’exercice = 0 (conforme SYCEBNL projet)."
           : data.soldeOperations < 0
-            ? `Alerte déficit : solde des opérations = ${money(data.soldeOperations)}. Une ressource (ex. 701000) a probablement été saisie au débit au lieu du crédit, ou les charges dépassent les ressources.`
-            : `Ressources > charges (${money(data.soldeOperations)}) : fonds reçus non encore employés sur la période — normal tant que les dépenses n’ont pas été comptabilisées. Le solde cible SYCEBNL reste 0 en fin de cycle.`}
+            ? `Alerte déficit : solde des opérations = ${money(data.soldeOperations)}. Vérifier la neutralisation 462→702 (App. 8) ou un produit saisi au débit.`
+            : `Ressources > charges (${money(data.soldeOperations)}) : fonds reçus non encore employés — normal tant que les dépenses / 702 n’ont pas été constatés. Solde cible = 0 en fin de cycle.`}
       </p>
       <table className="table">
         <thead>
@@ -613,40 +694,63 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
           <tr>
             <th>Code</th>
             <th>Ligne budgétaire</th>
-            <th>Préfixe compte</th>
-            <th className="num">Prévisionnel</th>
-            <th className="num">Réalisé</th>
-            <th className="num">Écart</th>
-            <th className="num">Taux %</th>
+            <th>Préfixe</th>
+            <th className="num">Budget</th>
+            <th className="num">Décaissement</th>
+            <th className="num">Engagement</th>
+            <th className="num">Réalisation</th>
+            <th className="num">Disponible</th>
+            <th className="num">Exéc. %</th>
           </tr>
         </thead>
         <tbody>
-          {data.lignes.map((l) => (
-            <tr key={l.id}>
-              <td>{l.code}</td>
-              <td>{l.libelle}</td>
-              <td>{l.compte_prefixe}</td>
-              <td className="num">{money(l.previsionnel)}</td>
-              <td className="num">{money(l.realise)}</td>
-              <td className="num">{money(l.ecart)}</td>
-              <td className="num">
-                {l.tauxExecution == null ? "—" : `${money(l.tauxExecution)} %`}
-              </td>
-            </tr>
-          ))}
+          {data.lignes.map((l) => {
+            const decaissement = l.decaissement ?? l.realise;
+            const engagement = l.engagement ?? 0;
+            const realisation = l.realisation ?? l.realise;
+            const disponible =
+              l.disponible ?? roundMoneySafe(l.previsionnel - realisation);
+            return (
+              <tr key={l.id}>
+                <td>{l.code}</td>
+                <td>{l.libelle}</td>
+                <td>{l.compte_prefixe}</td>
+                <td className="num">{money(l.previsionnel)}</td>
+                <td className="num">{money(decaissement)}</td>
+                <td className="num">{money(engagement)}</td>
+                <td className="num">{money(realisation)}</td>
+                <td className="num">{money(disponible)}</td>
+                <td className="num">
+                  {l.tauxExecution == null
+                    ? "—"
+                    : `${money(l.tauxExecution)} %`}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
         <tfoot>
           <tr>
             <th colSpan={3}>Totaux</th>
             <th className="num">{money(data.totalPrevisionnel)}</th>
+            <th className="num">
+              {money(data.totalDecaissement ?? data.totalRealise)}
+            </th>
+            <th className="num">{money(data.totalEngagement ?? 0)}</th>
             <th className="num">{money(data.totalRealise)}</th>
-            <th className="num">{money(data.totalEcart)}</th>
+            <th className="num">
+              {money(
+                data.totalDisponible ??
+                  roundMoneySafe(data.totalPrevisionnel - data.totalRealise)
+              )}
+            </th>
             <th className="num">
               {data.tauxGlobal == null ? "—" : `${money(data.tauxGlobal)} %`}
             </th>
           </tr>
         </tfoot>
       </table>
+      {data.notes ? <p className="page-sub">{data.notes}</p> : null}
       <p className="page-sub" style={{ marginTop: "0.75rem" }}>
         Réalisé = mouvements des comptes dont le numéro commence par le préfixe
         (contrevaleur CDF).{" "}

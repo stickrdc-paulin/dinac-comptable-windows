@@ -171,9 +171,11 @@ export async function GET(
         "code",
         "libelle",
         "compte_prefixe",
-        "previsionnel",
-        "realise",
-        "ecart",
+        "budget",
+        "decaissement",
+        "engagement",
+        "realisation",
+        "disponible",
         "taux_pct",
       ],
       eb.lignes.map((l) => [
@@ -181,8 +183,10 @@ export async function GET(
         l.libelle,
         l.compte_prefixe,
         l.previsionnel,
-        l.realise,
-        l.ecart,
+        l.decaissement,
+        l.engagement,
+        l.realisation,
+        l.disponible,
         l.tauxExecution == null ? "" : l.tauxExecution,
       ])
     );

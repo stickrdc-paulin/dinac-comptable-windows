@@ -55,12 +55,13 @@ const FAQ = [
             <strong>521000</strong>.
           </li>
           <li>
-            Crédit : <strong>701000</strong> Subventions,{" "}
-            <strong>751000</strong> Autres ressources, <strong>161000</strong>{" "}
-            emprunts/prêts, <strong>408000</strong> créance bailleur, ou{" "}
-            <strong>101000</strong> fonds propres. Les comptes ressource (cl.
-            7, ex. 701000) ne se saisissent <strong>pas au débit</strong> —
-            sinon le solde d’exploitation devient déficitaire.
+            Crédit bailleur (App. 8) : <strong>162000</strong> +{" "}
+            <strong>462000</strong> ; à l’emploi <strong>462 → 702</strong>.
+            Autres : <strong>161000</strong> emprunts,{" "}
+            <strong>408000</strong> créance bailleur, <strong>101000</strong>{" "}
+            fonds propres, <strong>707000</strong> accessoires. Les produits
+            (cl. 7) ne se saisissent <strong>pas au débit</strong> — sinon le
+            solde d’exploitation devient déficitaire.
           </li>
           <li>
             N° de pièce / justificatif obligatoire sur les journaux de

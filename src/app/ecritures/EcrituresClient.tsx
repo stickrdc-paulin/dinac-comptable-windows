@@ -25,7 +25,7 @@ type Compte = {
 };
 
 const MSG_RESSOURCE_AU_DEBIT =
-  "Compte ressource (classe 7, ex. 701000) : saisir au crédit, pas au débit. Exemple : débit banque/caisse · crédit 701000.";
+  "Compte ressource (classe 7, ex. 702000) : saisir au crédit, pas au débit. Encaissement bailleur : D 52 · C 162/462 ; à l’emploi D 462 · C 702.";
 type Journal = { code: string; libelle: string };
 type Axe = { id: string; code: string; libelle: string; type_axe: string };
 type Ecriture = {
@@ -504,14 +504,16 @@ export function EcrituresClient({
         <form className="panel" onSubmit={soumettre}>
           <h2>Nouvelle écriture · SYCEBNL</h2>
           <p className="page-sub" style={{ marginTop: 0 }}>
-            Une seule somme : débit + contrepartie. Fonds reçus des tiers :
-            débit caisse <strong>531000</strong> ou banque{" "}
-            <strong>521000</strong>, crédit <strong>701000</strong>{" "}
-            (subventions), <strong>751000</strong> (autres ressources),{" "}
-            <strong>161000</strong> (prêt) ou <strong>101000</strong> (fonds
-            propres). Les sorties de trésorerie exigent un solde suffisant ;
-            les entrées (débit caisse/banque) non. Pièce obligatoire pour
-            journal CA / BQ / MM et charges.
+            Une seule somme : débit + contrepartie. Fonds bailleur (App. 8
+            SYCEBNL) : débit banque <strong>521000</strong> / caisse{" "}
+            <strong>531000</strong>, crédit <strong>162000</strong>{" "}
+            (investissements) + <strong>462000</strong> (administration) ; à
+            l’emploi des charges, neutralisation auto{" "}
+            <strong>462 → 702</strong>. Autres : <strong>161000</strong>{" "}
+            (prêt), <strong>101000</strong> (fonds propres),{" "}
+            <strong>707000</strong> (accessoires). Les sorties de trésorerie
+            exigent un solde suffisant ; les entrées non. Pièce obligatoire
+            pour journal CA / BQ / MM et charges.
           </p>
           <div className="grid-form">
             <label>

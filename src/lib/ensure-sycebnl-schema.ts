@@ -222,6 +222,8 @@ ALTER TABLE budget_lignes
   ADD COLUMN IF NOT EXISTS axe_fonds_id UUID REFERENCES axes_analytiques(id);
 ALTER TABLE budget_lignes
   ADD COLUMN IF NOT EXISTS axe_bailleur_id UUID REFERENCES axes_analytiques(id);
+ALTER TABLE budget_lignes
+  ADD COLUMN IF NOT EXISTS montant_engagement NUMERIC(18,2) NOT NULL DEFAULT 0;
 
 -- Seed budget sans axe : rattacher au projet DINAC (PRJ-DN03) si présent.
 UPDATE budget_lignes bl
