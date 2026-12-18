@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 
 const CONTREPARTIES: ContrepartieDepot[] = [
   "fonds_propres",
+  "emprunt_161",
   "bailleur_408",
   "bailleur_701",
 ];
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         erreur:
-          "Contrepartie invalide : fonds_propres, bailleur_408 (don reçu) ou bailleur_701 (recette bailleur).",
+          "Contrepartie invalide : bailleur_701 (subvention), emprunt_161 (prêt), bailleur_408, fonds_propres.",
       },
       { status: 400 }
     );

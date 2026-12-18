@@ -28,6 +28,7 @@ export type CompteTresoSolde = {
 
 export type ContrepartieDepot =
   | "fonds_propres"
+  | "emprunt_161"
   | "bailleur_408"
   | "bailleur_701";
 
@@ -35,6 +36,13 @@ const COMPTES_CLES = [
   {
     numero: "101000",
     libelle: "Fonds propres du projet",
+    classe: 1,
+    type_compte: "passif",
+    sens_solde: "crediteur",
+  },
+  {
+    numero: "161000",
+    libelle: "Emprunts et prêts reçus",
     classe: 1,
     type_compte: "passif",
     sens_solde: "crediteur",
@@ -115,12 +123,14 @@ export function journalPourFamille(famille: FamilleTreso): "CA" | "BQ" | "MM" | 
 
 export function numeroContrepartieDepot(type: ContrepartieDepot): string {
   if (type === "fonds_propres") return "101000";
+  if (type === "emprunt_161") return "161000";
   if (type === "bailleur_408") return "408000";
   return "701000";
 }
 
 export function libelleContrepartieDepot(type: ContrepartieDepot): string {
   if (type === "fonds_propres") return "Fonds propres du projet (101000)";
+  if (type === "emprunt_161") return "Emprunts et prêts reçus (161000)";
   if (type === "bailleur_408") {
     return "Bailleur — ressources à recevoir (408000)";
   }

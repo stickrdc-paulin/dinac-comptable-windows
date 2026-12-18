@@ -57,8 +57,9 @@ const FAQ = [
             <strong>521000</strong> (journal BQ).
           </li>
           <li>
-            Origine : subvention/don <strong>701000</strong>, créance bailleur{" "}
-            <strong>408000</strong>, ou fonds propres <strong>101000</strong>.
+            Origine : subvention/don <strong>701000</strong>, prêt/emprunt{" "}
+            <strong>161000</strong>, créance bailleur <strong>408000</strong>,
+            ou fonds propres <strong>101000</strong>.
           </li>
           <li>
             Joindre le <strong>reçu de fonds</strong> (n° et/ou fichier) —

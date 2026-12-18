@@ -512,11 +512,12 @@ export function TresorerieClient({
         <form className="panel" onSubmit={soumettreRecu}>
           <h2>Reçu de fonds — encaissement tiers</h2>
           <p className="page-sub" style={{ marginTop: 0 }}>
-            Introduire l’argent reçu (subvention, don, bailleur ou fonds
-            propres) : débit caisse <strong>531000</strong> ou banque{" "}
-            <strong>521000</strong> · crédit <strong>701000</strong>{" "}
-            (subventions), <strong>408000</strong> (créance bailleur) ou{" "}
-            <strong>101000</strong> (fonds propres). Journal CA ou BQ. Pièce
+            Introduire l’argent reçu : débit caisse <strong>531000</strong> ou
+            banque <strong>521000</strong> · crédit selon l’origine —
+            subvention <strong>701000</strong>, prêt / emprunt{" "}
+            <strong>161000</strong>, créance bailleur <strong>408000</strong>,
+            fonds propres <strong>101000</strong>. Une entrée de trésorerie
+            (débit caisse/banque) n’exige pas de solde préalable. Pièce
             obligatoire.
           </p>
           <div className="grid-form">
@@ -546,6 +547,9 @@ export function TresorerieClient({
               >
                 <option value="bailleur_701">
                   Subvention / don — 701000
+                </option>
+                <option value="emprunt_161">
+                  Prêt / emprunt reçu — 161000
                 </option>
                 <option value="bailleur_408">
                   Créance bailleur — 408000

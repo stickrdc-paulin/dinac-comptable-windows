@@ -37,7 +37,7 @@ export default async function TresoreriePage() {
     <AppFrame>
       <h1>Reçu de fonds — encaissement tiers</h1>
       <p className="page-sub">
-        Saisir l’argent reçu des tiers (subventions, dons, bailleurs) pour
+        Saisir l’argent reçu (subventions, dons, prêts, fonds propres) pour
         alimenter la caisse ou la banque — pièce obligatoire. Puis avances
         logisticien, retour justifié, remise caisse → banque.
       </p>
