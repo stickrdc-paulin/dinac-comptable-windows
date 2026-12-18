@@ -426,13 +426,19 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
       <p className="page-sub">{data.norme}</p>
       <p
         style={{
-          color: data.equilibre ? "#1f5c3a" : "#8b2e2e",
+          color: data.equilibre
+            ? "#1f5c3a"
+            : data.soldeOperations < 0
+              ? "#8b2e2e"
+              : "#6b4e16",
           fontWeight: 600,
         }}
       >
         {data.equilibre
           ? "Solde des opérations de l’exercice = 0 (conforme SYCEBNL projet)."
-          : `Alerte : solde des opérations ≠ 0 (${money(data.soldeOperations)}). Vérifiez charges, ressources et affectations.`}
+          : data.soldeOperations < 0
+            ? `Alerte déficit : solde des opérations = ${money(data.soldeOperations)}. Une ressource (ex. 701000) a probablement été saisie au débit au lieu du crédit, ou les charges dépassent les ressources.`
+            : `Ressources > charges (${money(data.soldeOperations)}) : fonds reçus non encore employés sur la période — normal tant que les dépenses n’ont pas été comptabilisées. Le solde cible SYCEBNL reste 0 en fin de cycle.`}
       </p>
       <table className="table">
         <thead>
