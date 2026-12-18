@@ -204,10 +204,9 @@ function roundMoneySafe(n: number) {
   return Math.round(Number(n || 0) * 100) / 100;
 }
 
-function fmtBilanCell(n: number | null | undefined, showDash = true) {
-  if (n == null || !(Math.abs(Number(n)) >= 0.005)) {
-    return showDash ? "—" : money(0);
-  }
+/** Style Sage : zéro / null → « 0,00 », jamais « — » (montants). */
+function fmtBilanCell(n: number | null | undefined) {
+  if (n == null || !Number.isFinite(Number(n))) return money(0);
   return money(Number(n));
 }
 
@@ -299,7 +298,7 @@ function BilanTable({
                       </>
                     ) : (
                       <>
-                        <td className="num">{fmtBilanCell(cdfAffiche, false)}</td>
+                        <td className="num">{fmtBilanCell(cdfAffiche)}</td>
                         <td className="num">{fmtBilanCell(usdAffiche)}</td>
                       </>
                     )}

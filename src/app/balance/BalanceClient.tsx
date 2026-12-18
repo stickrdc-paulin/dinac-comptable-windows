@@ -36,9 +36,10 @@ function money(n: number) {
   });
 }
 
+/** Style Sage : zéro affiché « 0,00 DEVISE », jamais « — ». */
 function fmt(n: number, devise: DeviseCode) {
-  if (!(Math.abs(n) >= 0.005)) return "—";
-  return `${money(n)} ${devise}`;
+  const v = Number.isFinite(n) ? n : 0;
+  return `${money(v)} ${devise}`;
 }
 
 /** Une ligne = un compte ; soldes CDF et USD côte à côte (pas de contrevaleur). */
