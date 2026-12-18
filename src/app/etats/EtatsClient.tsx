@@ -134,6 +134,10 @@ type BudgetExecLigne = {
   libelle: string;
   compte_prefixe: string;
   previsionnel: number;
+  decaissement?: number;
+  engagement?: number;
+  realisation?: number;
+  disponible?: number;
   realise: number;
   ecart: number;
   tauxExecution: number | null;
@@ -144,10 +148,14 @@ type ExecutionBudgetaire = {
   norme: string;
   lignes: BudgetExecLigne[];
   totalPrevisionnel: number;
+  totalDecaissement?: number;
+  totalEngagement?: number;
   totalRealise: number;
+  totalDisponible?: number;
   totalEcart: number;
   tauxGlobal: number | null;
   sansBudget: boolean;
+  notes?: string;
 };
 
 type AxeProjet = { id: string; code: string; libelle: string };
@@ -165,6 +173,10 @@ function money(n: number) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+}
+
+function roundMoneySafe(n: number) {
+  return Math.round(Number(n || 0) * 100) / 100;
 }
 
 function BilanTable({
@@ -437,8 +449,8 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
         {data.equilibre
           ? "Solde des opérations de l’exercice = 0 (conforme SYCEBNL projet)."
           : data.soldeOperations < 0
-            ? `Alerte déficit : solde des opérations = ${money(data.soldeOperations)}. Une ressource (ex. 701000) a probablement été saisie au débit au lieu du crédit, ou les charges dépassent les ressources.`
-            : `Ressources > charges (${money(data.soldeOperations)}) : fonds reçus non encore employés sur la période — normal tant que les dépenses n’ont pas été comptabilisées. Le solde cible SYCEBNL reste 0 en fin de cycle.`}
+            ? `Alerte déficit : solde des opérations = ${money(data.soldeOperations)}. Vérifier la neutralisation 462→702 (App. 8) ou un produit saisi au débit.`
+            : `Ressources > charges (${money(data.soldeOperations)}) : fonds reçus non encore employés — normal tant que les dépenses / 702 n’ont pas été constatés. Solde cible = 0 en fin de cycle.`}
       </p>
       <table className="table">
         <thead>
@@ -613,40 +625,63 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
           <tr>
             <th>Code</th>
             <th>Ligne budgétaire</th>
-            <th>Préfixe compte</th>
-            <th className="num">Prévisionnel</th>
-            <th className="num">Réalisé</th>
-            <th className="num">Écart</th>
-            <th className="num">Taux %</th>
+            <th>Préfixe</th>
+            <th className="num">Budget</th>
+            <th className="num">Décaissement</th>
+            <th className="num">Engagement</th>
+            <th className="num">Réalisation</th>
+            <th className="num">Disponible</th>
+            <th className="num">Exéc. %</th>
           </tr>
         </thead>
         <tbody>
-          {data.lignes.map((l) => (
-            <tr key={l.id}>
-              <td>{l.code}</td>
-              <td>{l.libelle}</td>
-              <td>{l.compte_prefixe}</td>
-              <td className="num">{money(l.previsionnel)}</td>
-              <td className="num">{money(l.realise)}</td>
-              <td className="num">{money(l.ecart)}</td>
-              <td className="num">
-                {l.tauxExecution == null ? "—" : `${money(l.tauxExecution)} %`}
-              </td>
-            </tr>
-          ))}
+          {data.lignes.map((l) => {
+            const decaissement = l.decaissement ?? l.realise;
+            const engagement = l.engagement ?? 0;
+            const realisation = l.realisation ?? l.realise;
+            const disponible =
+              l.disponible ?? roundMoneySafe(l.previsionnel - realisation);
+            return (
+              <tr key={l.id}>
+                <td>{l.code}</td>
+                <td>{l.libelle}</td>
+                <td>{l.compte_prefixe}</td>
+                <td className="num">{money(l.previsionnel)}</td>
+                <td className="num">{money(decaissement)}</td>
+                <td className="num">{money(engagement)}</td>
+                <td className="num">{money(realisation)}</td>
+                <td className="num">{money(disponible)}</td>
+                <td className="num">
+                  {l.tauxExecution == null
+                    ? "—"
+                    : `${money(l.tauxExecution)} %`}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
         <tfoot>
           <tr>
             <th colSpan={3}>Totaux</th>
             <th className="num">{money(data.totalPrevisionnel)}</th>
+            <th className="num">
+              {money(data.totalDecaissement ?? data.totalRealise)}
+            </th>
+            <th className="num">{money(data.totalEngagement ?? 0)}</th>
             <th className="num">{money(data.totalRealise)}</th>
-            <th className="num">{money(data.totalEcart)}</th>
+            <th className="num">
+              {money(
+                data.totalDisponible ??
+                  roundMoneySafe(data.totalPrevisionnel - data.totalRealise)
+              )}
+            </th>
             <th className="num">
               {data.tauxGlobal == null ? "—" : `${money(data.tauxGlobal)} %`}
             </th>
           </tr>
         </tfoot>
       </table>
+      {data.notes ? <p className="page-sub">{data.notes}</p> : null}
       <p className="page-sub" style={{ marginTop: "0.75rem" }}>
         Réalisé = mouvements des comptes dont le numéro commence par le préfixe
         (contrevaleur CDF).{" "}

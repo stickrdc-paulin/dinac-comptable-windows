@@ -48,7 +48,7 @@ function ligneToucheCharge(lignes, comptesById) {
 
 /**
  * Ressources / produits (cl. 7) : nature créditrice.
- * Un débit sur 701000 / 75x crée un déficit d’exploitation artificiel.
+ * Un débit sur 702000 / 707 / 75x crée un déficit d’exploitation artificiel.
  */
 export function isCompteRessource(compte) {
   if (!compte) return false;
@@ -110,7 +110,7 @@ export function validateEcritureSycebnl(input) {
       return {
         ok: false,
         code: "RESSOURCE_AU_DEBIT",
-        message: `Compte ressource ${c.numero} : saisir au crédit (ex. D banque/caisse · C 701000), pas au débit — sinon solde d’exploitation déficitaire.`,
+        message: `Compte ressource ${c.numero} : saisir au crédit (ex. D 52 · C 162/462 puis 462→702 à l’emploi), pas au débit — sinon solde d’exploitation déficitaire.`,
       };
     }
   }

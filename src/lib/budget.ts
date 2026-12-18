@@ -44,15 +44,27 @@ const SEED_LIGNES = [
     montant: 0,
   },
   {
-    code: "SUB",
-    libelle: "Subventions et ressources du projet",
-    compte_prefixe: "701",
+    code: "FINV",
+    libelle: "Fonds affectés aux investissements (162)",
+    compte_prefixe: "162",
     montant: 0,
   },
   {
-    code: "RES",
-    libelle: "Autres ressources",
-    compte_prefixe: "751",
+    code: "FADM",
+    libelle: "Fonds d’administration (462)",
+    compte_prefixe: "462",
+    montant: 0,
+  },
+  {
+    code: "QPAD",
+    libelle: "Quote-part fonds admin transférés (702)",
+    compte_prefixe: "702",
+    montant: 0,
+  },
+  {
+    code: "ARES",
+    libelle: "Autres ressources / produits accessoires (707)",
+    compte_prefixe: "707",
     montant: 0,
   },
 ] as const;

@@ -12,7 +12,8 @@ const CONTREPARTIES: ContrepartieDepot[] = [
   "fonds_propres",
   "emprunt_161",
   "bailleur_408",
-  "bailleur_701",
+  "bailleur_162_462",
+  "bailleur_701", // legacy alias → 162/462
 ];
 
 export async function POST(req: Request) {
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         erreur:
-          "Contrepartie invalide : bailleur_701 (subvention), emprunt_161 (prêt), bailleur_408, fonds_propres.",
+          "Contrepartie invalide : bailleur_162_462 (App. 8), emprunt_161, bailleur_408, fonds_propres.",
       },
       { status: 400 }
     );
@@ -56,6 +57,18 @@ export async function POST(req: Request) {
       axeBailleurId: body?.axeBailleurId
         ? String(body.axeBailleurId)
         : undefined,
+      ratioInvestissement:
+        body?.ratioInvestissement != null
+          ? Number(body.ratioInvestissement)
+          : undefined,
+      montantInvestissement:
+        body?.montantInvestissement != null
+          ? Number(body.montantInvestissement)
+          : undefined,
+      montantAdministration:
+        body?.montantAdministration != null
+          ? Number(body.montantAdministration)
+          : undefined,
     });
     return NextResponse.json(result, { status: 201 });
   } catch (e: unknown) {
@@ -64,6 +77,8 @@ export async function POST(req: Request) {
       PIECE_RECU_FONDS_REQUISE:
         "Reçu de fonds : pièce obligatoire (n° de pièce et/ou fichier justificatif). Pas de motif d’absence.",
       MONTANT_INVALIDE: "Saisir un montant strictement positif.",
+      REPARTITION_162_462_INVALIDE:
+        "Répartition 162/462 invalide : investissement + administration doit égaler le montant.",
       COMPTE_DEST_INCONNU: "Compte de destination inconnu ou inactif.",
       DEST_PAS_TRESORERIE:
         "La destination doit être un compte de trésorerie (caisse, banque ou mobile money).",

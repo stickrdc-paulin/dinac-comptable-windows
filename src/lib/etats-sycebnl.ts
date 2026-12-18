@@ -1,4 +1,9 @@
 import { query } from "./db";
+import {
+  isChargeFonctionnementEmploi,
+  isPrefixeRessourceEmploisRessources,
+  natureRessourceApp21,
+} from "./sycebnl-projet";
 
 export type PeriodeOpts = {
   dateDebut?: string | null;
@@ -12,6 +17,7 @@ export type LigneMontant = {
   libelle: string;
   montant: number;
   nature?: string;
+  code?: string;
 };
 
 function roundMoney(n: number) {
@@ -68,28 +74,45 @@ async function mouvementsParCompte(opts: PeriodeOpts & { classes?: number[] }) {
 }
 
 /**
- * Tableau emplois–ressources (SYCEBNL projet) :
- * ressources = cl. 7 (fonds bailleurs / autres) ;
- * emplois = cl. 6 (dépenses) + acquisitions d’immobilisations (cl. 2, débit net).
+ * Tableau emplois–ressources — App. 21 (guide SYCEBNL).
+ * Ressources = mvt crédit 161/162/462 (+ 163/463, 164/464, 707, 77) ;
+ * legacy 701/751 inclus tant que non migrés.
+ * Emplois = débits immobilisations cl.2 + charges cl.6 (hors 68/69).
+ * V1 : sans retraitements dettes 40/481 (notes 2–8) — documenté.
  */
 export async function getEmploisRessources(opts: PeriodeOpts) {
-  const res = await mouvementsParCompte({ ...opts, classes: [2, 6, 7] });
+  const res = await mouvementsParCompte({
+    ...opts,
+    classes: [1, 2, 4, 6, 7],
+  });
   const lignesEmplois: LigneMontant[] = [];
   const lignesRessources: LigneMontant[] = [];
 
   for (const r of res.rows) {
     const d = Number(r.total_debit);
     const c = Number(r.total_credit);
-    if (r.classe === 6) {
-      const m = roundMoney(d - c);
+    const num = String(r.numero || "");
+
+    if (isPrefixeRessourceEmploisRessources(num) || /^(701|751)/.test(num)) {
+      const m = roundMoney(c - d);
       if (!m) continue;
-      lignesEmplois.push({
+      // 702 = neutralisation exploitation — hors ressources App. 21
+      if (/^702/.test(num)) continue;
+      lignesRessources.push({
         numero: r.numero,
         libelle: r.libelle,
         montant: m,
-        nature: "dépense",
+        nature: natureRessourceApp21(num),
+        code: /^(161|162|462)/.test(num)
+          ? "FA/FB"
+          : /^(163|463)/.test(num)
+            ? "FC"
+            : "FD",
       });
-    } else if (r.classe === 2) {
+      continue;
+    }
+
+    if (r.classe === 2) {
       const m = roundMoney(d - c);
       if (!m) continue;
       lignesEmplois.push({
@@ -97,18 +120,47 @@ export async function getEmploisRessources(opts: PeriodeOpts) {
         libelle: r.libelle,
         montant: m,
         nature: "acquisition immobilisation",
+        code: /^21/.test(num)
+          ? "FE"
+          : /^22/.test(num)
+            ? "FF"
+            : /^23/.test(num)
+              ? "FG/FH"
+              : /^24/.test(num)
+                ? "FI/FJ"
+                : /^25/.test(num)
+                  ? "FK"
+                  : /^2[67]/.test(num)
+                    ? "FL"
+                    : "immo",
       });
-    } else if (r.classe === 7) {
-      const m = roundMoney(c - d);
+      continue;
+    }
+
+    if (r.classe === 6 && isChargeFonctionnementEmploi(num)) {
+      const m = roundMoney(d - c);
       if (!m) continue;
-      const nature = /^70/.test(r.numero)
-        ? "fonds bailleurs"
-        : "autres financements";
-      lignesRessources.push({
+      const code = /^60/.test(num)
+        ? "FM"
+        : /^61/.test(num)
+          ? "FN"
+          : /^6[23]/.test(num)
+            ? "FO"
+            : /^64/.test(num)
+              ? "FP"
+              : /^65/.test(num)
+                ? "FQ"
+                : /^66/.test(num)
+                  ? "FR"
+                  : /^67/.test(num)
+                    ? "FS"
+                    : "charge";
+      lignesEmplois.push({
         numero: r.numero,
         libelle: r.libelle,
         montant: m,
-        nature,
+        nature: "charge de fonctionnement",
+        code,
       });
     }
   }
@@ -121,7 +173,7 @@ export async function getEmploisRessources(opts: PeriodeOpts) {
   );
   const depenses = roundMoney(
     lignesEmplois
-      .filter((l) => l.nature === "dépense")
+      .filter((l) => l.nature === "charge de fonctionnement")
       .reduce((s, l) => s + l.montant, 0)
   );
   const acquisitions = roundMoney(
@@ -131,18 +183,19 @@ export async function getEmploisRessources(opts: PeriodeOpts) {
   );
   const fondsBailleurs = roundMoney(
     lignesRessources
-      .filter((l) => l.nature === "fonds bailleurs")
+      .filter((l) => (l.code || "").startsWith("FA") || l.code === "FA/FB")
       .reduce((s, l) => s + l.montant, 0)
   );
   const autresFinancements = roundMoney(
     lignesRessources
-      .filter((l) => l.nature === "autres financements")
+      .filter((l) => l.code === "FC" || l.code === "FD")
       .reduce((s, l) => s + l.montant, 0)
   );
 
   return {
     titre: "Tableau emplois–ressources",
-    norme: "OHADA SYCEBNL — projet / ONG",
+    norme:
+      "OHADA SYCEBNL — App. 21 (ressources 161/162/462… ; emplois cl.2 + cl.6)",
     emplois,
     ressources,
     solde: roundMoney(ressources - emplois),
@@ -152,12 +205,14 @@ export async function getEmploisRessources(opts: PeriodeOpts) {
     autresFinancements,
     lignesEmplois,
     lignesRessources,
+    notes:
+      "V1 sans retraitements dettes 401/481 (notes App. 21 (2)–(8)). 702 exclu des ressources (neutralisation exploitation).",
   };
 }
 
 /**
  * Compte d’exploitation : charges hors amortissements / dépréciations,
- * ressources correspondantes ; solde des opérations attendu = 0.
+ * ressources cl.7 (dont 702 quote-part) ; solde opérations cible = 0 (App. 8).
  */
 export async function getCompteExploitation(opts: PeriodeOpts) {
   const res = await mouvementsParCompte({ ...opts, classes: [6, 7] });
@@ -199,7 +254,8 @@ export async function getCompteExploitation(opts: PeriodeOpts) {
 
   return {
     titre: "Compte d’exploitation",
-    norme: "OHADA SYCEBNL — hors amortissements et dépréciations",
+    norme:
+      "OHADA SYCEBNL — hors amort./dépréc. ; neutralité via 462 → 702 (App. 8)",
     totalCharges,
     totalRessources,
     soldeOperations,
@@ -294,7 +350,6 @@ export async function getRecoTresorerie(opts: PeriodeOpts) {
   );
 
   const numeros = new Set([...ouvMap.keys(), ...mvtMap.keys()]);
-  // Inclure tous les comptes cl.5 actifs même à zéro pour le rapprochement
   const comptes5 = await query<{ numero: string; libelle: string }>(
     `SELECT numero, libelle FROM comptes WHERE actif = TRUE AND classe = 5 ORDER BY numero`
   );
@@ -360,15 +415,27 @@ export type BudgetExecLigne = {
   code: string;
   libelle: string;
   compte_prefixe: string;
+  /** App. 22 (b) Budget de l’exercice */
   previsionnel: number;
+  /** App. 22 (c) Décaissement */
+  decaissement: number;
+  /** App. 22 (d) Engagement (dettes / commandes) — 0 si non modélisé */
+  engagement: number;
+  /** App. 22 (4) Réalisation = décaissement + engagement */
+  realisation: number;
+  /** App. 22 (5) Crédit disponible = budget − réalisation */
+  disponible: number;
+  /** App. 22 Exécution % = réalisation / budget */
+  tauxExecution: number | null;
+  /** Alias rétrocompat UI */
   realise: number;
   ecart: number;
-  tauxExecution: number | null;
 };
 
 /**
- * Exécution budgétaire : prévisionnel (table budget_lignes) vs réalisé
- * (mouvements des comptes dont le numéro commence par compte_prefixe).
+ * Exécution budgétaire — App. 22.
+ * Colonnes : budget / décaissement / engagement / réalisation / disponible / %.
+ * Engagement fournisseur non encore modélisé → 0 (documenté).
  */
 export async function getExecutionBudgetaire(opts: PeriodeOpts) {
   const exerciceId = opts.exerciceId || null;
@@ -391,7 +458,7 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
 
   const mvt = await mouvementsParCompte({
     ...opts,
-    classes: [2, 6, 7],
+    classes: [1, 2, 4, 6, 7],
   });
 
   const realisePourPrefixe = (prefixe: string) => {
@@ -402,20 +469,29 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
       if (!r.numero.startsWith(p)) continue;
       const d = Number(r.total_debit);
       const c = Number(r.total_credit);
-      if (r.classe === 7) total += c - d;
-      else total += d - c;
+      // Ressources fonds : crédit net ; emplois / charges / immo : débit net
+      if (isPrefixeRessourceEmploisRessources(r.numero) || /^7/.test(r.numero)) {
+        total += c - d;
+      } else {
+        total += d - c;
+      }
     }
     return roundMoney(total);
   };
 
+  /** Engagement : soldes créditeurs 40x / 481 sur préfixe lié — V1 = 0. */
+  const engagementPourPrefixe = (_prefixe: string) => 0;
+
   const lignes: BudgetExecLigne[] = lignesBudget.rows.map((b) => {
     const previsionnel = roundMoney(Number(b.montant_previsionnel));
-    const realise = realisePourPrefixe(b.compte_prefixe);
-    const ecart = roundMoney(realise - previsionnel);
+    const decaissement = realisePourPrefixe(b.compte_prefixe);
+    const engagement = engagementPourPrefixe(b.compte_prefixe);
+    const realisation = roundMoney(decaissement + engagement);
+    const disponible = roundMoney(previsionnel - realisation);
     const tauxExecution =
       previsionnel !== 0
-        ? roundMoney((realise / previsionnel) * 100)
-        : realise !== 0
+        ? roundMoney((realisation / previsionnel) * 100)
+        : realisation !== 0
           ? null
           : 0;
     return {
@@ -424,16 +500,29 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
       libelle: b.libelle,
       compte_prefixe: b.compte_prefixe,
       previsionnel,
-      realise,
-      ecart,
+      decaissement,
+      engagement,
+      realisation,
+      disponible,
       tauxExecution,
+      realise: realisation,
+      ecart: roundMoney(realisation - previsionnel),
     };
   });
 
   const totalPrevisionnel = roundMoney(
     lignes.reduce((s, l) => s + l.previsionnel, 0)
   );
-  const totalRealise = roundMoney(lignes.reduce((s, l) => s + l.realise, 0));
+  const totalDecaissement = roundMoney(
+    lignes.reduce((s, l) => s + l.decaissement, 0)
+  );
+  const totalEngagement = roundMoney(
+    lignes.reduce((s, l) => s + l.engagement, 0)
+  );
+  const totalRealise = roundMoney(lignes.reduce((s, l) => s + l.realisation, 0));
+  const totalDisponible = roundMoney(
+    lignes.reduce((s, l) => s + l.disponible, 0)
+  );
   const totalEcart = roundMoney(totalRealise - totalPrevisionnel);
   const tauxGlobal =
     totalPrevisionnel !== 0
@@ -442,13 +531,19 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
 
   return {
     titre: "Tableau d’exécution budgétaire",
-    norme: "OHADA SYCEBNL — budget prévisionnel vs réalisé",
+    norme:
+      "OHADA SYCEBNL — App. 22 (budget / décaissement / engagement / réalisation / disponible / %)",
     lignes,
     totalPrevisionnel,
+    totalDecaissement,
+    totalEngagement,
     totalRealise,
+    totalDisponible,
     totalEcart,
     tauxGlobal,
     sansBudget: lignes.length === 0,
+    notes:
+      "Engagement (d) = 0 en V1 (dettes fournisseurs / bons de commande non encore rattachés aux lignes budgétaires).",
   };
 }
 

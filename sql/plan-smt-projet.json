@@ -1,0 +1,227 @@
+{
+  "referentiel": "SYCEBNL",
+  "regime": "smt",
+  "type_entite": "projet_developpement",
+  "norme": "OHADA SYCEBNL",
+  "version": "1.1.0-officiel",
+  "statut": "legal_applicable",
+  "notes": "Plan officiel DINAC — Acte uniforme SYCEBNL + guide App. 8/21/22. Encaissement bailleur D 52 / C 162–462 ; à l’emploi D 462 / C 702. Comptes 701/751 conservés en legacy (migration documentée). Axes projet/fonds/bailleur restent le découpage analytique (équivalent suffixes App. 8).",
+  "comptes": [
+    {
+      "numero": "101000",
+      "libelle": "Fonds propres du projet",
+      "classe": 1,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "161000",
+      "libelle": "Emprunts et prêts reçus",
+      "classe": 1,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "162000",
+      "libelle": "Fonds affectés aux investissements",
+      "classe": 1,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "163000",
+      "libelle": "Fonds de contrepartie État",
+      "classe": 1,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "164000",
+      "libelle": "Autres fonds reçus",
+      "classe": 1,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "165000",
+      "libelle": "Fonds non consommés en fin d’exercice",
+      "classe": 1,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "401000",
+      "libelle": "Fournisseurs",
+      "classe": 4,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "401100",
+      "libelle": "Fournisseurs — prestataires de services",
+      "classe": 4,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "408000",
+      "libelle": "Bailleurs — ressources à recevoir",
+      "classe": 4,
+      "type_compte": "actif",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "411000",
+      "libelle": "Clients et usagers",
+      "classe": 4,
+      "type_compte": "actif",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "421000",
+      "libelle": "Personnel — rémunérations dues",
+      "classe": 4,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "462000",
+      "libelle": "Fonds d’administration",
+      "classe": 4,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "463000",
+      "libelle": "Fonds de contrepartie État — administration",
+      "classe": 4,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "464000",
+      "libelle": "Autres fonds — administration",
+      "classe": 4,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "467000",
+      "libelle": "Débiteurs et créditeurs divers",
+      "classe": 4,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "467100",
+      "libelle": "Avances logisticiens / régie d’avance",
+      "classe": 4,
+      "type_compte": "actif",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "521000",
+      "libelle": "Banque locale",
+      "classe": 5,
+      "type_compte": "actif",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "531000",
+      "libelle": "Caisse",
+      "classe": 5,
+      "type_compte": "actif",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "571000",
+      "libelle": "Mobile Money",
+      "classe": 5,
+      "type_compte": "actif",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "601000",
+      "libelle": "Achats et fournitures",
+      "classe": 6,
+      "type_compte": "charge",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "611000",
+      "libelle": "Services extérieurs",
+      "classe": 6,
+      "type_compte": "charge",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "641000",
+      "libelle": "Rémunérations du personnel",
+      "classe": 6,
+      "type_compte": "charge",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "651000",
+      "libelle": "Autres charges / emplois du projet",
+      "classe": 6,
+      "type_compte": "charge",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "702000",
+      "libelle": "Quote-part de fonds d’administration transférés",
+      "classe": 7,
+      "type_compte": "produit",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "707000",
+      "libelle": "Produits accessoires / autres ressources",
+      "classe": 7,
+      "type_compte": "produit",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "701000",
+      "libelle": "Subventions (legacy Stick — migrer vers 162/462)",
+      "classe": 7,
+      "type_compte": "produit",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "751000",
+      "libelle": "Autres ressources (legacy Stick — préférer 707000)",
+      "classe": 7,
+      "type_compte": "produit",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    }
+  ]
+}

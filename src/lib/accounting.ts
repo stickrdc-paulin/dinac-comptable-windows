@@ -10,6 +10,14 @@ import {
   controlerFondsPrealables,
   messageFondsInsuffisants,
 } from "./fonds-prealables";
+import {
+  COMPTE_FONDS_ADMIN,
+  COMPTE_QUOTE_PART_ADMIN,
+} from "./sycebnl-projet";
+
+function isChargeAmortNumero(numero: string) {
+  return /^68/.test(String(numero || "")) || /^69/.test(String(numero || ""));
+}
 
 export type LigneSaisie = {
   compteId: string;
@@ -46,6 +54,8 @@ export async function createEcritureEquilibree(input: {
   pieceJointeNom?: string;
   pieceJointeBase64?: string;
   pieceJointeChemin?: string;
+  /** Évite la récursion sur l’OD de neutralisation 462→702. */
+  skipAutoNeutralisation?: boolean;
 }) {
   return withTransaction(async (q) => {
     const exercice = await q<{
@@ -336,6 +346,110 @@ export async function createEcritureEquilibree(input: {
         }),
       ]
     );
+
+    // App. 8 : au fur et à mesure des charges, D 462 / C 702 (neutralité résultat).
+    if (!input.skipAutoNeutralisation) {
+      const dejaNeutralise = comptesRes.rows.some(
+        (c) =>
+          c.numero === COMPTE_FONDS_ADMIN ||
+          c.numero === COMPTE_QUOTE_PART_ADMIN
+      );
+      let chargesNet = 0;
+      for (const l of lignesEnrichies) {
+        const c = comptesById.get(l.compteId);
+        if (!c) continue;
+        if (Number(c.classe) !== 6 && c.type_compte !== "charge") continue;
+        if (isChargeAmortNumero(c.numero)) continue;
+        chargesNet = roundMoney(
+          chargesNet + Number(l.debit || 0) - Number(l.credit || 0)
+        );
+      }
+      if (!dejaNeutralise && chargesNet > 0.009) {
+        const admin = await q<{ id: string }>(
+          `SELECT id FROM comptes WHERE numero = $1 AND actif = TRUE LIMIT 1`,
+          [COMPTE_FONDS_ADMIN]
+        );
+        const qp = await q<{ id: string }>(
+          `SELECT id FROM comptes WHERE numero = $1 AND actif = TRUE LIMIT 1`,
+          [COMPTE_QUOTE_PART_ADMIN]
+        );
+        const od = await q<{ id: string }>(
+          `SELECT id FROM journaux WHERE code = 'OD' LIMIT 1`
+        );
+        if (admin.rows[0] && qp.rows[0] && od.rows[0]) {
+          // Solde créditeur disponible sur 462 (ne pas créer un débit net).
+          const solde462 = await q<{ solde: string }>(
+            `SELECT COALESCE(SUM(l.credit - l.debit), 0)::text AS solde
+             FROM lignes_ecriture l
+             JOIN ecritures e ON e.id = l.ecriture_id
+             WHERE l.compte_id = $1 AND e.exercice_id = $2`,
+            [admin.rows[0].id, exercice.rows[0].id]
+          );
+          const dispo = roundMoney(Number(solde462.rows[0]?.solde || 0));
+          const aNeutraliser = roundMoney(Math.min(chargesNet, Math.max(0, dispo)));
+          if (aNeutraliser > 0.009) {
+            const numOd = await q<{ n: number }>(
+              `SELECT COALESCE(MAX(numero), 0) + 1 AS n
+               FROM ecritures
+               WHERE exercice_id = $1 AND journal_id = $2`,
+              [exercice.rows[0].id, od.rows[0].id]
+            );
+            const neu = await q<{ id: string; numero: number }>(
+              `INSERT INTO ecritures (
+                 exercice_id, journal_id, numero, date_ecriture, piece, libelle, cree_par,
+                 piece_justifiee_absence, motif_absence_piece
+               ) VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, $8)
+               RETURNING id, numero`,
+              [
+                exercice.rows[0].id,
+                od.rows[0].id,
+                numOd.rows[0].n,
+                dateEcriture,
+                input.piece
+                  ? `N702-${String(input.piece).trim()}`
+                  : `N702-${ecriture.rows[0].numero}`,
+                `Neutralisation App. 8 — quote-part fonds admin (lié écriture n° ${ecriture.rows[0].numero})`,
+                input.utilisateurId,
+                "Neutralisation automatique SYCEBNL 462→702",
+              ]
+            );
+            await q(
+              `INSERT INTO lignes_ecriture (
+                 ecriture_id, compte_id, libelle, debit, credit,
+                 axe_projet_id, axe_fonds_id, axe_bailleur_id,
+                 devise, taux_cdf
+               ) VALUES
+                 ($1, $2, $3, $4, 0, $5, $6, $7, 'CDF', 1),
+                 ($1, $8, $3, 0, $4, $5, $6, $7, 'CDF', 1)`,
+              [
+                neu.rows[0].id,
+                admin.rows[0].id,
+                `Quote-part fonds administration (n° ${ecriture.rows[0].numero})`,
+                aNeutraliser,
+                input.axeProjetId || null,
+                input.axeFondsId || null,
+                input.axeBailleurId || null,
+                qp.rows[0].id,
+              ]
+            );
+            await q(
+              `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
+               VALUES ($1, 'creation', 'ecriture', $2, $3::jsonb)`,
+              [
+                input.utilisateurId,
+                neu.rows[0].id,
+                JSON.stringify({
+                  numero: neu.rows[0].numero,
+                  liee_a: ecriture.rows[0].id,
+                  type: "neutralisation_462_702",
+                  montant: aNeutraliser,
+                }),
+              ]
+            );
+          }
+        }
+      }
+    }
 
     return ecriture.rows[0];
   });
