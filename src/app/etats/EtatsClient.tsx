@@ -75,6 +75,14 @@ type LigneMontant = {
   libelle: string;
   montant: number;
   nature?: string;
+  code?: string;
+};
+
+type RetraitementLigne = {
+  note: string;
+  libelle: string;
+  montant: number;
+  cible: string;
 };
 
 type EmploisRessources = {
@@ -89,6 +97,16 @@ type EmploisRessources = {
   autresFinancements: number;
   lignesEmplois: LigneMontant[];
   lignesRessources: LigneMontant[];
+  lignesExclues?: LigneMontant[];
+  retraitements?: RetraitementLigne[];
+  totalRessources?: number;
+  totalEmplois?: number;
+  excedentDeficit?: number;
+  fondsDisponibleDebut?: number;
+  montantNetEncaisse?: number;
+  fondsDisponibleFin?: number;
+  controleEquilibre?: boolean;
+  notes?: string;
 };
 
 type CompteExploitation = {
@@ -354,26 +372,49 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
       <p className="page-sub">{data.norme}</p>
       <div className="grid-form" style={{ marginBottom: "1rem" }}>
         <div>
-          <span className="muted">Ressources — fonds bailleurs</span>
-          <div className="num">{money(data.fondsBailleurs)}</div>
+          <span className="muted">I. Ressources (FA–FD)</span>
+          <div className="num">{money(data.totalRessources ?? data.ressources)}</div>
         </div>
         <div>
-          <span className="muted">Ressources — autres financements</span>
-          <div className="num">{money(data.autresFinancements)}</div>
+          <span className="muted">II. Emplois (caisse, notes 2–8)</span>
+          <div className="num">{money(data.totalEmplois ?? data.emplois)}</div>
         </div>
         <div>
-          <span className="muted">Emplois — dépenses</span>
-          <div className="num">{money(data.depenses)}</div>
+          <span className="muted">III. Excédent / déficit (GV)</span>
+          <div className="num">
+            {money(data.excedentDeficit ?? data.solde)}
+          </div>
         </div>
         <div>
-          <span className="muted">Emplois — acquisitions d’immobilisations</span>
-          <div className="num">{money(data.acquisitions)}</div>
+          <span className="muted">IV. Fonds dispo début (GW)</span>
+          <div className="num">{money(data.fondsDisponibleDebut ?? 0)}</div>
+        </div>
+        <div>
+          <span className="muted">V. Net encaissé disponible (GX)</span>
+          <div className="num">{money(data.montantNetEncaisse ?? 0)}</div>
+        </div>
+        <div>
+          <span className="muted">VI. Fonds dispo fin (GY)</span>
+          <div className="num">{money(data.fondsDisponibleFin ?? 0)}</div>
         </div>
       </div>
+      {data.controleEquilibre != null ? (
+        <p
+          style={{
+            color: data.controleEquilibre ? "#1f5c3a" : "#8b2e2e",
+            fontWeight: 600,
+          }}
+        >
+          {data.controleEquilibre
+            ? "VII. Contrôle OK : total V = total VI."
+            : "VII. Écart de contrôle V ≠ VI — vérifier trésorerie / axes."}
+        </p>
+      ) : null}
       <table className="table">
         <thead>
           <tr>
             <th>Côté</th>
+            <th>Code</th>
             <th>Compte</th>
             <th>Libellé</th>
             <th>Nature</th>
@@ -384,6 +425,7 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
           {data.lignesRessources.map((l) => (
             <tr key={`r-${l.numero}`}>
               <td>Ressource</td>
+              <td>{l.code || ""}</td>
               <td>{l.numero}</td>
               <td>{l.libelle}</td>
               <td>{l.nature}</td>
@@ -393,6 +435,7 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
           {data.lignesEmplois.map((l) => (
             <tr key={`e-${l.numero}`}>
               <td>Emploi</td>
+              <td>{l.code || ""}</td>
               <td>{l.numero}</td>
               <td>{l.libelle}</td>
               <td>{l.nature}</td>
@@ -402,7 +445,7 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
           {data.lignesRessources.length === 0 &&
           data.lignesEmplois.length === 0 ? (
             <tr>
-              <td colSpan={5} className="muted">
+              <td colSpan={6} className="muted">
                 Aucun mouvement emplois / ressources sur la période.
               </td>
             </tr>
@@ -410,21 +453,47 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
         </tbody>
         <tfoot>
           <tr>
-            <th colSpan={4}>Total ressources mobilisées</th>
+            <th colSpan={5}>I. Total ressources</th>
             <th className="num">{money(data.ressources)}</th>
           </tr>
           <tr>
-            <th colSpan={4}>Total emplois (dépenses + immobilisations)</th>
+            <th colSpan={5}>II. Total emplois (après notes 2–8)</th>
             <th className="num">{money(data.emplois)}</th>
           </tr>
           <tr>
-            <th colSpan={4}>Solde (ressources − emplois)</th>
+            <th colSpan={5}>III. Excédent / déficit (I − II)</th>
             <th className="num">{money(data.solde)}</th>
           </tr>
         </tfoot>
       </table>
+      {data.retraitements && data.retraitements.length > 0 ? (
+        <>
+          <h3 style={{ marginTop: "1.25rem" }}>Retraitements App. 21 (2)–(8)</h3>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Note</th>
+                <th>Libellé</th>
+                <th>Cible</th>
+                <th className="num">Hausse dettes / mvt (déduit)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.retraitements.map((r) => (
+                <tr key={`${r.note}-${r.cible}`}>
+                  <td>{r.note}</td>
+                  <td>{r.libelle}</td>
+                  <td>{r.cible}</td>
+                  <td className="num">{money(r.montant)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : null}
+      {data.notes ? <p className="page-sub">{data.notes}</p> : null}
       <p className="etat-formel-foot">
-        Généré par DINAC Comptable — OHADA SYCEBNL — dépôt / contrôle.
+        Généré par DINAC Comptable — OHADA SYCEBNL App. 21 — dépôt / contrôle.
       </p>
     </div>
   );

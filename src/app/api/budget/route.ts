@@ -63,6 +63,9 @@ export async function POST(req: Request) {
       libelle: String(body?.libelle || ""),
       comptePrefixe: String(body?.comptePrefixe || body?.compte_prefixe || ""),
       montantPrevisionnel: Number(body?.montantPrevisionnel ?? body?.montant_previsionnel),
+      montantEngagement: Number(
+        body?.montantEngagement ?? body?.montant_engagement ?? 0
+      ),
       axeProjetId: body?.axeProjetId || body?.axe_projet_id || null,
       axeFondsId: body?.axeFondsId || body?.axe_fonds_id || null,
       axeBailleurId: body?.axeBailleurId || body?.axe_bailleur_id || null,
