@@ -34,7 +34,8 @@ export default async function PlanComptablePage() {
     <AppFrame>
       <h1>Plan SYCEBNL</h1>
       <p className="page-sub">
-        Référentiel OHADA SYCEBNL — toute l’application s’appuie sur ce plan
+        Référentiel OHADA SYCEBNL — création et modification ouvertes sur tout
+        numéro ; devise du compte CDF ou USD
       </p>
       <PlanComptableClient
         initial={res.rows}

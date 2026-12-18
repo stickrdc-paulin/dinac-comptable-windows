@@ -17,6 +17,15 @@ type Compte = {
   devise?: string;
 };
 
+type EditDraft = {
+  numero: string;
+  libelle: string;
+  classe: string;
+  type_compte: string;
+  sens_solde: string;
+  devise: string;
+};
+
 export function PlanComptableClient({
   initial,
   canWrite,
@@ -37,7 +46,7 @@ export function PlanComptableClient({
   const [busy, setBusy] = useState(false);
   const submitLock = useRef(false);
   const [editId, setEditId] = useState<string | null>(null);
-  const [editLibelle, setEditLibelle] = useState("");
+  const [editDraft, setEditDraft] = useState<EditDraft | null>(null);
   const [editBusy, setEditBusy] = useState(false);
   const editLock = useRef(false);
   const [delBusyId, setDelBusyId] = useState<string | null>(null);
@@ -47,12 +56,15 @@ export function PlanComptableClient({
     setComptes(initial);
   }, [initial]);
 
-  function findDoublon(numero: string) {
+  function findDoublon(numero: string, exceptId?: string | null) {
     const n = numero.trim();
     if (!n) return null;
     return (
-      comptes.find((c) => c.numero.trim().toLowerCase() === n.toLowerCase()) ||
-      null
+      comptes.find(
+        (c) =>
+          c.id !== exceptId &&
+          c.numero.trim().toLowerCase() === n.toLowerCase()
+      ) || null
     );
   }
 
@@ -63,6 +75,20 @@ export function PlanComptableClient({
     setTypeDraft("charge");
     setSensDraft("debiteur");
     setDeviseDraft("CDF");
+  }
+
+  function ouvrirEdit(c: Compte) {
+    setEditId(c.id);
+    setEditDraft({
+      numero: c.numero,
+      libelle: c.libelle,
+      classe: String(c.classe),
+      type_compte: c.type_compte,
+      sens_solde: c.sens_solde,
+      devise: c.devise === "USD" ? "USD" : "CDF",
+    });
+    setErreur("");
+    setOk("");
   }
 
   const doublon = findDoublon(numeroDraft);
@@ -122,7 +148,7 @@ export function PlanComptableClient({
       }
       viderFormulaire();
       setOk(
-        `Compte ${payload.numero} « ${payload.libelle} » ajouté avec succès.`
+        `Compte ${payload.numero} « ${payload.libelle} » ajouté (${payload.devise}).`
       );
       router.refresh();
     } catch (err) {
@@ -135,26 +161,54 @@ export function PlanComptableClient({
   }
 
   async function sauverEdit(id: string) {
-    if (!beginSubmit(editLock)) return;
+    if (!editDraft || !beginSubmit(editLock)) return;
     setErreur("");
     setOk("");
+    const payload = {
+      numero: editDraft.numero.trim(),
+      libelle: editDraft.libelle.trim(),
+      classe: Number(editDraft.classe),
+      type_compte: editDraft.type_compte,
+      sens_solde: editDraft.sens_solde,
+      devise: editDraft.devise,
+      actif: true,
+    };
+    if (!payload.numero || !payload.libelle) {
+      setErreur("Numéro et libellé sont obligatoires.");
+      endSubmit(editLock);
+      return;
+    }
+    const existant = findDoublon(payload.numero, id);
+    if (existant) {
+      setErreur(
+        `Numéro de compte déjà utilisé${
+          existant.libelle ? ` — ${existant.libelle}` : ""
+        }.`
+      );
+      endSubmit(editLock);
+      return;
+    }
     setEditBusy(true);
     try {
       const res = await fetch(`/api/comptes/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ libelle: editLibelle, actif: true }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setErreur(data.erreur || "Modification impossible.");
         return;
       }
+      const compte = data.compte as Compte | undefined;
       setComptes((prev) =>
-        prev.map((c) => (c.id === id ? { ...c, libelle: editLibelle } : c))
+        prev
+          .map((c) => (c.id === id ? { ...c, ...(compte || payload) } : c))
+          .sort((a, b) => a.numero.localeCompare(b.numero, "fr"))
       );
       setEditId(null);
-      setOk("Libellé enregistré.");
+      setEditDraft(null);
+      setOk(`Compte ${payload.numero} enregistré (${payload.devise}).`);
       router.refresh();
     } catch (err) {
       setErreur(
@@ -199,13 +253,16 @@ export function PlanComptableClient({
       {canWrite ? (
         <form className="panel" onSubmit={creer}>
           <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Nouveau compte</h2>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Numéro libre (tout code accepté) — devise CDF ou USD.
+          </p>
           <div className="grid-form">
             <label>
               Numéro
               <input
                 name="numero"
                 required
-                placeholder="ex. 601100"
+                placeholder="ex. 601100 ou 521001"
                 value={numeroDraft}
                 aria-invalid={!!doublon}
                 onChange={(e) => {
@@ -319,56 +376,141 @@ export function PlanComptableClient({
           <tbody>
             {comptes.map((c) => (
               <tr key={c.id}>
-                <td>{c.numero}</td>
-                <td>
-                  {editId === c.id ? (
-                    <input
-                      value={editLibelle}
-                      onChange={(e) => setEditLibelle(e.target.value)}
-                    />
-                  ) : (
-                    c.libelle
-                  )}
-                </td>
-                <td>{c.classe}</td>
-                <td>{c.type_compte}</td>
-                <td>{c.referentiel || "SYCEBNL"}</td>
-                <td>{c.sens_solde}</td>
-                <td>{c.devise || "CDF"}</td>
-                <td>{c.autorise_saisie === false ? "Non" : "Oui"}</td>
-                <td>{c.actif ? "Oui" : "Non"}</td>
-                {canWrite ? (
-                  <td>
-                    <div className="actions">
-                      {editId === c.id ? (
-                        <>
-                          <button
-                            type="button"
-                            className="btn"
-                            disabled={editBusy}
-                            onClick={() => sauverEdit(c.id)}
-                          >
-                            {editBusy ? "Enregistrement…" : "Enregistrer"}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn secondary"
-                            disabled={editBusy}
-                            onClick={() => setEditId(null)}
-                          >
-                            Annuler
-                          </button>
-                        </>
-                      ) : (
-                        <>
+                {editId === c.id && editDraft ? (
+                  <>
+                    <td>
+                      <input
+                        value={editDraft.numero}
+                        onChange={(e) =>
+                          setEditDraft({ ...editDraft, numero: e.target.value })
+                        }
+                        aria-label="Numéro du compte"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        value={editDraft.libelle}
+                        onChange={(e) =>
+                          setEditDraft({
+                            ...editDraft,
+                            libelle: e.target.value,
+                          })
+                        }
+                        aria-label="Libellé du compte"
+                      />
+                    </td>
+                    <td>
+                      <select
+                        value={editDraft.classe}
+                        onChange={(e) =>
+                          setEditDraft({
+                            ...editDraft,
+                            classe: e.target.value,
+                          })
+                        }
+                        aria-label="Classe"
+                      >
+                        {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                          <option key={n} value={n}>
+                            {n}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <select
+                        value={editDraft.type_compte}
+                        onChange={(e) =>
+                          setEditDraft({
+                            ...editDraft,
+                            type_compte: e.target.value,
+                          })
+                        }
+                        aria-label="Type"
+                      >
+                        <option value="actif">Actif</option>
+                        <option value="passif">Passif</option>
+                        <option value="charge">Charge</option>
+                        <option value="produit">Produit</option>
+                        <option value="hors_bilan">Hors bilan</option>
+                      </select>
+                    </td>
+                    <td>{c.referentiel || "SYCEBNL"}</td>
+                    <td>
+                      <select
+                        value={editDraft.sens_solde}
+                        onChange={(e) =>
+                          setEditDraft({
+                            ...editDraft,
+                            sens_solde: e.target.value,
+                          })
+                        }
+                        aria-label="Sens solde"
+                      >
+                        <option value="debiteur">Débiteur</option>
+                        <option value="crediteur">Créditeur</option>
+                      </select>
+                    </td>
+                    <td>
+                      <select
+                        value={editDraft.devise}
+                        onChange={(e) =>
+                          setEditDraft({
+                            ...editDraft,
+                            devise: e.target.value,
+                          })
+                        }
+                        aria-label="Devise"
+                      >
+                        <option value="CDF">CDF</option>
+                        <option value="USD">USD</option>
+                      </select>
+                    </td>
+                    <td>{c.autorise_saisie === false ? "Non" : "Oui"}</td>
+                    <td>{c.actif ? "Oui" : "Non"}</td>
+                    <td>
+                      <div className="actions">
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={editBusy}
+                          onClick={() => sauverEdit(c.id)}
+                        >
+                          {editBusy ? "Enregistrement…" : "Enregistrer"}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn secondary"
+                          disabled={editBusy}
+                          onClick={() => {
+                            setEditId(null);
+                            setEditDraft(null);
+                          }}
+                        >
+                          Annuler
+                        </button>
+                      </div>
+                    </td>
+                  </>
+                ) : (
+                  <>
+                    <td>{c.numero}</td>
+                    <td>{c.libelle}</td>
+                    <td>{c.classe}</td>
+                    <td>{c.type_compte}</td>
+                    <td>{c.referentiel || "SYCEBNL"}</td>
+                    <td>{c.sens_solde}</td>
+                    <td>{c.devise || "CDF"}</td>
+                    <td>{c.autorise_saisie === false ? "Non" : "Oui"}</td>
+                    <td>{c.actif ? "Oui" : "Non"}</td>
+                    {canWrite ? (
+                      <td>
+                        <div className="actions">
                           <button
                             type="button"
                             className="btn secondary"
                             disabled={delBusyId === c.id}
-                            onClick={() => {
-                              setEditId(c.id);
-                              setEditLibelle(c.libelle);
-                            }}
+                            onClick={() => ouvrirEdit(c)}
                           >
                             Modifier
                           </button>
@@ -380,11 +522,11 @@ export function PlanComptableClient({
                           >
                             {delBusyId === c.id ? "Suppression…" : "Supprimer"}
                           </button>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                ) : null}
+                        </div>
+                      </td>
+                    ) : null}
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
