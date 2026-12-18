@@ -35,6 +35,13 @@ export const MODULES = [
     statut: "actif" as const,
   },
   {
+    id: 17,
+    slug: "tresorerie",
+    titre: "Trésorerie / reçu de fonds",
+    groupe: "saisie" as const,
+    statut: "actif" as const,
+  },
+  {
     id: 3,
     slug: "journaux",
     titre: "Journaux",

@@ -40,6 +40,41 @@ const FAQ = [
     ),
   },
   {
+    id: "recu-fonds",
+    titre: "Comment approvisionner une caisse ou une banque ?",
+    corps: (
+      <>
+        <ol>
+          <li>
+            Ouvrir{" "}
+            <Link href="/tresorerie">Trésorerie / reçu de fonds</Link>.
+          </li>
+          <li>
+            Choisir la <strong>destination</strong> : caisse (journal CA) ou
+            banque (journal BQ) — un don bailleur peut aller sur l&apos;une ou
+            l&apos;autre.
+          </li>
+          <li>
+            Choisir la <strong>contrepartie</strong> : fonds propres (101000),
+            don bailleur 408000, ou recettes / subventions 701000.
+          </li>
+          <li>
+            Joindre le <strong>reçu de fonds</strong> (n° de pièce et/ou
+            fichier) — obligatoire, pas de motif d&apos;absence.
+          </li>
+          <li>
+            Ensuite seulement les sorties (paiements) voient le vrai solde.
+          </li>
+          <li>
+            <strong>Logisticien</strong> : mise à disposition (D 467100 / C
+            caisse) puis retour avec pièces d&apos;achat (charges + solde
+            rendu). Remise caisse → banque : même page.
+          </li>
+        </ol>
+      </>
+    ),
+  },
+  {
     id: "sync",
     titre: "Comment fonctionne la synchronisation ?",
     corps: (
