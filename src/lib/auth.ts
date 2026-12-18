@@ -4,10 +4,6 @@ import type { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { query } from "./db";
 import type { Role } from "./roles";
-import {
-  isUNESCOEmail,
-  UNESCO_EMAIL_REFUS_MESSAGE,
-} from "./unesco-email";
 
 export type SessionUser = {
   id: string;
@@ -373,9 +369,8 @@ async function uniqueGoogleLogin(email: string): Promise<string> {
 }
 
 /**
- * Connexion / inscription Gmail.
- * Nouveau compte → uniquement si e-mail UNESCO (@unesco.org) ; sinon refus
- * explicite (les comptes démo login/mot de passe ne sont pas concernés).
+ * Connexion / inscription Gmail (chemin Google OAuth).
+ * Coexiste avec le chemin UNESCO (code secret e-mail).
  * Nouveau compte → non opérationnel (en_attente). Rôle technique provisoire
  * `consultation` ; l’Ordonnateur attribue le rôle réel à la validation.
  * Compte déjà actif lié → session immédiate (sous réserve des limites sessions).
@@ -423,16 +418,6 @@ export async function loginOrRegisterWithGoogle(
         [user.id, profile.sub, profile.email]
       );
     }
-  }
-
-  // Création / première demande uniquement — comptes déjà en base (actifs ou
-  // en attente) continuent ; les logins démo passent par mot de passe.
-  if (!user && !isUNESCOEmail(profile.email)) {
-    return {
-      status: "domain_refuse",
-      email: profile.email,
-      message: UNESCO_EMAIL_REFUS_MESSAGE,
-    };
   }
 
   if (!user) {
@@ -546,6 +531,155 @@ export async function loginOrRegisterWithGoogle(
 }
 
 export { createSessionForUser };
+
+export type UNESCOAuthOutcome =
+  | { status: "ok"; result: LoginResult }
+  | {
+      status: "pending";
+      email: string;
+      nomComplet: string;
+      created: boolean;
+    }
+  | {
+      status: "refuse";
+      email: string;
+      nomComplet: string;
+      created: boolean;
+    }
+  | {
+      status: "session_limit";
+      message: string;
+      categories: ClientCategorie[];
+    };
+
+/**
+ * Après validation du code secret UNESCO :
+ * - nouveau compte → demande en_attente (Ordonnateur)
+ * - compte actif → session
+ * - en_attente / refuse → messages correspondants
+ */
+export async function loginOrRegisterWithUNESCO(
+  profile: { email: string; name: string },
+  options?: { setCookie?: boolean; clientCategorie?: ClientCategorie }
+): Promise<UNESCOAuthOutcome> {
+  type UserAuthRow = {
+    id: string;
+    login: string;
+    nom_complet: string;
+    role: Role;
+    actif: boolean;
+    email: string | null;
+    inscription_statut: InscriptionStatut;
+  };
+
+  const byEmail = await query<UserAuthRow>(
+    `SELECT id, login, nom_complet, role, actif, email, inscription_statut
+     FROM utilisateurs WHERE lower(email) = lower($1)`,
+    [profile.email]
+  );
+  let user: UserAuthRow | undefined = byEmail.rows[0];
+
+  if (!user) {
+    const loginName = await uniqueGoogleLogin(profile.email);
+    const inserted = await query<{
+      id: string;
+      login: string;
+      nom_complet: string;
+      role: Role;
+      actif: boolean;
+      email: string | null;
+      inscription_statut: InscriptionStatut;
+    }>(
+      `INSERT INTO utilisateurs (
+         login, nom_complet, mot_de_passe, role, actif,
+         email, auth_provider, inscription_statut
+       ) VALUES (
+         $1, $2, NULL, 'consultation', FALSE,
+         $3, 'unesco', 'en_attente'
+       )
+       RETURNING id, login, nom_complet, role, actif, email, inscription_statut`,
+      [loginName, profile.name, profile.email]
+    );
+    const created = inserted.rows[0];
+    await query(
+      `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
+       VALUES ($1, 'inscription_unesco', 'utilisateur', $2, $3::jsonb)`,
+      [
+        created.id,
+        created.id,
+        JSON.stringify({
+          email: profile.email,
+          role_provisoire: "consultation",
+          role_attribue_par_admin: false,
+          statut: "en_attente",
+        }),
+      ]
+    );
+    return {
+      status: "pending",
+      email: profile.email,
+      nomComplet: created.nom_complet,
+      created: true,
+    };
+  }
+
+  await query(
+    `UPDATE utilisateurs
+     SET nom_complet = COALESCE(NULLIF($2, ''), nom_complet),
+         auth_provider = CASE
+           WHEN auth_provider = 'password' AND mot_de_passe IS NOT NULL THEN auth_provider
+           WHEN auth_provider = 'google' THEN auth_provider
+           ELSE 'unesco'
+         END,
+         modifie_le = NOW()
+     WHERE id = $1`,
+    [user.id, profile.name]
+  );
+
+  if (user.inscription_statut === "refuse") {
+    return {
+      status: "refuse",
+      email: user.email || profile.email,
+      nomComplet: user.nom_complet,
+      created: false,
+    };
+  }
+
+  if (user.inscription_statut === "en_attente" || !user.actif) {
+    return {
+      status: "pending",
+      email: user.email || profile.email,
+      nomComplet: user.nom_complet,
+      created: false,
+    };
+  }
+
+  try {
+    const result = await createSessionForUser(
+      {
+        id: user.id,
+        login: user.login,
+        nom_complet: user.nom_complet || profile.name,
+        role: user.role,
+      },
+      {
+        setCookie: options?.setCookie,
+        auditAction: "connexion_unesco",
+        clientCategorie: options?.clientCategorie || "web",
+      }
+    );
+    return { status: "ok", result };
+  } catch (e) {
+    if (e instanceof SessionLimitError) {
+      return {
+        status: "session_limit",
+        message: e.message,
+        categories: e.categories,
+      };
+    }
+    throw e;
+  }
+}
 
 /**
  * Session navigateur (cookie) → nouveau Bearer pour l’app native (deep link).

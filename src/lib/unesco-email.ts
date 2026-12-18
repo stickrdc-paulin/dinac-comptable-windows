@@ -13,8 +13,8 @@
 export const UNESCO_EMAIL_DOMAINS = ["unesco.org"] as const;
 
 export const UNESCO_EMAIL_REFUS_MESSAGE =
-  "Seules les adresses e-mail UNESCO (@unesco.org) peuvent demander un compte. " +
-  "Utilisez votre adresse professionnelle UNESCO, ou connectez-vous avec un compte démo ci-dessous.";
+  "Pour le chemin UNESCO, utilisez une adresse professionnelle @unesco.org. " +
+  "Sinon choisissez « Continuer avec Gmail », ou un compte démo.";
 
 export function emailDomain(email: string): string | null {
   const normalized = String(email || "")
