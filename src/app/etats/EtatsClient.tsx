@@ -19,6 +19,9 @@ type BilanLigne = {
   libelle: string;
   montant: number;
   devise?: string;
+  biDevises?: boolean;
+  montantCdf?: number | null;
+  montantUsd?: number | null;
   montantN1?: number | null;
   variation?: number | null;
 };
@@ -27,6 +30,7 @@ type BilanPoste = {
   code: string;
   libelle: string;
   montant: number;
+  montantUsd?: number | null;
   montantN1?: number | null;
   variation?: number | null;
   lignes: BilanLigne[];
@@ -47,6 +51,7 @@ type Bilan = {
   resultatN1?: number | null;
   variationResultat?: number | null;
   multiDevises?: boolean;
+  devisePrincipale?: string;
   parDevise?: {
     CDF?: { devise: string; tresorerie: number; totalSoldes: number };
     USD?: { devise: string; tresorerie: number; totalSoldes: number };
@@ -54,12 +59,14 @@ type Bilan = {
   tresorerie?: { CDF: number; USD: number };
   actif: {
     total: number;
+    totalUsd?: number | null;
     totalN1?: number | null;
     variation?: number | null;
     postes: BilanPoste[];
   };
   passif: {
     total: number;
+    totalUsd?: number | null;
     totalN1?: number | null;
     variation?: number | null;
     postes: BilanPoste[];
@@ -197,10 +204,18 @@ function roundMoneySafe(n: number) {
   return Math.round(Number(n || 0) * 100) / 100;
 }
 
+function fmtBilanCell(n: number | null | undefined, showDash = true) {
+  if (n == null || !(Math.abs(Number(n)) >= 0.005)) {
+    return showDash ? "—" : money(0);
+  }
+  return money(Number(n));
+}
+
 function BilanTable({
   titre,
   postes,
   total,
+  totalUsd,
   totalN1,
   variation,
   comparatif,
@@ -208,39 +223,46 @@ function BilanTable({
   titre: string;
   postes: BilanPoste[];
   total: number;
+  totalUsd?: number | null;
   totalN1?: number | null;
   variation?: number | null;
   comparatif?: boolean;
 }) {
+  const colSpanLabel = 2;
   return (
     <div className="panel">
       <h2>{titre}</h2>
       <table className="table">
         <thead>
-          <tr>
-            <th>N°</th>
-            <th>Poste / compte</th>
-            <th className="num">{comparatif ? "N" : "Montant"}</th>
-            {comparatif ? (
-              <>
-                <th className="num">N−1</th>
-                <th className="num">Var.</th>
-              </>
-            ) : null}
-          </tr>
+          {comparatif ? (
+            <tr>
+              <th>N°</th>
+              <th>Poste / compte</th>
+              <th className="num">N</th>
+              <th className="num">N−1</th>
+              <th className="num">Var.</th>
+            </tr>
+          ) : (
+            <tr>
+              <th>N°</th>
+              <th>Poste / compte</th>
+              <th className="num">CDF</th>
+              <th className="num">USD</th>
+            </tr>
+          )}
         </thead>
         <tbody>
           {postes.map((p) => (
             <Fragment key={`p-${p.code}`}>
               <tr>
-                <td colSpan={2}>
+                <td colSpan={colSpanLabel}>
                   <strong>{p.libelle}</strong>
-                </td>
-                <td className="num">
-                  <strong>{money(p.montant)}</strong>
                 </td>
                 {comparatif ? (
                   <>
+                    <td className="num">
+                      <strong>{money(p.montant)}</strong>
+                    </td>
                     <td className="num">
                       <strong>{money(p.montantN1 || 0)}</strong>
                     </td>
@@ -248,32 +270,53 @@ function BilanTable({
                       <strong>{money(p.variation || 0)}</strong>
                     </td>
                   </>
-                ) : null}
+                ) : (
+                  <>
+                    <td className="num">
+                      <strong>{money(p.montant)}</strong>
+                    </td>
+                    <td className="num">
+                      <strong>{fmtBilanCell(p.montantUsd)}</strong>
+                    </td>
+                  </>
+                )}
               </tr>
-              {p.lignes.map((l) => (
-                <tr key={`${p.code}-${l.numero}`}>
-                  <td>{l.numero}</td>
-                  <td>{l.libelle}</td>
-                  <td className="num">{money(l.montant)}</td>
-                  {comparatif ? (
-                    <>
-                      <td className="num">{money(l.montantN1 || 0)}</td>
-                      <td className="num">{money(l.variation || 0)}</td>
-                    </>
-                  ) : null}
-                </tr>
-              ))}
+              {p.lignes.map((l) => {
+                const bi = !!l.biDevises;
+                const cdfAffiche = bi
+                  ? l.montantCdf
+                  : l.montant;
+                const usdAffiche = bi ? l.montantUsd : null;
+                return (
+                  <tr key={`${p.code}-${l.numero}`}>
+                    <td>{l.numero}</td>
+                    <td>{l.libelle}</td>
+                    {comparatif ? (
+                      <>
+                        <td className="num">{money(l.montant)}</td>
+                        <td className="num">{money(l.montantN1 || 0)}</td>
+                        <td className="num">{money(l.variation || 0)}</td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="num">{fmtBilanCell(cdfAffiche, false)}</td>
+                        <td className="num">{fmtBilanCell(usdAffiche)}</td>
+                      </>
+                    )}
+                  </tr>
+                );
+              })}
             </Fragment>
           ))}
           <tr>
-            <td colSpan={2}>
+            <td colSpan={colSpanLabel}>
               <strong>Total {titre.toLowerCase()}</strong>
-            </td>
-            <td className="num">
-              <strong>{money(total)}</strong>
             </td>
             {comparatif ? (
               <>
+                <td className="num">
+                  <strong>{money(total)}</strong>
+                </td>
                 <td className="num">
                   <strong>{money(totalN1 || 0)}</strong>
                 </td>
@@ -281,7 +324,16 @@ function BilanTable({
                   <strong>{money(variation || 0)}</strong>
                 </td>
               </>
-            ) : null}
+            ) : (
+              <>
+                <td className="num">
+                  <strong>{money(total)}</strong>
+                </td>
+                <td className="num">
+                  <strong>{fmtBilanCell(totalUsd)}</strong>
+                </td>
+              </>
+            )}
           </tr>
         </tbody>
       </table>
@@ -326,9 +378,11 @@ function BilanBlock({
         </p>
         {bilan.multiDevises && bilan.tresorerie ? (
           <p className="page-sub" style={{ marginBottom: 0 }}>
-            Trésorerie (contrevaleur CDF) — CDF :{" "}
+            Trésorerie soldes natifs — CDF :{" "}
             <strong>{money(bilan.tresorerie.CDF)}</strong> · USD :{" "}
             <strong>{money(bilan.tresorerie.USD)}</strong>
+            {" "}(pas de contrevaleur fictive ; totaux Actif=Passif en{" "}
+            {bilan.devisePrincipale || "CDF"})
           </p>
         ) : null}
       </div>
@@ -343,6 +397,7 @@ function BilanBlock({
           titre="ACTIF"
           postes={bilan.actif.postes}
           total={bilan.actif.total}
+          totalUsd={bilan.actif.totalUsd}
           totalN1={bilan.actif.totalN1}
           variation={bilan.actif.variation}
           comparatif={comparatif}
@@ -351,6 +406,7 @@ function BilanBlock({
           titre="PASSIF"
           postes={bilan.passif.postes}
           total={bilan.passif.total}
+          totalUsd={bilan.passif.totalUsd}
           totalN1={bilan.passif.totalN1}
           variation={bilan.passif.variation}
           comparatif={comparatif}

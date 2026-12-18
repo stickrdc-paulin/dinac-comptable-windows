@@ -20,6 +20,7 @@ type LigneRow = {
   debit: number;
   credit: number;
   taux_cdf: number;
+  devise: string | null;
   libelle: string | null;
 };
 
@@ -50,6 +51,7 @@ async function loadEcrituresBundle(opts: {
       `SELECT ecriture_id, compte_id,
               debit::float8 AS debit, credit::float8 AS credit,
               COALESCE(NULLIF(taux_cdf, 0), 1)::float8 AS taux_cdf,
+              NULLIF(TRIM(COALESCE(devise, '')), '') AS devise,
               libelle
        FROM lignes_ecriture WHERE ecriture_id = ANY($1::uuid[])`,
       [ids]
@@ -71,6 +73,7 @@ async function loadEcrituresBundle(opts: {
       debit: l.debit,
       credit: l.credit,
       taux_cdf: l.taux_cdf,
+      devise: l.devise,
       libelle: l.libelle,
     })),
   }));
@@ -94,10 +97,13 @@ export async function getBilanSycebnl(opts?: {
       type_compte: string;
       sens_solde: string;
       actif: boolean;
-      devise: string;
+      autorise_saisie: boolean;
+      devise: string | null;
     }>(
+      // devise NULL = trésorerie bi-devises (ne pas COALESCE en CDF).
       `SELECT id, numero, libelle, classe, type_compte, sens_solde, actif,
-              COALESCE(devise, 'CDF') AS devise
+              COALESCE(autorise_saisie, TRUE) AS autorise_saisie,
+              devise
        FROM comptes
        WHERE actif = TRUE
           OR id IN (SELECT DISTINCT compte_id FROM lignes_ecriture)
