@@ -80,8 +80,8 @@ function lignePoste(c, montant, libelleSuffix) {
 }
 
 function poste(code, libelle, lignes) {
+  // Inclure les comptes à zéro (plan ouvert) — le total ignore les montants nuls.
   const detail = (lignes || [])
-    .filter((l) => Math.abs(Number(l.montant || 0)) > 0.0001)
     .map((l) => ({
       numero: l.numero,
       libelle: l.libelle,
@@ -91,7 +91,11 @@ function poste(code, libelle, lignes) {
   return {
     code,
     libelle,
-    montant: roundMoney(detail.reduce((s, l) => s + l.montant, 0)),
+    montant: roundMoney(
+      detail
+        .filter((l) => Math.abs(Number(l.montant || 0)) > 0.0001)
+        .reduce((s, l) => s + l.montant, 0)
+    ),
     lignes: detail,
   };
 }
@@ -99,7 +103,11 @@ function poste(code, libelle, lignes) {
 function repartir(soldes, versPositif, versNegatif, suffixNegatif) {
   for (const c of soldes || []) {
     const m = Number(c.montant || 0);
-    if (Math.abs(m) < 0.0001) continue;
+    // Solde 0 / sans mouvement : côté naturel (actif / passif), pas d’exclusion.
+    if (Math.abs(m) < 0.0001) {
+      versPositif.push(lignePoste(c, 0));
+      continue;
+    }
     if (m > 0) versPositif.push(lignePoste(c, m));
     else versNegatif.push(lignePoste(c, -m, suffixNegatif || " (solde contraire)"));
   }
@@ -172,7 +180,13 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
   const tresorerieUsd = [];
   for (const c of soldes.filter((c) => Number(c.classe) === 5)) {
     const m = Number(c.montant || 0);
-    if (Math.abs(m) < 0.0001) continue;
+    if (Math.abs(m) < 0.0001) {
+      const row = lignePoste(c, 0);
+      tresorerie.push(row);
+      if (row.devise === "USD") tresorerieUsd.push(row);
+      else tresorerieCdf.push(row);
+      continue;
+    }
     const row = m > 0 ? lignePoste(c, m) : null;
     const dec = m < 0 ? lignePoste(c, -m, " — découvert bancaire") : null;
     if (row) {

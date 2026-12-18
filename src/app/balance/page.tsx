@@ -23,7 +23,8 @@ export default async function BalancePage({
     <AppFrame>
       <h1>Balance</h1>
       <p className="page-sub">
-        Soldes débit / crédit — balances CDF et USD
+        Soldes débit / crédit — balances CDF et USD ; tous les comptes actifs
+        (y compris solde 0 / sans mouvement)
         {exercice ? ` — exercice ${exercice.code}` : ""}
       </p>
       <BalanceClient

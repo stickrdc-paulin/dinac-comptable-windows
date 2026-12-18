@@ -423,7 +423,6 @@ export async function getBalance(opts?: {
      ) m ON m.compte_id = c.id
      WHERE c.actif = TRUE
      GROUP BY c.id, c.numero, c.libelle, c.devise
-     HAVING COALESCE(SUM(m.debit), 0) <> 0 OR COALESCE(SUM(m.credit), 0) <> 0
      ORDER BY COALESCE(c.devise, 'CDF'), c.numero`,
     [dateDebut, dateFin, exerciceId, applyDates]
   );
@@ -586,7 +585,6 @@ export async function getEtatParClasses(opts: {
      ) m ON m.compte_id = c.id
      WHERE c.actif = TRUE AND c.classe = ANY($1::int[])
      GROUP BY c.classe, c.id, c.numero, c.libelle, c.devise
-     HAVING COALESCE(SUM(m.debit),0) <> 0 OR COALESCE(SUM(m.credit),0) <> 0
      ORDER BY c.classe, c.numero`,
     [opts.classes, opts.dateDebut || null, opts.dateFin || null, opts.exerciceId || null]
   );
