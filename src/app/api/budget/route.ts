@@ -64,6 +64,11 @@ export async function POST(req: Request) {
       comptePrefixe: String(body?.comptePrefixe || body?.compte_prefixe || ""),
       montantPrevisionnel: Number(body?.montantPrevisionnel ?? body?.montant_previsionnel),
       axeProjetId: body?.axeProjetId || body?.axe_projet_id || null,
+      axeFondsId: body?.axeFondsId || body?.axe_fonds_id || null,
+      axeBailleurId: body?.axeBailleurId || body?.axe_bailleur_id || null,
+      axeFinancementId:
+        body?.axeFinancementId || body?.axe_financement_id || null,
+      axeType: body?.axeType || body?.axe_type || null,
       actif: body?.actif !== false,
     });
     const lignes = await listBudgetLignes(exercice.id);
@@ -74,6 +79,11 @@ export async function POST(req: Request) {
       CODE_LIBELLE_PREFIXE_REQUIS: "Code, libellé et préfixe de compte sont requis.",
       MONTANT_INVALIDE: "Montant prévisionnel invalide (≥ 0).",
       LIGNE_INTROUVABLE: "Ligne budgétaire introuvable.",
+      AXE_FINANCEMENT_REQUIS:
+        "Chaque ligne budgétaire doit appartenir à un projet ou un financement (fonds / bailleur).",
+      AXE_INTROUVABLE: "Axe projet / financement introuvable.",
+      AXE_TYPE_INVALIDE: "Type d’axe invalide pour ce rattachement.",
+      AXE_INACTIF: "Cet axe est inactif — réactivez-le ou choisissez-en un autre.",
     };
     return NextResponse.json(
       { erreur: map[msg] || msg },

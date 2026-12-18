@@ -1,11 +1,11 @@
 import { AppFrame } from "@/components/AppFrame";
 import { getCurrentUser } from "@/lib/auth";
+import { listAxes } from "@/lib/axes";
 import {
   ensureBudgetSeed,
   listBudgetLignes,
 } from "@/lib/budget";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
-import { listAxesProjet } from "@/lib/etats-sycebnl";
 import { getExerciceCourant } from "@/lib/exercice";
 import { canWriteBudget } from "@/lib/roles";
 import { ParametresBudgetClient } from "./ParametresBudgetClient";
@@ -21,22 +21,27 @@ export default async function ParametresBudgetPage() {
   }
   const [lignes, axes] = await Promise.all([
     exercice ? listBudgetLignes(exercice.id) : Promise.resolve([]),
-    listAxesProjet(),
+    listAxes({ actifsSeuls: true }),
   ]);
 
   return (
     <AppFrame>
       <h1>Budget prévisionnel</h1>
       <p className="page-sub">
-        Paramétrage des lignes budgétaires pour le tableau d’exécution
-        SYCEBNL. Chaque ligne lie un préfixe de compte (ex. 601) à un montant
-        prévisionnel ; le réalisé est calculé automatiquement depuis les
-        écritures.
+        Chaque ligne budgétaire appartient à un <strong>projet</strong> ou à un{" "}
+        <strong>financement</strong> (fonds / bailleur). Le réalisé vient des
+        écritures ; les soldes fonds (décaissés / utilisés / disponibles) se
+        lisent par projet dans Paramètres → Projets.
         {exercice ? ` · Exercice ${exercice.code}` : ""}
       </p>
       <ParametresBudgetClient
         lignes={lignes}
-        axesProjet={axes.rows}
+        axes={axes.map((a) => ({
+          id: a.id,
+          code: a.code,
+          libelle: a.libelle,
+          type_axe: a.type_axe,
+        }))}
         canWrite={!!user && canWriteBudget(user.role)}
         exerciceCode={exercice?.code || ""}
       />
