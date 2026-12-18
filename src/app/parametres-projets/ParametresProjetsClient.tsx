@@ -13,15 +13,50 @@ type AxeProjet = {
   actif: boolean;
 };
 
+type SoldesFonds = {
+  axeId: string;
+  fondsDecaisses: number;
+  fondsUtilises: number;
+  fondsDisponible: number;
+  sourceDecaisses: "ecritures" | "budget" | "aucun";
+};
+
+function money(n: number) {
+  return Number(n || 0).toLocaleString("fr-FR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function soldesOf(
+  soldes: Record<string, SoldesFonds>,
+  id: string
+): SoldesFonds {
+  return (
+    soldes[id] || {
+      axeId: id,
+      fondsDecaisses: 0,
+      fondsUtilises: 0,
+      fondsDisponible: 0,
+      sourceDecaisses: "aucun",
+    }
+  );
+}
+
 export function ParametresProjetsClient({
   axes: initial,
+  soldes: soldesInitial,
   canWrite,
+  exerciceCode,
 }: {
   axes: AxeProjet[];
+  soldes: Record<string, SoldesFonds>;
   canWrite: boolean;
+  exerciceCode: string;
 }) {
   const router = useRouter();
   const [axes, setAxes] = useState(initial);
+  const [soldes, setSoldes] = useState(soldesInitial);
   const [editId, setEditId] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [libelle, setLibelle] = useState("");
@@ -33,6 +68,10 @@ export function ParametresProjetsClient({
   useEffect(() => {
     setAxes(initial);
   }, [initial]);
+
+  useEffect(() => {
+    setSoldes(soldesInitial);
+  }, [soldesInitial]);
 
   const editSeed =
     editId != null &&
@@ -137,8 +176,16 @@ export function ParametresProjetsClient({
             <Link href="/etats">états financiers</Link>.
           </li>
           <li>
-            Seuls les projets <strong>actifs</strong> sont proposés à la saisie
-            et dans les filtres.
+            <strong>Fonds décaissés</strong> : ressources reçues (écritures
+            classe 7) ou, à défaut, envelope budgétaire rattachée au projet.
+          </li>
+          <li>
+            <strong>Fonds utilisés</strong> : dépenses / emplois (classes 6 et
+            2) saisis sur le projet.
+          </li>
+          <li>
+            <strong>Fonds disponibles</strong> = décaissés − utilisés
+            {exerciceCode ? ` (exercice ${exerciceCode})` : ""}.
           </li>
           <li>
             Le projet <strong>{AXE_PROJET_SEED_CODE}</strong> (DINAC) est
@@ -227,54 +274,76 @@ export function ParametresProjetsClient({
       )}
 
       <div className="panel">
-        <h2>Projets enregistrés</h2>
+        <h2>Projets et soldes fonds</h2>
         <table className="table">
           <thead>
             <tr>
               <th>Code</th>
               <th>Libellé</th>
+              <th className="num">Fonds décaissés</th>
+              <th className="num">Fonds utilisés</th>
+              <th className="num">Fonds disponibles</th>
               <th>Actif</th>
               {canWrite ? <th></th> : null}
             </tr>
           </thead>
           <tbody>
-            {axes.map((a) => (
-              <tr key={a.id}>
-                <td>
-                  {a.code}
-                  {a.code === AXE_PROJET_SEED_CODE ? (
-                    <span className="muted"> · seed</span>
-                  ) : null}
-                </td>
-                <td>{a.libelle}</td>
-                <td>{a.actif ? "oui" : "non"}</td>
-                {canWrite ? (
+            {axes.map((a) => {
+              const s = soldesOf(soldes, a.id);
+              return (
+                <tr key={a.id}>
                   <td>
-                    <button
-                      className="btn secondary"
-                      type="button"
-                      onClick={() => charger(a)}
-                      disabled={busy}
-                    >
-                      Modifier
-                    </button>{" "}
-                    <button
-                      className="btn secondary"
-                      type="button"
-                      onClick={() => desactiverOuSupprimer(a)}
-                      disabled={busy}
-                    >
-                      {a.code === AXE_PROJET_SEED_CODE || !a.actif
-                        ? "Désactiver"
-                        : "Retirer"}
-                    </button>
+                    {a.code}
+                    {a.code === AXE_PROJET_SEED_CODE ? (
+                      <span className="muted"> · seed</span>
+                    ) : null}
                   </td>
-                ) : null}
-              </tr>
-            ))}
+                  <td>{a.libelle}</td>
+                  <td className="num" title={s.sourceDecaisses}>
+                    {money(s.fondsDecaisses)}
+                    {s.sourceDecaisses === "budget" ? (
+                      <span className="muted"> · budget</span>
+                    ) : null}
+                  </td>
+                  <td className="num">{money(s.fondsUtilises)}</td>
+                  <td
+                    className="num"
+                    style={{
+                      color: s.fondsDisponible < 0 ? "#8b2e2e" : undefined,
+                      fontWeight: 600,
+                    }}
+                  >
+                    {money(s.fondsDisponible)}
+                  </td>
+                  <td>{a.actif ? "oui" : "non"}</td>
+                  {canWrite ? (
+                    <td>
+                      <button
+                        className="btn secondary"
+                        type="button"
+                        onClick={() => charger(a)}
+                        disabled={busy}
+                      >
+                        Modifier
+                      </button>{" "}
+                      <button
+                        className="btn secondary"
+                        type="button"
+                        onClick={() => desactiverOuSupprimer(a)}
+                        disabled={busy}
+                      >
+                        {a.code === AXE_PROJET_SEED_CODE || !a.actif
+                          ? "Désactiver"
+                          : "Retirer"}
+                      </button>
+                    </td>
+                  ) : null}
+                </tr>
+              );
+            })}
             {axes.length === 0 ? (
               <tr>
-                <td colSpan={canWrite ? 4 : 3} className="muted">
+                <td colSpan={canWrite ? 7 : 6} className="muted">
                   Aucun projet — créez-en un ou laissez le seed PRJ-DN03 se
                   créer au démarrage.
                 </td>

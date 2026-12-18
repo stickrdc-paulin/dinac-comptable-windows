@@ -1,4 +1,5 @@
 import { query } from "./db";
+import { AXE_PROJET_SEED_CODE } from "./axes-constants";
 
 export type BudgetLigne = {
   id: string;
@@ -8,7 +9,13 @@ export type BudgetLigne = {
   compte_prefixe: string;
   montant_previsionnel: number;
   axe_projet_id: string | null;
+  axe_fonds_id: string | null;
+  axe_bailleur_id: string | null;
   actif: boolean;
+  /** Libellé résolu pour l’UI (projet ou financement). */
+  axe_libelle?: string | null;
+  axe_code?: string | null;
+  axe_type?: "projet" | "fonds" | "bailleur" | null;
 };
 
 const SEED_LIGNES = [
@@ -50,6 +57,40 @@ const SEED_LIGNES = [
   },
 ] as const;
 
+function resolveAxeIds(input: {
+  axeProjetId?: string | null;
+  axeFondsId?: string | null;
+  axeBailleurId?: string | null;
+  /** Sélecteur unique UI : id d’un axe projet | fonds | bailleur */
+  axeFinancementId?: string | null;
+  axeType?: string | null;
+}) {
+  let projet = input.axeProjetId ? String(input.axeProjetId) : null;
+  let fonds = input.axeFondsId ? String(input.axeFondsId) : null;
+  let bailleur = input.axeBailleurId ? String(input.axeBailleurId) : null;
+
+  const unique = input.axeFinancementId
+    ? String(input.axeFinancementId)
+    : null;
+  const type = String(input.axeType || "").toLowerCase();
+  if (unique) {
+    if (type === "fonds") {
+      projet = null;
+      fonds = unique;
+      bailleur = null;
+    } else if (type === "bailleur") {
+      projet = null;
+      fonds = null;
+      bailleur = unique;
+    } else if (type === "projet") {
+      projet = unique;
+      fonds = null;
+      bailleur = null;
+    }
+  }
+  return { projet, fonds, bailleur };
+}
+
 export async function listBudgetLignes(exerciceId: string) {
   const res = await query<{
     id: string;
@@ -59,13 +100,25 @@ export async function listBudgetLignes(exerciceId: string) {
     compte_prefixe: string;
     montant_previsionnel: string;
     axe_projet_id: string | null;
+    axe_fonds_id: string | null;
+    axe_bailleur_id: string | null;
     actif: boolean;
+    axe_code: string | null;
+    axe_libelle: string | null;
+    axe_type: string | null;
   }>(
-    `SELECT id, exercice_id, code, libelle, compte_prefixe,
-            montant_previsionnel::text, axe_projet_id, actif
-     FROM budget_lignes
-     WHERE exercice_id = $1
-     ORDER BY code`,
+    `SELECT b.id, b.exercice_id, b.code, b.libelle, b.compte_prefixe,
+            b.montant_previsionnel::text, b.axe_projet_id, b.axe_fonds_id,
+            b.axe_bailleur_id, b.actif,
+            COALESCE(ap.code, af.code, ab.code) AS axe_code,
+            COALESCE(ap.libelle, af.libelle, ab.libelle) AS axe_libelle,
+            COALESCE(ap.type_axe, af.type_axe, ab.type_axe) AS axe_type
+     FROM budget_lignes b
+     LEFT JOIN axes_analytiques ap ON ap.id = b.axe_projet_id
+     LEFT JOIN axes_analytiques af ON af.id = b.axe_fonds_id
+     LEFT JOIN axes_analytiques ab ON ab.id = b.axe_bailleur_id
+     WHERE b.exercice_id = $1
+     ORDER BY b.code`,
     [exerciceId]
   );
   return res.rows.map(
@@ -77,9 +130,23 @@ export async function listBudgetLignes(exerciceId: string) {
       compte_prefixe: r.compte_prefixe,
       montant_previsionnel: Number(r.montant_previsionnel),
       axe_projet_id: r.axe_projet_id,
+      axe_fonds_id: r.axe_fonds_id,
+      axe_bailleur_id: r.axe_bailleur_id,
       actif: r.actif,
+      axe_code: r.axe_code,
+      axe_libelle: r.axe_libelle,
+      axe_type: (r.axe_type as BudgetLigne["axe_type"]) || null,
     })
   );
+}
+
+async function projetSeedId() {
+  const res = await query<{ id: string }>(
+    `SELECT id FROM axes_analytiques
+     WHERE code = $1 AND type_axe = 'projet' LIMIT 1`,
+    [AXE_PROJET_SEED_CODE]
+  );
+  return res.rows[0]?.id || null;
 }
 
 /** Crée les lignes budget type plan SMT si l’exercice n’en a aucune. */
@@ -90,15 +157,30 @@ export async function ensureBudgetSeed(exerciceId: string) {
   );
   if (Number(existing.rows[0]?.n || 0) > 0) return;
 
+  const seedProjet = await projetSeedId();
   for (const s of SEED_LIGNES) {
     await query(
       `INSERT INTO budget_lignes
-         (exercice_id, code, libelle, compte_prefixe, montant_previsionnel)
-       VALUES ($1, $2, $3, $4, $5)
+         (exercice_id, code, libelle, compte_prefixe, montant_previsionnel, axe_projet_id)
+       VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (exercice_id, code) DO NOTHING`,
-      [exerciceId, s.code, s.libelle, s.compte_prefixe, s.montant]
+      [exerciceId, s.code, s.libelle, s.compte_prefixe, s.montant, seedProjet]
     );
   }
+}
+
+async function assertAxeType(
+  id: string,
+  expected: "projet" | "fonds" | "bailleur"
+) {
+  const res = await query<{ type_axe: string; actif: boolean }>(
+    `SELECT type_axe, actif FROM axes_analytiques WHERE id = $1`,
+    [id]
+  );
+  const row = res.rows[0];
+  if (!row) throw new Error("AXE_INTROUVABLE");
+  if (row.type_axe !== expected) throw new Error("AXE_TYPE_INVALIDE");
+  if (!row.actif) throw new Error("AXE_INACTIF");
 }
 
 export async function upsertBudgetLigne(input: {
@@ -109,6 +191,10 @@ export async function upsertBudgetLigne(input: {
   comptePrefixe: string;
   montantPrevisionnel: number;
   axeProjetId?: string | null;
+  axeFondsId?: string | null;
+  axeBailleurId?: string | null;
+  axeFinancementId?: string | null;
+  axeType?: string | null;
   actif?: boolean;
 }) {
   const code = String(input.code || "").trim().toUpperCase();
@@ -122,6 +208,54 @@ export async function upsertBudgetLigne(input: {
     throw new Error("MONTANT_INVALIDE");
   }
 
+  let { projet, fonds, bailleur } = resolveAxeIds(input);
+
+  // Si l’UI envoie seulement l’id sans type, résoudre depuis la table axes.
+  const unique =
+    input.axeFinancementId ||
+    (!input.axeType && (projet || fonds || bailleur)
+      ? projet || fonds || bailleur
+      : null);
+  if (unique && !input.axeType) {
+    const tip = await query<{ type_axe: string }>(
+      `SELECT type_axe FROM axes_analytiques WHERE id = $1`,
+      [unique]
+    );
+    const t = tip.rows[0]?.type_axe;
+    if (t === "projet") {
+      projet = unique;
+      fonds = null;
+      bailleur = null;
+    } else if (t === "fonds") {
+      projet = null;
+      fonds = unique;
+      bailleur = null;
+    } else if (t === "bailleur") {
+      projet = null;
+      fonds = null;
+      bailleur = unique;
+    }
+  }
+
+  if (!projet && !fonds && !bailleur) {
+    throw new Error("AXE_FINANCEMENT_REQUIS");
+  }
+  // Un seul rattachement métier à la fois (projet XOR financement).
+  const count = [projet, fonds, bailleur].filter(Boolean).length;
+  if (count > 1) {
+    // Priorité : type explicite déjà résolu ; sinon garder projet.
+    if (projet) {
+      fonds = null;
+      bailleur = null;
+    } else if (fonds) {
+      bailleur = null;
+    }
+  }
+
+  if (projet) await assertAxeType(projet, "projet");
+  if (fonds) await assertAxeType(fonds, "fonds");
+  if (bailleur) await assertAxeType(bailleur, "bailleur");
+
   if (input.id) {
     const res = await query<{ id: string }>(
       `UPDATE budget_lignes SET
@@ -130,7 +264,9 @@ export async function upsertBudgetLigne(input: {
          compte_prefixe = $4,
          montant_previsionnel = $5,
          axe_projet_id = $6,
-         actif = COALESCE($7, actif),
+         axe_fonds_id = $7,
+         axe_bailleur_id = $8,
+         actif = COALESCE($9, actif),
          modifie_le = NOW()
        WHERE id = $1
        RETURNING id`,
@@ -140,7 +276,9 @@ export async function upsertBudgetLigne(input: {
         libelle,
         prefixe,
         montant,
-        input.axeProjetId || null,
+        projet,
+        fonds,
+        bailleur,
         input.actif ?? null,
       ]
     );
@@ -150,13 +288,16 @@ export async function upsertBudgetLigne(input: {
 
   const res = await query<{ id: string }>(
     `INSERT INTO budget_lignes
-       (exercice_id, code, libelle, compte_prefixe, montant_previsionnel, axe_projet_id, actif)
-     VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, TRUE))
+       (exercice_id, code, libelle, compte_prefixe, montant_previsionnel,
+        axe_projet_id, axe_fonds_id, axe_bailleur_id, actif)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, TRUE))
      ON CONFLICT (exercice_id, code) DO UPDATE SET
        libelle = EXCLUDED.libelle,
        compte_prefixe = EXCLUDED.compte_prefixe,
        montant_previsionnel = EXCLUDED.montant_previsionnel,
        axe_projet_id = EXCLUDED.axe_projet_id,
+       axe_fonds_id = EXCLUDED.axe_fonds_id,
+       axe_bailleur_id = EXCLUDED.axe_bailleur_id,
        actif = EXCLUDED.actif,
        modifie_le = NOW()
      RETURNING id`,
@@ -166,7 +307,9 @@ export async function upsertBudgetLigne(input: {
       libelle,
       prefixe,
       montant,
-      input.axeProjetId || null,
+      projet,
+      fonds,
+      bailleur,
       input.actif ?? true,
     ]
   );

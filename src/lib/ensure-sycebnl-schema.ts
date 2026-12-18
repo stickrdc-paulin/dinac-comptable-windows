@@ -217,6 +217,20 @@ CREATE TABLE IF NOT EXISTS budget_lignes (
   UNIQUE (exercice_id, code)
 );
 CREATE INDEX IF NOT EXISTS idx_budget_lignes_exercice ON budget_lignes(exercice_id);
+
+ALTER TABLE budget_lignes
+  ADD COLUMN IF NOT EXISTS axe_fonds_id UUID REFERENCES axes_analytiques(id);
+ALTER TABLE budget_lignes
+  ADD COLUMN IF NOT EXISTS axe_bailleur_id UUID REFERENCES axes_analytiques(id);
+
+-- Seed budget sans axe : rattacher au projet DINAC (PRJ-DN03) si présent.
+UPDATE budget_lignes bl
+SET axe_projet_id = a.id, modifie_le = NOW()
+FROM axes_analytiques a
+WHERE a.code = 'PRJ-DN03' AND a.type_axe = 'projet'
+  AND bl.axe_projet_id IS NULL
+  AND bl.axe_fonds_id IS NULL
+  AND bl.axe_bailleur_id IS NULL;
 `;
 
 export async function ensureSycebnlSchema(): Promise<void> {

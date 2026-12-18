@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -11,10 +11,20 @@ type BudgetLigne = {
   compte_prefixe: string;
   montant_previsionnel: number;
   axe_projet_id: string | null;
+  axe_fonds_id: string | null;
+  axe_bailleur_id: string | null;
   actif: boolean;
+  axe_code?: string | null;
+  axe_libelle?: string | null;
+  axe_type?: string | null;
 };
 
-type AxeProjet = { id: string; code: string; libelle: string };
+type AxeOption = {
+  id: string;
+  code: string;
+  libelle: string;
+  type_axe: "projet" | "fonds" | "bailleur";
+};
 
 function money(n: number) {
   return Number(n || 0).toLocaleString("fr-FR", {
@@ -23,14 +33,26 @@ function money(n: number) {
   });
 }
 
+function axeValue(l: BudgetLigne) {
+  return l.axe_projet_id || l.axe_fonds_id || l.axe_bailleur_id || "";
+}
+
+function axeTypeOf(l: BudgetLigne): string {
+  if (l.axe_type) return l.axe_type;
+  if (l.axe_projet_id) return "projet";
+  if (l.axe_fonds_id) return "fonds";
+  if (l.axe_bailleur_id) return "bailleur";
+  return "";
+}
+
 export function ParametresBudgetClient({
   lignes: initial,
-  axesProjet,
+  axes,
   canWrite,
   exerciceCode,
 }: {
   lignes: BudgetLigne[];
-  axesProjet: AxeProjet[];
+  axes: AxeOption[];
   canWrite: boolean;
   exerciceCode: string;
 }) {
@@ -41,10 +63,18 @@ export function ParametresBudgetClient({
   const [libelle, setLibelle] = useState("");
   const [prefixe, setPrefixe] = useState("");
   const [montant, setMontant] = useState("0");
-  const [axeProjetId, setAxeProjetId] = useState("");
+  const [axeId, setAxeId] = useState("");
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setLignes(initial);
+  }, [initial]);
+
+  const projets = axes.filter((a) => a.type_axe === "projet");
+  const fonds = axes.filter((a) => a.type_axe === "fonds");
+  const bailleurs = axes.filter((a) => a.type_axe === "bailleur");
 
   function resetForm() {
     setEditId(null);
@@ -52,7 +82,7 @@ export function ParametresBudgetClient({
     setLibelle("");
     setPrefixe("");
     setMontant("0");
-    setAxeProjetId("");
+    setAxeId("");
   }
 
   function charger(l: BudgetLigne) {
@@ -61,7 +91,7 @@ export function ParametresBudgetClient({
     setLibelle(l.libelle);
     setPrefixe(l.compte_prefixe);
     setMontant(String(l.montant_previsionnel));
-    setAxeProjetId(l.axe_projet_id || "");
+    setAxeId(axeValue(l));
     setMsg("");
     setErreur("");
   }
@@ -69,6 +99,11 @@ export function ParametresBudgetClient({
   async function soumettre(e: FormEvent) {
     e.preventDefault();
     if (!canWrite || busy) return;
+    if (!axeId) {
+      setErreur("Choisissez un projet ou un financement (fonds / bailleur).");
+      return;
+    }
+    const selected = axes.find((a) => a.id === axeId);
     setBusy(true);
     setMsg("");
     setErreur("");
@@ -83,7 +118,8 @@ export function ParametresBudgetClient({
           libelle,
           comptePrefixe: prefixe,
           montantPrevisionnel: Number(montant),
-          axeProjetId: axeProjetId || null,
+          axeFinancementId: axeId,
+          axeType: selected?.type_axe || null,
         }),
       });
       const data = await res.json();
@@ -145,7 +181,11 @@ export function ParametresBudgetClient({
             pour la période / exercice).
           </li>
           <li>
-            Optionnel : rattacher la ligne à un <strong>axe projet</strong>.
+            <strong>Obligatoire</strong> : rattacher la ligne à un{" "}
+            <strong>projet</strong> ou un <strong>financement</strong> (fonds /
+            bailleur). Les soldes fonds décaissés / utilisés / disponibles se
+            calculent ensuite par projet dans{" "}
+            <Link href="/parametres-projets">Paramètres → Projets</Link>.
           </li>
           <li>
             Consulter le réalisé et les écarts dans{" "}
@@ -201,30 +241,61 @@ export function ParametresBudgetClient({
               />
             </label>
             <label>
-              Projet (optionnel)
-              {axesProjet.length > 0 ? (
+              Projet ou financement
+              {axes.length > 0 ? (
                 <select
-                  value={axeProjetId}
-                  onChange={(e) => setAxeProjetId(e.target.value)}
+                  value={axeId}
+                  onChange={(e) => setAxeId(e.target.value)}
+                  required
                 >
-                  <option value="">—</option>
-                  {axesProjet.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.code} — {a.libelle}
-                    </option>
-                  ))}
+                  <option value="">— Choisir —</option>
+                  {projets.length > 0 ? (
+                    <optgroup label="Projets">
+                      {projets.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.code} — {a.libelle}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
+                  {fonds.length > 0 ? (
+                    <optgroup label="Fonds (financement)">
+                      {fonds.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.code} — {a.libelle}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
+                  {bailleurs.length > 0 ? (
+                    <optgroup label="Bailleurs (financement)">
+                      {bailleurs.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.code} — {a.libelle}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
                 </select>
               ) : (
                 <span className="page-sub">
-                  Aucun projet actif — créez-en un dans{" "}
+                  Aucun axe actif — créez un projet dans{" "}
                   <Link href="/parametres-projets">Paramètres → Projets</Link>.
                 </span>
               )}
             </label>
           </div>
           <div style={{ marginTop: "0.75rem", display: "flex", gap: "0.5rem" }}>
-            <button className="btn" type="submit" disabled={busy}>
-              {busy ? "Enregistrement…" : editId ? "Mettre à jour" : "Enregistrer"}
+            <button
+              className="btn"
+              type="submit"
+              disabled={busy || axes.length === 0}
+            >
+              {busy
+                ? "Enregistrement…"
+                : editId
+                  ? "Mettre à jour"
+                  : "Enregistrer"}
             </button>
             {editId ? (
               <button
@@ -257,6 +328,7 @@ export function ParametresBudgetClient({
               <th>Code</th>
               <th>Libellé</th>
               <th>Préfixe</th>
+              <th>Projet / financement</th>
               <th className="num">Prévisionnel</th>
               <th>Actif</th>
               {canWrite ? <th></th> : null}
@@ -268,6 +340,18 @@ export function ParametresBudgetClient({
                 <td>{l.code}</td>
                 <td>{l.libelle}</td>
                 <td>{l.compte_prefixe}</td>
+                <td>
+                  {l.axe_code ? (
+                    <>
+                      {l.axe_code}
+                      {l.axe_type ? (
+                        <span className="muted"> · {axeTypeOf(l)}</span>
+                      ) : null}
+                    </>
+                  ) : (
+                    <span style={{ color: "#8b2e2e" }}>À rattacher</span>
+                  )}
+                </td>
                 <td className="num">{money(l.montant_previsionnel)}</td>
                 <td>{l.actif ? "oui" : "non"}</td>
                 {canWrite ? (
@@ -294,7 +378,7 @@ export function ParametresBudgetClient({
             ))}
             {lignes.length === 0 ? (
               <tr>
-                <td colSpan={canWrite ? 6 : 5} className="muted">
+                <td colSpan={canWrite ? 7 : 6} className="muted">
                   Aucune ligne — le seed se crée à l’ouverture de la page États.
                 </td>
               </tr>
