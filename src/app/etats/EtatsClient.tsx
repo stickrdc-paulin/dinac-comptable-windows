@@ -35,6 +35,7 @@ type BilanPoste = {
   code: string;
   libelle: string;
   montant: number;
+  montantCdf?: number | null;
   montantUsd?: number | null;
   montantN1?: number | null;
   variation?: number | null;
@@ -280,7 +281,12 @@ function BilanTable({
                 ) : (
                   <>
                     <td className="num">
-                      <strong>{money(p.montant, "CDF")}</strong>
+                      <strong>
+                        {fmtBilanCell(
+                          p.montantCdf != null ? p.montantCdf : 0,
+                          "CDF"
+                        )}
+                      </strong>
                     </td>
                     <td className="num">
                       <strong>{fmtBilanCell(p.montantUsd, "USD")}</strong>
@@ -289,11 +295,11 @@ function BilanTable({
                 )}
               </tr>
               {p.lignes.map((l) => {
-                const bi = !!l.biDevises;
-                const cdfAffiche = bi
-                  ? l.montantCdf
-                  : l.montant;
-                const usdAffiche = bi ? l.montantUsd : null;
+                // Natifs uniquement (jamais la contrevaleur `montant` en colonne CDF).
+                const cdfAffiche =
+                  l.montantCdf != null ? l.montantCdf : 0;
+                const usdAffiche =
+                  l.montantUsd != null ? l.montantUsd : 0;
                 return (
                   <tr key={`${p.code}-${l.numero}`}>
                     <td>{l.numero}</td>
@@ -389,11 +395,11 @@ function BilanBlock({
         </p>
         {bilan.multiDevises && bilan.tresorerie ? (
           <p className="page-sub" style={{ marginBottom: 0 }}>
-            Trésorerie soldes natifs —{" "}
+            Soldes natifs (comme la Balance) — trésorerie{" "}
             <strong>{money(bilan.tresorerie.CDF, "CDF")}</strong> ·{" "}
             <strong>{money(bilan.tresorerie.USD, "USD")}</strong>
-            {" "}(pas de contrevaleur fictive ; totaux Actif=Passif en{" "}
-            {bilan.devisePrincipale || "CDF"})
+            {" "}· colonnes CDF|USD = natifs réels (pas de contrevaleur fictive) ;
+            totaux Actif=Passif en {bilan.devisePrincipale || "CDF"}
           </p>
         ) : null}
       </div>

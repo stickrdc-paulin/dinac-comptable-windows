@@ -1,8 +1,9 @@
 /**
  * Bilan professionnel OHADA SYCEBNL (EBNL) — ESM (web / Android).
- * Stick : trésorerie bi-devises = soldes natifs CDF|USD (pas de contrevaleur fictive
- * pour remplir l’autre colonne). Totaux Actif=Passif en devise principale (CDF /
- * contrevaleur d’équilibre uniquement pour l’identité comptable).
+ * Stick : colonnes CDF|USD = soldes natifs pour TOUS les comptes (pas seulement
+ * trésorerie ; pas de contrevaleur fictive pour remplir l’autre colonne).
+ * Totaux Actif=Passif en devise principale (CDF / contrevaleur d’équilibre
+ * uniquement pour l’identité comptable — champ `montant`).
  */
 
 function roundMoney(n) {
@@ -149,15 +150,14 @@ function lignePoste(c, montant, libelleSuffix, extras) {
   if (extras && typeof extras === "object") {
     Object.assign(out, extras);
   }
-  if (multi) {
-    out.biDevises = true;
-    out.montantCdf = roundMoney(
-      extras && extras.montantCdf != null ? extras.montantCdf : c.montant_cdf
-    );
-    out.montantUsd = roundMoney(
-      extras && extras.montantUsd != null ? extras.montantUsd : c.montant_usd
-    );
-  }
+  // Toujours exposer les natifs (alignement Balance) — jamais null → « 0,00 USD » trompeur.
+  out.biDevises = true;
+  out.montantCdf = roundMoney(
+    extras && extras.montantCdf != null ? extras.montantCdf : c.montant_cdf || 0
+  );
+  out.montantUsd = roundMoney(
+    extras && extras.montantUsd != null ? extras.montantUsd : c.montant_usd || 0
+  );
   return out;
 }
 
@@ -179,10 +179,17 @@ function poste(code, libelle, lignes) {
   return {
     code,
     libelle,
+    // `montant` = contrevaleur CDF (identité Actif=Passif).
     montant: roundMoney(
       detail
         .filter((l) => Math.abs(Number(l.montant || 0)) > 0.0001)
         .reduce((s, l) => s + l.montant, 0)
+    ),
+    // Affichage colonnes = natifs (somme des lignes).
+    montantCdf: roundMoney(
+      detail
+        .filter((l) => Math.abs(Number(l.montantCdf || 0)) > 0.0001)
+        .reduce((s, l) => s + Number(l.montantCdf || 0), 0)
     ),
     montantUsd: roundMoney(
       detail
@@ -196,51 +203,41 @@ function poste(code, libelle, lignes) {
 function repartir(soldes, versPositif, versNegatif, suffixNegatif) {
   for (const c of soldes || []) {
     const m = Number(c.montant || 0);
+    const mc = Number(c.montant_cdf || 0);
+    const mu = Number(c.montant_usd || 0);
     // Solde 0 / sans mouvement : côté naturel (actif / passif), pas d’exclusion.
-    if (Math.abs(m) < 0.0001) {
-      if (c.treso_multi) {
-        const mc = Number(c.montant_cdf || 0);
-        const mu = Number(c.montant_usd || 0);
-        if (Math.abs(mc) < 0.0001 && Math.abs(mu) < 0.0001) {
-          versPositif.push(
-            lignePoste(c, 0, null, { montantCdf: 0, montantUsd: 0 })
-          );
-          continue;
-        }
-      } else {
-        versPositif.push(lignePoste(c, 0));
-        continue;
-      }
-    }
-    if (c.treso_multi) {
-      const mc = Number(c.montant_cdf || 0);
-      const mu = Number(c.montant_usd || 0);
-      // Découvert : solde CV négatif → passif (découvert).
-      if (m < 0) {
-        versNegatif.push(
-          lignePoste(c, -m, suffixNegatif || " — découvert bancaire", {
-            montantCdf: mc < 0 ? -mc : 0,
-            montantUsd: mu < 0 ? -mu : 0,
-          })
-        );
-        // Partie positive éventuelle d’une devise (rare) reste à l’actif.
-        if (mc > 0 || mu > 0) {
-          versPositif.push(
-            lignePoste(c, Math.max(0, m), null, {
-              montantCdf: Math.max(0, mc),
-              montantUsd: Math.max(0, mu),
-            })
-          );
-        }
-        continue;
-      }
+    if (Math.abs(m) < 0.0001 && Math.abs(mc) < 0.0001 && Math.abs(mu) < 0.0001) {
       versPositif.push(
-        lignePoste(c, m, null, { montantCdf: mc, montantUsd: mu })
+        lignePoste(c, 0, null, { montantCdf: 0, montantUsd: 0 })
       );
       continue;
     }
-    if (m > 0) versPositif.push(lignePoste(c, m));
-    else versNegatif.push(lignePoste(c, -m, suffixNegatif || " (solde contraire)"));
+    // Découvert / solde CV négatif → reclassement passif ; natifs abs(négatifs).
+    if (m < 0 || (Math.abs(m) < 0.0001 && (mc < 0 || mu < 0))) {
+      versNegatif.push(
+        lignePoste(
+          c,
+          Math.abs(m) || Math.abs(mc) + Math.abs(mu),
+          suffixNegatif || " (solde contraire)",
+          {
+            montantCdf: mc < 0 ? -mc : 0,
+            montantUsd: mu < 0 ? -mu : 0,
+          }
+        )
+      );
+      if (mc > 0 || mu > 0) {
+        versPositif.push(
+          lignePoste(c, Math.max(0, m), null, {
+            montantCdf: Math.max(0, mc),
+            montantUsd: Math.max(0, mu),
+          })
+        );
+      }
+      continue;
+    }
+    versPositif.push(
+      lignePoste(c, m, null, { montantCdf: mc, montantUsd: mu })
+    );
   }
 }
 
@@ -367,12 +364,16 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
           ? "Résultat net de l'exercice (excédent)"
           : "Résultat net de l'exercice (déficit)",
       montant: roundMoney(resultat),
+      montantCdf: roundMoney(resultat),
       montantUsd: 0,
       lignes: [
         {
           numero: "RN",
           libelle: "Produits − charges (classes 6 et 7)",
           montant: roundMoney(resultat),
+          biDevises: true,
+          montantCdf: roundMoney(resultat),
+          montantUsd: 0,
         },
       ],
     },
@@ -416,7 +417,7 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     norme: "OHADA SYCEBNL (EBNL)",
     titre: "Bilan",
     sousTitre:
-      "Situation financière — totaux en devise principale (CDF) ; trésorerie en soldes natifs CDF | USD (sans contrevaleur fictive)",
+      "Situation financière — totaux Actif=Passif en CDF ; colonnes CDF | USD = soldes natifs (sans contrevaleur fictive)",
     date: (meta && meta.date) || new Date().toISOString().slice(0, 10),
     libelleEntite: (meta && meta.libelleEntite) || "",
     exercice: (meta && meta.exercice) || "",
