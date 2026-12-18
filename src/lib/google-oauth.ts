@@ -158,7 +158,7 @@ export async function exchangeGoogleCode(
 
 /** Deep link natif après OAuth (Windows / Android). */
 export function nativeDeepLink(opts: {
-  status: "ok" | "pending" | "refuse" | "error";
+  status: "ok" | "pending" | "refuse" | "domain_refuse" | "error";
   token?: string;
   expireLe?: string;
   email?: string;

@@ -4,6 +4,10 @@ import type { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { query } from "./db";
 import type { Role } from "./roles";
+import {
+  isUNESCOEmail,
+  UNESCO_EMAIL_REFUS_MESSAGE,
+} from "./unesco-email";
 
 export type SessionUser = {
   id: string;
@@ -50,6 +54,11 @@ export type GoogleAuthOutcome =
       email: string;
       nomComplet: string;
       created: boolean;
+    }
+  | {
+      status: "domain_refuse";
+      email: string;
+      message: string;
     }
   | {
       status: "session_limit";
@@ -359,6 +368,8 @@ async function uniqueGoogleLogin(email: string): Promise<string> {
 
 /**
  * Connexion / inscription Gmail.
+ * Nouveau compte → uniquement si e-mail UNESCO (@unesco.org) ; sinon refus
+ * explicite (les comptes démo login/mot de passe ne sont pas concernés).
  * Nouveau compte → non opérationnel (en_attente). Rôle technique provisoire
  * `consultation` ; l’Ordonnateur attribue le rôle réel à la validation.
  * Compte déjà actif lié → session immédiate (sous réserve des limites sessions).
@@ -406,6 +417,16 @@ export async function loginOrRegisterWithGoogle(
         [user.id, profile.sub, profile.email]
       );
     }
+  }
+
+  // Création / première demande uniquement — comptes déjà en base (actifs ou
+  // en attente) continuent ; les logins démo passent par mot de passe.
+  if (!user && !isUNESCOEmail(profile.email)) {
+    return {
+      status: "domain_refuse",
+      email: profile.email,
+      message: UNESCO_EMAIL_REFUS_MESSAGE,
+    };
   }
 
   if (!user) {

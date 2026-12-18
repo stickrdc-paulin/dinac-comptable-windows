@@ -121,6 +121,24 @@ export async function GET(req: Request) {
     });
   }
 
+  if (outcome.status === "domain_refuse") {
+    if (native) {
+      return htmlBridge(
+        nativeDeepLink({
+          status: "domain_refuse",
+          email: outcome.email,
+          message: outcome.message,
+        }),
+        outcome.message
+      );
+    }
+    return loginRedirect(req, {
+      gmail: "domaine",
+      email: outcome.email,
+      msg: outcome.message,
+    });
+  }
+
   if (outcome.status === "refuse") {
     if (native) {
       return htmlBridge(
@@ -148,6 +166,8 @@ export async function GET(req: Request) {
   }
 
   if (outcome.status !== "ok") {
+    const _exhaustive: never = outcome;
+    void _exhaustive;
     return loginRedirect(req, {
       gmail: "erreur",
       msg: "Résultat Google inattendu.",

@@ -32,6 +32,15 @@ function gmailMessage(
         kind: "err",
         text: `Inscription refusée${email ? ` (${email})` : ""}. Contactez l’Ordonnateur.`,
       };
+    case "domaine":
+      return {
+        kind: "err",
+        text:
+          msg ||
+          `Seules les adresses e-mail UNESCO (@unesco.org) peuvent demander un compte` +
+            (email ? ` — ${email} n’est pas autorisée` : "") +
+            ". Les comptes démo restent disponibles ci-dessous.",
+      };
     case "config":
       return {
         kind: "err",
@@ -117,7 +126,8 @@ function LoginForm() {
       <form className="login-card" onSubmit={onSubmit}>
         <h1>DINAC Comptable</h1>
         <p className="muted">
-          Connexion nominative — comptes démo ou Gmail (validation Ordonnateur).
+          Connexion nominative — comptes démo ou Google (adresse UNESCO
+          @unesco.org, validation Ordonnateur).
         </p>
 
         <div className="gmail-login-block">
@@ -128,9 +138,10 @@ function LoginForm() {
             Continuer avec Google
           </a>
           <p className="muted gmail-hint">
-            Nouveau compte Gmail : en attente jusqu’à validation par
-            l’Ordonnateur, qui attribue le rôle. Pas de mot de passe Gmail
-            stocké.
+            Nouveau compte : uniquement avec une adresse e-mail UNESCO
+            (@unesco.org). La demande reste en attente jusqu’à validation par
+            l’Ordonnateur, qui attribue le rôle. Pas de mot de passe Google
+            stocké. Les comptes démo ci-dessous restent utilisables.
             {gmailEnabled === false
               ? " (Credentials Google encore absents sur le serveur — bouton prêt dès configuration.)"
               : ""}

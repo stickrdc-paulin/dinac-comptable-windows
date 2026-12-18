@@ -105,13 +105,16 @@ const FAQ = [
   },
   {
     id: "gmail",
-    titre: "Comment valider un compte Gmail ?",
+    titre: "Comment valider un compte Google (UNESCO) ?",
     corps: (
       <>
         <ol>
           <li>
-            La personne se connecte avec « Continuer avec Google » : le compte
-            reste <strong>en attente</strong> (non opérationnel).
+            La personne se connecte avec « Continuer avec Google » en utilisant
+            une adresse <strong>@unesco.org</strong> (les autres domaines sont
+            refusés). Le compte reste <strong>en attente</strong> (non
+            opérationnel). Les comptes démo login/mot de passe ne sont pas
+            concernés.
           </li>
           <li>
             L&apos;Ordonnateur ouvre{" "}
