@@ -40,7 +40,6 @@ export async function POST(req: Request) {
   const typeCompte = String(body?.type_compte || "");
   const sensSolde = String(body?.sens_solde || "");
   const mode = String(body?.mode || "").trim().toLowerCase();
-  const deviseRaw = body?.devise;
   /** Même numéro, 2 soldes CDF+USD (modèle Stick trésorerie). */
   const tresoMulti =
     mode === "treso_multi" ||
