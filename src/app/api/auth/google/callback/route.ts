@@ -103,87 +103,85 @@ export async function GET(req: Request) {
     });
   }
 
-  if (outcome.status === "pending") {
-    if (native) {
-      return htmlBridge(
-        nativeDeepLink({
-          status: "pending",
-          email: outcome.email,
-        }),
-        outcome.created
-          ? `Demande enregistrée pour ${outcome.email}. Un Ordonnateur doit valider votre compte et attribuer un rôle avant toute connexion.`
-          : `Votre compte ${outcome.email} est encore en attente de validation par un Ordonnateur.`
-      );
+  switch (outcome.status) {
+    case "pending": {
+      if (native) {
+        return htmlBridge(
+          nativeDeepLink({
+            status: "pending",
+            email: outcome.email,
+          }),
+          outcome.created
+            ? `Demande enregistrée pour ${outcome.email}. Un Ordonnateur doit valider votre compte et attribuer un rôle avant toute connexion.`
+            : `Votre compte ${outcome.email} est encore en attente de validation par un Ordonnateur.`
+        );
+      }
+      return loginRedirect(req, {
+        gmail: outcome.created ? "inscrit" : "attente",
+        email: outcome.email,
+      });
     }
-    return loginRedirect(req, {
-      gmail: outcome.created ? "inscrit" : "attente",
-      email: outcome.email,
-    });
-  }
-
-  if (outcome.status === "domain_refuse") {
-    if (native) {
-      return htmlBridge(
-        nativeDeepLink({
-          status: "domain_refuse",
-          email: outcome.email,
-          message: outcome.message,
-        }),
-        outcome.message
-      );
+    case "domain_refuse": {
+      if (native) {
+        return htmlBridge(
+          nativeDeepLink({
+            status: "domain_refuse",
+            email: outcome.email,
+            message: outcome.message,
+          }),
+          outcome.message
+        );
+      }
+      return loginRedirect(req, {
+        gmail: "domaine",
+        email: outcome.email,
+        msg: outcome.message,
+      });
     }
-    return loginRedirect(req, {
-      gmail: "domaine",
-      email: outcome.email,
-      msg: outcome.message,
-    });
-  }
-
-  if (outcome.status === "refuse") {
-    if (native) {
-      return htmlBridge(
-        nativeDeepLink({ status: "refuse", email: outcome.email }),
-        `Inscription refusée pour ${outcome.email}. Contactez l’Ordonnateur.`
-      );
+    case "refuse": {
+      if (native) {
+        return htmlBridge(
+          nativeDeepLink({ status: "refuse", email: outcome.email }),
+          `Inscription refusée pour ${outcome.email}. Contactez l’Ordonnateur.`
+        );
+      }
+      return loginRedirect(req, { gmail: "refuse", email: outcome.email });
     }
-    return loginRedirect(req, { gmail: "refuse", email: outcome.email });
-  }
-
-  if (outcome.status === "session_limit") {
-    if (native) {
-      return htmlBridge(
-        nativeDeepLink({
-          status: "error",
-          message: outcome.message,
-        }),
-        outcome.message
-      );
+    case "session_limit": {
+      if (native) {
+        return htmlBridge(
+          nativeDeepLink({
+            status: "error",
+            message: outcome.message,
+          }),
+          outcome.message
+        );
+      }
+      return loginRedirect(req, {
+        gmail: "sessions",
+        msg: outcome.message,
+      });
     }
-    return loginRedirect(req, {
-      gmail: "sessions",
-      msg: outcome.message,
-    });
+    case "ok": {
+      if (native) {
+        return htmlBridge(
+          nativeDeepLink({
+            status: "ok",
+            token: outcome.result.token,
+            expireLe: outcome.result.expireLe,
+          }),
+          `Connexion réussie (${outcome.result.user.nomComplet}). Ouverture de l’application…`
+        );
+      }
+      return NextResponse.redirect(new URL("/", publicOrigin(req)));
+    }
+    default: {
+      const _exhaustive: never = outcome;
+      void _exhaustive;
+      return loginRedirect(req, {
+        gmail: "erreur",
+        msg: "Résultat Google inattendu.",
+      });
+    }
   }
-
-  if (outcome.status !== "ok") {
-    const _exhaustive: never = outcome;
-    void _exhaustive;
-    return loginRedirect(req, {
-      gmail: "erreur",
-      msg: "Résultat Google inattendu.",
-    });
-  }
-
-  if (native) {
-    return htmlBridge(
-      nativeDeepLink({
-        status: "ok",
-        token: outcome.result.token,
-        expireLe: outcome.result.expireLe,
-      }),
-      `Connexion réussie (${outcome.result.user.nomComplet}). Ouverture de l’application…`
-    );
-  }
-
-  return NextResponse.redirect(new URL("/", publicOrigin(req)));
 }

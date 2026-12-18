@@ -50,7 +50,13 @@ export type PasswordLoginOutcome =
 export type GoogleAuthOutcome =
   | { status: "ok"; result: LoginResult }
   | {
-      status: "pending" | "refuse";
+      status: "pending";
+      email: string;
+      nomComplet: string;
+      created: boolean;
+    }
+  | {
+      status: "refuse";
       email: string;
       nomComplet: string;
       created: boolean;
