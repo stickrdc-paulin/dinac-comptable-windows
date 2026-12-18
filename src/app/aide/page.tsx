@@ -41,34 +41,32 @@ const FAQ = [
   },
   {
     id: "recu-fonds",
-    titre: "Comment approvisionner une caisse ou une banque ?",
+    titre: "Comment saisir l’argent reçu des tiers (subventions / dons) ?",
     corps: (
       <>
         <ol>
           <li>
-            Ouvrir{" "}
-            <Link href="/tresorerie">Trésorerie / reçu de fonds</Link>.
+            Menu Saisie →{" "}
+            <Link href="/tresorerie">
+              Reçu de fonds (encaissement tiers)
+            </Link>
+            .
           </li>
           <li>
-            Choisir la <strong>destination</strong> : caisse (journal CA) ou
-            banque (journal BQ) — un don bailleur peut aller sur l&apos;une ou
-            l&apos;autre.
+            Destination : caisse <strong>531000</strong> (journal CA) ou banque{" "}
+            <strong>521000</strong> (journal BQ).
           </li>
           <li>
-            Choisir la <strong>contrepartie</strong> : fonds propres (101000),
-            don bailleur 408000, ou recettes / subventions 701000.
+            Origine : subvention/don <strong>701000</strong>, créance bailleur{" "}
+            <strong>408000</strong>, ou fonds propres <strong>101000</strong>.
           </li>
           <li>
-            Joindre le <strong>reçu de fonds</strong> (n° de pièce et/ou
-            fichier) — obligatoire, pas de motif d&apos;absence.
+            Joindre le <strong>reçu de fonds</strong> (n° et/ou fichier) —
+            obligatoire.
           </li>
           <li>
-            Ensuite seulement les sorties (paiements) voient le vrai solde.
-          </li>
-          <li>
-            <strong>Logisticien</strong> : mise à disposition (D 467100 / C
-            caisse) puis retour avec pièces d&apos;achat (charges + solde
-            rendu). Remise caisse → banque : même page.
+            Ensuite les sorties voient le vrai solde. Logisticien : mise à
+            disposition (467100) puis retour justifié — même écran.
           </li>
         </ol>
       </>

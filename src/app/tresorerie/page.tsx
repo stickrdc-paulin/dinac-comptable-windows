@@ -35,11 +35,11 @@ export default async function TresoreriePage() {
 
   return (
     <AppFrame>
-      <h1>Trésorerie — reçu de fonds &amp; avances</h1>
+      <h1>Reçu de fonds — encaissement tiers</h1>
       <p className="page-sub">
-        Approvisionner caisse/banque (fonds propres ou don bailleur), mise à
-        disposition logisticien (467100), retour justifié (charges + solde
-        rendu), remise caisse → banque. Pièce obligatoire.
+        Saisir l’argent reçu des tiers (subventions, dons, bailleurs) pour
+        alimenter la caisse ou la banque — pièce obligatoire. Puis avances
+        logisticien, retour justifié, remise caisse → banque.
       </p>
       <TresorerieClient
         soldesInitial={soldes}

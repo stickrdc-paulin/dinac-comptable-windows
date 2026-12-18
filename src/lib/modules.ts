@@ -37,7 +37,7 @@ export const MODULES = [
   {
     id: 17,
     slug: "tresorerie",
-    titre: "Trésorerie / reçu de fonds",
+    titre: "Reçu de fonds (encaissement tiers)",
     groupe: "saisie" as const,
     statut: "actif" as const,
   },

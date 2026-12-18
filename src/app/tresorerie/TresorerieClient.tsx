@@ -104,7 +104,7 @@ export function TresorerieClient({
       ""
   );
   const [contrepartie, setContrepartie] =
-    useState<ContrepartieDepot>("fonds_propres");
+    useState<ContrepartieDepot>("bailleur_701");
   const [montantDepot, setMontantDepot] = useState("");
   const [dateDepot, setDateDepot] = useState(dateInitiale);
   const [pieceDepot, setPieceDepot] = useState("");
@@ -510,11 +510,14 @@ export function TresorerieClient({
 
       {canWrite ? (
         <form className="panel" onSubmit={soumettreRecu}>
-          <h2>Reçu de fonds (approvisionnement)</h2>
+          <h2>Reçu de fonds — encaissement tiers</h2>
           <p className="page-sub" style={{ marginTop: 0 }}>
-            Débit caisse <strong>ou</strong> banque · crédit fonds propres ou
-            bailleur (don / recettes). Journal CA ou BQ selon la destination.
-            Pièce obligatoire (n° de reçu et/ou fichier).
+            Introduire l’argent reçu (subvention, don, bailleur ou fonds
+            propres) : débit caisse <strong>531000</strong> ou banque{" "}
+            <strong>521000</strong> · crédit <strong>701000</strong>{" "}
+            (subventions), <strong>408000</strong> (créance bailleur) ou{" "}
+            <strong>101000</strong> (fonds propres). Journal CA ou BQ. Pièce
+            obligatoire.
           </p>
           <div className="grid-form">
             <label>
@@ -534,21 +537,21 @@ export function TresorerieClient({
               </select>
             </label>
             <label>
-              Contrepartie
+              Origine des fonds (contrepartie crédit)
               <select
                 value={contrepartie}
                 onChange={(e) =>
                   setContrepartie(e.target.value as ContrepartieDepot)
                 }
               >
-                <option value="fonds_propres">
-                  Fonds propres (101000)
+                <option value="bailleur_701">
+                  Subvention / don — 701000
                 </option>
                 <option value="bailleur_408">
-                  Don bailleur — 408000 (ressources à recevoir)
+                  Créance bailleur — 408000
                 </option>
-                <option value="bailleur_701">
-                  Recette bailleur — 701000 (subventions)
+                <option value="fonds_propres">
+                  Fonds propres — 101000
                 </option>
               </select>
             </label>

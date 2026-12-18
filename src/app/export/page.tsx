@@ -2,6 +2,8 @@ import { AppFrame } from "@/components/AppFrame";
 import { getExerciceCourant } from "@/lib/exercice";
 import Link from "next/link";
 
+export const dynamic = "force-dynamic";
+
 const EXPORTS = [
   {
     type: "bilan",
