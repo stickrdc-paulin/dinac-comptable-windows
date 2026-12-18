@@ -40,34 +40,34 @@ const FAQ = [
     ),
   },
   {
-    id: "recu-fonds",
-    titre: "Comment saisir l’argent reçu des tiers (subventions / dons) ?",
+    id: "fonds-tiers",
+    titre: "Comment saisir les fonds reçus (subventions, dons, prêts) ?",
     corps: (
       <>
         <ol>
           <li>
             Menu Saisie →{" "}
-            <Link href="/tresorerie">
-              Reçu de fonds (encaissement tiers)
-            </Link>
-            .
+            <Link href="/ecritures">Saisie d&apos;écritures</Link> (journal CA
+            ou BQ).
           </li>
           <li>
-            Destination : caisse <strong>531000</strong> (journal CA) ou banque{" "}
-            <strong>521000</strong> (journal BQ).
+            Débit : caisse <strong>531000</strong> ou banque{" "}
+            <strong>521000</strong>.
           </li>
           <li>
-            Origine : subvention/don <strong>701000</strong>, prêt/emprunt{" "}
-            <strong>161000</strong>, créance bailleur <strong>408000</strong>,
-            ou fonds propres <strong>101000</strong>.
+            Crédit : <strong>701000</strong> Subventions,{" "}
+            <strong>751000</strong> Autres ressources, <strong>161000</strong>{" "}
+            Emprunts/prêts, <strong>408000</strong> créance bailleur, ou{" "}
+            <strong>101000</strong> fonds propres.
           </li>
           <li>
-            Joindre le <strong>reçu de fonds</strong> (n° et/ou fichier) —
-            obligatoire.
+            N° de pièce / justificatif obligatoire sur les journaux de
+            trésorerie.
           </li>
           <li>
-            Ensuite les sorties voient le vrai solde. Logisticien : mise à
-            disposition (467100) puis retour justifié — même écran.
+            Avance logisticien : D <strong>467100</strong> / C caisse ; retour :
+            D charge (+ D caisse si solde rendu) / C 467100 — même saisie
+            d&apos;écritures.
           </li>
         </ol>
       </>

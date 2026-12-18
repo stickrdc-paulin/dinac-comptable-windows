@@ -474,11 +474,14 @@ export function EcrituresClient({
         <form className="panel" onSubmit={soumettre}>
           <h2>Nouvelle écriture · SYCEBNL</h2>
           <p className="page-sub" style={{ marginTop: 0 }}>
-            Une seule somme : débit + contrepartie. Comptes USD ou CDF — si les
-            devises diffèrent, conversion au taux du jour (paramètre admin,
-            non modifiable ici). Les sorties de trésorerie (caisse, banque,
-            mobile money) exigent un solde suffisant. Axes + pièce pour
-            trésorerie / dépense.
+            Une seule somme : débit + contrepartie. Fonds reçus des tiers :
+            débit caisse <strong>531000</strong> ou banque{" "}
+            <strong>521000</strong>, crédit <strong>701000</strong>{" "}
+            (subventions), <strong>751000</strong> (autres ressources),{" "}
+            <strong>161000</strong> (prêt) ou <strong>101000</strong> (fonds
+            propres). Les sorties de trésorerie exigent un solde suffisant ;
+            les entrées (débit caisse/banque) non. Pièce obligatoire pour
+            journal CA / BQ / MM et charges.
           </p>
           <div className="grid-form">
             <label>

@@ -35,13 +35,6 @@ export const MODULES = [
     statut: "actif" as const,
   },
   {
-    id: 17,
-    slug: "tresorerie",
-    titre: "Reçu de fonds (encaissement tiers)",
-    groupe: "saisie" as const,
-    statut: "actif" as const,
-  },
-  {
     id: 3,
     slug: "journaux",
     titre: "Journaux",

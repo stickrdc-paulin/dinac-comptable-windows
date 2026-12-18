@@ -1,54 +1,9 @@
-import { AppFrame } from "@/components/AppFrame";
-import { getCurrentUser } from "@/lib/auth";
-import { query } from "@/lib/db";
-import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
-import { canManageUsers, canSaisirEcritures } from "@/lib/roles";
-import {
-  ensureComptesTresorerieCles,
-  listerComptesCharges,
-  listerSoldesTresorerie,
-} from "@/lib/tresorerie-ops";
-import { TresorerieClient } from "./TresorerieClient";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-export default async function TresoreriePage() {
-  const user = await getCurrentUser();
-  await ensureSycebnlSchema();
-  if (user) {
-    await ensureComptesTresorerieCles(user.id);
-  }
-  const [soldes, charges] = await Promise.all([
-    listerSoldesTresorerie(),
-    listerComptesCharges(),
-  ]);
-  const axes = await query<{
-    id: string;
-    code: string;
-    libelle: string;
-    type_axe: string;
-  }>(
-    `SELECT id, code, libelle, type_axe FROM axes_analytiques
-     WHERE actif = TRUE ORDER BY type_axe, code`
-  );
-  const today = new Date().toISOString().slice(0, 10);
-
-  return (
-    <AppFrame>
-      <h1>Reçu de fonds — encaissement tiers</h1>
-      <p className="page-sub">
-        Saisir l’argent reçu (subventions, dons, prêts, fonds propres) pour
-        alimenter la caisse ou la banque — pièce obligatoire. Puis avances
-        logisticien, retour justifié, remise caisse → banque.
-      </p>
-      <TresorerieClient
-        soldesInitial={soldes}
-        charges={charges}
-        axes={axes.rows}
-        canWrite={user ? canSaisirEcritures(user.role) : false}
-        canReset={user ? canManageUsers(user.role) : false}
-        dateInitiale={today}
-      />
-    </AppFrame>
-  );
+/**
+ * Ancienne page « reçu de fonds » retirée du vocabulaire Stick.
+ * Les fonds tiers passent par la saisie d’écritures (701000 / 751000 / 161000…).
+ */
+export default function TresorerieRedirectPage() {
+  redirect("/ecritures");
 }
