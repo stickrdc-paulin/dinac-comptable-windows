@@ -116,6 +116,8 @@ export async function POST(req: Request) {
         "Compte non autorisé à la saisie (inactif ou interdit SYCEBNL).",
       PIECE_REQUISE:
         "Pièce jointe obligatoire (ou motif d’absence) pour trésorerie / dépense.",
+      RESSOURCE_AU_DEBIT:
+        "Compte ressource (classe 7, ex. 701000) : saisir au crédit, pas au débit. Exemple : débit banque/caisse · crédit 701000. Sinon le solde d’exploitation devient déficitaire.",
     };
     let erreur = map[msg] || msg;
     if (msg.startsWith("COMPTE_INACTIF:")) {

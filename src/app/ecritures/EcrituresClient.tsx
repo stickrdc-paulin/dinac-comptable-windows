@@ -13,6 +13,7 @@ import {
   isCompteTresorerieDisponible,
   sortieNettePiece,
 } from "@/lib/fonds-prealables";
+import { isCompteRessource } from "@/lib/sycebnl-rules.js";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 
 type Compte = {
@@ -22,6 +23,9 @@ type Compte = {
   devise?: string;
   classe?: number;
 };
+
+const MSG_RESSOURCE_AU_DEBIT =
+  "Compte ressource (classe 7, ex. 701000) : saisir au crédit, pas au débit. Exemple : débit banque/caisse · crédit 701000.";
 type Journal = { code: string; libelle: string };
 type Axe = { id: string; code: string; libelle: string; type_axe: string };
 type Ecriture = {
@@ -256,6 +260,24 @@ export function EcrituresClient({
   const equilibree =
     Math.abs(totaux.debit - totaux.credit) < 0.005 && totaux.debit > 0;
 
+  const alerteRessourceAuDebit = useMemo(() => {
+    if (modeSaisie === "simple") {
+      const cDeb = comptes.find((c) => c.id === compteDebitId);
+      if (cDeb && isCompteRessource(cDeb)) {
+        return `${cDeb.numero} — ${MSG_RESSOURCE_AU_DEBIT}`;
+      }
+      return "";
+    }
+    for (const l of lignes) {
+      if (!(Number(l.debit || 0) > 0) || !l.compteId) continue;
+      const c = comptes.find((x) => x.id === l.compteId);
+      if (c && isCompteRessource(c)) {
+        return `${c.numero} — ${MSG_RESSOURCE_AU_DEBIT}`;
+      }
+    }
+    return "";
+  }, [modeSaisie, compteDebitId, lignes, comptes]);
+
   const alerteFonds = useMemo(() => {
     const avis: string[] = [];
     const check = (
@@ -383,6 +405,10 @@ export function EcrituresClient({
             return;
           }
         }
+        if (alerteRessourceAuDebit) {
+          setErreur(alerteRessourceAuDebit);
+          return;
+        }
         if (alerteFonds.length > 0) {
           setErreur(
             `Fonds insuffisants : ${alerteFonds.join(" ; ")}. Corrigez le montant ou le compte de trésorerie.`
@@ -414,6 +440,10 @@ export function EcrituresClient({
           return;
         }
       } else {
+        if (alerteRessourceAuDebit) {
+          setErreur(alerteRessourceAuDebit);
+          return;
+        }
         if (alerteFonds.length > 0) {
           setErreur(
             `Fonds insuffisants : ${alerteFonds.join(" ; ")}. Corrigez le montant ou le compte de trésorerie.`
@@ -782,6 +812,11 @@ export function EcrituresClient({
                       : ""}
                   </div>
                 ) : null}
+                {alerteRessourceAuDebit ? (
+                  <div className="error" style={{ marginTop: "0.35rem" }} role="alert">
+                    {alerteRessourceAuDebit}
+                  </div>
+                ) : null}
                 {alerteFonds.length > 0 ? (
                   <div className="error" style={{ marginTop: "0.35rem" }}>
                     Fonds insuffisants : {alerteFonds.join(" ; ")}
@@ -888,6 +923,11 @@ export function EcrituresClient({
                   </tr>
                 </tfoot>
               </table>
+              {alerteRessourceAuDebit ? (
+                <p className="error" style={{ marginTop: "0.55rem" }} role="alert">
+                  {alerteRessourceAuDebit}
+                </p>
+              ) : null}
               {alerteFonds.length > 0 ? (
                 <p className="error" style={{ marginTop: "0.55rem" }}>
                   Fonds insuffisants sur trésorerie : {alerteFonds.join(" ; ")}
@@ -911,7 +951,11 @@ export function EcrituresClient({
           </div>
 
           <div className="actions" style={{ marginTop: "0.75rem" }}>
-            <button className="btn" type="submit" disabled={busy}>
+            <button
+              className="btn"
+              type="submit"
+              disabled={busy || !!alerteRessourceAuDebit}
+            >
               {busy ? "Enregistrement…" : "Enregistrer"}
             </button>
           </div>

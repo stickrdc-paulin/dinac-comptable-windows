@@ -57,8 +57,10 @@ const FAQ = [
           <li>
             Crédit : <strong>701000</strong> Subventions,{" "}
             <strong>751000</strong> Autres ressources, <strong>161000</strong>{" "}
-            Emprunts/prêts, <strong>408000</strong> créance bailleur, ou{" "}
-            <strong>101000</strong> fonds propres.
+            emprunts/prêts, <strong>408000</strong> créance bailleur, ou{" "}
+            <strong>101000</strong> fonds propres. Les comptes ressource (cl.
+            7, ex. 701000) ne se saisissent <strong>pas au débit</strong> —
+            sinon le solde d’exploitation devient déficitaire.
           </li>
           <li>
             N° de pièce / justificatif obligatoire sur les journaux de

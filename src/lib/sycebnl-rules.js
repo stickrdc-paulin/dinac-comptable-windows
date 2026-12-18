@@ -46,6 +46,18 @@ function ligneToucheCharge(lignes, comptesById) {
   return false;
 }
 
+/**
+ * Ressources / produits (cl. 7) : nature créditrice.
+ * Un débit sur 701000 / 75x crée un déficit d’exploitation artificiel.
+ */
+export function isCompteRessource(compte) {
+  if (!compte) return false;
+  if (String(compte.type_compte || "").toLowerCase() === "produit") return true;
+  if (Number(compte.classe) === 7) return true;
+  const n = String(compte.numero || "");
+  return /^7/.test(n);
+}
+
 export function validateEcritureSycebnl(input) {
   const lignes = input.lignes || [];
   const comptes = input.comptes || [];
@@ -92,6 +104,13 @@ export function validateEcritureSycebnl(input) {
         ok: false,
         code: "COMPTE_NON_AUTORISE",
         message: `Compte ${c.numero} non autorisé à la saisie SYCEBNL.`,
+      };
+    }
+    if (isCompteRessource(c) && Number(l.debit) > 0) {
+      return {
+        ok: false,
+        code: "RESSOURCE_AU_DEBIT",
+        message: `Compte ressource ${c.numero} : saisir au crédit (ex. D banque/caisse · C 701000), pas au débit — sinon solde d’exploitation déficitaire.`,
       };
     }
   }
@@ -149,6 +168,7 @@ export default {
   EQUILIBRE_TOLERANCE,
   isBalanced,
   isTresorerieJournal,
+  isCompteRessource,
   validateEcritureSycebnl,
   comptesAutorises,
   UI_SIGLE,
