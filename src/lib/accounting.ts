@@ -386,6 +386,7 @@ export async function getBalance(opts?: {
     compte_id: string;
     numero: string;
     libelle: string;
+    devise: string;
     total_debit: string;
     total_credit: string;
     solde: string;
@@ -394,6 +395,7 @@ export async function getBalance(opts?: {
        c.id AS compte_id,
        c.numero,
        c.libelle,
+       COALESCE(c.devise, 'CDF') AS devise,
        COALESCE(SUM(m.debit), 0)::text AS total_debit,
        COALESCE(SUM(m.credit), 0)::text AS total_credit,
        (COALESCE(SUM(m.debit), 0) - COALESCE(SUM(m.credit), 0))::text AS solde
@@ -407,7 +409,7 @@ export async function getBalance(opts?: {
          AND ($3::uuid IS NULL OR e.exercice_id = $3)
      ) m ON m.compte_id = c.id
      WHERE c.actif = TRUE
-     GROUP BY c.id, c.numero, c.libelle
+     GROUP BY c.id, c.numero, c.libelle, c.devise
      HAVING COALESCE(SUM(m.debit), 0) <> 0 OR COALESCE(SUM(m.credit), 0) <> 0
      ORDER BY c.numero`,
     [dateDebut, dateFin, exerciceId]
@@ -550,11 +552,13 @@ export async function getEtatParClasses(opts: {
     classe: number;
     numero: string;
     libelle: string;
+    devise: string;
     total_debit: string;
     total_credit: string;
     solde: string;
   }>(
     `SELECT c.classe, c.numero, c.libelle,
+            COALESCE(c.devise, 'CDF') AS devise,
             COALESCE(SUM(m.debit),0)::text AS total_debit,
             COALESCE(SUM(m.credit),0)::text AS total_credit,
             (COALESCE(SUM(m.debit),0) - COALESCE(SUM(m.credit),0))::text AS solde
@@ -568,7 +572,7 @@ export async function getEtatParClasses(opts: {
          AND ($4::uuid IS NULL OR e.exercice_id = $4)
      ) m ON m.compte_id = c.id
      WHERE c.actif = TRUE AND c.classe = ANY($1::int[])
-     GROUP BY c.classe, c.id, c.numero, c.libelle
+     GROUP BY c.classe, c.id, c.numero, c.libelle, c.devise
      HAVING COALESCE(SUM(m.debit),0) <> 0 OR COALESCE(SUM(m.credit),0) <> 0
      ORDER BY c.classe, c.numero`,
     [opts.classes, opts.dateDebut || null, opts.dateFin || null, opts.exerciceId || null]

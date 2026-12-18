@@ -233,10 +233,11 @@ export async function GET(
       exerciceId: exercice?.id,
     });
     csv = toCsv(
-      ["compte", "libelle", "debit", "credit", "solde"],
+      ["compte", "libelle", "devise", "debit", "credit", "solde"],
       bal.rows.map((r) => [
         r.numero,
         r.libelle,
+        r.devise || "CDF",
         r.total_debit,
         r.total_credit,
         r.solde,

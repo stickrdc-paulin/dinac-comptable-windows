@@ -20,6 +20,7 @@ type LigneEtat = {
   classe: number;
   numero: string;
   libelle: string;
+  devise?: string;
   total_debit: string;
   total_credit: string;
   solde: string;
@@ -80,6 +81,7 @@ async function loadBalanceLignes(
     classe: byNum.get(r.numero) || 0,
     numero: r.numero,
     libelle: r.libelle,
+    devise: r.devise || "CDF",
     total_debit: r.total_debit,
     total_credit: r.total_credit,
     solde: r.solde,

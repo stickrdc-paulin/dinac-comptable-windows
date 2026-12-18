@@ -8,6 +8,7 @@ type Ligne = {
   classe: number;
   numero: string;
   libelle: string;
+  devise?: string;
   total_debit: string;
   total_credit: string;
   solde: string;
@@ -703,25 +704,36 @@ function LignesConsultationBlock({
             <th>Compte</th>
             <th>Libellé</th>
             <th>Classe</th>
+            <th>Devise</th>
             <th className="num">Débit</th>
             <th className="num">Crédit</th>
             <th className="num">Solde</th>
           </tr>
         </thead>
         <tbody>
-          {lignes.map((l) => (
-            <tr key={`${titre}-${l.numero}`}>
-              <td>{l.numero}</td>
-              <td>{l.libelle}</td>
-              <td>{l.classe}</td>
-              <td className="num">{Number(l.total_debit).toFixed(2)}</td>
-              <td className="num">{Number(l.total_credit).toFixed(2)}</td>
-              <td className="num">{Number(l.solde).toFixed(2)}</td>
-            </tr>
-          ))}
+          {lignes.map((l) => {
+            const devise = (l.devise || "CDF").toUpperCase();
+            return (
+              <tr key={`${titre}-${l.numero}`}>
+                <td>{l.numero}</td>
+                <td>{l.libelle}</td>
+                <td>{l.classe}</td>
+                <td>{devise}</td>
+                <td className="num">
+                  {money(Number(l.total_debit))} {devise}
+                </td>
+                <td className="num">
+                  {money(Number(l.total_credit))} {devise}
+                </td>
+                <td className="num">
+                  {money(Number(l.solde))} {devise}
+                </td>
+              </tr>
+            );
+          })}
           {lignes.length === 0 ? (
             <tr>
-              <td colSpan={6} className="muted">
+              <td colSpan={7} className="muted">
                 Aucun mouvement sur la période.
               </td>
             </tr>
