@@ -539,6 +539,12 @@ export function EcrituresClient({
                   </option>
                 ))}
               </select>
+              {axesProjet.length === 0 ? (
+                <span className="page-sub">
+                  Aucun projet actif —{" "}
+                  <Link href="/parametres-projets">Paramètres → Projets</Link>
+                </span>
+              ) : null}
             </label>
             <label>
               Axe fonds

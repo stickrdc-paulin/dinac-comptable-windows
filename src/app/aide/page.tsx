@@ -188,6 +188,21 @@ const FAQ = [
     ),
   },
   {
+    id: "projets",
+    titre: "Comment ajouter un projet ?",
+    corps: (
+      <>
+        <p>
+          Menu{" "}
+          <Link href="/parametres-projets">Paramètres → Projets</Link> :
+          créer un code, un libellé, cocher Actif. Les projets actifs
+          apparaissent ensuite à la saisie, au budget et dans les filtres des
+          états. Le code seed <strong>PRJ-DN03</strong> (DINAC) est protégé.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "windows-choix",
     titre: "Pourquoi le dialogue Windows / web revient-il ?",
     corps: (

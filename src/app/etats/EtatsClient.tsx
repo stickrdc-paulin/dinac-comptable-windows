@@ -896,9 +896,9 @@ export function EtatsClient({
             Date fin
             <input type="date" name="dateFin" defaultValue={dateFin} />
           </label>
-          {axesProjet.length > 0 ? (
-            <label>
-              Projet
+          <label>
+            Projet
+            {axesProjet.length > 0 ? (
               <select name="axeProjetId" defaultValue={axeProjetId}>
                 <option value="">Tous les projets</option>
                 {axesProjet.map((a) => (
@@ -907,8 +907,13 @@ export function EtatsClient({
                   </option>
                 ))}
               </select>
-            </label>
-          ) : null}
+            ) : (
+              <span className="page-sub">
+                Aucun projet actif —{" "}
+                <Link href="/parametres-projets">Paramètres → Projets</Link>
+              </span>
+            )}
+          </label>
           <button className="btn" type="submit">
             Afficher
           </button>

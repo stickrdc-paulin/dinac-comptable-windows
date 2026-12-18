@@ -28,6 +28,13 @@ export const MODULES = [
     statut: "actif" as const,
   },
   {
+    id: 17,
+    slug: "parametres-projets",
+    titre: "Projets",
+    groupe: "parametres" as const,
+    statut: "actif" as const,
+  },
+  {
     id: 2,
     slug: "ecritures",
     titre: "Saisie d'écritures",

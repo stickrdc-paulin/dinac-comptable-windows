@@ -44,6 +44,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
       "Gérer le plan comptable et les utilisateurs",
       "Valider / refuser les demandes d’enregistrement (Gmail) et attribuer le rôle",
       "Paramétrer le budget prévisionnel",
+      "Créer / activer les projets (axes analytiques)",
       "Module RH bonus (agents / paiements)",
       "Exporter et consulter toute la traçabilité",
     ],
@@ -59,6 +60,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
       "Créer / modifier le plan comptable",
       "Saisir et consulter écritures, journaux, grand livre, balance",
       "Paramétrer le budget prévisionnel (sans bloquer la saisie)",
+      "Créer / activer les projets (axes analytiques)",
       "Gérer tiers, banque, états et exports métier",
       "Module RH bonus (agents / paiements)",
     ],
@@ -138,6 +140,11 @@ export function canManageUsers(role: Role) {
 
 /** Budget prévisionnel : Ordonnateur / Validateur paramètrent ; les autres en lecture. */
 export function canWriteBudget(role: Role) {
+  return role === "administrateur" || role === "validateur";
+}
+
+/** Axes projets (paramètres) : Ordonnateur / Validateur. */
+export function canWriteAxes(role: Role) {
   return role === "administrateur" || role === "validateur";
 }
 

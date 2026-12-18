@@ -200,9 +200,9 @@ export function ParametresBudgetClient({
                 required
               />
             </label>
-            {axesProjet.length > 0 ? (
-              <label>
-                Projet (optionnel)
+            <label>
+              Projet (optionnel)
+              {axesProjet.length > 0 ? (
                 <select
                   value={axeProjetId}
                   onChange={(e) => setAxeProjetId(e.target.value)}
@@ -214,8 +214,13 @@ export function ParametresBudgetClient({
                     </option>
                   ))}
                 </select>
-              </label>
-            ) : null}
+              ) : (
+                <span className="page-sub">
+                  Aucun projet actif — créez-en un dans{" "}
+                  <Link href="/parametres-projets">Paramètres → Projets</Link>.
+                </span>
+              )}
+            </label>
           </div>
           <div style={{ marginTop: "0.75rem", display: "flex", gap: "0.5rem" }}>
             <button className="btn" type="submit" disabled={busy}>
