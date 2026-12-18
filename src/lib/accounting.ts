@@ -48,10 +48,27 @@ export async function createEcritureEquilibree(input: {
   pieceJointeChemin?: string;
 }) {
   return withTransaction(async (q) => {
-    const exercice = await q<{ id: string }>(
-      `SELECT id FROM exercices WHERE cloture = FALSE ORDER BY date_debut DESC LIMIT 1`
+    const exercice = await q<{
+      id: string;
+      date_debut: string;
+      date_fin: string;
+      code: string;
+    }>(
+      `SELECT id, date_debut::text, date_fin::text, code
+       FROM exercices WHERE cloture = FALSE ORDER BY date_debut DESC LIMIT 1`
     );
     if (!exercice.rows[0]) throw new Error("AUCUN_EXERCICE");
+
+    const dateEcriture = String(input.dateEcriture || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateEcriture)) {
+      throw new Error("DATE_INVALIDE");
+    }
+    const ex = exercice.rows[0];
+    if (dateEcriture < ex.date_debut || dateEcriture > ex.date_fin) {
+      throw new Error(
+        `DATE_HORS_EXERCICE:${ex.code}:${ex.date_debut}:${ex.date_fin}`
+      );
+    }
 
     const journal = await q<{ id: string; code: string; type_journal: string }>(
       `SELECT id, code, type_journal FROM journaux WHERE code = $1`,
@@ -86,7 +103,7 @@ export async function createEcritureEquilibree(input: {
     });
     let tauxAchatUsdJour = 0;
     if (needsUsdTaux) {
-      const t = await getTauxAchatUsd(input.dateEcriture);
+      const t = await getTauxAchatUsd(dateEcriture);
       if (!(t && t > 0)) throw new Error("TAUX_MANQUANT");
       tauxAchatUsdJour = t;
     }
@@ -202,7 +219,7 @@ export async function createEcritureEquilibree(input: {
         exercice.rows[0].id,
         journal.rows[0].id,
         num.rows[0].n,
-        input.dateEcriture,
+        dateEcriture,
         input.piece || null,
         input.libelle,
         input.utilisateurId,

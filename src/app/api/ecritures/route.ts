@@ -107,6 +107,8 @@ export async function POST(req: Request) {
         "Écriture refusée : elle déséquilibrerait le bilan (actif ≠ passif). Vérifiez les comptes et les montants.",
       LIGNE_INVALIDE: "Chaque ligne doit avoir soit un débit, soit un crédit.",
       AUCUN_EXERCICE: "Aucun exercice ouvert.",
+      DATE_INVALIDE:
+        "Date d’écriture invalide (format attendu AAAA-MM-JJ).",
       JOURNAL_INCONNU: "Journal inconnu.",
       TAUX_MANQUANT:
         "Taux admin manquant. L’ordonnateur doit valider l’achat et la vente USD (FC pour 1 USD) dans Paramètres → Taux de change.",
@@ -124,6 +126,12 @@ export async function POST(req: Request) {
       erreur = `Écriture refusée : le compte ${msg.slice("COMPTE_INACTIF:".length)} est inactif — le réactiver avant saisie (sinon le bilan se déséquilibre).`;
     } else if (msg.startsWith("COMPTE_HORS_BILAN:")) {
       erreur = `Écriture refusée : le compte ${msg.slice("COMPTE_HORS_BILAN:".length)} est hors périmètre bilan (classes 1–7).`;
+    } else if (msg.startsWith("DATE_HORS_EXERCICE:")) {
+      const parts = msg.split(":");
+      const code = parts[1] || "";
+      const debut = parts[2] || "";
+      const fin = parts[3] || "";
+      erreur = `Date hors exercice ouvert ${code} (${debut} → ${fin}). Redatez l’écriture ou ouvrez l’exercice correspondant.`;
     } else if (msg.startsWith("Fonds insuffisants")) {
       erreur = msg;
     }

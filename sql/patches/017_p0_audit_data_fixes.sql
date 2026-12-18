@@ -1,0 +1,6 @@
+-- P0 audit SV-63 — correctifs data Stick-safe (appliqué prod 2026-12-18)
+-- 1) Redater écritures 2027 → 2026 (−1 an)
+-- 2) Contrepasser RESET-TRESORERIE → CP-RESET-TRESORERIE-…
+-- 3) Équilibrer TEST-EQUILIBRE-09TOL ± REV (0,01)
+-- Voir docs Project : dinac-audit-comptable-erreurs.md / dinac-conformite-sycebnl.md
+-- Ce fichier documente le script ; ne pas ré-exécuter sans contrôle (idempotent partiel).

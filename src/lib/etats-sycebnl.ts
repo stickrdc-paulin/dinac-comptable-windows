@@ -236,6 +236,8 @@ async function soldesTresoAvant(opts: {
   exerciceId?: string | null;
   axeProjetId?: string | null;
 }) {
+  // INNER JOIN + filtres en WHERE : un LEFT JOIN avec date dans le ON
+  // laissait SUM compter toutes les lignes (e NULL) → ouverture = solde total.
   return query<{
     numero: string;
     libelle: string;
@@ -247,11 +249,15 @@ async function soldesTresoAvant(opts: {
               ROUND(l.credit * COALESCE(NULLIF(l.taux_cdf, 0), 1), 2)
             ), 0)::text AS solde
      FROM comptes c
-     LEFT JOIN lignes_ecriture l ON l.compte_id = c.id
-     LEFT JOIN ecritures e ON e.id = l.ecriture_id
-       AND ($1::date IS NULL OR e.date_ecriture < $1::date)
-       AND ($2::uuid IS NULL OR e.exercice_id = $2)
-       AND ($3::uuid IS NULL OR l.axe_projet_id = $3)
+     LEFT JOIN (
+       SELECT l.compte_id,
+              l.debit, l.credit, l.taux_cdf, l.axe_projet_id
+       FROM lignes_ecriture l
+       INNER JOIN ecritures e ON e.id = l.ecriture_id
+       WHERE ($1::date IS NULL OR e.date_ecriture < $1::date)
+         AND ($2::uuid IS NULL OR e.exercice_id = $2)
+         AND ($3::uuid IS NULL OR l.axe_projet_id = $3)
+     ) l ON l.compte_id = c.id
      WHERE c.actif = TRUE AND c.classe = 5
      GROUP BY c.id, c.numero, c.libelle
      ORDER BY c.numero`,
