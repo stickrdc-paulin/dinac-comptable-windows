@@ -266,8 +266,7 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     const treso = s.filter((c) => Number(c.classe) === 5);
     return {
       devise: code,
-      nbComptes: s.filter((c) => Math.abs(Number(c.montant || 0)) > 0.0001)
-        .length,
+      nbComptes: s.length,
       tresorerie: roundMoney(
         treso.reduce((acc, c) => acc + Number(c.montant || 0), 0)
       ),
