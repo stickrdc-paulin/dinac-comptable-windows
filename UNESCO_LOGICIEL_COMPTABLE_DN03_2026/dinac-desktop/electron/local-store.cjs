@@ -28,6 +28,7 @@ function resolveSycebnlDir() {
 
 const sycebnlDir = resolveSycebnlDir();
 const sycebnlRules = require(path.join(sycebnlDir, "rules.cjs"));
+const projetFonds = require(path.join(sycebnlDir, "projet-fonds.cjs"));
 const { computeEmploisRessources } = require(
   path.join(sycebnlDir, "emplois-ressources.cjs")
 );
@@ -503,6 +504,19 @@ function createLocalStore(getRoot) {
     if (!exercice) throw new Error("AUCUN_EXERCICE");
 
     const ecritures = loadEntity("ecritures");
+    const projetCheck = projetFonds.controlerFondsProjetPourSaisie({
+      lignes,
+      comptes,
+      ecritures,
+      exerciceId: exercice.id,
+      axeProjetId: payload.axeProjetId || null,
+    });
+    if (!projetCheck.ok) {
+      throw new Error(
+        projetFonds.messageFondsProjetInsuffisants(projetCheck.detail)
+      );
+    }
+
     const same = ecritures.filter(
       (e) => e.journal_id === journal.id && e.exercice_id === exercice.id
     );

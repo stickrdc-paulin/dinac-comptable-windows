@@ -1,3 +1,5 @@
+import { getSoldesFondsParProjetsLocal } from "./projet-fonds";
+
 type User = { id: string; login: string; nomComplet: string; role: string };
 
 /** Parité menus web (AppShell / modules.ts) + À propos Windows (MAJ). */
@@ -14,6 +16,7 @@ const MODULES = [
   { id: "parametres-rh", label: "Paramètres RH", groupe: "parametres" },
   { id: "parametres-change", label: "Taux de change", groupe: "parametres" },
   { id: "parametres-budget", label: "Budget prévisionnel", groupe: "parametres" },
+  { id: "parametres-projets", label: "Projets (fonds)", groupe: "parametres" },
   { id: "a-propos", label: "À propos", groupe: "parametres" },
   { id: "rh", label: "RH — paiements salaires", groupe: "rh" },
   { id: "utilisateurs", label: "Droits / utilisateurs", groupe: "admin" },
@@ -220,6 +223,10 @@ function money(n: number) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+}
+
+function moneyDev(n: number, devise: string = "CDF") {
+  return `${money(n)} ${devise}`;
 }
 
 async function refreshConnectivity() {
@@ -566,6 +573,32 @@ function moduleBody(): string {
         .join("") || `<tr><td colspan="3">Aucun historique en cache — actualisez en ligne.</td></tr>`}</tbody></table>`;
   }
 
+  if (moduleId === "parametres-projets") {
+    const axes = ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string; actif?: boolean }[] }).axes || []).filter(
+      (a) => a.type_axe === "projet"
+    );
+    const exId =
+      (s.exercices || []).find((e: { cloture?: boolean }) => !e.cloture)?.id ||
+      (s.exercices || [])[0]?.id ||
+      null;
+    const soldes = getSoldesFondsParProjetsLocal(s.ecritures || [], s.comptes || [], exId);
+    return `<h2>Projets (fonds)</h2>
+      <p class="page-sub">Fonds décaissés = reçus (101/162/462/701… ; fonds propres inclus). Disponibles = décaissés − utilisés (ne peut pas être négatif à la saisie). Montants en CDF.</p>
+      <table><thead><tr><th>Code</th><th>Libellé</th><th class="num">Décaissés (reçus)</th><th class="num">Utilisés</th><th class="num">Disponibles</th><th>Actif</th></tr></thead>
+      <tbody>${axes
+        .map((a) => {
+          const sol = soldes[a.id] || {
+            fondsDecaisses: 0,
+            fondsUtilises: 0,
+            fondsDisponible: 0,
+          };
+          const neg = sol.fondsDisponible < 0;
+          return `<tr><td>${esc(a.code)}</td><td>${esc(a.libelle)}</td><td class="num">${moneyDev(sol.fondsDecaisses)}</td><td class="num">${moneyDev(sol.fondsUtilises)}</td><td class="num" style="${neg ? "color:#8b2e2e;font-weight:600" : "font-weight:600"}">${moneyDev(sol.fondsDisponible)}</td><td>${a.actif === false ? "non" : "oui"}</td></tr>`;
+        })
+        .join("") || `<tr><td colspan="6">Aucun axe projet en cache — synchronisez.</td></tr>`}</tbody></table>
+      <p class="hint">Création / modification des projets : version web (Paramètres → Projets). Ici : soldes locaux + sync.</p>`;
+  }
+
   if (moduleId === "parametres-budget") {
     const b = (s as { budget?: { exercice?: { code?: string; libelle?: string }; lignes?: { id: string; code: string; libelle: string; compte_prefixe?: string; comptePrefixe?: string; montant_previsionnel?: number; montantPrevisionnel?: number }[] } }).budget || {};
     const lignes = b.lignes || [];
@@ -827,7 +860,49 @@ function moduleBody(): string {
   }
 
   if (moduleId === "balance") {
-    const rows = s.balance || [];
+    const rows = (s.balance || []) as {
+      numero: string;
+      libelle: string;
+      debit: number;
+      credit: number;
+      solde: number;
+      devise?: string;
+    }[];
+    const byDevise = new Map<string, typeof rows>();
+    for (const r of rows) {
+      const d = String(r.devise || "CDF").toUpperCase();
+      if (!byDevise.has(d)) byDevise.set(d, []);
+      byDevise.get(d)!.push(r);
+    }
+    const devises = [...byDevise.keys()].sort();
+    if (devises.length > 1) {
+      return `<h2>Balance</h2>
+      <p class="page-sub">Soldes natifs par devise (CDF / USD) — sans contrevaleur fictive croisée.</p>
+      <div class="actions">
+        <button type="button" data-print-doc="balance">Imprimer Balance / PDF</button>
+        <button type="button" class="secondary" data-exp="balance">Export Balance CSV</button>
+      </div>
+      <section id="print-balance" class="bilan-doc etat-print-block" data-print-doc="balance">
+      ${devises
+        .map((dev) => {
+          const list = byDevise.get(dev) || [];
+          const totD = list.reduce((s, b) => s + Number(b.debit || 0), 0);
+          const totC = list.reduce((s, b) => s + Number(b.credit || 0), 0);
+          return `<h3>Situation ${esc(dev)}</h3>
+      <table><thead><tr><th>N°</th><th>Libellé</th><th class="num">Débit ${esc(dev)}</th><th class="num">Crédit ${esc(dev)}</th><th class="num">Solde ${esc(dev)}</th></tr></thead>
+      <tbody>${list
+        .map(
+          (b) =>
+            `<tr><td class="num">${esc(b.numero)}</td><td>${esc(b.libelle)}</td><td class="num">${moneyDev(b.debit, dev)}</td><td class="num">${moneyDev(b.credit, dev)}</td><td class="num">${moneyDev(b.solde, dev)}</td></tr>`
+        )
+        .join("")}
+        <tr class="bilan-total"><td colspan="2"><strong>Totaux ${esc(dev)}</strong></td><td class="num"><strong>${moneyDev(totD, dev)}</strong></td><td class="num"><strong>${moneyDev(totC, dev)}</strong></td><td class="num"><strong>${moneyDev(totD - totC, dev)}</strong></td></tr>
+      </tbody></table>`;
+        })
+        .join("")}
+      </section>`;
+    }
+
     const totD = rows.reduce((a: number, b: { debit: number }) => a + Number(b.debit || 0), 0);
     const totC = rows.reduce((a: number, b: { credit: number }) => a + Number(b.credit || 0), 0);
     return `<h2>Balance · OHADA SYCEBNL</h2>
@@ -842,11 +917,11 @@ function moduleBody(): string {
           <h3>Balance</h3>
           <p class="page-sub">OHADA SYCEBNL — ${esc(exerciceCourant()?.libelle || "")}</p>
         </header>
-        <table class="bilan-table"><thead><tr><th>N°</th><th>Libellé</th><th class="num">Débit</th><th class="num">Crédit</th><th class="num">Solde</th></tr></thead>
-        <tbody>${rows.map((b: { numero: string; libelle: string; debit: number; credit: number; solde: number }) =>
-          `<tr><td class="num">${esc(b.numero)}</td><td>${esc(b.libelle)}</td><td class="num">${money(b.debit)}</td><td class="num">${money(b.credit)}</td><td class="num">${money(b.solde)}</td></tr>`
+        <table class="bilan-table"><thead><tr><th>N°</th><th>Libellé</th><th class="num">Débit CDF</th><th class="num">Crédit CDF</th><th class="num">Solde CDF</th></tr></thead>
+        <tbody>${rows.map((b) =>
+          `<tr><td class="num">${esc(b.numero)}</td><td>${esc(b.libelle)}</td><td class="num">${moneyDev(b.debit)}</td><td class="num">${moneyDev(b.credit)}</td><td class="num">${moneyDev(b.solde)}</td></tr>`
         ).join("") || "<tr><td colspan=5>Aucune écriture locale.</td></tr>"}
-        <tr class="bilan-total"><td colspan="2"><strong>Totaux</strong></td><td class="num"><strong>${money(totD)}</strong></td><td class="num"><strong>${money(totC)}</strong></td><td class="num"><strong>${money(totD - totC)}</strong></td></tr>
+        <tr class="bilan-total"><td colspan="2"><strong>Totaux</strong></td><td class="num"><strong>${moneyDev(totD)}</strong></td><td class="num"><strong>${moneyDev(totC)}</strong></td><td class="num"><strong>${moneyDev(totD - totC)}</strong></td></tr>
         </tbody></table>
         <footer class="etat-formel-foot">Document destiné à la consultation / dépôt — DINAC Comptable</footer>
       </section>`;

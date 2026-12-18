@@ -1,6 +1,11 @@
 import { Preferences } from "@capacitor/preferences";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { validateEcritureSycebnl, roundMoney } from "./sycebnl";
+import {
+  controlerFondsProjetPourSaisie,
+  messageFondsProjetInsuffisants,
+  getSoldesFondsParProjetsLocal,
+} from "./projet-fonds";
 
 export type User = {
   id: string;
@@ -152,6 +157,18 @@ export async function enqueue(op: any) {
   await setOutbox(ops);
 }
 
+export function soldesFondsProjets(
+  snapData: Snapshot,
+  exerciceId?: string | null
+) {
+  const ex =
+    exerciceId ||
+    snapData.exercices?.find((e: any) => !e.cloture)?.id ||
+    snapData.exercices?.[0]?.id ||
+    null;
+  return getSoldesFondsParProjetsLocal(snapData.ecritures, snapData.comptes, ex);
+}
+
 export async function createEcritureLocal(
   payload: Record<string, any>,
   userId: string | null
@@ -186,6 +203,20 @@ export async function createEcritureLocal(
     if (!exercice) return { ok: false, erreur: "AUCUN_EXERCICE" };
 
     const ecritures = await loadEntity("ecritures", []);
+    const projetCheck = controlerFondsProjetPourSaisie({
+      lignes,
+      comptes,
+      ecritures,
+      exerciceId: exercice.id,
+      axeProjetId: payload.axeProjetId || null,
+    });
+    if (!projetCheck.ok) {
+      return {
+        ok: false,
+        erreur: messageFondsProjetInsuffisants(projetCheck.detail),
+      };
+    }
+
     const same = ecritures.filter(
       (e: any) => e.journal_id === journal.id && e.exercice_id === exercice.id
     );

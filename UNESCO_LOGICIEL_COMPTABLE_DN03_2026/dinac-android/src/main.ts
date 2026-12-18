@@ -40,6 +40,7 @@ const NAV_GROUPS = [
     label: "Paramètres",
     items: [
       { id: "plan", label: "Plan SYCEBNL" },
+      { id: "parametres-projets", label: "Projets (fonds)" },
       { id: "a-propos", label: "À propos" },
     ],
   },
@@ -62,6 +63,7 @@ const NAV_GROUPS = [
 type ModuleId =
   | "accueil"
   | "plan"
+  | "parametres-projets"
   | "a-propos"
   | "ecritures"
   | "journaux"
@@ -78,6 +80,7 @@ type ModuleId =
 const MODULE_LABEL: Record<ModuleId, string> = {
   accueil: "Accueil",
   plan: "Plan SYCEBNL",
+  "parametres-projets": "Projets (fonds)",
   "a-propos": "À propos",
   ecritures: "Saisie d'écritures",
   journaux: "Journaux",
@@ -122,6 +125,10 @@ function money(n: number) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+}
+
+function moneyDev(n: number, devise: string = "CDF") {
+  return `${money(n)} ${devise}`;
 }
 
 async function refreshSnap() {
@@ -258,6 +265,24 @@ function moduleBody(): string {
         .join("")}</tbody></table>`;
   }
 
+  if (moduleId === "parametres-projets") {
+    const axes = (s.axes || []).filter((a: any) => a.type_axe === "projet");
+    const soldes = store.soldesFondsProjets(s);
+    return `<h2>Projets (fonds)</h2>
+      <p class="hint">Décaissés = reçus (101/162/462/701…). Disponibles ≥ 0 à la saisie. Montants CDF.</p>
+      <table><thead><tr><th>Code</th><th>Libellé</th><th class="num">Reçus</th><th class="num">Utilisés</th><th class="num">Dispo.</th></tr></thead>
+      <tbody>${axes
+        .map((a: any) => {
+          const sol = soldes[a.id] || {
+            fondsDecaisses: 0,
+            fondsUtilises: 0,
+            fondsDisponible: 0,
+          };
+          return `<tr><td>${esc(a.code)}</td><td>${esc(a.libelle)}</td><td class="num">${moneyDev(sol.fondsDecaisses)}</td><td class="num">${moneyDev(sol.fondsUtilises)}</td><td class="num">${moneyDev(sol.fondsDisponible)}</td></tr>`;
+        })
+        .join("") || `<tr><td colspan="5">Aucun projet — sync en ligne.</td></tr>`}</tbody></table>`;
+  }
+
   if (moduleId === "a-propos") {
     const profil = s.profil;
     return `<h2>À propos</h2>
@@ -376,29 +401,51 @@ function moduleBody(): string {
   }
 
   if (moduleId === "balance") {
-    const map = new Map<string, { libelle: string; d: number; c: number }>();
+    type Row = { libelle: string; d: number; c: number; devise: string };
+    const map = new Map<string, Row>();
     for (const e of s.ecritures) {
       for (const l of e.lignes || []) {
         const id = l.compte_id || l.compteId || "";
         const compte = s.comptes.find((c: any) => c.id === id);
-        const key = compte?.numero || id || "?";
-        const row = map.get(key) || { libelle: compte?.libelle || "", d: 0, c: 0 };
+        const devise = String(l.devise || compte?.devise || "CDF").toUpperCase();
+        const key = `${compte?.numero || id || "?"}::${devise}`;
+        const row = map.get(key) || {
+          libelle: compte?.libelle || "",
+          d: 0,
+          c: 0,
+          devise,
+        };
         row.d += Number(l.debit || 0);
         row.c += Number(l.credit || 0);
         map.set(key, row);
       }
     }
-    const rows = [...map.entries()].slice(0, 80);
-    return `<h2>Balance</h2>
-      <table><thead><tr><th>Compte</th><th>D</th><th>C</th></tr></thead>
+    const rows = [...map.entries()].slice(0, 120);
+    const byDev = new Map<string, [string, Row][]>();
+    for (const entry of rows) {
+      const [, r] = entry;
+      if (!byDev.has(r.devise)) byDev.set(r.devise, []);
+      byDev.get(r.devise)!.push(entry);
+    }
+    const blocks = [...byDev.keys()]
+      .sort()
+      .map((dev) => {
+        const list = byDev.get(dev) || [];
+        return `<h3>Situation ${esc(dev)}</h3>
+      <table><thead><tr><th>Compte</th><th class="num">D ${esc(dev)}</th><th class="num">C ${esc(dev)}</th></tr></thead>
       <tbody>${
-        rows
+        list
           .map(
-            ([num, r]) =>
-              `<tr><td>${esc(num)} ${esc(r.libelle)}</td><td class="num">${money(r.d)}</td><td class="num">${money(r.c)}</td></tr>`
+            ([key, r]) =>
+              `<tr><td>${esc(key.split("::")[0])} ${esc(r.libelle)}</td><td class="num">${moneyDev(r.d, dev)}</td><td class="num">${moneyDev(r.c, dev)}</td></tr>`
           )
-          .join("") || "<tr><td colspan=3>Pas de mouvements.</td></tr>"
+          .join("") || `<tr><td colspan=3>Pas de mouvements ${esc(dev)}.</td></tr>`
       }</tbody></table>`;
+      })
+      .join("");
+    return `<h2>Balance</h2>
+      <p class="hint">Soldes natifs par devise (CDF / USD).</p>
+      ${blocks || "<p>Pas de mouvements.</p>"}`;
   }
 
   if (moduleId === "tiers") {
