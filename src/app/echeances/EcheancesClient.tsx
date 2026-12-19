@@ -1,0 +1,622 @@
+"use client";
+
+import { FormEvent, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { formatMontantDevise } from "@/lib/currency";
+import { libelleCompteChoix } from "@/lib/compte-hierarchie";
+import {
+  TYPES_ECHEANCE,
+  type TypeEcheance,
+} from "@/lib/echeances";
+
+type Compte = { id: string; numero: string; libelle: string };
+type Axe = { id: string; code: string; libelle: string };
+
+type Echeance = {
+  id: string;
+  type_echeance: TypeEcheance;
+  libelle: string;
+  devise: "CDF" | "USD";
+  montant_principal: string;
+  avec_interet: boolean;
+  montant_interet: string;
+  montant_penalite: string;
+  date_echeance: string;
+  date_rappel: string | null;
+  suivi: string;
+  suiviLibelle: string;
+  penaliteDue: number;
+  porteAuBilan: boolean;
+};
+
+type SalaireSuivi = {
+  id: string;
+  libelle: string;
+  montant: number;
+  devise: "CDF";
+  dateEcheance: string | null;
+  suiviLibelle: string;
+  statutRh: string;
+  porteAuBilan: boolean;
+};
+
+type BudgetSuivi = {
+  id: string;
+  type: TypeEcheance | null;
+  code: string;
+  libelle: string;
+  prefixe: string;
+  montant: number;
+  axe: string;
+};
+
+type Suivi = {
+  jour: string;
+  echeances: Echeance[];
+  salaires: SalaireSuivi[];
+  budgetSuivi: BudgetSuivi[];
+  comptes: Compte[];
+};
+
+const TYPE_LIBELLE: Record<TypeEcheance, string> = {
+  emprunt: "Emprunt reçu",
+  pret: "Prêt",
+  abonnement: "Abonnement",
+  salaire: "Salaire",
+  fournisseur: "Fournisseur",
+};
+
+function idParNumero(comptes: Compte[], numero: string) {
+  return comptes.find((c) => c.numero === numero)?.id || "";
+}
+
+function defautsType(type: TypeEcheance, comptes: Compte[]) {
+  if (type === "emprunt" || type === "pret") {
+    return {
+      principal: idParNumero(comptes, "161000") || idParNumero(comptes, "101000"),
+      charge: idParNumero(comptes, "651000"),
+      dette: idParNumero(comptes, "161000"),
+      interet: idParNumero(comptes, "651000"),
+      penalite: idParNumero(comptes, "651000"),
+      accessoire: idParNumero(comptes, "467000"),
+    };
+  }
+  if (type === "salaire") {
+    return {
+      principal: idParNumero(comptes, "421000"),
+      charge: idParNumero(comptes, "641000"),
+      dette: idParNumero(comptes, "421000"),
+      interet: idParNumero(comptes, "651000"),
+      penalite: idParNumero(comptes, "651000"),
+      accessoire: idParNumero(comptes, "467000"),
+    };
+  }
+  if (type === "abonnement") {
+    return {
+      principal: idParNumero(comptes, "401100"),
+      charge: idParNumero(comptes, "611000"),
+      dette: idParNumero(comptes, "401100"),
+      interet: idParNumero(comptes, "651000"),
+      penalite: idParNumero(comptes, "651000"),
+      accessoire: idParNumero(comptes, "467000"),
+    };
+  }
+  return {
+    principal: idParNumero(comptes, "401000"),
+    charge: idParNumero(comptes, "601000"),
+    dette: idParNumero(comptes, "401000"),
+    interet: idParNumero(comptes, "651000"),
+    penalite: idParNumero(comptes, "651000"),
+    accessoire: idParNumero(comptes, "467000"),
+  };
+}
+
+function badgeClass(suivi: string) {
+  if (suivi === "En retard" || suivi === "retard") return "badge warn";
+  if (suivi === "Dû" || suivi === "du") return "badge warn";
+  if (suivi === "Réglé" || suivi === "regle") return "badge ok";
+  return "badge";
+}
+
+export function EcheancesClient({
+  initial,
+  axes,
+  canWrite,
+}: {
+  initial: Suivi;
+  axes: Axe[];
+  canWrite: boolean;
+}) {
+  const router = useRouter();
+  const comptes = initial.comptes;
+  const [type, setType] = useState<TypeEcheance>("emprunt");
+  const defs = useMemo(() => defautsType(type, comptes), [type, comptes]);
+  const [libelle, setLibelle] = useState("Emprunt projet");
+  const [devise, setDevise] = useState<"CDF" | "USD">("USD");
+  const [principal, setPrincipal] = useState("1000");
+  const [avecInteret, setAvecInteret] = useState(true);
+  const [interet, setInteret] = useState("50");
+  const [penalite, setPenalite] = useState("0");
+  const [dateEcheance, setDateEcheance] = useState("2026-12-31");
+  const [dateRappel, setDateRappel] = useState("2026-12-24");
+  const [axeId, setAxeId] = useState(axes[0]?.id || "");
+  const [comptePrincipalId, setComptePrincipalId] = useState(defs.principal);
+  const [compteChargeId, setCompteChargeId] = useState(defs.charge);
+  const [compteDetteId, setCompteDetteId] = useState(defs.dette);
+  const [compteInteretId, setCompteInteretId] = useState(defs.interet);
+  const [comptePenaliteId, setComptePenaliteId] = useState(defs.penalite);
+  const [compteAccessoireId, setCompteAccessoireId] = useState(defs.accessoire);
+  const [msg, setMsg] = useState("");
+  const [erreur, setErreur] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  function changerType(next: TypeEcheance) {
+    const d = defautsType(next, comptes);
+    setType(next);
+    setComptePrincipalId(d.principal);
+    setCompteChargeId(d.charge);
+    setCompteDetteId(d.dette);
+    setCompteInteretId(d.interet);
+    setComptePenaliteId(d.penalite);
+    setCompteAccessoireId(d.accessoire);
+    if (next === "emprunt") setLibelle("Emprunt projet");
+    if (next === "pret") setLibelle("Prêt");
+    if (next === "abonnement") setLibelle("Abonnement");
+    if (next === "salaire") setLibelle("Salaire");
+    if (next === "fournisseur") setLibelle("Fournisseur");
+  }
+
+  async function soumettre(e: FormEvent) {
+    e.preventDefault();
+    if (!canWrite || busy) return;
+    setBusy(true);
+    setErreur("");
+    setMsg("");
+    try {
+      const res = await fetch("/api/echeances", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type,
+          libelle,
+          devise,
+          montantPrincipal: Number(principal),
+          avecInteret,
+          montantInteret: avecInteret ? Number(interet) : 0,
+          montantPenalite: Number(penalite),
+          comptePrincipalId,
+          compteChargeId,
+          compteDetteId,
+          compteChargeInteretId: compteInteretId,
+          compteChargePenaliteId: comptePenaliteId,
+          compteDetteAccessoireId: compteAccessoireId,
+          dateEcheance,
+          dateRappel,
+          axeProjetId: axeId,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(data.erreur || "Enregistrement refusé.");
+        return;
+      }
+      setMsg("Échéance programmée. Aucune écriture tant que ce n’est pas dû.");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function porter(id: string) {
+    if (!canWrite || busy) return;
+    setBusy(true);
+    setErreur("");
+    setMsg("");
+    try {
+      const res = await fetch("/api/echeances/constater", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(data.erreur || "Constatation refusée.");
+        return;
+      }
+      setMsg("Porté au bilan.");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const retardsSalaires = initial.salaires.filter(
+    (s) => s.suiviLibelle === "En retard" || s.suiviLibelle === "Dû"
+  );
+
+  return (
+    <>
+      {retardsSalaires.length > 0 ||
+      initial.echeances.some(
+        (e) => e.suiviLibelle === "En retard" || e.suiviLibelle === "Rappel"
+      ) ? (
+        <div className="panel" data-testid="rappels-echeances">
+          <h2>Rappels</h2>
+          <ul>
+            {initial.echeances
+              .filter(
+                (e) =>
+                  e.suiviLibelle === "Rappel" ||
+                  e.suiviLibelle === "Dû" ||
+                  e.suiviLibelle === "En retard"
+              )
+              .map((e) => (
+                <li key={e.id}>
+                  {e.suiviLibelle} — {e.libelle} · échéance {e.date_echeance}
+                </li>
+              ))}
+            {retardsSalaires.map((s) => (
+              <li key={s.id}>
+                {s.suiviLibelle} — {s.libelle} · prévu {s.dateEcheance} ·{" "}
+                {formatMontantDevise(s.montant, s.devise)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <div className="panel">
+        <h2>Programmer</h2>
+        <p className="muted">
+          Exemple : emprunt 101000 / 161000, avec ou sans intérêt. La pénalité
+          n’est portée que si un montant est saisi et que l’échéance est
+          dépassée. Comptes du plan seulement.
+        </p>
+        <form onSubmit={soumettre} className="grid-form">
+          <label>
+            Nature
+            <select
+              value={type}
+              onChange={(e) => changerType(e.target.value as TypeEcheance)}
+              disabled={!canWrite}
+            >
+              {TYPES_ECHEANCE.map((t) => (
+                <option key={t} value={t}>
+                  {TYPE_LIBELLE[t]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Libellé
+            <input
+              value={libelle}
+              onChange={(e) => setLibelle(e.target.value)}
+              required
+              disabled={!canWrite}
+            />
+          </label>
+          <label>
+            Devise
+            <select
+              value={devise}
+              onChange={(e) =>
+                setDevise(e.target.value === "USD" ? "USD" : "CDF")
+              }
+              disabled={!canWrite}
+            >
+              <option value="CDF">CDF</option>
+              <option value="USD">USD</option>
+            </select>
+          </label>
+          <label>
+            Principal
+            <input
+              className="num"
+              inputMode="decimal"
+              value={principal}
+              onChange={(e) => setPrincipal(e.target.value)}
+              disabled={!canWrite}
+            />
+          </label>
+          <label>
+            Compte principal
+            <select
+              value={comptePrincipalId}
+              onChange={(e) => setComptePrincipalId(e.target.value)}
+              disabled={!canWrite}
+            >
+              <option value="">Choisir…</option>
+              {comptes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {libelleCompteChoix(c)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Avec intérêt
+            <select
+              value={avecInteret ? "oui" : "non"}
+              onChange={(e) => setAvecInteret(e.target.value === "oui")}
+              disabled={!canWrite}
+            >
+              <option value="non">Sans intérêt</option>
+              <option value="oui">Avec intérêt</option>
+            </select>
+          </label>
+          <label>
+            Intérêts
+            <input
+              className="num"
+              inputMode="decimal"
+              value={interet}
+              onChange={(e) => setInteret(e.target.value)}
+              disabled={!canWrite || !avecInteret}
+            />
+          </label>
+          <label>
+            Compte d’intérêts
+            <select
+              value={compteInteretId}
+              onChange={(e) => setCompteInteretId(e.target.value)}
+              disabled={!canWrite || !avecInteret}
+            >
+              {comptes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {libelleCompteChoix(c)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Pénalité si retard
+            <input
+              className="num"
+              inputMode="decimal"
+              value={penalite}
+              onChange={(e) => setPenalite(e.target.value)}
+              disabled={!canWrite}
+            />
+          </label>
+          <label>
+            Compte de pénalité
+            <select
+              value={comptePenaliteId}
+              onChange={(e) => setComptePenaliteId(e.target.value)}
+              disabled={!canWrite}
+            >
+              {comptes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {libelleCompteChoix(c)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Dette intérêts / pénalités
+            <select
+              value={compteAccessoireId}
+              onChange={(e) => setCompteAccessoireId(e.target.value)}
+              disabled={!canWrite}
+            >
+              {comptes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {libelleCompteChoix(c)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {type !== "emprunt" && type !== "pret" ? (
+            <>
+              <label>
+                Compte de charge
+                <select
+                  value={compteChargeId}
+                  onChange={(e) => setCompteChargeId(e.target.value)}
+                  disabled={!canWrite}
+                >
+                  {comptes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {libelleCompteChoix(c)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Compte de dette
+                <select
+                  value={compteDetteId}
+                  onChange={(e) => setCompteDetteId(e.target.value)}
+                  disabled={!canWrite}
+                >
+                  {comptes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {libelleCompteChoix(c)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          ) : null}
+          <label>
+            Date d’échéance
+            <input
+              type="date"
+              value={dateEcheance}
+              onChange={(e) => setDateEcheance(e.target.value)}
+              required
+              disabled={!canWrite}
+            />
+          </label>
+          <label>
+            Date de rappel
+            <input
+              type="date"
+              value={dateRappel}
+              onChange={(e) => setDateRappel(e.target.value)}
+              disabled={!canWrite}
+            />
+          </label>
+          <label>
+            Projet
+            <select
+              value={axeId}
+              onChange={(e) => setAxeId(e.target.value)}
+              required
+              disabled={!canWrite}
+            >
+              {axes.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} — {a.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="actions">
+            <button className="btn" type="submit" disabled={!canWrite || busy}>
+              Programmer l’échéance
+            </button>
+          </div>
+        </form>
+        {erreur ? <p className="error">{erreur}</p> : null}
+        {msg ? <p className="okmsg">{msg}</p> : null}
+      </div>
+
+      <div className="panel" data-testid="liste-echeances">
+        <h2>Échéances programmées</h2>
+        <p className="muted">Aujourd’hui {initial.jour} (heure de Lubumbashi).</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Nature</th>
+              <th>Libellé</th>
+              <th>Principal</th>
+              <th>Intérêts</th>
+              <th>Pénalité</th>
+              <th>Échéance</th>
+              <th>Suivi</th>
+              <th>Bilan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {initial.echeances.length === 0 ? (
+              <tr>
+                <td colSpan={8}>Aucune échéance programmée.</td>
+              </tr>
+            ) : (
+              initial.echeances.map((e) => (
+                <tr key={e.id}>
+                  <td>{TYPE_LIBELLE[e.type_echeance]}</td>
+                  <td>{e.libelle}</td>
+                  <td>
+                    {formatMontantDevise(Number(e.montant_principal), e.devise)}
+                  </td>
+                  <td>
+                    {e.avec_interet
+                      ? formatMontantDevise(Number(e.montant_interet), e.devise)
+                      : "Sans intérêt"}
+                  </td>
+                  <td>
+                    {formatMontantDevise(Number(e.montant_penalite), e.devise)}
+                  </td>
+                  <td>{e.date_echeance}</td>
+                  <td>
+                    <span className={badgeClass(e.suiviLibelle)}>
+                      {e.suiviLibelle}
+                    </span>
+                  </td>
+                  <td>
+                    {e.porteAuBilan ? (
+                      "Porté"
+                    ) : canWrite &&
+                      (e.suiviLibelle === "Dû" ||
+                        e.suiviLibelle === "En retard") ? (
+                      <button
+                        type="button"
+                        className="btn secondary"
+                        onClick={() => porter(e.id)}
+                        disabled={busy}
+                      >
+                        Porter au bilan
+                      </button>
+                    ) : (
+                      "Pas encore dû"
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="panel" data-testid="retards-budgetises">
+        <h2>Retards — salaires, abonnements, fournisseurs budgétisés</h2>
+        <h3>Salaires</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Paiement</th>
+              <th>Montant</th>
+              <th>Date prévue</th>
+              <th>Suivi</th>
+              <th>Bilan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {initial.salaires.length === 0 ? (
+              <tr>
+                <td colSpan={5}>Aucun salaire en cours.</td>
+              </tr>
+            ) : (
+              initial.salaires.map((s) => (
+                <tr key={s.id}>
+                  <td>{s.libelle}</td>
+                  <td>{formatMontantDevise(s.montant, s.devise)}</td>
+                  <td>{s.dateEcheance || "—"}</td>
+                  <td>
+                    <span className={badgeClass(s.suiviLibelle)}>
+                      {s.suiviLibelle}
+                    </span>
+                  </td>
+                  <td>{s.porteAuBilan ? "Porté" : "Pas encore porté"}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+        <h3>Lignes budgétisées</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Nature</th>
+              <th>Ligne</th>
+              <th>Préfixe</th>
+              <th>Budget</th>
+              <th>Axe</th>
+            </tr>
+          </thead>
+          <tbody>
+            {initial.budgetSuivi.map((b) => (
+              <tr key={b.id}>
+                <td>{b.type ? TYPE_LIBELLE[b.type] : b.prefixe}</td>
+                <td>
+                  {b.code} — {b.libelle}
+                </td>
+                <td>{b.prefixe}</td>
+                <td>
+                  {Number(b.montant || 0).toLocaleString("fr-FR", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </td>
+                <td>{b.axe}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}

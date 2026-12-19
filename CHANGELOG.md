@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.22 — 19 déc. 2026
+- Écran **Échéances et retards** : programmer emprunt / prêt (ex. 101000 / 161000), abonnement, salaire, fournisseur — échéance, rappel, avec ou sans intérêt.
+- Principal, intérêts et pénalités restent séparés. Comptes du plan uniquement. Aucune pénalité inventée.
+- Écriture seulement quand c’est dû (**Porter au bilan**). Avant l’échéance : suivi et rappel, pas de pièce.
+- Même suivi pour les salaires RH et les lignes budgétisées 611 / 641 / 601.
+- Conservé : bi-devise, solde après enregistrement, garde trésorerie 0.1.21.
+
 ### 0.1.21 — 19 déc. 2026
 - Avant **Enregistrer**, chaque compte de la pièce affiche le **solde actuel** et le **solde après enregistrement**, en CDF et en USD (0,00 si zéro), comme le disponible après opération.
 - Trésorerie (caisse, banque, mobile money) : libellés conservés **Disponible actuel** / **Après opération**. Une sortie qui rendrait le solde de cette devise négatif est refusée à l’enregistrement, même si le compte part de 0.

@@ -27,6 +27,24 @@ const FAQ = [
     ),
   },
   {
+    id: "echeances",
+    titre: "Échéances, intérêts et retards ?",
+    corps: (
+      <>
+        <p>
+          Le menu <Link href="/echeances">Échéances et retards</Link> sert à
+          programmer un emprunt ou un prêt (ex. 101000 / 161000), un
+          abonnement, un salaire ou un fournisseur : date d’échéance, rappel,
+          intérêt éventuel, pénalité seulement si un montant est saisi.
+          Principal, intérêts et pénalités restent séparés. Les comptes
+          viennent du plan. Rien n’est écrit avant l’échéance ; le jour dû,
+          <strong> Porter au bilan</strong> constate en CDF ou USD natifs.
+          Les salaires dont la date prévue est dépassée apparaissent en retard.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "saisie",
     titre: "Comment saisir une écriture ?",
     corps: (
