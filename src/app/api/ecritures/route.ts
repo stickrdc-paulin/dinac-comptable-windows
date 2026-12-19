@@ -136,6 +136,8 @@ export async function POST(req: Request) {
       erreur = `Date hors exercice ouvert ${code} (${debut} → ${fin}). Redatez l’écriture ou ouvrez l’exercice correspondant.`;
     } else if (msg.startsWith("Fonds insuffisants")) {
       erreur = msg;
+    } else if (msg.startsWith("Fonds projet insuffisants")) {
+      erreur = msg;
     } else if (msg.startsWith("SOUS_COMPTE_DEVISE_MANQUANT")) {
       erreur =
         "Compte parent sans sous-compte pour cette devise — créez CDF et USD au plan.";

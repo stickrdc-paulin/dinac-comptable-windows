@@ -183,9 +183,10 @@ export function ParametresBudgetClient({
           <li>
             <strong>Obligatoire</strong> : rattacher la ligne à un{" "}
             <strong>projet</strong> ou un <strong>financement</strong> (fonds /
-            bailleur). Les soldes fonds décaissés / utilisés / disponibles se
-            calculent ensuite par projet dans{" "}
-            <Link href="/parametres-projets">Paramètres → Projets</Link>.
+            bailleur). Les soldes fonds reçus (décaissés / utilisés /
+            disponibles, CDF) se calculent ensuite par projet dans{" "}
+            <Link href="/parametres-projets">Paramètres → Projets</Link> — le
+            budget ne compte pas comme fonds reçus.
           </li>
           <li>
             Consulter le réalisé et les écarts dans{" "}
