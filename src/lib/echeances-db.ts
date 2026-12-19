@@ -1,8 +1,9 @@
-import { query } from "./db";
+import { query, withTransaction } from "./db";
 import { listBudgetLignes } from "./budget";
 import {
   aujourdhuiKinshasa,
   compteDansPlan,
+  interetAutorise,
   isTypeEcheance,
   libelleSuivi,
   lignesConstatation,
@@ -13,6 +14,7 @@ import {
   suiviEcheance,
   type ComptePlanRef,
   type EcheanceMontants,
+  type SuiviEcheance,
   type TypeEcheance,
 } from "./echeances";
 
@@ -166,17 +168,38 @@ export async function listEcheancesSuivi(exerciceId: string | null) {
   });
 
   const budget = exerciceId ? await listBudgetLignes(exerciceId) : [];
+  const rangSuivi: Record<SuiviEcheance, number> = {
+    retard: 4,
+    du: 3,
+    rappel: 2,
+    programme: 1,
+    regle: 0,
+  };
   const budgetSuivi = budget
     .filter((l) => l.actif && prefixesBudgetSuivi(l.compte_prefixe))
-    .map((l) => ({
-      id: l.id,
-      type: prefixesBudgetSuivi(l.compte_prefixe),
-      code: l.code,
-      libelle: l.libelle,
-      prefixe: l.compte_prefixe,
-      montant: Number(l.montant_previsionnel || 0),
-      axe: l.axe_libelle || l.axe_code || "",
-    }));
+    .map((l) => {
+      const liees = echeances.filter((e) => e.budget_ligne_id === l.id);
+      const ouvertes = liees.filter((e) => !e.porteAuBilan && e.suivi !== "regle");
+      const choisie = (ouvertes.length ? ouvertes : liees).slice().sort(
+        (a, b) => rangSuivi[b.suivi] - rangSuivi[a.suivi]
+      )[0];
+      return {
+        id: l.id,
+        type: prefixesBudgetSuivi(l.compte_prefixe),
+        code: l.code,
+        libelle: l.libelle,
+        prefixe: l.compte_prefixe,
+        montant: Number(l.montant_previsionnel || 0),
+        devise: (choisie?.devise === "USD" ? "USD" : "CDF") as "CDF" | "USD",
+        axe: l.axe_libelle || l.axe_code || "",
+        dateEcheance: choisie?.date_echeance || null,
+        suiviLibelle: choisie
+          ? choisie.suiviLibelle
+          : "À programmer",
+        porteAuBilan: choisie ? choisie.porteAuBilan : false,
+        echeanceLibelle: choisie?.libelle || "",
+      };
+    });
 
   const comptes = (await comptesPlan()).filter((c) => compteDansPlan(c));
 
@@ -211,6 +234,7 @@ export async function creerEcheance(input: {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dateEcheance)) {
     throw new Error("DATE_INVALIDE");
   }
+  const avecInteret = interetAutorise(input.type) && !!input.avecInteret;
   const devise = input.devise === "USD" ? "USD" : "CDF";
   const ids = [
     input.comptePrincipalId,
@@ -227,10 +251,17 @@ export async function creerEcheance(input: {
   if (roundMoney(input.montantPenalite) > 0 && !input.compteChargePenaliteId) {
     throw new Error("PENALITE_HORS_PLAN");
   }
-  if (input.avecInteret && roundMoney(input.montantInteret) > 0) {
+  if (avecInteret && roundMoney(input.montantInteret) > 0) {
     if (!input.compteChargeInteretId || !input.compteDetteAccessoireId) {
       throw new Error("COMPTE_PLAN_REQUIS");
     }
+  }
+  if (input.budgetLigneId) {
+    const ligne = await query<{ id: string }>(
+      `SELECT id FROM budget_lignes WHERE id = $1 AND actif = TRUE`,
+      [input.budgetLigneId]
+    );
+    if (!ligne.rows[0]) throw new Error("BUDGET_LIGNE_INTROUVABLE");
   }
 
   const res = await query<{ id: string }>(
@@ -248,8 +279,8 @@ export async function creerEcheance(input: {
       input.libelle.trim(),
       devise,
       roundMoney(input.montantPrincipal),
-      !!input.avecInteret,
-      input.avecInteret ? roundMoney(input.montantInteret) : 0,
+      avecInteret,
+      avecInteret ? roundMoney(input.montantInteret) : 0,
       roundMoney(input.montantPenalite),
       input.comptePrincipalId || null,
       input.compteChargeId || null,
@@ -269,16 +300,22 @@ export async function creerEcheance(input: {
   return res.rows[0];
 }
 
-export async function preparerConstatation(id: string) {
-  const res = await query<EcheanceRow>(
-    `SELECT id, type_echeance, libelle, devise,
+const SELECT_ECHEANCE = `SELECT id, type_echeance, libelle, devise,
             montant_principal::text, avec_interet, montant_interet::text,
             montant_penalite::text, compte_principal_id, compte_charge_id,
             compte_dette_id, compte_charge_interet_id, compte_charge_penalite_id,
             compte_dette_accessoire_id, date_echeance::text, date_rappel::text,
             budget_ligne_id, rh_paiement_id, axe_projet_id,
             ecriture_constatation_id, regle, notes
-     FROM echeances WHERE id = $1`,
+     FROM echeances WHERE id = $1`;
+
+async function lireEcheancePourConstatation(
+  id: string,
+  q: typeof query,
+  lock: boolean
+) {
+  const res = await q<EcheanceRow>(
+    lock ? `${SELECT_ECHEANCE} FOR UPDATE` : SELECT_ECHEANCE,
     [id]
   );
   const row = res.rows[0];
@@ -299,13 +336,47 @@ export async function preparerConstatation(id: string) {
   return { row, suivi, lignes: built.lignes };
 }
 
+export async function preparerConstatation(id: string) {
+  return lireEcheancePourConstatation(id, query, false);
+}
+
 export async function marquerPorte(id: string, ecritureId: string) {
-  await query(
+  const res = await query(
     `UPDATE echeances
      SET ecriture_constatation_id = $2, modifie_le = NOW()
-     WHERE id = $1`,
+     WHERE id = $1 AND ecriture_constatation_id IS NULL`,
     [id, ecritureId]
   );
+  if (!res.rowCount) throw new Error("DEJA_PORTE");
+}
+
+/**
+ * Verrouille l’échéance, constate une seule pièce, puis lie l’écriture.
+ * Un second appel concurrent attend le verrou et trouve déjà porté.
+ */
+export async function porterEcheanceAuBilan(
+  id: string,
+  poster: (prep: Awaited<ReturnType<typeof preparerConstatation>>) => Promise<{
+    id?: string;
+  }>
+) {
+  return withTransaction(async (q) => {
+    const prep = await lireEcheancePourConstatation(id, q, true);
+    if (!prep.row.axe_projet_id) {
+      throw new Error("AXE_PROJET_REQUIS");
+    }
+    const created = await poster(prep);
+    const ecritureId = created?.id ? String(created.id) : "";
+    if (!ecritureId) throw new Error("ECRITURE_MANQUANTE");
+    const upd = await q(
+      `UPDATE echeances
+       SET ecriture_constatation_id = $2, modifie_le = NOW()
+       WHERE id = $1 AND ecriture_constatation_id IS NULL`,
+      [id, ecritureId]
+    );
+    if (!upd.rowCount) throw new Error("DEJA_PORTE");
+    return created;
+  });
 }
 
 export { messageEcheance };

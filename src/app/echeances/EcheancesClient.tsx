@@ -6,6 +6,7 @@ import { formatMontantDevise } from "@/lib/currency";
 import { libelleCompteChoix } from "@/lib/compte-hierarchie";
 import {
   TYPES_ECHEANCE,
+  interetAutorise,
   type TypeEcheance,
 } from "@/lib/echeances";
 
@@ -47,7 +48,12 @@ type BudgetSuivi = {
   libelle: string;
   prefixe: string;
   montant: number;
+  devise: "CDF" | "USD";
   axe: string;
+  dateEcheance: string | null;
+  suiviLibelle: string;
+  porteAuBilan: boolean;
+  echeanceLibelle: string;
 };
 
 type Suivi = {
@@ -146,9 +152,11 @@ export function EcheancesClient({
   const [compteInteretId, setCompteInteretId] = useState(defs.interet);
   const [comptePenaliteId, setComptePenaliteId] = useState(defs.penalite);
   const [compteAccessoireId, setCompteAccessoireId] = useState(defs.accessoire);
+  const [budgetLigneId, setBudgetLigneId] = useState("");
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
   const [busy, setBusy] = useState(false);
+  const lignesBudgetType = initial.budgetSuivi.filter((b) => b.type === type);
 
   function changerType(next: TypeEcheance) {
     const d = defautsType(next, comptes);
@@ -159,11 +167,32 @@ export function EcheancesClient({
     setCompteInteretId(d.interet);
     setComptePenaliteId(d.penalite);
     setCompteAccessoireId(d.accessoire);
-    if (next === "emprunt") setLibelle("Emprunt projet");
-    if (next === "pret") setLibelle("Prêt");
+    setBudgetLigneId("");
+    if (!interetAutorise(next)) {
+      setAvecInteret(false);
+      setInteret("0");
+    }
+    if (next === "emprunt") {
+      setLibelle("Emprunt projet");
+      setAvecInteret(true);
+      setInteret("50");
+    }
+    if (next === "pret") {
+      setLibelle("Prêt");
+      setAvecInteret(true);
+      setInteret("50");
+    }
     if (next === "abonnement") setLibelle("Abonnement");
     if (next === "salaire") setLibelle("Salaire");
     if (next === "fournisseur") setLibelle("Fournisseur");
+  }
+
+  function choisirBudget(id: string) {
+    setBudgetLigneId(id);
+    const ligne = initial.budgetSuivi.find((b) => b.id === id);
+    if (!ligne) return;
+    setLibelle(`${ligne.code} — ${ligne.libelle}`);
+    if (Number(ligne.montant) > 0) setPrincipal(String(ligne.montant));
   }
 
   async function soumettre(e: FormEvent) {
@@ -181,8 +210,9 @@ export function EcheancesClient({
           libelle,
           devise,
           montantPrincipal: Number(principal),
-          avecInteret,
-          montantInteret: avecInteret ? Number(interet) : 0,
+          avecInteret: interetAutorise(type) && avecInteret,
+          montantInteret:
+            interetAutorise(type) && avecInteret ? Number(interet) : 0,
           montantPenalite: Number(penalite),
           comptePrincipalId,
           compteChargeId,
@@ -193,6 +223,7 @@ export function EcheancesClient({
           dateEcheance,
           dateRappel,
           axeProjetId: axeId,
+          budgetLigneId: budgetLigneId || undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -334,41 +365,62 @@ export function EcheancesClient({
               ))}
             </select>
           </label>
-          <label>
-            Avec intérêt
-            <select
-              value={avecInteret ? "oui" : "non"}
-              onChange={(e) => setAvecInteret(e.target.value === "oui")}
-              disabled={!canWrite}
-            >
-              <option value="non">Sans intérêt</option>
-              <option value="oui">Avec intérêt</option>
-            </select>
-          </label>
-          <label>
-            Intérêts
-            <input
-              className="num"
-              inputMode="decimal"
-              value={interet}
-              onChange={(e) => setInteret(e.target.value)}
-              disabled={!canWrite || !avecInteret}
-            />
-          </label>
-          <label>
-            Compte d’intérêts
-            <select
-              value={compteInteretId}
-              onChange={(e) => setCompteInteretId(e.target.value)}
-              disabled={!canWrite || !avecInteret}
-            >
-              {comptes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {libelleCompteChoix(c)}
-                </option>
-              ))}
-            </select>
-          </label>
+          {interetAutorise(type) ? (
+            <>
+              <label>
+                Avec intérêt
+                <select
+                  value={avecInteret ? "oui" : "non"}
+                  onChange={(e) => setAvecInteret(e.target.value === "oui")}
+                  disabled={!canWrite}
+                >
+                  <option value="non">Sans intérêt</option>
+                  <option value="oui">Avec intérêt</option>
+                </select>
+              </label>
+              <label>
+                Intérêts
+                <input
+                  className="num"
+                  inputMode="decimal"
+                  value={interet}
+                  onChange={(e) => setInteret(e.target.value)}
+                  disabled={!canWrite || !avecInteret}
+                />
+              </label>
+              <label>
+                Compte d’intérêts
+                <select
+                  value={compteInteretId}
+                  onChange={(e) => setCompteInteretId(e.target.value)}
+                  disabled={!canWrite || !avecInteret}
+                >
+                  {comptes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {libelleCompteChoix(c)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          ) : null}
+          {type !== "emprunt" && type !== "pret" ? (
+            <label>
+              Ligne budgétisée
+              <select
+                value={budgetLigneId}
+                onChange={(e) => choisirBudget(e.target.value)}
+                disabled={!canWrite}
+              >
+                <option value="">Aucune</option>
+                {lignesBudgetType.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.code} — {b.libelle}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <label>
             Pénalité si retard
             <input
@@ -574,7 +626,7 @@ export function EcheancesClient({
                 <tr key={s.id}>
                   <td>{s.libelle}</td>
                   <td>{formatMontantDevise(s.montant, s.devise)}</td>
-                  <td>{s.dateEcheance || "—"}</td>
+                  <td>{s.dateEcheance || "Sans date"}</td>
                   <td>
                     <span className={badgeClass(s.suiviLibelle)}>
                       {s.suiviLibelle}
@@ -594,6 +646,9 @@ export function EcheancesClient({
               <th>Ligne</th>
               <th>Préfixe</th>
               <th>Budget</th>
+              <th>Échéance</th>
+              <th>Suivi</th>
+              <th>Bilan</th>
               <th>Axe</th>
             </tr>
           </thead>
@@ -606,11 +661,23 @@ export function EcheancesClient({
                 </td>
                 <td>{b.prefixe}</td>
                 <td>
-                  {Number(b.montant || 0).toLocaleString("fr-FR", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
+                  {formatMontantDevise(
+                    b.devise === "CDF" ? Number(b.montant || 0) : 0,
+                    "CDF"
+                  )}
+                  {" · "}
+                  {formatMontantDevise(
+                    b.devise === "USD" ? Number(b.montant || 0) : 0,
+                    "USD"
+                  )}
                 </td>
+                <td>{b.dateEcheance || "À programmer"}</td>
+                <td>
+                  <span className={badgeClass(b.suiviLibelle)}>
+                    {b.suiviLibelle}
+                  </span>
+                </td>
+                <td>{b.porteAuBilan ? "Porté" : "Pas encore porté"}</td>
                 <td>{b.axe}</td>
               </tr>
             ))}

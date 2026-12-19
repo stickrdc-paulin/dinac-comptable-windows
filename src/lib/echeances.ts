@@ -56,6 +56,11 @@ export function isTypeEcheance(v: unknown): v is TypeEcheance {
   return (TYPES_ECHEANCE as readonly string[]).includes(String(v || ""));
 }
 
+/** Intérêt : emprunt / prêt seulement. Salaire, abonnement, fournisseur : pénalité de retard. */
+export function interetAutorise(type: TypeEcheance): boolean {
+  return type === "emprunt" || type === "pret";
+}
+
 export function aujourdhuiKinshasa(d = new Date()): string {
   return d.toLocaleDateString("en-CA", { timeZone: "Africa/Lubumbashi" });
 }
@@ -146,7 +151,8 @@ export function lignesConstatation(
   const devise = e.devise === "USD" ? "USD" : "CDF";
   const lignes: LigneConstatation[] = [];
   const principal = roundMoney(e.montantPrincipal);
-  const interet = e.avecInteret ? roundMoney(e.montantInteret) : 0;
+  const interet =
+    interetAutorise(e.type) && e.avecInteret ? roundMoney(e.montantInteret) : 0;
   const penalite = penaliteDue({
     suivi,
     montantPenalite: e.montantPenalite,
@@ -228,6 +234,27 @@ export function messageEcheance(code: string): string {
   }
   if (code === "PENALITE_HORS_PLAN") {
     return "Pénalité refusée : le compte de charge doit appartenir au plan.";
+  }
+  if (code === "DEJA_PORTE") {
+    return "Cette échéance est déjà portée au bilan.";
+  }
+  if (code === "ECHEANCE_INTROUVABLE") {
+    return "Échéance introuvable.";
+  }
+  if (code === "TYPE_ECHEANCE_INVALIDE") {
+    return "Nature d’échéance inconnue.";
+  }
+  if (code === "DATE_INVALIDE") {
+    return "Date d’échéance invalide.";
+  }
+  if (code === "BUDGET_LIGNE_INTROUVABLE") {
+    return "Ligne budgétaire introuvable.";
+  }
+  if (code === "AXE_PROJET_REQUIS") {
+    return "Axe projet obligatoire pour porter au bilan.";
+  }
+  if (code === "ECRITURE_MANQUANTE") {
+    return "Écriture de constatation non créée.";
   }
   return code;
 }

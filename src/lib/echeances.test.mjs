@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  interetAutorise,
   lignesConstatation,
   penaliteDue,
   peutPorterAuBilan,
@@ -116,6 +117,33 @@ test("salaire dû : principal charge / dette, pénalité seulement si retard et 
   assert.equal(retard.ok, true);
   if (!retard.ok) return;
   assert.equal(retard.lignes.length, 4);
+});
+
+test("intérêt seulement sur emprunt / prêt, pas sur salaire", () => {
+  assert.equal(interetAutorise("emprunt"), true);
+  assert.equal(interetAutorise("pret"), true);
+  assert.equal(interetAutorise("salaire"), false);
+  assert.equal(interetAutorise("abonnement"), false);
+  assert.equal(interetAutorise("fournisseur"), false);
+  const salaire = {
+    ...base,
+    type: "salaire",
+    devise: "CDF",
+    montantPrincipal: 96500,
+    avecInteret: true,
+    montantInteret: 50,
+    montantPenalite: 0,
+    compteChargeId: "c641",
+    compteDetteId: "c421",
+  };
+  const du = lignesConstatation(salaire, "du");
+  assert.equal(du.ok, true);
+  if (!du.ok) return;
+  assert.equal(du.lignes.length, 2);
+  assert.equal(
+    du.lignes.some((l) => l.libelle === "Intérêts échus"),
+    false
+  );
 });
 
 test("constater avant l’échéance est refusé", () => {

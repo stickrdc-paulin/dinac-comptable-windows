@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.23 — 19 déc. 2026
+- Intérêt seulement pour un emprunt ou un prêt. Salaire, abonnement, fournisseur : principal et pénalité de retard, sans intérêt inventé.
+- Lignes budgétisées 611 / 641 / 601 : liaison à une échéance, puis même suivi (rappel, dû, retard) et mention au bilan.
+- Porter au bilan : une seule pièce par échéance, même en cas de double envoi.
+- Conservé : 0.1.22 échéances, bi-devise, solde après enregistrement, garde trésorerie.
+
 ### 0.1.22 — 19 déc. 2026
 - Écran **Échéances et retards** : programmer emprunt / prêt (ex. 101000 / 161000), abonnement, salaire, fournisseur — échéance, rappel, avec ou sans intérêt.
 - Principal, intérêts et pénalités restent séparés. Comptes du plan uniquement. Aucune pénalité inventée.
