@@ -43,11 +43,11 @@ import {
   estJournalTresorerie,
   filtrerTresoJournal,
   deviseBeneficiaireLigneAjoutee,
+  compteContrepartiePorte,
   devisesSourceLigneAjoutee,
   ecartsEquilibreParDevise,
   journalEnregistrementTreso,
   journalMontreSensReglement,
-  journalOdMouvementsMixtes,
   journalSaisieDepuisCode,
   journalVirementInterne,
   journauxVisiblesSaisie,
@@ -1815,6 +1815,7 @@ export function EcrituresClient({
               <label>
                 {libellesPiece.compteContrepartie}
                 <select
+                  data-testid="compte-contrepartie"
                   value={compteReglementId}
                   onChange={(e) => setCompteReglementId(e.target.value)}
                   required={modeSaisie === "reglement"}
@@ -1822,13 +1823,9 @@ export function EcrituresClient({
                 >
                   <option value="">Choisir…</option>
                   {comptes
-                    .filter((c) => {
-                      if (c.numero === "676000" || c.numero === "776000") {
-                        return false;
-                      }
-                      if (journalOdMouvementsMixtes(journalCode)) return true;
-                      return Number(c.classe) !== 5;
-                    })
+                    .filter((c) =>
+                      compteContrepartiePorte(c, journalCode, sensPiece)
+                    )
                     .map((c) => (
                       <option key={c.id} value={c.id}>
                         {libelleCompteChoix(c)}
@@ -1906,18 +1903,9 @@ export function EcrituresClient({
                           >
                             <option value="">Choisir…</option>
                             {comptes
-                              .filter((c) => {
-                                if (c.numero === "676000" || c.numero === "776000") {
-                                  return false;
-                                }
-                                if (journalVirementInterne(journalCode)) {
-                                  return Number(c.classe) === 5;
-                                }
-                                if (journalOdMouvementsMixtes(journalCode)) {
-                                  return true;
-                                }
-                                return Number(c.classe) !== 5;
-                              })
+                              .filter((c) =>
+                                compteContrepartiePorte(c, journalCode, sensPiece)
+                              )
                               .map((c) => (
                                 <option key={c.id} value={c.id}>
                                   {libelleCompteChoix(c)}

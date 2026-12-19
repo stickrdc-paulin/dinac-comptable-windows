@@ -28,6 +28,7 @@ import {
   journalMontreSensReglement,
   sensReglementEffectif,
   libellesChoixComptes,
+  compteContrepartiePorte,
 } from "./saisie-journal.ts";
 
 test("le journal caisse, banque ou MM est une trésorerie", () => {
@@ -201,6 +202,32 @@ test("Choix des comptes suit Entrées et Sorties", () => {
   assert.equal(odReception.compteContrepartie, "Compte de contrepartie");
   const internes = libellesChoixComptes("TR", "PAIEMENT");
   assert.equal(internes.legend, "Virement interne — origine et destination");
+});
+
+test("contrepartie Entrées et Sorties : seulement les comptes utilisables", () => {
+  const fonds = { numero: "162000", classe: 1 };
+  const fournisseur = { numero: "401000", classe: 4 };
+  const charge = { numero: "601000", classe: 6 };
+  const produit = { numero: "707000", classe: 7 };
+  const quote702 = { numero: "702000", classe: 7 };
+  const banque = { numero: "521000", classe: 5 };
+  const changeUsd = { numero: "478100", classe: 4 };
+  assert.equal(compteContrepartiePorte(fonds, "VE", "ENCAISSEMENT"), true);
+  assert.equal(compteContrepartiePorte(produit, "VE", "ENCAISSEMENT"), true);
+  assert.equal(compteContrepartiePorte(fournisseur, "VE", "ENCAISSEMENT"), true);
+  assert.equal(compteContrepartiePorte(charge, "VE", "ENCAISSEMENT"), false);
+  assert.equal(compteContrepartiePorte(quote702, "VE", "ENCAISSEMENT"), false);
+  assert.equal(compteContrepartiePorte(banque, "VE", "ENCAISSEMENT"), false);
+  assert.equal(compteContrepartiePorte(changeUsd, "VE", "ENCAISSEMENT"), false);
+  assert.equal(compteContrepartiePorte(charge, "AC", "PAIEMENT"), true);
+  assert.equal(compteContrepartiePorte(fournisseur, "AC", "PAIEMENT"), true);
+  assert.equal(compteContrepartiePorte(fonds, "AC", "PAIEMENT"), true);
+  assert.equal(compteContrepartiePorte(produit, "AC", "PAIEMENT"), false);
+  assert.equal(compteContrepartiePorte(quote702, "AC", "PAIEMENT"), false);
+  assert.equal(compteContrepartiePorte(banque, "AC", "PAIEMENT"), false);
+  assert.equal(compteContrepartiePorte(banque, "OD", "PAIEMENT"), true);
+  assert.equal(compteContrepartiePorte(banque, "TR", "PAIEMENT"), true);
+  assert.equal(compteContrepartiePorte(charge, "TR", "PAIEMENT"), false);
 });
 
 test("ajouter une source vide ne change pas le paiement déjà saisi", () => {
