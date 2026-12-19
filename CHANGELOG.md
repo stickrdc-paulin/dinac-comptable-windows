@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.43 — 19 déc. 2026
+- Sur l’**auxiliaire**, le **lettrage automatique** propose de rapprocher les mouvements d’un même tiers quand les montants se compensent, en CDF ou en USD, sans convertir une devise dans l’autre.
+- Le lettrage manuel par cases à cocher reste disponible.
+- Si un écart de règlement existe dans la même devise, il est montré avec une écriture d’écart proposée. L’écriture n’est enregistrée que si l’utilisateur la valide.
+- Aucun mouvement des livres n’est lettré sans action de l’utilisateur. Aucune pièce nouvelle à l’ouverture.
+- Conservé : tri des colonnes, montants groupés par devise, Dernières écritures, noms complets des journaux, quatre portes, Sens du règlement, Compte trésorerie, bi-devise, Change USD↔CDF, Clôture.
+
 ### 0.1.42 — 19 déc. 2026
 - Tri des colonnes de montants : les lignes se groupent d’abord par devise (CDF puis USD, ou l’inverse au second clic), puis le montant natif se trie dans chaque devise.
 - Un montant USD n’est plus comparé à un montant CDF comme s’il s’agissait de la même unité. Exemple : **1 000,00 USD** ne passe plus avant **2 300,00 CDF** par le seul nombre.
