@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getMouvementsTiers } from "@/lib/accounting";
 import { query } from "@/lib/db";
-import { proposerLettrageAuto } from "@/lib/lettrage-auto";
+import {
+  mouvementLettrageDepuisLigne,
+  proposerLettrageAuto,
+} from "@/lib/lettrage-auto";
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
@@ -27,22 +30,14 @@ export async function POST(req: Request) {
   });
   const seuil = body?.seuilEcart == null ? undefined : Number(body.seuilEcart);
   const resultat = proposerLettrageAuto(
-    mouvements.rows.map((m) => ({
-      ligneId: m.ligne_id,
-      date: m.date_ecriture,
-      debit: m.debit,
-      credit: m.credit,
-      devise: m.devise,
-      lettrage: m.lettrage,
-      libelle: m.libelle,
-      numero: m.numero_ecriture,
-    })),
+    mouvements.rows.map(mouvementLettrageDepuisLigne),
     { seuilEcart: seuil }
   );
   return NextResponse.json({
     ok: true,
     enregistre: false,
     groupes: resultat.groupes,
+    ecartes: resultat.ecartes,
     seuilEcart: resultat.seuilEcart,
   });
 }

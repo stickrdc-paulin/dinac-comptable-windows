@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getMouvementsTiers } from "@/lib/accounting";
 import { query } from "@/lib/db";
-import { proposerLettrageAuto } from "@/lib/lettrage-auto";
+import {
+  mouvementLettrageDepuisLigne,
+  proposerLettrageAuto,
+} from "@/lib/lettrage-auto";
 import { canWriteMetier } from "@/lib/roles";
 
 export async function POST(req: Request) {
@@ -44,15 +47,7 @@ export async function POST(req: Request) {
     compteId: tiers.rows[0].compte_id || undefined,
   });
   const propositions = proposerLettrageAuto(
-    mouvements.rows.map((m) => ({
-      ligneId: m.ligne_id,
-      date: m.date_ecriture,
-      debit: m.debit,
-      credit: m.credit,
-      devise: m.devise,
-      lettrage: m.lettrage,
-      numero: m.numero_ecriture,
-    })),
+    mouvements.rows.map(mouvementLettrageDepuisLigne),
     { seuilEcart: 0 }
   ).groupes.filter((g) => g.equilibre);
 

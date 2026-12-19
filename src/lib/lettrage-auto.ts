@@ -14,7 +14,15 @@ export type MouvementLettrage = {
   devise?: string | null;
   lettrage?: string | null;
   libelle?: string | null;
+  libellePiece?: string | null;
+  piece?: string | null;
   numero?: number | null;
+  tiersId?: string | null;
+};
+
+export type MouvementEcarte = {
+  ligneId: string;
+  motif: string;
 };
 
 export type SensEcart = "charge" | "produit";
@@ -41,6 +49,13 @@ export type GroupeLettrage = {
 export type ResultatLettrageAuto = {
   groupes: GroupeLettrage[];
   seuilEcart: number;
+  ecartes: MouvementEcarte[];
+};
+
+export type ResultatPreLettrage = {
+  groupes: GroupeLettrage[];
+  seuilEcart: number;
+  ecartes: MouvementEcarte[];
 };
 
 type LigneOuverte = {
@@ -54,8 +69,77 @@ type LigneOuverte = {
   numero: number;
 };
 
+export function texteMouvement(m: MouvementLettrage): string {
+  return `${m.piece || ""} ${m.libellePiece || ""} ${m.libelle || ""}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+/** Remise à zéro de trésorerie ou sa contrepassation, hors vrai mouvement de tiers. */
+export function estRemiseAZeroTresorerie(m: MouvementLettrage): boolean {
+  const t = texteMouvement(m);
+  return (
+    t.includes("reset-tresorerie") ||
+    t.includes("cp-reset") ||
+    t.includes("remise a zero tresorerie") ||
+    t.includes("contrepass reset")
+  );
+}
+
+export function estMouvementTiersALettrer(m: MouvementLettrage): boolean {
+  if (!estRemiseAZeroTresorerie(m)) return true;
+  return Boolean(String(m.tiersId || "").trim());
+}
+
+export function motifEcartement(m: MouvementLettrage): string | null {
+  if (estMouvementTiersALettrer(m)) return null;
+  return "Remise à zéro de trésorerie ou contrepassation, sans lien de tiers : ce n’est pas un mouvement du tiers à lettrer.";
+}
+
+export function codePreLettrage(code: string): string {
+  return String(code || "")
+    .trim()
+    .toLowerCase()
+    .slice(0, 12);
+}
+
+export function estCodePreLettrage(code: string | null | undefined): boolean {
+  const c = String(code || "").trim();
+  return Boolean(c) && c === c.toLowerCase() && c !== c.toUpperCase();
+}
+
+export function mouvementLettrageDepuisLigne(m: {
+  ligne_id: string;
+  date_ecriture: string;
+  debit: string | number;
+  credit: string | number;
+  devise?: string | null;
+  lettrage?: string | null;
+  libelle?: string | null;
+  libelle_piece?: string | null;
+  piece?: string | null;
+  numero_ecriture?: number | null;
+  tiers_id?: string | null;
+}): MouvementLettrage {
+  return {
+    ligneId: m.ligne_id,
+    date: m.date_ecriture,
+    debit: m.debit,
+    credit: m.credit,
+    devise: m.devise,
+    lettrage: m.lettrage,
+    libelle: m.libelle,
+    libellePiece: m.libelle_piece,
+    piece: m.piece,
+    numero: m.numero_ecriture,
+    tiersId: m.tiers_id,
+  };
+}
+
 function ouvert(m: MouvementLettrage): LigneOuverte | null {
   if (String(m.lettrage || "").trim()) return null;
+  if (!estMouvementTiersALettrer(m)) return null;
   const debit = roundMoney(Number(m.debit || 0));
   const credit = roundMoney(Number(m.credit || 0));
   if (debit > 0.009 && credit > 0.009) return null;
@@ -261,10 +345,20 @@ function proposerDevise(
   return groupes;
 }
 
-export function proposerLettrageAuto(
+function mouvementsEcartes(mouvements: MouvementLettrage[]): MouvementEcarte[] {
+  return mouvements
+    .filter((m) => !String(m.lettrage || "").trim())
+    .map((m) => {
+      const motif = motifEcartement(m);
+      return motif ? { ligneId: m.ligneId, motif } : null;
+    })
+    .filter((x): x is MouvementEcarte => x != null);
+}
+
+function proposerGroupes(
   mouvements: MouvementLettrage[],
-  opts?: { seuilEcart?: number; codesUtilises?: string[] }
-): ResultatLettrageAuto {
+  opts: { seuilEcart?: number; codesUtilises?: string[]; minuscules?: boolean }
+): { groupes: GroupeLettrage[]; seuilEcart: number } {
   const seuil = roundMoney(
     opts?.seuilEcart == null ? SEUIL_ECART_DEFAUT : Number(opts.seuilEcart)
   );
@@ -290,7 +384,29 @@ export function proposerLettrageAuto(
       )
     );
   }
+  if (opts.minuscules) {
+    return {
+      groupes: groupes.map((g) => ({ ...g, code: codePreLettrage(g.code) })),
+      seuilEcart: seuil,
+    };
+  }
   return { groupes, seuilEcart: seuil };
+}
+
+export function proposerLettrageAuto(
+  mouvements: MouvementLettrage[],
+  opts?: { seuilEcart?: number; codesUtilises?: string[] }
+): ResultatLettrageAuto {
+  const r = proposerGroupes(mouvements, opts || {});
+  return { ...r, ecartes: mouvementsEcartes(mouvements) };
+}
+
+export function proposerPreLettrage(
+  mouvements: MouvementLettrage[],
+  opts?: { seuilEcart?: number; codesUtilises?: string[] }
+): ResultatPreLettrage {
+  const r = proposerGroupes(mouvements, { ...(opts || {}), minuscules: true });
+  return { ...r, ecartes: mouvementsEcartes(mouvements) };
 }
 
 export function analyserSelectionLettrage(
