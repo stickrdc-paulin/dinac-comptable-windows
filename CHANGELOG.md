@@ -19,6 +19,7 @@ Aucune fusion vers `main` sans accord.
 - Contrôles visibles : résultat d’exploitation = résultat du bilan ; ressources ER = fonds reçus ; trésorerie bilan = clôture reco ; alerte si écart.
 - Solde d’exploitation non nul : détail des charges / ressources (dont 702 orpheline), pas un chiffre isolé.
 - Fonds reçus ER : 101 et 165 inclus, pour recouper les dépôts UNESCO en USD.
+- Canal unique : toute écriture future passe par Saisie d’écritures (et le sync hors ligne de cette même saisie). Portes fermées côté serveur : reçu de fonds, avance / retour logisticien, remise caisse, reset trésorerie, clôture 162/165, comptabilisation RH. Le moteur refuse tout appel sans canal journal.
 
 ### 0.1.11 — 19 déc. 2026
 - Saisie : chaque devise native doit équilibrer (débit USD = crédit USD, idem CDF). Une pièce mixte dont seul le contrevaleur CDF équilibre est refusée.

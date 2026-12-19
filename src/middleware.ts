@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import {
+  MESSAGE_HORS_CANAL,
+  isPortePostHorsCanal,
+} from "@/lib/canal-journal";
 
 /**
  * CORS pour clients natifs Capacitor (origin https://localhost)
@@ -45,6 +49,20 @@ export function middleware(req: NextRequest) {
 
   if (req.method === "OPTIONS") {
     return applyCors(new NextResponse(null, { status: 204 }), origin);
+  }
+
+  if (req.method === "POST" && isPortePostHorsCanal(req.nextUrl.pathname)) {
+    return applyCors(
+      NextResponse.json(
+        {
+          erreur: MESSAGE_HORS_CANAL,
+          canal: "journal",
+          saisie: "/ecritures",
+        },
+        { status: 410 }
+      ),
+      origin
+    );
   }
 
   return applyCors(NextResponse.next(), origin);

@@ -51,7 +51,12 @@ const FAQ = [
           <li>
             Enregistrer : l&apos;écriture est équilibrée automatiquement. Sur
             Windows / Android hors ligne, elle part en file sync puis remonte
-            dès que le réseau revient.
+            dès que le réseau revient. Aucun autre menu (RH, projets, taux de
+            change, API) ne poste une écriture.
+          </li>
+          <li>
+            Salaires : préparer et valider dans RH, saisir la pièce dans cette
+            saisie, puis lier l&apos;écriture aux paiements.
           </li>
         </ol>
       </>

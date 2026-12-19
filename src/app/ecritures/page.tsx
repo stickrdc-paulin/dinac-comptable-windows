@@ -92,7 +92,8 @@ export default async function EcrituresPage({
     <AppFrame>
       <h1>Saisie d&apos;écritures</h1>
       <p className="page-sub">
-        OHADA SYCEBNL — somme unique, USD/CDF, axes, pièces jointes
+        Journal unique — toute écriture (fonds, salaires, change, clôture)
+        se saisit ici. OHADA SYCEBNL, USD/CDF, axes, pièces jointes
       </p>
       <EcrituresClient
         comptes={comptes.rows}

@@ -6,6 +6,7 @@ import {
   canWriteMetier,
 } from "./roles";
 import { createEcritureEquilibree } from "./accounting";
+import { CANAL_JOURNAL } from "./canal-journal";
 
 export type SyncOp = {
   client_op_id: string;
@@ -499,6 +500,7 @@ export async function applyEcritureOp(
   try {
     const lignesRaw = Array.isArray(p.lignes) ? p.lignes : [];
     const created = await createEcritureEquilibree({
+      canal: CANAL_JOURNAL,
       journalCode: asString(p.journalCode || p.journal_code || "OD"),
       dateEcriture: asString(p.dateEcriture || p.date_ecriture),
       piece: p.piece ? asString(p.piece) : undefined,

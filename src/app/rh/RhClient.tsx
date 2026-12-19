@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useRef, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -68,10 +68,13 @@ type Paiement = {
 
 type Compte = { id: string; numero: string; libelle: string };
 type Axe = { id: string; code: string; libelle: string; type_axe: string };
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10);
-}
+type EcritureJournal = {
+  id: string;
+  numero: number;
+  date_ecriture: string;
+  libelle: string;
+  journal: string;
+};
 
 function currentPeriode() {
   const d = new Date();
@@ -96,8 +99,6 @@ function agentNums(a: Agent) {
 export function RhClient({
   agents: initialAgents,
   paiements,
-  comptes,
-  axes = [],
   bareme: initialBareme,
   smig,
   periode,
@@ -137,13 +138,37 @@ export function RhClient({
   const [ficheBaremeId, setFicheBaremeId] = useState("");
   const [ficheBaseJour, setFicheBaseJour] = useState("");
   const [ficheBaseMois, setFicheBaseMois] = useState("");
+  const [ecrituresJournal, setEcrituresJournal] = useState<EcritureJournal[]>(
+    []
+  );
+
+  useEffect(() => {
+    if (!canWrite) return;
+    let cancelled = false;
+    fetch("/api/ecritures")
+      .then((r) => r.json())
+      .then((data) => {
+        if (cancelled) return;
+        const rows = Array.isArray(data?.ecritures) ? data.ecritures : [];
+        setEcrituresJournal(
+          rows.map((e: EcritureJournal) => ({
+            id: String(e.id),
+            numero: Number(e.numero),
+            date_ecriture: String(e.date_ecriture || ""),
+            libelle: String(e.libelle || ""),
+            journal: String(e.journal || ""),
+          }))
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setEcrituresJournal([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canWrite, paiements]);
 
   const actifs = useMemo(() => agents.filter((a) => a.actif), [agents]);
-  const charges = comptes.filter((c) => c.numero.startsWith("6"));
-  const reglements = comptes.filter(
-    (c) => c.numero.startsWith("4") || c.numero.startsWith("5")
-  );
-  const axesProjet = axes.filter((a) => a.type_axe === "projet");
   const fiche = agents.find((a) => a.id === ficheId) || null;
 
   function ouvrirFiche(a: Agent) {
@@ -354,7 +379,7 @@ export function RhClient({
     router.refresh();
   }
 
-  async function comptabiliser(e: FormEvent<HTMLFormElement>) {
+  async function lierEcriture(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!beginSubmit(comptaLock)) return;
     setErreur("");
@@ -367,26 +392,22 @@ export function RhClient({
     setBusyCompta(true);
     try {
       const fd = new FormData(e.currentTarget);
-      const res = await fetch("/api/rh/paiements/comptabiliser", {
+      const res = await fetch("/api/rh/paiements/lier-ecriture", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           paiementIds: selected,
-          compteChargeId: fd.get("compteChargeId"),
-          compteReglementId: fd.get("compteReglementId"),
-          dateEcriture: fd.get("dateEcriture"),
-          journalCode: "OD",
-          axeProjetId: fd.get("axeProjetId") || undefined,
+          ecritureId: String(fd.get("ecritureId") || "").trim(),
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErreur(data.erreur || "Comptabilisation impossible.");
+        setErreur(data.erreur || "Liaison impossible.");
         return;
       }
       setSelected([]);
       setMsg(
-        `Comptabilisé : ${data.paiements} paiement(s), total ${data.total}. Écriture n°${data.ecriture?.numero}.`
+        `Lié : ${data.paiements} paiement(s), total ${data.total}. Écriture n°${data.ecriture?.numero}.`
       );
       router.refresh();
     } finally {
@@ -996,60 +1017,30 @@ export function RhClient({
             </form>
 
             <h3 style={{ marginTop: "1rem" }}>
-              Comptabiliser la sélection (validés)
+              Lier la sélection à une écriture du journal
             </h3>
-            <form className="grid-form" onSubmit={comptabiliser}>
+            <p className="muted">
+              La RH prépare et valide les paiements. L’écriture se saisit
+              uniquement dans{" "}
+              <Link href="/ecritures">Saisie d’écritures</Link>
+              {" "}
+              (débit charge / crédit trésorerie). Ensuite, collez l’identifiant
+              de la pièce pour marquer les paiements payés.
+            </p>
+            <form className="grid-form" onSubmit={lierEcriture}>
               <label>
-                Compte de charge (débit)
-                <select name="compteChargeId" required defaultValue="">
+                Écriture déjà saisie dans le journal
+                <select name="ecritureId" required defaultValue="">
                   <option value="" disabled>
-                    Choisir…
+                    Choisir une pièce…
                   </option>
-                  {charges.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.numero} — {c.libelle}
+                  {ecrituresJournal.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.journal} n°{e.numero} · {e.date_ecriture} — {e.libelle}
                     </option>
                   ))}
                 </select>
               </label>
-              <label>
-                Compte de règlement (crédit)
-                <select name="compteReglementId" required defaultValue="">
-                  <option value="" disabled>
-                    Choisir…
-                  </option>
-                  {reglements.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.numero} — {c.libelle}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Date d’écriture
-                <input
-                  name="dateEcriture"
-                  type="date"
-                  required
-                  defaultValue={todayIso()}
-                />
-              </label>
-              {axesProjet.length > 0 ? (
-                <label>
-                  Axe projet
-                  <select
-                    name="axeProjetId"
-                    required
-                    defaultValue={axesProjet[0]?.id || ""}
-                  >
-                    {axesProjet.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.code} — {a.libelle}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
               <div className="actions">
                 <button
                   className="btn"
@@ -1057,8 +1048,8 @@ export function RhClient({
                   disabled={!selected.length || busyCompta}
                 >
                   {busyCompta
-                    ? "Comptabilisation…"
-                    : `Comptabiliser (${selected.length})`}
+                    ? "Liaison…"
+                    : `Lier l’écriture (${selected.length})`}
                 </button>
               </div>
             </form>

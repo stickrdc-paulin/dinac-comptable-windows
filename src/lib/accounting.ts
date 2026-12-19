@@ -1,4 +1,5 @@
 import { query, withTransaction } from "./db";
+import { assertCanalJournal, type CanalEcriture } from "./canal-journal";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import {
   isBalanced as sycebnlIsBalanced,
@@ -72,7 +73,10 @@ export async function createEcritureEquilibree(input: {
   skipAutoNeutralisation?: boolean;
   /** Écriture de change USD↔CDF (taux admin) — seule pièce mixte autorisée. */
   ecritureChange?: boolean;
+  /** Seul le canal journal (saisie / sync de la même saisie) est accepté. */
+  canal: CanalEcriture;
 }) {
+  assertCanalJournal(input.canal);
   await ensureSycebnlSchema();
   return withTransaction(async (q) => {
     const exercice = await q<{

@@ -10,6 +10,7 @@
     "test:bilan-usd": "node --test src/lib/sycebnl-bilan.usd-align.test.mjs",
     "test:currency-natif": "node --test src/lib/currency-natif.test.mjs",
     "test:etats-alignes": "node --test src/lib/etats-alignes.test.mjs",
+    "test:canal-journal": "node --test src/lib/canal-journal.test.mjs",
     "db:migrate": "node scripts/migrate.mjs",
     "db:seed": "node scripts/seed.mjs",
     "db:start": "node scripts/pg-ctl.mjs start",
