@@ -454,7 +454,14 @@ export async function creerRecuFonds(opts: {
   );
   const compteDest = dest.rows[0];
   if (!compteDest || !compteDest.actif) throw new Error("COMPTE_DEST_INCONNU");
-  if (compteDest.devise == null) {
+  if (
+    compteDest.devise == null &&
+    !isCompteTresorerieDisponible({
+      id: compteDest.id,
+      numero: compteDest.numero,
+      classe: Number(compteDest.classe),
+    })
+  ) {
     throw new Error("SOUS_COMPTE_DEVISE_MANQUANT");
   }
   if (
@@ -474,7 +481,14 @@ export async function creerRecuFonds(opts: {
     opts.contrepartie === "bailleur_162_462" ||
     opts.contrepartie === "bailleur_701";
 
-  const deviseLigne = normalizeDevise(compteDest.devise || devisePaiement);
+  // Trésorerie bi-devises : la ligne suit la devise du paiement, sans conversion.
+  const deviseLigne = isCompteTresorerieDisponible({
+    id: compteDest.id,
+    numero: compteDest.numero,
+    classe: Number(compteDest.classe),
+  })
+    ? devisePaiement
+    : normalizeDevise(compteDest.devise || devisePaiement);
   let lignes: {
     compteId: string;
     debit: number;

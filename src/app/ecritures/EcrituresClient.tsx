@@ -4,11 +4,14 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  buildLignesChange,
   buildLignesSommeUnique,
   DeviseCode,
   formatMontantDevise,
+  isBalancedNatifParDevise,
   normalizeDevise,
   roundMoney,
+  type SensChange,
 } from "@/lib/currency";
 import {
   isCompteTresorerieDisponible,
@@ -63,9 +66,10 @@ type Ligne = {
   compteId: string;
   debit: string;
   credit: string;
+  devise: DeviseCode;
 };
 
-type ModeSaisie = "simple" | "multi";
+type ModeSaisie = "simple" | "multi" | "change";
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -107,6 +111,9 @@ export function EcrituresClient({
   const [pieceJointeNom, setPieceJointeNom] = useState("");
   const [pieceJointeBase64, setPieceJointeBase64] = useState("");
   const [modeSaisie, setModeSaisie] = useState<ModeSaisie>("simple");
+  const [compteChangeId, setCompteChangeId] = useState("");
+  const [sensChange, setSensChange] = useState<SensChange>("USD_VERS_CDF");
+  const [montantChange, setMontantChange] = useState("");
   const [compteDebitId, setCompteDebitId] = useState("");
   const [compteCreditId, setCompteCreditId] = useState("");
   const [montantUnique, setMontantUnique] = useState("");
@@ -123,8 +130,8 @@ export function EcrituresClient({
   );
   const [soldesTreso, setSoldesTreso] = useState<Record<string, number>>({});
   const [lignes, setLignes] = useState<Ligne[]>([
-    { compteId: "", debit: "", credit: "" },
-    { compteId: "", debit: "", credit: "" },
+    { compteId: "", debit: "", credit: "", devise: "CDF" },
+    { compteId: "", debit: "", credit: "", devise: "CDF" },
   ]);
   const [erreur, setErreur] = useState("");
   const [ok, setOk] = useState("");
@@ -142,6 +149,12 @@ export function EcrituresClient({
   const deviseDebit = deviseComptePourSaisie(compteDebit, deviseSaisie);
   const deviseCredit = deviseComptePourSaisie(compteCredit, deviseSaisie);
   const mixte = !!compteDebit && !!compteCredit && deviseDebit !== deviseCredit;
+  const comptesTreso = useMemo(
+    () => comptes.filter((c) => Number(c.classe) === 5),
+    [comptes]
+  );
+  const idCompteNumero = (numero: string) =>
+    comptes.find((c) => c.numero === numero)?.id || "";
 
   const axesProjet = useMemo(
     () => axes.filter((a) => a.type_axe === "projet"),
@@ -247,6 +260,34 @@ export function EcrituresClient({
     tauxVenteUsd,
   ]);
 
+  const previewChange = useMemo(() => {
+    if (modeSaisie !== "change") return null;
+    if (!compteChangeId || !(Number(montantChange) > 0)) return null;
+    try {
+      return buildLignesChange({
+        compteTresoId: compteChangeId,
+        compteChangeUsdId: idCompteNumero("478100"),
+        compteChangeCdfId: idCompteNumero("478200"),
+        compteGainId: idCompteNumero("776000"),
+        comptePerteId: idCompteNumero("676000"),
+        sens: sensChange,
+        montantSource: Number(montantChange),
+        tauxAchatUsd: Number(tauxAchatUsd) || 0,
+        tauxVenteUsd: Number(tauxVenteUsd) || 0,
+      });
+    } catch {
+      return null;
+    }
+  }, [
+    modeSaisie,
+    compteChangeId,
+    sensChange,
+    montantChange,
+    tauxAchatUsd,
+    tauxVenteUsd,
+    comptes,
+  ]);
+
   const totaux = useMemo(() => {
     if (modeSaisie === "simple" && previewSimple) {
       const debit = previewSimple.lignes.reduce(
@@ -264,6 +305,22 @@ export function EcrituresClient({
         montantCredit: previewSimple.conversion.montantCredit,
       };
     }
+    if (modeSaisie === "change" && previewChange) {
+      const debit = previewChange.lignes.reduce(
+        (s, l) => s + l.debit * l.taux_cdf,
+        0
+      );
+      const credit = previewChange.lignes.reduce(
+        (s, l) => s + l.credit * l.taux_cdf,
+        0
+      );
+      return {
+        debit: roundMoney(debit),
+        credit: roundMoney(credit),
+        montantDebit: previewChange.montantCdf,
+        montantCredit: previewChange.montantUsd,
+      };
+    }
     const debit = lignes.reduce((s, l) => s + Number(l.debit || 0), 0);
     const credit = lignes.reduce((s, l) => s + Number(l.credit || 0), 0);
     return {
@@ -272,10 +329,24 @@ export function EcrituresClient({
       montantDebit: roundMoney(debit),
       montantCredit: roundMoney(credit),
     };
-  }, [modeSaisie, previewSimple, lignes]);
+  }, [modeSaisie, previewSimple, previewChange, lignes]);
 
-  const equilibree =
-    Math.abs(totaux.debit - totaux.credit) < 0.005 && totaux.debit > 0;
+  const equilibree = useMemo(() => {
+    if (modeSaisie === "simple") {
+      return !!previewSimple;
+    }
+    if (modeSaisie === "change") {
+      return !!previewChange;
+    }
+    const mapped = lignes
+      .filter((l) => l.compteId)
+      .map((l) => ({
+        debit: Number(l.debit || 0),
+        credit: Number(l.credit || 0),
+        devise: l.devise,
+      }));
+    return isBalancedNatifParDevise(mapped);
+  }, [modeSaisie, previewSimple, previewChange, lignes]);
 
   const alerteRessourceAuDebit = useMemo(() => {
     if (modeSaisie === "simple") {
@@ -332,6 +403,11 @@ export function EcrituresClient({
         const c = comptes.find((x) => x.id === l.compteId);
         check(c, l.debit, l.credit);
       }
+    } else if (modeSaisie === "change" && previewChange) {
+      for (const l of previewChange.lignes) {
+        const c = comptes.find((x) => x.id === l.compteId);
+        check(c, l.debit, l.credit);
+      }
     } else if (modeSaisie === "multi") {
       const agregat = new Map<string, { debit: number; credit: number }>();
       for (const l of lignes) {
@@ -353,6 +429,7 @@ export function EcrituresClient({
   }, [
     modeSaisie,
     previewSimple,
+    previewChange,
     lignes,
     comptes,
     soldesTreso,
@@ -363,9 +440,11 @@ export function EcrituresClient({
     setCompteCreditId("");
     setMontantUnique("");
     setLignes([
-      { compteId: "", debit: "", credit: "" },
-      { compteId: "", debit: "", credit: "" },
+      { compteId: "", debit: "", credit: "", devise: "CDF" },
+      { compteId: "", debit: "", credit: "", devise: "CDF" },
     ]);
+    setCompteChangeId("");
+    setMontantChange("");
     setPiece("");
     setLibelle("");
     setPieceJointeNom("");
@@ -405,22 +484,16 @@ export function EcrituresClient({
           return;
         }
         if (mixte) {
-          const needAchat =
-            deviseSaisie === "USD" ||
-            deviseDebit === "CDF" ||
-            deviseCredit === "CDF";
-          const needVente =
-            deviseSaisie === "CDF" &&
-            (deviseDebit === "USD" || deviseCredit === "USD");
-          if (
-            (needAchat && !(Number(tauxAchatUsd) > 0)) ||
-            (needVente && !(Number(tauxVenteUsd) > 0))
-          ) {
-            setErreur(
-              "Taux admin manquant (achat et/ou vente USD) : l’ordonnateur doit les valider dans Paramètres → Taux de change."
-            );
-            return;
-          }
+          setErreur(
+            "Saisie mixte USD/CDF refusée. Un dépôt USD va sur le solde USD de la trésorerie, avec crédit d’une ressource USD. La conversion se fait uniquement par une écriture de change."
+          );
+          return;
+        }
+        if (deviseSaisie === "USD" && !(Number(tauxAchatUsd) > 0)) {
+          setErreur(
+            "Taux admin manquant (achat USD) : l’ordonnateur doit le valider dans Paramètres → Taux de change."
+          );
+          return;
         }
         if (alerteRessourceAuDebit) {
           setErreur(alerteRessourceAuDebit);
@@ -450,9 +523,47 @@ export function EcrituresClient({
           setErreur(
             code === "TAUX_MANQUANT"
               ? "Taux admin manquant : validez l’achat et la vente USD (FC pour 1 USD) dans Paramètres → Taux de change."
-              : code === "ECRITURE_NON_EQUILIBREE"
-                ? "Écriture non équilibrée après conversion."
-                : "Saisie refusée."
+              : code === "DEVISES_MIXTES_INTERDITES"
+                ? "Saisie mixte USD/CDF refusée. Pas de conversion automatique."
+                : code === "DEVISE_SAISIE_INCOMPATIBLE"
+                  ? "La devise de la somme doit correspondre aux comptes (sans conversion)."
+                  : code === "ECRITURE_NON_EQUILIBREE"
+                    ? "Écriture non équilibrée dans chaque devise native."
+                    : "Saisie refusée."
+          );
+          return;
+        }
+      } else if (modeSaisie === "change") {
+        if (!compteChangeId) {
+          setErreur("Choisir le compte de trésorerie pour le change.");
+          return;
+        }
+        if (!(Number(tauxAchatUsd) > 0) || !(Number(tauxVenteUsd) > 0)) {
+          setErreur(
+            "Taux admin manquant (achat et vente USD) : l’ordonnateur doit les valider dans Paramètres → Taux de change."
+          );
+          return;
+        }
+        try {
+          const built = buildLignesChange({
+            compteTresoId: compteChangeId,
+            compteChangeUsdId: idCompteNumero("478100"),
+            compteChangeCdfId: idCompteNumero("478200"),
+            compteGainId: idCompteNumero("776000"),
+            comptePerteId: idCompteNumero("676000"),
+            sens: sensChange,
+            montantSource: Number(montantChange),
+            tauxAchatUsd: Number(tauxAchatUsd) || 0,
+            tauxVenteUsd: Number(tauxVenteUsd) || 0,
+            libelle,
+          });
+          payloadLignes = built.lignes;
+        } catch (err) {
+          const code = err instanceof Error ? err.message : "ECRITURE_INVALIDE";
+          setErreur(
+            code === "TAUX_MANQUANT"
+              ? "Taux admin manquant : validez l’achat et la vente USD dans Paramètres → Taux de change."
+              : "Écriture de change refusée."
           );
           return;
         }
@@ -471,6 +582,8 @@ export function EcrituresClient({
           compteId: l.compteId,
           debit: Number(l.debit || 0),
           credit: Number(l.credit || 0),
+          devise: l.devise,
+          devise_saisie: l.devise,
         }));
       }
 
@@ -498,6 +611,7 @@ export function EcrituresClient({
           pieceJustifieeAbsence:
             !piece && !pieceJointeNom && !!motifAbsencePiece,
           lignes: payloadLignes,
+          ecritureChange: modeSaisie === "change",
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -692,6 +806,23 @@ export function EcrituresClient({
               />
               Multi-lignes
             </label>
+            <label
+              className={
+                modeSaisie === "change" ? "mode-saisie-opt active" : "mode-saisie-opt"
+              }
+              onClick={() => setModeSaisie("change")}
+            >
+              <input
+                id="mode-saisie-change"
+                type="radio"
+                name="modeSaisie"
+                value="change"
+                checked={modeSaisie === "change"}
+                onChange={() => setModeSaisie("change")}
+                onClick={() => setModeSaisie("change")}
+              />
+              Change USD↔CDF
+            </label>
           </fieldset>
 
           <div
@@ -812,8 +943,8 @@ export function EcrituresClient({
               >
                 {mixte ? (
                   <span className="badge warn">
-                    Mixte {deviseDebit}/{deviseCredit} — conversion au taux
-                    admin
+                    Mixte {deviseDebit}/{deviseCredit} — refusé. Utilisez le
+                    solde de la même devise, ou une écriture de change.
                   </span>
                 ) : compteDebit && compteCredit ? (
                   <span className="badge ok">
@@ -845,9 +976,8 @@ export function EcrituresClient({
                     Débit {formatMontantDevise(totaux.montantDebit, deviseDebit)}{" "}
                     · Crédit{" "}
                     {formatMontantDevise(totaux.montantCredit, deviseCredit)}
-                    {mixte
-                      ? ` · conversion ${formatMontantDevise(totaux.debit, "CDF")}`
-                      : ""}
+                    {" "}
+                    · équilibre natif {deviseDebit}
                   </div>
                 ) : null}
                 {alerteRessourceAuDebit ? (
@@ -863,6 +993,88 @@ export function EcrituresClient({
               </div>
             </div>
             <div
+              className="mode-panel mode-panel-change grid-form"
+              hidden={modeSaisie !== "change"}
+              aria-hidden={modeSaisie !== "change"}
+              style={{ marginTop: "0.75rem" }}
+            >
+              <p className="page-sub" style={{ gridColumn: "1 / -1", marginTop: 0 }}>
+                Une conversion = une seule pièce à 4 lignes : sortie trésorerie
+                (devise cédée), entrée trésorerie (devise reçue), position de
+                change USD 478100, position de change CDF 478200. Écart de taux :
+                gain 776000 ou perte 676000 dans la même pièce. Taux admin achat
+                / vente.
+              </p>
+              <label>
+                Compte de trésorerie
+                <select
+                  value={compteChangeId}
+                  onChange={(e) => setCompteChangeId(e.target.value)}
+                  required={modeSaisie === "change"}
+                  disabled={modeSaisie !== "change"}
+                >
+                  <option value="">Choisir…</option>
+                  {comptesTreso.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.numero} — {c.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Sens
+                <select
+                  value={sensChange}
+                  onChange={(e) =>
+                    setSensChange(e.target.value as SensChange)
+                  }
+                  disabled={modeSaisie !== "change"}
+                >
+                  <option value="USD_VERS_CDF">USD → CDF (achat USD)</option>
+                  <option value="CDF_VERS_USD">CDF → USD (vente USD)</option>
+                </select>
+              </label>
+              <label>
+                Montant source
+                <input
+                  className="num"
+                  inputMode="decimal"
+                  required={modeSaisie === "change"}
+                  disabled={modeSaisie !== "change"}
+                  placeholder="0,00"
+                  value={montantChange}
+                  onChange={(e) => setMontantChange(e.target.value)}
+                />
+                <span className="muted" style={{ fontSize: "0.85em" }}>
+                  {sensChange === "USD_VERS_CDF" ? "USD" : "CDF"}
+                </span>
+              </label>
+              {previewChange ? (
+                <div className="muted" style={{ gridColumn: "1 / -1" }}>
+                  <p>
+                    Pièce unique · {previewChange.lignes.length} lignes · taux{" "}
+                    {previewChange.tauxApplique} FC / 1 USD
+                    {Math.abs(previewChange.ecartCdf) >= 0.005
+                      ? ` · écart ${formatMontantDevise(previewChange.ecartCdf, "CDF")}`
+                      : ""}
+                  </p>
+                  <ul>
+                    {previewChange.lignes.map((l, i) => {
+                      const c = comptes.find((x) => x.id === l.compteId);
+                      const sens = l.debit > 0 ? "Débit" : "Crédit";
+                      const m = l.debit > 0 ? l.debit : l.credit;
+                      return (
+                        <li key={`${l.compteId}-${i}`}>
+                          {sens} {c ? `${c.numero} ${c.libelle}` : l.compteId}{" "}
+                          {formatMontantDevise(m, l.devise)}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+            <div
               className="mode-panel mode-panel-multi"
               hidden={modeSaisie !== "multi"}
               aria-hidden={modeSaisie !== "multi"}
@@ -871,6 +1083,7 @@ export function EcrituresClient({
                 <thead>
                   <tr>
                     <th>Compte</th>
+                    <th>Devise</th>
                     <th className="num">Débit</th>
                     <th className="num">Crédit</th>
                     <th></th>
@@ -896,6 +1109,23 @@ export function EcrituresClient({
                               {c.numero} — {c.libelle}
                             </option>
                           ))}
+                        </select>
+                      </td>
+                      <td>
+                        <select
+                          value={l.devise}
+                          disabled={modeSaisie !== "multi"}
+                          onChange={(e) => {
+                            const next = [...lignes];
+                            next[idx] = {
+                              ...l,
+                              devise: normalizeDevise(e.target.value),
+                            };
+                            setLignes(next);
+                          }}
+                        >
+                          <option value="CDF">CDF</option>
+                          <option value="USD">USD</option>
                         </select>
                       </td>
                       <td>
@@ -982,7 +1212,7 @@ export function EcrituresClient({
                   onClick={() =>
                     setLignes([
                       ...lignes,
-                      { compteId: "", debit: "", credit: "" },
+                      { compteId: "", debit: "", credit: "", devise: "CDF" },
                     ])
                   }
                 >

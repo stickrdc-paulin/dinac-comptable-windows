@@ -82,6 +82,7 @@ export async function POST(req: Request) {
       piece: piece || undefined,
       libelle: String(body?.libelle || ""),
       lignes,
+      ecritureChange: !!body?.ecritureChange,
       utilisateurId: user.id,
       axeProjetId: body?.axeProjetId
         ? String(body.axeProjetId)
@@ -103,6 +104,23 @@ export async function POST(req: Request) {
     const map: Record<string, string> = {
       ECRITURE_NON_EQUILIBREE:
         "Écriture refusée : elle déséquilibre la pièce (contrevaleur CDF : débit = crédit > 0).",
+      ECRITURE_NON_EQUILIBREE_NATIF:
+        "Écriture refusée : chaque devise native doit équilibrer (débit USD = crédit USD, débit CDF = crédit CDF). Une conversion USD↔CDF se saisit uniquement en écriture de change.",
+      DEVISES_MIXTES_INTERDITES:
+        "Saisie mixte USD/CDF refusée. Déposez l’USD sur la trésorerie USD (même compte, solde USD) ou passez par une écriture de change.",
+      DEVISE_SAISIE_INCOMPATIBLE:
+        "La devise de la somme doit être celle des comptes mouvementés. Pas de conversion automatique à la saisie.",
+      CHANGE_DEVISES_REQUISES:
+        "Une écriture de change doit mouvementer à la fois l’USD et le CDF.",
+      CHANGE_TRESORERIE_REQUISE:
+        "Le change se fait uniquement sur un compte de trésorerie bi-devises.",
+      CHANGE_QUATRE_LIGNES:
+        "Une conversion doit tenir dans une seule pièce d’au moins 4 lignes (trésorerie + positions de change).",
+      CHANGE_COMPTES_INVALIDES:
+        "Pièce de change : seuls la trésorerie, 478100, 478200, 676000 et 776000 sont autorisés.",
+      COMPTES_CHANGE_MANQUANTS:
+        "Comptes de change manquants (478100, 478200, 676000, 776000). Rechargez la page après mise à jour du plan.",
+      SENS_CHANGE_INVALIDE: "Sens de change invalide (USD → CDF ou CDF → USD).",
       BILAN_DESEQUILIBRE:
         "Écriture refusée : elle déséquilibrerait le bilan (actif ≠ passif). Vérifiez les comptes et les montants.",
       LIGNE_INVALIDE: "Chaque ligne doit avoir soit un débit, soit un crédit.",
@@ -143,7 +161,7 @@ export async function POST(req: Request) {
         "Compte parent sans sous-compte pour cette devise — créez CDF et USD au plan.";
     } else if (msg.startsWith("DEVISE_COMPTE_INCOMPATIBLE")) {
       erreur =
-        "Devise incompatible avec le compte — utilisez le sous-compte CDF ou USD.";
+        "Devise incompatible avec le compte. Un compte CDF hors trésorerie n’accepte que le CDF ; l’USD se dépose sur la trésorerie (solde USD).";
     }
     return NextResponse.json({ erreur }, { status: 400 });
   }

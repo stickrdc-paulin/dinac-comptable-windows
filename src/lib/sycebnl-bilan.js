@@ -256,6 +256,20 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     produits.reduce((s, c) => s + soldeComptable(c, c.debit, c.credit), 0)
   );
   const resultat = roundMoney(totalProduits - totalCharges);
+  const totalChargesCdf = roundMoney(
+    charges.reduce((s, c) => s + soldeComptable(c, c.debit_cdf, c.credit_cdf), 0)
+  );
+  const totalProduitsCdf = roundMoney(
+    produits.reduce((s, c) => s + soldeComptable(c, c.debit_cdf, c.credit_cdf), 0)
+  );
+  const totalChargesUsd = roundMoney(
+    charges.reduce((s, c) => s + soldeComptable(c, c.debit_usd, c.credit_usd), 0)
+  );
+  const totalProduitsUsd = roundMoney(
+    produits.reduce((s, c) => s + soldeComptable(c, c.debit_usd, c.credit_usd), 0)
+  );
+  const resultatCdf = roundMoney(totalProduitsCdf - totalChargesCdf);
+  const resultatUsd = roundMoney(totalProduitsUsd - totalChargesUsd);
 
   const immoPos = [];
   const immoNeg = [];
@@ -364,16 +378,16 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
           ? "Résultat net de l'exercice (excédent)"
           : "Résultat net de l'exercice (déficit)",
       montant: roundMoney(resultat),
-      montantCdf: roundMoney(resultat),
-      montantUsd: 0,
+      montantCdf: roundMoney(resultatCdf),
+      montantUsd: roundMoney(resultatUsd),
       lignes: [
         {
           numero: "RN",
           libelle: "Produits − charges (classes 6 et 7)",
           montant: roundMoney(resultat),
           biDevises: true,
-          montantCdf: roundMoney(resultat),
-          montantUsd: 0,
+          montantCdf: roundMoney(resultatCdf),
+          montantUsd: roundMoney(resultatUsd),
         },
       ],
     },
@@ -392,6 +406,12 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
   const totalPassifUsd = roundMoney(
     passifPostes.reduce((s, p) => s + Number(p.montantUsd || 0), 0)
   );
+  const totalActifCdf = roundMoney(
+    actifPostes.reduce((s, p) => s + Number(p.montantCdf || 0), 0)
+  );
+  const totalPassifCdf = roundMoney(
+    passifPostes.reduce((s, p) => s + Number(p.montantCdf || 0), 0)
+  );
 
   const ecartOrphelins = roundMoney(
     (orphelins || []).reduce(
@@ -399,7 +419,10 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
       0
     )
   );
-  const equilibreBase = Math.abs(totalActif - totalPassif) < 0.005;
+  const equilibreCv = Math.abs(totalActif - totalPassif) < 0.005;
+  const equilibreCdf = Math.abs(totalActifCdf - totalPassifCdf) < 0.005;
+  const equilibreUsd = Math.abs(totalActifUsd - totalPassifUsd) < 0.005;
+  const equilibreBase = equilibreCv && equilibreCdf && equilibreUsd;
   const equilibre =
     equilibreBase &&
     Math.abs(ecartOrphelins) < 0.005 &&
@@ -417,7 +440,7 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     norme: "OHADA SYCEBNL (EBNL)",
     titre: "Bilan",
     sousTitre:
-      "Situation financière — totaux Actif=Passif en CDF ; colonnes CDF | USD = soldes natifs (sans contrevaleur fictive)",
+      "Situation financière — Actif = Passif en CDF et en USD (soldes natifs, sans contrevaleur fictive)",
     date: (meta && meta.date) || new Date().toISOString().slice(0, 10),
     libelleEntite: (meta && meta.libelleEntite) || "",
     exercice: (meta && meta.exercice) || "",
@@ -426,19 +449,28 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     actif: {
       postes: actifPostes,
       total: totalActif,
+      totalCdf: totalActifCdf,
       totalUsd: totalActifUsd,
       totalN1: null,
     },
     passif: {
       postes: passifPostes,
       total: totalPassif,
+      totalCdf: totalPassifCdf,
       totalUsd: totalPassifUsd,
       totalN1: null,
     },
     resultat,
+    resultatCdf,
+    resultatUsd,
     resultatN1: null,
     equilibre,
+    equilibreCv,
+    equilibreCdf,
+    equilibreUsd,
     ecart: roundMoney(totalActif - totalPassif),
+    ecartCdf: roundMoney(totalActifCdf - totalPassifCdf),
+    ecartUsd: roundMoney(totalActifUsd - totalPassifUsd),
     comptesOrphelins: (orphelins || []).length,
     ecartComptesOrphelins: ecartOrphelins,
     multiDevises: true,

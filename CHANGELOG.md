@@ -13,7 +13,14 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
-### 0.1.10 — 19 déc. 2026 — live actuel
+### 0.1.11 — 19 déc. 2026
+- Saisie : chaque devise native doit équilibrer (débit USD = crédit USD, idem CDF). Une pièce mixte dont seul le contrevaleur CDF équilibre est refusée.
+- Plus de conversion automatique USD→CDF à la saisie (ex. compte 521000). Un dépôt USD va sur le solde USD de la trésorerie, crédit ressource USD.
+- Conversion uniquement par écriture de change (taux admin achat / vente) : **une seule pièce**, 4 lignes (sortie trésorerie devise cédée, entrée trésorerie devise reçue, position 478100 USD, position 478200 CDF) ; 5ᵉ ligne 776000 / 676000 dans la même pièce si écart de taux.
+- Bilan : Actif = Passif en CDF **et** en USD ; alerte si l’une des deux colonnes diverge.
+- Correction des dépôts UNESCO 100 000 + 200 000 USD (contrepassation puis resaisie native).
+
+### 0.1.10 — 19 déc. 2026
 - Tag : `web-v0.1.10` → `88762fa`
 - Branche : `cursor/dinac-restore-all-0110-ea59`
 - Restaure le bilan USD 0.1.9, les montants Sage / devises 0.1.8, et le garde-fou fonds projet 0.1.4.

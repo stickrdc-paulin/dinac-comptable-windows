@@ -168,6 +168,10 @@ ALTER TABLE lignes_ecriture
 ALTER TABLE lignes_ecriture
   ADD COLUMN IF NOT EXISTS devise_saisie TEXT;
 
+ALTER TABLE ecritures
+  ADD COLUMN IF NOT EXISTS ecriture_change BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Équilibre : contrevaleur CDF toujours ; natif CDF et USD sauf écriture de change.
 CREATE OR REPLACE FUNCTION verifier_equilibre_ecriture(p_ecriture_id UUID)
 RETURNS BOOLEAN
 LANGUAGE plpgsql
@@ -175,16 +179,61 @@ AS $$
 DECLARE
   v_debit NUMERIC(18,2);
   v_credit NUMERIC(18,2);
+  v_d_cdf NUMERIC(18,2);
+  v_c_cdf NUMERIC(18,2);
+  v_d_usd NUMERIC(18,2);
+  v_c_usd NUMERIC(18,2);
+  v_change BOOLEAN;
 BEGIN
+  SELECT COALESCE(e.ecriture_change, FALSE)
+    INTO v_change
+  FROM ecritures e
+  WHERE e.id = p_ecriture_id;
+
   SELECT
     COALESCE(SUM(ROUND(debit * COALESCE(NULLIF(taux_cdf, 0), 1), 2)), 0),
     COALESCE(SUM(ROUND(credit * COALESCE(NULLIF(taux_cdf, 0), 1), 2)), 0)
     INTO v_debit, v_credit
   FROM lignes_ecriture
   WHERE ecriture_id = p_ecriture_id;
-  RETURN ABS(v_debit - v_credit) < 0.005 AND v_debit > 0;
+
+  IF NOT (ABS(v_debit - v_credit) < 0.005 AND v_debit > 0) THEN
+    RETURN FALSE;
+  END IF;
+
+  -- Même une pièce de change (4 lignes) doit équilibrer chaque devise native.
+
+  SELECT
+    COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(devise, ''), 'CDF')) <> 'USD' THEN debit ELSE 0 END), 0),
+    COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(devise, ''), 'CDF')) <> 'USD' THEN credit ELSE 0 END), 0),
+    COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(devise, ''), 'CDF')) = 'USD' THEN debit ELSE 0 END), 0),
+    COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(devise, ''), 'CDF')) = 'USD' THEN credit ELSE 0 END), 0)
+    INTO v_d_cdf, v_c_cdf, v_d_usd, v_c_usd
+  FROM lignes_ecriture
+  WHERE ecriture_id = p_ecriture_id;
+
+  IF (v_d_cdf > 0 OR v_c_cdf > 0) AND (ABS(v_d_cdf - v_c_cdf) >= 0.005 OR v_d_cdf <= 0) THEN
+    RETURN FALSE;
+  END IF;
+  IF (v_d_usd > 0 OR v_c_usd > 0) AND (ABS(v_d_usd - v_c_usd) >= 0.005 OR v_d_usd <= 0) THEN
+    RETURN FALSE;
+  END IF;
+  RETURN TRUE;
 END;
 $$;
+
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '478100', 'Position de change — USD', 4, 'actif', 'debiteur', 'USD', TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478100');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '478200', 'Position de change — CDF', 4, 'passif', 'crediteur', 'CDF', TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478200');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '676000', 'Pertes de change', 6, 'charge', 'debiteur', 'CDF', TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '676000');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '776000', 'Gains de change', 7, 'produit', 'crediteur', 'CDF', TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '776000');
 
 -- Achat / vente USD : tous deux en FC pour 1 USD (défauts Stick 2300 / 2280).
 INSERT INTO taux_change (date_taux, devise_source, devise_cible, taux, source_info)

@@ -52,7 +52,12 @@ type Bilan = {
   exerciceN1?: string;
   comparatif?: boolean;
   equilibre: boolean;
+  equilibreCv?: boolean;
+  equilibreCdf?: boolean;
+  equilibreUsd?: boolean;
   ecart: number;
+  ecartCdf?: number;
+  ecartUsd?: number;
   resultat: number;
   resultatN1?: number | null;
   variationResultat?: number | null;
@@ -65,6 +70,7 @@ type Bilan = {
   tresorerie?: { CDF: number; USD: number };
   actif: {
     total: number;
+    totalCdf?: number | null;
     totalUsd?: number | null;
     totalN1?: number | null;
     variation?: number | null;
@@ -72,6 +78,7 @@ type Bilan = {
   };
   passif: {
     total: number;
+    totalCdf?: number | null;
     totalUsd?: number | null;
     totalN1?: number | null;
     variation?: number | null;
@@ -223,6 +230,7 @@ function BilanTable({
   titre,
   postes,
   total,
+  totalCdf,
   totalUsd,
   totalN1,
   variation,
@@ -231,6 +239,7 @@ function BilanTable({
   titre: string;
   postes: BilanPoste[];
   total: number;
+  totalCdf?: number | null;
   totalUsd?: number | null;
   totalN1?: number | null;
   variation?: number | null;
@@ -344,7 +353,7 @@ function BilanTable({
             ) : (
               <>
                 <td className="num">
-                  <strong>{money(total, "CDF")}</strong>
+                  <strong>{money(totalCdf != null ? totalCdf : total, "CDF")}</strong>
                 </td>
                 <td className="num">
                   <strong>{fmtBilanCell(totalUsd, "USD")}</strong>
@@ -390,8 +399,8 @@ function BilanBlock({
           }}
         >
           {bilan.equilibre
-            ? "Bilan équilibré (actif = passif)"
-            : `Bilan déséquilibré — écart actif/passif : ${money(bilan.ecart)}. Vérifiez les écritures et les comptes inactifs avec solde.`}
+            ? "Bilan équilibré (actif = passif en CDF et en USD)"
+            : `Bilan déséquilibré — écart CDF : ${money(bilan.ecartCdf ?? bilan.ecart, "CDF")} · écart USD : ${money(bilan.ecartUsd ?? 0, "USD")}. Vérifiez les écritures (chaque devise doit équilibrer) et les comptes inactifs avec solde.`}
         </p>
         {bilan.multiDevises && bilan.tresorerie ? (
           <p className="page-sub" style={{ marginBottom: 0 }}>
@@ -399,7 +408,7 @@ function BilanBlock({
             <strong>{money(bilan.tresorerie.CDF, "CDF")}</strong> ·{" "}
             <strong>{money(bilan.tresorerie.USD, "USD")}</strong>
             {" "}· colonnes CDF|USD = natifs réels (pas de contrevaleur fictive) ;
-            totaux Actif=Passif en {bilan.devisePrincipale || "CDF"}
+            totaux Actif=Passif en CDF et en USD
           </p>
         ) : null}
       </div>
@@ -414,6 +423,7 @@ function BilanBlock({
           titre="ACTIF"
           postes={bilan.actif.postes}
           total={bilan.actif.total}
+          totalCdf={bilan.actif.totalCdf}
           totalUsd={bilan.actif.totalUsd}
           totalN1={bilan.actif.totalN1}
           variation={bilan.actif.variation}
@@ -423,6 +433,7 @@ function BilanBlock({
           titre="PASSIF"
           postes={bilan.passif.postes}
           total={bilan.passif.total}
+          totalCdf={bilan.passif.totalCdf}
           totalUsd={bilan.passif.totalUsd}
           totalN1={bilan.passif.totalN1}
           variation={bilan.passif.variation}
