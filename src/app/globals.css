@@ -1040,6 +1040,14 @@ textarea:focus {
   margin-top: 0.75rem;
 }
 
+.saisie-piece-ouverte {
+  margin-top: 0.35rem;
+}
+
+.saisie-autres-gestes {
+  margin: 0.35rem 0 0;
+}
+
 .saisie-operation {
   border: 1px solid var(--line);
   border-radius: var(--radius);

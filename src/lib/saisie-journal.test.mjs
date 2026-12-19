@@ -23,6 +23,8 @@ import {
   journalSaisieDepuisCode,
   journauxVisiblesSaisie,
   libelleJournalAffiche,
+  journalVirementInterne,
+  journalOdMouvementsMixtes,
 } from "./saisie-journal.ts";
 
 test("le journal caisse, banque ou MM est une trésorerie", () => {
@@ -120,7 +122,7 @@ test("modes moteur inchangés", () => {
   assert.equal(modeSaisieDepuisJournal("multi"), "multi");
 });
 
-test("ordre de saisie AC VE Trésorerie OD", () => {
+test("ordre de saisie Entrées Sorties Opérations internes Opérations diverses", () => {
   const ordered = ordonnerJournauxSaisie([
     { code: "VE" },
     { code: "OD" },
@@ -131,7 +133,7 @@ test("ordre de saisie AC VE Trésorerie OD", () => {
   ]);
   assert.deepEqual(
     ordered.map((j) => j.code),
-    ["AC", "VE", "CA", "MM", "BQ", "OD"]
+    ["VE", "AC", "CA", "MM", "BQ", "OD"]
   );
   assert.deepEqual(
     journauxVisiblesSaisie([
@@ -143,15 +145,15 @@ test("ordre de saisie AC VE Trésorerie OD", () => {
       { code: "BQ", libelle: "Banque" },
     ]),
     [
-      { code: "AC", libelle: "Sorties de trésorerie" },
       { code: "VE", libelle: "Entrées de trésorerie" },
-      { code: "TR", libelle: "Trésorerie" },
+      { code: "AC", libelle: "Sorties de trésorerie" },
+      { code: "TR", libelle: "Opérations internes" },
       { code: "OD", libelle: "Opérations diverses" },
     ]
   );
 });
 
-test("le journal ouvre Choix des comptes, Change et Clôture", () => {
+test("le journal ouvre la pièce, sans second choix de porte", () => {
   for (const code of ["AC", "BQ", "CA", "MM", "OD", "VE", "TR"]) {
     assert.deepEqual(ordreModesJournal(code), [
       "reglement",
@@ -292,14 +294,30 @@ test("ligne ajoutée : bénéficiaire suit l’obligation, source suit Comment r
 });
 
 test("notes de rôle du journal", () => {
-  assert.match(noteRoleJournal("CA"), /Trésorerie/);
-  assert.match(noteRoleJournal("TR"), /caisse, banque ou mobile money/);
+  assert.match(noteRoleJournal("CA"), /Opérations internes/);
+  assert.match(noteRoleJournal("TR"), /Opérations internes/);
+  assert.match(noteRoleJournal("TR"), /virements internes/);
+  assert.match(noteRoleJournal("TR"), /origine/);
+  assert.match(noteRoleJournal("TR"), /destination/);
+  assert.doesNotMatch(noteRoleJournal("TR"), /encaissement|paiement externe/i);
   assert.match(noteRoleJournal("AC"), /Sorties de trésorerie/);
+  assert.match(noteRoleJournal("AC"), /sortent/);
   assert.match(noteRoleJournal("VE"), /Entrées de trésorerie/);
+  assert.match(noteRoleJournal("VE"), /entrent/);
   assert.doesNotMatch(noteRoleJournal("AC"), /achats|fournisseurs|charges/i);
   assert.doesNotMatch(noteRoleJournal("VE"), /ventes|clients|produits/i);
   assert.equal(libelleJournalAffiche("AC", "Achats"), "Sorties de trésorerie");
   assert.equal(libelleJournalAffiche("VE", "Ventes"), "Entrées de trésorerie");
   assert.equal(libelleJournalAffiche("BQ", "Banque"), "Banque");
-  assert.match(noteRoleJournal("OD"), /opérations internes/i);
+  assert.equal(libelleJournalAffiche("TR", "Trésorerie"), "Opérations internes");
+  assert.match(noteRoleJournal("OD"), /Opérations diverses/);
+  assert.match(noteRoleJournal("OD"), /entrée/);
+  assert.match(noteRoleJournal("OD"), /sortie/);
+  assert.match(noteRoleJournal("OD"), /trésorerie interne/);
+  assert.match(noteRoleJournal("VE"), /ouvre la pièce/);
+  assert.doesNotMatch(noteRoleJournal("VE"), /Change et clôture/);
+  assert.equal(journalVirementInterne("TR"), true);
+  assert.equal(journalVirementInterne("OD"), false);
+  assert.equal(journalOdMouvementsMixtes("OD"), true);
+  assert.equal(journalOdMouvementsMixtes("TR"), false);
 });

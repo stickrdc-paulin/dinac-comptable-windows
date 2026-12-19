@@ -1,16 +1,18 @@
 /**
  * Parcours Sage : le journal ouvre la pièce.
- * Saisie visible : Sorties de trésorerie (AC), Entrées de trésorerie (VE), Trésorerie (BQ+CA+MM), OD.
- * Les codes AC et VE restent en base ; l’affichage utilisateur utilise les nouveaux noms.
- * Dans Trésorerie, le compte reste caisse, banque ou mobile money.
- * Les modes visibles : Choix des comptes, Change USD↔CDF, Clôture.
+ * Portes de saisie : Entrées de trésorerie (VE), Sorties de trésorerie (AC), Opérations internes (BQ+CA+MM), Opérations diverses (OD).
+ * Les codes AC, VE et OD restent en base ; l’affichage utilisateur utilise ces quatre noms.
+ * Le journal choisi ouvre la pièce. Pas de second choix de porte ensuite.
+ * Dans Opérations internes, seulement le virement interne : compte d’origine et compte de destination.
+ * Opérations diverses peut impliquer une entrée, une sortie et une opération de trésorerie interne.
+ * Change et clôture restent des gestes de la pièce ouverte, pas des portes.
  * Paiement et encaissement partagent le même volet Choix des comptes.
  * OD, ligne unique et multi-lignes restent le moteur interne.
  */
 
 export const CODE_JOURNAL_TRESORERIE_SAISIE = "TR";
 
-export const ORDRE_JOURNAUX_SAISIE = ["AC", "VE", "TR", "OD"] as const;
+export const ORDRE_JOURNAUX_SAISIE = ["VE", "AC", "TR", "OD"] as const;
 
 export const LIBELLES_JOURNAUX_SAISIE: Record<
   (typeof ORDRE_JOURNAUX_SAISIE)[number],
@@ -18,7 +20,7 @@ export const LIBELLES_JOURNAUX_SAISIE: Record<
 > = {
   AC: "Sorties de trésorerie",
   VE: "Entrées de trésorerie",
-  TR: "Trésorerie",
+  TR: "Opérations internes",
   OD: "Opérations diverses",
 };
 
@@ -60,7 +62,7 @@ export function estJournalTresorerie(code: string): boolean {
   return c === "CA" || c === "BQ" || c === "MM" || c === "TR";
 }
 
-/** Journal affiché à la saisie : BQ, CA et MM deviennent Trésorerie. */
+/** Journal affiché à la saisie : BQ, CA et MM deviennent Opérations internes. */
 export function journalSaisieDepuisCode(code: string): string {
   const c = codeJournal(code);
   if (c === "CA" || c === "BQ" || c === "MM" || c === "TR") {
@@ -104,6 +106,16 @@ export function sensDefautJournal(code: string): "PAIEMENT" | "ENCAISSEMENT" {
   return codeJournal(code) === "VE" ? "ENCAISSEMENT" : "PAIEMENT";
 }
 
+/** Journal Opérations internes : virement interne seulement. */
+export function journalVirementInterne(code: string): boolean {
+  return estJournalTresorerie(code);
+}
+
+/** OD peut choisir une contrepartie hors trésorerie ou un autre compte de trésorerie. */
+export function journalOdMouvementsMixtes(code: string): boolean {
+  return codeJournal(code) === "OD";
+}
+
 /** Ordre des opérations sous le journal. Le journal ouvre déjà le choix des comptes. */
 export function ordreModesJournal(code: string): ModeJournal[] {
   return codeJournal(code) ? [...MODES_JOURNAL_VISIBLES] : [...MODES_JOURNAL_VISIBLES];
@@ -117,18 +129,18 @@ export function libelleModeJournal(mode: ModeJournal): string {
 export function noteRoleJournal(code: string): string {
   const c = codeJournal(code);
   if (c === "CA" || c === "BQ" || c === "MM" || c === "TR") {
-    return "Journal Trésorerie : le compte reste caisse, banque ou mobile money. Choix des comptes, change et clôture restent disponibles.";
+    return "Porte Opérations internes : virements internes seulement, banque, caisse ou mobile money. Les fonds tournent dans la même organisation. Compte trésorerie d’origine et compte trésorerie de destination. Ce journal ouvre la pièce et ne sert pas aux entrées ni aux sorties externes.";
   }
   if (c === "AC") {
-    return "Journal Sorties de trésorerie : le choix des comptes (sortie de fonds) se fait dans ce journal. Change et clôture restent disponibles.";
+    return "Porte Sorties de trésorerie : fonds qui sortent de l’organisation. Ce journal ouvre la pièce.";
   }
   if (c === "VE") {
-    return "Journal Entrées de trésorerie : le choix des comptes (réception de fonds) se fait dans ce journal. Change et clôture restent disponibles.";
+    return "Porte Entrées de trésorerie : fonds qui entrent dans l’organisation. Ce journal ouvre la pièce.";
   }
   if (c === "OD") {
-    return "Journal OD : opérations internes. Choix des comptes, change et clôture restent disponibles.";
+    return "Porte Opérations diverses : pièces qui peuvent impliquer une entrée, une sortie et une opération de trésorerie interne. Ce journal ouvre la pièce.";
   }
-  return "Le journal ouvre la pièce. Choix des comptes, change et clôture se saisissent dans ce journal.";
+  return "Le journal choisi ouvre la pièce.";
 }
 
 export function compteEstTresoJournal(
@@ -162,7 +174,7 @@ export function libelleJournalAffiche(code: string, libelle?: string): string {
   return String(libelle || c);
 }
 
-/** Quatre journaux de saisie : Sorties de trésorerie, Entrées de trésorerie, Trésorerie, OD. */
+/** Quatre portes de saisie : Entrées de trésorerie, Sorties de trésorerie, Opérations internes, Opérations diverses. */
 export function journauxVisiblesSaisie<
   T extends { code: string; libelle?: string },
 >(journaux: T[]): { code: string; libelle: string }[] {
