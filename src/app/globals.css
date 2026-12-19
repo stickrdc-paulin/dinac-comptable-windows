@@ -970,6 +970,28 @@ textarea:focus {
   margin: 0.15rem 0.35rem 0.15rem 0;
 }
 
+.saisie-porte-note {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+}
+
+.saisie-souschoix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.35rem;
+  margin-top: 0.55rem;
+}
+
+.saisie-souschoix-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-right: 0.25rem;
+}
+
 .mode-saisie-opt {
   display: inline-flex;
   align-items: center;
@@ -998,16 +1020,38 @@ textarea:focus {
 }
 
 /* Basculer meme si React n a pas hydrate (radios hors panels) */
-form.panel:has(#mode-saisie-multi:checked) .mode-panel-simple {
+form.panel:has(#porte-reglement:checked) .mode-panel-simple,
+form.panel:has(#porte-reglement:checked) .mode-panel-multi {
   display: none !important;
 }
-form.panel:has(#mode-saisie-multi:checked) .mode-panel-multi {
+form.panel:has(#porte-reglement:checked):has(#op-change:checked) .mode-panel-reglement {
+  display: none !important;
+}
+form.panel:has(#porte-reglement:checked):has(#op-change:checked) .mode-panel-change {
   display: block !important;
 }
-form.panel:has(#mode-saisie-simple:checked) .mode-panel-multi {
+form.panel:has(#porte-reglement:checked):has(#op-paiement:checked) .mode-panel-change,
+form.panel:has(#porte-reglement:checked):has(#op-encaissement:checked) .mode-panel-change {
   display: none !important;
 }
-form.panel:has(#mode-saisie-simple:checked) .mode-panel-simple {
+form.panel:has(#porte-reglement:checked):has(#op-paiement:checked) .mode-panel-reglement,
+form.panel:has(#porte-reglement:checked):has(#op-encaissement:checked) .mode-panel-reglement {
+  display: block !important;
+}
+form.panel:has(#porte-piece:checked) .mode-panel-reglement,
+form.panel:has(#porte-piece:checked) .mode-panel-change {
+  display: none !important;
+}
+form.panel:has(#porte-piece:checked):has(#forme-multi:checked) .mode-panel-simple {
+  display: none !important;
+}
+form.panel:has(#porte-piece:checked):has(#forme-multi:checked) .mode-panel-multi {
+  display: block !important;
+}
+form.panel:has(#porte-piece:checked):has(#forme-simple:checked) .mode-panel-multi {
+  display: none !important;
+}
+form.panel:has(#porte-piece:checked):has(#forme-simple:checked) .mode-panel-simple {
   display: block !important;
 }
 

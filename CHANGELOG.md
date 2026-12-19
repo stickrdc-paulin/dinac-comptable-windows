@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.18 — 19 déc. 2026
+- **Règlement des fonds** devient la porte d’entrée : paiements et réceptions (débiteurs et créditeurs). Le change USD↔CDF en fait partie.
+- Ligne unique et multi-lignes restent des formes de pièce, sous **Autre pièce** (OD, clôture), pas des portes séparées du règlement.
+- Procédures conservées : fonds, salaires, fournisseurs, règlement croisé CDF/USD, OD, clôture. Taux en lecture seule, plan, équilibre natif.
+- Conservé : tableau Dernières écritures 0.1.16, groupes 0.1.17, login Gmail / UNESCO.
+
 ### 0.1.17 — 19 déc. 2026
 - Formulaire **Nouvelle écriture** regroupé : Pièce, Axes, Mode de saisie, puis comptes / somme / taux selon le mode.
 - Aide courte en tête ; rappel SYCEBNL disponible sans encombrer. Taux toujours en lecture seule.
