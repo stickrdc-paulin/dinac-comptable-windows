@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
 
 type BudgetLigne = {
   id: string;
@@ -67,6 +68,28 @@ export function ParametresBudgetClient({
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
   const [busy, setBusy] = useState(false);
+  const triBudget = useTriTableau(
+    lignes,
+    (l, cle) => {
+      switch (cle) {
+        case "code":
+          return l.code;
+        case "libelle":
+          return l.libelle;
+        case "prefixe":
+          return l.compte_prefixe;
+        case "projet":
+          return l.axe_code || "";
+        case "previsionnel":
+          return Number(l.montant_previsionnel || 0);
+        case "actif":
+          return l.actif;
+        default:
+          return "";
+      }
+    },
+    { previsionnel: "nombre" }
+  );
 
   useEffect(() => {
     setLignes(initial);
@@ -326,17 +349,50 @@ export function ParametresBudgetClient({
         <table className="table">
           <thead>
             <tr>
-              <th>Code</th>
-              <th>Libellé</th>
-              <th>Préfixe</th>
-              <th>Projet / financement</th>
-              <th className="num">Prévisionnel</th>
-              <th>Actif</th>
+              <ThTri cle="code" tri={triBudget.tri} onTri={triBudget.changerTri}>
+                Code
+              </ThTri>
+              <ThTri
+                cle="libelle"
+                tri={triBudget.tri}
+                onTri={triBudget.changerTri}
+              >
+                Libellé
+              </ThTri>
+              <ThTri
+                cle="prefixe"
+                tri={triBudget.tri}
+                onTri={triBudget.changerTri}
+              >
+                Préfixe
+              </ThTri>
+              <ThTri
+                cle="projet"
+                tri={triBudget.tri}
+                onTri={triBudget.changerTri}
+              >
+                Projet / financement
+              </ThTri>
+              <ThTri
+                cle="previsionnel"
+                tri={triBudget.tri}
+                onTri={triBudget.changerTri}
+                className="num"
+              >
+                Prévisionnel
+              </ThTri>
+              <ThTri
+                cle="actif"
+                tri={triBudget.tri}
+                onTri={triBudget.changerTri}
+              >
+                Actif
+              </ThTri>
               {canWrite ? <th></th> : null}
             </tr>
           </thead>
           <tbody>
-            {lignes.map((l) => (
+            {triBudget.lignesTriees.map((l) => (
               <tr key={l.id}>
                 <td>{l.code}</td>
                 <td>{l.libelle}</td>

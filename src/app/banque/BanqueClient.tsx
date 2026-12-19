@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { libelleJournalAffiche } from "@/lib/saisie-journal";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
 
 type CompteBanque = {
   id: string;
@@ -59,6 +60,69 @@ export function BanqueClient({
 
   const nonPointees = lignes.filter((l) => !l.pointe);
   const pointees = lignes.filter((l) => l.pointe);
+  const lignesPointage = [...nonPointees, ...pointees];
+  const triComptes = useTriTableau(
+    comptesBanque,
+    (b, cle) => {
+      switch (cle) {
+        case "code":
+          return b.code;
+        case "libelle":
+          return b.libelle;
+        case "compte":
+          return b.compte_numero || "";
+        case "iban":
+          return b.iban || "";
+        default:
+          return "";
+      }
+    }
+  );
+  const triPointage = useTriTableau(
+    lignesPointage,
+    (l, cle) => {
+      switch (cle) {
+        case "date":
+          return l.date_ecriture;
+        case "journal":
+          return libelleJournalAffiche(l.journal_code);
+        case "numero":
+          return l.numero_ecriture;
+        case "libelle":
+          return l.libelle;
+        case "debit":
+          return Number(l.debit || 0);
+        case "credit":
+          return Number(l.credit || 0);
+        case "pointe":
+          return l.pointe;
+        default:
+          return "";
+      }
+    },
+    {
+      date: "date",
+      numero: "nombre",
+      debit: "nombre",
+      credit: "nombre",
+    }
+  );
+  const triReleves = useTriTableau(
+    releves,
+    (r, cle) => {
+      switch (cle) {
+        case "date":
+          return r.date_operation;
+        case "libelle":
+          return r.libelle;
+        case "montant":
+          return Number(r.montant || 0);
+        default:
+          return "";
+      }
+    },
+    { date: "date", montant: "nombre" }
+  );
 
   async function creerCompte(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -186,14 +250,30 @@ export function BanqueClient({
         <table className="table">
           <thead>
             <tr>
-              <th>Code</th>
-              <th>Libellé</th>
-              <th>Compte</th>
-              <th>IBAN</th>
+              <ThTri cle="code" tri={triComptes.tri} onTri={triComptes.changerTri}>
+                Code
+              </ThTri>
+              <ThTri
+                cle="libelle"
+                tri={triComptes.tri}
+                onTri={triComptes.changerTri}
+              >
+                Libellé
+              </ThTri>
+              <ThTri
+                cle="compte"
+                tri={triComptes.tri}
+                onTri={triComptes.changerTri}
+              >
+                Compte
+              </ThTri>
+              <ThTri cle="iban" tri={triComptes.tri} onTri={triComptes.changerTri}>
+                IBAN
+              </ThTri>
             </tr>
           </thead>
           <tbody>
-            {comptesBanque.map((b) => (
+            {triComptes.lignesTriees.map((b) => (
               <tr
                 key={b.id}
                 className="clickable"
@@ -257,17 +337,61 @@ export function BanqueClient({
               <thead>
                 <tr>
                   <th></th>
-                  <th>Date</th>
-                  <th>Jnl</th>
-                  <th>N°</th>
-                  <th>Libellé</th>
-                  <th className="num">Débit</th>
-                  <th className="num">Crédit</th>
-                  <th>Pointé</th>
+                  <ThTri
+                    cle="date"
+                    tri={triPointage.tri}
+                    onTri={triPointage.changerTri}
+                  >
+                    Date
+                  </ThTri>
+                  <ThTri
+                    cle="journal"
+                    tri={triPointage.tri}
+                    onTri={triPointage.changerTri}
+                  >
+                    Jnl
+                  </ThTri>
+                  <ThTri
+                    cle="numero"
+                    tri={triPointage.tri}
+                    onTri={triPointage.changerTri}
+                  >
+                    N°
+                  </ThTri>
+                  <ThTri
+                    cle="libelle"
+                    tri={triPointage.tri}
+                    onTri={triPointage.changerTri}
+                  >
+                    Libellé
+                  </ThTri>
+                  <ThTri
+                    cle="debit"
+                    tri={triPointage.tri}
+                    onTri={triPointage.changerTri}
+                    className="num"
+                  >
+                    Débit
+                  </ThTri>
+                  <ThTri
+                    cle="credit"
+                    tri={triPointage.tri}
+                    onTri={triPointage.changerTri}
+                    className="num"
+                  >
+                    Crédit
+                  </ThTri>
+                  <ThTri
+                    cle="pointe"
+                    tri={triPointage.tri}
+                    onTri={triPointage.changerTri}
+                  >
+                    Pointé
+                  </ThTri>
                 </tr>
               </thead>
               <tbody>
-                {[...nonPointees, ...pointees].map((l) => (
+                {triPointage.lignesTriees.map((l) => (
                   <tr key={l.ligne_id}>
                     <td>
                       <input
@@ -343,13 +467,32 @@ export function BanqueClient({
             <table className="table" style={{ marginTop: "0.75rem" }}>
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th>Libellé</th>
-                  <th className="num">Montant</th>
+                  <ThTri
+                    cle="date"
+                    tri={triReleves.tri}
+                    onTri={triReleves.changerTri}
+                  >
+                    Date
+                  </ThTri>
+                  <ThTri
+                    cle="libelle"
+                    tri={triReleves.tri}
+                    onTri={triReleves.changerTri}
+                  >
+                    Libellé
+                  </ThTri>
+                  <ThTri
+                    cle="montant"
+                    tri={triReleves.tri}
+                    onTri={triReleves.changerTri}
+                    className="num"
+                  >
+                    Montant
+                  </ThTri>
                 </tr>
               </thead>
               <tbody>
-                {releves.map((r) => (
+                {triReleves.lignesTriees.map((r) => (
                   <tr key={r.id}>
                     <td>{r.date_operation}</td>
                     <td>{r.libelle}</td>

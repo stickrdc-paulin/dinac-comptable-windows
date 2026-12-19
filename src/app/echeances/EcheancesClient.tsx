@@ -9,6 +9,7 @@ import {
   interetAutorise,
   type TypeEcheance,
 } from "@/lib/echeances";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
 
 type Compte = { id: string; numero: string; libelle: string };
 type Axe = { id: string; code: string; libelle: string };
@@ -157,6 +158,83 @@ export function EcheancesClient({
   const [erreur, setErreur] = useState("");
   const [busy, setBusy] = useState(false);
   const lignesBudgetType = initial.budgetSuivi.filter((b) => b.type === type);
+  const triEcheances = useTriTableau(
+    initial.echeances,
+    (e, cle) => {
+      switch (cle) {
+        case "nature":
+          return TYPE_LIBELLE[e.type_echeance];
+        case "libelle":
+          return e.libelle;
+        case "principal":
+          return Number(e.montant_principal || 0);
+        case "interets":
+          return e.avec_interet ? Number(e.montant_interet || 0) : 0;
+        case "penalite":
+          return Number(e.montant_penalite || 0);
+        case "echeance":
+          return e.date_echeance;
+        case "suivi":
+          return e.suiviLibelle;
+        case "bilan":
+          return e.porteAuBilan ? "Porté" : "Pas encore dû";
+        default:
+          return "";
+      }
+    },
+    {
+      principal: "nombre",
+      interets: "nombre",
+      penalite: "nombre",
+      echeance: "date",
+    }
+  );
+  const triSalaires = useTriTableau(
+    initial.salaires,
+    (s, cle) => {
+      switch (cle) {
+        case "paiement":
+          return s.libelle;
+        case "montant":
+          return s.montant;
+        case "date":
+          return s.dateEcheance || "";
+        case "suivi":
+          return s.suiviLibelle;
+        case "bilan":
+          return s.porteAuBilan ? "Porté" : "Pas encore porté";
+        default:
+          return "";
+      }
+    },
+    { montant: "nombre", date: "date" }
+  );
+  const triBudget = useTriTableau(
+    initial.budgetSuivi,
+    (b, cle) => {
+      switch (cle) {
+        case "nature":
+          return b.type ? TYPE_LIBELLE[b.type] : b.prefixe;
+        case "ligne":
+          return `${b.code} ${b.libelle}`;
+        case "prefixe":
+          return b.prefixe;
+        case "budget":
+          return Number(b.montant || 0);
+        case "echeance":
+          return b.dateEcheance || "";
+        case "suivi":
+          return b.suiviLibelle;
+        case "bilan":
+          return b.porteAuBilan ? "Porté" : "Pas encore porté";
+        case "axe":
+          return b.axe;
+        default:
+          return "";
+      }
+    },
+    { budget: "nombre", echeance: "date" }
+  );
 
   function changerType(next: TypeEcheance) {
     const d = defautsType(next, comptes);
@@ -541,14 +619,62 @@ export function EcheancesClient({
         <table>
           <thead>
             <tr>
-              <th>Nature</th>
-              <th>Libellé</th>
-              <th>Principal</th>
-              <th>Intérêts</th>
-              <th>Pénalité</th>
-              <th>Échéance</th>
-              <th>Suivi</th>
-              <th>Bilan</th>
+              <ThTri
+                cle="nature"
+                tri={triEcheances.tri}
+                onTri={triEcheances.changerTri}
+              >
+                Nature
+              </ThTri>
+              <ThTri
+                cle="libelle"
+                tri={triEcheances.tri}
+                onTri={triEcheances.changerTri}
+              >
+                Libellé
+              </ThTri>
+              <ThTri
+                cle="principal"
+                tri={triEcheances.tri}
+                onTri={triEcheances.changerTri}
+              >
+                Principal
+              </ThTri>
+              <ThTri
+                cle="interets"
+                tri={triEcheances.tri}
+                onTri={triEcheances.changerTri}
+              >
+                Intérêts
+              </ThTri>
+              <ThTri
+                cle="penalite"
+                tri={triEcheances.tri}
+                onTri={triEcheances.changerTri}
+              >
+                Pénalité
+              </ThTri>
+              <ThTri
+                cle="echeance"
+                tri={triEcheances.tri}
+                onTri={triEcheances.changerTri}
+              >
+                Échéance
+              </ThTri>
+              <ThTri
+                cle="suivi"
+                tri={triEcheances.tri}
+                onTri={triEcheances.changerTri}
+              >
+                Suivi
+              </ThTri>
+              <ThTri
+                cle="bilan"
+                tri={triEcheances.tri}
+                onTri={triEcheances.changerTri}
+              >
+                Bilan
+              </ThTri>
             </tr>
           </thead>
           <tbody>
@@ -557,7 +683,7 @@ export function EcheancesClient({
                 <td colSpan={8}>Aucune échéance programmée.</td>
               </tr>
             ) : (
-              initial.echeances.map((e) => (
+              triEcheances.lignesTriees.map((e) => (
                 <tr key={e.id}>
                   <td>{TYPE_LIBELLE[e.type_echeance]}</td>
                   <td>{e.libelle}</td>
@@ -609,11 +735,41 @@ export function EcheancesClient({
         <table>
           <thead>
             <tr>
-              <th>Paiement</th>
-              <th>Montant</th>
-              <th>Date prévue</th>
-              <th>Suivi</th>
-              <th>Bilan</th>
+              <ThTri
+                cle="paiement"
+                tri={triSalaires.tri}
+                onTri={triSalaires.changerTri}
+              >
+                Paiement
+              </ThTri>
+              <ThTri
+                cle="montant"
+                tri={triSalaires.tri}
+                onTri={triSalaires.changerTri}
+              >
+                Montant
+              </ThTri>
+              <ThTri
+                cle="date"
+                tri={triSalaires.tri}
+                onTri={triSalaires.changerTri}
+              >
+                Date prévue
+              </ThTri>
+              <ThTri
+                cle="suivi"
+                tri={triSalaires.tri}
+                onTri={triSalaires.changerTri}
+              >
+                Suivi
+              </ThTri>
+              <ThTri
+                cle="bilan"
+                tri={triSalaires.tri}
+                onTri={triSalaires.changerTri}
+              >
+                Bilan
+              </ThTri>
             </tr>
           </thead>
           <tbody>
@@ -622,7 +778,7 @@ export function EcheancesClient({
                 <td colSpan={5}>Aucun salaire en cours.</td>
               </tr>
             ) : (
-              initial.salaires.map((s) => (
+              triSalaires.lignesTriees.map((s) => (
                 <tr key={s.id}>
                   <td>{s.libelle}</td>
                   <td>{formatMontantDevise(s.montant, s.devise)}</td>
@@ -642,18 +798,62 @@ export function EcheancesClient({
         <table>
           <thead>
             <tr>
-              <th>Nature</th>
-              <th>Ligne</th>
-              <th>Préfixe</th>
-              <th>Budget</th>
-              <th>Échéance</th>
-              <th>Suivi</th>
-              <th>Bilan</th>
-              <th>Axe</th>
+              <ThTri
+                cle="nature"
+                tri={triBudget.tri}
+                onTri={triBudget.changerTri}
+              >
+                Nature
+              </ThTri>
+              <ThTri
+                cle="ligne"
+                tri={triBudget.tri}
+                onTri={triBudget.changerTri}
+              >
+                Ligne
+              </ThTri>
+              <ThTri
+                cle="prefixe"
+                tri={triBudget.tri}
+                onTri={triBudget.changerTri}
+              >
+                Préfixe
+              </ThTri>
+              <ThTri
+                cle="budget"
+                tri={triBudget.tri}
+                onTri={triBudget.changerTri}
+              >
+                Budget
+              </ThTri>
+              <ThTri
+                cle="echeance"
+                tri={triBudget.tri}
+                onTri={triBudget.changerTri}
+              >
+                Échéance
+              </ThTri>
+              <ThTri
+                cle="suivi"
+                tri={triBudget.tri}
+                onTri={triBudget.changerTri}
+              >
+                Suivi
+              </ThTri>
+              <ThTri
+                cle="bilan"
+                tri={triBudget.tri}
+                onTri={triBudget.changerTri}
+              >
+                Bilan
+              </ThTri>
+              <ThTri cle="axe" tri={triBudget.tri} onTri={triBudget.changerTri}>
+                Axe
+              </ThTri>
             </tr>
           </thead>
           <tbody>
-            {initial.budgetSuivi.map((b) => (
+            {triBudget.lignesTriees.map((b) => (
               <tr key={b.id}>
                 <td>{b.type ? TYPE_LIBELLE[b.type] : b.prefixe}</td>
                 <td>

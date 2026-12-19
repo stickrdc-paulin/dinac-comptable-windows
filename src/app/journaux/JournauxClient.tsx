@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { formatMontantDevise } from "@/lib/currency";
 import {
   journalSaisieDepuisCode,
@@ -46,6 +47,44 @@ export function JournauxClient({
   const titreEcritures = journalFiltre
     ? `Écritures — ${libelleJournalAffiche(journalFiltre.code, journalFiltre.libelle)}`
     : "Écritures — tous les journaux";
+
+  const triJournaux = useTriTableau(
+    journaux,
+    (j) => libelleJournalAffiche(j.code, j.libelle),
+    { journal: "texte" }
+  );
+  const triEcritures = useTriTableau(
+    ecritures,
+    (e, cle) => {
+      switch (cle) {
+        case "date":
+          return e.date_ecriture;
+        case "journal":
+          return libelleJournalAffiche(e.journal, e.journal_libelle);
+        case "numero":
+          return e.numero;
+        case "piece":
+          return e.piece || "";
+        case "libelle":
+          return e.libelle;
+        case "montant":
+          return Number(e.total_debit || 0);
+        case "statut":
+          return estEquilibree(e.total_debit, e.total_credit)
+            ? "Équilibrée"
+            : "Non équilibrée";
+        case "saisi_par":
+          return e.saisi_par;
+        default:
+          return "";
+      }
+    },
+    {
+      date: "date",
+      numero: "nombre",
+      montant: "nombre",
+    }
+  );
 
   function apply(form: HTMLFormElement) {
     const fd = new FormData(form);
@@ -108,15 +147,24 @@ export function JournauxClient({
 
       <div className="panel">
         <h2>Journaux paramétrés</h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Cliquez un en-tête pour trier. Un second clic inverse l’ordre.
+        </p>
         <table className="table">
           <thead>
             <tr>
-              <th>Journal</th>
+              <ThTri
+                cle="journal"
+                tri={triJournaux.tri}
+                onTri={triJournaux.changerTri}
+              >
+                Journal
+              </ThTri>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {journaux.map((j) => (
+            {triJournaux.lignesTriees.map((j) => (
               <tr key={j.code} className="clickable">
                 <td>
                   <Link
@@ -138,24 +186,66 @@ export function JournauxClient({
         <h2>{titreEcritures}</h2>
         <p className="muted" style={{ marginTop: 0 }}>
           Liste résumé des pièces : un montant par écriture. Ouvrez le détail
-          pour voir les comptes en débit et crédit.
+          pour voir les comptes en débit et crédit. Cliquez un en-tête pour
+          trier. Un second clic inverse l’ordre. Montants en CDF ou USD.
         </p>
         <table className="table">
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Journal</th>
-              <th>N° écriture</th>
-              <th>Pièce</th>
-              <th>Libellé</th>
-              <th className="num">Montant</th>
-              <th>Statut</th>
-              <th>Saisi par</th>
+              <ThTri cle="date" tri={triEcritures.tri} onTri={triEcritures.changerTri}>
+                Date
+              </ThTri>
+              <ThTri
+                cle="journal"
+                tri={triEcritures.tri}
+                onTri={triEcritures.changerTri}
+              >
+                Journal
+              </ThTri>
+              <ThTri
+                cle="numero"
+                tri={triEcritures.tri}
+                onTri={triEcritures.changerTri}
+              >
+                N° écriture
+              </ThTri>
+              <ThTri cle="piece" tri={triEcritures.tri} onTri={triEcritures.changerTri}>
+                Pièce
+              </ThTri>
+              <ThTri
+                cle="libelle"
+                tri={triEcritures.tri}
+                onTri={triEcritures.changerTri}
+              >
+                Libellé
+              </ThTri>
+              <ThTri
+                cle="montant"
+                tri={triEcritures.tri}
+                onTri={triEcritures.changerTri}
+                className="num"
+              >
+                Montant
+              </ThTri>
+              <ThTri
+                cle="statut"
+                tri={triEcritures.tri}
+                onTri={triEcritures.changerTri}
+              >
+                Statut
+              </ThTri>
+              <ThTri
+                cle="saisi_par"
+                tri={triEcritures.tri}
+                onTri={triEcritures.changerTri}
+              >
+                Saisi par
+              </ThTri>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {ecritures.map((e) => {
+            {triEcritures.lignesTriees.map((e) => {
               const ok = estEquilibree(e.total_debit, e.total_credit);
               const montant = formatMontantDevise(e.total_debit, e.devise);
               return (

@@ -8,6 +8,8 @@ import {
   formatMontantDevise,
   type DeviseCode,
 } from "@/lib/currency";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { trierTableau } from "@/lib/tri-tableau";
 
 type Ligne = {
   classe: number;
@@ -317,6 +319,61 @@ function BilanTable({
   comparatif?: boolean;
 }) {
   const colSpanLabel = 2;
+  const tri = useTriTableau(
+    postes,
+    (p, cle) => {
+      switch (cle) {
+        case "numero":
+          return p.code;
+        case "libelle":
+          return p.libelle;
+        case "n":
+          return p.montant;
+        case "n1":
+          return p.montantN1 || 0;
+        case "variation":
+          return p.variation || 0;
+        case "cdf":
+          return p.montantCdf != null ? p.montantCdf : 0;
+        case "usd":
+          return p.montantUsd != null ? p.montantUsd : 0;
+        default:
+          return "";
+      }
+    },
+    {
+      n: "nombre",
+      n1: "nombre",
+      variation: "nombre",
+      cdf: "nombre",
+      usd: "nombre",
+    }
+  );
+
+  function lignesPoste(lignes: BilanLigne[]) {
+    if (!tri.tri) return lignes;
+    return trierTableau(lignes, tri.tri, (l, k) => {
+      switch (k) {
+        case "numero":
+          return l.numero;
+        case "libelle":
+          return l.libelle;
+        case "n":
+          return l.montant;
+        case "n1":
+          return l.montantN1 || 0;
+        case "variation":
+          return l.variation || 0;
+        case "cdf":
+          return l.montantCdf != null ? l.montantCdf : 0;
+        case "usd":
+          return l.montantUsd != null ? l.montantUsd : 0;
+        default:
+          return "";
+      }
+    });
+  }
+
   return (
     <div className="panel">
       <h2>{titre}</h2>
@@ -324,23 +381,66 @@ function BilanTable({
         <thead>
           {comparatif ? (
             <tr>
-              <th>N°</th>
-              <th>Poste / compte</th>
-              <th className="num">N</th>
-              <th className="num">N−1</th>
-              <th className="num">Var.</th>
+              <ThTri cle="numero" tri={tri.tri} onTri={tri.changerTri}>
+                N°
+              </ThTri>
+              <ThTri cle="libelle" tri={tri.tri} onTri={tri.changerTri}>
+                Poste / compte
+              </ThTri>
+              <ThTri
+                cle="n"
+                tri={tri.tri}
+                onTri={tri.changerTri}
+                className="num"
+              >
+                N
+              </ThTri>
+              <ThTri
+                cle="n1"
+                tri={tri.tri}
+                onTri={tri.changerTri}
+                className="num"
+              >
+                N−1
+              </ThTri>
+              <ThTri
+                cle="variation"
+                tri={tri.tri}
+                onTri={tri.changerTri}
+                className="num"
+              >
+                Var.
+              </ThTri>
             </tr>
           ) : (
             <tr>
-              <th>N°</th>
-              <th>Poste / compte</th>
-              <th className="num">CDF</th>
-              <th className="num">USD</th>
+              <ThTri cle="numero" tri={tri.tri} onTri={tri.changerTri}>
+                N°
+              </ThTri>
+              <ThTri cle="libelle" tri={tri.tri} onTri={tri.changerTri}>
+                Poste / compte
+              </ThTri>
+              <ThTri
+                cle="cdf"
+                tri={tri.tri}
+                onTri={tri.changerTri}
+                className="num"
+              >
+                CDF
+              </ThTri>
+              <ThTri
+                cle="usd"
+                tri={tri.tri}
+                onTri={tri.changerTri}
+                className="num"
+              >
+                USD
+              </ThTri>
             </tr>
           )}
         </thead>
         <tbody>
-          {postes.map((p) => (
+          {tri.lignesTriees.map((p) => (
             <Fragment key={`p-${p.code}`}>
               <tr>
                 <td colSpan={colSpanLabel}>
@@ -374,7 +474,7 @@ function BilanTable({
                   </>
                 )}
               </tr>
-              {p.lignes.map((l) => {
+              {lignesPoste(p.lignes).map((l) => {
                 // Natifs uniquement (jamais la contrevaleur `montant` en colonne CDF).
                 const cdfAffiche =
                   l.montantCdf != null ? l.montantCdf : 0;
@@ -520,6 +620,52 @@ function BilanBlock({
 }
 
 function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
+  const lignesEr = [
+    ...data.lignesRessources.map((l) => ({ ...l, cote: "Ressource" })),
+    ...data.lignesEmplois.map((l) => ({ ...l, cote: "Emploi" })),
+  ];
+  const triEr = useTriTableau(
+    lignesEr,
+    (l, cle) => {
+      switch (cle) {
+        case "cote":
+          return l.cote;
+        case "code":
+          return l.code || "";
+        case "compte":
+          return l.numero;
+        case "libelle":
+          return l.libelle;
+        case "nature":
+          return l.nature || "";
+        case "cdf":
+          return cdfOf(l);
+        case "usd":
+          return usdOf(l);
+        default:
+          return "";
+      }
+    },
+    { cdf: "nombre", usd: "nombre" }
+  );
+  const triRetrait = useTriTableau(
+    data.retraitements || [],
+    (r, cle) => {
+      switch (cle) {
+        case "note":
+          return r.note;
+        case "libelle":
+          return r.libelle;
+        case "cible":
+          return r.cible;
+        case "montant":
+          return r.montant;
+        default:
+          return "";
+      }
+    },
+    { montant: "nombre" }
+  );
   const rC = data.ressourcesCdf ?? data.ressources;
   const rU = data.ressourcesUsd ?? 0;
   const eC = data.emploisCdf ?? data.emplois;
@@ -590,30 +736,43 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
       <table className="table">
         <thead>
           <tr>
-            <th>Côté</th>
-            <th>Code</th>
-            <th>Compte</th>
-            <th>Libellé</th>
-            <th>Nature</th>
-            <th className="num">CDF</th>
-            <th className="num">USD</th>
+            <ThTri cle="cote" tri={triEr.tri} onTri={triEr.changerTri}>
+              Côté
+            </ThTri>
+            <ThTri cle="code" tri={triEr.tri} onTri={triEr.changerTri}>
+              Code
+            </ThTri>
+            <ThTri cle="compte" tri={triEr.tri} onTri={triEr.changerTri}>
+              Compte
+            </ThTri>
+            <ThTri cle="libelle" tri={triEr.tri} onTri={triEr.changerTri}>
+              Libellé
+            </ThTri>
+            <ThTri cle="nature" tri={triEr.tri} onTri={triEr.changerTri}>
+              Nature
+            </ThTri>
+            <ThTri
+              cle="cdf"
+              tri={triEr.tri}
+              onTri={triEr.changerTri}
+              className="num"
+            >
+              CDF
+            </ThTri>
+            <ThTri
+              cle="usd"
+              tri={triEr.tri}
+              onTri={triEr.changerTri}
+              className="num"
+            >
+              USD
+            </ThTri>
           </tr>
         </thead>
         <tbody>
-          {data.lignesRessources.map((l) => (
-            <tr key={`r-${l.numero}`}>
-              <td>Ressource</td>
-              <td>{l.code || ""}</td>
-              <td>{l.numero}</td>
-              <td>{l.libelle}</td>
-              <td>{l.nature}</td>
-              <td className="num">{money(cdfOf(l), "CDF")}</td>
-              <td className="num">{money(usdOf(l), "USD")}</td>
-            </tr>
-          ))}
-          {data.lignesEmplois.map((l) => (
-            <tr key={`e-${l.numero}`}>
-              <td>Emploi</td>
+          {triEr.lignesTriees.map((l) => (
+            <tr key={`${l.cote}-${l.numero}`}>
+              <td>{l.cote}</td>
               <td>{l.code || ""}</td>
               <td>{l.numero}</td>
               <td>{l.libelle}</td>
@@ -655,14 +814,39 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
           <table className="table">
             <thead>
               <tr>
-                <th>Note</th>
-                <th>Libellé</th>
-                <th>Cible</th>
-                <th className="num">Hausse dettes / mvt (déduit)</th>
+                <ThTri
+                  cle="note"
+                  tri={triRetrait.tri}
+                  onTri={triRetrait.changerTri}
+                >
+                  Note
+                </ThTri>
+                <ThTri
+                  cle="libelle"
+                  tri={triRetrait.tri}
+                  onTri={triRetrait.changerTri}
+                >
+                  Libellé
+                </ThTri>
+                <ThTri
+                  cle="cible"
+                  tri={triRetrait.tri}
+                  onTri={triRetrait.changerTri}
+                >
+                  Cible
+                </ThTri>
+                <ThTri
+                  cle="montant"
+                  tri={triRetrait.tri}
+                  onTri={triRetrait.changerTri}
+                  className="num"
+                >
+                  Hausse dettes / mvt (déduit)
+                </ThTri>
               </tr>
             </thead>
             <tbody>
-              {data.retraitements.map((r) => (
+              {triRetrait.lignesTriees.map((r) => (
                 <tr key={`${r.note}-${r.cible}`}>
                   <td>{r.note}</td>
                   <td>{r.libelle}</td>
@@ -688,6 +872,30 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
 }
 
 function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
+  const lignesExpl = [
+    ...data.lignesCharges.map((l) => ({ ...l, cote: "Charge" })),
+    ...data.lignesRessources.map((l) => ({ ...l, cote: "Ressource" })),
+  ];
+  const triExpl = useTriTableau(
+    lignesExpl,
+    (l, cle) => {
+      switch (cle) {
+        case "cote":
+          return l.cote;
+        case "compte":
+          return l.numero;
+        case "libelle":
+          return l.libelle;
+        case "cdf":
+          return cdfOf(l);
+        case "usd":
+          return usdOf(l);
+        default:
+          return "";
+      }
+    },
+    { cdf: "nombre", usd: "nombre" }
+  );
   const cC = data.totalChargesCdf ?? data.totalCharges;
   const cU = data.totalChargesUsd ?? 0;
   const rC = data.totalRessourcesCdf ?? data.totalRessources;
@@ -723,26 +931,37 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
       <table className="table">
         <thead>
           <tr>
-            <th>Côté</th>
-            <th>Compte</th>
-            <th>Libellé</th>
-            <th className="num">CDF</th>
-            <th className="num">USD</th>
+            <ThTri cle="cote" tri={triExpl.tri} onTri={triExpl.changerTri}>
+              Côté
+            </ThTri>
+            <ThTri cle="compte" tri={triExpl.tri} onTri={triExpl.changerTri}>
+              Compte
+            </ThTri>
+            <ThTri cle="libelle" tri={triExpl.tri} onTri={triExpl.changerTri}>
+              Libellé
+            </ThTri>
+            <ThTri
+              cle="cdf"
+              tri={triExpl.tri}
+              onTri={triExpl.changerTri}
+              className="num"
+            >
+              CDF
+            </ThTri>
+            <ThTri
+              cle="usd"
+              tri={triExpl.tri}
+              onTri={triExpl.changerTri}
+              className="num"
+            >
+              USD
+            </ThTri>
           </tr>
         </thead>
         <tbody>
-          {data.lignesCharges.map((l) => (
-            <tr key={`c-${l.numero}`}>
-              <td>Charge</td>
-              <td>{l.numero}</td>
-              <td>{l.libelle}</td>
-              <td className="num">{money(cdfOf(l), "CDF")}</td>
-              <td className="num">{money(usdOf(l), "USD")}</td>
-            </tr>
-          ))}
-          {data.lignesRessources.map((l) => (
-            <tr key={`p-${l.numero}`}>
-              <td>Ressource</td>
+          {triExpl.lignesTriees.map((l) => (
+            <tr key={`${l.cote}-${l.numero}`}>
+              <td>{l.cote}</td>
               <td>{l.numero}</td>
               <td>{l.libelle}</td>
               <td className="num">{money(cdfOf(l), "CDF")}</td>
@@ -800,6 +1019,47 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
 }
 
 function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
+  const triReco = useTriTableau(
+    data.lignes,
+    (l, cle) => {
+      switch (cle) {
+        case "compte":
+          return l.numero;
+        case "libelle":
+          return l.libelle;
+        case "famille":
+          return l.famille;
+        case "ouvCdf":
+          return l.ouvertureCdf ?? l.ouverture;
+        case "ouvUsd":
+          return l.ouvertureUsd ?? 0;
+        case "debCdf":
+          return l.debitsCdf ?? l.debits;
+        case "debUsd":
+          return l.debitsUsd ?? 0;
+        case "credCdf":
+          return l.creditsCdf ?? l.credits;
+        case "credUsd":
+          return l.creditsUsd ?? 0;
+        case "clotCdf":
+          return l.clotureCdf ?? l.cloture;
+        case "clotUsd":
+          return l.clotureUsd ?? 0;
+        default:
+          return "";
+      }
+    },
+    {
+      ouvCdf: "nombre",
+      ouvUsd: "nombre",
+      debCdf: "nombre",
+      debUsd: "nombre",
+      credCdf: "nombre",
+      credUsd: "nombre",
+      clotCdf: "nombre",
+      clotUsd: "nombre",
+    }
+  );
   return (
     <div className="panel etat-formel">
       <div className="etat-formel-brand">DINAC · Comptabilité OHADA SYCEBNL</div>
@@ -846,21 +1106,83 @@ function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
       <table className="table">
         <thead>
           <tr>
-            <th>Compte</th>
-            <th>Libellé</th>
-            <th>Famille</th>
-            <th className="num">Ouv. CDF</th>
-            <th className="num">Ouv. USD</th>
-            <th className="num">Débits CDF</th>
-            <th className="num">Débits USD</th>
-            <th className="num">Crédits CDF</th>
-            <th className="num">Crédits USD</th>
-            <th className="num">Clôt. CDF</th>
-            <th className="num">Clôt. USD</th>
+            <ThTri cle="compte" tri={triReco.tri} onTri={triReco.changerTri}>
+              Compte
+            </ThTri>
+            <ThTri cle="libelle" tri={triReco.tri} onTri={triReco.changerTri}>
+              Libellé
+            </ThTri>
+            <ThTri cle="famille" tri={triReco.tri} onTri={triReco.changerTri}>
+              Famille
+            </ThTri>
+            <ThTri
+              cle="ouvCdf"
+              tri={triReco.tri}
+              onTri={triReco.changerTri}
+              className="num"
+            >
+              Ouv. CDF
+            </ThTri>
+            <ThTri
+              cle="ouvUsd"
+              tri={triReco.tri}
+              onTri={triReco.changerTri}
+              className="num"
+            >
+              Ouv. USD
+            </ThTri>
+            <ThTri
+              cle="debCdf"
+              tri={triReco.tri}
+              onTri={triReco.changerTri}
+              className="num"
+            >
+              Débits CDF
+            </ThTri>
+            <ThTri
+              cle="debUsd"
+              tri={triReco.tri}
+              onTri={triReco.changerTri}
+              className="num"
+            >
+              Débits USD
+            </ThTri>
+            <ThTri
+              cle="credCdf"
+              tri={triReco.tri}
+              onTri={triReco.changerTri}
+              className="num"
+            >
+              Crédits CDF
+            </ThTri>
+            <ThTri
+              cle="credUsd"
+              tri={triReco.tri}
+              onTri={triReco.changerTri}
+              className="num"
+            >
+              Crédits USD
+            </ThTri>
+            <ThTri
+              cle="clotCdf"
+              tri={triReco.tri}
+              onTri={triReco.changerTri}
+              className="num"
+            >
+              Clôt. CDF
+            </ThTri>
+            <ThTri
+              cle="clotUsd"
+              tri={triReco.tri}
+              onTri={triReco.changerTri}
+              className="num"
+            >
+              Clôt. USD
+            </ThTri>
           </tr>
         </thead>
         <tbody>
-          {data.lignes.map((l) => (
+          {triReco.lignesTriees.map((l) => (
             <tr key={l.numero}>
               <td>{l.numero}</td>
               <td>{l.libelle}</td>
@@ -923,6 +1245,49 @@ function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
 }
 
 function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
+  const lignesBudget = data.lignes.map((l) => {
+    const decaissement = l.decaissement ?? l.realise;
+    const engagement = l.engagement ?? 0;
+    const realisation = l.realisation ?? l.realise;
+    const disponible =
+      l.disponible ?? roundMoneySafe(l.previsionnel - realisation);
+    return { ...l, decaissement, engagement, realisation, disponible };
+  });
+  const triBudget = useTriTableau(
+    lignesBudget,
+    (l, cle) => {
+      switch (cle) {
+        case "code":
+          return l.code;
+        case "libelle":
+          return l.libelle;
+        case "prefixe":
+          return l.compte_prefixe;
+        case "budget":
+          return l.previsionnel;
+        case "decaissement":
+          return l.decaissement;
+        case "engagement":
+          return l.engagement;
+        case "realisation":
+          return l.realisation;
+        case "disponible":
+          return l.disponible;
+        case "taux":
+          return l.tauxExecution ?? Number.NEGATIVE_INFINITY;
+        default:
+          return "";
+      }
+    },
+    {
+      budget: "nombre",
+      decaissement: "nombre",
+      engagement: "nombre",
+      realisation: "nombre",
+      disponible: "nombre",
+      taux: "nombre",
+    }
+  );
   return (
     <div className="panel etat-formel">
       <div className="etat-formel-brand">DINAC · Comptabilité OHADA SYCEBNL</div>
@@ -937,24 +1302,76 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
       <table className="table">
         <thead>
           <tr>
-            <th>Code</th>
-            <th>Ligne budgétaire</th>
-            <th>Préfixe</th>
-            <th className="num">Budget</th>
-            <th className="num">Décaissement</th>
-            <th className="num">Engagement</th>
-            <th className="num">Réalisation</th>
-            <th className="num">Disponible</th>
-            <th className="num">Exéc. %</th>
+            <ThTri cle="code" tri={triBudget.tri} onTri={triBudget.changerTri}>
+              Code
+            </ThTri>
+            <ThTri
+              cle="libelle"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+            >
+              Ligne budgétaire
+            </ThTri>
+            <ThTri
+              cle="prefixe"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+            >
+              Préfixe
+            </ThTri>
+            <ThTri
+              cle="budget"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+              className="num"
+            >
+              Budget
+            </ThTri>
+            <ThTri
+              cle="decaissement"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+              className="num"
+            >
+              Décaissement
+            </ThTri>
+            <ThTri
+              cle="engagement"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+              className="num"
+            >
+              Engagement
+            </ThTri>
+            <ThTri
+              cle="realisation"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+              className="num"
+            >
+              Réalisation
+            </ThTri>
+            <ThTri
+              cle="disponible"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+              className="num"
+            >
+              Disponible
+            </ThTri>
+            <ThTri
+              cle="taux"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+              className="num"
+            >
+              Exéc. %
+            </ThTri>
           </tr>
         </thead>
         <tbody>
-          {data.lignes.map((l) => {
-            const decaissement = l.decaissement ?? l.realise;
-            const engagement = l.engagement ?? 0;
-            const realisation = l.realisation ?? l.realise;
-            const disponible =
-              l.disponible ?? roundMoneySafe(l.previsionnel - realisation);
+          {triBudget.lignesTriees.map((l) => {
+            const { decaissement, engagement, realisation, disponible } = l;
             return (
               <tr key={l.id}>
                 <td>{l.code}</td>
@@ -1012,6 +1429,21 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
 }
 
 function ControlesBlock({ data }: { data: ControlesEtats }) {
+  const triControles = useTriTableau(
+    data.alertes,
+    (a, cle) => {
+      switch (cle) {
+        case "controle":
+          return a.titre;
+        case "statut":
+          return a.ok ? "OK" : "Écart";
+        case "detail":
+          return a.detail;
+        default:
+          return "";
+      }
+    }
+  );
   return (
     <div className="panel etat-formel">
       <h2>Contrôles de recoupement</h2>
@@ -1033,13 +1465,31 @@ function ControlesBlock({ data }: { data: ControlesEtats }) {
       <table className="table">
         <thead>
           <tr>
-            <th>Contrôle</th>
-            <th>Statut</th>
-            <th>Détail</th>
+            <ThTri
+              cle="controle"
+              tri={triControles.tri}
+              onTri={triControles.changerTri}
+            >
+              Contrôle
+            </ThTri>
+            <ThTri
+              cle="statut"
+              tri={triControles.tri}
+              onTri={triControles.changerTri}
+            >
+              Statut
+            </ThTri>
+            <ThTri
+              cle="detail"
+              tri={triControles.tri}
+              onTri={triControles.changerTri}
+            >
+              Détail
+            </ThTri>
           </tr>
         </thead>
         <tbody>
-          {data.alertes.map((a) => (
+          {triControles.lignesTriees.map((a) => (
             <tr key={a.code}>
               <td>{a.titre}</td>
               <td style={{ color: a.ok ? "#1f5c3a" : "#8b2e2e", fontWeight: 600 }}>
@@ -1059,6 +1509,19 @@ function AnnexesBlock({
 }: {
   annexes: NonNullable<Bilan["annexes"]>;
 }) {
+  const triAnnexes = useTriTableau(
+    annexes.items,
+    (a, cle) => {
+      switch (cle) {
+        case "ref":
+          return a.code;
+        case "note":
+          return a.libelle;
+        default:
+          return "";
+      }
+    }
+  );
   return (
     <div className="panel etat-formel">
       <div className="etat-formel-brand">DINAC · Comptabilité OHADA SYCEBNL</div>
@@ -1066,12 +1529,24 @@ function AnnexesBlock({
       <table className="table">
         <thead>
           <tr>
-            <th>Réf.</th>
-            <th>Note</th>
+            <ThTri
+              cle="ref"
+              tri={triAnnexes.tri}
+              onTri={triAnnexes.changerTri}
+            >
+              Réf.
+            </ThTri>
+            <ThTri
+              cle="note"
+              tri={triAnnexes.tri}
+              onTri={triAnnexes.changerTri}
+            >
+              Note
+            </ThTri>
           </tr>
         </thead>
         <tbody>
-          {annexes.items.map((a) => (
+          {triAnnexes.lignesTriees.map((a) => (
             <tr key={a.code}>
               <td>{a.code}</td>
               <td>
@@ -1096,23 +1571,81 @@ function LignesConsultationBlock({
   titre: string;
   lignes: Ligne[];
 }) {
+  const tri = useTriTableau(
+    lignes,
+    (l, cle) => {
+      switch (cle) {
+        case "compte":
+          return l.numero;
+        case "libelle":
+          return l.libelle;
+        case "classe":
+          return l.classe;
+        case "devise":
+          return (l.devise || "CDF").toUpperCase();
+        case "debit":
+          return Number(l.total_debit || 0);
+        case "credit":
+          return Number(l.total_credit || 0);
+        case "solde":
+          return Number(l.solde || 0);
+        default:
+          return "";
+      }
+    },
+    {
+      classe: "nombre",
+      debit: "nombre",
+      credit: "nombre",
+      solde: "nombre",
+    }
+  );
   return (
     <div className="panel">
       <h2>{titre}</h2>
       <table className="table">
         <thead>
           <tr>
-            <th>Compte</th>
-            <th>Libellé</th>
-            <th>Classe</th>
-            <th>Devise</th>
-            <th className="num">Débit</th>
-            <th className="num">Crédit</th>
-            <th className="num">Solde</th>
+            <ThTri cle="compte" tri={tri.tri} onTri={tri.changerTri}>
+              Compte
+            </ThTri>
+            <ThTri cle="libelle" tri={tri.tri} onTri={tri.changerTri}>
+              Libellé
+            </ThTri>
+            <ThTri cle="classe" tri={tri.tri} onTri={tri.changerTri}>
+              Classe
+            </ThTri>
+            <ThTri cle="devise" tri={tri.tri} onTri={tri.changerTri}>
+              Devise
+            </ThTri>
+            <ThTri
+              cle="debit"
+              tri={tri.tri}
+              onTri={tri.changerTri}
+              className="num"
+            >
+              Débit
+            </ThTri>
+            <ThTri
+              cle="credit"
+              tri={tri.tri}
+              onTri={tri.changerTri}
+              className="num"
+            >
+              Crédit
+            </ThTri>
+            <ThTri
+              cle="solde"
+              tri={tri.tri}
+              onTri={tri.changerTri}
+              className="num"
+            >
+              Solde
+            </ThTri>
           </tr>
         </thead>
         <tbody>
-          {lignes.map((l) => {
+          {tri.lignesTriees.map((l) => {
             const devise = (l.devise || "CDF").toUpperCase();
             return (
               <tr key={`${titre}-${l.numero}`}>
@@ -1147,6 +1680,136 @@ function LignesConsultationBlock({
           ) : null}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+function CdrBlock({
+  lignes,
+  totalCharges,
+  totalProduits,
+  resultat,
+  totalChargesN1,
+  totalProduitsN1,
+  resultatN1,
+}: {
+  lignes: Ligne[];
+  totalCharges: number;
+  totalProduits: number;
+  resultat: number;
+  totalChargesN1?: number;
+  totalProduitsN1?: number;
+  resultatN1?: number;
+}) {
+  const tri = useTriTableau(
+    lignes,
+    (l, cle) => {
+      switch (cle) {
+        case "compte":
+          return l.numero;
+        case "libelle":
+          return l.libelle;
+        case "classe":
+          return l.classe;
+        case "debit":
+          return Number(l.total_debit || 0);
+        case "credit":
+          return Number(l.total_credit || 0);
+        case "solde":
+          return Number(l.solde || 0);
+        default:
+          return "";
+      }
+    },
+    {
+      classe: "nombre",
+      debit: "nombre",
+      credit: "nombre",
+      solde: "nombre",
+    }
+  );
+  return (
+    <div className="panel etat-formel">
+      <div className="etat-formel-brand">
+        DINAC · Comptabilité OHADA SYCEBNL
+      </div>
+      <h2>Compte de résultat (CDR) — classes 6 et 7</h2>
+      <table className="table">
+        <thead>
+          <tr>
+            <ThTri cle="compte" tri={tri.tri} onTri={tri.changerTri}>
+              Compte
+            </ThTri>
+            <ThTri cle="libelle" tri={tri.tri} onTri={tri.changerTri}>
+              Libellé
+            </ThTri>
+            <ThTri cle="classe" tri={tri.tri} onTri={tri.changerTri}>
+              Classe
+            </ThTri>
+            <ThTri
+              cle="debit"
+              tri={tri.tri}
+              onTri={tri.changerTri}
+              className="num"
+            >
+              Débit
+            </ThTri>
+            <ThTri
+              cle="credit"
+              tri={tri.tri}
+              onTri={tri.changerTri}
+              className="num"
+            >
+              Crédit
+            </ThTri>
+            <ThTri
+              cle="solde"
+              tri={tri.tri}
+              onTri={tri.changerTri}
+              className="num"
+            >
+              Solde
+            </ThTri>
+          </tr>
+        </thead>
+        <tbody>
+          {tri.lignesTriees.map((l) => (
+            <tr key={`cdr-${l.numero}`}>
+              <td>{l.numero}</td>
+              <td>{l.libelle}</td>
+              <td>{l.classe}</td>
+              <td className="num">{money(Number(l.total_debit), "CDF")}</td>
+              <td className="num">{money(Number(l.total_credit), "CDF")}</td>
+              <td className="num">{money(Number(l.solde), "CDF")}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="grid-form" style={{ marginTop: "0.75rem" }}>
+        <div>
+          <span className="muted">Total charges N</span>
+          <div className="num">{money(totalCharges, "CDF")}</div>
+          {typeof totalChargesN1 === "number" ? (
+            <div className="muted">N−1 : {money(totalChargesN1, "CDF")}</div>
+          ) : null}
+        </div>
+        <div>
+          <span className="muted">Total produits N</span>
+          <div className="num">{money(totalProduits, "CDF")}</div>
+          {typeof totalProduitsN1 === "number" ? (
+            <div className="muted">N−1 : {money(totalProduitsN1, "CDF")}</div>
+          ) : null}
+        </div>
+        <div>
+          <span className="muted">Résultat N</span>
+          <div className="num">
+            <strong>{money(resultat, "CDF")}</strong>
+          </div>
+          {typeof resultatN1 === "number" ? (
+            <div className="muted">N−1 : {money(resultatN1, "CDF")}</div>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }
@@ -1384,69 +2047,15 @@ export function EtatsClient({
       ) : null}
 
       {showCdr ? (
-        <div className="panel etat-formel">
-          <div className="etat-formel-brand">
-            DINAC · Comptabilité OHADA SYCEBNL
-          </div>
-          <h2>Compte de résultat (CDR) — classes 6 et 7</h2>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Compte</th>
-                <th>Libellé</th>
-                <th>Classe</th>
-                <th className="num">Débit</th>
-                <th className="num">Crédit</th>
-                <th className="num">Solde</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lignes.map((l) => (
-                <tr key={`cdr-${l.numero}`}>
-                  <td>{l.numero}</td>
-                  <td>{l.libelle}</td>
-                  <td>{l.classe}</td>
-                  <td className="num">
-                    {money(Number(l.total_debit), "CDF")}
-                  </td>
-                  <td className="num">
-                    {money(Number(l.total_credit), "CDF")}
-                  </td>
-                  <td className="num">{money(Number(l.solde), "CDF")}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="grid-form" style={{ marginTop: "0.75rem" }}>
-            <div>
-              <span className="muted">Total charges N</span>
-              <div className="num">{money(totalCharges, "CDF")}</div>
-              {typeof totalChargesN1 === "number" ? (
-                <div className="muted">
-                  N−1 : {money(totalChargesN1, "CDF")}
-                </div>
-              ) : null}
-            </div>
-            <div>
-              <span className="muted">Total produits N</span>
-              <div className="num">{money(totalProduits, "CDF")}</div>
-              {typeof totalProduitsN1 === "number" ? (
-                <div className="muted">
-                  N−1 : {money(totalProduitsN1, "CDF")}
-                </div>
-              ) : null}
-            </div>
-            <div>
-              <span className="muted">Résultat N</span>
-              <div className="num">
-                <strong>{money(resultat, "CDF")}</strong>
-              </div>
-              {typeof resultatN1 === "number" ? (
-                <div className="muted">N−1 : {money(resultatN1, "CDF")}</div>
-              ) : null}
-            </div>
-          </div>
-        </div>
+        <CdrBlock
+          lignes={lignes}
+          totalCharges={totalCharges}
+          totalProduits={totalProduits}
+          resultat={resultat}
+          totalChargesN1={totalChargesN1}
+          totalProduitsN1={totalProduitsN1}
+          resultatN1={resultatN1}
+        />
       ) : null}
 
       {showAnnexes && bilan?.annexes ? (

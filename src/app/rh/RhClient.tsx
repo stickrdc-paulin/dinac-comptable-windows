@@ -8,6 +8,7 @@ import {
   RH_ELEMENT_TYPE_LABELS,
   RH_STATUT_LABELS,
   calculerBulletin,
+  type RhBulletinLigne,
   type RhStatut,
 } from "@/lib/rh";
 import {
@@ -19,6 +20,7 @@ import {
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { libelleJournalAffiche } from "@/lib/saisie-journal";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
 
 type BaremeEchelon = {
   id: string;
@@ -84,6 +86,82 @@ function currentPeriode() {
 
 function money(v: number, devise?: string | null) {
   return formatMontantDevise(v, normalizeDevise(devise || "CDF"));
+}
+
+function TableauBulletin({
+  titre,
+  lignes,
+  devise,
+  extraLibelle,
+  extraMontant,
+  totalLibelle,
+  totalMontant,
+  style,
+}: {
+  titre: string;
+  lignes: RhBulletinLigne[];
+  devise?: string | null;
+  extraLibelle?: string;
+  extraMontant?: number;
+  totalLibelle: string;
+  totalMontant: number;
+  style?: { marginTop?: string };
+}) {
+  const tri = useTriTableau(
+    lignes,
+    (l, cle) => {
+      switch (cle) {
+        case "libelle":
+          return l.libelle;
+        case "montant":
+          return l.montant;
+        default:
+          return "";
+      }
+    },
+    { montant: "nombre" }
+  );
+  return (
+    <table className="table" style={style}>
+      <thead>
+        <tr>
+          <ThTri cle="libelle" tri={tri.tri} onTri={tri.changerTri}>
+            {titre}
+          </ThTri>
+          <ThTri
+            cle="montant"
+            tri={tri.tri}
+            onTri={tri.changerTri}
+            className="num"
+          >
+            Montant
+          </ThTri>
+        </tr>
+      </thead>
+      <tbody>
+        {tri.lignesTriees.map((l) => (
+          <tr key={l.libelle}>
+            <td>{l.libelle}</td>
+            <td className="num">{money(l.montant, devise)}</td>
+          </tr>
+        ))}
+        {extraLibelle != null && extraMontant != null ? (
+          <tr>
+            <td>{extraLibelle}</td>
+            <td className="num">{money(extraMontant, devise)}</td>
+          </tr>
+        ) : null}
+        <tr>
+          <td>
+            <strong>{totalLibelle}</strong>
+          </td>
+          <td className="num">
+            <strong>{money(totalMontant, devise)}</strong>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  );
 }
 
 function agentNums(a: Agent) {
@@ -213,6 +291,55 @@ export function RhClient({
       smig,
     });
   }, [ficheBaseJour, ficheBaseMois, smig, smigOk]);
+
+  const triAgents = useTriTableau(
+    agents,
+    (a, cle) => {
+      switch (cle) {
+        case "code":
+          return a.code;
+        case "nom":
+          return a.nom;
+        case "fonction":
+          return a.fonction || "";
+        case "baseJour":
+          return Number(a.salaire_base_jour || 0);
+        case "baseMois":
+          return Number(a.salaire_base_mois || 0);
+        case "statut":
+          return a.actif;
+        default:
+          return "";
+      }
+    },
+    { baseJour: "nombre", baseMois: "nombre" }
+  );
+  const triPaiements = useTriTableau(
+    paiements,
+    (p, cle) => {
+      switch (cle) {
+        case "periode":
+          return p.periode;
+        case "agent":
+          return `${p.agent_code} ${p.agent_nom}`;
+        case "type":
+          return (
+            RH_ELEMENT_TYPE_LABELS[
+              p.type_element as keyof typeof RH_ELEMENT_TYPE_LABELS
+            ] || p.type_element
+          );
+        case "libelle":
+          return p.libelle;
+        case "montant":
+          return Number(p.montant || 0);
+        case "statut":
+          return RH_STATUT_LABELS[p.statut as RhStatut] || p.statut;
+        default:
+          return "";
+      }
+    },
+    { montant: "nombre" }
+  );
 
   const bulletin = useMemo(() => {
     if (!fiche) return null;
@@ -455,12 +582,40 @@ export function RhClient({
         <table className="table">
           <thead>
             <tr>
-              <th>Code</th>
-              <th>Nom</th>
-              <th>Fonction</th>
-              <th>Base jour</th>
-              <th>Base mois</th>
-              <th>Statut</th>
+              <ThTri cle="code" tri={triAgents.tri} onTri={triAgents.changerTri}>
+                Code
+              </ThTri>
+              <ThTri cle="nom" tri={triAgents.tri} onTri={triAgents.changerTri}>
+                Nom
+              </ThTri>
+              <ThTri
+                cle="fonction"
+                tri={triAgents.tri}
+                onTri={triAgents.changerTri}
+              >
+                Fonction
+              </ThTri>
+              <ThTri
+                cle="baseJour"
+                tri={triAgents.tri}
+                onTri={triAgents.changerTri}
+              >
+                Base jour
+              </ThTri>
+              <ThTri
+                cle="baseMois"
+                tri={triAgents.tri}
+                onTri={triAgents.changerTri}
+              >
+                Base mois
+              </ThTri>
+              <ThTri
+                cle="statut"
+                tri={triAgents.tri}
+                onTri={triAgents.changerTri}
+              >
+                Statut
+              </ThTri>
               <th></th>
             </tr>
           </thead>
@@ -472,7 +627,7 @@ export function RhClient({
                 </td>
               </tr>
             ) : (
-              agents.map((a) => (
+              triAgents.lignesTriees.map((a) => (
                 <tr key={a.id}>
                   <td>{a.code}</td>
                   <td>{a.nom}</td>
@@ -749,66 +904,23 @@ export function RhClient({
                 {money(bulletin.salaireBaseJour, smig.devise)} · Base mois{" "}
                 {money(bulletin.salaireBaseMois, smig.devise)}
               </p>
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Gains</th>
-                    <th className="num">Montant</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {bulletin.lignesGain.map((l) => (
-                    <tr key={l.libelle}>
-                      <td>{l.libelle}</td>
-                      <td className="num">
-                        {money(l.montant, smig.devise)}
-                      </td>
-                    </tr>
-                  ))}
-                  <tr>
-                    <td>
-                      <strong>Brut</strong>
-                    </td>
-                    <td className="num">
-                      <strong>{money(bulletin.brut, smig.devise)}</strong>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-              <table className="table" style={{ marginTop: "0.75rem" }}>
-                <thead>
-                  <tr>
-                    <th>Retenues</th>
-                    <th className="num">Montant</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {bulletin.lignesRetenue.map((l) => (
-                    <tr key={l.libelle}>
-                      <td>{l.libelle}</td>
-                      <td className="num">
-                        {money(l.montant, smig.devise)}
-                      </td>
-                    </tr>
-                  ))}
-                  <tr>
-                    <td>Base imposable</td>
-                    <td className="num">
-                      {money(bulletin.baseImposable, smig.devise)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>
-                      <strong>Net à payer</strong>
-                    </td>
-                    <td className="num">
-                      <strong>
-                        {money(bulletin.netAPayer, smig.devise)}
-                      </strong>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <TableauBulletin
+                titre="Gains"
+                lignes={bulletin.lignesGain}
+                devise={smig.devise}
+                totalLibelle="Brut"
+                totalMontant={bulletin.brut}
+              />
+              <TableauBulletin
+                titre="Retenues"
+                lignes={bulletin.lignesRetenue}
+                devise={smig.devise}
+                extraLibelle="Base imposable"
+                extraMontant={bulletin.baseImposable}
+                totalLibelle="Net à payer"
+                totalMontant={bulletin.netAPayer}
+                style={{ marginTop: "0.75rem" }}
+              />
               <p className="etat-formel-foot">{bulletin.note}</p>
             </div>
           ) : null}
@@ -847,12 +959,48 @@ export function RhClient({
           <thead>
             <tr>
               {canWrite ? <th></th> : null}
-              <th>Période</th>
-              <th>Agent</th>
-              <th>Type</th>
-              <th>Libellé</th>
-              <th>Montant</th>
-              <th>Statut</th>
+              <ThTri
+                cle="periode"
+                tri={triPaiements.tri}
+                onTri={triPaiements.changerTri}
+              >
+                Période
+              </ThTri>
+              <ThTri
+                cle="agent"
+                tri={triPaiements.tri}
+                onTri={triPaiements.changerTri}
+              >
+                Agent
+              </ThTri>
+              <ThTri
+                cle="type"
+                tri={triPaiements.tri}
+                onTri={triPaiements.changerTri}
+              >
+                Type
+              </ThTri>
+              <ThTri
+                cle="libelle"
+                tri={triPaiements.tri}
+                onTri={triPaiements.changerTri}
+              >
+                Libellé
+              </ThTri>
+              <ThTri
+                cle="montant"
+                tri={triPaiements.tri}
+                onTri={triPaiements.changerTri}
+              >
+                Montant
+              </ThTri>
+              <ThTri
+                cle="statut"
+                tri={triPaiements.tri}
+                onTri={triPaiements.changerTri}
+              >
+                Statut
+              </ThTri>
               <th>Actions</th>
             </tr>
           </thead>
@@ -864,7 +1012,7 @@ export function RhClient({
                 </td>
               </tr>
             ) : (
-              paiements.map((p) => (
+              triPaiements.lignesTriees.map((p) => (
                 <tr key={p.id}>
                   {canWrite ? (
                     <td>

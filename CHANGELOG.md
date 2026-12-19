@@ -13,6 +13,14 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.41 — 19 déc. 2026
+- Sur **Journaux** et sur tous les tableaux web, un clic sur le titre d’une colonne trie les lignes. Un second clic inverse l’ordre.
+- Premier clic : texte de A à Z ; montants et dates du plus grand / plus récent au plus petit / plus ancien.
+- Montants toujours affichés en CDF ou USD. Zéro reste **0,00**. Totaux en bas de tableau inchangés.
+- Grand livre : le solde cumulé est calculé dans l’ordre d’origine, puis la ligne emporte ce solde après le tri.
+- Plan comptable : ordre hiérarchique tant qu’aucun titre n’est cliqué.
+- Conservé : Dernières écritures déjà triables, noms complets des journaux, quatre portes, Sens du règlement, Compte trésorerie, ajout de ligne, bi-devise, Change USD↔CDF, Clôture. Livres inchangés. Aucune nouvelle pièce.
+
 ### 0.1.40 — 19 déc. 2026
 - Les pièces déjà en livres dont le journal était **Opérations diverses** sans mélange d’un virement interne et d’une entrée ou d’une sortie sont reclassées : réception seule → **Entrées de trésorerie** ; sortie seule → **Sorties de trésorerie** ; virement seul → **Opérations internes**.
 - Une pièce qui a vraiment un virement interne **et** une entrée ou une sortie reste **Opérations diverses**. Une pièce sans compte de trésorerie, dont une constatation d’échéance, reste **Opérations diverses**.

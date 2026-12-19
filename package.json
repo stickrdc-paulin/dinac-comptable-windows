@@ -1,6 +1,6 @@
 {
   "name": "dinac-comptable",
-  "version": "0.1.40",
+  "version": "0.1.41",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -18,6 +18,7 @@
     "test:fonds-prealables": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/fonds-prealables.test.mjs",
     "test:echeances": "node --test src/lib/echeances.test.mjs",
     "test:saisie-journal": "node --test src/lib/saisie-journal.test.mjs",
+    "test:tri-tableau": "node --test src/lib/tri-tableau.test.mjs",
     "db:migrate": "node scripts/migrate.mjs",
     "db:seed": "node scripts/seed.mjs",
     "db:start": "node scripts/pg-ctl.mjs start",

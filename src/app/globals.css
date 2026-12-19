@@ -398,6 +398,8 @@ h2 {
   vertical-align: top;
 }
 
+table th .tri-entete,
+.table th .tri-entete,
 .table-ecritures th .tri-entete {
   display: inline-flex;
   align-items: center;
@@ -413,11 +415,17 @@ h2 {
   text-align: inherit;
 }
 
+table th.num .tri-entete,
+.table th.num .tri-entete,
 .table-ecritures th.num .tri-entete {
   width: 100%;
   justify-content: flex-end;
 }
 
+table th .tri-entete:hover,
+table th .tri-entete:focus-visible,
+.table th .tri-entete:hover,
+.table th .tri-entete:focus-visible,
 .table-ecritures th .tri-entete:hover,
 .table-ecritures th .tri-entete:focus-visible {
   text-decoration: underline;

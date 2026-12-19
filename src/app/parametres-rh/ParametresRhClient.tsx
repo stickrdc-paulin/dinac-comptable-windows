@@ -10,6 +10,7 @@ import {
   salairesDepuisCoeff,
   type RhSmig,
 } from "@/lib/rh-smig";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
 
 type BaremeEchelon = {
   id: string;
@@ -60,6 +61,28 @@ export function ParametresRhClient({
   const [smigNotes, setSmigNotes] = useState(initialSmig.notes || "");
   const [convertirBareme, setConvertirBareme] = useState(true);
   const [editId, setEditId] = useState<string | null>(null);
+  const triBareme = useTriTableau(
+    bareme,
+    (b, cle) => {
+      switch (cle) {
+        case "classification":
+          return b.classification;
+        case "echelon":
+          return b.echelon;
+        case "libelle":
+          return b.libelle || "";
+        case "coeff":
+          return Number(b.coeff_smig || 0);
+        case "baseJour":
+          return Number(b.salaire_base_jour || 0);
+        case "baseMois":
+          return Number(b.salaire_base_mois || 0);
+        default:
+          return "";
+      }
+    },
+    { coeff: "nombre", baseJour: "nombre", baseMois: "nombre" }
+  );
   const [classification, setClassification] = useState("");
   const [echelon, setEchelon] = useState("");
   const [libelle, setLibelle] = useState("");
@@ -354,12 +377,48 @@ export function ParametresRhClient({
         <table className="table">
           <thead>
             <tr>
-              <th>Class.</th>
-              <th>Échelon</th>
-              <th>Libellé</th>
-              <th>Coeff. SMIG</th>
-              <th>Base jour</th>
-              <th>Base mois</th>
+              <ThTri
+                cle="classification"
+                tri={triBareme.tri}
+                onTri={triBareme.changerTri}
+              >
+                Class.
+              </ThTri>
+              <ThTri
+                cle="echelon"
+                tri={triBareme.tri}
+                onTri={triBareme.changerTri}
+              >
+                Échelon
+              </ThTri>
+              <ThTri
+                cle="libelle"
+                tri={triBareme.tri}
+                onTri={triBareme.changerTri}
+              >
+                Libellé
+              </ThTri>
+              <ThTri
+                cle="coeff"
+                tri={triBareme.tri}
+                onTri={triBareme.changerTri}
+              >
+                Coeff. SMIG
+              </ThTri>
+              <ThTri
+                cle="baseJour"
+                tri={triBareme.tri}
+                onTri={triBareme.changerTri}
+              >
+                Base jour
+              </ThTri>
+              <ThTri
+                cle="baseMois"
+                tri={triBareme.tri}
+                onTri={triBareme.changerTri}
+              >
+                Base mois
+              </ThTri>
               {canWrite ? <th></th> : null}
             </tr>
           </thead>
@@ -371,7 +430,7 @@ export function ParametresRhClient({
                 </td>
               </tr>
             ) : (
-              bareme.map((b) => (
+              triBareme.lignesTriees.map((b) => (
                 <tr
                   key={b.id}
                   style={

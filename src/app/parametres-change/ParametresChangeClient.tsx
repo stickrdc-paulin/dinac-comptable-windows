@@ -4,6 +4,7 @@ import { FormEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { asFcParUsd, libellePaireTaux } from "@/lib/currency";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
 
 function formatTaux(n: number | null | undefined): string {
   if (n == null || !(Number(n) > 0)) return "non défini";
@@ -39,6 +40,24 @@ export function ParametresChangeClient({
 }) {
   const router = useRouter();
   const submitLock = useRef(false);
+  const triTaux = useTriTableau(
+    historique,
+    (r, cle) => {
+      switch (cle) {
+        case "date":
+          return r.date_taux;
+        case "nature":
+          return libellePaireTaux(r.devise_source, r.devise_cible);
+        case "taux":
+          return asFcParUsd(Number(r.taux)) ?? 0;
+        case "source":
+          return r.source_info || "";
+        default:
+          return "";
+      }
+    },
+    { date: "date", taux: "nombre" }
+  );
   const [dateTaux, setDateTaux] = useState(dateInitiale);
   const [achat, setAchat] = useState(
     tauxAchatUsd && tauxAchatUsd > 0 ? String(tauxAchatUsd) : ""
@@ -218,14 +237,27 @@ export function ParametresChangeClient({
         <table className="table">
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Nature</th>
-              <th className="num">FC / 1 USD</th>
-              <th>Source</th>
+              <ThTri cle="date" tri={triTaux.tri} onTri={triTaux.changerTri}>
+                Date
+              </ThTri>
+              <ThTri cle="nature" tri={triTaux.tri} onTri={triTaux.changerTri}>
+                Nature
+              </ThTri>
+              <ThTri
+                cle="taux"
+                tri={triTaux.tri}
+                onTri={triTaux.changerTri}
+                className="num"
+              >
+                FC / 1 USD
+              </ThTri>
+              <ThTri cle="source" tri={triTaux.tri} onTri={triTaux.changerTri}>
+                Source
+              </ThTri>
             </tr>
           </thead>
           <tbody>
-            {historique.map((r) => {
+            {triTaux.lignesTriees.map((r) => {
               const fc = asFcParUsd(Number(r.taux));
               return (
                 <tr key={r.id}>

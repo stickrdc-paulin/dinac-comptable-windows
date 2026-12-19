@@ -1,6 +1,7 @@
 import { AppFrame } from "@/components/AppFrame";
 import { getExerciceCourant } from "@/lib/exercice";
 import Link from "next/link";
+import { ExportTable } from "./ExportTable";
 
 export const dynamic = "force-dynamic";
 
@@ -52,28 +53,14 @@ export default async function ExportPage() {
         {exercice ? ` · exercice ${exercice.code}` : ""}
       </p>
       <div className="panel">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Donnée</th>
-              <th>Description</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {EXPORTS.map((e) => (
-              <tr key={e.type}>
-                <td>{e.titre}</td>
-                <td className="muted">{e.desc}</td>
-                <td>
-                  <a className="btn" href={`/api/export/${e.type}${q}`}>
-                    Télécharger CSV
-                  </a>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ExportTable
+          lignes={EXPORTS.map((e) => ({
+            type: e.type,
+            titre: e.titre,
+            desc: e.desc,
+            href: `/api/export/${e.type}${q}`,
+          }))}
+        />
       </div>
       <div className="panel muted">
         <p>

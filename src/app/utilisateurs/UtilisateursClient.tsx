@@ -9,6 +9,7 @@ import {
   ROLES,
   type Role,
 } from "@/lib/roles";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
 
 type UserRow = {
   id: string;
@@ -123,6 +124,40 @@ export function UtilisateursClient({
   const comptesActifs = users.filter(
     (u) => u.inscription_statut !== "en_attente"
   );
+  const triDemandes = useTriTableau(
+    demandes,
+    (d, cle) => {
+      switch (cle) {
+        case "demande":
+          return d.nomComplet;
+        case "email":
+          return d.email || "";
+        case "source":
+          return d.authProvider;
+        case "niveau":
+          return ROLE_LABELS[d.roleProvisoire] || d.roleProvisoire;
+        default:
+          return "";
+      }
+    }
+  );
+  const triComptes = useTriTableau(
+    comptesActifs,
+    (u, cle) => {
+      switch (cle) {
+        case "login":
+          return u.login;
+        case "nom":
+          return u.nom_complet;
+        case "role":
+          return ROLE_LABELS[u.role];
+        case "actif":
+          return u.actif;
+        default:
+          return "";
+      }
+    }
+  );
 
   return (
     <>
@@ -190,15 +225,39 @@ export function UtilisateursClient({
             <table className="table">
               <thead>
                 <tr>
-                  <th>Demande</th>
-                  <th>E-mail</th>
-                  <th>Source</th>
-                  <th>Niveau à attribuer</th>
+                  <ThTri
+                    cle="demande"
+                    tri={triDemandes.tri}
+                    onTri={triDemandes.changerTri}
+                  >
+                    Demande
+                  </ThTri>
+                  <ThTri
+                    cle="email"
+                    tri={triDemandes.tri}
+                    onTri={triDemandes.changerTri}
+                  >
+                    E-mail
+                  </ThTri>
+                  <ThTri
+                    cle="source"
+                    tri={triDemandes.tri}
+                    onTri={triDemandes.changerTri}
+                  >
+                    Source
+                  </ThTri>
+                  <ThTri
+                    cle="niveau"
+                    tri={triDemandes.tri}
+                    onTri={triDemandes.changerTri}
+                  >
+                    Niveau à attribuer
+                  </ThTri>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {demandes.map((d) => {
+                {triDemandes.lignesTriees.map((d) => {
                   const roleSel = rolesChoisis[d.id] || "";
                   return (
                     <tr key={d.id}>
@@ -275,15 +334,35 @@ export function UtilisateursClient({
         <table className="table">
           <thead>
             <tr>
-              <th>Login</th>
-              <th>Nom</th>
-              <th>Rôle actuel</th>
-              <th>Actif</th>
+              <ThTri
+                cle="login"
+                tri={triComptes.tri}
+                onTri={triComptes.changerTri}
+              >
+                Login
+              </ThTri>
+              <ThTri cle="nom" tri={triComptes.tri} onTri={triComptes.changerTri}>
+                Nom
+              </ThTri>
+              <ThTri
+                cle="role"
+                tri={triComptes.tri}
+                onTri={triComptes.changerTri}
+              >
+                Rôle actuel
+              </ThTri>
+              <ThTri
+                cle="actif"
+                tri={triComptes.tri}
+                onTri={triComptes.changerTri}
+              >
+                Actif
+              </ThTri>
               {canManage ? <th>Changer le rôle</th> : null}
             </tr>
           </thead>
           <tbody>
-            {comptesActifs.map((u) => (
+            {triComptes.lignesTriees.map((u) => (
               <tr key={u.id}>
                 <td>
                   {u.login}

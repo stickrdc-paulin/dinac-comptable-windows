@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
 
 type Row = {
   id: number;
@@ -33,6 +34,26 @@ export function TracabiliteClient({
   logins: string[];
 }) {
   const router = useRouter();
+  const tri = useTriTableau(
+    rows,
+    (r, cle) => {
+      switch (cle) {
+        case "date":
+          return r.cree_le;
+        case "utilisateur":
+          return r.login || "";
+        case "action":
+          return r.action;
+        case "entite":
+          return r.entite;
+        case "ref":
+          return r.entite_id || "";
+        default:
+          return "";
+      }
+    },
+    { date: "date" }
+  );
 
   function apply(form: HTMLFormElement) {
     const fd = new FormData(form);
@@ -113,15 +134,25 @@ export function TracabiliteClient({
         <table className="table">
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Utilisateur</th>
-              <th>Action</th>
-              <th>Entité</th>
-              <th>Réf.</th>
+              <ThTri cle="date" tri={tri.tri} onTri={tri.changerTri}>
+                Date
+              </ThTri>
+              <ThTri cle="utilisateur" tri={tri.tri} onTri={tri.changerTri}>
+                Utilisateur
+              </ThTri>
+              <ThTri cle="action" tri={tri.tri} onTri={tri.changerTri}>
+                Action
+              </ThTri>
+              <ThTri cle="entite" tri={tri.tri} onTri={tri.changerTri}>
+                Entité
+              </ThTri>
+              <ThTri cle="ref" tri={tri.tri} onTri={tri.changerTri}>
+                Réf.
+              </ThTri>
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {tri.lignesTriees.map((r) => (
               <tr key={r.id}>
                 <td>{r.cree_le}</td>
                 <td>{r.login || "—"}</td>
