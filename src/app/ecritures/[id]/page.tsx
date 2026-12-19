@@ -11,6 +11,7 @@ import {
   journalSaisieDepuisCode,
   libelleJournalAffiche,
 } from "@/lib/saisie-journal";
+import { EcritureLignesTable } from "./EcritureLignesTable";
 
 export default async function EcritureDetailPage({
   params,
@@ -95,48 +96,13 @@ export default async function EcritureDetailPage({
           Débit et crédit par compte (lecture comptable précise), devise native
           de chaque ligne.
         </p>
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Compte</th>
-              <th>Libellé</th>
-              <th>Devise</th>
-              <th className="num">Débit</th>
-              <th className="num">Crédit</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lignes.map((l) => {
-              const devise = normalizeDevise(l.devise);
-              return (
-                <tr key={l.id}>
-                  <td>
-                    {l.numero} — {l.compte_libelle}
-                  </td>
-                  <td>{l.libelle || entete.libelle}</td>
-                  <td>{devise}</td>
-                  <td className="num">
-                    {formatMontantDevise(l.debit, devise)}
-                  </td>
-                  <td className="num">
-                    {formatMontantDevise(l.credit, devise)}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th colSpan={3}>Totaux</th>
-              <th className="num">
-                {formatMontantDevise(totalDebit, devisePiece)}
-              </th>
-              <th className="num">
-                {formatMontantDevise(totalCredit, devisePiece)}
-              </th>
-            </tr>
-          </tfoot>
-        </table>
+        <EcritureLignesTable
+          lignes={lignes}
+          libelleEntete={entete.libelle}
+          totalDebit={totalDebit}
+          totalCredit={totalCredit}
+          devisePiece={devisePiece}
+        />
       </div>
     </AppFrame>
   );

@@ -12,6 +12,7 @@ import {
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { libelleJournalAffiche } from "@/lib/saisie-journal";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
 
 type Compte = { id: string; numero: string; libelle: string };
 type Tiers = {
@@ -74,6 +75,56 @@ export function AuxiliaireClient({
 
   const totD = mouvements.reduce((s, m) => s + Number(m.debit), 0);
   const totC = mouvements.reduce((s, m) => s + Number(m.credit), 0);
+  const triTiers = useTriTableau(
+    tiers,
+    (t, cle) => {
+      switch (cle) {
+        case "code":
+          return t.code;
+        case "nom":
+          return t.nom;
+        case "type":
+          return TIERS_TYPE_LABELS[t.type_tiers as TiersType] || t.type_tiers;
+        case "compte":
+          return t.compte_numero || "";
+        case "actif":
+          return t.actif;
+        default:
+          return "";
+      }
+    }
+  );
+  const triMouvements = useTriTableau(
+    mouvements,
+    (m, cle) => {
+      switch (cle) {
+        case "date":
+          return m.date_ecriture;
+        case "journal":
+          return libelleJournalAffiche(m.journal_code);
+        case "numero":
+          return m.numero_ecriture;
+        case "compte":
+          return m.compte_numero;
+        case "libelle":
+          return m.libelle;
+        case "debit":
+          return Number(m.debit || 0);
+        case "credit":
+          return Number(m.credit || 0);
+        case "lettrage":
+          return m.lettrage || "";
+        default:
+          return "";
+      }
+    },
+    {
+      date: "date",
+      numero: "nombre",
+      debit: "nombre",
+      credit: "nombre",
+    }
+  );
 
   async function creer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -212,16 +263,26 @@ export function AuxiliaireClient({
         <table className="table">
           <thead>
             <tr>
-              <th>Code</th>
-              <th>Nom</th>
-              <th>Type</th>
-              <th>Compte collectif</th>
-              <th>Actif</th>
+              <ThTri cle="code" tri={triTiers.tri} onTri={triTiers.changerTri}>
+                Code
+              </ThTri>
+              <ThTri cle="nom" tri={triTiers.tri} onTri={triTiers.changerTri}>
+                Nom
+              </ThTri>
+              <ThTri cle="type" tri={triTiers.tri} onTri={triTiers.changerTri}>
+                Type
+              </ThTri>
+              <ThTri cle="compte" tri={triTiers.tri} onTri={triTiers.changerTri}>
+                Compte collectif
+              </ThTri>
+              <ThTri cle="actif" tri={triTiers.tri} onTri={triTiers.changerTri}>
+                Actif
+              </ThTri>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {tiers.map((t) => (
+            {triTiers.lignesTriees.map((t) => (
               <tr
                 key={t.id}
                 className="clickable"
@@ -313,18 +374,68 @@ export function AuxiliaireClient({
             <thead>
               <tr>
                 <th></th>
-                <th>Date</th>
-                <th>Jnl</th>
-                <th>N°</th>
-                <th>Compte</th>
-                <th>Libellé</th>
-                <th className="num">Débit</th>
-                <th className="num">Crédit</th>
-                <th>Lettrage</th>
+                <ThTri
+                  cle="date"
+                  tri={triMouvements.tri}
+                  onTri={triMouvements.changerTri}
+                >
+                  Date
+                </ThTri>
+                <ThTri
+                  cle="journal"
+                  tri={triMouvements.tri}
+                  onTri={triMouvements.changerTri}
+                >
+                  Jnl
+                </ThTri>
+                <ThTri
+                  cle="numero"
+                  tri={triMouvements.tri}
+                  onTri={triMouvements.changerTri}
+                >
+                  N°
+                </ThTri>
+                <ThTri
+                  cle="compte"
+                  tri={triMouvements.tri}
+                  onTri={triMouvements.changerTri}
+                >
+                  Compte
+                </ThTri>
+                <ThTri
+                  cle="libelle"
+                  tri={triMouvements.tri}
+                  onTri={triMouvements.changerTri}
+                >
+                  Libellé
+                </ThTri>
+                <ThTri
+                  cle="debit"
+                  tri={triMouvements.tri}
+                  onTri={triMouvements.changerTri}
+                  className="num"
+                >
+                  Débit
+                </ThTri>
+                <ThTri
+                  cle="credit"
+                  tri={triMouvements.tri}
+                  onTri={triMouvements.changerTri}
+                  className="num"
+                >
+                  Crédit
+                </ThTri>
+                <ThTri
+                  cle="lettrage"
+                  tri={triMouvements.tri}
+                  onTri={triMouvements.changerTri}
+                >
+                  Lettrage
+                </ThTri>
               </tr>
             </thead>
             <tbody>
-              {mouvements.map((m) => (
+              {triMouvements.lignesTriees.map((m) => (
                 <tr key={m.ligne_id}>
                   <td>
                     <input

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { libelleJournalAffiche } from "@/lib/saisie-journal";
 
@@ -45,6 +46,38 @@ export function GrandLivreClient({
     soldesParDevise.set(devise, solde);
     return { ...m, devise, solde };
   });
+  const tri = useTriTableau(
+    rows,
+    (m, cle) => {
+      switch (cle) {
+        case "date":
+          return m.date_ecriture;
+        case "compte":
+          return `${m.numero} ${m.compte_libelle}`;
+        case "journal":
+          return libelleJournalAffiche(m.journal_code);
+        case "numero":
+          return m.numero_ecriture;
+        case "libelle":
+          return m.ecriture_libelle;
+        case "debit":
+          return Number(m.debit || 0);
+        case "credit":
+          return Number(m.credit || 0);
+        case "solde":
+          return m.solde;
+        default:
+          return "";
+      }
+    },
+    {
+      date: "date",
+      numero: "nombre",
+      debit: "nombre",
+      credit: "nombre",
+      solde: "nombre",
+    }
+  );
 
   function apply(form: HTMLFormElement) {
     const fd = new FormData(form);
@@ -96,18 +129,34 @@ export function GrandLivreClient({
         <table className="table">
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Compte</th>
-              <th>Journal</th>
-              <th>N°</th>
-              <th>Libellé</th>
-              <th className="num">Débit</th>
-              <th className="num">Crédit</th>
-              <th className="num">Solde cumulé</th>
+              <ThTri cle="date" tri={tri.tri} onTri={tri.changerTri}>
+                Date
+              </ThTri>
+              <ThTri cle="compte" tri={tri.tri} onTri={tri.changerTri}>
+                Compte
+              </ThTri>
+              <ThTri cle="journal" tri={tri.tri} onTri={tri.changerTri}>
+                Journal
+              </ThTri>
+              <ThTri cle="numero" tri={tri.tri} onTri={tri.changerTri}>
+                N°
+              </ThTri>
+              <ThTri cle="libelle" tri={tri.tri} onTri={tri.changerTri}>
+                Libellé
+              </ThTri>
+              <ThTri cle="debit" tri={tri.tri} onTri={tri.changerTri} className="num">
+                Débit
+              </ThTri>
+              <ThTri cle="credit" tri={tri.tri} onTri={tri.changerTri} className="num">
+                Crédit
+              </ThTri>
+              <ThTri cle="solde" tri={tri.tri} onTri={tri.changerTri} className="num">
+                Solde cumulé
+              </ThTri>
             </tr>
           </thead>
           <tbody>
-            {rows.map((m, i) => (
+            {tri.lignesTriees.map((m, i) => (
               <tr
                 key={`${m.ecriture_id}-${i}`}
                 className="clickable"

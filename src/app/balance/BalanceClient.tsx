@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
 import {
   formatMontantDevise,
   normalizeDevise,
@@ -86,6 +87,40 @@ export function BalanceClient({
 }) {
   const router = useRouter();
   const unites = useMemo(() => pivotParCompte(lignes), [lignes]);
+  const tri = useTriTableau(
+    unites,
+    (u, cle) => {
+      switch (cle) {
+        case "compte":
+          return u.numero;
+        case "libelle":
+          return u.libelle;
+        case "debitCdf":
+          return u.debitCdf;
+        case "creditCdf":
+          return u.creditCdf;
+        case "soldeCdf":
+          return u.soldeCdf;
+        case "debitUsd":
+          return u.debitUsd;
+        case "creditUsd":
+          return u.creditUsd;
+        case "soldeUsd":
+          return u.soldeUsd;
+        default:
+          return "";
+      }
+    },
+    {
+      compte: "texte",
+      debitCdf: "nombre",
+      creditCdf: "nombre",
+      soldeCdf: "nombre",
+      debitUsd: "nombre",
+      creditUsd: "nombre",
+      soldeUsd: "nombre",
+    }
+  );
 
   const totCdf = unites.reduce(
     (s, u) => ({
@@ -148,8 +183,22 @@ export function BalanceClient({
         <table className="table">
           <thead>
             <tr>
-              <th rowSpan={2}>Compte</th>
-              <th rowSpan={2}>Libellé</th>
+              <ThTri
+                cle="compte"
+                tri={tri.tri}
+                onTri={tri.changerTri}
+                rowSpan={2}
+              >
+                Compte
+              </ThTri>
+              <ThTri
+                cle="libelle"
+                tri={tri.tri}
+                onTri={tri.changerTri}
+                rowSpan={2}
+              >
+                Libellé
+              </ThTri>
               <th colSpan={3} style={{ textAlign: "center" }}>
                 CDF
               </th>
@@ -158,16 +207,58 @@ export function BalanceClient({
               </th>
             </tr>
             <tr>
-              <th className="num">Débit</th>
-              <th className="num">Crédit</th>
-              <th className="num">Solde</th>
-              <th className="num">Débit</th>
-              <th className="num">Crédit</th>
-              <th className="num">Solde</th>
+              <ThTri
+                cle="debitCdf"
+                tri={tri.tri}
+                onTri={tri.changerTri}
+                className="num"
+              >
+                Débit
+              </ThTri>
+              <ThTri
+                cle="creditCdf"
+                tri={tri.tri}
+                onTri={tri.changerTri}
+                className="num"
+              >
+                Crédit
+              </ThTri>
+              <ThTri
+                cle="soldeCdf"
+                tri={tri.tri}
+                onTri={tri.changerTri}
+                className="num"
+              >
+                Solde
+              </ThTri>
+              <ThTri
+                cle="debitUsd"
+                tri={tri.tri}
+                onTri={tri.changerTri}
+                className="num"
+              >
+                Débit
+              </ThTri>
+              <ThTri
+                cle="creditUsd"
+                tri={tri.tri}
+                onTri={tri.changerTri}
+                className="num"
+              >
+                Crédit
+              </ThTri>
+              <ThTri
+                cle="soldeUsd"
+                tri={tri.tri}
+                onTri={tri.changerTri}
+                className="num"
+              >
+                Solde
+              </ThTri>
             </tr>
           </thead>
           <tbody>
-            {unites.map((u) => (
+            {tri.lignesTriees.map((u) => (
               <tr key={u.key}>
                 <td>
                   <Link

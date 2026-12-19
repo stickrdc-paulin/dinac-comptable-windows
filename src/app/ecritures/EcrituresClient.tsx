@@ -30,6 +30,7 @@ import {
   isCompteRessource,
 } from "@/lib/sycebnl-rules.js";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
 import {
   afficherBadgeContrepassation,
   ariaSortTriListe,
@@ -297,6 +298,30 @@ export function EcrituresClient({
     { compteId: "", debit: "", credit: "", devise: "CDF" },
     { compteId: "", debit: "", credit: "", devise: "CDF" },
   ]);
+  const lignesSaisie = useMemo(
+    () => lignes.map((l, idx) => ({ ...l, idx })),
+    [lignes]
+  );
+  const triSaisie = useTriTableau(
+    lignesSaisie,
+    (l, cle) => {
+      switch (cle) {
+        case "compte": {
+          const c = comptes.find((x) => x.id === l.compteId);
+          return c ? libelleCompteChoix(c) : "";
+        }
+        case "devise":
+          return l.devise;
+        case "debit":
+          return Number(String(l.debit).replace(",", ".") || 0);
+        case "credit":
+          return Number(String(l.credit).replace(",", ".") || 0);
+        default:
+          return "";
+      }
+    },
+    { debit: "nombre", credit: "nombre" }
+  );
   const [erreur, setErreur] = useState("");
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState(false);
@@ -2272,99 +2297,132 @@ export function EcrituresClient({
               <table className="table saisie-lignes">
                 <thead>
                   <tr>
-                    <th>Compte</th>
-                    <th>Devise</th>
-                    <th className="num">Débit</th>
-                    <th className="num">Crédit</th>
+                    <ThTri
+                      cle="compte"
+                      tri={triSaisie.tri}
+                      onTri={triSaisie.changerTri}
+                    >
+                      Compte
+                    </ThTri>
+                    <ThTri
+                      cle="devise"
+                      tri={triSaisie.tri}
+                      onTri={triSaisie.changerTri}
+                    >
+                      Devise
+                    </ThTri>
+                    <ThTri
+                      cle="debit"
+                      tri={triSaisie.tri}
+                      onTri={triSaisie.changerTri}
+                      className="num"
+                    >
+                      Débit
+                    </ThTri>
+                    <ThTri
+                      cle="credit"
+                      tri={triSaisie.tri}
+                      onTri={triSaisie.changerTri}
+                      className="num"
+                    >
+                      Crédit
+                    </ThTri>
                     <th></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {lignes.map((l, idx) => (
-                    <tr key={idx}>
-                      <td>
-                        <select
-                          value={l.compteId}
-                          onChange={(e) => {
-                            const next = [...lignes];
-                            next[idx] = { ...l, compteId: e.target.value };
-                            setLignes(next);
-                          }}
-                          required={modeSaisie === "multi"}
-                          disabled={modeSaisie !== "multi"}
-                        >
-                          <option value="">Choisir…</option>
-                          {comptes.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {libelleCompteChoix(c)}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td>
-                        <select
-                          value={l.devise}
-                          disabled={modeSaisie !== "multi"}
-                          onChange={(e) => {
-                            const next = [...lignes];
-                            next[idx] = {
-                              ...l,
-                              devise: normalizeDevise(e.target.value),
-                            };
-                            setLignes(next);
-                          }}
-                        >
-                          <option value="CDF">CDF</option>
-                          <option value="USD">USD</option>
-                        </select>
-                      </td>
-                      <td>
-                        <input
-                          className="num"
-                          inputMode="decimal"
-                          value={l.debit}
-                          onChange={(e) => {
-                            const next = [...lignes];
-                            next[idx] = {
-                              ...l,
-                              debit: e.target.value,
-                              credit: e.target.value ? "" : l.credit,
-                            };
-                            setLignes(next);
-                          }}
-                        />
-                      </td>
-                      <td>
-                        <input
-                          className="num"
-                          inputMode="decimal"
-                          value={l.credit}
-                          onChange={(e) => {
-                            const next = [...lignes];
-                            next[idx] = {
-                              ...l,
-                              credit: e.target.value,
-                              debit: e.target.value ? "" : l.debit,
-                            };
-                            setLignes(next);
-                          }}
-                        />
-                      </td>
-                      <td>
-                        {lignes.length > 2 ? (
-                          <button
-                            type="button"
-                            className="btn secondary"
-                            onClick={() =>
-                              setLignes(lignes.filter((_, i) => i !== idx))
-                            }
+                  {triSaisie.lignesTriees.map((l) => {
+                    const idx = l.idx;
+                    const ligne = lignes[idx];
+                    return (
+                      <tr key={idx}>
+                        <td>
+                          <select
+                            value={ligne.compteId}
+                            onChange={(e) => {
+                              const next = [...lignes];
+                              next[idx] = {
+                                ...ligne,
+                                compteId: e.target.value,
+                              };
+                              setLignes(next);
+                            }}
+                            required={modeSaisie === "multi"}
+                            disabled={modeSaisie !== "multi"}
                           >
-                            Retirer
-                          </button>
-                        ) : null}
-                      </td>
-                    </tr>
-                  ))}
+                            <option value="">Choisir…</option>
+                            {comptes.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {libelleCompteChoix(c)}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td>
+                          <select
+                            value={ligne.devise}
+                            disabled={modeSaisie !== "multi"}
+                            onChange={(e) => {
+                              const next = [...lignes];
+                              next[idx] = {
+                                ...ligne,
+                                devise: normalizeDevise(e.target.value),
+                              };
+                              setLignes(next);
+                            }}
+                          >
+                            <option value="CDF">CDF</option>
+                            <option value="USD">USD</option>
+                          </select>
+                        </td>
+                        <td>
+                          <input
+                            className="num"
+                            inputMode="decimal"
+                            value={ligne.debit}
+                            onChange={(e) => {
+                              const next = [...lignes];
+                              next[idx] = {
+                                ...ligne,
+                                debit: e.target.value,
+                                credit: e.target.value ? "" : ligne.credit,
+                              };
+                              setLignes(next);
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            className="num"
+                            inputMode="decimal"
+                            value={ligne.credit}
+                            onChange={(e) => {
+                              const next = [...lignes];
+                              next[idx] = {
+                                ...ligne,
+                                credit: e.target.value,
+                                debit: e.target.value ? "" : ligne.debit,
+                              };
+                              setLignes(next);
+                            }}
+                          />
+                        </td>
+                        <td>
+                          {lignes.length > 2 ? (
+                            <button
+                              type="button"
+                              className="btn secondary"
+                              onClick={() =>
+                                setLignes(lignes.filter((_, i) => i !== idx))
+                              }
+                            >
+                              Retirer
+                            </button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
                 <tfoot>
                   <tr>

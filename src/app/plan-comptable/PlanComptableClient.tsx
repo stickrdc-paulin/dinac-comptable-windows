@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { libelleDevisesCompte } from "@/lib/compte-hierarchie";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
 
 type Compte = {
   id: string;
@@ -85,6 +86,35 @@ export function PlanComptableClient({
     }
     return out;
   }, [comptes]);
+  const triPlan = useTriTableau(
+    comptesAffiches,
+    (row, cle) => {
+      const c = row.compte;
+      switch (cle) {
+        case "numero":
+          return c.numero;
+        case "libelle":
+          return c.libelle;
+        case "classe":
+          return c.classe;
+        case "type":
+          return c.type_compte;
+        case "ref":
+          return c.referentiel || "";
+        case "sens":
+          return c.sens_solde;
+        case "devise":
+          return libelleDevisesCompte(c);
+        case "saisie":
+          return c.autorise_saisie !== false;
+        case "actif":
+          return c.actif;
+        default:
+          return "";
+      }
+    },
+    { classe: "nombre" }
+  );
 
   function findDoublon(numero: string, exceptId?: string | null) {
     const n = numero.trim();
@@ -395,20 +425,38 @@ export function PlanComptableClient({
         <table className="table">
           <thead>
             <tr>
-              <th>Numéro</th>
-              <th>Libellé</th>
-              <th>Classe</th>
-              <th>Type</th>
-              <th>Réf.</th>
-              <th>Sens</th>
-              <th>Devise</th>
-              <th>Saisie</th>
-              <th>Actif</th>
+              <ThTri cle="numero" tri={triPlan.tri} onTri={triPlan.changerTri}>
+                Numéro
+              </ThTri>
+              <ThTri cle="libelle" tri={triPlan.tri} onTri={triPlan.changerTri}>
+                Libellé
+              </ThTri>
+              <ThTri cle="classe" tri={triPlan.tri} onTri={triPlan.changerTri}>
+                Classe
+              </ThTri>
+              <ThTri cle="type" tri={triPlan.tri} onTri={triPlan.changerTri}>
+                Type
+              </ThTri>
+              <ThTri cle="ref" tri={triPlan.tri} onTri={triPlan.changerTri}>
+                Réf.
+              </ThTri>
+              <ThTri cle="sens" tri={triPlan.tri} onTri={triPlan.changerTri}>
+                Sens
+              </ThTri>
+              <ThTri cle="devise" tri={triPlan.tri} onTri={triPlan.changerTri}>
+                Devise
+              </ThTri>
+              <ThTri cle="saisie" tri={triPlan.tri} onTri={triPlan.changerTri}>
+                Saisie
+              </ThTri>
+              <ThTri cle="actif" tri={triPlan.tri} onTri={triPlan.changerTri}>
+                Actif
+              </ThTri>
               {canWrite ? <th>Actions</th> : null}
             </tr>
           </thead>
           <tbody>
-            {comptesAffiches.map(({ compte: c, niveau }) => (
+            {triPlan.lignesTriees.map(({ compte: c, niveau }) => (
               <tr key={c.id}>
                 {editId === c.id && editDraft ? (
                   <>

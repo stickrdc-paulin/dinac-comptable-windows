@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AXE_PROJET_SEED_CODE } from "@/lib/axes-constants";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
 
 type AxeProjet = {
   id: string;
@@ -82,6 +83,42 @@ export function ParametresProjetsClient({
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
   const [busy, setBusy] = useState(false);
+  const triProjets = useTriTableau(
+    axes,
+    (a, cle) => {
+      const n = soldesOf(soldes, a.id).natif;
+      switch (cle) {
+        case "code":
+          return a.code;
+        case "libelle":
+          return a.libelle;
+        case "recusCdf":
+          return n?.recusCdf ?? 0;
+        case "recusUsd":
+          return n?.recusUsd ?? 0;
+        case "utilisesCdf":
+          return n?.utilisesCdf ?? 0;
+        case "utilisesUsd":
+          return n?.utilisesUsd ?? 0;
+        case "dispoCdf":
+          return n?.disponibleCdf ?? 0;
+        case "dispoUsd":
+          return n?.disponibleUsd ?? 0;
+        case "actif":
+          return a.actif;
+        default:
+          return "";
+      }
+    },
+    {
+      recusCdf: "nombre",
+      recusUsd: "nombre",
+      utilisesCdf: "nombre",
+      utilisesUsd: "nombre",
+      dispoCdf: "nombre",
+      dispoUsd: "nombre",
+    }
+  );
 
   useEffect(() => {
     setAxes(initial);
@@ -302,20 +339,76 @@ export function ParametresProjetsClient({
         <table className="table">
           <thead>
             <tr>
-              <th>Code</th>
-              <th>Libellé</th>
-              <th className="num">Reçus CDF</th>
-              <th className="num">Reçus USD</th>
-              <th className="num">Utilisés CDF</th>
-              <th className="num">Utilisés USD</th>
-              <th className="num">Dispo CDF</th>
-              <th className="num">Dispo USD</th>
-              <th>Actif</th>
+              <ThTri cle="code" tri={triProjets.tri} onTri={triProjets.changerTri}>
+                Code
+              </ThTri>
+              <ThTri
+                cle="libelle"
+                tri={triProjets.tri}
+                onTri={triProjets.changerTri}
+              >
+                Libellé
+              </ThTri>
+              <ThTri
+                cle="recusCdf"
+                tri={triProjets.tri}
+                onTri={triProjets.changerTri}
+                className="num"
+              >
+                Reçus CDF
+              </ThTri>
+              <ThTri
+                cle="recusUsd"
+                tri={triProjets.tri}
+                onTri={triProjets.changerTri}
+                className="num"
+              >
+                Reçus USD
+              </ThTri>
+              <ThTri
+                cle="utilisesCdf"
+                tri={triProjets.tri}
+                onTri={triProjets.changerTri}
+                className="num"
+              >
+                Utilisés CDF
+              </ThTri>
+              <ThTri
+                cle="utilisesUsd"
+                tri={triProjets.tri}
+                onTri={triProjets.changerTri}
+                className="num"
+              >
+                Utilisés USD
+              </ThTri>
+              <ThTri
+                cle="dispoCdf"
+                tri={triProjets.tri}
+                onTri={triProjets.changerTri}
+                className="num"
+              >
+                Dispo CDF
+              </ThTri>
+              <ThTri
+                cle="dispoUsd"
+                tri={triProjets.tri}
+                onTri={triProjets.changerTri}
+                className="num"
+              >
+                Dispo USD
+              </ThTri>
+              <ThTri
+                cle="actif"
+                tri={triProjets.tri}
+                onTri={triProjets.changerTri}
+              >
+                Actif
+              </ThTri>
               {canWrite ? <th></th> : null}
             </tr>
           </thead>
           <tbody>
-            {axes.map((a) => {
+            {triProjets.lignesTriees.map((a) => {
               const s = soldesOf(soldes, a.id);
               const n = s.natif;
               return (

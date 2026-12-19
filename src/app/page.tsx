@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AppFrame } from "@/components/AppFrame";
 import { NativeAppOffer } from "@/components/NativeAppOffer";
 import { MODULES } from "@/lib/modules";
+import { AccueilModulesTable } from "./AccueilModulesTable";
 
 const PARTENAIRES = [
   {
@@ -96,30 +97,13 @@ export default async function HomePage() {
 
       <div className="panel">
         <h2>Fonctions disponibles</h2>
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Fonction</th>
-              <th>Statut</th>
-            </tr>
-          </thead>
-          <tbody>
-            {MODULES.map((m) => (
-              <tr key={m.slug}>
-                <td>
-                  <Link href={`/${m.slug}`}>{m.titre}</Link>
-                </td>
-                <td>
-                  {m.statut === "actif" ? (
-                    <span className="badge ok">Disponible</span>
-                  ) : (
-                    <span className="badge warn">Prochaine livraison</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <AccueilModulesTable
+          modules={MODULES.map((m) => ({
+            slug: m.slug,
+            titre: m.titre,
+            statut: m.statut,
+          }))}
+        />
       </div>
     </AppFrame>
   );
