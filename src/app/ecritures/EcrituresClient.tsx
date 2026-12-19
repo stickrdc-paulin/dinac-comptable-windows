@@ -27,6 +27,15 @@ import {
   isCompteRessource,
 } from "@/lib/sycebnl-rules.js";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
+import {
+  afficherBadgeContrepassation,
+  estEcritureContrepassation,
+  formatDateListe,
+  listeMixteDevises,
+  listeUsdSeul,
+  totauxListeDepuisRow,
+  type TotauxDeviseListe,
+} from "@/lib/ecritures-liste";
 
 type Compte = {
   id: string;
@@ -66,9 +75,36 @@ type Ecriture = {
   saisi_par: string;
   total_debit: string;
   total_credit: string;
+  debit_cdf?: string | null;
+  credit_cdf?: string | null;
+  debit_usd?: string | null;
+  credit_usd?: string | null;
   axe_projet: string | null;
   devise?: string | null;
 };
+
+function MontantListeCell({
+  totaux,
+  sens,
+}: {
+  totaux: TotauxDeviseListe;
+  sens: "debit" | "credit";
+}) {
+  const cdf = sens === "debit" ? totaux.debitCdf : totaux.creditCdf;
+  const usd = sens === "debit" ? totaux.debitUsd : totaux.creditUsd;
+  if (listeMixteDevises(totaux)) {
+    return (
+      <span className="montant-stack">
+        <span>{formatMontantDevise(cdf, "CDF")}</span>
+        <span>{formatMontantDevise(usd, "USD")}</span>
+      </span>
+    );
+  }
+  if (listeUsdSeul(totaux)) {
+    return <>{formatMontantDevise(usd, "USD")}</>;
+  }
+  return <>{formatMontantDevise(cdf, "CDF")}</>;
+}
 
 type Ligne = {
   compteId: string;
@@ -147,6 +183,7 @@ export function EcrituresClient({
   );
   const [sensReglement, setSensReglement] = useState<SensReglement>("PAIEMENT");
   const [compteReglementId, setCompteReglementId] = useState("");
+  const [filtreListe, setFiltreListe] = useState("");
   const [compteTresoReglementId, setCompteTresoReglementId] = useState("");
   const [montantObligation, setMontantObligation] = useState("");
   const [deviseObligation, setDeviseObligation] = useState<DeviseCode>("CDF");
@@ -195,6 +232,27 @@ export function EcrituresClient({
     () => axes.filter((a) => a.type_axe === "bailleur"),
     [axes]
   );
+  const ecrituresFiltrees = useMemo(() => {
+    const q = filtreListe.trim().toLowerCase();
+    if (!q) return ecritures;
+    return ecritures.filter((e) =>
+      [
+        e.date_ecriture,
+        formatDateListe(e.date_ecriture),
+        e.journal,
+        String(e.numero),
+        e.libelle,
+        e.axe_projet,
+        e.piece,
+        e.piece_jointe_nom,
+        e.saisi_par,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [ecritures, filtreListe]);
 
   useEffect(() => {
     if (journalInitial && journaux.some((j) => j.code === journalInitial)) {
@@ -1671,8 +1729,20 @@ export function EcrituresClient({
         <h2>Dernières écritures</h2>
         <p className="page-sub" style={{ marginTop: 0 }}>
           Cliquez une ligne pour ouvrir le détail (lignes débit / crédit).
+          Montants en devise native CDF ou USD.
         </p>
-        <table className="table">
+        <div className="liste-ecritures-toolbar">
+          <label>
+            Filtrer
+            <input
+              type="search"
+              value={filtreListe}
+              onChange={(ev) => setFiltreListe(ev.target.value)}
+              placeholder="Libellé, pièce, journal, projet…"
+            />
+          </label>
+        </div>
+        <table className="table table-ecritures">
           <thead>
             <tr>
               <th>Date</th>
@@ -1687,38 +1757,73 @@ export function EcrituresClient({
             </tr>
           </thead>
           <tbody>
-            {ecritures.map((e) => (
-              <tr
-                key={e.id}
-                className="clickable"
-                onClick={() => router.push(`/ecritures/${e.id}`)}
-              >
-                <td>{e.date_ecriture}</td>
-                <td>{e.journal}</td>
-                <td>{e.numero}</td>
-                <td>
-                  <Link
-                    href={`/ecritures/${e.id}`}
-                    onClick={(ev) => ev.stopPropagation()}
+            {ecrituresFiltrees.map((e) => {
+                const totaux = totauxListeDepuisRow(e);
+                const pieceAffichee = e.piece_jointe_nom || e.piece || "—";
+                const contrepassation = estEcritureContrepassation(
+                  e.libelle,
+                  e.piece
+                );
+                const badgeContrepassation = afficherBadgeContrepassation(
+                  e.libelle,
+                  e.piece
+                );
+                return (
+                  <tr
+                    key={e.id}
+                    className={
+                      contrepassation
+                        ? "clickable row-contrepassation"
+                        : "clickable"
+                    }
+                    onClick={() => router.push(`/ecritures/${e.id}`)}
                   >
-                    {e.libelle}
-                  </Link>
-                </td>
-                <td>{e.axe_projet || "—"}</td>
-                <td>{e.piece_jointe_nom || e.piece || "—"}</td>
-                <td className="num">
-                  {formatMontantDevise(e.total_debit, e.devise || "CDF")}
-                </td>
-                <td className="num">
-                  {formatMontantDevise(e.total_credit, e.devise || "CDF")}
-                </td>
-                <td>{e.saisi_par}</td>
-              </tr>
-            ))}
+                    <td className="nowrap" title={e.date_ecriture}>
+                      {formatDateListe(e.date_ecriture)}
+                    </td>
+                    <td className="nowrap">{e.journal}</td>
+                    <td className="nowrap">{e.numero}</td>
+                    <td className="col-libelle">
+                      {badgeContrepassation ? (
+                        <span className="badge contrepassation">
+                          Contrepassation
+                        </span>
+                      ) : null}
+                      <Link
+                        href={`/ecritures/${e.id}`}
+                        title={e.libelle}
+                        onClick={(ev) => ev.stopPropagation()}
+                      >
+                        {e.libelle}
+                      </Link>
+                    </td>
+                    <td className="nowrap">{e.axe_projet || "—"}</td>
+                    <td className="col-piece" title={pieceAffichee}>
+                      {pieceAffichee}
+                    </td>
+                    <td className="num">
+                      <MontantListeCell totaux={totaux} sens="debit" />
+                    </td>
+                    <td className="num">
+                      <MontantListeCell totaux={totaux} sens="credit" />
+                    </td>
+                    <td className="nowrap">{e.saisi_par}</td>
+                  </tr>
+                );
+              })}
             {ecritures.length === 0 ? (
               <tr>
                 <td colSpan={9} className="muted">
                   Aucune écriture pour le moment.
+                </td>
+              </tr>
+            ) : null}
+            {ecritures.length > 0 &&
+            filtreListe.trim() &&
+            ecrituresFiltrees.length === 0 ? (
+              <tr>
+                <td colSpan={9} className="muted">
+                  Aucune écriture ne correspond au filtre.
                 </td>
               </tr>
             ) : null}

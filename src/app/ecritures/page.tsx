@@ -51,6 +51,10 @@ export default async function EcrituresPage({
       saisi_par: string;
       total_debit: string;
       total_credit: string;
+      debit_cdf: string;
+      credit_cdf: string;
+      debit_usd: string;
+      credit_usd: string;
       axe_projet: string | null;
       devise: string;
     }>(
@@ -58,6 +62,30 @@ export default async function EcrituresPage({
               e.libelle, j.code AS journal, u.login AS saisi_par,
               COALESCE(SUM(l.debit),0)::text AS total_debit,
               COALESCE(SUM(l.credit),0)::text AS total_credit,
+              COALESCE(SUM(
+                CASE
+                  WHEN UPPER(COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')) = 'USD'
+                  THEN 0 ELSE l.debit
+                END
+              ),0)::text AS debit_cdf,
+              COALESCE(SUM(
+                CASE
+                  WHEN UPPER(COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')) = 'USD'
+                  THEN 0 ELSE l.credit
+                END
+              ),0)::text AS credit_cdf,
+              COALESCE(SUM(
+                CASE
+                  WHEN UPPER(COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')) = 'USD'
+                  THEN l.debit ELSE 0
+                END
+              ),0)::text AS debit_usd,
+              COALESCE(SUM(
+                CASE
+                  WHEN UPPER(COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')) = 'USD'
+                  THEN l.credit ELSE 0
+                END
+              ),0)::text AS credit_usd,
               (
                 SELECT a.code FROM axes_analytiques a
                 WHERE a.id = (
@@ -75,7 +103,7 @@ export default async function EcrituresPage({
                   END,
                   ''
                 ),
-                'CDF'
+                'MIXTE'
               ) AS devise
        FROM ecritures e
        JOIN journaux j ON j.id = e.journal_id
