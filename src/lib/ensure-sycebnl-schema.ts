@@ -242,6 +242,16 @@ VALUES
   (CURRENT_DATE, 'CDF', 'USD', 2280, 'seed|vente')
 ON CONFLICT (date_taux, devise_source, devise_cible) DO NOTHING;
 
+CREATE TABLE IF NOT EXISTS taux_direction (
+  date_taux    DATE PRIMARY KEY,
+  taux         NUMERIC(18,6) NOT NULL CHECK (taux > 0),
+  source_info  TEXT,
+  cree_le      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+INSERT INTO taux_direction (date_taux, taux, source_info)
+VALUES (CURRENT_DATE, 2300, 'seed|direction')
+ON CONFLICT (date_taux) DO NOTHING;
+
 -- Migrer un ancien taux inverse CDF→USD (< 1) vers FC pour 1 USD.
 UPDATE taux_change
 SET taux = ROUND((1::numeric / NULLIF(taux, 0)), 6),

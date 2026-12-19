@@ -121,7 +121,8 @@ export default async function RhPage({
       <h1>RH — paiements salaires</h1>
       <p className="page-sub">
         Fiches agents, pointage, bulletins et paiements. L’écriture de salaire
-        se saisit dans le journal unique, pas ici. Barème et SMIG → menu{" "}
+        (CDF, USD ou mixte, au taux direction) se saisit dans le journal
+        unique, pas ici. Barème et SMIG → menu{" "}
         <a href="/parametres-rh">Paramètres RH</a>.
       </p>
       <RhClient

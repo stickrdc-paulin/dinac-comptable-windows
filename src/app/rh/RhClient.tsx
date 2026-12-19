@@ -1024,8 +1024,9 @@ export function RhClient({
               uniquement dans{" "}
               <Link href="/ecritures">Saisie d’écritures</Link>
               {" "}
-              (débit charge / crédit trésorerie). Ensuite, choisissez la pièce
-              du journal pour marquer les paiements payés.
+              — mode <strong>Règlement CDF / USD</strong> : salaire CDF payable
+              en USD (ou mixte) si les fonds sont disponibles, au taux
+              direction, sans 776. Ensuite, liez la pièce du journal.
             </p>
             <form className="grid-form" onSubmit={lierEcriture}>
               <label>

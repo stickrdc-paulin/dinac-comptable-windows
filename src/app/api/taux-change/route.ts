@@ -4,6 +4,7 @@ import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import {
   getTauxPairJour,
   listTauxChange,
+  upsertTauxDirection,
   upsertTauxPairAdmin,
 } from "@/lib/taux-change";
 
@@ -24,6 +25,7 @@ export async function GET(req: Request) {
     date: pair.date,
     tauxAchatUsd: pair.tauxAchatUsd,
     tauxVenteUsd: pair.tauxVenteUsd,
+    tauxDirectionUsd: pair.tauxDirectionUsd,
     historique,
   });
 }
@@ -48,14 +50,19 @@ export async function POST(req: Request) {
   const dateTaux = String(body?.dateTaux || "").slice(0, 10);
   const tauxAchatUsd = Number(body?.tauxAchatUsd);
   const tauxVenteUsd = Number(body?.tauxVenteUsd);
+  const tauxDirectionUsd = Number(
+    body?.tauxDirectionUsd != null && body?.tauxDirectionUsd !== ""
+      ? body.tauxDirectionUsd
+      : tauxAchatUsd
+  );
   if (!dateTaux) {
     return NextResponse.json({ erreur: "Date d’effet requise." }, { status: 400 });
   }
-  if (!(tauxAchatUsd > 0) || !(tauxVenteUsd > 0)) {
+  if (!(tauxAchatUsd > 0) || !(tauxVenteUsd > 0) || !(tauxDirectionUsd > 0)) {
     return NextResponse.json(
       {
         erreur:
-          "Les deux taux sont obligatoires et doivent être > 0 (achat et vente : FC pour 1 USD).",
+          "Les taux sont obligatoires et doivent être > 0 (achat, vente et direction : FC pour 1 USD).",
       },
       { status: 400 }
     );
@@ -69,10 +76,18 @@ export async function POST(req: Request) {
         ? String(body.sourceInfo)
         : "parametre-admin",
     });
+    const direction = await upsertTauxDirection({
+      dateTaux,
+      tauxDirectionUsd,
+      sourceInfo: body?.sourceInfo
+        ? `direction|${String(body.sourceInfo)}`
+        : "direction|parametre-admin",
+    });
     return NextResponse.json(
       {
         tauxAchatUsd: pair.achat,
         tauxVenteUsd: pair.vente,
+        tauxDirectionUsd: direction,
       },
       { status: 201 }
     );

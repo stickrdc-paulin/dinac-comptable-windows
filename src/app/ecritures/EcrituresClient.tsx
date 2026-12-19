@@ -5,13 +5,17 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   buildLignesChange,
+  buildLignesReglement,
   buildLignesSommeUnique,
+  cdfPourCouvrirUsd,
   DeviseCode,
   formatMontantDevise,
   isBalancedNatifParDevise,
   normalizeDevise,
   roundMoney,
+  usdPourCouvrirCdf,
   type SensChange,
+  type SensReglement,
 } from "@/lib/currency";
 import {
   isCompteTresorerieDisponible,
@@ -73,7 +77,7 @@ type Ligne = {
   devise: DeviseCode;
 };
 
-type ModeSaisie = "simple" | "multi" | "change";
+type ModeSaisie = "simple" | "multi" | "change" | "reglement";
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -88,6 +92,7 @@ export function EcrituresClient({
   journalInitial,
   tauxAchatUsdInitial,
   tauxVenteUsdInitial,
+  tauxDirectionUsdInitial,
 }: {
   comptes: Compte[];
   journaux: Journal[];
@@ -97,6 +102,7 @@ export function EcrituresClient({
   journalInitial?: string;
   tauxAchatUsdInitial?: number | null;
   tauxVenteUsdInitial?: number | null;
+  tauxDirectionUsdInitial?: number | null;
 }) {
   const router = useRouter();
   const defaultJournal =
@@ -132,6 +138,23 @@ export function EcrituresClient({
       ? String(tauxVenteUsdInitial)
       : ""
   );
+  const [tauxDirectionUsd, setTauxDirectionUsd] = useState(
+    tauxDirectionUsdInitial && tauxDirectionUsdInitial > 0
+      ? String(tauxDirectionUsdInitial)
+      : tauxAchatUsdInitial && tauxAchatUsdInitial > 0
+        ? String(tauxAchatUsdInitial)
+        : ""
+  );
+  const [sensReglement, setSensReglement] = useState<SensReglement>("PAIEMENT");
+  const [compteReglementId, setCompteReglementId] = useState("");
+  const [compteTresoReglementId, setCompteTresoReglementId] = useState("");
+  const [montantObligation, setMontantObligation] = useState("");
+  const [deviseObligation, setDeviseObligation] = useState<DeviseCode>("CDF");
+  const [montantRegleCdf, setMontantRegleCdf] = useState("");
+  const [montantRegleUsd, setMontantRegleUsd] = useState("");
+  const [modeReglementDevise, setModeReglementDevise] = useState<
+    "meme" | "autre" | "mixte"
+  >("autre");
   const [soldesTreso, setSoldesTreso] = useState<Record<string, number>>({});
   const [lignes, setLignes] = useState<Ligne[]>([
     { compteId: "", debit: "", credit: "", devise: "CDF" },
@@ -202,6 +225,13 @@ export function EcrituresClient({
               ? String(data.tauxVenteUsd)
               : ""
           );
+          const dir =
+            data.tauxDirectionUsd && Number(data.tauxDirectionUsd) > 0
+              ? Number(data.tauxDirectionUsd)
+              : data.tauxAchatUsd && Number(data.tauxAchatUsd) > 0
+                ? Number(data.tauxAchatUsd)
+                : 0;
+          setTauxDirectionUsd(dir > 0 ? String(dir) : "");
         }
       } catch {
         /* ignore */
@@ -221,7 +251,13 @@ export function EcrituresClient({
         if (cancelled || !Array.isArray(data.soldes)) return;
         const map: Record<string, number> = {};
         for (const s of data.soldes) {
-          if (s?.compteId) map[String(s.compteId)] = Number(s.solde || 0);
+          if (!s?.compteId) continue;
+          const id = String(s.compteId);
+          const cdf = Number(s.soldeCdf != null ? s.soldeCdf : s.solde || 0);
+          const usd = Number(s.soldeUsd || 0);
+          map[`${id}:CDF`] = cdf;
+          map[`${id}:USD`] = usd;
+          map[id] = cdf;
         }
         setSoldesTreso(map);
       } catch {
@@ -292,6 +328,80 @@ export function EcrituresClient({
     comptes,
   ]);
 
+  const montantsReglementEffectifs = useMemo(() => {
+    const obligation = roundMoney(Number(montantObligation || 0));
+    const taux = Number(tauxDirectionUsd) || 0;
+    if (!(obligation > 0) || !(taux > 0)) {
+      return { cdf: 0, usd: 0 };
+    }
+    if (modeReglementDevise === "mixte") {
+      return {
+        cdf: roundMoney(Number(montantRegleCdf || 0)),
+        usd: roundMoney(Number(montantRegleUsd || 0)),
+      };
+    }
+    const payerUsd =
+      modeReglementDevise === "autre"
+        ? deviseObligation === "CDF"
+        : deviseObligation === "USD";
+    if (payerUsd) {
+      const { montantUsd, residuCdf } = usdPourCouvrirCdf(
+        deviseObligation === "CDF"
+          ? obligation
+          : cdfPourCouvrirUsd(obligation, taux),
+        taux
+      );
+      if (deviseObligation === "USD") {
+        return { cdf: 0, usd: obligation };
+      }
+      return { cdf: residuCdf > 0.009 ? residuCdf : 0, usd: montantUsd };
+    }
+    if (deviseObligation === "CDF") {
+      return { cdf: obligation, usd: 0 };
+    }
+    return { cdf: cdfPourCouvrirUsd(obligation, taux), usd: 0 };
+  }, [
+    montantObligation,
+    tauxDirectionUsd,
+    modeReglementDevise,
+    deviseObligation,
+    montantRegleCdf,
+    montantRegleUsd,
+  ]);
+
+  const previewReglement = useMemo(() => {
+    if (modeSaisie !== "reglement") return null;
+    if (!compteReglementId || !compteTresoReglementId) return null;
+    if (!(Number(montantObligation) > 0)) return null;
+    if (!(Number(tauxDirectionUsd) > 0)) return null;
+    try {
+      return buildLignesReglement({
+        compteContrepartieId: compteReglementId,
+        compteTresoId: compteTresoReglementId,
+        compteChangeUsdId: idCompteNumero("478100"),
+        compteChangeCdfId: idCompteNumero("478200"),
+        sens: sensReglement,
+        montantObligation: Number(montantObligation),
+        deviseObligation,
+        montantCdf: montantsReglementEffectifs.cdf,
+        montantUsd: montantsReglementEffectifs.usd,
+        tauxDirectionUsd: Number(tauxDirectionUsd),
+      });
+    } catch {
+      return null;
+    }
+  }, [
+    modeSaisie,
+    compteReglementId,
+    compteTresoReglementId,
+    montantObligation,
+    deviseObligation,
+    montantsReglementEffectifs,
+    tauxDirectionUsd,
+    sensReglement,
+    comptes,
+  ]);
+
   const totaux = useMemo(() => {
     if (modeSaisie === "simple" && previewSimple) {
       const debit = previewSimple.lignes.reduce(
@@ -325,6 +435,22 @@ export function EcrituresClient({
         montantCredit: previewChange.montantUsd,
       };
     }
+    if (modeSaisie === "reglement" && previewReglement) {
+      const debit = previewReglement.lignes.reduce(
+        (s, l) => s + l.debit * l.taux_cdf,
+        0
+      );
+      const credit = previewReglement.lignes.reduce(
+        (s, l) => s + l.credit * l.taux_cdf,
+        0
+      );
+      return {
+        debit: roundMoney(debit),
+        credit: roundMoney(credit),
+        montantDebit: previewReglement.montantCdf,
+        montantCredit: previewReglement.montantUsd,
+      };
+    }
     const debit = lignes.reduce((s, l) => s + Number(l.debit || 0), 0);
     const credit = lignes.reduce((s, l) => s + Number(l.credit || 0), 0);
     return {
@@ -333,7 +459,7 @@ export function EcrituresClient({
       montantDebit: roundMoney(debit),
       montantCredit: roundMoney(credit),
     };
-  }, [modeSaisie, previewSimple, previewChange, lignes]);
+  }, [modeSaisie, previewSimple, previewChange, previewReglement, lignes]);
 
   const equilibree = useMemo(() => {
     if (modeSaisie === "simple") {
@@ -341,6 +467,9 @@ export function EcrituresClient({
     }
     if (modeSaisie === "change") {
       return !!previewChange;
+    }
+    if (modeSaisie === "reglement") {
+      return !!previewReglement;
     }
     const mapped = lignes
       .filter((l) => l.compteId)
@@ -350,7 +479,7 @@ export function EcrituresClient({
         devise: l.devise,
       }));
     return isBalancedNatifParDevise(mapped);
-  }, [modeSaisie, previewSimple, previewChange, lignes]);
+  }, [modeSaisie, previewSimple, previewChange, previewReglement, lignes]);
 
   const alerteRessourceAuDebit = useMemo(() => {
     if (modeSaisie === "simple") {
@@ -395,11 +524,14 @@ export function EcrituresClient({
     const check = (
       compte: Compte | null | undefined,
       debit: number,
-      credit: number
+      credit: number,
+      deviseLigne?: string
     ) => {
       if (!compte) return;
+      const devise = normalizeDevise(deviseLigne || deviseSaisie);
+      const cle = `${compte.id}:${devise}`;
       // Soldes API = classe 5 uniquement ; hors trésorerie → pas d’alerte fonds.
-      if (soldesTreso[compte.id] == null) {
+      if (soldesTreso[cle] == null && soldesTreso[compte.id] == null) {
         if (
           compte.classe != null &&
           isCompteTresorerieDisponible({
@@ -415,22 +547,31 @@ export function EcrituresClient({
       }
       const sortie = sortieNettePiece(debit, credit, "debiteur");
       if (!(sortie > 0.009)) return;
-      const dispo = roundMoney(Number(soldesTreso[compte.id] || 0));
+      const dispo = roundMoney(
+        Number(
+          soldesTreso[cle] != null ? soldesTreso[cle] : soldesTreso[compte.id] || 0
+        )
+      );
       if (dispo + 0.009 >= sortie) return;
       avis.push(
-        `${compte.numero} — ${compte.libelle} : disponible ${formatMontantDevise(dispo, deviseSaisie)}, sortie ${formatMontantDevise(sortie, deviseSaisie)}`
+        `${compte.numero} — ${compte.libelle} : disponible ${formatMontantDevise(dispo, devise)}, sortie ${formatMontantDevise(sortie, devise)}`
       );
     };
 
     if (modeSaisie === "simple" && previewSimple) {
       for (const l of previewSimple.lignes) {
         const c = comptes.find((x) => x.id === l.compteId);
-        check(c, l.debit, l.credit);
+        check(c, l.debit, l.credit, l.devise);
       }
     } else if (modeSaisie === "change" && previewChange) {
       for (const l of previewChange.lignes) {
         const c = comptes.find((x) => x.id === l.compteId);
-        check(c, l.debit, l.credit);
+        check(c, l.debit, l.credit, l.devise);
+      }
+    } else if (modeSaisie === "reglement" && previewReglement) {
+      for (const l of previewReglement.lignes) {
+        const c = comptes.find((x) => x.id === l.compteId);
+        check(c, l.debit, l.credit, l.devise);
       }
     } else if (modeSaisie === "multi") {
       const agregat = new Map<string, { debit: number; credit: number }>();
@@ -442,10 +583,12 @@ export function EcrituresClient({
         agregat.set(l.compteId, cur);
       }
       for (const [id, m] of agregat) {
+        const ligne = lignes.find((l) => l.compteId === id);
         check(
           comptes.find((c) => c.id === id),
           m.debit,
-          m.credit
+          m.credit,
+          ligne?.devise
         );
       }
     }
@@ -454,6 +597,7 @@ export function EcrituresClient({
     modeSaisie,
     previewSimple,
     previewChange,
+    previewReglement,
     lignes,
     comptes,
     soldesTreso,
@@ -469,6 +613,11 @@ export function EcrituresClient({
     ]);
     setCompteChangeId("");
     setMontantChange("");
+    setCompteReglementId("");
+    setCompteTresoReglementId("");
+    setMontantObligation("");
+    setMontantRegleCdf("");
+    setMontantRegleUsd("");
     setPiece("");
     setLibelle("");
     setPieceJointeNom("");
@@ -497,7 +646,32 @@ export function EcrituresClient({
         devise_saisie?: string;
       }[] = [];
 
-      if (modeSaisie === "simple") {
+      if (modeSaisie === "reglement") {
+        if (!previewReglement) {
+          setErreur(
+            "Règlement incomplet : compte à régler, trésorerie, montant, et taux direction."
+          );
+          return;
+        }
+        if (alerteFonds.length > 0) {
+          setErreur(
+            `Fonds insuffisants : ${alerteFonds.join(" ; ")}. Corrigez le montant ou le compte de trésorerie.`
+          );
+          return;
+        }
+        const cContre = comptes.find((c) => c.id === compteReglementId);
+        if (
+          cContre &&
+          isCompteRessource(cContre) &&
+          sensReglement === "PAIEMENT"
+        ) {
+          setErreur(
+            `${cContre.numero} — ${MSG_RESSOURCE_AU_DEBIT}`
+          );
+          return;
+        }
+        payloadLignes = previewReglement.lignes;
+      } else if (modeSaisie === "simple") {
         if (!compteDebitId || !compteCreditId) {
           setErreur("Choisir le compte à débiter et le compte à créditer.");
           return;
@@ -640,6 +814,19 @@ export function EcrituresClient({
             !piece && !pieceJointeNom && !!motifAbsencePiece,
           lignes: payloadLignes,
           ecritureChange: modeSaisie === "change",
+          ecritureReglement: modeSaisie === "reglement",
+          reglement:
+            modeSaisie === "reglement"
+              ? {
+                  sens: sensReglement,
+                  compteContrepartieId: compteReglementId,
+                  compteTresoId: compteTresoReglementId,
+                  montantObligation: Number(montantObligation),
+                  deviseObligation,
+                  montantCdf: montantsReglementEffectifs.cdf,
+                  montantUsd: montantsReglementEffectifs.usd,
+                }
+              : undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -851,6 +1038,25 @@ export function EcrituresClient({
                 onClick={() => setModeSaisie("change")}
               />
               Change USD↔CDF
+            </label>
+            <label
+              className={
+                modeSaisie === "reglement"
+                  ? "mode-saisie-opt active"
+                  : "mode-saisie-opt"
+              }
+              onClick={() => setModeSaisie("reglement")}
+            >
+              <input
+                id="mode-saisie-reglement"
+                type="radio"
+                name="modeSaisie"
+                value="reglement"
+                checked={modeSaisie === "reglement"}
+                onChange={() => setModeSaisie("reglement")}
+                onClick={() => setModeSaisie("reglement")}
+              />
+              Règlement CDF / USD
             </label>
           </fieldset>
 
@@ -1101,6 +1307,191 @@ export function EcrituresClient({
                     })}
                   </ul>
                 </div>
+              ) : null}
+            </div>
+            <div
+              className="mode-panel mode-panel-reglement grid-form"
+              hidden={modeSaisie !== "reglement"}
+              aria-hidden={modeSaisie !== "reglement"}
+              style={{ marginTop: "0.75rem" }}
+            >
+              <p className="page-sub" style={{ gridColumn: "1 / -1", marginTop: 0 }}>
+                Tout paiement ou encaissement (salaire, fournisseur, charge,
+                vente…) peut être réglé en CDF, en USD, ou mixte, au{" "}
+                <strong>taux direction</strong> fixé par l’ordonnateur. Une
+                seule pièce, un seul compte de caisse ou banque. Pas de gain
+                776. Le bilan reste équilibré en CDF et en USD grâce aux
+                positions 478100 / 478200.
+              </p>
+              <label>
+                Sens
+                <select
+                  value={sensReglement}
+                  onChange={(e) =>
+                    setSensReglement(e.target.value as SensReglement)
+                  }
+                  disabled={modeSaisie !== "reglement"}
+                >
+                  <option value="PAIEMENT">Paiement (sortie de fonds)</option>
+                  <option value="ENCAISSEMENT">Encaissement (entrée de fonds)</option>
+                </select>
+              </label>
+              <label>
+                Compte à régler
+                <select
+                  value={compteReglementId}
+                  onChange={(e) => setCompteReglementId(e.target.value)}
+                  required={modeSaisie === "reglement"}
+                  disabled={modeSaisie !== "reglement"}
+                >
+                  <option value="">Choisir…</option>
+                  {comptes
+                    .filter((c) => Number(c.classe) !== 5)
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.numero} — {c.libelle}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label>
+                Caisse ou banque (canal unique)
+                <select
+                  value={compteTresoReglementId}
+                  onChange={(e) => setCompteTresoReglementId(e.target.value)}
+                  required={modeSaisie === "reglement"}
+                  disabled={modeSaisie !== "reglement"}
+                >
+                  <option value="">Choisir…</option>
+                  {comptesTreso.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.numero} — {c.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Montant de l’obligation
+                <input
+                  className="num"
+                  inputMode="decimal"
+                  required={modeSaisie === "reglement"}
+                  disabled={modeSaisie !== "reglement"}
+                  placeholder="0,00"
+                  value={montantObligation}
+                  onChange={(e) => setMontantObligation(e.target.value)}
+                />
+              </label>
+              <label>
+                Devise de l’obligation
+                <select
+                  value={deviseObligation}
+                  onChange={(e) =>
+                    setDeviseObligation(normalizeDevise(e.target.value))
+                  }
+                  disabled={modeSaisie !== "reglement"}
+                >
+                  <option value="CDF">CDF</option>
+                  <option value="USD">USD</option>
+                </select>
+              </label>
+              <label>
+                Comment régler
+                <select
+                  value={modeReglementDevise}
+                  onChange={(e) =>
+                    setModeReglementDevise(
+                      e.target.value as "meme" | "autre" | "mixte"
+                    )
+                  }
+                  disabled={modeSaisie !== "reglement"}
+                >
+                  <option value="meme">Dans la même devise</option>
+                  <option value="autre">Dans l’autre devise</option>
+                  <option value="mixte">Mixte CDF + USD</option>
+                </select>
+              </label>
+              {modeReglementDevise === "mixte" ? (
+                <>
+                  <label>
+                    Montant réglé en CDF
+                    <input
+                      className="num"
+                      inputMode="decimal"
+                      disabled={modeSaisie !== "reglement"}
+                      value={montantRegleCdf}
+                      onChange={(e) => setMontantRegleCdf(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Montant réglé en USD
+                    <input
+                      className="num"
+                      inputMode="decimal"
+                      disabled={modeSaisie !== "reglement"}
+                      value={montantRegleUsd}
+                      onChange={(e) => setMontantRegleUsd(e.target.value)}
+                    />
+                  </label>
+                </>
+              ) : null}
+              <label>
+                Taux direction (admin)
+                <input
+                  className="num"
+                  readOnly
+                  tabIndex={-1}
+                  value={tauxDirectionUsd}
+                  aria-readonly="true"
+                />
+                <span className="muted" style={{ fontSize: "0.85em" }}>
+                  FC pour 1 USD — lecture seule ·{" "}
+                  <Link href="/parametres-change">Paramètres → Taux de change</Link>
+                </span>
+              </label>
+              {compteTresoReglementId ? (
+                <div className="muted" style={{ alignSelf: "end" }}>
+                  Disponible{" "}
+                  {formatMontantDevise(
+                    soldesTreso[`${compteTresoReglementId}:CDF`] || 0,
+                    "CDF"
+                  )}{" "}
+                  ·{" "}
+                  {formatMontantDevise(
+                    soldesTreso[`${compteTresoReglementId}:USD`] || 0,
+                    "USD"
+                  )}
+                </div>
+              ) : null}
+              {previewReglement ? (
+                <div className="muted" style={{ gridColumn: "1 / -1" }}>
+                  <p>
+                    Pièce unique · {previewReglement.lignes.length} lignes ·
+                    règlement{" "}
+                    {formatMontantDevise(previewReglement.montantCdf, "CDF")} +{" "}
+                    {formatMontantDevise(previewReglement.montantUsd, "USD")} ·
+                    taux {previewReglement.tauxDirectionUsd} FC / 1 USD · sans
+                    776
+                  </p>
+                  <ul>
+                    {previewReglement.lignes.map((l, i) => {
+                      const c = comptes.find((x) => x.id === l.compteId);
+                      const sens = l.debit > 0 ? "Débit" : "Crédit";
+                      const m = l.debit > 0 ? l.debit : l.credit;
+                      return (
+                        <li key={`${l.compteId}-${i}`}>
+                          {sens} {c ? `${c.numero} ${c.libelle}` : l.compteId}{" "}
+                          {formatMontantDevise(m, l.devise)}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : null}
+              {alerteFonds.length > 0 && modeSaisie === "reglement" ? (
+                <p className="error" style={{ gridColumn: "1 / -1" }}>
+                  Fonds insuffisants : {alerteFonds.join(" ; ")}
+                </p>
               ) : null}
             </div>
             <div

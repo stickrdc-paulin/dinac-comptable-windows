@@ -77,6 +77,9 @@ export async function POST(req: Request) {
       ? String(body.pieceJointeBase64)
       : "";
     const piece = body?.piece ? String(body.piece).trim() : "";
+    const reglementBody = body?.reglement && typeof body.reglement === "object"
+      ? body.reglement
+      : null;
     const created = await createEcritureEquilibree({
       canal: CANAL_JOURNAL,
       journalCode: String(body?.journalCode || "OD"),
@@ -85,6 +88,26 @@ export async function POST(req: Request) {
       libelle: String(body?.libelle || ""),
       lignes,
       ecritureChange: !!body?.ecritureChange,
+      ecritureReglement: !!body?.ecritureReglement || !!reglementBody,
+      reglement: reglementBody
+        ? {
+            sens:
+              String(reglementBody.sens || "PAIEMENT") === "ENCAISSEMENT"
+                ? "ENCAISSEMENT"
+                : "PAIEMENT",
+            compteContrepartieId: String(
+              reglementBody.compteContrepartieId || ""
+            ),
+            compteTresoId: String(reglementBody.compteTresoId || ""),
+            montantObligation: Number(reglementBody.montantObligation || 0),
+            deviseObligation:
+              String(reglementBody.deviseObligation || "CDF") === "USD"
+                ? "USD"
+                : "CDF",
+            montantCdf: Number(reglementBody.montantCdf || 0),
+            montantUsd: Number(reglementBody.montantUsd || 0),
+          }
+        : undefined,
       utilisateurId: user.id,
       axeProjetId: body?.axeProjetId
         ? String(body.axeProjetId)
@@ -133,7 +156,18 @@ export async function POST(req: Request) {
         "Date d’écriture invalide (format attendu AAAA-MM-JJ).",
       JOURNAL_INCONNU: "Journal inconnu.",
       TAUX_MANQUANT:
-        "Taux admin manquant. L’ordonnateur doit valider l’achat et la vente USD (FC pour 1 USD) dans Paramètres → Taux de change.",
+        "Taux admin manquant. L’ordonnateur doit valider l’achat, la vente et le taux direction USD (FC pour 1 USD) dans Paramètres → Taux de change.",
+      REGLEMENT_INCOMPLET:
+        "Règlement incomplet : indiquer le compte à régler, la trésorerie, le montant et les devises.",
+      REGLEMENT_MONTANTS_INCOHERENTS:
+        "Les montants CDF et USD ne couvrent pas l’obligation au taux direction.",
+      REGLEMENT_SANS_776:
+        "Un règlement croisé n’utilise pas les comptes de gain ou perte de change (776 / 676).",
+      REGLEMENT_TRESORERIE_REQUISE:
+        "Le règlement passe par un seul compte de caisse ou de banque.",
+      REGLEMENT_POSITIONS_CHANGE:
+        "Règlement croisé : les positions 478100 et 478200 doivent figurer dans la même pièce.",
+      SENS_REGLEMENT_INVALIDE: "Sens de règlement invalide (paiement ou encaissement).",
       MONTANT_INVALIDE: "Saisir une somme supérieure à zéro.",
       CONTREPARTIE_IDENTIQUE: "La contrepartie doit être un compte différent.",
       COMPTE_NON_AUTORISE:

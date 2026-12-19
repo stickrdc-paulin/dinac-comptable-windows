@@ -33,11 +33,16 @@ export async function POST(req: Request) {
     numero: number;
     date_ecriture: string;
     total_debit: string;
+    total_641: string;
   }>(
     `SELECT e.id, e.numero, e.date_ecriture::text,
-            COALESCE(SUM(l.debit), 0)::text AS total_debit
+            COALESCE(SUM(l.debit), 0)::text AS total_debit,
+            COALESCE(SUM(
+              CASE WHEN c.numero LIKE '641%' THEN l.debit - l.credit ELSE 0 END
+            ), 0)::text AS total_641
      FROM ecritures e
      LEFT JOIN lignes_ecriture l ON l.ecriture_id = e.id
+     LEFT JOIN comptes c ON c.id = l.compte_id
      WHERE e.id = $1
      GROUP BY e.id`,
     [ecritureId]
@@ -84,11 +89,13 @@ export async function POST(req: Request) {
   }
 
   const total = rows.rows.reduce((s, r) => s + Number(r.montant), 0);
+  const charge = Number(piece.rows[0].total_641);
   const debit = Number(piece.rows[0].total_debit);
-  if (Math.abs(debit - total) > 0.009) {
+  const montantPiece = Math.abs(charge) > 0.009 ? charge : debit;
+  if (Math.abs(montantPiece - total) > 0.009) {
     return NextResponse.json(
       {
-        erreur: `Le débit de l’écriture (${debit}) ne correspond pas au total des paiements (${total}).`,
+        erreur: `Le montant de rémunération de l’écriture (${montantPiece}) ne correspond pas au total des paiements (${total}).`,
       },
       { status: 400 }
     );
