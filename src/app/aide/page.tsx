@@ -131,16 +131,25 @@ const FAQ = [
   },
   {
     id: "gmail",
-    titre: "Comment valider un compte Google (UNESCO) ?",
+    titre: "Comment s’inscrire (Gmail ou UNESCO) ?",
     corps: (
       <>
         <ol>
           <li>
-            La personne se connecte avec « Continuer avec Google » en utilisant
-            une adresse <strong>@unesco.org</strong> (les autres domaines sont
-            refusés). Le compte reste <strong>en attente</strong> (non
-            opérationnel). Les comptes démo login/mot de passe ne sont pas
-            concernés.
+            Sur la page de connexion, deux chemins :{" "}
+            <strong>Gmail</strong> (Google) ou <strong>UNESCO</strong> (code
+            secret envoyé à une adresse <strong>@unesco.org</strong>). Les
+            comptes démo login/mot de passe restent disponibles.
+          </li>
+          <li>
+            UNESCO : après saisie de l’e-mail, un code à 6 chiffres arrive dans
+            la boîte ; la validation du code crée la demande ou ouvre la
+            session si le compte est déjà actif. Nouveau compte →{" "}
+            <strong>en attente</strong> jusqu’à l’Ordonnateur.
+          </li>
+          <li>
+            Gmail : « Continuer avec Google ». Nouveau compte →{" "}
+            <strong>en attente</strong> (non opérationnel).
           </li>
           <li>
             L&apos;Ordonnateur ouvre{" "}
@@ -152,8 +161,8 @@ const FAQ = [
             Vérificateur, Lecteur) puis clique <strong>Valider</strong>.
           </li>
           <li>
-            Après validation, la personne se reconnecte avec Google et accède
-            aux fonctions de son rôle.
+            Après validation, la personne se reconnecte (Gmail ou UNESCO) et
+            accède aux fonctions de son rôle.
           </li>
         </ol>
       </>
