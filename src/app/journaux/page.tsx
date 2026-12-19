@@ -2,6 +2,10 @@ import { AppFrame } from "@/components/AppFrame";
 import { listEcrituresJournal } from "@/lib/accounting";
 import { getExerciceCourant } from "@/lib/exercice";
 import { query } from "@/lib/db";
+import {
+  journalSaisieDepuisCode,
+  journauxVisiblesSaisie,
+} from "@/lib/saisie-journal";
 import { JournauxClient } from "./JournauxClient";
 
 export default async function JournauxPage({
@@ -11,7 +15,8 @@ export default async function JournauxPage({
 }) {
   const sp = await searchParams;
   const exercice = await getExerciceCourant();
-  const code = sp.code || "";
+  const codeBrut = sp.code || "";
+  const code = codeBrut ? journalSaisieDepuisCode(codeBrut) : "";
   const dateDebut = sp.debut || exercice?.dateDebut || "";
   const dateFin = sp.fin || exercice?.dateFin || "";
 
@@ -36,7 +41,7 @@ export default async function JournauxPage({
         pièce en résumé ; détail des comptes au clic
       </p>
       <JournauxClient
-        journaux={journaux.rows}
+        journaux={journauxVisiblesSaisie(journaux.rows)}
         ecritures={ecritures.rows}
         code={code}
         dateDebut={dateDebut}

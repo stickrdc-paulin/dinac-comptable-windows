@@ -13,6 +13,7 @@ import {
 import { getExerciceCourant } from "@/lib/exercice";
 import { getControlesEtats } from "@/lib/etats-controles";
 import { query } from "@/lib/db";
+import { libelleJournalAffiche } from "@/lib/saisie-journal";
 
 const EXPORTS_ETATS_BLOQUANTS = new Set([
   "bilan",
@@ -113,7 +114,7 @@ export async function GET(
       ["date", "journal", "numero", "piece", "libelle", "compte", "debit", "credit"],
       res.rows.map((r) => [
         r.date_ecriture,
-        r.journal,
+        libelleJournalAffiche(r.journal),
         r.numero,
         r.piece,
         r.libelle,

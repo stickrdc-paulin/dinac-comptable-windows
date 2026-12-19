@@ -11,6 +11,7 @@ import {
 } from "@/lib/tiers";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
+import { libelleJournalAffiche } from "@/lib/saisie-journal";
 
 type Compte = { id: string; numero: string; libelle: string };
 type Tiers = {
@@ -333,7 +334,7 @@ export function AuxiliaireClient({
                     />
                   </td>
                   <td>{m.date_ecriture}</td>
-                  <td>{m.journal_code}</td>
+                  <td>{libelleJournalAffiche(m.journal_code)}</td>
                   <td>
                     <Link href={`/ecritures/${m.ecriture_id}`}>
                       {m.numero_ecriture}

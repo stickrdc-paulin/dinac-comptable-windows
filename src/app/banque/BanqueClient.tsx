@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
+import { libelleJournalAffiche } from "@/lib/saisie-journal";
 
 type CompteBanque = {
   id: string;
@@ -276,7 +277,7 @@ export function BanqueClient({
                       />
                     </td>
                     <td>{l.date_ecriture}</td>
-                    <td>{l.journal_code}</td>
+                    <td>{libelleJournalAffiche(l.journal_code)}</td>
                     <td>
                       <Link href={`/ecritures/${l.ecriture_id}`}>
                         {l.numero_ecriture}

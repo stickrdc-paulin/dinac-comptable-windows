@@ -60,6 +60,7 @@ import {
   journauxVisiblesSaisie,
   legendLigneUnique,
   libelleEcartEquilibre,
+  libelleJournalAffiche,
   libelleModeJournal,
   libellesChoixComptes,
   lignesAvecSourcesSupplementaires,
@@ -343,6 +344,7 @@ export function EcrituresClient({
             e.date_ecriture,
             formatDateListe(e.date_ecriture),
             e.journal,
+            libelleJournalAffiche(e.journal),
             String(e.numero),
             e.libelle,
             e.axe_projet,
@@ -355,7 +357,13 @@ export function EcrituresClient({
             .toLowerCase()
             .includes(q)
         );
-    return trierEcrituresListe(base, triListe);
+    const copies = base.map((e) => ({
+      ...e,
+      journal: libelleJournalAffiche(e.journal),
+    }));
+    const ordre = trierEcrituresListe(copies, triListe);
+    const parId = new Map(base.map((e) => [e.id, e]));
+    return ordre.map((e) => parId.get(e.id) || e);
   }, [ecritures, filtreListe, triListe]);
 
   function changerTriListe(cle: CleTriListe) {
@@ -1278,7 +1286,7 @@ export function EcrituresClient({
         return;
       }
       setOk(
-        `Écriture n° ${data.ecriture.numero} enregistrée — journal ${journalPoster} conservé.`
+        `Écriture n° ${data.ecriture.numero} enregistrée — ${libelleJournalAffiche(journalPoster)} conservé.`
       );
       resetApresOk();
       router.refresh();
@@ -2533,7 +2541,7 @@ export function EcrituresClient({
                     <td className="nowrap" title={e.date_ecriture}>
                       {formatDateListe(e.date_ecriture)}
                     </td>
-                    <td className="nowrap">{e.journal}</td>
+                    <td className="nowrap">{libelleJournalAffiche(e.journal)}</td>
                     <td className="nowrap">{e.numero}</td>
                     <td className="col-libelle">
                       {badgeContrepassation ? (
