@@ -22,6 +22,7 @@ import {
   journalEnregistrementTreso,
   journalSaisieDepuisCode,
   journauxVisiblesSaisie,
+  libelleJournalAffiche,
 } from "./saisie-journal.ts";
 
 test("le journal caisse, banque ou MM est une trésorerie", () => {
@@ -142,8 +143,8 @@ test("ordre de saisie AC VE Trésorerie OD", () => {
       { code: "BQ", libelle: "Banque" },
     ]),
     [
-      { code: "AC", libelle: "Achats" },
-      { code: "VE", libelle: "Ventes" },
+      { code: "AC", libelle: "Sorties de trésorerie" },
+      { code: "VE", libelle: "Entrées de trésorerie" },
       { code: "TR", libelle: "Trésorerie" },
       { code: "OD", libelle: "Opérations diverses" },
     ]
@@ -293,7 +294,12 @@ test("ligne ajoutée : bénéficiaire suit l’obligation, source suit Comment r
 test("notes de rôle du journal", () => {
   assert.match(noteRoleJournal("CA"), /Trésorerie/);
   assert.match(noteRoleJournal("TR"), /caisse, banque ou mobile money/);
-  assert.match(noteRoleJournal("AC"), /achats/i);
-  assert.match(noteRoleJournal("VE"), /ventes/i);
+  assert.match(noteRoleJournal("AC"), /Sorties de trésorerie/);
+  assert.match(noteRoleJournal("VE"), /Entrées de trésorerie/);
+  assert.doesNotMatch(noteRoleJournal("AC"), /achats|fournisseurs|charges/i);
+  assert.doesNotMatch(noteRoleJournal("VE"), /ventes|clients|produits/i);
+  assert.equal(libelleJournalAffiche("AC", "Achats"), "Sorties de trésorerie");
+  assert.equal(libelleJournalAffiche("VE", "Ventes"), "Entrées de trésorerie");
+  assert.equal(libelleJournalAffiche("BQ", "Banque"), "Banque");
   assert.match(noteRoleJournal("OD"), /opérations internes/i);
 });

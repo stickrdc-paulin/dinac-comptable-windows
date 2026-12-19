@@ -1255,7 +1255,7 @@ export function EcrituresClient({
           <div className="saisie-aide">
             <p>
               Le journal ouvre la pièce et ordonne le formulaire.
-              Quatre journaux : Achats, Ventes, Trésorerie, Opérations
+              Quatre journaux : Sorties de trésorerie, Entrées de trésorerie, Trésorerie, Opérations
               diverses. Dans Trésorerie, le compte reste caisse, banque
               ou mobile money. Choix des comptes, change et clôture. Le choix des
               comptes s’ouvre en une contrepartie et une trésorerie.
@@ -1304,7 +1304,9 @@ export function EcrituresClient({
                     onChange={() => choisirJournal(j.code)}
                     onClick={() => choisirJournal(j.code)}
                   />
-                  {j.code === "TR" ? j.libelle : `${j.code} — ${j.libelle}`}
+                  {j.code === "TR" || j.code === "AC" || j.code === "VE"
+                    ? j.libelle
+                    : `${j.code} — ${j.libelle}`}
                 </label>
               ))}
             </div>

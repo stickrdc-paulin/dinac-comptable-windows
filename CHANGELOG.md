@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.32 — 19 déc. 2026
+- Sur la saisie, **AC — Achats** s’affiche **Sorties de trésorerie** et **VE — Ventes** s’affiche **Entrées de trésorerie**. Trésorerie et OD — Opérations diverses restent.
+- Les textes d’aide de ces journaux disent Sorties de trésorerie ou Entrées de trésorerie. Les codes AC et VE restent en base. Les taux achat USD et vente USD ne changent pas.
+- Conservé : quatre journaux, Compte trésorerie, ajout de ligne, bi-devise, garde trésorerie, fonds projet.
+
 ### 0.1.31 — 19 déc. 2026
 - Sur le choix des comptes, le champ s’appelle **Compte trésorerie**. La liste des comptes reste caisse, banque ou mobile money.
 - Conservé : quatre journaux 0.1.30, lignes ajoutées sans liste Devise, bi-devise, solde après, garde trésorerie, fonds projet.
