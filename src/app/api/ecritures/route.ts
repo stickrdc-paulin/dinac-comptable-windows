@@ -13,14 +13,15 @@ export async function GET() {
   const res = await query(
     `SELECT e.id, e.numero, e.date_ecriture::text, e.piece, e.libelle,
             j.code AS journal, u.login AS saisi_par,
+            e.cree_le::text AS cree_le,
             COALESCE(SUM(l.debit),0)::text AS total_debit,
             COALESCE(SUM(l.credit),0)::text AS total_credit
      FROM ecritures e
      JOIN journaux j ON j.id = e.journal_id
      JOIN utilisateurs u ON u.id = e.cree_par
      LEFT JOIN lignes_ecriture l ON l.ecriture_id = e.id
-     GROUP BY e.id, j.code, u.login
-     ORDER BY e.date_ecriture DESC, e.numero DESC
+     GROUP BY e.id, j.code, u.login, e.cree_le
+     ORDER BY e.date_ecriture DESC, e.cree_le DESC, e.numero DESC
      LIMIT 100`
   );
   return NextResponse.json({ ecritures: res.rows });

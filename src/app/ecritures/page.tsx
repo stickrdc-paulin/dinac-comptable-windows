@@ -51,6 +51,7 @@ export default async function EcrituresPage({
       libelle: string;
       journal: string;
       saisi_par: string;
+      cree_le: string;
       total_debit: string;
       total_credit: string;
       debit_cdf: string;
@@ -62,6 +63,7 @@ export default async function EcrituresPage({
     }>(
       `SELECT e.id, e.numero, e.date_ecriture::text, e.piece, e.piece_jointe_nom,
               e.libelle, j.code AS journal, u.login AS saisi_par,
+              e.cree_le::text AS cree_le,
               COALESCE(SUM(l.debit),0)::text AS total_debit,
               COALESCE(SUM(l.credit),0)::text AS total_credit,
               COALESCE(SUM(
@@ -112,8 +114,8 @@ export default async function EcrituresPage({
        JOIN utilisateurs u ON u.id = e.cree_par
        LEFT JOIN lignes_ecriture l ON l.ecriture_id = e.id
        LEFT JOIN comptes c ON c.id = l.compte_id
-       GROUP BY e.id, j.code, u.login
-       ORDER BY e.date_ecriture DESC, e.numero DESC
+       GROUP BY e.id, j.code, u.login, e.cree_le
+       ORDER BY e.date_ecriture DESC, e.cree_le DESC, e.numero DESC
        LIMIT 50`
     ),
   ]);

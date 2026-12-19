@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.37 — 19 déc. 2026
+- **Dernières écritures** : tri par défaut selon la date de pièce, la plus récente d’abord. À date égale, la saisie la plus récente passe en premier.
+- Chaque en-tête (Date, Journal, N°, Libellé, Projet, Pièce, Débit, Crédit, Saisi par) est cliquable et inverse ou change l’ordre.
+- Conservé : codes journal affichés (VE, OD, BQ, CA, AC), quatre portes, listes de contrepartie filtrées, Sens du règlement sur OD, virement origine / destination, Compte trésorerie, ajout de ligne, bi-devise, Change USD↔CDF, Clôture.
+
 ### 0.1.36 — 19 déc. 2026
 - Sur **Entrées de trésorerie**, **Compte de contrepartie** ne propose que les comptes d’entrée utilisables. **702000** n’y figure plus.
 - Sur **Sorties de trésorerie**, **Compte à payer** ne propose que les comptes de sortie utilisables. Les produits, dont **702000**, n’y figurent plus.
