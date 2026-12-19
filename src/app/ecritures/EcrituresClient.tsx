@@ -28,6 +28,7 @@ import {
 } from "@/lib/sycebnl-rules.js";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import {
+  afficherBadgeContrepassation,
   estEcritureContrepassation,
   formatDateListe,
   listeMixteDevises,
@@ -1763,6 +1764,10 @@ export function EcrituresClient({
                   e.libelle,
                   e.piece
                 );
+                const badgeContrepassation = afficherBadgeContrepassation(
+                  e.libelle,
+                  e.piece
+                );
                 return (
                   <tr
                     key={e.id}
@@ -1779,7 +1784,7 @@ export function EcrituresClient({
                     <td className="nowrap">{e.journal}</td>
                     <td className="nowrap">{e.numero}</td>
                     <td className="col-libelle">
-                      {contrepassation ? (
+                      {badgeContrepassation ? (
                         <span className="badge contrepassation">
                           Contrepassation
                         </span>

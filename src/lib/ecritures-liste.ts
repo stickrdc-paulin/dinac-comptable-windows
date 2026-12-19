@@ -19,6 +19,16 @@ export function estEcritureContrepassation(
   );
 }
 
+/** Badge seulement si le libellé ne dit déjà pas contrepassation / annulation. */
+export function afficherBadgeContrepassation(
+  libelle: string | null | undefined,
+  piece?: string | null
+): boolean {
+  if (!estEcritureContrepassation(libelle, piece)) return false;
+  const l = String(libelle || "");
+  return !(/contrepass/i.test(l) || /^annulation\b/i.test(l));
+}
+
 export type TotauxDeviseListe = {
   debitCdf: number;
   creditCdf: number;

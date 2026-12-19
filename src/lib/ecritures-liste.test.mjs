@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  afficherBadgeContrepassation,
   estEcritureContrepassation,
   formatDateListe,
   listeMixteDevises,
@@ -33,6 +34,14 @@ test("contrepassation visible via libellé ou pièce", () => {
     estEcritureContrepassation("dépôt USD", "008-CP"),
     true
   );
+  assert.equal(
+    afficherBadgeContrepassation(
+      "Contrepassation quote-part 702 orpheline",
+      "CP-N702"
+    ),
+    false
+  );
+  assert.equal(afficherBadgeContrepassation("dépôt USD", "008-CP"), true);
 });
 
 test("pièce mixte : CDF et USD séparés, jamais additionnés", () => {
