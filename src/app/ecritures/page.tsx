@@ -121,8 +121,8 @@ export default async function EcrituresPage({
       <h1>Saisie d&apos;écritures</h1>
       <p className="page-sub">
         Journal unique. Paiements et réceptions de fonds passent par
-        Règlement, y compris le change. Ligne unique et multi-lignes
-        servent aux autres pièces (OD, clôture). Plan comptable
+        Opérations mixtes, y compris le change. Ligne unique et multi-lignes
+        servent aux opérations internes (OD, clôture). Plan comptable
         centralisé, USD/CDF, axes, pièces jointes.
       </p>
       <EcrituresClient

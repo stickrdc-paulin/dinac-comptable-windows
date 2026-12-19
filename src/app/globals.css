@@ -523,6 +523,12 @@ h2 {
   font-size: 0.85rem;
 }
 
+.saisie-dispo [data-testid="disponible-apres"] {
+  margin-top: 0.15rem;
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .saisie-statut {
   margin-top: 0.2rem;
 }

@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.19 — 19 déc. 2026
+- Avant **Enregistrer**, la saisie affiche le **disponible actuel** et le **disponible après opération**, en CDF et en USD (0,00 si zéro).
+- Visible sur opérations mixtes (paiement, encaissement, change), ligne unique et multi-lignes dès qu’un compte de trésorerie est choisi.
+- Libellés des portes : **Opérations mixtes** (ex-Règlement des fonds) et **Opérations internes** (ex-Autre pièce). Mêmes portes, mêmes moteurs.
+- Conservé : parcours 0.1.18, moteurs, plan, taux en lecture seule, fonds, tableau 0.1.16.
+
 ### 0.1.18 — 19 déc. 2026
 - **Règlement des fonds** devient la porte d’entrée : paiements et réceptions (débiteurs et créditeurs). Le change USD↔CDF en fait partie.
 - Ligne unique et multi-lignes restent des formes de pièce, sous **Autre pièce** (OD, clôture), pas des portes séparées du règlement.
