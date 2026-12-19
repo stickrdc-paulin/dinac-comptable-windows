@@ -982,6 +982,13 @@ textarea:focus {
   font-size: 0.85rem;
 }
 
+.saisie-journaux {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.35rem;
+}
+
 .saisie-souschoix {
   display: flex;
   flex-wrap: wrap;
@@ -1027,38 +1034,48 @@ textarea:focus {
 }
 
 /* Basculer meme si React n a pas hydrate (radios hors panels) */
-form.panel:has(#porte-reglement:checked) .mode-panel-simple,
-form.panel:has(#porte-reglement:checked) .mode-panel-multi {
+form.panel:has(#mode-paiement:checked) .mode-panel-simple,
+form.panel:has(#mode-paiement:checked) .mode-panel-multi,
+form.panel:has(#mode-paiement:checked) .mode-panel-change,
+form.panel:has(#mode-encaissement:checked) .mode-panel-simple,
+form.panel:has(#mode-encaissement:checked) .mode-panel-multi,
+form.panel:has(#mode-encaissement:checked) .mode-panel-change {
   display: none !important;
 }
-form.panel:has(#porte-reglement:checked):has(#op-change:checked) .mode-panel-reglement {
-  display: none !important;
-}
-form.panel:has(#porte-reglement:checked):has(#op-change:checked) .mode-panel-change {
+form.panel:has(#mode-paiement:checked) .mode-panel-reglement,
+form.panel:has(#mode-encaissement:checked) .mode-panel-reglement {
   display: block !important;
 }
-form.panel:has(#porte-reglement:checked):has(#op-paiement:checked) .mode-panel-change,
-form.panel:has(#porte-reglement:checked):has(#op-encaissement:checked) .mode-panel-change {
+form.panel:has(#mode-change:checked) .mode-panel-simple,
+form.panel:has(#mode-change:checked) .mode-panel-multi,
+form.panel:has(#mode-change:checked) .mode-panel-reglement {
   display: none !important;
 }
-form.panel:has(#porte-reglement:checked):has(#op-paiement:checked) .mode-panel-reglement,
-form.panel:has(#porte-reglement:checked):has(#op-encaissement:checked) .mode-panel-reglement {
+form.panel:has(#mode-change:checked) .mode-panel-change {
   display: block !important;
 }
-form.panel:has(#porte-piece:checked) .mode-panel-reglement,
-form.panel:has(#porte-piece:checked) .mode-panel-change {
+form.panel:has(#mode-od:checked) .mode-panel-reglement,
+form.panel:has(#mode-od:checked) .mode-panel-change,
+form.panel:has(#mode-od:checked) .mode-panel-multi,
+form.panel:has(#mode-cloture:checked) .mode-panel-reglement,
+form.panel:has(#mode-cloture:checked) .mode-panel-change,
+form.panel:has(#mode-cloture:checked) .mode-panel-multi,
+form.panel:has(#mode-simple:checked) .mode-panel-reglement,
+form.panel:has(#mode-simple:checked) .mode-panel-change,
+form.panel:has(#mode-simple:checked) .mode-panel-multi {
   display: none !important;
 }
-form.panel:has(#porte-piece:checked):has(#forme-multi:checked) .mode-panel-simple {
-  display: none !important;
-}
-form.panel:has(#porte-piece:checked):has(#forme-multi:checked) .mode-panel-multi {
+form.panel:has(#mode-od:checked) .mode-panel-simple,
+form.panel:has(#mode-cloture:checked) .mode-panel-simple,
+form.panel:has(#mode-simple:checked) .mode-panel-simple {
   display: block !important;
 }
-form.panel:has(#porte-piece:checked):has(#forme-simple:checked) .mode-panel-multi {
+form.panel:has(#mode-multi:checked) .mode-panel-reglement,
+form.panel:has(#mode-multi:checked) .mode-panel-change,
+form.panel:has(#mode-multi:checked) .mode-panel-simple {
   display: none !important;
 }
-form.panel:has(#porte-piece:checked):has(#forme-simple:checked) .mode-panel-simple {
+form.panel:has(#mode-multi:checked) .mode-panel-multi {
   display: block !important;
 }
 

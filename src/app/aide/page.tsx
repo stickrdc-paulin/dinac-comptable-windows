@@ -27,6 +27,26 @@ const FAQ = [
     ),
   },
   {
+    id: "echeances",
+    titre: "Échéances, intérêts et retards ?",
+    corps: (
+      <>
+        <p>
+          Le menu <Link href="/echeances">Échéances et retards</Link> sert à
+          programmer un emprunt ou un prêt (ex. 101000 / 161000), un
+          abonnement, un salaire ou un fournisseur : date d’échéance, rappel,
+          intérêt seulement pour un emprunt ou un prêt, pénalité seulement si
+          un montant est saisi. Principal, intérêts et pénalités restent
+          séparés. Les comptes viennent du plan. Rien n’est écrit avant
+          l’échéance ; le jour dû, <strong>Porter au bilan</strong> constate
+          en CDF ou USD natifs. Les salaires dont la date prévue est dépassée
+          apparaissent en retard. Une ligne budgétisée 611 / 641 / 601 se lie
+          à une échéance pour le même suivi.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "saisie",
     titre: "Comment saisir une écriture ?",
     corps: (
@@ -38,9 +58,11 @@ const FAQ = [
             Ordonnateur, Validateur ou Préparateur).
           </li>
           <li>
-            Choisir le journal, la date et le libellé. Une seule somme : compte à
-            débiter + contrepartie à créditer. Sur une trésorerie bi-devises,
-            la devise de la somme choisit le solde CDF ou USD.
+            Choisir d’abord le journal (AC, BQ, CA, MM, OD, VE) : il ouvre
+            la pièce. Puis la date, le libellé et le mode du journal
+            (paiement, encaissement, change, OD, clôture, ligne unique ou
+            multi-lignes). Sur une trésorerie bi-devises, la devise de la
+            somme choisit le solde CDF ou USD.
           </li>
           <li>
             Si USD et CDF sont mélangés, la conversion utilise le{" "}

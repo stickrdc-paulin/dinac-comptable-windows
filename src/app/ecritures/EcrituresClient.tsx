@@ -38,6 +38,17 @@ import {
   totauxListeDepuisRow,
   type TotauxDeviseListe,
 } from "@/lib/ecritures-liste";
+import {
+  MODES_JOURNAL,
+  estJournalTresorerie,
+  filtrerTresoJournal,
+  legendLigneUnique,
+  modeSaisieDepuisJournal,
+  noteRoleJournal,
+  operationDefautJournal,
+  ordonnerJournauxSaisie,
+  type ModeJournal,
+} from "@/lib/saisie-journal";
 
 type Compte = {
   id: string;
@@ -152,9 +163,6 @@ type Ligne = {
 };
 
 type ModeSaisie = "simple" | "multi" | "change" | "reglement";
-type PorteSaisie = "reglement" | "piece";
-type OperationFonds = "paiement" | "encaissement" | "change";
-type FormePiece = "simple" | "multi";
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -185,7 +193,7 @@ export function EcrituresClient({
   const defaultJournal =
     journalInitial && journaux.some((j) => j.code === journalInitial)
       ? journalInitial
-      : journaux[0]?.code || "OD";
+      : ordonnerJournauxSaisie(journaux)[0]?.code || "OD";
 
   const [journalCode, setJournalCode] = useState(defaultJournal);
   const [dateEcriture, setDateEcriture] = useState(todayIso());
@@ -197,10 +205,9 @@ export function EcrituresClient({
   const [motifAbsencePiece, setMotifAbsencePiece] = useState("");
   const [pieceJointeNom, setPieceJointeNom] = useState("");
   const [pieceJointeBase64, setPieceJointeBase64] = useState("");
-  const [porteSaisie, setPorteSaisie] = useState<PorteSaisie>("reglement");
-  const [operationFonds, setOperationFonds] =
-    useState<OperationFonds>("paiement");
-  const [formePiece, setFormePiece] = useState<FormePiece>("simple");
+  const [modeJournal, setModeJournal] = useState<ModeJournal>(
+    operationDefautJournal(defaultJournal)
+  );
   const [compteChangeId, setCompteChangeId] = useState("");
   const [sensChange, setSensChange] = useState<SensChange>("USD_VERS_CDF");
   const [montantChange, setMontantChange] = useState("");
@@ -237,12 +244,7 @@ export function EcrituresClient({
     "meme" | "autre" | "mixte"
   >("meme");
   const [soldesTreso, setSoldesTreso] = useState<Record<string, number>>({});
-  const modeSaisie: ModeSaisie =
-    porteSaisie === "piece"
-      ? formePiece
-      : operationFonds === "change"
-        ? "change"
-        : "reglement";
+  const modeSaisie: ModeSaisie = modeSaisieDepuisJournal(modeJournal);
   const [lignes, setLignes] = useState<Ligne[]>([
     { compteId: "", debit: "", credit: "", devise: "CDF" },
     { compteId: "", debit: "", credit: "", devise: "CDF" },
@@ -263,10 +265,14 @@ export function EcrituresClient({
   const deviseDebit = deviseSaisie;
   const deviseCredit = deviseSaisie;
   const mixte = !!compteDebit && !!compteCredit && deviseDebit !== deviseCredit;
-  const comptesTreso = useMemo(
-    () => comptes.filter((c) => Number(c.classe) === 5),
-    [comptes]
+  const journauxOrdonnes = useMemo(
+    () => ordonnerJournauxSaisie(journaux),
+    [journaux]
   );
+  const comptesTreso = useMemo(() => {
+    const classe5 = comptes.filter((c) => Number(c.classe) === 5);
+    return filtrerTresoJournal(classe5, journalCode);
+  }, [comptes, journalCode]);
   const idCompteNumero = (numero: string) =>
     comptes.find((c) => c.numero === numero)?.id || "";
 
@@ -304,16 +310,34 @@ export function EcrituresClient({
     );
   }, [ecritures, filtreListe]);
 
+  function choisirJournal(code: string) {
+    setJournalCode(code);
+    setModeJournal(operationDefautJournal(code));
+  }
+
   useEffect(() => {
     if (journalInitial && journaux.some((j) => j.code === journalInitial)) {
       setJournalCode(journalInitial);
+      setModeJournal(operationDefautJournal(journalInitial));
     }
   }, [journalInitial, journaux]);
 
   useEffect(() => {
-    if (operationFonds === "paiement") setSensReglement("PAIEMENT");
-    if (operationFonds === "encaissement") setSensReglement("ENCAISSEMENT");
-  }, [operationFonds]);
+    if (modeJournal === "paiement") setSensReglement("PAIEMENT");
+    if (modeJournal === "encaissement") setSensReglement("ENCAISSEMENT");
+  }, [modeJournal]);
+
+  useEffect(() => {
+    const ids = new Set(comptesTreso.map((c) => c.id));
+    if (estJournalTresorerie(journalCode)) {
+      const premier = comptesTreso[0]?.id || "";
+      setCompteTresoReglementId((prev) => (ids.has(prev) ? prev : premier));
+      setCompteChangeId((prev) => (ids.has(prev) ? prev : premier));
+      return;
+    }
+    setCompteTresoReglementId((prev) => (ids.has(prev) ? prev : ""));
+    setCompteChangeId((prev) => (ids.has(prev) ? prev : ""));
+  }, [journalCode, comptesTreso]);
 
   useEffect(() => {
     let cancelled = false;
@@ -952,10 +976,10 @@ export function EcrituresClient({
           <h2>Nouvelle écriture · SYCEBNL</h2>
           <div className="saisie-aide">
             <p>
-              Opérations mixtes : paiements et réceptions, y compris le
-              change. Opérations internes pour OD et clôture. Un numéro de
-              compte porte CDF et USD ; la devise de la pièce décide. Taux
-              en lecture seule.
+              Le journal ouvre la pièce. Dans le journal choisi : paiement,
+              encaissement, change USD↔CDF, OD, clôture, ligne unique et
+              multi-lignes. Un numéro de compte porte CDF et USD ; la devise
+              de la pièce décide. Taux en lecture seule.
             </p>
             <details>
               <summary>Rappel SYCEBNL</summary>
@@ -972,23 +996,40 @@ export function EcrituresClient({
             </details>
           </div>
 
+          <fieldset
+            className="saisie-groupe mode-saisie-toggle"
+            data-testid="journal-porte"
+          >
+            <legend>Journal</legend>
+            <div className="saisie-journaux">
+              {journauxOrdonnes.map((j) => (
+                <label
+                  key={j.code}
+                  className={
+                    journalCode === j.code
+                      ? "mode-saisie-opt active"
+                      : "mode-saisie-opt"
+                  }
+                  onClick={() => choisirJournal(j.code)}
+                >
+                  <input
+                    type="radio"
+                    name="journalCode"
+                    value={j.code}
+                    checked={journalCode === j.code}
+                    onChange={() => choisirJournal(j.code)}
+                    onClick={() => choisirJournal(j.code)}
+                  />
+                  {j.code} — {j.libelle}
+                </label>
+              ))}
+            </div>
+            <p className="saisie-porte-note muted">{noteRoleJournal(journalCode)}</p>
+          </fieldset>
+
           <fieldset className="saisie-groupe">
             <legend>Pièce</legend>
             <div className="saisie-grid saisie-grid-3">
-              <label>
-                Journal
-                <select
-                  name="journalCode"
-                  value={journalCode}
-                  onChange={(e) => setJournalCode(e.target.value)}
-                >
-                  {journaux.map((j) => (
-                    <option key={j.code} value={j.code}>
-                      {j.code} — {j.libelle}
-                    </option>
-                  ))}
-                </select>
-              </label>
               <label>
                 Date
                 <input
@@ -1106,153 +1147,33 @@ export function EcrituresClient({
             </div>
           </fieldset>
 
-          <fieldset className="saisie-groupe mode-saisie-toggle" data-testid="porte-saisie">
-            <legend>Porte d’entrée</legend>
-            <label
-              className={
-                porteSaisie === "reglement"
-                  ? "mode-saisie-opt active"
-                  : "mode-saisie-opt"
-              }
-              onClick={() => setPorteSaisie("reglement")}
-            >
-              <input
-                id="porte-reglement"
-                type="radio"
-                name="porteSaisie"
-                value="reglement"
-                checked={porteSaisie === "reglement"}
-                onChange={() => setPorteSaisie("reglement")}
-                onClick={() => setPorteSaisie("reglement")}
-              />
-              Opérations mixtes
-            </label>
-            <label
-              className={
-                porteSaisie === "piece" ? "mode-saisie-opt active" : "mode-saisie-opt"
-              }
-              onClick={() => setPorteSaisie("piece")}
-            >
-              <input
-                id="porte-piece"
-                type="radio"
-                name="porteSaisie"
-                value="piece"
-                checked={porteSaisie === "piece"}
-                onChange={() => setPorteSaisie("piece")}
-                onClick={() => setPorteSaisie("piece")}
-              />
-              Opérations internes
-            </label>
-            <p className="saisie-porte-note muted">
-              {porteSaisie === "reglement"
-                ? "Paiements et réceptions de fonds, débiteurs et créditeurs. Le change en fait partie."
-                : "OD, clôture et pièces hors caisse / banque. Ligne unique ou multi-lignes."}
-            </p>
-            {porteSaisie === "reglement" ? (
-              <div className="saisie-souschoix" data-testid="operation-fonds">
-                <span className="saisie-souschoix-label">Opération</span>
-                <label
-                  className={
-                    operationFonds === "paiement"
-                      ? "mode-saisie-opt active"
-                      : "mode-saisie-opt"
-                  }
-                  onClick={() => setOperationFonds("paiement")}
-                >
-                  <input
-                    id="op-paiement"
-                    type="radio"
-                    name="operationFonds"
-                    value="paiement"
-                    checked={operationFonds === "paiement"}
-                    onChange={() => setOperationFonds("paiement")}
-                    onClick={() => setOperationFonds("paiement")}
-                  />
-                  Paiement
-                </label>
-                <label
-                  className={
-                    operationFonds === "encaissement"
-                      ? "mode-saisie-opt active"
-                      : "mode-saisie-opt"
-                  }
-                  onClick={() => setOperationFonds("encaissement")}
-                >
-                  <input
-                    id="op-encaissement"
-                    type="radio"
-                    name="operationFonds"
-                    value="encaissement"
-                    checked={operationFonds === "encaissement"}
-                    onChange={() => setOperationFonds("encaissement")}
-                    onClick={() => setOperationFonds("encaissement")}
-                  />
-                  Encaissement
-                </label>
-                <label
-                  className={
-                    operationFonds === "change"
-                      ? "mode-saisie-opt active"
-                      : "mode-saisie-opt"
-                  }
-                  onClick={() => setOperationFonds("change")}
-                >
-                  <input
-                    id="op-change"
-                    type="radio"
-                    name="operationFonds"
-                    value="change"
-                    checked={operationFonds === "change"}
-                    onChange={() => setOperationFonds("change")}
-                    onClick={() => setOperationFonds("change")}
-                  />
-                  Change USD↔CDF
-                </label>
-              </div>
-            ) : (
-              <div className="saisie-souschoix" data-testid="forme-piece">
-                <span className="saisie-souschoix-label">Forme de pièce</span>
-                <label
-                  className={
-                    formePiece === "simple"
-                      ? "mode-saisie-opt active"
-                      : "mode-saisie-opt"
-                  }
-                  onClick={() => setFormePiece("simple")}
-                >
-                  <input
-                    id="forme-simple"
-                    type="radio"
-                    name="formePiece"
-                    value="simple"
-                    checked={formePiece === "simple"}
-                    onChange={() => setFormePiece("simple")}
-                    onClick={() => setFormePiece("simple")}
-                  />
-                  Ligne unique
-                </label>
-                <label
-                  className={
-                    formePiece === "multi"
-                      ? "mode-saisie-opt active"
-                      : "mode-saisie-opt"
-                  }
-                  onClick={() => setFormePiece("multi")}
-                >
-                  <input
-                    id="forme-multi"
-                    type="radio"
-                    name="formePiece"
-                    value="multi"
-                    checked={formePiece === "multi"}
-                    onChange={() => setFormePiece("multi")}
-                    onClick={() => setFormePiece("multi")}
-                  />
-                  Multi-lignes
-                </label>
-              </div>
-            )}
+          <fieldset
+            className="saisie-groupe mode-saisie-toggle"
+            data-testid="saisie-journal"
+          >
+            <legend>Saisie dans {journalCode}</legend>
+            {MODES_JOURNAL.map((mode) => (
+              <label
+                key={mode.id}
+                className={
+                  modeJournal === mode.id
+                    ? "mode-saisie-opt active"
+                    : "mode-saisie-opt"
+                }
+                onClick={() => setModeJournal(mode.id)}
+              >
+                <input
+                  id={`mode-${mode.id}`}
+                  type="radio"
+                  name="modeJournal"
+                  value={mode.id}
+                  checked={modeJournal === mode.id}
+                  onChange={() => setModeJournal(mode.id)}
+                  onClick={() => setModeJournal(mode.id)}
+                />
+                {mode.label}
+              </label>
+            ))}
           </fieldset>
 
           <div
@@ -1264,7 +1185,7 @@ export function EcrituresClient({
               hidden={modeSaisie !== "simple"}
               aria-hidden={modeSaisie !== "simple"}
             >
-              <legend>Ligne unique — comptes, somme et taux</legend>
+              <legend>{legendLigneUnique(modeJournal)}</legend>
               <div className="saisie-grid saisie-grid-2">
                 <label>
                   Compte à débiter
@@ -1431,7 +1352,7 @@ export function EcrituresClient({
             >
               <legend>Change USD ↔ CDF</legend>
               <p className="saisie-aide">
-                Conversion dans Opérations mixtes : une pièce, trésorerie,
+                Conversion dans ce journal : une pièce, trésorerie,
                 positions 478100 / 478200. Taux admin achat / vente.
               </p>
               <div className="saisie-grid saisie-grid-3">
@@ -1569,7 +1490,9 @@ export function EcrituresClient({
                 </select>
               </label>
               <label>
-                Caisse ou banque (canal unique)
+                {estJournalTresorerie(journalCode)
+                  ? "Trésorerie de ce journal"
+                  : "Caisse, banque ou mobile money"}
                 <select
                   value={compteTresoReglementId}
                   onChange={(e) => setCompteTresoReglementId(e.target.value)}
