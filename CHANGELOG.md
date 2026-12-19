@@ -16,7 +16,8 @@ Aucune fusion vers `main` sans accord.
 ### 0.1.15 — 19 déc. 2026
 - Règlement de **tout paiement ou encaissement** (salaires, fournisseurs, charges, ventes…) en CDF, en USD ou mixte, au **taux direction** fixé par l’ordonnateur.
 - Une seule pièce, un seul compte de caisse ou banque. Pas de gain 776 / perte 676.
-- Positions 478100 / 478200 dans la même pièce pour que le bilan reste Actif = Passif en CDF **et** en USD.
+- Positions 478100 / 478200 **du plan comptable** dans la même pièce pour que le bilan reste Actif = Passif en CDF **et** en USD.
+- Paiement, encaissement, conversion et règlement : uniquement des comptes existants du plan centralisé. Compte absent → refus.
 - Taux direction distinct (repli = taux d’achat). Soldes de trésorerie affichés par devise.
 - Conservé : UNESCO / Gmail, écarts 0.1.14, canal journal unique, équilibre natif.
 

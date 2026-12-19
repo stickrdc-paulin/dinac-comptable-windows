@@ -1319,9 +1319,10 @@ export function EcrituresClient({
                 Tout paiement ou encaissement (salaire, fournisseur, charge,
                 vente…) peut être réglé en CDF, en USD, ou mixte, au{" "}
                 <strong>taux direction</strong> fixé par l’ordonnateur. Une
-                seule pièce, un seul compte de caisse ou banque. Pas de gain
-                776. Le bilan reste équilibré en CDF et en USD grâce aux
-                positions 478100 / 478200.
+                seule pièce, uniquement des comptes du plan : le compte à
+                régler, une caisse ou banque, et si besoin les positions{" "}
+                <strong>478100 / 478200</strong> déjà au plan. Pas de gain
+                776. Le bilan reste équilibré en CDF et en USD.
               </p>
               <label>
                 Sens

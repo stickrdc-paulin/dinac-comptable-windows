@@ -71,6 +71,19 @@ describe("plan comptable centralisé", () => {
     assert.equal(r.ok, false);
     assert.equal(r.code, "COMPTE_HORS_PLAN");
   });
+
+  it("refuse un règlement ou une conversion dont une ligne n’est pas au plan", () => {
+    const r = validateEcritureSycebnl(
+      base({
+        lignes: [
+          { compteId: "c601", debit: 100, credit: 0 },
+          { compteId: "hors-plan-478", debit: 0, credit: 100 },
+        ],
+      })
+    );
+    assert.equal(r.ok, false);
+    assert.equal(r.code, "COMPTE_HORS_PLAN");
+  });
 });
 
 describe("axe projet obligatoire", () => {

@@ -130,6 +130,28 @@ export async function createEcritureEquilibree(input: {
       if (!input.reglement) throw new Error("REGLEMENT_INCOMPLET");
       const tauxDir = await getTauxDirectionUsd(dateEcriture);
       if (!(tauxDir && tauxDir > 0)) throw new Error("TAUX_MANQUANT");
+      const idsDemandes = [
+        String(input.reglement.compteContrepartieId || "").trim(),
+        String(input.reglement.compteTresoId || "").trim(),
+      ];
+      if (idsDemandes.some((id) => !id) || idsDemandes[0] === idsDemandes[1]) {
+        throw new Error("REGLEMENT_INCOMPLET");
+      }
+      let planDemandes: { rows: { id: string; actif: boolean }[] };
+      try {
+        planDemandes = await q<{ id: string; actif: boolean }>(
+          `SELECT id, actif FROM comptes WHERE id = ANY($1::uuid[])`,
+          [idsDemandes]
+        );
+      } catch {
+        throw new Error("COMPTE_HORS_PLAN");
+      }
+      if (
+        planDemandes.rows.length !== 2 ||
+        planDemandes.rows.some((c) => c.actif === false)
+      ) {
+        throw new Error("COMPTE_HORS_PLAN");
+      }
       const ids478 = await q<{ id: string; numero: string }>(
         `SELECT id, numero FROM comptes
          WHERE numero IN ('478100', '478200') AND actif = TRUE`
@@ -324,7 +346,7 @@ export async function createEcritureEquilibree(input: {
       let lignesTreso = 0;
       for (const l of lignesEnrichies) {
         const c = comptesById.get(l.compteId);
-        if (!c) throw new Error("COMPTE_INCONNU");
+        if (!c) throw new Error("COMPTE_HORS_PLAN");
         if (isCompteTresoMultiDevise(c)) {
           lignesTreso += 1;
           continue;
@@ -345,7 +367,7 @@ export async function createEcritureEquilibree(input: {
       );
       for (const l of lignesEnrichies) {
         const c = comptesById.get(l.compteId);
-        if (!c) throw new Error("COMPTE_INCONNU");
+        if (!c) throw new Error("COMPTE_HORS_PLAN");
         if (numerosInterdits.has(String(c.numero))) {
           throw new Error("REGLEMENT_SANS_776");
         }
