@@ -593,8 +593,20 @@ textarea:focus {
   margin-bottom: 0.25rem;
 }
 
-.gmail-login-block {
+.gmail-login-block,
+.unesco-login-block,
+.auth-choices {
   margin: 0.85rem 0 0.35rem;
+}
+
+.auth-choices-title {
+  margin: 0 0 0.55rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.auth-choices .btn + .btn {
+  margin-top: 0.45rem;
 }
 
 .btn-google {
@@ -607,6 +619,45 @@ textarea:focus {
 .btn-google:hover {
   background: #f4f6f8 !important;
   border-color: #9aa8b5;
+}
+
+.btn-unesco {
+  background: #0b3d68 !important;
+  color: #fff !important;
+  border: 1px solid #0b3d68;
+  font-weight: 600;
+}
+
+.btn-unesco:hover {
+  background: #0a355a !important;
+}
+
+.btn-secondary {
+  background: #f4f6f8 !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--line);
+  font-weight: 600;
+}
+
+.btn-secondary:hover {
+  background: #e8eef4 !important;
+}
+
+.linkish {
+  display: inline-block;
+  margin: 0 0 0.65rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.unesco-form {
+  grid-template-columns: 1fr;
+  margin-top: 0.35rem;
 }
 
 .gmail-hint {

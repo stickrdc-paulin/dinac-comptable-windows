@@ -214,7 +214,11 @@ export function UtilisateursClient({
                       <td>{d.email || "—"}</td>
                       <td>
                         <span className="badge">
-                          {d.authProvider === "google" ? "Gmail" : d.authProvider}
+                          {d.authProvider === "google"
+                            ? "Gmail"
+                            : d.authProvider === "unesco"
+                              ? "UNESCO"
+                              : d.authProvider}
                         </span>
                       </td>
                       <td>
@@ -285,6 +289,9 @@ export function UtilisateursClient({
                   {u.login}
                   {u.auth_provider === "google" ? (
                     <span className="muted"> · Gmail</span>
+                  ) : null}
+                  {u.auth_provider === "unesco" ? (
+                    <span className="muted"> · UNESCO</span>
                   ) : null}
                 </td>
                 <td>

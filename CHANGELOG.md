@@ -13,6 +13,10 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.13 — 19 déc. 2026
+- Connexion / inscription : choix **Gmail** (Google) ou **UNESCO** (code secret envoyé à `@unesco.org`), puis validation Ordonnateur. Restaure le flux SV-61 écrasé par les builds 0.1.10–0.1.12 (lignées divergentes sans l’UI OTP).
+- Conservé : équilibre bi-devises 0.1.11 et états projet 0.1.12.
+
 ### 0.1.12 — 19 déc. 2026
 - États projet : même source (exercice, dates, projet) pour Balance, bilan, emplois–ressources, exploitation, réconciliation de trésorerie et fonds projets.
 - Colonnes **CDF** et **USD** natives sur emplois–ressources, exploitation, réconciliation et fonds projets ; plus de total tout-CDF qui masque les 300 000 USD.
