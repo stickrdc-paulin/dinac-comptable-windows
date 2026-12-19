@@ -16,8 +16,10 @@ import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { montantDeviseTri } from "@/lib/tri-tableau";
 import {
   analyserSelectionLettrage,
+  estCodePreLettrage,
   SEUIL_ECART_DEFAUT,
   type GroupeLettrage,
+  type MouvementEcarte,
 } from "@/lib/lettrage-auto";
 
 type Compte = { id: string; numero: string; libelle: string };
@@ -40,11 +42,14 @@ type Mouvement = {
   journal_code: string;
   numero_ecriture: number;
   libelle: string;
+  libelle_piece?: string;
+  piece?: string | null;
   debit: string;
   credit: string;
   devise?: string;
   lettrage: string | null;
   compte_numero: string;
+  tiers_id?: string | null;
 };
 
 export function AuxiliaireClient({
@@ -73,6 +78,11 @@ export function AuxiliaireClient({
     null
   );
   const [groupesCoches, setGroupesCoches] = useState<string[]>([]);
+  const [prePropositions, setPrePropositions] = useState<GroupeLettrage[] | null>(
+    null
+  );
+  const [preCoches, setPreCoches] = useState<string[]>([]);
+  const [ecartes, setEcartes] = useState<MouvementEcarte[]>([]);
 
   const selected = useMemo(
     () => tiers.find((t) => t.id === selectedId) || null,
@@ -215,7 +225,10 @@ export function AuxiliaireClient({
         devise: m.devise,
         lettrage: m.lettrage,
         libelle: m.libelle,
+        libellePiece: m.libelle_piece,
+        piece: m.piece,
         numero: m.numero_ecriture,
+        tiersId: m.tiers_id,
       })),
     [mouvements]
   );
@@ -248,6 +261,7 @@ export function AuxiliaireClient({
     }
     const groupes = Array.isArray(data.groupes) ? data.groupes : [];
     setPropositions(groupes);
+    setEcartes(Array.isArray(data.ecartes) ? data.ecartes : []);
     setGroupesCoches(
       groupes
         .filter((g: GroupeLettrage) => g.equilibre)
@@ -258,6 +272,98 @@ export function AuxiliaireClient({
         ? "Aucun rapprochement proposé. Rien n’a été lettré."
         : `${groupes.length} rapprochement(s) proposé(s). Rien n’est lettré tant que vous ne validez pas.`
     );
+  }
+
+  async function proposerPre() {
+    if (!selected) return;
+    setErreur("");
+    setOk("");
+    const res = await fetch("/api/tiers/lettrage/prelettrage/proposer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tiersId: selected.id,
+        seuilEcart: Number(String(seuilEcart).replace(",", ".")) || 0,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErreur(data.erreur || "Pré-lettrage impossible.");
+      return;
+    }
+    const groupes = Array.isArray(data.groupes) ? data.groupes : [];
+    setPrePropositions(groupes);
+    setEcartes(Array.isArray(data.ecartes) ? data.ecartes : []);
+    setPreCoches(groupes.map((g: GroupeLettrage) => g.code));
+    setOk(
+      groupes.length === 0
+        ? "Aucun pré-lettrage proposé. Rien n’a été pré-lettré ni lettré."
+        : `${groupes.length} pré-lettrage(s) proposé(s). Ce n’est pas un lettrage définitif. Rien n’est écrit tant que vous ne retenez pas.`
+    );
+  }
+
+  async function retenirPre() {
+    if (!selected || !prePropositions) return;
+    const groupes = prePropositions.filter((g) => preCoches.includes(g.code));
+    if (groupes.length === 0) {
+      setErreur("Cochez au moins un pré-lettrage à retenir.");
+      return;
+    }
+    setErreur("");
+    const res = await fetch("/api/tiers/lettrage/prelettrage/retenir", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tiersId: selected.id,
+        seuilEcart: Number(String(seuilEcart).replace(",", ".")) || 0,
+        groupes: groupes.map((g) => ({ code: g.code, ligneIds: g.ligneIds })),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErreur(data.erreur || "Pré-lettrage impossible.");
+      return;
+    }
+    setPrePropositions(null);
+    setPreCoches([]);
+    setOk(
+      `Pré-lettrage retenu : ${(data.codes || []).join(", ")}. Ce n’est pas encore un lettrage définitif.`
+    );
+    router.refresh();
+  }
+
+  async function confirmerPre() {
+    if (!selected) return;
+    const codes = [
+      ...new Set(
+        mouvements
+          .map((m) => String(m.lettrage || "").trim())
+          .filter((c) => estCodePreLettrage(c))
+      ),
+    ];
+    if (codes.length === 0) {
+      setErreur("Aucun pré-lettrage à passer en lettrage définitif.");
+      return;
+    }
+    setErreur("");
+    const res = await fetch("/api/tiers/lettrage/prelettrage/confirmer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tiersId: selected.id, codes }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErreur(data.erreur || "Confirmation impossible.");
+      return;
+    }
+    setOk(`Lettrage définitif : ${(data.codes || []).join(", ")}`);
+    router.refresh();
+  }
+
+  function afficherLettrage(code: string | null) {
+    if (!code) return "—";
+    if (estCodePreLettrage(code)) return `pré-lettrage ${code}`;
+    return code;
   }
 
   async function validerPropositions() {
@@ -484,6 +590,116 @@ export function AuxiliaireClient({
             Lignes liées au tiers ou au compte collectif{" "}
             {selected.compte_numero || "—"}. Cochez pour lettrer.
           </p>
+          {canWrite ? (
+            <div
+              className="panel"
+              style={{ marginBottom: "0.75rem", padding: "0.75rem" }}
+              data-testid="pre-lettrage"
+            >
+              <h3 style={{ marginTop: 0 }}>Pré-lettrage</h3>
+              <p className="muted" style={{ marginTop: 0 }}>
+                Propose un rapprochement provisoire des mouvements ouverts de
+                ce tiers, en CDF ou en USD, sans convertir une devise dans
+                l’autre. Le pré-lettrage reste distinct du lettrage définitif.
+                Rien n’est pré-lettré ni lettré tant que vous n’agissez pas.
+              </p>
+              <div className="actions" style={{ marginBottom: "0.5rem" }}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => proposerPre()}
+                >
+                  Proposer le pré-lettrage
+                </button>
+                <button
+                  type="button"
+                  className="btn secondary"
+                  disabled={!prePropositions || preCoches.length === 0}
+                  onClick={() => retenirPre()}
+                >
+                  Retenir le pré-lettrage coché
+                </button>
+                <button
+                  type="button"
+                  className="btn secondary"
+                  disabled={
+                    !mouvements.some((m) => estCodePreLettrage(m.lettrage))
+                  }
+                  onClick={() => confirmerPre()}
+                >
+                  Passer en lettrage définitif
+                </button>
+              </div>
+              {prePropositions ? (
+                prePropositions.length === 0 ? (
+                  <p className="muted">Aucun pré-lettrage à proposer.</p>
+                ) : (
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th></th>
+                        <th>Code provisoire</th>
+                        <th>Devise</th>
+                        <th>Mouvements</th>
+                        <th className="num">Débit</th>
+                        <th className="num">Crédit</th>
+                        <th>Écart</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {prePropositions.map((g) => (
+                        <tr key={`pre-${g.code}`}>
+                          <td>
+                            <input
+                              type="checkbox"
+                              checked={preCoches.includes(g.code)}
+                              onChange={() =>
+                                setPreCoches((prev) =>
+                                  prev.includes(g.code)
+                                    ? prev.filter((c) => c !== g.code)
+                                    : [...prev, g.code]
+                                )
+                              }
+                            />
+                          </td>
+                          <td>{g.code}</td>
+                          <td>{g.devise}</td>
+                          <td>
+                            {g.ligneIds.map((id) => (
+                              <div key={id}>{libelleLigne(id)}</div>
+                            ))}
+                          </td>
+                          <td className="num">
+                            {formatMontantDevise(g.debit, g.devise)}
+                          </td>
+                          <td className="num">
+                            {formatMontantDevise(g.credit, g.devise)}
+                          </td>
+                          <td>
+                            {g.equilibre
+                              ? formatMontantDevise(0, g.devise)
+                              : formatMontantDevise(Math.abs(g.ecart), g.devise)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )
+              ) : null}
+              {ecartes.length > 0 ? (
+                <div style={{ marginTop: "0.5rem" }}>
+                  <p style={{ marginBottom: "0.35rem" }}>
+                    Mouvements écartés du rapprochement
+                  </p>
+                  {ecartes.map((e) => (
+                    <p key={e.ligneId} className="muted" style={{ margin: 0 }}>
+                      {libelleLigne(e.ligneId)} — {e.motif}
+                    </p>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           {canWrite ? (
             <div
               className="panel"
@@ -765,7 +981,7 @@ export function AuxiliaireClient({
                   <td className="num">
                     {formatMontantDevise(m.credit, normalizeDevise(m.devise))}
                   </td>
-                  <td>{m.lettrage || "—"}</td>
+                  <td>{afficherLettrage(m.lettrage)}</td>
                 </tr>
               ))}
               {mouvements.length === 0 ? (

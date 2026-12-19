@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   analyserSelectionLettrage,
   proposerLettrageAuto,
+  proposerPreLettrage,
 } from "./lettrage-auto.ts";
 
 const A001 = [
@@ -98,6 +99,51 @@ test("un écart trop grand n’est pas proposé", () => {
     ],
     { seuilEcart: 1 }
   );
+  assert.equal(r.groupes.length, 0);
+});
+
+test("n’apparie pas une remise à zéro de trésorerie et sa contrepassation sans tiers", () => {
+  const r = proposerLettrageAuto([
+    {
+      ligneId: "r1",
+      date: "2026-12-18",
+      debit: 688999750,
+      credit: 0,
+      devise: "CDF",
+      piece: "RESET-TRESORERIE-2026-12-18",
+      libelle: "Remise à zéro trésorerie 521000 — Banque locale",
+      libellePiece: "Remise à zéro trésorerie 521000 — Banque locale",
+    },
+    {
+      ligneId: "c1",
+      date: "2026-12-18",
+      debit: 0,
+      credit: 688999750,
+      devise: "CDF",
+      piece: "CP-RESET-TRESORERIE-2026-12-18",
+      libelle: "Contrepass RESET 467000",
+      libellePiece: "Contrepass RESET trésorerie 521000 — Banque locale",
+    },
+  ]);
+  assert.equal(r.groupes.length, 0);
+  assert.equal(r.ecartes.length, 2);
+});
+
+test("le pré-lettrage propose des codes distincts, en minuscules", () => {
+  const r = proposerPreLettrage([
+    { ligneId: "d", date: "2026-12-01", debit: 250, credit: 0, devise: "CDF" },
+    { ligneId: "c", date: "2026-12-02", debit: 0, credit: 250, devise: "CDF" },
+  ]);
+  assert.equal(r.groupes.length, 1);
+  assert.equal(r.groupes[0].code, "a");
+  assert.equal(r.groupes[0].equilibre, true);
+});
+
+test("le pré-lettrage ne convertit pas USD en CDF", () => {
+  const r = proposerPreLettrage([
+    { ligneId: "cdf", date: "2026-12-01", debit: 1000, credit: 0, devise: "CDF" },
+    { ligneId: "usd", date: "2026-12-02", debit: 0, credit: 1000, devise: "USD" },
+  ]);
   assert.equal(r.groupes.length, 0);
 });
 

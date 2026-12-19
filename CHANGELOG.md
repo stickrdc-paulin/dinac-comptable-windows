@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.44 — 19 déc. 2026
+- Sur l’**auxiliaire**, le **pré-lettrage** propose un rapprochement provisoire des mouvements ouverts d’un même tiers, en CDF ou en USD, sans conversion.
+- Le pré-lettrage reste une proposition visible, distincte du lettrage définitif. Les codes provisoires sont en minuscules.
+- Rien n’est lettré ni pré-lettré dans les livres sans action de l’utilisateur.
+- Une remise à zéro de trésorerie et sa contrepassation ne sont pas proposées comme rapprochement, sauf si la ligne porte vraiment le tiers.
+- Conservé : lettrage automatique, lettrage manuel, écart de règlement, tri des colonnes, bi-devise, Change USD↔CDF.
+
 ### 0.1.43 — 19 déc. 2026
 - Sur l’**auxiliaire**, le **lettrage automatique** propose de rapprocher les mouvements d’un même tiers quand les montants se compensent, en CDF ou en USD, sans convertir une devise dans l’autre.
 - Le lettrage manuel par cases à cocher reste disponible.

@@ -10,6 +10,7 @@ import {
   analyserSelectionLettrage,
   COMPTE_ECART_CHARGE,
   COMPTE_ECART_PRODUIT,
+  mouvementLettrageDepuisLigne,
 } from "@/lib/lettrage-auto";
 import { canWriteMetier } from "@/lib/roles";
 import { normalizeDevise, roundMoney } from "@/lib/currency";
@@ -68,14 +69,7 @@ export async function POST(req: Request) {
   }
 
   const groupes = analyserSelectionLettrage(
-    mouvements.rows.map((m) => ({
-      ligneId: m.ligne_id,
-      date: m.date_ecriture,
-      debit: m.debit,
-      credit: m.credit,
-      devise: m.devise,
-      lettrage: m.lettrage,
-    })),
+    mouvements.rows.map(mouvementLettrageDepuisLigne),
     ligneIds,
     Number.isFinite(seuil) ? seuil : 1
   ).filter((g) => g.ecritureEcart);
