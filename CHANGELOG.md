@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.36 — 19 déc. 2026
+- Sur **Entrées de trésorerie**, **Compte de contrepartie** ne propose que les comptes d’entrée utilisables. **702000** n’y figure plus.
+- Sur **Sorties de trésorerie**, **Compte à payer** ne propose que les comptes de sortie utilisables. Les produits, dont **702000**, n’y figurent plus.
+- Un compte qui serait refusé à l’enregistrement n’apparaît pas dans ces listes.
+- Conservé : quatre portes, libellés 0.1.35, Sens du règlement sur OD, virement origine / destination, Compte trésorerie, ajout de ligne, bi-devise, Change USD↔CDF, Clôture.
+
 ### 0.1.35 — 19 déc. 2026
 - **Choix des comptes** suit la porte. **Entrées de trésorerie** parle de réception de fonds : compte de contrepartie, montant reçu, comment recevoir. **Sorties de trésorerie** parle de sortie : compte à payer, montant de la sortie, comment payer.
 - **Opérations diverses** garde **Sens du règlement** ; les libellés suivent le sens choisi. **Opérations internes** reste le virement origine / destination.

@@ -119,6 +119,55 @@ export function journalOdMouvementsMixtes(code: string): boolean {
   return codeJournal(code) === "OD";
 }
 
+function numeroCompte(compte: { numero?: string | null }): string {
+  return String(compte.numero || "");
+}
+
+function classeCompte(compte: { classe?: number | null }): number {
+  return Number(compte.classe || 0);
+}
+
+/** Comptes techniques hors contrepartie Entrées / Sorties. */
+export function compteTechniqueHorsPorte(compte: {
+  numero?: string | null;
+}): boolean {
+  const n = numeroCompte(compte);
+  return (
+    n === "478100" ||
+    n === "478200" ||
+    n === "676000" ||
+    n === "776000" ||
+    /^702/.test(n)
+  );
+}
+
+/**
+ * Contrepartie utilisable sur Entrées ou Sorties.
+ * Un compte refusé à l’enregistrement n’apparaît pas.
+ * OD garde la liste mixte. Opérations internes restent en classe 5.
+ */
+export function compteContrepartiePorte(
+  compte: { numero?: string | null; classe?: number | null },
+  journalCode: string,
+  sens: "PAIEMENT" | "ENCAISSEMENT"
+): boolean {
+  const n = numeroCompte(compte);
+  const classe = classeCompte(compte);
+  if (n === "676000" || n === "776000") return false;
+  if (journalOdMouvementsMixtes(journalCode)) return true;
+  if (journalVirementInterne(journalCode)) return classe === 5;
+  if (classe === 5) return false;
+  if (compteTechniqueHorsPorte(compte)) return false;
+  if (sens === "ENCAISSEMENT") {
+    return classe === 1 || classe === 4 || classe === 7;
+  }
+  if (sens === "PAIEMENT") {
+    return classe === 1 || classe === 4 || classe === 6;
+  }
+  const _jamais: never = sens;
+  return _jamais;
+}
+
 /** Le champ Sens du règlement n’apparaît que sur Opérations diverses. */
 export function journalMontreSensReglement(code: string): boolean {
   return journalOdMouvementsMixtes(code);
