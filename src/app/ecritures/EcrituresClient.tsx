@@ -197,7 +197,7 @@ export function EcrituresClient({
   const [montantRegleUsd, setMontantRegleUsd] = useState("");
   const [modeReglementDevise, setModeReglementDevise] = useState<
     "meme" | "autre" | "mixte"
-  >("autre");
+  >("meme");
   const [soldesTreso, setSoldesTreso] = useState<Record<string, number>>({});
   const modeSaisie: ModeSaisie =
     porteSaisie === "piece"

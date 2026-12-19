@@ -16,6 +16,7 @@ Aucune fusion vers `main` sans accord.
 ### 0.1.18 — 19 déc. 2026
 - **Règlement des fonds** devient la porte d’entrée : paiements et réceptions (débiteurs et créditeurs). Le change USD↔CDF en fait partie.
 - Ligne unique et multi-lignes restent des formes de pièce, sous **Autre pièce** (OD, clôture), pas des portes séparées du règlement.
+- Parcours habituel : paiement ou encaissement dans la même devise. Autre devise, mixte et change seulement si la pièce l’exige.
 - Procédures conservées : fonds, salaires, fournisseurs, règlement croisé CDF/USD, OD, clôture. Taux en lecture seule, plan, équilibre natif.
 - Conservé : tableau Dernières écritures 0.1.16, groupes 0.1.17, login Gmail / UNESCO.
 
