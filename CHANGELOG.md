@@ -1,7 +1,7 @@
 # Journal des versions — DINAC Comptable
 
 Les numéros **web**, **Windows** et **Android** évoluent séparément.
-Les tags GitHub `v0.1.x` de `dinac-comptable-windows` restent les **installateurs Windows historiques** ( Releases jusqu’à 0.1.16). Ils pointent tous vers `main` (`d61b700`, README seul). Les sources versionnées utilisent les préfixes `web-v*`, `windows-v*`, `android-v*`.
+Les tags GitHub `v0.1.x` de `dinac-comptable-windows` restent les **Releases installateur Windows**. Ils pointent vers `main` (`d61b700`, README seul). Les sources versionnées utilisent les préfixes `web-v*`, `windows-v*`, `android-v*`.
 
 Dépôt unique des sources : https://github.com/stickrdc-paulin/dinac-comptable-windows  
 APK : https://github.com/stickrdc-paulin/dinac-comptable-android  
