@@ -70,13 +70,14 @@ Aucune fusion vers `main` sans accord.
 
 ## Windows (client Electron)
 
-Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
+Installateurs : `dinac-desktop/release/`. Dernière Release GitHub : **v0.1.26**.
 
-### 0.1.26 — 19 déc. 2026 00:47
+### 0.1.26 — 19 déc. 2026 00:47 (Release GitHub 19 déc. 09:30 Africa/Lubumbashi)
 - Tag source : `windows-v0.1.26` → `1f85743`
+- Tag Release installateur : `v0.1.26` (comme les Releases précédentes, tagué sur `main` README)
 - Branche : `cursor/dinac-fonds-apps-parity-29fa`
 - Garde-fou fonds projet hors ligne ; écran Projets (fonds) ; Balance CDF / USD.
-- EXE local : `DINAC-Comptable-Setup-0.1.26.exe`. Release GitHub **non publiée** (`gh` non authentifié).
+- Release : https://github.com/stickrdc-paulin/dinac-comptable-windows/releases/tag/v0.1.26
 
 ### 0.1.25 — 16 déc. 2026
 - Tag : `windows-v0.1.25` → `3ab2015` — Guide/FAQ Aide + droits hors ligne.
@@ -107,24 +108,26 @@ Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’a
 
 ### 0.1.16 — 14 déc. 2026
 - Tag source : `windows-v0.1.16` → `7984ece`
-- Dernière Release GitHub publique : `v0.1.16` (installeur), taguée sur `main` README.
+- Release GitHub `v0.1.16` (installeur), taguée sur `main` README.
 
-Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toutes taguées sur `main` (`d61b700`).
+Versions Windows 0.1.3 à 0.1.16 : Releases GitHub `v0.1.3` … `v0.1.16`, toutes taguées sur `main` (`d61b700`).  
+Les installateurs 0.1.17 à 0.1.25 existent en local ; leurs sources sont taguées `windows-v0.1.17` … `windows-v0.1.25`. Releases installateur non republiées (saut 0.1.16 → 0.1.26).
 
 ---
 
 ## Android
 
-Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.17**.
 
-### 0.1.17 — 19 déc. 2026 00:47
+### 0.1.17 — 19 déc. 2026 00:47 (Release GitHub 19 déc. 09:29 Africa/Lubumbashi)
 - Tag source (dépôt windows, code apps) : `android-v0.1.17` → `1f85743`
+- Tag Release APK : `v0.1.17`
 - Branche : `cursor/dinac-fonds-apps-parity-29fa`
 - Garde-fou fonds projet ; Projets (fonds) ; Balance CDF / USD.
-- APK local : `dinac-android/release/DINAC-Comptable-0.1.17.apk`. Release GitHub **non publiée**.
+- Release : https://github.com/stickrdc-paulin/dinac-comptable-android/releases/tag/v0.1.17
 
 ### 0.1.16 — 14 déc. 2026
 - Tag source : `android-v0.1.16` → `7984ece`
 - Release GitHub : `v0.1.16`.
 
-Releases Android déjà publiées : v0.1.0, v0.1.2 … v0.1.8, v0.1.16. Les tags de ce dépôt Releases pointent vers `main` (`8cccabab`).
+Releases Android déjà publiées : v0.1.0, v0.1.2 … v0.1.8, v0.1.16, v0.1.17. Les tags de ce dépôt Releases pointent vers `main` (`8cccabab`).
