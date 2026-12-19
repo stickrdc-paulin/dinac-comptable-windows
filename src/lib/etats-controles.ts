@@ -62,15 +62,17 @@ export async function getControlesEtats(
     listerLignesSansAxe(opts),
   ]);
 
+  const amortCdf = roundMoney(Number(expl.totalChargesExcluesCdf || 0));
+  const amortUsd = roundMoney(Number(expl.totalChargesExcluesUsd || 0));
   const resultatBilanCdf = roundMoney(
     Number(
       (bilan as { resultatCdf?: number; resultat?: number }).resultatCdf ??
         bilan.resultat ??
         0
-    )
+    ) + amortCdf
   );
   const resultatBilanUsd = roundMoney(
-    Number((bilan as { resultatUsd?: number }).resultatUsd ?? 0)
+    Number((bilan as { resultatUsd?: number }).resultatUsd ?? 0) + amortUsd
   );
   const soldeExploitationCdf = roundMoney(expl.soldeOperationsCdf);
   const soldeExploitationUsd = roundMoney(expl.soldeOperationsUsd);
@@ -106,7 +108,7 @@ export async function getControlesEtats(
   alertes.push({
     ok: okExplCdf && okExplUsd,
     code: "EXPLOITATION_BILAN",
-    titre: "Résultat d’exploitation = résultat du bilan",
+    titre: "Résultat d’exploitation = résultat du bilan hors amort./dépréc.",
     detail: okExplCdf && okExplUsd
       ? `CDF ${soldeExploitationCdf.toFixed(2)} · USD ${soldeExploitationUsd.toFixed(2)}`
       : `Écart CDF ${ecart(resultatBilanCdf, soldeExploitationCdf).toFixed(2)} (bilan ${resultatBilanCdf.toFixed(2)} / exploitation ${soldeExploitationCdf.toFixed(2)}) · écart USD ${ecart(resultatBilanUsd, soldeExploitationUsd).toFixed(2)} (bilan ${resultatBilanUsd.toFixed(2)} / exploitation ${soldeExploitationUsd.toFixed(2)}).`,

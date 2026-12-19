@@ -20,6 +20,9 @@ Aucune fusion vers `main` sans accord.
 - Solde d’exploitation non nul : détail des charges / ressources (dont 702 orpheline), pas un chiffre isolé.
 - Fonds reçus ER : 101 et 165 inclus, pour recouper les dépôts UNESCO en USD.
 - Canal unique : toute écriture future passe par Saisie d’écritures (et le sync hors ligne de cette même saisie). Portes fermées côté serveur : reçu de fonds, avance / retour logisticien, remise caisse, reset trésorerie, clôture 162/165, comptabilisation RH. Le moteur refuse tout appel sans canal journal.
+- Bilan : position de clôture à la date de fin, y compris les soldes d’ouverture si le filtre commence plus tard.
+- Contrôle exploitation / bilan : hors amortissements et dépréciations (68/69), comme le compte d’exploitation.
+- Export CDR : même filtre projet que l’écran. Exécution budgétaire : décaissements USD nets de la hausse des dettes USD.
 
 ### 0.1.11 — 19 déc. 2026
 - Saisie : chaque devise native doit équilibrer (débit USD = crédit USD, idem CDF). Une pièce mixte dont seul le contrevaleur CDF équilibre est refusée.

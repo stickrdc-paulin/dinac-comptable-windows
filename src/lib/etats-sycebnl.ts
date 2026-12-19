@@ -798,22 +798,31 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
 
   const famillesEngagement = new Map<
     string,
-    { cloture: number; hausse: number }
+    { cloture: number; hausse: number; hausseUsd: number }
   >();
   const ensureFamille = async (key: string, prefixeLike: string[]) => {
     if (famillesEngagement.has(key)) return famillesEngagement.get(key)!;
     if (!prefixeLike.length) {
-      const z = { cloture: 0, hausse: 0 };
+      const z = { cloture: 0, hausse: 0, hausseUsd: 0 };
       famillesEngagement.set(key, z);
       return z;
     }
-    const h = await hausseDettesCrediteures({
-      ...p,
-      prefixeLike,
-      devise: "CDF",
-      exclure: key === "481" ? /^4813/ : undefined,
-    });
-    const val = { cloture: h.cloture, hausse: h.hausse };
+    const exclure = key === "481" ? /^4813/ : undefined;
+    const [h, hUsd] = await Promise.all([
+      hausseDettesCrediteures({
+        ...p,
+        prefixeLike,
+        devise: "CDF",
+        exclure,
+      }),
+      hausseDettesCrediteures({
+        ...p,
+        prefixeLike,
+        devise: "USD",
+        exclure,
+      }),
+    ]);
+    const val = { cloture: h.cloture, hausse: h.hausse, hausseUsd: hUsd.hausse };
     famillesEngagement.set(key, val);
     return val;
   };
@@ -836,7 +845,7 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
       : roundMoney(Math.max(0, brut.cdf - fam.hausse));
     const decaissementUsd = isRessource
       ? Math.max(0, brut.usd)
-      : roundMoney(Math.max(0, brut.usd));
+      : roundMoney(Math.max(0, brut.usd - fam.hausseUsd));
     const realisationCdf = roundMoney(decaissementCdf + engagement);
     const realisationUsd = roundMoney(decaissementUsd);
     const disponible = roundMoney(previsionnel - realisationCdf);

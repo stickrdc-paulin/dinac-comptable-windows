@@ -235,6 +235,8 @@ export async function GET(
       dateDebut: debut || exercice?.dateDebut,
       dateFin: fin || exercice?.dateFin,
       exerciceId: exercice?.id,
+      axeProjetId: projet,
+      strictDates: true,
     });
     const lignes = etat.rows;
     const charges = lignes

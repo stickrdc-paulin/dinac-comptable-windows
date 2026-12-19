@@ -173,8 +173,10 @@ export async function getBilanSycebnl(opts?: {
       : null;
 
   const libelleEntite = profil.rows[0]?.libelle || "DINAC";
+  // Position de clôture à dateFin : toujours depuis l’ouverture d’exercice,
+  // même si l’écran filtre une date de début plus tardive.
   const ecrituresN = await loadEcrituresBundle({
-    dateDebut: dateDebut || courant?.date_debut || null,
+    dateDebut: courant?.date_debut || dateDebut || null,
     dateFin: dateFin || courant?.date_fin || null,
     exerciceId: courant?.id || exerciceId || null,
     axeProjetId,
