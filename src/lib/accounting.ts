@@ -216,24 +216,7 @@ export async function createEcritureEquilibree(input: {
         lignesResolues.push({
           ...l,
           compteId: feuille.id,
-          devise: normalizeDevise(feuille.devise || deviseLigne),
-        });
-      } else if (
-        raw &&
-        raw.parent_id &&
-        raw.devise &&
-        l.devise &&
-        normalizeDevise(raw.devise) !== normalizeDevise(l.devise) &&
-        !isCompteTresoMultiDevise(raw)
-      ) {
-        const feuille = await resolveComptePourDevise(
-          l.compteId,
-          normalizeDevise(l.devise)
-        );
-        lignesResolues.push({
-          ...l,
-          compteId: feuille.id,
-          devise: normalizeDevise(feuille.devise || l.devise),
+          devise: deviseLigne,
         });
       } else {
         lignesResolues.push(l);
@@ -293,27 +276,10 @@ export async function createEcritureEquilibree(input: {
       tauxDirectionUsdJour = td;
     }
 
-    // Enrichir devise / taux_cdf. Trésorerie MULTI : devise = celle de la ligne.
-    // Pas de conversion auto vers la devise du compte (ex. USD saisi sur 521000 CDF).
+    // Enrichir devise / taux_cdf. La devise de la ligne / de la pièce décide.
+    // Un numéro de compte porte CDF et USD ; pas de conversion automatique.
     const lignesEnrichies: LigneSaisie[] = lignesResolues.map((l) => {
       const c = comptesById.get(l.compteId);
-      const deviseDemandee = l.devise || l.devise_saisie;
-      if (c && deviseDemandee) {
-        const voulue = normalizeDevise(deviseDemandee);
-        const treso = isCompteTresoMultiDevise(c);
-        const compteDev =
-          c.devise == null || String(c.devise).trim() === ""
-            ? null
-            : normalizeDevise(c.devise);
-        const reglementLibre =
-          !!input.ecritureReglement &&
-          !treso &&
-          c.numero !== "478100" &&
-          c.numero !== "478200";
-        if (!treso && compteDev && compteDev !== voulue && !reglementLibre) {
-          throw new Error("DEVISE_COMPTE_INCOMPATIBLE");
-        }
-      }
       const devise = c
         ? deviseLigneEffective(l.devise || l.devise_saisie, c)
         : normalizeDevise(l.devise || "CDF");

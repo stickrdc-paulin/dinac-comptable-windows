@@ -6,6 +6,7 @@ import { normalizeDevise, type DeviseCode } from "./currency";
 import {
   isCompteFeuille,
   isCompteParent,
+  isCompteSaisieBiDevise,
   type CompteRow,
 } from "./compte-hierarchie";
 
@@ -59,7 +60,8 @@ export async function resolveComptePourDevise(
   const c = res.rows[0];
   if (!c || !c.actif) throw new Error("COMPTE_INCONNU");
 
-  if (isCompteFeuille(c) && normalizeDevise(c.devise) === devise) {
+  // Un numéro saisissable porte CDF et USD : la devise demandée reste sur ce compte.
+  if (isCompteSaisieBiDevise(c) && !isCompteParent(c)) {
     return c;
   }
 
@@ -70,21 +72,18 @@ export async function resolveComptePourDevise(
       : null;
 
   if (!parentId) {
-    if (isCompteFeuille(c) && normalizeDevise(c.devise) !== devise) {
-      throw new Error(
-        `DEVISE_COMPTE_INCOMPATIBLE:${c.numero}:${c.devise}:${devise}`
-      );
-    }
     throw new Error(`COMPTE_PARENT_SANS_SOUS:${c.numero}:${devise}`);
   }
 
   const enfants = await listerSousComptes(parentId);
-  const match = enfants.find(
+  const actifs = enfants.filter((e) => e.actif && e.autorise_saisie !== false);
+  const matchDevise = actifs.find(
     (e) =>
-      e.actif &&
       isCompteFeuille(e) &&
+      e.devise &&
       normalizeDevise(e.devise) === devise
   );
+  const match = matchDevise || actifs[0];
   if (!match) {
     throw new Error(`SOUS_COMPTE_DEVISE_MANQUANT:${parentId}:${devise}`);
   }

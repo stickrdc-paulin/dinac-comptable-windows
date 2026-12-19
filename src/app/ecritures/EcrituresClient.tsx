@@ -22,6 +22,7 @@ import {
   isCompteTresorerieDisponible,
   sortieNettePiece,
 } from "@/lib/fonds-prealables";
+import { libelleCompteChoix } from "@/lib/compte-hierarchie";
 import {
   isCompteFondsAdmin,
   isCompteQuotePart702,
@@ -45,21 +46,6 @@ type Compte = {
   devise?: string | null;
   classe?: number;
 };
-
-function isTresoMultiUi(c: Compte | null): boolean {
-  if (!c) return false;
-  if (c.devise == null || String(c.devise).trim() === "") return true;
-  return Number(c.classe) === 5;
-}
-
-function deviseComptePourSaisie(
-  c: Compte | null,
-  deviseSaisie: DeviseCode
-): DeviseCode {
-  if (!c) return deviseSaisie;
-  if (isTresoMultiUi(c)) return deviseSaisie;
-  return normalizeDevise(c.devise);
-}
 
 const MSG_RESSOURCE_AU_DEBIT =
   "Compte ressource (classe 7, ex. 702000) : saisir au crédit, pas au débit. Encaissement bailleur : D 52 · C 162/462 ; à l’emploi D 462 · C 702.";
@@ -255,8 +241,8 @@ export function EcrituresClient({
     () => comptes.find((c) => c.id === compteCreditId) || null,
     [comptes, compteCreditId]
   );
-  const deviseDebit = deviseComptePourSaisie(compteDebit, deviseSaisie);
-  const deviseCredit = deviseComptePourSaisie(compteCredit, deviseSaisie);
+  const deviseDebit = deviseSaisie;
+  const deviseCredit = deviseSaisie;
   const mixte = !!compteDebit && !!compteCredit && deviseDebit !== deviseCredit;
   const comptesTreso = useMemo(
     () => comptes.filter((c) => Number(c.classe) === 5),
@@ -309,12 +295,6 @@ export function EcrituresClient({
     if (operationFonds === "paiement") setSensReglement("PAIEMENT");
     if (operationFonds === "encaissement") setSensReglement("ENCAISSEMENT");
   }, [operationFonds]);
-
-  useEffect(() => {
-    if (compteDebit && !isTresoMultiUi(compteDebit)) {
-      setDeviseSaisie(normalizeDevise(compteDebit.devise));
-    }
-  }, [compteDebitId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let cancelled = false;
@@ -967,8 +947,9 @@ export function EcrituresClient({
           <div className="saisie-aide">
             <p>
               Opérations mixtes : paiements et réceptions, y compris le
-              change. Opérations internes pour OD et clôture. Taux en
-              lecture seule.
+              change. Opérations internes pour OD et clôture. Un numéro de
+              compte porte CDF et USD ; la devise de la pièce décide. Taux
+              en lecture seule.
             </p>
             <details>
               <summary>Rappel SYCEBNL</summary>
@@ -1290,14 +1271,7 @@ export function EcrituresClient({
                     <option value="">Choisir…</option>
                     {comptes.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.numero} — {c.libelle} (
-                        {c.devise == null || String(c.devise).trim() === ""
-                          ? "MULTI"
-                          : c.devise}
-                        {Number(c.classe) === 5 && c.devise
-                          ? " · tréso"
-                          : ""}
-                        )
+                        {libelleCompteChoix(c)}
                       </option>
                     ))}
                   </select>
@@ -1313,14 +1287,7 @@ export function EcrituresClient({
                     <option value="">Choisir…</option>
                     {comptes.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.numero} — {c.libelle} (
-                        {c.devise == null || String(c.devise).trim() === ""
-                          ? "MULTI"
-                          : c.devise}
-                        {Number(c.classe) === 5 && c.devise
-                          ? " · tréso"
-                          : ""}
-                        )
+                        {libelleCompteChoix(c)}
                       </option>
                     ))}
                   </select>
@@ -1340,6 +1307,10 @@ export function EcrituresClient({
                     <option value="USD">USD</option>
                   </select>
                 </label>
+                <p className="muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
+                  La devise de la somme s’applique aux deux comptes. Un numéro
+                  accepte CDF et USD.
+                </p>
                 <label>
                   Somme
                   <input
@@ -1414,7 +1385,7 @@ export function EcrituresClient({
                     return (
                       <div key={c.id} style={{ marginTop: "0.35rem" }}>
                         <div>
-                          {c.numero} — {c.libelle}
+                          {libelleCompteChoix(c)}
                         </div>
                         <DispoTresoLignes
                           actuelCdf={actuel.cdf}
@@ -1469,7 +1440,7 @@ export function EcrituresClient({
                   <option value="">Choisir…</option>
                   {comptesTreso.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.numero} — {c.libelle}
+                      {libelleCompteChoix(c)}
                     </option>
                   ))}
                 </select>
@@ -1583,7 +1554,7 @@ export function EcrituresClient({
                     )
                     .map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.numero} — {c.libelle}
+                        {libelleCompteChoix(c)}
                       </option>
                     ))}
                 </select>
@@ -1599,7 +1570,7 @@ export function EcrituresClient({
                   <option value="">Choisir…</option>
                   {comptesTreso.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.numero} — {c.libelle}
+                      {libelleCompteChoix(c)}
                     </option>
                   ))}
                 </select>
@@ -1772,7 +1743,7 @@ export function EcrituresClient({
                           <option value="">Choisir…</option>
                           {comptes.map((c) => (
                             <option key={c.id} value={c.id}>
-                              {c.numero} — {c.libelle}
+                              {libelleCompteChoix(c)}
                             </option>
                           ))}
                         </select>
@@ -1902,7 +1873,7 @@ export function EcrituresClient({
                   <div key={id} style={{ marginTop: "0.45rem" }}>
                     {c ? (
                       <div className="muted">
-                        {c.numero} — {c.libelle}
+                        {libelleCompteChoix(c)}
                       </div>
                     ) : null}
                     <DispoTresoLignes

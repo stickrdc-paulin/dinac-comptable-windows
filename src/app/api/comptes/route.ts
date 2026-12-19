@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { canWriteComptes } from "@/lib/roles";
 import { query, withTransaction } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
-import { normalizeDevise } from "@/lib/currency";
+import { parseDeviseCompte } from "@/lib/currency";
 import { numerosSousComptesSuggeres } from "@/lib/compte-hierarchie";
 import { numeroLibre } from "@/lib/compte-hierarchie-db";
 
@@ -195,7 +195,8 @@ export async function POST(req: Request) {
       return NextResponse.json(created, { status: 201 });
     }
 
-    const devise = normalizeDevise(body?.devise || "CDF");
+    const devise =
+      body?.devise === undefined ? null : parseDeviseCompte(body.devise);
     const parentIdRaw = body?.parent_id ? String(body.parent_id).trim() : "";
     let parentId: string | null = null;
     if (parentIdRaw) {

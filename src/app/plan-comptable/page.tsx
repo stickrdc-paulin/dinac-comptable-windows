@@ -35,9 +35,9 @@ export default async function PlanComptablePage() {
     <AppFrame>
       <h1>Plan SYCEBNL</h1>
       <p className="page-sub">
-        Référentiel OHADA SYCEBNL — numéro libre. Trésorerie Stick : un numéro
-        (caisse / banque / MM) = deux soldes CDF + USD — pas de sous-comptes
-        séparés.
+        Référentiel OHADA SYCEBNL — numéro libre. Un numéro de compte porte
+        CDF et USD ; la devise de la ligne décide. Pas de sous-comptes
+        séparés. Le change reste sur la trésorerie.
       </p>
       <PlanComptableClient
         initial={res.rows}

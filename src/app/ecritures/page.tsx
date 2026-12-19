@@ -122,8 +122,9 @@ export default async function EcrituresPage({
       <p className="page-sub">
         Journal unique. Paiements et réceptions de fonds passent par
         Opérations mixtes, y compris le change. Ligne unique et multi-lignes
-        servent aux opérations internes (OD, clôture). Plan comptable
-        centralisé, USD/CDF, axes, pièces jointes.
+        servent aux opérations internes (OD, clôture). Un numéro de compte
+        porte CDF et USD ; la devise de la pièce décide. Plan comptable
+        centralisé, axes, pièces jointes.
       </p>
       <EcrituresClient
         comptes={comptes.rows}

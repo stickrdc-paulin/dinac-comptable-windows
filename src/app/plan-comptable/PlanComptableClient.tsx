@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
-import { libelleDeviseCompte } from "@/lib/compte-hierarchie";
+import { libelleDevisesCompte } from "@/lib/compte-hierarchie";
 
 type Compte = {
   id: string;
@@ -42,10 +42,6 @@ export function PlanComptableClient({
   const [classeDraft, setClasseDraft] = useState("6");
   const [typeDraft, setTypeDraft] = useState("charge");
   const [sensDraft, setSensDraft] = useState("debiteur");
-  const [modeDraft, setModeDraft] = useState<"simple" | "treso_multi">(
-    "simple"
-  );
-  const [deviseDraft, setDeviseDraft] = useState("CDF");
   const [erreur, setErreur] = useState("");
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState(false);
@@ -108,8 +104,6 @@ export function PlanComptableClient({
     setClasseDraft("6");
     setTypeDraft("charge");
     setSensDraft("debiteur");
-    setModeDraft("simple");
-    setDeviseDraft("CDF");
   }
 
   function ouvrirEdit(c: Compte) {
@@ -150,13 +144,7 @@ export function PlanComptableClient({
       type_compte: typeDraft,
       sens_solde: sensDraft,
     };
-    if (modeDraft === "treso_multi") {
-      payload.mode = "treso_multi";
-      payload.devise = null;
-      payload.classe = 5;
-    } else {
-      payload.devise = deviseDraft;
-    }
+    payload.devise = null;
     if (!payload.numero || !payload.libelle) {
       setErreur("Numéro et libellé sont obligatoires.");
       endSubmit(submitLock);
@@ -192,10 +180,8 @@ export function PlanComptableClient({
           )
         );
       }
-      const devisesLabel =
-        modeDraft === "treso_multi" ? "CDF + USD" : deviseDraft;
       setOk(
-        `Compte ${payload.numero} « ${payload.libelle} » ajouté (${devisesLabel}).`
+        `Compte ${payload.numero} « ${payload.libelle} » ajouté (CDF + USD).`
       );
       viderFormulaire();
       router.refresh();
@@ -218,7 +204,7 @@ export function PlanComptableClient({
       classe: Number(editDraft.classe),
       type_compte: editDraft.type_compte,
       sens_solde: editDraft.sens_solde,
-      devise: editDraft.devise === "MULTI" ? null : editDraft.devise,
+      devise: null,
       actif: true,
     };
     if (!payload.numero || !payload.libelle) {
@@ -257,7 +243,7 @@ export function PlanComptableClient({
       setEditId(null);
       setEditDraft(null);
       setOk(
-        `Compte ${payload.numero} enregistré (${libelleDeviseCompte(payload.devise)}).`
+        `Compte ${payload.numero} enregistré (CDF + USD).`
       );
       router.refresh();
     } catch (err) {
@@ -304,32 +290,11 @@ export function PlanComptableClient({
         <form className="panel" onSubmit={creer}>
           <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Nouveau compte</h2>
           <p className="muted" style={{ marginTop: 0 }}>
-            Trésorerie Stick : un numéro (caisse / banque / mobile money) =
-            deux soldes devises (CDF + USD). Pas de sous-comptes séparés.
+            Un numéro de compte porte CDF et USD. La devise de la ligne
+            décide. Pas de sous-comptes séparés. Le change reste sur la
+            trésorerie.
           </p>
           <div className="grid-form">
-            <label>
-              Structure
-              <select
-                value={modeDraft}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  if (v === "treso_multi") {
-                    setModeDraft("treso_multi");
-                    setClasseDraft("5");
-                    setTypeDraft("actif");
-                    setSensDraft("debiteur");
-                  } else {
-                    setModeDraft("simple");
-                  }
-                }}
-              >
-                <option value="simple">Compte simple (une devise)</option>
-                <option value="treso_multi">
-                  Trésorerie bi-devises (1 numéro → 2 soldes CDF + USD)
-                </option>
-              </select>
-            </label>
             <label>
               Numéro
               <input
@@ -396,27 +361,13 @@ export function PlanComptableClient({
                 <option value="crediteur">Créditeur</option>
               </select>
             </label>
-            {modeDraft === "simple" ? (
-              <label>
-                Devise
-                <select
-                  name="devise"
-                  value={deviseDraft}
-                  onChange={(e) => setDeviseDraft(e.target.value)}
-                >
-                  <option value="CDF">CDF</option>
-                  <option value="USD">USD</option>
-                </select>
-              </label>
-            ) : (
-              <label>
-                Soldes
-                <input
-                  readOnly
-                  value="CDF + USD sur ce numéro (pas de sous-compte)"
-                />
-              </label>
-            )}
+            <label>
+              Soldes
+              <input
+                readOnly
+                value="CDF + USD sur ce numéro (pas de sous-compte)"
+              />
+            </label>
           </div>
           {alerteDoublon ? <p className="error">{alerteDoublon}</p> : null}
           {ok ? <p className="okmsg">{ok}</p> : null}
@@ -431,11 +382,7 @@ export function PlanComptableClient({
               !libelleDraft.trim()
             }
           >
-            {busy
-              ? "Ajout…"
-              : modeDraft === "treso_multi"
-                ? "Créer trésorerie bi-devises"
-                : "Ajouter"}
+            {busy ? "Ajout…" : "Ajouter"}
           </button>
         </form>
       ) : (
@@ -539,23 +486,9 @@ export function PlanComptableClient({
                       </select>
                     </td>
                     <td>
-                      <select
-                        value={editDraft.devise}
-                        onChange={(e) =>
-                          setEditDraft({
-                            ...editDraft,
-                            devise: e.target.value,
-                          })
-                        }
-                        aria-label="Devise"
-                        disabled={
-                          c.devise == null && c.autorise_saisie === false
-                        }
-                      >
-                        <option value="CDF">CDF</option>
-                        <option value="USD">USD</option>
-                        <option value="MULTI">MULTI (parent)</option>
-                      </select>
+                      {c.autorise_saisie === false
+                        ? "Regroupement"
+                        : "CDF + USD"}
                     </td>
                     <td>{c.autorise_saisie === false ? "Non" : "Oui"}</td>
                     <td>{c.actif ? "Oui" : "Non"}</td>
@@ -600,7 +533,7 @@ export function PlanComptableClient({
                     <td>{c.type_compte}</td>
                     <td>{c.referentiel || "SYCEBNL"}</td>
                     <td>{c.sens_solde}</td>
-                    <td>{libelleDeviseCompte(c.devise)}</td>
+                    <td>{libelleDevisesCompte(c)}</td>
                     <td>{c.autorise_saisie === false ? "Non" : "Oui"}</td>
                     <td>{c.actif ? "Oui" : "Non"}</td>
                     {canWrite ? (
