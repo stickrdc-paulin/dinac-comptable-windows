@@ -13,6 +13,14 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.27 — 19 déc. 2026
+- **Ajouter une ligne** conserve comptes, devises, montants, libellé, date, axes et le reste de la pièce.
+- La nouvelle ligne s’ajoute avec seulement la source suivante, sans effacer la saisie.
+- À côté de **Non équilibrée**, le montant manquant s’affiche avec la devise (crédit ou débit manquant). Totaux égaux : **Équilibrée**.
+- Sur **Saisie d’écritures**, plus de volets **Paiement**, **Encaissement**, **OD**, **Ligne unique** ni **Multi-lignes**. Restent **Choix des comptes**, **Change USD↔CDF** et **Clôture**. Paiement et encaissement se saisissent dans le même volet Choix des comptes (sens sortie ou réception de fonds).
+- Le choix des comptes s’ouvre en une contrepartie et une trésorerie. **Ajouter une ligne** conserve la saisie. Le moteur OD / ligne unique / multi-lignes reste utilisé en interne.
+- Conservé : journal 0.1.25, bi-devise, solde après, garde trésorerie par compte, fonds projet.
+
 ### 0.1.26 — 19 déc. 2026
 - Paiement et encaissement s’ouvrent en **ligne unique**, sans changer de formulaire.
 - Bouton **Ajouter une ligne** : la même saisie passe en multi-lignes, pour une autre source de fonds (banque et caisse).

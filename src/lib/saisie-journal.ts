@@ -3,13 +3,15 @@
  * CA / BQ / MM = trésorerie de ce journal.
  * AC / VE = achats et ventes.
  * OD = opérations internes.
- * Les modes (paiement, encaissement, change, OD, clôture, ligne unique,
- * multi-lignes) restent disponibles dans le journal choisi.
+ * Les modes visibles : Choix des comptes, Change USD↔CDF, Clôture.
+ * Paiement et encaissement partagent le même volet Choix des comptes.
+ * OD, ligne unique et multi-lignes restent le moteur interne.
  */
 
 export const ORDRE_JOURNAUX_SAISIE = ["AC", "BQ", "CA", "MM", "OD", "VE"] as const;
 
 export type ModeJournal =
+  | "reglement"
   | "paiement"
   | "encaissement"
   | "change"
@@ -19,6 +21,7 @@ export type ModeJournal =
   | "multi";
 
 export const MODES_JOURNAL: { id: ModeJournal; label: string }[] = [
+  { id: "reglement", label: "Choix des comptes" },
   { id: "paiement", label: "Paiement" },
   { id: "encaissement", label: "Encaissement" },
   { id: "change", label: "Change USD↔CDF" },
@@ -26,6 +29,12 @@ export const MODES_JOURNAL: { id: ModeJournal; label: string }[] = [
   { id: "cloture", label: "Clôture" },
   { id: "simple", label: "Ligne unique" },
   { id: "multi", label: "Multi-lignes" },
+];
+
+export const MODES_JOURNAL_VISIBLES: ModeJournal[] = [
+  "reglement",
+  "change",
+  "cloture",
 ];
 
 export function codeJournal(code: string): string {
@@ -48,39 +57,17 @@ export function prefixeTresoJournal(code: string): string | null {
 }
 
 export function operationDefautJournal(code: string): ModeJournal {
-  const c = codeJournal(code);
-  if (c === "VE") return "encaissement";
-  if (c === "OD") return "od";
-  if (c === "AC" || estJournalTresorerie(c)) return "paiement";
-  return "paiement";
+  return codeJournal(code) ? "reglement" : "reglement";
 }
 
-/** Ordre des opérations sous le journal. Le journal ouvre déjà la bonne en premier. */
+/** Sens par défaut du règlement : ventes = encaissement, sinon paiement. */
+export function sensDefautJournal(code: string): "PAIEMENT" | "ENCAISSEMENT" {
+  return codeJournal(code) === "VE" ? "ENCAISSEMENT" : "PAIEMENT";
+}
+
+/** Ordre des opérations sous le journal. Le journal ouvre déjà le choix des comptes. */
 export function ordreModesJournal(code: string): ModeJournal[] {
-  const c = codeJournal(code);
-  if (c === "OD") {
-    return ["od", "cloture", "simple", "multi", "paiement", "encaissement", "change"];
-  }
-  if (c === "VE") {
-    return [
-      "encaissement",
-      "paiement",
-      "change",
-      "simple",
-      "multi",
-      "od",
-      "cloture",
-    ];
-  }
-  return [
-    "paiement",
-    "encaissement",
-    "change",
-    "simple",
-    "multi",
-    "od",
-    "cloture",
-  ];
+  return codeJournal(code) ? [...MODES_JOURNAL_VISIBLES] : [...MODES_JOURNAL_VISIBLES];
 }
 
 export function libelleModeJournal(mode: ModeJournal): string {
@@ -91,24 +78,24 @@ export function libelleModeJournal(mode: ModeJournal): string {
 export function noteRoleJournal(code: string): string {
   const c = codeJournal(code);
   if (c === "CA") {
-    return "Journal caisse : trésorerie de ce journal (comptes 53). Paiement, encaissement, change, OD, clôture, ligne unique et multi-lignes restent disponibles.";
+    return "Journal caisse : trésorerie de ce journal (comptes 53). Choix des comptes, change et clôture restent disponibles.";
   }
   if (c === "BQ") {
-    return "Journal banque : trésorerie de ce journal (comptes 52). Paiement, encaissement, change, OD, clôture, ligne unique et multi-lignes restent disponibles.";
+    return "Journal banque : trésorerie de ce journal (comptes 52). Choix des comptes, change et clôture restent disponibles.";
   }
   if (c === "MM") {
-    return "Journal mobile money : trésorerie de ce journal (comptes 57). Paiement, encaissement, change, OD, clôture, ligne unique et multi-lignes restent disponibles.";
+    return "Journal mobile money : trésorerie de ce journal (comptes 57). Choix des comptes, change et clôture restent disponibles.";
   }
   if (c === "AC") {
-    return "Journal achats : fournisseurs et charges. Le paiement se fait dans ce journal. Les autres modes restent disponibles.";
+    return "Journal achats : fournisseurs et charges. Le choix des comptes (sortie de fonds) se fait dans ce journal. Change et clôture restent disponibles.";
   }
   if (c === "VE") {
-    return "Journal ventes : clients et produits. L’encaissement se fait dans ce journal. Les autres modes restent disponibles.";
+    return "Journal ventes : clients et produits. Le choix des comptes (réception de fonds) se fait dans ce journal. Change et clôture restent disponibles.";
   }
   if (c === "OD") {
-    return "Journal OD : opérations internes, OD et clôture. Paiement, encaissement, change, ligne unique et multi-lignes restent disponibles.";
+    return "Journal OD : opérations internes. Choix des comptes, change et clôture restent disponibles.";
   }
-  return "Le journal ouvre la pièce. Paiement, encaissement, change, OD, clôture, ligne unique et multi-lignes se saisissent dans ce journal.";
+  return "Le journal ouvre la pièce. Choix des comptes, change et clôture se saisissent dans ce journal.";
 }
 
 export function compteEstTresoJournal(
@@ -156,6 +143,7 @@ export function modeSaisieDepuisJournal(
   mode: ModeJournal
 ): "simple" | "multi" | "change" | "reglement" {
   switch (mode) {
+    case "reglement":
     case "paiement":
     case "encaissement":
       return "reglement";
@@ -211,4 +199,110 @@ export function lignesMultiDepuisReglement(
     devise: extra?.devise || deviseDefaut,
   });
   return out;
+}
+
+export type SourceSupplementaire = {
+  compteId: string;
+  montant: number;
+  devise: string;
+};
+
+/** Garde les lignes déjà saisies et ajoute une autre source, sans vider le paiement. */
+export function lignesAvecSourcesSupplementaires<
+  T extends {
+    compteId: string;
+    debit: number;
+    credit: number;
+    devise: string;
+  },
+>(
+  lignes: T[],
+  compteTresoId: string,
+  extras: SourceSupplementaire[],
+  sens: "PAIEMENT" | "ENCAISSEMENT",
+  montantTreso?: number | null
+): T[] {
+  const out = lignes.map((l) => ({ ...l }));
+  if (montantTreso != null && Number.isFinite(Number(montantTreso))) {
+    const montant = Math.round(Number(montantTreso) * 100) / 100;
+    const treso = out.find((l) => l.compteId === compteTresoId);
+    if (treso) {
+      if (sens === "PAIEMENT") treso.credit = montant;
+      else treso.debit = montant;
+    }
+  }
+  const modele = out.find((l) => l.compteId === compteTresoId) || out[0];
+  for (const extra of extras) {
+    const montant = Math.round(Number(extra.montant || 0) * 100) / 100;
+    if (!extra.compteId || !(montant > 0.009)) continue;
+    if (sens === "PAIEMENT") {
+      out.push({
+        ...(modele as T),
+        compteId: extra.compteId,
+        debit: 0,
+        credit: montant,
+        devise: extra.devise,
+      });
+    } else {
+      out.push({
+        ...(modele as T),
+        compteId: extra.compteId,
+        debit: montant,
+        credit: 0,
+        devise: extra.devise,
+      });
+    }
+  }
+  return out.filter((l) => Number(l.debit) > 0.009 || Number(l.credit) > 0.009);
+}
+
+export type EcartEquilibre = {
+  devise: string;
+  debit: number;
+  credit: number;
+  manque: number;
+  sens: "credit" | "debit";
+};
+
+/** Écarts débit/crédit par devise. manque = montant à ajouter du côté indiqué. */
+export function ecartsEquilibreParDevise(
+  lignes: { debit: number; credit: number; devise?: string | null }[]
+): EcartEquilibre[] {
+  const totaux: Record<string, { debit: number; credit: number }> = {};
+  for (const l of lignes || []) {
+    const devise = String(l.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF";
+    const cur = totaux[devise] || { debit: 0, credit: 0 };
+    cur.debit = Math.round((cur.debit + Number(l.debit || 0)) * 100) / 100;
+    cur.credit = Math.round((cur.credit + Number(l.credit || 0)) * 100) / 100;
+    totaux[devise] = cur;
+  }
+  const ecarts: EcartEquilibre[] = [];
+  for (const devise of Object.keys(totaux)) {
+    const debit = totaux[devise].debit;
+    const credit = totaux[devise].credit;
+    if (debit === 0 && credit === 0) continue;
+    const delta = Math.round((debit - credit) * 100) / 100;
+    if (Math.abs(delta) < 0.005) continue;
+    ecarts.push({
+      devise,
+      debit,
+      credit,
+      manque: Math.abs(delta),
+      sens: delta > 0 ? "credit" : "debit",
+    });
+  }
+  return ecarts;
+}
+
+export function libelleEcartEquilibre(
+  ecarts: EcartEquilibre[],
+  format: (montant: number, devise: string) => string
+): string {
+  return ecarts
+    .map((e) =>
+      e.sens === "credit"
+        ? `Crédit manquant ${format(e.manque, e.devise)}`
+        : `Débit manquant ${format(e.manque, e.devise)}`
+    )
+    .join(" · ");
 }

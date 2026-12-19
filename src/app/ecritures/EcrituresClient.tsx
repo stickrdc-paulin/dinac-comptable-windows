@@ -41,13 +41,16 @@ import {
 import {
   estJournalTresorerie,
   filtrerTresoJournal,
+  ecartsEquilibreParDevise,
   legendLigneUnique,
+  libelleEcartEquilibre,
   libelleModeJournal,
-  lignesMultiDepuisReglement,
+  lignesAvecSourcesSupplementaires,
   modeSaisieDepuisJournal,
   noteRoleJournal,
   operationDefautJournal,
   ordreModesJournal,
+  sensDefautJournal,
   ordonnerJournauxSaisie,
   type ModeJournal,
 } from "@/lib/saisie-journal";
@@ -211,6 +214,10 @@ export function EcrituresClient({
     operationDefautJournal(defaultJournal)
   );
   const [reglementEtendu, setReglementEtendu] = useState(false);
+  const [sourcesExtra, setSourcesExtra] = useState<
+    { compteId: string; montant: string; devise: DeviseCode }[]
+  >([]);
+  const [montantTresoReglement, setMontantTresoReglement] = useState("");
   const [compteChangeId, setCompteChangeId] = useState("");
   const [sensChange, setSensChange] = useState<SensChange>("USD_VERS_CDF");
   const [montantChange, setMontantChange] = useState("");
@@ -235,7 +242,9 @@ export function EcrituresClient({
         ? String(tauxAchatUsdInitial)
         : ""
   );
-  const [sensReglement, setSensReglement] = useState<SensReglement>("PAIEMENT");
+  const [sensReglement, setSensReglement] = useState<SensReglement>(
+    sensDefautJournal(defaultJournal)
+  );
   const [compteReglementId, setCompteReglementId] = useState("");
   const [filtreListe, setFiltreListe] = useState("");
   const [compteTresoReglementId, setCompteTresoReglementId] = useState("");
@@ -247,11 +256,7 @@ export function EcrituresClient({
     "meme" | "autre" | "mixte"
   >("meme");
   const [soldesTreso, setSoldesTreso] = useState<Record<string, number>>({});
-  const modeSaisie: ModeSaisie =
-    reglementEtendu &&
-    (modeJournal === "paiement" || modeJournal === "encaissement")
-      ? "multi"
-      : modeSaisieDepuisJournal(modeJournal);
+  const modeSaisie: ModeSaisie = modeSaisieDepuisJournal(modeJournal);
   const [lignes, setLignes] = useState<Ligne[]>([
     { compteId: "", debit: "", credit: "", devise: "CDF" },
     { compteId: "", debit: "", credit: "", devise: "CDF" },
@@ -320,22 +325,28 @@ export function EcrituresClient({
   function choisirJournal(code: string) {
     setJournalCode(code);
     setModeJournal(operationDefautJournal(code));
+    setSensReglement(sensDefautJournal(code));
     setReglementEtendu(false);
+    setSourcesExtra([]);
+    setMontantTresoReglement("");
   }
 
   useEffect(() => {
     if (journalInitial && journaux.some((j) => j.code === journalInitial)) {
       setJournalCode(journalInitial);
       setModeJournal(operationDefautJournal(journalInitial));
+      setSensReglement(sensDefautJournal(journalInitial));
       setReglementEtendu(false);
+      setSourcesExtra([]);
+      setMontantTresoReglement("");
     }
   }, [journalInitial, journaux]);
 
   useEffect(() => {
-    if (modeJournal === "paiement") setSensReglement("PAIEMENT");
-    if (modeJournal === "encaissement") setSensReglement("ENCAISSEMENT");
-    if (modeJournal !== "paiement" && modeJournal !== "encaissement") {
+    if (modeJournal !== "reglement" && modeJournal !== "paiement" && modeJournal !== "encaissement") {
       setReglementEtendu(false);
+      setSourcesExtra([]);
+      setMontantTresoReglement("");
     }
   }, [modeJournal]);
 
@@ -545,6 +556,31 @@ export function EcrituresClient({
     comptes,
   ]);
 
+  const lignesReglementEffectives = useMemo(() => {
+    if (!previewReglement) return null;
+    if (!reglementEtendu) return previewReglement.lignes;
+    return lignesAvecSourcesSupplementaires(
+      previewReglement.lignes,
+      compteTresoReglementId,
+      sourcesExtra.map((s) => ({
+        compteId: s.compteId,
+        montant: Number(s.montant || 0),
+        devise: s.devise,
+      })),
+      sensReglement,
+      montantTresoReglement === ""
+        ? null
+        : Number(montantTresoReglement)
+    );
+  }, [
+    previewReglement,
+    reglementEtendu,
+    compteTresoReglementId,
+    sourcesExtra,
+    sensReglement,
+    montantTresoReglement,
+  ]);
+
   function soldesCompteTreso(compteId: string) {
     return {
       cdf: Number(soldesTreso[`${compteId}:CDF`] || 0),
@@ -554,81 +590,48 @@ export function EcrituresClient({
 
   function passerReglementEnMultiLignes() {
     setErreur("");
-    let source:
-      | {
-          compteId: string;
-          debit: number;
-          credit: number;
-          devise?: string | null;
-        }[]
-      | undefined = previewReglement?.lignes;
     if (
-      !source &&
-      compteReglementId &&
-      compteTresoReglementId &&
-      Number(montantObligation) > 0
+      !compteReglementId ||
+      !compteTresoReglementId ||
+      !(Number(montantObligation) > 0)
     ) {
-      const m = Number(montantObligation);
-      source =
-        sensReglement === "PAIEMENT"
-          ? [
-              {
-                compteId: compteReglementId,
-                debit: m,
-                credit: 0,
-                devise: deviseObligation,
-              },
-              {
-                compteId: compteTresoReglementId,
-                debit: 0,
-                credit: m,
-                devise: deviseObligation,
-              },
-            ]
-          : [
-              {
-                compteId: compteTresoReglementId,
-                debit: m,
-                credit: 0,
-                devise: deviseObligation,
-              },
-              {
-                compteId: compteReglementId,
-                debit: 0,
-                credit: m,
-                devise: deviseObligation,
-              },
-            ];
-    }
-    if (!source || source.length === 0) {
       setErreur(
         "Compléter le compte à régler, la trésorerie et le montant avant d’ajouter une ligne."
       );
       return;
     }
+    const deja = new Set([
+      compteTresoReglementId,
+      ...sourcesExtra.map((s) => s.compteId).filter(Boolean),
+    ]);
     const autreTreso = comptes.find(
       (c) =>
         estCompteTreso(c) &&
-        c.id !== compteTresoReglementId &&
+        !deja.has(c.id) &&
         (sensReglement === "PAIEMENT"
           ? String(c.numero).startsWith("53")
           : String(c.numero).startsWith("53") ||
             String(c.numero).startsWith("52"))
     );
-    setLignes(
-      lignesMultiDepuisReglement(
-        source,
-        autreTreso
-          ? { compteId: autreTreso.id, devise: deviseObligation }
-          : { compteId: "", devise: deviseObligation }
-      ).map((l) => ({
-        compteId: l.compteId,
-        debit: l.debit,
-        credit: l.credit,
-        devise: normalizeDevise(l.devise),
-      }))
-    );
-    setDeviseSaisie(deviseObligation);
+    setSourcesExtra((prev) => [
+      ...prev,
+      {
+        compteId: autreTreso?.id || "",
+        montant: "",
+        devise: deviseObligation,
+      },
+    ]);
+    setMontantTresoReglement((prev) => {
+      if (prev !== "") return prev;
+      const ligneTreso = previewReglement?.lignes.find(
+        (l) => l.compteId === compteTresoReglementId
+      );
+      const montant =
+        sensReglement === "PAIEMENT"
+          ? Number(ligneTreso?.credit || 0)
+          : Number(ligneTreso?.debit || 0);
+      return montant > 0 ? String(montant) : montantObligation;
+    });
     setReglementEtendu(true);
   }
 
@@ -699,7 +702,15 @@ export function EcrituresClient({
       return !!previewChange;
     }
     if (modeSaisie === "reglement") {
-      return !!previewReglement;
+      if (!previewReglement || !lignesReglementEffectives) return false;
+      if (!reglementEtendu) return true;
+      return isBalancedNatifParDevise(
+        lignesReglementEffectives.map((l) => ({
+          debit: l.debit,
+          credit: l.credit,
+          devise: l.devise,
+        }))
+      );
     }
     const mapped = lignes
       .filter((l) => l.compteId)
@@ -709,7 +720,51 @@ export function EcrituresClient({
         devise: l.devise,
       }));
     return isBalancedNatifParDevise(mapped);
-  }, [modeSaisie, previewSimple, previewChange, previewReglement, lignes]);
+  }, [
+    modeSaisie,
+    previewSimple,
+    previewChange,
+    previewReglement,
+    lignes,
+    lignesReglementEffectives,
+    reglementEtendu,
+  ]);
+
+  const ecartsEquilibre = useMemo(() => {
+    if (modeSaisie === "reglement" && lignesReglementEffectives) {
+      return ecartsEquilibreParDevise(lignesReglementEffectives);
+    }
+    if (modeSaisie === "multi") {
+      return ecartsEquilibreParDevise(
+        lignes
+          .filter((l) => l.compteId)
+          .map((l) => ({
+            debit: Number(l.debit || 0),
+            credit: Number(l.credit || 0),
+            devise: l.devise,
+          }))
+      );
+    }
+    if (modeSaisie === "simple" && previewSimple) {
+      return ecartsEquilibreParDevise(previewSimple.lignes);
+    }
+    if (modeSaisie === "change" && previewChange) {
+      return ecartsEquilibreParDevise(previewChange.lignes);
+    }
+    return [];
+  }, [
+    modeSaisie,
+    lignesReglementEffectives,
+    lignes,
+    previewSimple,
+    previewChange,
+  ]);
+
+  const texteEcartEquilibre = libelleEcartEquilibre(
+    ecartsEquilibre,
+    (montant, devise) =>
+      formatMontantDevise(montant, devise === "USD" ? "USD" : "CDF")
+  );
 
   const alerteRessourceAuDebit = useMemo(() => {
     if (modeSaisie === "simple") {
@@ -785,8 +840,8 @@ export function EcrituresClient({
         const c = comptes.find((x) => x.id === l.compteId);
         check(c, l.debit, l.credit, l.devise);
       }
-    } else if (modeSaisie === "reglement" && previewReglement) {
-      for (const l of previewReglement.lignes) {
+    } else if (modeSaisie === "reglement" && lignesReglementEffectives) {
+      for (const l of lignesReglementEffectives) {
         const c = comptes.find((x) => x.id === l.compteId);
         check(c, l.debit, l.credit, l.devise);
       }
@@ -818,6 +873,7 @@ export function EcrituresClient({
     lignes,
     comptes,
     soldesTreso,
+    lignesReglementEffectives,
   ]);
 
   function resetApresOk() {
@@ -836,6 +892,8 @@ export function EcrituresClient({
     setMontantRegleCdf("");
     setMontantRegleUsd("");
     setReglementEtendu(false);
+    setSourcesExtra([]);
+    setMontantTresoReglement("");
     setPiece("");
     setLibelle("");
     setPieceJointeNom("");
@@ -867,7 +925,7 @@ export function EcrituresClient({
       if (modeSaisie === "reglement") {
         if (!previewReglement) {
           setErreur(
-            "Règlement incomplet : compte à régler, trésorerie, montant, et taux direction."
+            "Choix des comptes incomplet : compte à régler, trésorerie, montant, et taux direction."
           );
           return;
         }
@@ -888,7 +946,7 @@ export function EcrituresClient({
           );
           return;
         }
-        payloadLignes = previewReglement.lignes;
+        payloadLignes = lignesReglementEffectives || previewReglement.lignes;
       } else if (modeSaisie === "simple") {
         if (!compteDebitId || !compteCreditId) {
           setErreur("Choisir le compte à débiter et le compte à créditer.");
@@ -1032,9 +1090,10 @@ export function EcrituresClient({
             !piece && !pieceJointeNom && !!motifAbsencePiece,
           lignes: payloadLignes,
           ecritureChange: modeSaisie === "change",
-          ecritureReglement: modeSaisie === "reglement",
+          ecritureReglement:
+            modeSaisie === "reglement" && !reglementEtendu,
           reglement:
-            modeSaisie === "reglement"
+            modeSaisie === "reglement" && !reglementEtendu
               ? {
                   sens: sensReglement,
                   compteContrepartieId: compteReglementId,
@@ -1069,11 +1128,13 @@ export function EcrituresClient({
           <h2>Nouvelle écriture · SYCEBNL</h2>
           <div className="saisie-aide">
             <p>
-              Le journal ouvre la pièce et ordonne le formulaire. Le
-              paiement s’ouvre en ligne unique. Ajouter une ligne passe
-              la même saisie en multi-lignes, pour une autre source de
-              fonds. Un numéro de compte porte CDF et USD ; la devise de
-              la pièce décide. Taux en lecture seule.
+              Le journal ouvre la pièce et ordonne le formulaire.
+              Choix des comptes, change et clôture. Le choix des
+              comptes s’ouvre en une contrepartie et une trésorerie.
+              Ajouter une ligne conserve la saisie et ajoute une
+              autre source de fonds.
+              Un numéro de compte porte CDF et USD ; la devise de la
+              pièce décide. Taux en lecture seule.
             </p>
             <details>
               <summary>Rappel SYCEBNL</summary>
@@ -1249,17 +1310,10 @@ export function EcrituresClient({
           >
             {ordreModesJournal(journalCode).map((modeOp) => {
               const actif = modeJournal === modeOp;
-              const montrerSimple =
-                actif &&
-                (modeOp === "od" || modeOp === "cloture" || modeOp === "simple");
+              const montrerSimple = actif && modeOp === "cloture";
               const montrerChange = actif && modeOp === "change";
-              const montrerReglement =
-                actif && (modeOp === "paiement" || modeOp === "encaissement");
-              const montrerMulti =
-                (actif && modeOp === "multi") ||
-                (actif &&
-                  reglementEtendu &&
-                  (modeOp === "paiement" || modeOp === "encaissement"));
+              const montrerReglement = actif && modeOp === "reglement";
+              const montrerMulti = actif && modeOp === "multi";
               return (
                 <details
                   key={modeOp}
@@ -1553,22 +1607,36 @@ export function EcrituresClient({
                   {montrerReglement ? (
             <fieldset
               className="saisie-groupe mode-panel mode-panel-reglement"
-              hidden={modeSaisie !== "reglement" && !reglementEtendu}
-              aria-hidden={modeSaisie !== "reglement" && !reglementEtendu}
+              hidden={modeSaisie !== "reglement"}
+              aria-hidden={modeSaisie !== "reglement"}
             >
-              <legend>
-                {sensReglement === "ENCAISSEMENT"
-                  ? "Encaissement — réception de fonds"
-                  : "Paiement — sortie de fonds"}
-              </legend>
+              <legend>Choix des comptes — contrepartie et trésorerie</legend>
               <p className="saisie-aide">
-                Ligne unique : une contrepartie, une trésorerie. CDF, USD
+                Une contrepartie, une trésorerie. CDF, USD
                 ou mixte, au taux direction. Comptes du plan uniquement.
                 Pas de 776. Bilan équilibré dans chaque devise. Ajouter
                 une ligne pour une autre source de fonds.
               </p>
-              {!reglementEtendu ? (
-              <>
+              <div className="saisie-grid saisie-grid-2">
+              <label>
+                Sens du règlement
+                <select
+                  data-testid="sens-reglement"
+                  value={sensReglement}
+                  onChange={(e) =>
+                    setSensReglement(
+                      e.target.value === "ENCAISSEMENT"
+                        ? "ENCAISSEMENT"
+                        : "PAIEMENT"
+                    )
+                  }
+                  disabled={modeSaisie !== "reglement"}
+                >
+                  <option value="PAIEMENT">Sortie de fonds (paiement)</option>
+                  <option value="ENCAISSEMENT">Réception de fonds (encaissement)</option>
+                </select>
+              </label>
+              </div>
               <div className="saisie-grid saisie-grid-2">
               <label>
                 Compte à régler
@@ -1703,7 +1771,7 @@ export function EcrituresClient({
                         compteId: compteTresoReglementId,
                         soldeCdf: actuel.cdf,
                         soldeUsd: actuel.usd,
-                        lignes: previewReglement.lignes,
+                        lignes: lignesReglementEffectives || previewReglement.lignes,
                         sensSolde: cTreso?.sens_solde,
                       })
                     : actuel;
@@ -1729,7 +1797,7 @@ export function EcrituresClient({
                         compteId: compteReglementId,
                         soldeCdf: actuel.cdf,
                         soldeUsd: actuel.usd,
-                        lignes: previewReglement.lignes,
+                        lignes: lignesReglementEffectives || previewReglement.lignes,
                         sensSolde: cContre.sens_solde,
                       })
                     : actuel;
@@ -1752,7 +1820,7 @@ export function EcrituresClient({
               {previewReglement ? (
                 <div className="muted saisie-preview">
                   <p>
-                    Pièce unique · {previewReglement.lignes.length} lignes ·
+                    Pièce unique · {(lignesReglementEffectives || previewReglement.lignes).length} lignes ·
                     règlement{" "}
                     {formatMontantDevise(previewReglement.montantCdf, "CDF")} +{" "}
                     {formatMontantDevise(previewReglement.montantUsd, "USD")} ·
@@ -1760,7 +1828,7 @@ export function EcrituresClient({
                     776
                   </p>
                   <ul>
-                    {previewReglement.lignes.map((l, i) => {
+                    {(lignesReglementEffectives || previewReglement.lignes).map((l, i) => {
                       const c = comptes.find((x) => x.id === l.compteId);
                       const sens = l.debit > 0 ? "Débit" : "Crédit";
                       const m = l.debit > 0 ? l.debit : l.credit;
@@ -1779,6 +1847,101 @@ export function EcrituresClient({
                   Fonds insuffisants : {alerteFonds.join(" ; ")}
                 </p>
               ) : null}
+              {previewReglement ? (
+                <p style={{ marginTop: "0.45rem" }} data-testid="ecart-equilibre">
+                  {ecartsEquilibre.length === 0 ? (
+                    <span className="badge ok">Équilibrée</span>
+                  ) : (
+                    <>
+                      <span className="badge warn">Non équilibrée</span>{" "}
+                      <span>{texteEcartEquilibre}</span>
+                    </>
+                  )}
+                </p>
+              ) : null}
+              {reglementEtendu ? (
+                <label style={{ display: "block", marginTop: "0.55rem" }}>
+                  Montant de cette trésorerie
+                  <input
+                    className="num"
+                    inputMode="decimal"
+                    data-testid="montant-treso-reglement"
+                    value={montantTresoReglement}
+                    onChange={(e) => setMontantTresoReglement(e.target.value)}
+                  />
+                </label>
+              ) : null}
+              {reglementEtendu
+                ? sourcesExtra.map((src, idx) => (
+                    <div
+                      key={`source-extra-${idx}`}
+                      className="saisie-grid saisie-grid-3"
+                      data-testid="ligne-source-extra"
+                      style={{ marginTop: "0.55rem" }}
+                    >
+                      <label>
+                        Autre source de fonds
+                        <select
+                          value={src.compteId}
+                          onChange={(e) => {
+                            const next = [...sourcesExtra];
+                            next[idx] = { ...src, compteId: e.target.value };
+                            setSourcesExtra(next);
+                          }}
+                        >
+                          <option value="">Choisir…</option>
+                          {comptesTreso.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {libelleCompteChoix(c)}
+                            </option>
+                          ))}
+                          {comptes
+                            .filter(
+                              (c) =>
+                                estCompteTreso(c) &&
+                                !comptesTreso.some((t) => t.id === c.id)
+                            )
+                            .map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {libelleCompteChoix(c)}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                      <label>
+                        Devise
+                        <select
+                          value={src.devise}
+                          onChange={(e) => {
+                            const next = [...sourcesExtra];
+                            next[idx] = {
+                              ...src,
+                              devise: normalizeDevise(e.target.value),
+                            };
+                            setSourcesExtra(next);
+                          }}
+                        >
+                          <option value="CDF">CDF</option>
+                          <option value="USD">USD</option>
+                        </select>
+                      </label>
+                      <label>
+                        Montant
+                        <input
+                          className="num"
+                          inputMode="decimal"
+                          placeholder="0,00"
+                          value={src.montant}
+                          onChange={(e) => {
+                            const next = [...sourcesExtra];
+                            next[idx] = { ...src, montant: e.target.value };
+                            setSourcesExtra(next);
+                          }}
+                        />
+                      </label>
+                    </div>
+                  ))
+                : null}
               <div className="actions" style={{ marginTop: "0.55rem" }}>
                 <button
                   type="button"
@@ -1789,13 +1952,6 @@ export function EcrituresClient({
                   Ajouter une ligne
                 </button>
               </div>
-              </>
-              ) : (
-                <p className="saisie-aide">
-                  Même saisie en multi-lignes. Répartir le montant entre
-                  la banque et la caisse, chacune selon son disponible.
-                </p>
-              )}
             </fieldset>
                   ) : null}
                   {montrerMulti ? (
@@ -1804,13 +1960,7 @@ export function EcrituresClient({
               hidden={modeSaisie !== "multi"}
               aria-hidden={modeSaisie !== "multi"}
             >
-              <legend>
-                {reglementEtendu
-                  ? sensReglement === "ENCAISSEMENT"
-                    ? "Encaissement — plusieurs sources"
-                    : "Paiement — plusieurs sources"
-                  : "Lignes débit / crédit"}
-              </legend>
+              <legend>Lignes débit / crédit</legend>
               <table className="table saisie-lignes">
                 <thead>
                   <tr>
@@ -1921,7 +2071,12 @@ export function EcrituresClient({
                       {equilibree ? (
                         <span className="badge ok">Équilibrée</span>
                       ) : (
-                        <span className="badge warn">Non équilibrée</span>
+                        <>
+                          <span className="badge warn">Non équilibrée</span>{" "}
+                          <span data-testid="ecart-equilibre-multi">
+                            {texteEcartEquilibre}
+                          </span>
+                        </>
                       )}
                     </th>
                   </tr>
