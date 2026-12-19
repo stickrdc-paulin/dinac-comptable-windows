@@ -193,6 +193,10 @@ test("bénéficiaire et source renseignés s’ajoutent sans effacer la pièce",
   assert.equal(lignes.find((l) => l.compteId === "banque")?.credit, 2000000);
   assert.equal(lignes.find((l) => l.compteId === "autre-fournisseur")?.debit, 500000);
   assert.equal(lignes.find((l) => l.compteId === "caisse")?.credit, 500000);
+  assert.equal(lignes.find((l) => l.compteId === "autre-fournisseur")?.montant_saisi, 500000);
+  assert.equal(lignes.find((l) => l.compteId === "autre-fournisseur")?.devise_saisie, "USD");
+  assert.equal(lignes.find((l) => l.compteId === "caisse")?.montant_saisi, 500000);
+  assert.equal(lignes.find((l) => l.compteId === "caisse")?.devise_saisie, "USD");
   assert.deepEqual(ecartsEquilibreParDevise(lignes), []);
 });
 

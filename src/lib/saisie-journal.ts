@@ -220,6 +220,8 @@ export function lignesAvecSourcesSupplementaires<
     debit: number;
     credit: number;
     devise: string;
+    montant_saisi?: number;
+    devise_saisie?: string;
   },
 >(
   lignes: T[],
@@ -249,6 +251,8 @@ export function lignesAvecSourcesSupplementaires<
         debit: montant,
         credit: 0,
         devise: extra.devise,
+        montant_saisi: montant,
+        devise_saisie: extra.devise,
       });
     } else {
       out.push({
@@ -257,6 +261,8 @@ export function lignesAvecSourcesSupplementaires<
         debit: 0,
         credit: montant,
         devise: extra.devise,
+        montant_saisi: montant,
+        devise_saisie: extra.devise,
       });
     }
   }
@@ -270,6 +276,8 @@ export function lignesAvecSourcesSupplementaires<
         debit: 0,
         credit: montant,
         devise: extra.devise,
+        montant_saisi: montant,
+        devise_saisie: extra.devise,
       });
     } else {
       out.push({
@@ -278,6 +286,8 @@ export function lignesAvecSourcesSupplementaires<
         debit: montant,
         credit: 0,
         devise: extra.devise,
+        montant_saisi: montant,
+        devise_saisie: extra.devise,
       });
     }
   }
