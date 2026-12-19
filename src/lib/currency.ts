@@ -665,11 +665,31 @@ export function disponibleApresLignes(opts: {
   soldeUsd: number;
   lignes: LigneDisponible[];
 }): { cdf: number; usd: number } {
+  return soldeApresLignes({ ...opts, sensSolde: "debiteur" });
+}
+
+/**
+ * Solde après enregistrement, par devise native.
+ * Débiteur : + débit − crédit. Créditeur : + crédit − débit.
+ */
+export function soldeApresLignes(opts: {
+  compteId: string;
+  soldeCdf: number;
+  soldeUsd: number;
+  lignes: LigneDisponible[];
+  sensSolde?: string | null;
+}): { cdf: number; usd: number } {
   let cdf = roundMoney(Number(opts.soldeCdf || 0));
   let usd = roundMoney(Number(opts.soldeUsd || 0));
+  const crediteur =
+    String(opts.sensSolde || "debiteur").toLowerCase() === "crediteur";
   for (const l of opts.lignes) {
     if (String(l.compteId) !== String(opts.compteId)) continue;
-    const delta = roundMoney(Number(l.debit || 0) - Number(l.credit || 0));
+    const debit = roundMoney(Number(l.debit || 0));
+    const credit = roundMoney(Number(l.credit || 0));
+    const delta = crediteur
+      ? roundMoney(credit - debit)
+      : roundMoney(debit - credit);
     if (normalizeDevise(l.devise || "CDF") === "USD") {
       usd = roundMoney(usd + delta);
     } else {

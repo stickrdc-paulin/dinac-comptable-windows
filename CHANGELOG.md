@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.21 — 19 déc. 2026
+- Avant **Enregistrer**, chaque compte de la pièce affiche le **solde actuel** et le **solde après enregistrement**, en CDF et en USD (0,00 si zéro), comme le disponible après opération.
+- Trésorerie (caisse, banque, mobile money) : libellés conservés **Disponible actuel** / **Après opération**. Une sortie qui rendrait le solde de cette devise négatif est refusée à l’enregistrement, même si le compte part de 0.
+- Charge, produit, tiers ou fonds : le solde est montré ; un solde à zéro **n’est pas** bloqué comme une caisse. Ces comptes n’envoient pas d’argent depuis un disponible.
+- Conservé : bi-devise 0.1.20 (plan sans devise collée), procédures, taux en lecture seule.
+
 ### 0.1.20 — 19 déc. 2026
 - Listes de comptes : **numéro — libellé**, sans coller `(CDF)` / `(USD)` / `MULTI` au nom.
 - Un numéro porte CDF et USD. La **devise de la pièce / de la ligne** décide. Ligne unique : la devise de la somme s’applique aux deux comptes.

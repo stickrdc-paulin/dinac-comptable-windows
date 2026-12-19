@@ -9,8 +9,8 @@ import {
   buildLignesSommeUnique,
   cdfPourCouvrirUsd,
   DeviseCode,
-  disponibleApresLignes,
   formatMontantDevise,
+  soldeApresLignes,
   isBalancedNatifParDevise,
   normalizeDevise,
   roundMoney,
@@ -45,7 +45,17 @@ type Compte = {
   libelle: string;
   devise?: string | null;
   classe?: number;
+  sens_solde?: string | null;
 };
+
+function estCompteTreso(compte: Compte): boolean {
+  return isCompteTresorerieDisponible({
+    id: compte.id,
+    numero: compte.numero,
+    classe: Number(compte.classe || 0),
+    sens_solde: compte.sens_solde || undefined,
+  });
+}
 
 const MSG_RESSOURCE_AU_DEBIT =
   "Compte ressource (classe 7, ex. 702000) : saisir au crédit, pas au débit. Encaissement bailleur : D 52 · C 162/462 ; à l’emploi D 462 · C 702.";
@@ -56,23 +66,32 @@ function DispoTresoLignes({
   apresCdf,
   apresUsd,
   montrerApres,
+  treso = true,
 }: {
   actuelCdf: number;
   actuelUsd: number;
   apresCdf: number;
   apresUsd: number;
   montrerApres: boolean;
+  treso?: boolean;
 }) {
   return (
-    <div className="muted saisie-dispo" data-testid="disponible-treso">
+    <div
+      className="muted saisie-dispo"
+      data-testid={treso ? "disponible-treso" : "solde-compte"}
+    >
       <div>
-        Disponible actuel{" "}
+        {treso ? "Disponible actuel" : "Solde actuel"}{" "}
         {formatMontantDevise(actuelCdf, "CDF")} ·{" "}
         {formatMontantDevise(actuelUsd, "USD")}
       </div>
       {montrerApres ? (
-        <div data-testid="disponible-apres">
-          Après opération{" "}
+        <div
+          data-testid={
+            treso ? "disponible-apres" : "solde-apres-enregistrement"
+          }
+        >
+          {treso ? "Après opération" : "Solde après enregistrement"}{" "}
           {formatMontantDevise(apresCdf, "CDF")} ·{" "}
           {formatMontantDevise(apresUsd, "USD")}
         </div>
@@ -623,24 +642,11 @@ export function EcrituresClient({
       deviseLigne?: string
     ) => {
       if (!compte) return;
+      // Seule la trésorerie (caisse, banque, MM) envoie des fonds.
+      if (!estCompteTreso(compte)) return;
       const devise = normalizeDevise(deviseLigne || deviseSaisie);
       const cle = `${compte.id}:${devise}`;
-      // Soldes API = classe 5 uniquement ; hors trésorerie → pas d’alerte fonds.
-      if (soldesTreso[cle] == null && soldesTreso[compte.id] == null) {
-        if (
-          compte.classe != null &&
-          isCompteTresorerieDisponible({
-            id: compte.id,
-            numero: compte.numero,
-            classe: Number(compte.classe),
-          })
-        ) {
-          // Compte trésorerie sans solde chargé → traité comme 0.
-        } else {
-          return;
-        }
-      }
-      const sortie = sortieNettePiece(debit, credit, "debiteur");
+      const sortie = sortieNettePiece(debit, credit, compte.sens_solde || "debiteur");
       if (!(sortie > 0.009)) return;
       const dispo = roundMoney(
         Number(
@@ -1368,18 +1374,17 @@ export function EcrituresClient({
                 {[compteCredit, compteDebit]
                   .filter(
                     (c, i, arr): c is Compte =>
-                      !!c &&
-                      soldesTreso[c.id] != null &&
-                      arr.findIndex((x) => x?.id === c.id) === i
+                      !!c && arr.findIndex((x) => x?.id === c.id) === i
                   )
                   .map((c) => {
                     const actuel = soldesCompteTreso(c.id);
                     const apres = previewSimple
-                      ? disponibleApresLignes({
+                      ? soldeApresLignes({
                           compteId: c.id,
                           soldeCdf: actuel.cdf,
                           soldeUsd: actuel.usd,
                           lignes: previewSimple.lignes,
+                          sensSolde: c.sens_solde,
                         })
                       : actuel;
                     return (
@@ -1393,6 +1398,7 @@ export function EcrituresClient({
                           apresCdf={apres.cdf}
                           apresUsd={apres.usd}
                           montrerApres={!!previewSimple}
+                          treso={estCompteTreso(c)}
                         />
                       </div>
                     );
@@ -1477,12 +1483,14 @@ export function EcrituresClient({
               {compteChangeId ? (
                 (() => {
                   const actuel = soldesCompteTreso(compteChangeId);
+                  const cChange = comptes.find((x) => x.id === compteChangeId);
                   const apres = previewChange
-                    ? disponibleApresLignes({
+                    ? soldeApresLignes({
                         compteId: compteChangeId,
                         soldeCdf: actuel.cdf,
                         soldeUsd: actuel.usd,
                         lignes: previewChange.lignes,
+                        sensSolde: cChange?.sens_solde,
                       })
                     : actuel;
                   return (
@@ -1492,6 +1500,7 @@ export function EcrituresClient({
                       apresCdf={apres.cdf}
                       apresUsd={apres.usd}
                       montrerApres={!!previewChange}
+                      treso={cChange ? estCompteTreso(cChange) : true}
                     />
                   );
                 })()
@@ -1659,12 +1668,16 @@ export function EcrituresClient({
               {compteTresoReglementId ? (
                 (() => {
                   const actuel = soldesCompteTreso(compteTresoReglementId);
+                  const cTreso = comptes.find(
+                    (x) => x.id === compteTresoReglementId
+                  );
                   const apres = previewReglement
-                    ? disponibleApresLignes({
+                    ? soldeApresLignes({
                         compteId: compteTresoReglementId,
                         soldeCdf: actuel.cdf,
                         soldeUsd: actuel.usd,
                         lignes: previewReglement.lignes,
+                        sensSolde: cTreso?.sens_solde,
                       })
                     : actuel;
                   return (
@@ -1674,7 +1687,37 @@ export function EcrituresClient({
                       apresCdf={apres.cdf}
                       apresUsd={apres.usd}
                       montrerApres={!!previewReglement}
+                      treso={cTreso ? estCompteTreso(cTreso) : true}
                     />
+                  );
+                })()
+              ) : null}
+              {compteReglementId && compteReglementId !== compteTresoReglementId ? (
+                (() => {
+                  const cContre = comptes.find((x) => x.id === compteReglementId);
+                  if (!cContre) return null;
+                  const actuel = soldesCompteTreso(compteReglementId);
+                  const apres = previewReglement
+                    ? soldeApresLignes({
+                        compteId: compteReglementId,
+                        soldeCdf: actuel.cdf,
+                        soldeUsd: actuel.usd,
+                        lignes: previewReglement.lignes,
+                        sensSolde: cContre.sens_solde,
+                      })
+                    : actuel;
+                  return (
+                    <div style={{ marginTop: "0.35rem" }}>
+                      <div>{libelleCompteChoix(cContre)}</div>
+                      <DispoTresoLignes
+                        actuelCdf={actuel.cdf}
+                        actuelUsd={actuel.usd}
+                        apresCdf={apres.cdf}
+                        apresUsd={apres.usd}
+                        montrerApres={!!previewReglement}
+                        treso={estCompteTreso(cContre)}
+                      />
+                    </div>
                   );
                 })()
               ) : null}
@@ -1844,9 +1887,7 @@ export function EcrituresClient({
               ) : null}
               {[
                 ...new Set(
-                  lignes
-                    .map((l) => l.compteId)
-                    .filter((id) => id && soldesTreso[id] != null)
+                  lignes.map((l) => l.compteId).filter((id) => !!id)
                 ),
               ].map((id) => {
                 const c = comptes.find((x) => x.id === id);
@@ -1859,11 +1900,12 @@ export function EcrituresClient({
                     credit: Number(l.credit || 0),
                     devise: l.devise,
                   }));
-                const apres = disponibleApresLignes({
+                const apres = soldeApresLignes({
                   compteId: id,
                   soldeCdf: actuel.cdf,
                   soldeUsd: actuel.usd,
                   lignes: mapped,
+                  sensSolde: c?.sens_solde,
                 });
                 const aMouvement = mapped.some(
                   (l) =>
@@ -1882,6 +1924,7 @@ export function EcrituresClient({
                       apresCdf={apres.cdf}
                       apresUsd={apres.usd}
                       montrerApres={aMouvement}
+                      treso={c ? estCompteTreso(c) : false}
                     />
                   </div>
                 );
