@@ -1,6 +1,6 @@
 {
   "name": "dinac-comptable",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -11,6 +11,7 @@
     "test:currency-natif": "node --test src/lib/currency-natif.test.mjs",
     "test:etats-alignes": "node --test src/lib/etats-alignes.test.mjs",
     "test:canal-journal": "node --test src/lib/canal-journal.test.mjs",
+    "test:garde-fous": "node --test src/lib/garde-fous-ecarts.test.mjs",
     "db:migrate": "node scripts/migrate.mjs",
     "db:seed": "node scripts/seed.mjs",
     "db:start": "node scripts/pg-ctl.mjs start",

@@ -17,7 +17,11 @@ import {
   isCompteTresorerieDisponible,
   sortieNettePiece,
 } from "@/lib/fonds-prealables";
-import { isCompteRessource } from "@/lib/sycebnl-rules.js";
+import {
+  isCompteFondsAdmin,
+  isCompteQuotePart702,
+  isCompteRessource,
+} from "@/lib/sycebnl-rules.js";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 
 type Compte = {
@@ -351,20 +355,40 @@ export function EcrituresClient({
   const alerteRessourceAuDebit = useMemo(() => {
     if (modeSaisie === "simple") {
       const cDeb = comptes.find((c) => c.id === compteDebitId);
+      const cCred = comptes.find((c) => c.id === compteCreditId);
       if (cDeb && isCompteRessource(cDeb)) {
+        if (isCompteQuotePart702(cDeb) && cCred && isCompteFondsAdmin(cCred)) {
+          return "";
+        }
         return `${cDeb.numero} — ${MSG_RESSOURCE_AU_DEBIT}`;
       }
       return "";
+    }
+    const lignesUi = lignes
+      .filter((l) => l.compteId)
+      .map((l) => ({
+        compteId: l.compteId,
+        debit: Number(l.debit || 0),
+        credit: Number(l.credit || 0),
+      }));
+    let debit702 = false;
+    let creditAdmin = false;
+    for (const l of lignesUi) {
+      const c = comptes.find((x) => x.id === l.compteId);
+      if (!c) continue;
+      if (isCompteQuotePart702(c) && l.debit > 0) debit702 = true;
+      if (isCompteFondsAdmin(c) && l.credit > 0) creditAdmin = true;
     }
     for (const l of lignes) {
       if (!(Number(l.debit || 0) > 0) || !l.compteId) continue;
       const c = comptes.find((x) => x.id === l.compteId);
       if (c && isCompteRessource(c)) {
+        if (isCompteQuotePart702(c) && debit702 && creditAdmin) continue;
         return `${c.numero} — ${MSG_RESSOURCE_AU_DEBIT}`;
       }
     }
     return "";
-  }, [modeSaisie, compteDebitId, lignes, comptes]);
+  }, [modeSaisie, compteDebitId, compteCreditId, lignes, comptes]);
 
   const alerteFonds = useMemo(() => {
     const avis: string[] = [];
@@ -459,6 +483,10 @@ export function EcrituresClient({
     setOk("");
     setBusy(true);
     try {
+      if (!axeProjetId) {
+        setErreur("Axe projet obligatoire sur chaque écriture.");
+        return;
+      }
       let payloadLignes: {
         compteId: string;
         debit: number;
@@ -690,12 +718,13 @@ export function EcrituresClient({
               />
             </label>
             <label>
-              Axe projet
+              Axe projet (obligatoire)
               <select
+                required
                 value={axeProjetId}
                 onChange={(e) => setAxeProjetId(e.target.value)}
               >
-                <option value="">—</option>
+                <option value="">— choisir un projet —</option>
                 {axesProjet.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.code} — {a.libelle}

@@ -1027,8 +1027,8 @@ function ControlesBlock({ data }: { data: ControlesEtats }) {
         }}
       >
         {data.toutOk
-          ? "Tous les contrôles sont alignés."
-          : "Écart détecté — voir le détail ci-dessous avant de justifier un état."}
+          ? "Tous les contrôles sont alignés. États validables."
+          : "Écart détecté — validation, export et impression bloqués tant que les recoupements ne sont pas alignés."}
       </p>
       <table className="table">
         <thead>
@@ -1244,6 +1244,12 @@ export function EtatsClient({
                 : "Export CSV";
 
   function printDoc() {
+    if (controles && !controles.toutOk) {
+      window.alert(
+        "État non validable : les contrôles de recoupement ne sont pas alignés. Corrigez les écarts avant impression ou clôture."
+      );
+      return;
+    }
     document.body.classList.add("print-etats");
     window.print();
     setTimeout(() => document.body.classList.remove("print-etats"), 400);
@@ -1327,12 +1333,18 @@ export function EtatsClient({
             Afficher
           </button>
           {type !== "annexes" ? (
-            <Link
-              className="btn secondary"
-              href={`/api/export/${exportType}${exportQs}`}
-            >
-              {exportLabel}
-            </Link>
+            controles && !controles.toutOk ? (
+              <span className="btn secondary" aria-disabled="true">
+                Export bloqué (écarts)
+              </span>
+            ) : (
+              <Link
+                className="btn secondary"
+                href={`/api/export/${exportType}${exportQs}`}
+              >
+                {exportLabel}
+              </Link>
+            )
           ) : null}
           <button className="btn secondary" type="button" onClick={printDoc}>
             Imprimer / PDF

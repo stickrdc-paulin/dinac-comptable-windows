@@ -95,6 +95,58 @@ export function isCompteRessource(compte) {
   return /^7/.test(n);
 }
 
+export function isCompteQuotePart702(compteOrNumero) {
+  const n =
+    typeof compteOrNumero === "string"
+      ? compteOrNumero
+      : String(compteOrNumero?.numero || "");
+  return /^702/.test(n);
+}
+
+export function isCompteFondsAdmin(compteOrNumero) {
+  const n =
+    typeof compteOrNumero === "string"
+      ? compteOrNumero
+      : String(compteOrNumero?.numero || "");
+  return /^(462|463|464)/.test(n);
+}
+
+function resolveCompteLigne(l, byId, byNum) {
+  const id = l.compteId || l.compte_id;
+  return byId.get(id) || byNum.get(String(l.compte_numero || "")) || null;
+}
+
+/** Débit 702 autorisé seulement en extourne liée aux fonds d’admin (462/463/464). */
+export function isExtourneQuotePart702(lignes, comptes) {
+  const byId = new Map((comptes || []).map((c) => [c.id, c]));
+  const byNum = new Map((comptes || []).map((c) => [String(c.numero), c]));
+  let debit702 = 0;
+  let creditAdmin = 0;
+  let otherDebitRessource = false;
+  for (const l of lignes || []) {
+    const c = resolveCompteLigne(l, byId, byNum);
+    if (!c) continue;
+    if (isCompteQuotePart702(c) && Number(l.debit) > 0) {
+      debit702 = roundMoney(debit702 + Number(l.debit));
+    }
+    if (isCompteFondsAdmin(c) && Number(l.credit) > 0) {
+      creditAdmin = roundMoney(creditAdmin + Number(l.credit));
+    }
+    if (
+      isCompteRessource(c) &&
+      !isCompteQuotePart702(c) &&
+      Number(l.debit) > 0
+    ) {
+      otherDebitRessource = true;
+    }
+  }
+  return (
+    debit702 > 0.009 &&
+    creditAdmin + 0.005 >= debit702 &&
+    !otherDebitRessource
+  );
+}
+
 export function validateEcritureSycebnl(input) {
   const lignes = input.lignes || [];
   const comptes = input.comptes || [];
@@ -125,6 +177,11 @@ export function validateEcritureSycebnl(input) {
 
   const byId = new Map(comptes.map((c) => [c.id, c]));
   const byNum = new Map(comptes.map((c) => [String(c.numero), c]));
+  const extourne702 = isExtourneQuotePart702(lignes, comptes);
+  let touche702 = false;
+  let toucheAdmin = false;
+  let credit702 = 0;
+  let debitAdmin = 0;
 
   for (const l of lignes) {
     if (
@@ -136,7 +193,12 @@ export function validateEcritureSycebnl(input) {
     const id = l.compteId || l.compte_id;
     const c = byId.get(id) || byNum.get(String(l.compte_numero || ""));
     if (!c) {
-      return { ok: false, code: "COMPTE_INCONNU", message: "Compte inconnu." };
+      return {
+        ok: false,
+        code: "COMPTE_HORS_PLAN",
+        message:
+          "Compte hors plan comptable. Toute écriture n’utilise que des comptes existants du plan.",
+      };
     }
     if (c.autorise_saisie === false || c.actif === false) {
       return {
@@ -145,13 +207,40 @@ export function validateEcritureSycebnl(input) {
         message: `Compte ${c.numero} non autorisé à la saisie SYCEBNL.`,
       };
     }
-    if (isCompteRessource(c) && Number(l.debit) > 0) {
-      return {
-        ok: false,
-        code: "RESSOURCE_AU_DEBIT",
-        message: `Compte ressource ${c.numero} : saisir au crédit (ex. D 52 · C 162/462 puis 462→702 à l’emploi), pas au débit — sinon solde d’exploitation déficitaire.`,
-      };
+    if (isCompteQuotePart702(c)) {
+      touche702 = true;
+      credit702 = roundMoney(credit702 + Number(l.credit || 0));
     }
+    if (isCompteFondsAdmin(c)) {
+      toucheAdmin = true;
+      debitAdmin = roundMoney(debitAdmin + Number(l.debit || 0));
+    }
+    if (isCompteRessource(c) && Number(l.debit) > 0) {
+      if (!(isCompteQuotePart702(c) && extourne702)) {
+        return {
+          ok: false,
+          code: "RESSOURCE_AU_DEBIT",
+          message: `Compte ressource ${c.numero} : saisir au crédit (ex. D 52 · C 162/462 puis 462→702 à l’emploi), pas au débit — sinon solde d’exploitation déficitaire.`,
+        };
+      }
+    }
+  }
+
+  if (touche702 && !toucheAdmin) {
+    return {
+      ok: false,
+      code: "QUOTE_PART_SANS_462",
+      message:
+        "Le compte 702 ne peut être mouvementé qu’avec les fonds d’administration 462/463/464 dans la même pièce.",
+    };
+  }
+  if (credit702 > 0.009 && debitAdmin + 0.005 < credit702) {
+    return {
+      ok: false,
+      code: "QUOTE_PART_SANS_462",
+      message:
+        "Crédit 702 : le débit 462/463/464 de la même pièce doit couvrir la quote-part.",
+    };
   }
 
   const needPiece =
@@ -177,7 +266,7 @@ export function validateEcritureSycebnl(input) {
     };
   }
 
-  if (input.requireAxeProjet) {
+  if (input.requireAxeProjet !== false) {
     const axe =
       input.axeProjetId ||
       input.axe_projet_id ||
@@ -186,7 +275,7 @@ export function validateEcritureSycebnl(input) {
       return {
         ok: false,
         code: "AXE_PROJET_REQUIS",
-        message: "Axe projet requis pour ce profil.",
+        message: "Axe projet obligatoire sur chaque écriture.",
       };
     }
   }
@@ -211,6 +300,9 @@ export default {
   totauxNatifParDevise,
   isTresorerieJournal,
   isCompteRessource,
+  isCompteQuotePart702,
+  isCompteFondsAdmin,
+  isExtourneQuotePart702,
   validateEcritureSycebnl,
   comptesAutorises,
   UI_SIGLE,

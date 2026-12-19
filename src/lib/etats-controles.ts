@@ -9,7 +9,11 @@ import {
   getEmploisRessources,
   getRecoTresorerie,
 } from "./etats-sycebnl";
-import { listerLignesSansAxe, type PeriodeEtats } from "./etats-source";
+import {
+  listerLignesHorsPlan,
+  listerLignesSansAxe,
+  type PeriodeEtats,
+} from "./etats-source";
 import { getSoldesFondsParProjets } from "./projet-fonds";
 
 export type AlerteControle = {
@@ -44,7 +48,7 @@ function ecart(a: number, b: number) {
 export async function getControlesEtats(
   opts: PeriodeEtats
 ): Promise<ControlesEtats> {
-  const [bilan, expl, er, reco, fonds, sansAxe] = await Promise.all([
+  const [bilan, expl, er, reco, fonds, sansAxe, horsPlan] = await Promise.all([
     getBilanSycebnl({
       dateDebut: opts.dateDebut || undefined,
       dateFin: opts.dateFin || undefined,
@@ -60,6 +64,7 @@ export async function getControlesEtats(
       dateFin: opts.dateFin,
     }),
     listerLignesSansAxe(opts),
+    listerLignesHorsPlan(opts),
   ]);
 
   const amortCdf = roundMoney(Number(expl.totalChargesExcluesCdf || 0));
@@ -145,6 +150,16 @@ export async function getControlesEtats(
     });
   }
 
+  if (horsPlan.length) {
+    alertes.push({
+      ok: false,
+      code: "COMPTES_HORS_PLAN",
+      titre: `${horsPlan.length} ligne(s) hors plan comptable`,
+      detail:
+        "Des soldes pointent vers un compte absent du plan. Aucun état n’est validable tant que ces lignes existent.",
+    });
+  }
+
   if (sansAxe.length) {
     const resume = sansAxe
       .slice(0, 8)
@@ -157,7 +172,7 @@ export async function getControlesEtats(
       ok: false,
       code: "LIGNES_SANS_AXE",
       titre: `${sansAxe.length} ligne(s) sans axe projet`,
-      detail: `${resume}${sansAxe.length > 8 ? " …" : ""} — ces lignes disparaissent dès qu’un projet est filtré, d’où un écart possible entre états.`,
+      detail: `${resume}${sansAxe.length > 8 ? " …" : ""} — l’axe projet est obligatoire ; ces lignes bloquent la validation des états.`,
     });
   }
 
