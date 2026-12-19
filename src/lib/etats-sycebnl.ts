@@ -1,4 +1,3 @@
-import { query } from "./db";
 import {
   isChargeFonctionnementEmploi,
   isPrefixeRessourceEmploisRessources,
@@ -10,25 +9,31 @@ import {
   prefixeEngagementPourBudget,
   type RetraitementLigne,
 } from "./sycebnl-retraitements";
+import { roundMoney } from "./currency";
+import {
+  expliquerSoldeExploitation,
+  type DetailSoldeExploitation,
+} from "./etats-detail";
+import {
+  mouvementsNatifPivot,
+  periodeEtats,
+  soldesTresoNatifAvant,
+  type PeriodeEtats,
+} from "./etats-source";
+import { query } from "./db";
 
-export type PeriodeOpts = {
-  dateDebut?: string | null;
-  dateFin?: string | null;
-  exerciceId?: string | null;
-  axeProjetId?: string | null;
-};
+export type PeriodeOpts = PeriodeEtats;
 
 export type LigneMontant = {
   numero: string;
   libelle: string;
+  /** CDF natif (colonne principale). */
   montant: number;
+  montantCdf: number;
+  montantUsd: number;
   nature?: string;
   code?: string;
 };
-
-function roundMoney(n: number) {
-  return Math.round(Number(n || 0) * 100) / 100;
-}
 
 /** Amortissements / dépréciations (charges) — exclus du compte d’exploitation. */
 export function isChargeAmortOuDeprec(numero: string, libelle?: string) {
@@ -43,164 +48,163 @@ export function isChargeAmortOuDeprec(numero: string, libelle?: string) {
   );
 }
 
-type MouvementRow = {
-  numero: string;
-  libelle: string;
-  classe: number;
-  total_debit: string;
-  total_credit: string;
-};
+function ligneMontant(
+  numero: string,
+  libelle: string,
+  cdf: number,
+  usd: number,
+  extra?: { nature?: string; code?: string }
+): LigneMontant {
+  const montantCdf = roundMoney(cdf);
+  const montantUsd = roundMoney(usd);
+  return {
+    numero,
+    libelle,
+    montant: montantCdf,
+    montantCdf,
+    montantUsd,
+    ...extra,
+  };
+}
 
-async function mouvementsParCompte(opts: PeriodeOpts & { classes?: number[] }) {
-  const classes = opts.classes || null;
-  return query<MouvementRow>(
-    `SELECT c.numero, c.libelle, c.classe,
-            COALESCE(SUM(ROUND(l.debit * COALESCE(NULLIF(l.taux_cdf, 0), 1), 2)), 0)::text AS total_debit,
-            COALESCE(SUM(ROUND(l.credit * COALESCE(NULLIF(l.taux_cdf, 0), 1), 2)), 0)::text AS total_credit
-     FROM comptes c
-     JOIN lignes_ecriture l ON l.compte_id = c.id
-     JOIN ecritures e ON e.id = l.ecriture_id
-     WHERE c.actif = TRUE
-       AND ($1::int[] IS NULL OR c.classe = ANY($1::int[]))
-       AND ($2::date IS NULL OR e.date_ecriture >= $2::date)
-       AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
-       AND ($4::uuid IS NULL OR e.exercice_id = $4)
-       AND ($5::uuid IS NULL OR l.axe_projet_id = $5)
-     GROUP BY c.id, c.numero, c.libelle, c.classe
-     HAVING COALESCE(SUM(l.debit), 0) <> 0 OR COALESCE(SUM(l.credit), 0) <> 0
-     ORDER BY c.classe, c.numero`,
-    [
-      classes,
-      opts.dateDebut || null,
-      opts.dateFin || null,
-      opts.exerciceId || null,
-      opts.axeProjetId || null,
-    ]
-  );
+function nonzero(l: LigneMontant) {
+  return Math.abs(l.montantCdf) >= 0.005 || Math.abs(l.montantUsd) >= 0.005;
+}
+
+async function retraitementsDeuxDevises(opts: PeriodeOpts) {
+  const [cdf, usd] = await Promise.all([
+    calculerRetraitementsApp21({ ...opts, devise: "CDF" }),
+    calculerRetraitementsApp21({ ...opts, devise: "USD" }),
+  ]);
+  return { cdf, usd };
 }
 
 /**
- * Tableau emplois–ressources — App. 21 (guide SYCEBNL) à 100 %.
- * Ressources = mvt crédit 161/162/462 (+ 163/463, 164/464, 707, 77) ;
- * Emplois = cl.2 + cl.6 avec retraitements notes (2)–(8) (base caisse) ;
- * blocs FU–GZ (trésorerie début / fin).
+ * Tableau emplois–ressources — App. 21 + fonds reçus 101/165.
+ * Montants natifs CDF | USD (pas de contrevaleur).
  */
 export async function getEmploisRessources(opts: PeriodeOpts) {
+  const p = periodeEtats(opts);
   const [res, retraitements, treso] = await Promise.all([
-    mouvementsParCompte({
-      ...opts,
+    mouvementsNatifPivot({
+      ...p,
       classes: [1, 2, 4, 5, 6, 7],
     }),
-    calculerRetraitementsApp21(opts),
-    getRecoTresorerie(opts),
+    retraitementsDeuxDevises(p),
+    getRecoTresorerie(p),
   ]);
   const lignesEmplois: LigneMontant[] = [];
   const lignesRessources: LigneMontant[] = [];
   const lignesExclues: LigneMontant[] = [];
 
-  let brutImmo = 0;
-  let brutAchats = 0;
-  let brutTransports = 0;
-  let brutServices = 0;
-  let brutImpots = 0;
-  let brutAutres = 0;
-  let brutPersonnel = 0;
-  let brutFinancier = 0;
+  let brutImmoCdf = 0;
+  let brutImmoUsd = 0;
+  let brutAchatsCdf = 0;
+  let brutAchatsUsd = 0;
+  let brutTransportsCdf = 0;
+  let brutTransportsUsd = 0;
+  let brutServicesCdf = 0;
+  let brutServicesUsd = 0;
+  let brutImpotsCdf = 0;
+  let brutImpotsUsd = 0;
+  let brutAutresCdf = 0;
+  let brutAutresUsd = 0;
+  let brutPersonnelCdf = 0;
+  let brutPersonnelUsd = 0;
+  let brutFinancierCdf = 0;
+  let brutFinancierUsd = 0;
 
-  for (const r of res.rows) {
-    const d = Number(r.total_debit);
-    const c = Number(r.total_credit);
+  for (const r of res) {
+    const dC = r.debitCdf;
+    const cC = r.creditCdf;
+    const dU = r.debitUsd;
+    const cU = r.creditUsd;
     const num = String(r.numero || "");
 
     if (isPrefixeRessourceEmploisRessources(num) || /^(701|751)/.test(num)) {
-      const m = roundMoney(c - d);
-      if (!m) continue;
+      const mC = roundMoney(cC - dC);
+      const mU = roundMoney(cU - dU);
+      if (!mC && !mU) continue;
       if (/^702/.test(num)) continue;
-      lignesRessources.push({
-        numero: r.numero,
-        libelle: r.libelle,
-        montant: m,
-        nature: natureRessourceApp21(num),
-        code: /^(161|162|462)/.test(num)
-          ? "FA/FB"
-          : /^(163|463)/.test(num)
-            ? "FC"
-            : "FD",
-      });
+      lignesRessources.push(
+        ligneMontant(r.numero, r.libelle, mC, mU, {
+          nature: natureRessourceApp21(num),
+          code: /^(101|165)/.test(num)
+            ? "FD"
+            : /^(161|162|462)/.test(num)
+              ? "FA/FB"
+              : /^(163|463)/.test(num)
+                ? "FC"
+                : "FD",
+        })
+      );
       continue;
     }
 
     if (r.classe === 2) {
-      // Note (3) : ignorer 276 intérêts courus
       if (/^276/.test(num)) {
-        const m = roundMoney(d - c);
-        if (m) {
-          lignesExclues.push({
-            numero: r.numero,
-            libelle: `${r.libelle} (exclu note 3 — intérêts courus)`,
-            montant: m,
-            nature: "exclu",
-            code: "FL",
-          });
-        }
+        const row = ligneMontant(
+          r.numero,
+          `${r.libelle} (exclu note 3 — intérêts courus)`,
+          dC - cC,
+          dU - cU,
+          { nature: "exclu", code: "FL" }
+        );
+        if (nonzero(row)) lignesExclues.push(row);
         continue;
       }
-      const m = roundMoney(d - c);
-      if (!m) continue;
-      brutImmo = roundMoney(brutImmo + m);
-      lignesEmplois.push({
-        numero: r.numero,
-        libelle: r.libelle,
-        montant: m,
-        nature: "acquisition immobilisation",
-        code: /^21/.test(num)
-          ? "FE"
-          : /^22/.test(num)
-            ? "FF"
-            : /^23/.test(num)
-              ? "FG/FH"
-              : /^24/.test(num)
-                ? "FI/FJ"
-                : /^25/.test(num)
-                  ? "FK"
-                  : /^2[67]/.test(num)
-                    ? "FL"
-                    : "immo",
-      });
+      const mC = roundMoney(dC - cC);
+      const mU = roundMoney(dU - cU);
+      if (!mC && !mU) continue;
+      brutImmoCdf = roundMoney(brutImmoCdf + mC);
+      brutImmoUsd = roundMoney(brutImmoUsd + mU);
+      lignesEmplois.push(
+        ligneMontant(r.numero, r.libelle, mC, mU, {
+          nature: "acquisition immobilisation",
+          code: /^21/.test(num)
+            ? "FE"
+            : /^22/.test(num)
+              ? "FF"
+              : /^23/.test(num)
+                ? "FG/FH"
+                : /^24/.test(num)
+                  ? "FI/FJ"
+                  : /^25/.test(num)
+                    ? "FK"
+                    : /^2[67]/.test(num)
+                      ? "FL"
+                      : "immo",
+        })
+      );
       continue;
     }
 
     if (r.classe === 6 && isChargeFonctionnementEmploi(num)) {
-      // Note (4) : exclure 603 variation de stocks
       if (/^603/.test(num)) {
-        const m = roundMoney(d - c);
-        if (m) {
-          lignesExclues.push({
-            numero: r.numero,
-            libelle: `${r.libelle} (exclu note 4 — variation stocks)`,
-            montant: m,
-            nature: "exclu",
-            code: "FM",
-          });
-        }
+        const row = ligneMontant(
+          r.numero,
+          `${r.libelle} (exclu note 4 — variation stocks)`,
+          dC - cC,
+          dU - cU,
+          { nature: "exclu", code: "FM" }
+        );
+        if (nonzero(row)) lignesExclues.push(row);
         continue;
       }
-      // Notes (6)(8) : exclure 49 dépréciations CT
       if (/^49/.test(num)) {
-        const m = roundMoney(d - c);
-        if (m) {
-          lignesExclues.push({
-            numero: r.numero,
-            libelle: `${r.libelle} (exclu notes 6/8 — provisions CT)`,
-            montant: m,
-            nature: "exclu",
-            code: "FQ",
-          });
-        }
+        const row = ligneMontant(
+          r.numero,
+          `${r.libelle} (exclu notes 6/8 — provisions CT)`,
+          dC - cC,
+          dU - cU,
+          { nature: "exclu", code: "FQ" }
+        );
+        if (nonzero(row)) lignesExclues.push(row);
         continue;
       }
-      const m = roundMoney(d - c);
-      if (!m) continue;
+      const mC = roundMoney(dC - cC);
+      const mU = roundMoney(dU - cU);
+      if (!mC && !mU) continue;
       const code = /^60/.test(num)
         ? "FM"
         : /^61/.test(num)
@@ -216,211 +220,329 @@ export async function getEmploisRessources(opts: PeriodeOpts) {
                   : /^67/.test(num)
                     ? "FS"
                     : "charge";
-      if (code === "FM") brutAchats = roundMoney(brutAchats + m);
-      else if (code === "FN") brutTransports = roundMoney(brutTransports + m);
-      else if (code === "FO") brutServices = roundMoney(brutServices + m);
-      else if (code === "FP") brutImpots = roundMoney(brutImpots + m);
-      else if (code === "FQ") brutAutres = roundMoney(brutAutres + m);
-      else if (code === "FR") brutPersonnel = roundMoney(brutPersonnel + m);
-      else if (code === "FS") brutFinancier = roundMoney(brutFinancier + m);
-      lignesEmplois.push({
-        numero: r.numero,
-        libelle: r.libelle,
-        montant: m,
-        nature: "charge de fonctionnement",
-        code,
-      });
+      if (code === "FM") {
+        brutAchatsCdf = roundMoney(brutAchatsCdf + mC);
+        brutAchatsUsd = roundMoney(brutAchatsUsd + mU);
+      } else if (code === "FN") {
+        brutTransportsCdf = roundMoney(brutTransportsCdf + mC);
+        brutTransportsUsd = roundMoney(brutTransportsUsd + mU);
+      } else if (code === "FO") {
+        brutServicesCdf = roundMoney(brutServicesCdf + mC);
+        brutServicesUsd = roundMoney(brutServicesUsd + mU);
+      } else if (code === "FP") {
+        brutImpotsCdf = roundMoney(brutImpotsCdf + mC);
+        brutImpotsUsd = roundMoney(brutImpotsUsd + mU);
+      } else if (code === "FQ") {
+        brutAutresCdf = roundMoney(brutAutresCdf + mC);
+        brutAutresUsd = roundMoney(brutAutresUsd + mU);
+      } else if (code === "FR") {
+        brutPersonnelCdf = roundMoney(brutPersonnelCdf + mC);
+        brutPersonnelUsd = roundMoney(brutPersonnelUsd + mU);
+      } else if (code === "FS") {
+        brutFinancierCdf = roundMoney(brutFinancierCdf + mC);
+        brutFinancierUsd = roundMoney(brutFinancierUsd + mU);
+      }
+      lignesEmplois.push(
+        ligneMontant(r.numero, r.libelle, mC, mU, {
+          nature: "charge de fonctionnement",
+          code,
+        })
+      );
     }
   }
 
-  // Appliquer retraitements caisse notes (2)–(8) : soustraire hausses de dettes.
-  const acqNettes = roundMoney(
-    Math.max(0, brutImmo - retraitements.ajustementImmo)
-  );
-  const achatsNets = roundMoney(
-    Math.max(0, brutAchats - retraitements.ajustementAchats)
-  );
-  const impotsNets = roundMoney(
-    Math.max(0, brutImpots - retraitements.ajustementImpots)
-  );
-  const autresNets = roundMoney(
-    Math.max(0, brutAutres - retraitements.ajustementAutresCharges)
-  );
-  const personnelNets = roundMoney(
-    Math.max(0, brutPersonnel - retraitements.ajustementPersonnel)
-  );
-  const financierNets = roundMoney(
-    Math.max(0, brutFinancier - retraitements.ajustementFinancier)
-  );
-
-  // Recaler montants affichés par famille (prorata) après retraitements caisse.
   const scaleBy = (
     match: (l: LigneMontant) => boolean,
     brut: number,
     net: number,
-    nature: string
+    nature: string,
+    devise: "cdf" | "usd"
   ) => {
     if (!brut || Math.abs(brut - net) < 0.005) return;
     const ratio = net / brut;
     for (const l of lignesEmplois) {
       if (!match(l)) continue;
-      l.montant = roundMoney(l.montant * ratio);
+      if (devise === "cdf") {
+        l.montantCdf = roundMoney(l.montantCdf * ratio);
+        l.montant = l.montantCdf;
+      } else {
+        l.montantUsd = roundMoney(l.montantUsd * ratio);
+      }
       l.nature = nature;
     }
   };
+
+  const acqCdf = roundMoney(
+    Math.max(0, brutImmoCdf - retraitements.cdf.ajustementImmo)
+  );
+  const acqUsd = roundMoney(
+    Math.max(0, brutImmoUsd - retraitements.usd.ajustementImmo)
+  );
+  const achatsCdf = roundMoney(
+    Math.max(0, brutAchatsCdf - retraitements.cdf.ajustementAchats)
+  );
+  const achatsUsd = roundMoney(
+    Math.max(0, brutAchatsUsd - retraitements.usd.ajustementAchats)
+  );
+  const impotsCdf = roundMoney(
+    Math.max(0, brutImpotsCdf - retraitements.cdf.ajustementImpots)
+  );
+  const impotsUsd = roundMoney(
+    Math.max(0, brutImpotsUsd - retraitements.usd.ajustementImpots)
+  );
+  const autresCdf = roundMoney(
+    Math.max(0, brutAutresCdf - retraitements.cdf.ajustementAutresCharges)
+  );
+  const autresUsd = roundMoney(
+    Math.max(0, brutAutresUsd - retraitements.usd.ajustementAutresCharges)
+  );
+  const personnelCdf = roundMoney(
+    Math.max(0, brutPersonnelCdf - retraitements.cdf.ajustementPersonnel)
+  );
+  const personnelUsd = roundMoney(
+    Math.max(0, brutPersonnelUsd - retraitements.usd.ajustementPersonnel)
+  );
+  const financierCdf = roundMoney(
+    Math.max(0, brutFinancierCdf - retraitements.cdf.ajustementFinancier)
+  );
+  const financierUsd = roundMoney(
+    Math.max(0, brutFinancierUsd - retraitements.usd.ajustementFinancier)
+  );
+
   scaleBy(
     (l) => !!l.nature?.startsWith("acquisition"),
-    brutImmo,
-    acqNettes,
-    "acquisition immobilisation (caisse, notes 2–3)"
+    brutImmoCdf,
+    acqCdf,
+    "acquisition immobilisation (caisse, notes 2–3)",
+    "cdf"
   );
   scaleBy(
-    (l) => l.code === "FM",
-    brutAchats,
-    achatsNets,
-    "charge de fonctionnement (caisse, note 4)"
+    (l) => !!l.nature?.startsWith("acquisition"),
+    brutImmoUsd,
+    acqUsd,
+    "acquisition immobilisation (caisse, notes 2–3)",
+    "usd"
   );
-  scaleBy(
-    (l) => l.code === "FP",
-    brutImpots,
-    impotsNets,
-    "charge de fonctionnement (caisse, note 5)"
-  );
-  scaleBy(
-    (l) => l.code === "FQ",
-    brutAutres,
-    autresNets,
-    "charge de fonctionnement (caisse, note 6)"
-  );
-  scaleBy(
-    (l) => l.code === "FR",
-    brutPersonnel,
-    personnelNets,
-    "charge de fonctionnement (caisse, note 7)"
-  );
-  scaleBy(
-    (l) => l.code === "FS",
-    brutFinancier,
-    financierNets,
-    "charge de fonctionnement (caisse, note 8)"
-  );
+  scaleBy((l) => l.code === "FM", brutAchatsCdf, achatsCdf, "charge de fonctionnement (caisse, note 4)", "cdf");
+  scaleBy((l) => l.code === "FM", brutAchatsUsd, achatsUsd, "charge de fonctionnement (caisse, note 4)", "usd");
+  scaleBy((l) => l.code === "FP", brutImpotsCdf, impotsCdf, "charge de fonctionnement (caisse, note 5)", "cdf");
+  scaleBy((l) => l.code === "FP", brutImpotsUsd, impotsUsd, "charge de fonctionnement (caisse, note 5)", "usd");
+  scaleBy((l) => l.code === "FQ", brutAutresCdf, autresCdf, "charge de fonctionnement (caisse, note 6)", "cdf");
+  scaleBy((l) => l.code === "FQ", brutAutresUsd, autresUsd, "charge de fonctionnement (caisse, note 6)", "usd");
+  scaleBy((l) => l.code === "FR", brutPersonnelCdf, personnelCdf, "charge de fonctionnement (caisse, note 7)", "cdf");
+  scaleBy((l) => l.code === "FR", brutPersonnelUsd, personnelUsd, "charge de fonctionnement (caisse, note 7)", "usd");
+  scaleBy((l) => l.code === "FS", brutFinancierCdf, financierCdf, "charge de fonctionnement (caisse, note 8)", "cdf");
+  scaleBy((l) => l.code === "FS", brutFinancierUsd, financierUsd, "charge de fonctionnement (caisse, note 8)", "usd");
 
-  const depenses = roundMoney(
-    achatsNets +
-      brutTransports +
-      brutServices +
-      impotsNets +
-      autresNets +
-      personnelNets +
-      financierNets
+  const depensesCdf = roundMoney(
+    achatsCdf +
+      brutTransportsCdf +
+      brutServicesCdf +
+      impotsCdf +
+      autresCdf +
+      personnelCdf +
+      financierCdf
   );
-  const acquisitions = acqNettes;
-  const emplois = roundMoney(depenses + acquisitions);
-  const ressources = roundMoney(
-    lignesRessources.reduce((s, l) => s + l.montant, 0)
+  const depensesUsd = roundMoney(
+    achatsUsd +
+      brutTransportsUsd +
+      brutServicesUsd +
+      impotsUsd +
+      autresUsd +
+      personnelUsd +
+      financierUsd
   );
-  const fondsBailleurs = roundMoney(
+  const emploisCdf = roundMoney(depensesCdf + acqCdf);
+  const emploisUsd = roundMoney(depensesUsd + acqUsd);
+  const ressourcesCdf = roundMoney(
+    lignesRessources.reduce((s, l) => s + l.montantCdf, 0)
+  );
+  const ressourcesUsd = roundMoney(
+    lignesRessources.reduce((s, l) => s + l.montantUsd, 0)
+  );
+  const fondsBailleursCdf = roundMoney(
     lignesRessources
       .filter((l) => (l.code || "").startsWith("FA") || l.code === "FA/FB")
-      .reduce((s, l) => s + l.montant, 0)
+      .reduce((s, l) => s + l.montantCdf, 0)
   );
-  const autresFinancements = roundMoney(
+  const fondsBailleursUsd = roundMoney(
+    lignesRessources
+      .filter((l) => (l.code || "").startsWith("FA") || l.code === "FA/FB")
+      .reduce((s, l) => s + l.montantUsd, 0)
+  );
+  const autresFinancementsCdf = roundMoney(
     lignesRessources
       .filter((l) => l.code === "FC" || l.code === "FD")
-      .reduce((s, l) => s + l.montant, 0)
+      .reduce((s, l) => s + l.montantCdf, 0)
+  );
+  const autresFinancementsUsd = roundMoney(
+    lignesRessources
+      .filter((l) => l.code === "FC" || l.code === "FD")
+      .reduce((s, l) => s + l.montantUsd, 0)
   );
 
-  const excedentDeficit = roundMoney(ressources - emplois);
-  const fondsDisponibleDebut = treso.totalOuverture;
-  const fondsDisponibleFin = treso.totalCloture;
-  const montantNetEncaisse = roundMoney(
-    excedentDeficit + fondsDisponibleDebut
-  );
+  const soldeCdf = roundMoney(ressourcesCdf - emploisCdf);
+  const soldeUsd = roundMoney(ressourcesUsd - emploisUsd);
+  const fondsDisponibleDebutCdf = treso.totalOuvertureCdf;
+  const fondsDisponibleDebutUsd = treso.totalOuvertureUsd;
+  const fondsDisponibleFinCdf = treso.totalClotureCdf;
+  const fondsDisponibleFinUsd = treso.totalClotureUsd;
+  const montantNetEncaisseCdf = roundMoney(soldeCdf + fondsDisponibleDebutCdf);
+  const montantNetEncaisseUsd = roundMoney(soldeUsd + fondsDisponibleDebutUsd);
+
+  const lignesRetrait: RetraitementLigne[] = [
+    ...retraitements.cdf.lignes.map((l) => ({
+      ...l,
+      libelle: `${l.libelle} (CDF)`,
+    })),
+    ...retraitements.usd.lignes.map((l) => ({
+      ...l,
+      libelle: `${l.libelle} (USD)`,
+    })),
+  ];
 
   return {
     titre: "Tableau emplois–ressources",
     norme:
-      "OHADA SYCEBNL — App. 21 complet (ressources 161/162/462… ; emplois cl.2+cl.6 + notes 2–8 ; FU–GZ)",
-    emplois,
-    ressources,
-    solde: excedentDeficit,
-    depenses,
-    acquisitions,
-    fondsBailleurs,
-    autresFinancements,
+      "OHADA SYCEBNL — App. 21 (ressources 101/161/162/165/462… ; emplois cl.2+cl.6 + notes 2–8 ; FU–GZ). Montants natifs CDF | USD.",
+    emplois: emploisCdf,
+    ressources: ressourcesCdf,
+    solde: soldeCdf,
+    depenses: depensesCdf,
+    acquisitions: acqCdf,
+    fondsBailleurs: fondsBailleursCdf,
+    fondsBailleursUsd,
+    autresFinancements: autresFinancementsCdf,
+    autresFinancementsUsd,
+    emploisCdf,
+    emploisUsd,
+    ressourcesCdf,
+    ressourcesUsd,
+    soldeCdf,
+    soldeUsd,
+    depensesCdf,
+    depensesUsd,
+    acquisitionsCdf: acqCdf,
+    acquisitionsUsd: acqUsd,
     lignesEmplois,
     lignesRessources,
     lignesExclues,
-    retraitements: retraitements.lignes as RetraitementLigne[],
-    // Blocs App. 21
-    totalRessources: ressources, // I
-    totalEmplois: emplois, // II
-    excedentDeficit, // III = I−II (GV)
-    fondsDisponibleDebut, // IV (GW) — trésorerie cl.5
-    montantNetEncaisse, // V = III+IV (GX)
-    fondsDisponibleFin, // VI (GY)
-    controleEquilibre: Math.abs(montantNetEncaisse - fondsDisponibleFin) < 0.005, // VII
+    retraitements: lignesRetrait,
+    totalRessources: ressourcesCdf,
+    totalEmplois: emploisCdf,
+    excedentDeficit: soldeCdf,
+    totalRessourcesCdf: ressourcesCdf,
+    totalRessourcesUsd: ressourcesUsd,
+    totalEmploisCdf: emploisCdf,
+    totalEmploisUsd: emploisUsd,
+    excedentDeficitCdf: soldeCdf,
+    excedentDeficitUsd: soldeUsd,
+    fondsDisponibleDebut: fondsDisponibleDebutCdf,
+    fondsDisponibleDebutCdf,
+    fondsDisponibleDebutUsd,
+    montantNetEncaisse: montantNetEncaisseCdf,
+    montantNetEncaisseCdf,
+    montantNetEncaisseUsd,
+    fondsDisponibleFin: fondsDisponibleFinCdf,
+    fondsDisponibleFinCdf,
+    fondsDisponibleFinUsd,
+    controleEquilibre:
+      Math.abs(montantNetEncaisseCdf - fondsDisponibleFinCdf) < 0.005 &&
+      Math.abs(montantNetEncaisseUsd - fondsDisponibleFinUsd) < 0.005,
     notes:
-      "Retraitements notes (2)–(8) en base caisse (emploi − hausse dettes liées). 603/276/49 exclus. 702 hors ressources. Trésorerie début/fin = cl.5 (FU–FZ agrégés).",
+      "Colonnes CDF et USD = soldes natifs (pas de contrevaleur). 101 et 165 inclus comme fonds reçus projet. 702 hors ressources. Trésorerie début/fin = cl.5 native.",
   };
 }
 
+export type { DetailSoldeExploitation };
+export { expliquerSoldeExploitation };
+
 /**
  * Compte d’exploitation : charges hors amortissements / dépréciations,
- * ressources cl.7 (dont 702 quote-part) ; solde opérations cible = 0 (App. 8).
+ * ressources cl.7 (dont 702 quote-part) ; soldes natifs CDF | USD.
  */
 export async function getCompteExploitation(opts: PeriodeOpts) {
-  const res = await mouvementsParCompte({ ...opts, classes: [6, 7] });
+  const res = await mouvementsNatifPivot({ ...periodeEtats(opts), classes: [6, 7] });
   const lignesCharges: LigneMontant[] = [];
   const lignesChargesExclues: LigneMontant[] = [];
   const lignesRessources: LigneMontant[] = [];
 
-  for (const r of res.rows) {
-    const d = Number(r.total_debit);
-    const c = Number(r.total_credit);
+  for (const r of res) {
     if (r.classe === 6) {
-      const m = roundMoney(d - c);
-      if (!m) continue;
-      const row = { numero: r.numero, libelle: r.libelle, montant: m };
+      const row = ligneMontant(
+        r.numero,
+        r.libelle,
+        r.debitCdf - r.creditCdf,
+        r.debitUsd - r.creditUsd
+      );
+      if (!nonzero(row)) continue;
       if (isChargeAmortOuDeprec(r.numero, r.libelle)) {
         lignesChargesExclues.push(row);
       } else {
         lignesCharges.push(row);
       }
     } else if (r.classe === 7) {
-      const m = roundMoney(c - d);
-      if (!m) continue;
-      lignesRessources.push({
-        numero: r.numero,
-        libelle: r.libelle,
-        montant: m,
-      });
+      const row = ligneMontant(
+        r.numero,
+        r.libelle,
+        r.creditCdf - r.debitCdf,
+        r.creditUsd - r.debitUsd
+      );
+      if (!nonzero(row)) continue;
+      lignesRessources.push(row);
     }
   }
 
-  const totalCharges = roundMoney(
-    lignesCharges.reduce((s, l) => s + l.montant, 0)
+  const totalChargesCdf = roundMoney(
+    lignesCharges.reduce((s, l) => s + l.montantCdf, 0)
   );
-  const totalRessources = roundMoney(
-    lignesRessources.reduce((s, l) => s + l.montant, 0)
+  const totalChargesUsd = roundMoney(
+    lignesCharges.reduce((s, l) => s + l.montantUsd, 0)
   );
-  const soldeOperations = roundMoney(totalRessources - totalCharges);
-  const equilibre = Math.abs(soldeOperations) < 0.005;
+  const totalRessourcesCdf = roundMoney(
+    lignesRessources.reduce((s, l) => s + l.montantCdf, 0)
+  );
+  const totalRessourcesUsd = roundMoney(
+    lignesRessources.reduce((s, l) => s + l.montantUsd, 0)
+  );
+  const soldeCdf = roundMoney(totalRessourcesCdf - totalChargesCdf);
+  const soldeUsd = roundMoney(totalRessourcesUsd - totalChargesUsd);
+  const equilibre =
+    Math.abs(soldeCdf) < 0.005 && Math.abs(soldeUsd) < 0.005;
+  const detail = expliquerSoldeExploitation({
+    soldeCdf,
+    soldeUsd,
+    charges: lignesCharges,
+    ressources: lignesRessources,
+  });
 
   return {
     titre: "Compte d’exploitation",
     norme:
-      "OHADA SYCEBNL — hors amort./dépréc. ; neutralité via 462 → 702 (App. 8)",
-    totalCharges,
-    totalRessources,
-    soldeOperations,
+      "OHADA SYCEBNL — hors amort./dépréc. ; neutralité via 462 → 702 (App. 8). Montants natifs CDF | USD.",
+    totalCharges: totalChargesCdf,
+    totalRessources: totalRessourcesCdf,
+    soldeOperations: soldeCdf,
+    totalChargesCdf,
+    totalChargesUsd,
+    totalRessourcesCdf,
+    totalRessourcesUsd,
+    soldeOperationsCdf: soldeCdf,
+    soldeOperationsUsd: soldeUsd,
     equilibre,
     lignesCharges,
     lignesRessources,
     lignesChargesExclues,
     totalChargesExclues: roundMoney(
-      lignesChargesExclues.reduce((s, l) => s + l.montant, 0)
+      lignesChargesExclues.reduce((s, l) => s + l.montantCdf, 0)
     ),
+    totalChargesExcluesCdf: roundMoney(
+      lignesChargesExclues.reduce((s, l) => s + l.montantCdf, 0)
+    ),
+    totalChargesExcluesUsd: roundMoney(
+      lignesChargesExclues.reduce((s, l) => s + l.montantUsd, 0)
+    ),
+    detailSolde: detail,
   };
 }
 
@@ -432,6 +554,14 @@ export type CompteTresoLigne = {
   debits: number;
   credits: number;
   cloture: number;
+  ouvertureCdf: number;
+  ouvertureUsd: number;
+  debitsCdf: number;
+  debitsUsd: number;
+  creditsCdf: number;
+  creditsUsd: number;
+  clotureCdf: number;
+  clotureUsd: number;
 };
 
 function familleTreso(numero: string): CompteTresoLigne["famille"] {
@@ -441,92 +571,97 @@ function familleTreso(numero: string): CompteTresoLigne["famille"] {
   return "autre";
 }
 
-/** Solde trésorerie (débit − crédit) avant une date. */
-async function soldesTresoAvant(opts: {
-  avant: string | null;
-  exerciceId?: string | null;
-  axeProjetId?: string | null;
-}) {
-  // INNER JOIN + filtres en WHERE : un LEFT JOIN avec date dans le ON
-  // laissait SUM compter toutes les lignes (e NULL) → ouverture = solde total.
-  return query<{
-    numero: string;
-    libelle: string;
-    solde: string;
-  }>(
-    `SELECT c.numero, c.libelle,
-            COALESCE(SUM(
-              ROUND(l.debit * COALESCE(NULLIF(l.taux_cdf, 0), 1), 2) -
-              ROUND(l.credit * COALESCE(NULLIF(l.taux_cdf, 0), 1), 2)
-            ), 0)::text AS solde
-     FROM comptes c
-     LEFT JOIN (
-       SELECT l.compte_id,
-              l.debit, l.credit, l.taux_cdf, l.axe_projet_id
-       FROM lignes_ecriture l
-       INNER JOIN ecritures e ON e.id = l.ecriture_id
-       WHERE ($1::date IS NULL OR e.date_ecriture < $1::date)
-         AND ($2::uuid IS NULL OR e.exercice_id = $2)
-         AND ($3::uuid IS NULL OR l.axe_projet_id = $3)
-     ) l ON l.compte_id = c.id
-     WHERE c.actif = TRUE AND c.classe = 5
-     GROUP BY c.id, c.numero, c.libelle
-     ORDER BY c.numero`,
-    [opts.avant || null, opts.exerciceId || null, opts.axeProjetId || null]
-  );
-}
-
 /**
- * Réconciliation de trésorerie : ouverture, mouvements, clôture ;
- * rapprochement banques / caisse / mobile money.
+ * Réconciliation de trésorerie : ouverture, mouvements, clôture natifs CDF | USD.
  */
 export async function getRecoTresorerie(opts: PeriodeOpts) {
-  const [ouvRes, mvtRes] = await Promise.all([
-    soldesTresoAvant({
-      avant: opts.dateDebut || null,
-      exerciceId: opts.exerciceId,
-      axeProjetId: opts.axeProjetId,
+  const p = periodeEtats(opts);
+  const [ouvRes, mvt] = await Promise.all([
+    soldesTresoNatifAvant({
+      avant: p.dateDebut || null,
+      exerciceId: p.exerciceId,
+      axeProjetId: p.axeProjetId,
     }),
-    mouvementsParCompte({ ...opts, classes: [5] }),
+    mouvementsNatifPivot({ ...p, classes: [5] }),
   ]);
 
-  const ouvMap = new Map(
-    ouvRes.rows.map((r) => [r.numero, Number(r.solde)])
-  );
-  const mvtMap = new Map(
-    mvtRes.rows.map((r) => [
-      r.numero,
-      {
-        libelle: r.libelle,
-        debit: Number(r.total_debit),
-        credit: Number(r.total_credit),
-      },
-    ])
-  );
+  type Acc = {
+    libelle: string;
+    ouvCdf: number;
+    ouvUsd: number;
+    dCdf: number;
+    dUsd: number;
+    cCdf: number;
+    cUsd: number;
+  };
+  const acc = new Map<string, Acc>();
+  const ensure = (numero: string, libelle: string) => {
+    let a = acc.get(numero);
+    if (!a) {
+      a = {
+        libelle,
+        ouvCdf: 0,
+        ouvUsd: 0,
+        dCdf: 0,
+        dUsd: 0,
+        cCdf: 0,
+        cUsd: 0,
+      };
+      acc.set(numero, a);
+    }
+    return a;
+  };
 
-  const numeros = new Set([...ouvMap.keys(), ...mvtMap.keys()]);
+  for (const r of ouvRes.rows) {
+    const a = ensure(r.numero, r.libelle);
+    const solde = roundMoney(Number(r.solde));
+    if (String(r.devise).toUpperCase() === "USD") a.ouvUsd = roundMoney(a.ouvUsd + solde);
+    else a.ouvCdf = roundMoney(a.ouvCdf + solde);
+  }
+  for (const r of mvt) {
+    const a = ensure(r.numero, r.libelle);
+    a.dCdf = r.debitCdf;
+    a.dUsd = r.debitUsd;
+    a.cCdf = r.creditCdf;
+    a.cUsd = r.creditUsd;
+  }
+
   const comptes5 = await query<{ numero: string; libelle: string }>(
     `SELECT numero, libelle FROM comptes WHERE actif = TRUE AND classe = 5 ORDER BY numero`
   );
-  for (const c of comptes5.rows) numeros.add(c.numero);
-  const libByNum = new Map(comptes5.rows.map((c) => [c.numero, c.libelle]));
+  for (const c of comptes5.rows) ensure(c.numero, c.libelle);
 
   const lignes: CompteTresoLigne[] = [];
-  for (const numero of [...numeros].sort()) {
-    const ouv = roundMoney(ouvMap.get(numero) || 0);
-    const m = mvtMap.get(numero);
-    const debits = roundMoney(m?.debit || 0);
-    const credits = roundMoney(m?.credit || 0);
-    const cloture = roundMoney(ouv + debits - credits);
-    if (!ouv && !debits && !credits) continue;
+  for (const numero of [...acc.keys()].sort()) {
+    const a = acc.get(numero)!;
+    const clotureCdf = roundMoney(a.ouvCdf + a.dCdf - a.cCdf);
+    const clotureUsd = roundMoney(a.ouvUsd + a.dUsd - a.cUsd);
+    if (
+      !a.ouvCdf &&
+      !a.ouvUsd &&
+      !a.dCdf &&
+      !a.dUsd &&
+      !a.cCdf &&
+      !a.cUsd
+    ) {
+      continue;
+    }
     lignes.push({
       numero,
-      libelle: m?.libelle || libByNum.get(numero) || numero,
+      libelle: a.libelle,
       famille: familleTreso(numero),
-      ouverture: ouv,
-      debits,
-      credits,
-      cloture,
+      ouverture: a.ouvCdf,
+      debits: a.dCdf,
+      credits: a.cCdf,
+      cloture: clotureCdf,
+      ouvertureCdf: a.ouvCdf,
+      ouvertureUsd: a.ouvUsd,
+      debitsCdf: a.dCdf,
+      debitsUsd: a.dUsd,
+      creditsCdf: a.cCdf,
+      creditsUsd: a.cUsd,
+      clotureCdf,
+      clotureUsd,
     });
   }
 
@@ -536,28 +671,55 @@ export async function getRecoTresorerie(opts: PeriodeOpts) {
   const parFamille = (fam: CompteTresoLigne["famille"]) => {
     const ls = lignes.filter((l) => l.famille === fam);
     return {
-      ouverture: roundMoney(ls.reduce((s, l) => s + l.ouverture, 0)),
-      debits: roundMoney(ls.reduce((s, l) => s + l.debits, 0)),
-      credits: roundMoney(ls.reduce((s, l) => s + l.credits, 0)),
-      cloture: roundMoney(ls.reduce((s, l) => s + l.cloture, 0)),
+      ouverture: roundMoney(ls.reduce((s, l) => s + l.ouvertureCdf, 0)),
+      debits: roundMoney(ls.reduce((s, l) => s + l.debitsCdf, 0)),
+      credits: roundMoney(ls.reduce((s, l) => s + l.creditsCdf, 0)),
+      cloture: roundMoney(ls.reduce((s, l) => s + l.clotureCdf, 0)),
+      ouvertureCdf: roundMoney(ls.reduce((s, l) => s + l.ouvertureCdf, 0)),
+      ouvertureUsd: roundMoney(ls.reduce((s, l) => s + l.ouvertureUsd, 0)),
+      debitsCdf: roundMoney(ls.reduce((s, l) => s + l.debitsCdf, 0)),
+      debitsUsd: roundMoney(ls.reduce((s, l) => s + l.debitsUsd, 0)),
+      creditsCdf: roundMoney(ls.reduce((s, l) => s + l.creditsCdf, 0)),
+      creditsUsd: roundMoney(ls.reduce((s, l) => s + l.creditsUsd, 0)),
+      clotureCdf: roundMoney(ls.reduce((s, l) => s + l.clotureCdf, 0)),
+      clotureUsd: roundMoney(ls.reduce((s, l) => s + l.clotureUsd, 0)),
     };
   };
 
-  const totalOuverture = sum((l) => l.ouverture);
-  const totalDebits = sum((l) => l.debits);
-  const totalCredits = sum((l) => l.credits);
-  const totalCloture = sum((l) => l.cloture);
-  const controle = roundMoney(totalOuverture + totalDebits - totalCredits);
+  const totalOuvertureCdf = sum((l) => l.ouvertureCdf);
+  const totalOuvertureUsd = sum((l) => l.ouvertureUsd);
+  const totalDebitsCdf = sum((l) => l.debitsCdf);
+  const totalDebitsUsd = sum((l) => l.debitsUsd);
+  const totalCreditsCdf = sum((l) => l.creditsCdf);
+  const totalCreditsUsd = sum((l) => l.creditsUsd);
+  const totalClotureCdf = sum((l) => l.clotureCdf);
+  const totalClotureUsd = sum((l) => l.clotureUsd);
+  const controleCdf = roundMoney(
+    totalOuvertureCdf + totalDebitsCdf - totalCreditsCdf
+  );
+  const controleUsd = roundMoney(
+    totalOuvertureUsd + totalDebitsUsd - totalCreditsUsd
+  );
 
   return {
     titre: "Tableau de réconciliation de trésorerie",
-    norme: "OHADA SYCEBNL — disponibilités (classe 5)",
+    norme: "OHADA SYCEBNL — disponibilités (classe 5), soldes natifs CDF | USD",
     lignes,
-    totalOuverture,
-    totalDebits,
-    totalCredits,
-    totalCloture,
-    equilibreMouvements: Math.abs(controle - totalCloture) < 0.005,
+    totalOuverture: totalOuvertureCdf,
+    totalDebits: totalDebitsCdf,
+    totalCredits: totalCreditsCdf,
+    totalCloture: totalClotureCdf,
+    totalOuvertureCdf,
+    totalOuvertureUsd,
+    totalDebitsCdf,
+    totalDebitsUsd,
+    totalCreditsCdf,
+    totalCreditsUsd,
+    totalClotureCdf,
+    totalClotureUsd,
+    equilibreMouvements:
+      Math.abs(controleCdf - totalClotureCdf) < 0.005 &&
+      Math.abs(controleUsd - totalClotureUsd) < 0.005,
     banques: parFamille("banque"),
     caisse: parFamille("caisse"),
     mobile: parFamille("mobile"),
@@ -570,32 +732,27 @@ export type BudgetExecLigne = {
   code: string;
   libelle: string;
   compte_prefixe: string;
-  /** App. 22 (b) Budget de l’exercice */
   previsionnel: number;
-  /** App. 22 (c) Décaissement */
   decaissement: number;
-  /** App. 22 (d) Engagement (dettes / commandes) — 0 si non modélisé */
   engagement: number;
-  /** App. 22 (4) Réalisation = décaissement + engagement */
   realisation: number;
-  /** App. 22 (5) Crédit disponible = budget − réalisation */
   disponible: number;
-  /** App. 22 Exécution % = réalisation / budget */
   tauxExecution: number | null;
-  /** Alias rétrocompat UI */
   realise: number;
   ecart: number;
+  decaissementCdf: number;
+  decaissementUsd: number;
+  realisationCdf: number;
+  realisationUsd: number;
 };
 
 /**
- * Exécution budgétaire — App. 22 complet.
- * (b) budget · (c) décaissement · (d) engagement · (4)=c+d · (5)=b−4 · % =4/b
- * Engagement = solde créditeur fin des dettes liées (401/42/43/44/481…)
- *            + montant_engagement manuel éventuel.
- * Décaissement = réalisation brute − hausse des dettes liées (part payée).
+ * Exécution budgétaire — App. 22. Réalisé natif CDF | USD.
+ * Le budget saisi reste en CDF (mentionné à l’écran).
  */
 export async function getExecutionBudgetaire(opts: PeriodeOpts) {
-  const exerciceId = opts.exerciceId || null;
+  const p = periodeEtats(opts);
+  const exerciceId = p.exerciceId || null;
   const lignesBudget = await query<{
     id: string;
     code: string;
@@ -613,49 +770,59 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
        AND ($1::uuid IS NULL OR exercice_id = $1)
        AND ($2::uuid IS NULL OR axe_projet_id IS NULL OR axe_projet_id = $2)
      ORDER BY code`,
-    [exerciceId, opts.axeProjetId || null]
+    [exerciceId, p.axeProjetId || null]
   );
 
-  const mvt = await mouvementsParCompte({
-    ...opts,
+  const mvt = await mouvementsNatifPivot({
+    ...p,
     classes: [1, 2, 4, 6, 7],
   });
 
   const brutPourPrefixe = (prefixe: string) => {
-    const p = String(prefixe || "").trim();
-    if (!p) return 0;
-    let total = 0;
-    for (const r of mvt.rows) {
-      if (!r.numero.startsWith(p)) continue;
-      const d = Number(r.total_debit);
-      const c = Number(r.total_credit);
+    const pref = String(prefixe || "").trim();
+    let cdf = 0;
+    let usd = 0;
+    if (!pref) return { cdf, usd };
+    for (const r of mvt) {
+      if (!r.numero.startsWith(pref)) continue;
       if (isPrefixeRessourceEmploisRessources(r.numero) || /^7/.test(r.numero)) {
-        total += c - d;
+        cdf += r.creditCdf - r.debitCdf;
+        usd += r.creditUsd - r.debitUsd;
       } else {
-        total += d - c;
+        cdf += r.debitCdf - r.creditCdf;
+        usd += r.debitUsd - r.creditUsd;
       }
     }
-    return roundMoney(total);
+    return { cdf: roundMoney(cdf), usd: roundMoney(usd) };
   };
 
-  // Précharger hausses / soldes d’engagement par famille de préfixes dettes.
   const famillesEngagement = new Map<
     string,
-    { cloture: number; hausse: number }
+    { cloture: number; hausse: number; hausseUsd: number }
   >();
   const ensureFamille = async (key: string, prefixeLike: string[]) => {
     if (famillesEngagement.has(key)) return famillesEngagement.get(key)!;
     if (!prefixeLike.length) {
-      const z = { cloture: 0, hausse: 0 };
+      const z = { cloture: 0, hausse: 0, hausseUsd: 0 };
       famillesEngagement.set(key, z);
       return z;
     }
-    const h = await hausseDettesCrediteures({
-      ...opts,
-      prefixeLike,
-      exclure: key === "481" ? /^4813/ : undefined,
-    });
-    const val = { cloture: h.cloture, hausse: h.hausse };
+    const exclure = key === "481" ? /^4813/ : undefined;
+    const [h, hUsd] = await Promise.all([
+      hausseDettesCrediteures({
+        ...p,
+        prefixeLike,
+        devise: "CDF",
+        exclure,
+      }),
+      hausseDettesCrediteures({
+        ...p,
+        prefixeLike,
+        devise: "USD",
+        exclure,
+      }),
+    ]);
+    const val = { cloture: h.cloture, hausse: h.hausse, hausseUsd: hUsd.hausse };
     famillesEngagement.set(key, val);
     return val;
   };
@@ -668,22 +835,24 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
     const famKey = engPrefixes.join("|") || "none";
     const fam = await ensureFamille(famKey, engPrefixes);
     const manuel = roundMoney(Number(b.montant_engagement || 0));
-    // Engagement (d) = dettes ouvertes fin de période + saisie manuelle (commandes).
     const engagement = roundMoney(Math.max(0, fam.cloture) + Math.max(0, manuel));
-    // Décaissement (c) = part payée = brut − hausse dettes (min 0) ; ressources : brut cash.
     const isRessource =
-      /^(161|162|163|164|462|463|464|701|702|707|75)/.test(
+      /^(101|161|162|163|164|165|462|463|464|701|702|707|75)/.test(
         String(b.compte_prefixe || "")
       );
-    const decaissement = isRessource
-      ? Math.max(0, brut)
-      : roundMoney(Math.max(0, brut - fam.hausse));
-    const realisation = roundMoney(decaissement + engagement);
-    const disponible = roundMoney(previsionnel - realisation);
+    const decaissementCdf = isRessource
+      ? Math.max(0, brut.cdf)
+      : roundMoney(Math.max(0, brut.cdf - fam.hausse));
+    const decaissementUsd = isRessource
+      ? Math.max(0, brut.usd)
+      : roundMoney(Math.max(0, brut.usd - fam.hausseUsd));
+    const realisationCdf = roundMoney(decaissementCdf + engagement);
+    const realisationUsd = roundMoney(decaissementUsd);
+    const disponible = roundMoney(previsionnel - realisationCdf);
     const tauxExecution =
       previsionnel !== 0
-        ? roundMoney((realisation / previsionnel) * 100)
-        : realisation !== 0
+        ? roundMoney((realisationCdf / previsionnel) * 100)
+        : realisationCdf !== 0 || realisationUsd !== 0
           ? null
           : 0;
     lignes.push({
@@ -692,13 +861,17 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
       libelle: b.libelle,
       compte_prefixe: b.compte_prefixe,
       previsionnel,
-      decaissement,
+      decaissement: decaissementCdf,
       engagement,
-      realisation,
+      realisation: realisationCdf,
       disponible,
       tauxExecution,
-      realise: realisation,
-      ecart: roundMoney(realisation - previsionnel),
+      realise: realisationCdf,
+      ecart: roundMoney(realisationCdf - previsionnel),
+      decaissementCdf,
+      decaissementUsd,
+      realisationCdf,
+      realisationUsd,
     });
   }
 
@@ -735,7 +908,7 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
     tauxGlobal,
     sansBudget: lignes.length === 0,
     notes:
-      "Engagement = solde créditeur fin (401/42/43/44/481 selon préfixe) + montant_engagement manuel. Décaissement = brut − hausse dettes (emplois) ou encaissement (ressources).",
+      "Budget saisi en CDF. Réalisé : colonnes CDF et USD natives (pas de contrevaleur). Engagement dettes lu en CDF natif.",
   };
 }
 

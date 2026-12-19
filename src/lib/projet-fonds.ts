@@ -21,17 +21,27 @@ export function isCompteFondsUtilises(classe: number): boolean {
   return c === 2 || c === 6;
 }
 
+export type SoldesFondsNatif = {
+  recusCdf: number;
+  recusUsd: number;
+  utilisesCdf: number;
+  utilisesUsd: number;
+  disponibleCdf: number;
+  disponibleUsd: number;
+};
+
 export type SoldesFondsProjet = {
   axeId: string;
-  /** Fonds reçus / mis à disposition (écritures ; fonds propres = reçus). */
+  /** Fonds reçus / mis à disposition (écritures ; fonds propres = reçus). CV CDF pour le garde-fou. */
   fondsDecaisses: number;
-  /** Emplois / dépenses (écritures cl.6 + immobilisations cl.2). */
+  /** Emplois / dépenses (écritures cl.6 + immobilisations cl.2). CV CDF pour le garde-fou. */
   fondsUtilises: number;
-  /** Décaissés − utilisés ; jamais négatif en saisie (garde-fou). */
+  /** Décaissés − utilisés ; jamais négatif en saisie (garde-fou). CV CDF. */
   fondsDisponible: number;
   sourceDecaisses: "ecritures" | "aucun";
-  /** Soldes projet en contrevaleur CDF. */
+  /** Garde-fou : contrevaleur CDF (taux de ligne). Affichage = natif. */
   devise: "CDF";
+  natif: SoldesFondsNatif;
 };
 
 export type LigneImpactFonds = {
@@ -60,18 +70,25 @@ export type FondsProjetInsuffisantDetail = {
  * Pas de repli budget : le budget n’est pas un fonds reçu.
  */
 export async function getSoldesFondsParProjets(
-  exerciceId: string | null
+  exerciceId: string | null,
+  opts?: { dateDebut?: string | null; dateFin?: string | null }
 ): Promise<Record<string, SoldesFondsProjet>> {
   const mvt = await query<{
     axe_projet_id: string;
     numero: string;
     classe: number;
+    devise: string;
     total_debit: string;
     total_credit: string;
+    total_debit_cv: string;
+    total_credit_cv: string;
   }>(
     `SELECT l.axe_projet_id, c.numero, c.classe,
-            COALESCE(SUM(ROUND(l.debit * COALESCE(NULLIF(l.taux_cdf, 0), 1), 2)), 0)::text AS total_debit,
-            COALESCE(SUM(ROUND(l.credit * COALESCE(NULLIF(l.taux_cdf, 0), 1), 2)), 0)::text AS total_credit
+            COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF') AS devise,
+            COALESCE(SUM(l.debit), 0)::text AS total_debit,
+            COALESCE(SUM(l.credit), 0)::text AS total_credit,
+            COALESCE(SUM(ROUND(l.debit * COALESCE(NULLIF(l.taux_cdf, 0), 1), 2)), 0)::text AS total_debit_cv,
+            COALESCE(SUM(ROUND(l.credit * COALESCE(NULLIF(l.taux_cdf, 0), 1), 2)), 0)::text AS total_credit_cv
      FROM lignes_ecriture l
      JOIN comptes c ON c.id = l.compte_id
      JOIN ecritures e ON e.id = l.ecriture_id
@@ -85,8 +102,11 @@ export async function getSoldesFondsParProjets(
          )
        )
        AND ($1::uuid IS NULL OR e.exercice_id = $1)
-     GROUP BY l.axe_projet_id, c.numero, c.classe`,
-    [exerciceId]
+       AND ($2::date IS NULL OR e.date_ecriture >= $2::date)
+       AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
+     GROUP BY l.axe_projet_id, c.numero, c.classe,
+              COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF')`,
+    [exerciceId, opts?.dateDebut || null, opts?.dateFin || null]
   );
 
   const byId: Record<string, SoldesFondsProjet> = {};
@@ -100,6 +120,14 @@ export async function getSoldesFondsParProjets(
         fondsDisponible: 0,
         sourceDecaisses: "aucun",
         devise: "CDF",
+        natif: {
+          recusCdf: 0,
+          recusUsd: 0,
+          utilisesCdf: 0,
+          utilisesUsd: 0,
+          disponibleCdf: 0,
+          disponibleUsd: 0,
+        },
       };
     }
     return byId[id];
@@ -107,13 +135,20 @@ export async function getSoldesFondsParProjets(
 
   for (const r of mvt.rows) {
     const s = ensure(r.axe_projet_id);
+    const dCv = Number(r.total_debit_cv);
+    const cCv = Number(r.total_credit_cv);
     const d = Number(r.total_debit);
     const c = Number(r.total_credit);
+    const usd = String(r.devise || "CDF").toUpperCase() === "USD";
     if (isCompteFondsRecus(r.numero)) {
-      s.fondsDecaisses = roundMoney(s.fondsDecaisses + (c - d));
+      s.fondsDecaisses = roundMoney(s.fondsDecaisses + (cCv - dCv));
+      if (usd) s.natif.recusUsd = roundMoney(s.natif.recusUsd + (c - d));
+      else s.natif.recusCdf = roundMoney(s.natif.recusCdf + (c - d));
       if (s.fondsDecaisses !== 0) s.sourceDecaisses = "ecritures";
     } else if (isCompteFondsUtilises(r.classe)) {
-      s.fondsUtilises = roundMoney(s.fondsUtilises + (d - c));
+      s.fondsUtilises = roundMoney(s.fondsUtilises + (dCv - cCv));
+      if (usd) s.natif.utilisesUsd = roundMoney(s.natif.utilisesUsd + (d - c));
+      else s.natif.utilisesCdf = roundMoney(s.natif.utilisesCdf + (d - c));
     }
   }
 
@@ -121,6 +156,10 @@ export async function getSoldesFondsParProjets(
     s.fondsDecaisses = roundMoney(Math.max(0, s.fondsDecaisses));
     s.fondsUtilises = roundMoney(s.fondsUtilises);
     s.fondsDisponible = roundMoney(s.fondsDecaisses - s.fondsUtilises);
+    s.natif.recusCdf = roundMoney(Math.max(0, s.natif.recusCdf));
+    s.natif.recusUsd = roundMoney(Math.max(0, s.natif.recusUsd));
+    s.natif.disponibleCdf = roundMoney(s.natif.recusCdf - s.natif.utilisesCdf);
+    s.natif.disponibleUsd = roundMoney(s.natif.recusUsd - s.natif.utilisesUsd);
     if (s.fondsDecaisses > 0) s.sourceDecaisses = "ecritures";
   }
 

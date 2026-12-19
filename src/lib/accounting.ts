@@ -1,4 +1,5 @@
 import { query, withTransaction } from "./db";
+import { assertCanalJournal, type CanalEcriture } from "./canal-journal";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import {
   isBalanced as sycebnlIsBalanced,
@@ -72,7 +73,10 @@ export async function createEcritureEquilibree(input: {
   skipAutoNeutralisation?: boolean;
   /** Écriture de change USD↔CDF (taux admin) — seule pièce mixte autorisée. */
   ecritureChange?: boolean;
+  /** Seul le canal journal (saisie / sync de la même saisie) est accepté. */
+  canal: CanalEcriture;
 }) {
+  assertCanalJournal(input.canal);
   await ensureSycebnlSchema();
   return withTransaction(async (q) => {
     const exercice = await q<{
@@ -666,6 +670,7 @@ export async function getBalance(opts?: {
   dateDebut?: string;
   dateFin?: string;
   exerciceId?: string;
+  axeProjetId?: string;
   /**
    * Si true avec exerciceId : restreint aussi aux dates.
    * Défaut false — la balance d’un exercice inclut toutes ses écritures
@@ -676,6 +681,7 @@ export async function getBalance(opts?: {
   const dateDebut = opts?.dateDebut || null;
   const dateFin = opts?.dateFin || null;
   const exerciceId = opts?.exerciceId || null;
+  const axeProjetId = opts?.axeProjetId || null;
   // Exercice ouvert : ne pas exclure les écritures datées hors bornes calendaires.
   const applyDates = !exerciceId || opts?.strictDates === true;
   // Soldes par compte × devise de ligne (trésorerie MULTI = 2 soldes, même numéro).
@@ -711,6 +717,7 @@ export async function getBalance(opts?: {
              AND ($2::date IS NULL OR e.date_ecriture <= $2::date)
            )
          )
+         AND ($5::uuid IS NULL OR l.axe_projet_id = $5)
      ) m ON m.compte_id = c.id
      WHERE c.actif = TRUE
        AND COALESCE(c.autorise_saisie, TRUE) = TRUE
@@ -718,7 +725,7 @@ export async function getBalance(opts?: {
               COALESCE(NULLIF(m.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')
      ORDER BY c.numero,
               COALESCE(NULLIF(m.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')`,
-    [dateDebut, dateFin, exerciceId, applyDates]
+    [dateDebut, dateFin, exerciceId, applyDates, axeProjetId]
   );
 }
 
@@ -871,7 +878,10 @@ export async function getEtatParClasses(opts: {
   dateDebut?: string;
   dateFin?: string;
   exerciceId?: string;
+  axeProjetId?: string;
+  strictDates?: boolean;
 }) {
+  const applyDates = !opts.exerciceId || opts.strictDates !== false;
   return query<{
     classe: number;
     numero: string;
@@ -882,25 +892,38 @@ export async function getEtatParClasses(opts: {
     solde: string;
   }>(
     `SELECT c.classe, c.numero, c.libelle,
-            COALESCE(c.devise, 'CDF') AS devise,
+            COALESCE(NULLIF(TRIM(m.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF') AS devise,
             COALESCE(SUM(m.debit),0)::text AS total_debit,
             COALESCE(SUM(m.credit),0)::text AS total_credit,
             (COALESCE(SUM(m.debit),0) - COALESCE(SUM(m.credit),0))::text AS solde
      FROM comptes c
      LEFT JOIN (
-       SELECT l.compte_id, l.debit, l.credit
+       SELECT l.compte_id, l.debit, l.credit, l.devise
        FROM lignes_ecriture l
        JOIN ecritures e ON e.id = l.ecriture_id
-       WHERE ($2::date IS NULL OR e.date_ecriture >= $2::date)
-         AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
-         AND ($4::uuid IS NULL OR e.exercice_id = $4)
+       WHERE ($4::uuid IS NULL OR e.exercice_id = $4)
+         AND (
+           $5::boolean = FALSE
+           OR (
+             ($2::date IS NULL OR e.date_ecriture >= $2::date)
+             AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
+           )
+         )
+         AND ($6::uuid IS NULL OR l.axe_projet_id = $6)
      ) m ON m.compte_id = c.id
      WHERE c.actif = TRUE
-       AND c.devise IS NOT NULL
        AND c.classe = ANY($1::int[])
-     GROUP BY c.classe, c.id, c.numero, c.libelle, c.devise
+     GROUP BY c.classe, c.id, c.numero, c.libelle,
+              COALESCE(NULLIF(TRIM(m.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF')
      ORDER BY c.classe, c.numero`,
-    [opts.classes, opts.dateDebut || null, opts.dateFin || null, opts.exerciceId || null]
+    [
+      opts.classes,
+      opts.dateDebut || null,
+      opts.dateFin || null,
+      opts.exerciceId || null,
+      applyDates,
+      opts.axeProjetId || null,
+    ]
   );
 }
 

@@ -10,6 +10,9 @@ export type PeriodeOpts = {
   dateFin?: string | null;
   exerciceId?: string | null;
   axeProjetId?: string | null;
+  strictDates?: boolean;
+  /** Filtrer une devise native ; défaut = toutes (agrégat natif, pas de CV). */
+  devise?: "CDF" | "USD" | null;
 };
 
 function roundMoney(n: number) {
@@ -29,22 +32,28 @@ export async function soldesCrediteursParPrefixe(
   const dateOp = opts.mode === "avant" ? "<" : "<=";
   const dateParam =
     opts.mode === "avant" ? opts.dateDebut || null : opts.dateFin || null;
-  const likeSql = patterns.map((_, i) => `c.numero LIKE $${i + 4}`).join(" OR ");
+  const likeSql = patterns.map((_, i) => `c.numero LIKE $${i + 6}`).join(" OR ");
+  const applyDates = !opts.exerciceId || opts.strictDates !== false;
 
   const res = await query<{ numero: string; solde: string }>(
     `SELECT c.numero,
-            COALESCE(SUM(
-              ROUND(l.credit * COALESCE(NULLIF(l.taux_cdf, 0), 1), 2) -
-              ROUND(l.debit * COALESCE(NULLIF(l.taux_cdf, 0), 1), 2)
-            ), 0)::text AS solde
+            COALESCE(SUM(l.credit - l.debit), 0)::text AS solde
      FROM comptes c
      LEFT JOIN (
-       SELECT l.compte_id, l.debit, l.credit, l.taux_cdf
+       SELECT l.compte_id, l.debit, l.credit, l.devise
        FROM lignes_ecriture l
        INNER JOIN ecritures e ON e.id = l.ecriture_id
-       WHERE ($1::date IS NULL OR e.date_ecriture ${dateOp} $1::date)
+       JOIN comptes cx ON cx.id = l.compte_id
+       WHERE (
+           $5::boolean = FALSE
+           OR ($1::date IS NULL OR e.date_ecriture ${dateOp} $1::date)
+         )
          AND ($2::uuid IS NULL OR e.exercice_id = $2)
          AND ($3::uuid IS NULL OR l.axe_projet_id = $3)
+         AND (
+           $4::text IS NULL
+           OR COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(cx.devise), ''), 'CDF'), 'CDF') = $4
+         )
      ) l ON l.compte_id = c.id
      WHERE c.actif = TRUE
        AND (${likeSql})
@@ -53,6 +62,8 @@ export async function soldesCrediteursParPrefixe(
       dateParam,
       opts.exerciceId || null,
       opts.axeProjetId || null,
+      opts.devise || null,
+      applyDates,
       ...patterns.map((p) => `${p}%`),
     ]
   );
@@ -106,25 +117,34 @@ export async function mouvementCreditNet(
 ) {
   const patterns = opts.prefixeLike;
   if (!patterns.length) return 0;
+  const applyDates = !opts.exerciceId || opts.strictDates !== false;
   const res = await query<{ mvt: string }>(
-    `SELECT COALESCE(SUM(
-       ROUND(l.credit * COALESCE(NULLIF(l.taux_cdf, 0), 1), 2) -
-       ROUND(l.debit * COALESCE(NULLIF(l.taux_cdf, 0), 1), 2)
-     ), 0)::text AS mvt
+    `SELECT COALESCE(SUM(l.credit - l.debit), 0)::text AS mvt
      FROM comptes c
      JOIN lignes_ecriture l ON l.compte_id = c.id
      JOIN ecritures e ON e.id = l.ecriture_id
      WHERE c.actif = TRUE
-       AND (${patterns.map((_, i) => `c.numero LIKE $${i + 5}`).join(" OR ")})
-       AND ($1::date IS NULL OR e.date_ecriture >= $1::date)
-       AND ($2::date IS NULL OR e.date_ecriture <= $2::date)
+       AND (${patterns.map((_, i) => `c.numero LIKE $${i + 7}`).join(" OR ")})
        AND ($3::uuid IS NULL OR e.exercice_id = $3)
-       AND ($4::uuid IS NULL OR l.axe_projet_id = $4)`,
+       AND (
+         $5::boolean = FALSE
+         OR (
+           ($1::date IS NULL OR e.date_ecriture >= $1::date)
+           AND ($2::date IS NULL OR e.date_ecriture <= $2::date)
+         )
+       )
+       AND ($4::uuid IS NULL OR l.axe_projet_id = $4)
+       AND (
+         $6::text IS NULL
+         OR COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF') = $6
+       )`,
     [
       opts.dateDebut || null,
       opts.dateFin || null,
       opts.exerciceId || null,
       opts.axeProjetId || null,
+      applyDates,
+      opts.devise || null,
       ...patterns.map((p) => `${p}%`),
     ]
   );

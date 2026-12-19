@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { canSaisirEcritures } from "@/lib/roles";
 import { createEcritureEquilibree } from "@/lib/accounting";
+import { CANAL_JOURNAL } from "@/lib/canal-journal";
 import { query } from "@/lib/db";
 
 export async function GET() {
@@ -77,6 +78,7 @@ export async function POST(req: Request) {
       : "";
     const piece = body?.piece ? String(body.piece).trim() : "";
     const created = await createEcritureEquilibree({
+      canal: CANAL_JOURNAL,
       journalCode: String(body?.journalCode || "OD"),
       dateEcriture: String(body?.dateEcriture || ""),
       piece: piece || undefined,
@@ -121,6 +123,8 @@ export async function POST(req: Request) {
       COMPTES_CHANGE_MANQUANTS:
         "Comptes de change manquants (478100, 478200, 676000, 776000). Rechargez la page après mise à jour du plan.",
       SENS_CHANGE_INVALIDE: "Sens de change invalide (USD → CDF ou CDF → USD).",
+      CANAL_JOURNAL_REQUIS:
+        "Écriture refusée : toutes les pièces passent par Saisie d’écritures (journal unique).",
       BILAN_DESEQUILIBRE:
         "Écriture refusée : elle déséquilibrerait le bilan (actif ≠ passif). Vérifiez les comptes et les montants.",
       LIGNE_INVALIDE: "Chaque ligne doit avoir soit un débit, soit un crédit.",

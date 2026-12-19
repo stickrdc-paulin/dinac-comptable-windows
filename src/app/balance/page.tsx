@@ -6,17 +6,20 @@ import { BalanceClient } from "./BalanceClient";
 export default async function BalancePage({
   searchParams,
 }: {
-  searchParams: Promise<{ debut?: string; fin?: string }>;
+  searchParams: Promise<{ debut?: string; fin?: string; projet?: string }>;
 }) {
   const sp = await searchParams;
   const exercice = await getExerciceCourant();
   const dateDebut = sp.debut || exercice?.dateDebut || "";
   const dateFin = sp.fin || exercice?.dateFin || "";
+  const axeProjetId = sp.projet || "";
 
   const balance = await getBalance({
     dateDebut: dateDebut || undefined,
     dateFin: dateFin || undefined,
     exerciceId: exercice?.id,
+    axeProjetId: axeProjetId || undefined,
+    strictDates: true,
   });
 
   return (
