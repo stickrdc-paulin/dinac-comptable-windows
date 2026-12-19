@@ -209,7 +209,7 @@ export async function POST(req: Request) {
         "Compte parent sans sous-compte pour cette devise — créez CDF et USD au plan.";
     } else if (msg.startsWith("DEVISE_COMPTE_INCOMPATIBLE")) {
       erreur =
-        "Devise incompatible avec le compte. Un compte CDF hors trésorerie n’accepte que le CDF ; l’USD se dépose sur la trésorerie (solde USD).";
+        "La devise de la ligne doit être CDF ou USD. Un numéro de compte porte les deux devises ; le change reste une écriture de conversion.";
     }
     return NextResponse.json({ erreur }, { status: 400 });
   }

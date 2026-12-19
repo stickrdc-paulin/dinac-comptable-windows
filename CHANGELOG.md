@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.20 — 19 déc. 2026
+- Listes de comptes : **numéro — libellé**, sans coller `(CDF)` / `(USD)` / `MULTI` au nom.
+- Un numéro porte CDF et USD. La **devise de la pièce / de la ligne** décide. Ligne unique : la devise de la somme s’applique aux deux comptes.
+- Conservé : équilibre natif CDF et USD, plan centralisé, change seulement à la conversion, procédures 0.1.19.
+
 ### 0.1.19 — 19 déc. 2026
 - Avant **Enregistrer**, la saisie affiche le **disponible actuel** et le **disponible après opération**, en CDF et en USD (0,00 si zéro).
 - Visible sur opérations mixtes (paiement, encaissement, change), ligne unique et multi-lignes dès qu’un compte de trésorerie est choisi.

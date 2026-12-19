@@ -192,7 +192,7 @@ export async function ensureComptesTresorerieCles(creePar?: string | null) {
        ON CONFLICT (numero) DO UPDATE SET
          actif = TRUE,
          autorise_saisie = CASE
-           WHEN comptes.devise IS NULL THEN FALSE
+           WHEN COALESCE(comptes.autorise_saisie, TRUE) = FALSE THEN FALSE
            ELSE TRUE
          END,
          referentiel = 'SYCEBNL',
@@ -247,7 +247,8 @@ export async function listerSoldesTresorerie(
      LEFT JOIN ecritures e
        ON e.id = l.ecriture_id
       AND ($1::uuid IS NULL OR e.exercice_id = $1)
-     WHERE c.actif = TRUE AND c.classe = 5 AND c.devise IS NOT NULL
+     WHERE c.actif = TRUE AND c.classe = 5
+       AND COALESCE(c.autorise_saisie, TRUE) = TRUE
      GROUP BY c.id
      ORDER BY c.numero`,
     [eid]

@@ -1,9 +1,10 @@
 /**
  * Hiérarchie / devises comptes DINAC.
  *
- * Modèle Stick : trésorerie cl.5 = **un numéro → deux soldes** (CDF + USD)
- * portés par les lignes d’écriture. Pas de sous-comptes / numéros séparés.
- * (Un parent structurel sans saisie peut exister pour d’autres regroupements.)
+ * Modèle Stick : **un numéro → CDF et USD**. La devise de la ligne / de la
+ * pièce décide. Pas de sous-comptes séparés. Un parent structurel sans saisie
+ * peut exister pour d’autres regroupements.
+ * La trésorerie (cl. 5) reste le seul lieu du change.
  */
 import { normalizeDevise, type DeviseCode } from "./currency";
 
@@ -35,8 +36,8 @@ export function isCompteParent(c: {
 }
 
 /**
- * Compte trésorerie à soldes multi-devises (même numéro).
- * devise NULL + saisie autorisée, ou classe 5 (caisse / banque / MM).
+ * Compte de trésorerie (change / règlement). Tous les comptes saisissables
+ * portent CDF et USD ; seuls caisse / banque / MM sont de la trésorerie.
  */
 export function isCompteTresoMultiDevise(c: {
   devise?: string | null;
@@ -45,15 +46,20 @@ export function isCompteTresoMultiDevise(c: {
   numero?: string | null;
 }): boolean {
   if (c.autorise_saisie === false) return false;
-  const d = c.devise;
-  if (d == null || String(d).trim() === "") return true;
   const classe = Number(c.classe);
   if (classe === 5) return true;
   const n = String(c.numero || "");
   return /^(52|53|54|55|57|58)/.test(n);
 }
 
-/** Compte feuille mono-devise (hors trésorerie multi). */
+/** Compte saisissable : un numéro, soldes CDF et USD portés par les lignes. */
+export function isCompteSaisieBiDevise(c: {
+  autorise_saisie?: boolean | null;
+}): boolean {
+  return c.autorise_saisie !== false;
+}
+
+/** Compte feuille mono-devise (conservé pour l’ancien modèle sous-comptes). */
 export function isCompteFeuille(c: {
   devise?: string | null;
   autorise_saisie?: boolean | null;
@@ -85,6 +91,23 @@ export function numerosSousComptesSuggeres(numeroParent: string): {
 export function libelleDeviseCompte(devise: string | null | undefined): string {
   if (devise == null || String(devise).trim() === "") return "MULTI";
   return normalizeDevise(devise);
+}
+
+/** Affichage plan : un numéro saisissable porte CDF et USD. */
+export function libelleDevisesCompte(c: {
+  devise?: string | null;
+  autorise_saisie?: boolean | null;
+}): string {
+  if (c.autorise_saisie === false) return "Regroupement";
+  return "CDF + USD";
+}
+
+/** Libellé de choix : numéro et nom, sans coller une devise au compte. */
+export function libelleCompteChoix(c: {
+  numero: string;
+  libelle: string;
+}): string {
+  return `${String(c.numero || "").trim()} — ${String(c.libelle || "").trim()}`;
 }
 
 /** Devise effective d’une ligne (priorité ligne, sinon compte, défaut CDF). */

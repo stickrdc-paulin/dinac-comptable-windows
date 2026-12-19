@@ -84,10 +84,15 @@ export async function PUT(req: Request, ctx: Ctx) {
       ? Boolean(body.autorise_saisie)
       : Boolean(current.autorise_saisie);
 
-  // Parent bi-devises : pas de devise, pas de saisie (pas de solde multi-devises).
-  if (resteParent || devise === null) {
+  // Parent de regroupement : pas de saisie. Compte saisissable : CDF + USD (devise NULL).
+  if (resteParent) {
     devise = null;
     autoriseSaisie = false;
+  } else if (devise === null) {
+    devise = null;
+    if (body?.autorise_saisie === undefined) {
+      autoriseSaisie = true;
+    }
   } else {
     devise = normalizeDevise(devise);
     if (body?.autorise_saisie === undefined && current.parent_id) {

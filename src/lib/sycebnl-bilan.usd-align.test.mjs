@@ -111,6 +111,8 @@ describe("bilan USD natifs alignés Balance (16500)", () => {
     });
     const l = findLigne(bilan, "16500");
     assert.ok(l, "16500 doit apparaître au bilan");
+    assert.equal(l.libelle, "Fond affecté à un projet specique");
+    assert.doesNotMatch(String(l.libelle), /\(USD\)|\(CDF\)/);
     assert.equal(Number(l.montantUsd), 300000);
     assert.equal(Number(l.montantCdf), 0);
     // Contrevaleur d’équilibre (pas affichée comme CDF natif) : 300000 * 2300

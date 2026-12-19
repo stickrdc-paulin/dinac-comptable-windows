@@ -30,11 +30,9 @@ function tauxLigne(l) {
   return t > 0 ? t : 1;
 }
 
-/** Compte trésorerie à double soldes (un numéro → CDF + USD). */
+/** Compte trésorerie (classe 5). Tous les comptes saisissables portent CDF + USD. */
 function isCompteTresoMultiDevise(c) {
   if (c && c.autorise_saisie === false) return false;
-  const d = c && c.devise;
-  if (d == null || String(d).trim() === "") return true;
   if (Number(c.classe) === 5) return true;
   const n = String((c && c.numero) || "");
   return /^(52|53|54|55|57|58)/.test(n);
@@ -137,10 +135,8 @@ function lignePoste(c, montant, libelleSuffix, extras) {
         : "CDF"
       : normalizeDeviseCode(c.devise);
   const base = libelleSuffix ? `${c.libelle}${libelleSuffix}` : c.libelle;
-  const libelle =
-    multi || deviseCompte === "MULTI" || deviseCompte === "CDF"
-      ? base
-      : `${base} (${deviseCompte})`;
+  // Un numéro porte CDF et USD : ne pas coller la devise stockée au libellé.
+  const libelle = base;
   const out = {
     numero: c.numero,
     libelle,
