@@ -122,12 +122,13 @@ export default async function EcrituresPage({
     <AppFrame>
       <h1>Saisie d&apos;écritures</h1>
       <p className="page-sub">
-        Le journal (AC, BQ, CA, MM, OD, VE) ouvre la pièce et ordonne
-        le formulaire. Choix des comptes, change et clôture. Le
-        choix des comptes s’ouvre en une contrepartie et une
-        trésorerie. Ajouter une ligne conserve la saisie et ajoute
-        un autre bénéficiaire et une autre source de fonds.
-        Les lignes ajoutées suivent la devise de l’obligation et
+        Le journal (Achats, Ventes, Trésorerie, Opérations diverses)
+        ouvre la pièce et ordonne le formulaire. Dans Trésorerie, le
+        compte reste caisse, banque ou mobile money. Choix des comptes,
+        change et clôture. Le choix des comptes s’ouvre en une
+        contrepartie et une trésorerie. Ajouter une ligne conserve la
+        saisie et ajoute un autre bénéficiaire et une autre source de
+        fonds. Les lignes ajoutées suivent la devise de l’obligation et
         Comment régler. Plan comptable centralisé, axes, pièces jointes.
       </p>
       <EcrituresClient

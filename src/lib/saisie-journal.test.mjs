@@ -19,14 +19,22 @@ import {
   ordreModesJournal,
   ordonnerJournauxSaisie,
   prefixeTresoJournal,
+  journalEnregistrementTreso,
+  journalSaisieDepuisCode,
+  journauxVisiblesSaisie,
 } from "./saisie-journal.ts";
 
 test("le journal caisse, banque ou MM est une trésorerie", () => {
   assert.equal(estJournalTresorerie("CA"), true);
   assert.equal(estJournalTresorerie("bq"), true);
   assert.equal(estJournalTresorerie("MM"), true);
+  assert.equal(estJournalTresorerie("TR"), true);
   assert.equal(estJournalTresorerie("AC"), false);
   assert.equal(estJournalTresorerie("OD"), false);
+  assert.equal(journalSaisieDepuisCode("BQ"), "TR");
+  assert.equal(journalSaisieDepuisCode("CA"), "TR");
+  assert.equal(journalSaisieDepuisCode("MM"), "TR");
+  assert.equal(journalSaisieDepuisCode("VE"), "VE");
 });
 
 test("préfixe trésorerie du journal", () => {
@@ -57,6 +65,23 @@ test("CA ne propose que la caisse, avec repli si le plan n’a pas 53", () => {
   assert.equal(compteEstTresoJournal("531000", "CA"), true);
   assert.equal(compteEstTresoJournal("521000", "CA"), false);
   assert.equal(compteEstTresoJournal("521000", "AC"), true);
+});
+
+test("Trésorerie propose caisse, banque et mobile money", () => {
+  const comptes = [
+    { numero: "521000" },
+    { numero: "531000" },
+    { numero: "571000" },
+    { numero: "401100" },
+  ];
+  assert.deepEqual(
+    filtrerTresoJournal(comptes, "TR").map((c) => c.numero),
+    ["521000", "531000", "571000"]
+  );
+  assert.equal(compteEstTresoJournal("571000", "TR"), true);
+  assert.equal(journalEnregistrementTreso("521000"), "BQ");
+  assert.equal(journalEnregistrementTreso("531000"), "CA");
+  assert.equal(journalEnregistrementTreso("571000"), "MM");
 });
 
 test("défaut d’opération : règlement, sens selon le journal", () => {
@@ -94,7 +119,7 @@ test("modes moteur inchangés", () => {
   assert.equal(modeSaisieDepuisJournal("multi"), "multi");
 });
 
-test("ordre Sage des journaux AC BQ CA MM OD VE", () => {
+test("ordre de saisie AC VE Trésorerie OD", () => {
   const ordered = ordonnerJournauxSaisie([
     { code: "VE" },
     { code: "OD" },
@@ -105,12 +130,28 @@ test("ordre Sage des journaux AC BQ CA MM OD VE", () => {
   ]);
   assert.deepEqual(
     ordered.map((j) => j.code),
-    ["AC", "BQ", "CA", "MM", "OD", "VE"]
+    ["AC", "VE", "CA", "MM", "BQ", "OD"]
+  );
+  assert.deepEqual(
+    journauxVisiblesSaisie([
+      { code: "VE", libelle: "Ventes" },
+      { code: "OD", libelle: "OD" },
+      { code: "CA", libelle: "Caisse" },
+      { code: "AC", libelle: "Achats" },
+      { code: "MM", libelle: "Mobile Money" },
+      { code: "BQ", libelle: "Banque" },
+    ]),
+    [
+      { code: "AC", libelle: "Achats" },
+      { code: "VE", libelle: "Ventes" },
+      { code: "TR", libelle: "Trésorerie" },
+      { code: "OD", libelle: "Opérations diverses" },
+    ]
   );
 });
 
 test("le journal ouvre Choix des comptes, Change et Clôture", () => {
-  for (const code of ["AC", "BQ", "CA", "MM", "OD", "VE"]) {
+  for (const code of ["AC", "BQ", "CA", "MM", "OD", "VE", "TR"]) {
     assert.deepEqual(ordreModesJournal(code), [
       "reglement",
       "change",
@@ -250,7 +291,8 @@ test("ligne ajoutée : bénéficiaire suit l’obligation, source suit Comment r
 });
 
 test("notes de rôle du journal", () => {
-  assert.match(noteRoleJournal("CA"), /trésorerie de ce journal/);
+  assert.match(noteRoleJournal("CA"), /Trésorerie/);
+  assert.match(noteRoleJournal("TR"), /caisse, banque ou mobile money/);
   assert.match(noteRoleJournal("AC"), /achats/i);
   assert.match(noteRoleJournal("VE"), /ventes/i);
   assert.match(noteRoleJournal("OD"), /opérations internes/i);

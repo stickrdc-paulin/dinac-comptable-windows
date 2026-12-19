@@ -58,13 +58,16 @@ const FAQ = [
             Ordonnateur, Validateur ou Préparateur).
           </li>
           <li>
-            Choisir d’abord le journal (AC, BQ, CA, MM, OD, VE) : il ouvre
+            Choisir d’abord le journal : Achats, Ventes, Trésorerie
+            ou Opérations diverses. Banque, caisse et mobile money
+            s’appellent Trésorerie. Dans ce journal, le compte reste
+            caisse, banque ou mobile money. Le journal ouvre
             la pièce et ordonne le formulaire. Choix des comptes,
             change et clôture. Le choix des comptes s’ouvre en une
             contrepartie et une trésorerie. Ajouter une ligne
             conserve comptes, montants, libellé, date et axes, et
             ajoute un autre bénéficiaire et une autre source (banque
-            et caisse).             Les lignes ajoutées n’ont pas de devise à choisir :
+            et caisse). Les lignes ajoutées n’ont pas de devise à choisir :
             elles suivent la devise de l’obligation et Comment régler.
             Une ligne vide ne bloque pas si la pièce est
             déjà équilibrée. Si la pièce n’est pas équilibrée, le montant
@@ -100,8 +103,8 @@ const FAQ = [
         <ol>
           <li>
             Menu Saisie →{" "}
-            <Link href="/ecritures">Saisie d&apos;écritures</Link> (journal CA
-            ou BQ).
+            <Link href="/ecritures">Saisie d&apos;écritures</Link> (journal
+            Trésorerie).
           </li>
           <li>
             Débit : caisse <strong>531000</strong> ou banque{" "}
