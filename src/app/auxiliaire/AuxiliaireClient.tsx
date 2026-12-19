@@ -14,6 +14,11 @@ import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { libelleJournalAffiche } from "@/lib/saisie-journal";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { montantDeviseTri } from "@/lib/tri-tableau";
+import {
+  analyserSelectionLettrage,
+  SEUIL_ECART_DEFAUT,
+  type GroupeLettrage,
+} from "@/lib/lettrage-auto";
 
 type Compte = { id: string; numero: string; libelle: string };
 type Tiers = {
@@ -63,6 +68,11 @@ export function AuxiliaireClient({
   const [selectedLignes, setSelectedLignes] = useState<string[]>([]);
   const [codeLettrage, setCodeLettrage] = useState("A");
   const [typeTiers, setTypeTiers] = useState<TiersType>("fournisseur");
+  const [seuilEcart, setSeuilEcart] = useState(String(SEUIL_ECART_DEFAUT));
+  const [propositions, setPropositions] = useState<GroupeLettrage[] | null>(
+    null
+  );
+  const [groupesCoches, setGroupesCoches] = useState<string[]>([]);
 
   const selected = useMemo(
     () => tiers.find((t) => t.id === selectedId) || null,
@@ -193,6 +203,137 @@ export function AuxiliaireClient({
     setSelectedLignes((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
+  }
+
+  const mouvementsLettrage = useMemo(
+    () =>
+      mouvements.map((m) => ({
+        ligneId: m.ligne_id,
+        date: m.date_ecriture,
+        debit: m.debit,
+        credit: m.credit,
+        devise: m.devise,
+        lettrage: m.lettrage,
+        libelle: m.libelle,
+        numero: m.numero_ecriture,
+      })),
+    [mouvements]
+  );
+  const selectionEcart = useMemo(
+    () =>
+      analyserSelectionLettrage(
+        mouvementsLettrage,
+        selectedLignes,
+        Number(String(seuilEcart).replace(",", ".")) || 0
+      ),
+    [mouvementsLettrage, selectedLignes, seuilEcart]
+  );
+
+  async function proposerAuto() {
+    if (!selected) return;
+    setErreur("");
+    setOk("");
+    const res = await fetch("/api/tiers/lettrage/proposer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tiersId: selected.id,
+        seuilEcart: Number(String(seuilEcart).replace(",", ".")) || 0,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErreur(data.erreur || "Proposition impossible.");
+      return;
+    }
+    const groupes = Array.isArray(data.groupes) ? data.groupes : [];
+    setPropositions(groupes);
+    setGroupesCoches(
+      groupes
+        .filter((g: GroupeLettrage) => g.equilibre)
+        .map((g: GroupeLettrage) => g.code)
+    );
+    setOk(
+      groupes.length === 0
+        ? "Aucun rapprochement proposé. Rien n’a été lettré."
+        : `${groupes.length} rapprochement(s) proposé(s). Rien n’est lettré tant que vous ne validez pas.`
+    );
+  }
+
+  async function validerPropositions() {
+    if (!selected || !propositions) return;
+    const groupes = propositions.filter(
+      (g) => g.equilibre && groupesCoches.includes(g.code)
+    );
+    if (groupes.length === 0) {
+      setErreur("Cochez au moins un rapprochement équilibré à valider.");
+      return;
+    }
+    setErreur("");
+    const res = await fetch("/api/tiers/lettrage/appliquer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tiersId: selected.id,
+        groupes: groupes.map((g) => ({ code: g.code, ligneIds: g.ligneIds })),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErreur(data.erreur || "Validation impossible.");
+      return;
+    }
+    setPropositions(null);
+    setGroupesCoches([]);
+    setOk(`Lettrage validé : ${(data.codes || []).join(", ")}`);
+    router.refresh();
+  }
+
+  async function enregistrerEcart(groupe: GroupeLettrage) {
+    if (!selected || !groupe.ecritureEcart) return;
+    if (
+      !confirm(
+        `Enregistrer l’écriture d’écart de ${formatMontantDevise(
+          groupe.ecritureEcart.montant,
+          groupe.devise
+        )} et lettrer ces mouvements ?`
+      )
+    ) {
+      return;
+    }
+    setErreur("");
+    const res = await fetch("/api/tiers/lettrage/ecart", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tiersId: selected.id,
+        ligneIds: groupe.ligneIds,
+        code: groupe.code === "SEL" ? codeLettrage : groupe.code,
+        seuilEcart: Number(String(seuilEcart).replace(",", ".")) || 0,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErreur(data.erreur || "Écriture d’écart impossible.");
+      return;
+    }
+    setPropositions(null);
+    setSelectedLignes([]);
+    setOk(
+      `Écriture d’écart n° ${data.numero} enregistrée. Lettrage ${data.code}.`
+    );
+    router.refresh();
+  }
+
+  function libelleLigne(id: string) {
+    const m = mouvements.find((x) => x.ligne_id === id);
+    if (!m) return id;
+    const montant =
+      Number(m.debit) > 0
+        ? formatMontantDevise(m.debit, normalizeDevise(m.devise))
+        : formatMontantDevise(m.credit, normalizeDevise(m.devise));
+    const sens = Number(m.debit) > 0 ? "Débit" : "Crédit";
+    return `${m.date_ecriture} · n° ${m.numero_ecriture} · ${sens} ${montant} · ${m.libelle}`;
   }
 
   return (
@@ -344,6 +485,139 @@ export function AuxiliaireClient({
             {selected.compte_numero || "—"}. Cochez pour lettrer.
           </p>
           {canWrite ? (
+            <div
+              className="panel"
+              style={{ marginBottom: "0.75rem", padding: "0.75rem" }}
+              data-testid="lettrage-auto"
+            >
+              <h3 style={{ marginTop: 0 }}>Lettrage automatique</h3>
+              <p className="muted" style={{ marginTop: 0 }}>
+                Propose le rapprochement des mouvements de ce tiers quand les
+                montants se compensent, en CDF ou en USD, sans convertir une
+                devise dans l’autre. Rien n’est lettré tant que vous ne validez
+                pas.
+              </p>
+              <div className="actions" style={{ marginBottom: "0.5rem" }}>
+                <label
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: "0.35rem",
+                  }}
+                >
+                  Écart maximal
+                  <input
+                    value={seuilEcart}
+                    onChange={(e) => setSeuilEcart(e.target.value)}
+                    style={{ width: "4.5rem" }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => proposerAuto()}
+                >
+                  Proposer les rapprochements
+                </button>
+                <button
+                  type="button"
+                  className="btn secondary"
+                  disabled={
+                    !propositions ||
+                    propositions.filter(
+                      (g) => g.equilibre && groupesCoches.includes(g.code)
+                    ).length === 0
+                  }
+                  onClick={() => validerPropositions()}
+                >
+                  Valider les rapprochements cochés
+                </button>
+              </div>
+              {propositions ? (
+                propositions.length === 0 ? (
+                  <p className="muted">Aucun rapprochement à proposer.</p>
+                ) : (
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th></th>
+                        <th>Code</th>
+                        <th>Devise</th>
+                        <th>Mouvements</th>
+                        <th className="num">Débit</th>
+                        <th className="num">Crédit</th>
+                        <th>Écart</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {propositions.map((g) => (
+                        <tr key={g.code}>
+                          <td>
+                            {g.equilibre ? (
+                              <input
+                                type="checkbox"
+                                checked={groupesCoches.includes(g.code)}
+                                onChange={() =>
+                                  setGroupesCoches((prev) =>
+                                    prev.includes(g.code)
+                                      ? prev.filter((c) => c !== g.code)
+                                      : [...prev, g.code]
+                                  )
+                                }
+                              />
+                            ) : null}
+                          </td>
+                          <td>{g.code}</td>
+                          <td>{g.devise}</td>
+                          <td>
+                            {g.ligneIds.map((id) => (
+                              <div key={id}>{libelleLigne(id)}</div>
+                            ))}
+                            {g.ecritureEcart ? (
+                              <p className="muted" style={{ margin: "0.35rem 0 0" }}>
+                                Écriture d’écart proposée :{" "}
+                                {g.ecritureEcart.sens === "charge"
+                                  ? "charge"
+                                  : "produit"}{" "}
+                                {g.ecritureEcart.compteEcart} pour{" "}
+                                {formatMontantDevise(
+                                  g.ecritureEcart.montant,
+                                  g.devise
+                                )}
+                                . Elle ne sera enregistrée que si vous la
+                                validez.
+                              </p>
+                            ) : null}
+                            {g.ecritureEcart ? (
+                              <button
+                                type="button"
+                                className="btn secondary"
+                                onClick={() => enregistrerEcart(g)}
+                              >
+                                Enregistrer l’écriture d’écart
+                              </button>
+                            ) : null}
+                          </td>
+                          <td className="num">
+                            {formatMontantDevise(g.debit, g.devise)}
+                          </td>
+                          <td className="num">
+                            {formatMontantDevise(g.credit, g.devise)}
+                          </td>
+                          <td>
+                            {g.equilibre
+                              ? formatMontantDevise(0, g.devise)
+                              : formatMontantDevise(Math.abs(g.ecart), g.devise)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )
+              ) : null}
+            </div>
+          ) : null}
+          {canWrite ? (
             <div className="actions" style={{ marginBottom: "0.5rem" }}>
               <label style={{ flexDirection: "row", alignItems: "center", gap: "0.35rem" }}>
                 Code
@@ -369,6 +643,37 @@ export function AuxiliaireClient({
               >
                 Délettrer
               </button>
+            </div>
+          ) : null}
+          {canWrite && selectionEcart.some((g) => Math.abs(g.ecart) >= 0.005) ? (
+            <div className="panel" style={{ marginBottom: "0.75rem" }}>
+              <p style={{ marginTop: 0 }}>
+                La sélection manuelle ne se compense pas entièrement.
+              </p>
+              {selectionEcart.map((g) => (
+                <div key={`sel-${g.devise}`}>
+                  <p>
+                    {g.devise} : débit {formatMontantDevise(g.debit, g.devise)},
+                    crédit {formatMontantDevise(g.credit, g.devise)}, écart{" "}
+                    {formatMontantDevise(Math.abs(g.ecart), g.devise)}.
+                  </p>
+                  {g.ecritureEcart ? (
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      onClick={() => enregistrerEcart(g)}
+                    >
+                      Proposer puis enregistrer l’écriture d’écart{" "}
+                      {g.devise}
+                    </button>
+                  ) : (
+                    <p className="muted">
+                      Écart trop grand pour une écriture d’écart automatique.
+                      Le lettrage manuel reste disponible.
+                    </p>
+                  )}
+                </div>
+              ))}
             </div>
           ) : null}
           <table className="table">

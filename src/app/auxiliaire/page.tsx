@@ -54,7 +54,7 @@ export default async function AuxiliairePage({
       <h1>Auxiliaire (tiers)</h1>
       <p className="page-sub">
         Fournisseurs, clients, agents, prestataires — compte collectif et
-        lettrage simple
+        lettrage manuel et lettrage automatique
       </p>
       <AuxiliaireClient
         comptes={comptes.rows}
