@@ -122,11 +122,11 @@ export default async function EcrituresPage({
     <AppFrame>
       <h1>Saisie d&apos;écritures</h1>
       <p className="page-sub">
-        Le journal (AC, BQ, CA, MM, OD, VE) ouvre la pièce. Dans le
-        journal choisi : paiement, encaissement, change, OD, clôture,
-        ligne unique et multi-lignes. Un numéro de compte porte CDF et
-        USD ; la devise de la pièce décide. Plan comptable centralisé,
-        axes, pièces jointes.
+        Le journal (AC, BQ, CA, MM, OD, VE) ouvre la pièce et ordonne
+        le formulaire. Paiement, encaissement, change, OD, clôture,
+        ligne unique et multi-lignes restent disponibles. Un numéro de
+        compte porte CDF et USD ; la devise de la pièce décide. Plan
+        comptable centralisé, axes, pièces jointes.
       </p>
       <EcrituresClient
         comptes={comptes.rows}

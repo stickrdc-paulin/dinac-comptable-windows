@@ -39,13 +39,14 @@ import {
   type TotauxDeviseListe,
 } from "@/lib/ecritures-liste";
 import {
-  MODES_JOURNAL,
   estJournalTresorerie,
   filtrerTresoJournal,
   legendLigneUnique,
+  libelleModeJournal,
   modeSaisieDepuisJournal,
   noteRoleJournal,
   operationDefautJournal,
+  ordreModesJournal,
   ordonnerJournauxSaisie,
   type ModeJournal,
 } from "@/lib/saisie-journal";
@@ -976,10 +977,10 @@ export function EcrituresClient({
           <h2>Nouvelle écriture · SYCEBNL</h2>
           <div className="saisie-aide">
             <p>
-              Le journal ouvre la pièce. Dans le journal choisi : paiement,
+              Le journal ouvre la pièce et ordonne le formulaire. Paiement,
               encaissement, change USD↔CDF, OD, clôture, ligne unique et
-              multi-lignes. Un numéro de compte porte CDF et USD ; la devise
-              de la pièce décide. Taux en lecture seule.
+              multi-lignes restent disponibles. Un numéro de compte porte CDF
+              et USD ; la devise de la pièce décide. Taux en lecture seule.
             </p>
             <details>
               <summary>Rappel SYCEBNL</summary>
@@ -1147,39 +1148,37 @@ export function EcrituresClient({
             </div>
           </fieldset>
 
-          <fieldset
-            className="saisie-groupe mode-saisie-toggle"
-            data-testid="saisie-journal"
-          >
-            <legend>Saisie dans {journalCode}</legend>
-            {MODES_JOURNAL.map((mode) => (
-              <label
-                key={mode.id}
-                className={
-                  modeJournal === mode.id
-                    ? "mode-saisie-opt active"
-                    : "mode-saisie-opt"
-                }
-                onClick={() => setModeJournal(mode.id)}
-              >
-                <input
-                  id={`mode-${mode.id}`}
-                  type="radio"
-                  name="modeJournal"
-                  value={mode.id}
-                  checked={modeJournal === mode.id}
-                  onChange={() => setModeJournal(mode.id)}
-                  onClick={() => setModeJournal(mode.id)}
-                />
-                {mode.label}
-              </label>
-            ))}
-          </fieldset>
-
           <div
-            className="mode-saisie-panels"
+            className="saisie-operations"
+            data-testid="operations-journal"
+            data-journal={journalCode}
             data-mode={modeSaisie}
           >
+            {ordreModesJournal(journalCode).map((modeOp) => {
+              const actif = modeJournal === modeOp;
+              const montrerSimple =
+                actif &&
+                (modeOp === "od" || modeOp === "cloture" || modeOp === "simple");
+              const montrerChange = actif && modeOp === "change";
+              const montrerReglement =
+                actif && (modeOp === "paiement" || modeOp === "encaissement");
+              const montrerMulti = actif && modeOp === "multi";
+              return (
+                <details
+                  key={modeOp}
+                  className="saisie-operation"
+                  open={actif}
+                  data-mode={modeOp}
+                >
+                  <summary
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setModeJournal(modeOp);
+                    }}
+                  >
+                    {libelleModeJournal(modeOp)}
+                  </summary>
+                  {montrerSimple ? (
             <fieldset
               className="saisie-groupe mode-panel mode-panel-simple"
               hidden={modeSaisie !== "simple"}
@@ -1345,6 +1344,8 @@ export function EcrituresClient({
                 ) : null}
               </div>
             </fieldset>
+                  ) : null}
+                  {montrerChange ? (
             <fieldset
               className="saisie-groupe mode-panel mode-panel-change"
               hidden={modeSaisie !== "change"}
@@ -1451,6 +1452,8 @@ export function EcrituresClient({
                 </div>
               ) : null}
             </fieldset>
+                  ) : null}
+                  {montrerReglement ? (
             <fieldset
               className="saisie-groupe mode-panel mode-panel-reglement"
               hidden={modeSaisie !== "reglement"}
@@ -1676,6 +1679,8 @@ export function EcrituresClient({
                 </p>
               ) : null}
             </fieldset>
+                  ) : null}
+                  {montrerMulti ? (
             <fieldset
               className="saisie-groupe mode-panel mode-panel-multi"
               hidden={modeSaisie !== "multi"}
@@ -1867,6 +1872,10 @@ export function EcrituresClient({
                 </button>
               </div>
             </fieldset>
+                  ) : null}
+                </details>
+              );
+            })}
           </div>
 
           <div className="actions" style={{ marginTop: "0.75rem" }}>

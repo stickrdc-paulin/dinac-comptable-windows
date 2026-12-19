@@ -55,6 +55,39 @@ export function operationDefautJournal(code: string): ModeJournal {
   return "paiement";
 }
 
+/** Ordre des opérations sous le journal. Le journal ouvre déjà la bonne en premier. */
+export function ordreModesJournal(code: string): ModeJournal[] {
+  const c = codeJournal(code);
+  if (c === "OD") {
+    return ["od", "cloture", "simple", "multi", "paiement", "encaissement", "change"];
+  }
+  if (c === "VE") {
+    return [
+      "encaissement",
+      "paiement",
+      "change",
+      "simple",
+      "multi",
+      "od",
+      "cloture",
+    ];
+  }
+  return [
+    "paiement",
+    "encaissement",
+    "change",
+    "simple",
+    "multi",
+    "od",
+    "cloture",
+  ];
+}
+
+export function libelleModeJournal(mode: ModeJournal): string {
+  const found = MODES_JOURNAL.find((m) => m.id === mode);
+  return found ? found.label : mode;
+}
+
 export function noteRoleJournal(code: string): string {
   const c = codeJournal(code);
   if (c === "CA") {
