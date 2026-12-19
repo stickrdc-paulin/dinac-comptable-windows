@@ -10,6 +10,18 @@ import {
   computeBilanSycebnl,
   buildAnnexesSycebnl,
 } from "./sycebnl";
+import {
+  bindTableSort,
+  htmlAuxiliaireLettrage,
+  journalPourEnregistrement,
+  journauxVisiblesSaisie,
+  libelleJournalAffiche,
+  mouvementsTiers,
+  piecesDuPorte,
+  proposerLettrageAuto,
+  proposerPreLettrage,
+  type GroupeLettrage,
+} from "./alignement";
 
 /** Parité web / Windows — mêmes groupes et libellés métier FR (réf. Sage). */
 const NAV_GROUPS = [
@@ -21,7 +33,10 @@ const NAV_GROUPS = [
   {
     id: "saisie",
     label: "Saisie",
-    items: [{ id: "ecritures", label: "Saisie d'écritures" }],
+    items: [
+      { id: "ecritures", label: "Saisie d'écritures" },
+      { id: "echeances", label: "Échéances et retards" },
+    ],
   },
   {
     id: "consultation",
@@ -40,6 +55,9 @@ const NAV_GROUPS = [
     label: "Paramètres",
     items: [
       { id: "plan", label: "Plan SYCEBNL" },
+      { id: "parametres-rh", label: "Paramètres RH" },
+      { id: "parametres-change", label: "Taux de change" },
+      { id: "parametres-budget", label: "Budget prévisionnel" },
       { id: "parametres-projets", label: "Projets (fonds)" },
       { id: "a-propos", label: "À propos" },
     ],
@@ -58,14 +76,23 @@ const NAV_GROUPS = [
       { id: "export", label: "Export" },
     ],
   },
+  {
+    id: "aide",
+    label: "Aide",
+    items: [{ id: "aide", label: "Guide / FAQ" }],
+  },
 ] as const;
 
 type ModuleId =
   | "accueil"
   | "plan"
+  | "parametres-rh"
+  | "parametres-change"
+  | "parametres-budget"
   | "parametres-projets"
   | "a-propos"
   | "ecritures"
+  | "echeances"
   | "journaux"
   | "grand-livre"
   | "balance"
@@ -75,14 +102,19 @@ type ModuleId =
   | "rh"
   | "utilisateurs"
   | "tracabilite"
-  | "export";
+  | "export"
+  | "aide";
 
 const MODULE_LABEL: Record<ModuleId, string> = {
   accueil: "Accueil",
   plan: "Plan SYCEBNL",
+  "parametres-rh": "Paramètres RH",
+  "parametres-change": "Taux de change",
+  "parametres-budget": "Budget prévisionnel",
   "parametres-projets": "Projets (fonds)",
   "a-propos": "À propos",
   ecritures: "Saisie d'écritures",
+  echeances: "Échéances et retards",
   journaux: "Journaux",
   "grand-livre": "Grand livre",
   balance: "Balance",
@@ -93,6 +125,7 @@ const MODULE_LABEL: Record<ModuleId, string> = {
   utilisateurs: "Droits / utilisateurs",
   tracabilite: "Traçabilité",
   export: "Export",
+  aide: "Guide / FAQ",
 };
 
 const ALL_FUNCS: { id: ModuleId; label: string }[] = NAV_GROUPS.flatMap((g) =>
@@ -111,6 +144,15 @@ let expireLe: string | null = null;
 let syncTimer: number | undefined;
 let menuOpen = false;
 let appVersion = "";
+let journalFilterPorte: string | null = null;
+let auxiliaireTiersId: string | null = null;
+let auxiliaireMode: "pre" | "auto" | null = null;
+let auxiliaireGroupes: GroupeLettrage[] | null = null;
+let auxiliaireEcartes: { ligneId: string; motif: string }[] = [];
+let echeancesCache: Record<string, unknown> | null = null;
+let tauxCache: Record<string, unknown> | null = null;
+let budgetCache: Record<string, unknown> | null = null;
+let latestRemoteVersion: string | null = null;
 
 function esc(s: string) {
   return String(s ?? "")
@@ -289,6 +331,7 @@ function moduleBody(): string {
       <table><tbody>
         <tr><td>Application</td><td>DINAC Comptable Android</td></tr>
         <tr><td>Version installée</td><td><strong>v${esc(appVersion || "—")}</strong></td></tr>
+        <tr><td>Dernière sur GitHub</td><td><strong>${latestRemoteVersion ? `v${esc(latestRemoteVersion)}` : "— (vérifier)"}</strong></td></tr>
         <tr><td>Référentiel</td><td><strong>SYCEBNL</strong>${profil?.regime ? ` · ${esc(String(profil.regime).toUpperCase())}` : ""}</td></tr>
         <tr><td>Profil</td><td>${esc(String(profil?.type_entite || "projet_developpement").replace(/_/g, " "))}</td></tr>
         <tr><td>Éditeur</td><td>STICK RDC SARLU</td></tr>
@@ -310,11 +353,8 @@ function moduleBody(): string {
           `<option value="${esc(c.id)}">${esc(c.numero)} — ${esc(c.libelle)}</option>`
       )
       .join("");
-    const journauxOpts = s.journaux
-      .map(
-        (j: any) =>
-          `<option value="${esc(j.code)}">${esc(j.code)} — ${esc(j.libelle || "")}</option>`
-      )
+    const journauxOpts = journauxVisiblesSaisie(s.journaux || [])
+      .map((j) => `<option value="${esc(j.code)}">${esc(j.libelle)}</option>`)
       .join("");
     const axeOpts = (type: string) =>
       (s.axes || [])
@@ -355,7 +395,7 @@ function moduleBody(): string {
         <input id="c2amt" type="number" step="0.01" value="0" />
         <button type="submit" style="margin-top:.75rem">Enregistrer (file sync)</button>
       </form>
-      <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Libellé</th><th>Jnl</th></tr></thead>
+      <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Libellé</th><th>Journal</th></tr></thead>
       <tbody>${
         s.ecritures
           .slice()
@@ -363,23 +403,59 @@ function moduleBody(): string {
           .slice(0, 40)
           .map(
             (e: any) =>
-              `<tr><td>${esc(e.date_ecriture || e.date || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(e.journal_code || e.journal || "")}</td></tr>`
+              `<tr><td>${esc(e.date_ecriture || e.date || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(libelleJournalAffiche(e.journal_code || e.journal || ""))}</td></tr>`
           )
           .join("") || "<tr><td colspan=3>Aucune écriture en cache.</td></tr>"
       }</tbody></table>`;
   }
 
+  if (moduleId === "echeances") {
+    const data = (echeancesCache || {}) as {
+      jour?: string;
+      echeances?: { type_echeance?: string; libelle?: string; devise?: string; montant_principal?: string | number; date_echeance?: string; suiviLibelle?: string }[];
+      salaires?: { libelle?: string; montant?: number; devise?: string; dateEcheance?: string | null; suiviLibelle?: string }[];
+      budgetSuivi?: { code?: string; libelle?: string; montant?: number; devise?: string; dateEcheance?: string | null; suiviLibelle?: string }[];
+    };
+    return `<h2>Échéances et retards</h2>
+      <p class="hint">Jour de référence : <strong>${esc(data.jour || "—")}</strong>. Montants en devise native CDF ou USD.</p>
+      <div class="actions"><button type="button" id="btn-load-echeances" ${online ? "" : "disabled"}>Actualiser le suivi</button></div>
+      <table><thead><tr><th>Type</th><th>Libellé</th><th>Échéance</th><th>Suivi</th><th class="num">Montant</th></tr></thead>
+      <tbody>${(data.echeances || [])
+        .map((e) => `<tr><td>${esc(e.type_echeance || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(e.date_echeance || "—")}</td><td>${esc(e.suiviLibelle || "—")}</td><td class="num">${moneyDev(Number(e.montant_principal || 0), e.devise || "CDF")}</td></tr>`)
+        .join("") || `<tr><td colspan="5">${online ? "Aucune échéance — actualisez le suivi." : "Hors ligne — reconnectez-vous pour charger le suivi."}</td></tr>`}</tbody></table>
+      <h3>Salaires suivis</h3>
+      <table><thead><tr><th>Libellé</th><th>Échéance</th><th>Suivi</th><th class="num">Montant</th></tr></thead>
+      <tbody>${(data.salaires || [])
+        .map((e) => `<tr><td>${esc(e.libelle || "")}</td><td>${esc(e.dateEcheance || "—")}</td><td>${esc(e.suiviLibelle || "—")}</td><td class="num">${moneyDev(Number(e.montant || 0), e.devise || "CDF")}</td></tr>`)
+        .join("") || `<tr><td colspan="4">Aucun salaire suivi.</td></tr>`}</tbody></table>
+      <h3>Budget suivi</h3>
+      <table><thead><tr><th>Code</th><th>Libellé</th><th>Échéance</th><th>Suivi</th><th class="num">Montant</th></tr></thead>
+      <tbody>${(data.budgetSuivi || [])
+        .map((e) => `<tr><td>${esc(e.code || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(e.dateEcheance || "—")}</td><td>${esc(e.suiviLibelle || "—")}</td><td class="num">${moneyDev(Number(e.montant || 0), e.devise || "CDF")}</td></tr>`)
+        .join("") || `<tr><td colspan="5">Aucune ligne de budget suivie.</td></tr>`}</tbody></table>`;
+  }
+
   if (moduleId === "journaux") {
+    const portes = journauxVisiblesSaisie(s.journaux || []);
+    const selectedPorte = journalFilterPorte || portes[0]?.code || "OD";
+    const pieces = piecesDuPorte(s.ecritures || [], s.journaux || [], selectedPorte).slice(0, 80);
     return `<h2>Journaux</h2>
-      <table><thead><tr><th>Code</th><th>Libellé</th></tr></thead>
-      <tbody>${
-        s.journaux
-          .map(
-            (j: any) =>
-              `<tr><td>${esc(j.code || "")}</td><td>${esc(j.libelle || j.nom || "")}</td></tr>`
-          )
-          .join("") || "<tr><td colspan=2>Aucun journal en cache.</td></tr>"
-      }</tbody></table>`;
+      <label>Journal <select id="jnl-filter">${portes
+        .map((j) => `<option value="${esc(j.code)}"${j.code === selectedPorte ? " selected" : ""}>${esc(j.libelle)}</option>`)
+        .join("")}</select></label>
+      <table><thead><tr><th>Journal</th><th class="num">Nb</th></tr></thead>
+      <tbody>${portes
+        .map((j) => `<tr><td>${esc(j.libelle)}</td><td class="num">${piecesDuPorte(s.ecritures || [], s.journaux || [], j.code).length}</td></tr>`)
+        .join("")}</tbody></table>
+      <h3>Pièces du journal</h3>
+      <table><thead><tr><th>Date</th><th>Journal</th><th>N°</th><th>Libellé</th><th class="num">Montant</th></tr></thead>
+      <tbody>${pieces
+        .map((e: any) => {
+          const debit = (e.lignes || []).reduce((acc: number, l: any) => acc + Number(l.debit || 0), 0);
+          const devise = String((e.lignes || []).find((l: any) => l.devise)?.devise || "CDF").toUpperCase();
+          return `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(libelleJournalAffiche(e.journal_code || selectedPorte))}</td><td class="num">${esc(String(e.numero || ""))}</td><td>${esc(e.libelle || "")}</td><td class="num">${moneyDev(debit, devise)}</td></tr>`;
+        })
+        .join("") || `<tr><td colspan="5">Aucune pièce</td></tr>`}</tbody></table>`;
   }
 
   if (moduleId === "grand-livre") {
@@ -449,13 +525,69 @@ function moduleBody(): string {
   }
 
   if (moduleId === "tiers") {
+    const selected = auxiliaireTiersId || s.tiers[0]?.id || "";
+    const mouvements = selected ? mouvementsTiers(s, selected) : [];
+    const canWrite = ["administrateur", "validateur", "saisie"].includes(user?.role || "");
     return `<h2>Auxiliaire (tiers)</h2>
-      <table><thead><tr><th>Code</th><th>Nom</th></tr></thead>
+      <p class="hint">Lettrage manuel, rapprochements et pré-lettrage. Rien n’est écrit tant que vous ne validez pas.</p>
+      <label>Tiers <select id="aux-tiers">${s.tiers
+        .map((t: any) => `<option value="${esc(t.id || "")}"${t.id === selected ? " selected" : ""}>${esc(t.code)} — ${esc(t.nom)}</option>`)
+        .join("")}</select></label>
+      <table><thead><tr><th>Code</th><th>Nom</th><th>Type</th></tr></thead>
       <tbody>${
         s.tiers
-          .map((t: any) => `<tr><td>${esc(t.code)}</td><td>${esc(t.nom)}</td></tr>`)
-          .join("") || "<tr><td colspan=2>Aucun tiers.</td></tr>"
-      }</tbody></table>`;
+          .map((t: any) => `<tr><td>${esc(t.code)}</td><td>${esc(t.nom)}</td><td>${esc(t.type_tiers || "")}</td></tr>`)
+          .join("") || "<tr><td colspan=3>Aucun tiers.</td></tr>"
+      }</tbody></table>
+      ${htmlAuxiliaireLettrage({
+        mouvements,
+        groupes: auxiliaireGroupes,
+        mode: auxiliaireMode,
+        ecartes: auxiliaireEcartes,
+        canWrite,
+        money: (n, devise) => moneyDev(n, devise || "CDF"),
+        esc,
+      })}`;
+  }
+
+  if (moduleId === "parametres-rh") {
+    return `<h2>Paramètres RH</h2>
+      <p class="hint">${online ? "SMIG et barème se chargent depuis le serveur." : "Hors ligne — le SMIG se synchronise à la reconnexion."}</p>
+      <div id="rh-smig-box" class="hint">SMIG : —</div>
+      <div class="actions">
+        <button type="button" id="btn-rh-smig" ${online ? "" : "disabled"}>Charger SMIG / barème</button>
+        <button type="button" class="secondary drawer-item-jump" data-mod="rh">Paiements salaires</button>
+      </div>`;
+  }
+
+  if (moduleId === "parametres-change") {
+    const t = (tauxCache || {}) as { date?: string; tauxAchatUsd?: number | null; tauxVenteUsd?: number | null };
+    return `<h2>Taux de change</h2>
+      <p class="hint">Deux taux en FC pour 1 USD : achat et vente. Les montants restent en devise native.</p>
+      <table><tbody>
+        <tr><td>Date d’effet</td><td>${esc(t.date || "—")}</td></tr>
+        <tr><td>Achat USD</td><td>${t.tauxAchatUsd != null ? money(Number(t.tauxAchatUsd)) : "—"} FC / 1 USD</td></tr>
+        <tr><td>Vente USD</td><td>${t.tauxVenteUsd != null ? money(Number(t.tauxVenteUsd)) : "—"} FC / 1 USD</td></tr>
+      </tbody></table>
+      <div class="actions"><button type="button" id="btn-load-taux" ${online ? "" : "disabled"}>Actualiser depuis le serveur</button></div>`;
+  }
+
+  if (moduleId === "parametres-budget") {
+    const lignes = ((budgetCache as { lignes?: { code?: string; libelle?: string; compte_prefixe?: string; comptePrefixe?: string; montant_previsionnel?: number; montantPrevisionnel?: number }[] } | null)?.lignes || []);
+    return `<h2>Budget prévisionnel</h2>
+      <div class="actions"><button type="button" id="btn-load-budget" ${online ? "" : "disabled"}>Charger le budget</button></div>
+      <table><thead><tr><th>Code</th><th>Libellé</th><th>Préfixe</th><th class="num">Prévisionnel</th></tr></thead>
+      <tbody>${lignes
+        .map((l) => `<tr><td>${esc(l.code || "")}</td><td>${esc(l.libelle || "")}</td><td>${esc(l.compte_prefixe || l.comptePrefixe || "")}</td><td class="num">${money(Number(l.montant_previsionnel ?? l.montantPrevisionnel ?? 0))}</td></tr>`)
+        .join("") || `<tr><td colspan="4">${online ? "Aucune ligne — chargez le budget." : "Hors ligne — budget non chargé."}</td></tr>`}</tbody></table>`;
+  }
+
+  if (moduleId === "aide") {
+    return `<h2>Guide / FAQ</h2>
+      <p>Saisie : choisir Entrées de trésorerie, Sorties de trésorerie, Opérations internes ou Opérations diverses.</p>
+      <p>Les journaux s’affichent avec ces noms. Les montants CDF et USD restent séparés.</p>
+      <p>Hors ligne, le travail continue sur le cache. Dès le retour Internet, la synchronisation reprend toute seule.</p>
+      <p>À propos affiche la version installée et permet de vérifier les mises à jour. L’APK de mise à jour est retiré après installation.</p>`;
   }
 
   if (moduleId === "rh") {
@@ -569,12 +701,16 @@ function moduleBody(): string {
         .join("")}</tbody></table>`;
   }
 
-  return `<h2>Export</h2>
+  if (moduleId === "export") {
+    return `<h2>Export</h2>
     <p>Pack peer <code>dinac-day-pack</code> v2 (SYCEBNL : profil, axes, écritures/pièces) — même famille que Windows.</p>
     <div class="actions">
       <button type="button" id="btn-day">Exporter le jour</button>
     </div>
     <p class="hint">Fichier JSON dans Documents, partageable (WhatsApp, Drive…).</p>`;
+  }
+
+  return `<p class="hint">Module indisponible.</p>`;
 }
 
 const DEMO_ACCOUNTS = [
@@ -756,9 +892,19 @@ function renderApp() {
         'input[name="pieceFichier"]'
       ) as HTMLInputElement | null;
       const pieceJointeNom = file?.files?.[0]?.name || undefined;
+      const compteDebitId = (document.getElementById("c1") as HTMLSelectElement).value;
+      const compteCreditId = (document.getElementById("c2") as HTMLSelectElement).value;
+      const numeroDebit = snap?.comptes.find((c: any) => c.id === compteDebitId)?.numero || "";
+      const numeroCredit = snap?.comptes.find((c: any) => c.id === compteCreditId)?.numero || "";
+      const journalCode = journalPourEnregistrement(
+        String(fd.get("journalCode") || "OD"),
+        numeroDebit,
+        numeroCredit,
+        snap?.journaux || []
+      );
       const res = await store.createEcritureLocal(
         {
-          journalCode: String(fd.get("journalCode") || "OD"),
+          journalCode,
           dateEcriture: String(fd.get("dateEcriture")),
           piece,
           libelle: String(fd.get("libelle")),
@@ -770,12 +916,12 @@ function renderApp() {
           pieceJointeNom,
           lignes: [
             {
-              compteId: (document.getElementById("c1") as HTMLSelectElement).value,
+              compteId: compteDebitId,
               debit: d1,
               credit: 0,
             },
             {
-              compteId: (document.getElementById("c2") as HTMLSelectElement).value,
+              compteId: compteCreditId,
               debit: 0,
               credit: c2 || d1,
             },
@@ -831,6 +977,250 @@ function renderApp() {
         : "Aucun fichier MAJ à supprimer.";
     render();
   });
+  bindAlignementEvents();
+  bindTableSort(document.querySelector(".panel"), moduleId);
+}
+
+function bindAlignementEvents() {
+  const jnlFilter = document.getElementById("jnl-filter") as HTMLSelectElement | null;
+  jnlFilter?.addEventListener("change", () => {
+    journalFilterPorte = jnlFilter.value || null;
+    render();
+  });
+  document.getElementById("btn-load-echeances")?.addEventListener("click", () => {
+    void loadEcheances(true);
+  });
+  if (moduleId === "echeances" && online && !echeancesCache) void loadEcheances(false);
+  document.getElementById("btn-load-taux")?.addEventListener("click", () => {
+    void loadTaux(true);
+  });
+  if (moduleId === "parametres-change" && online && !tauxCache) void loadTaux(false);
+  document.getElementById("btn-load-budget")?.addEventListener("click", () => {
+    void loadBudget(true);
+  });
+  if (moduleId === "parametres-budget" && online && !budgetCache) void loadBudget(false);
+  document.getElementById("btn-rh-smig")?.addEventListener("click", () => {
+    void loadSmig();
+  });
+  const auxTiers = document.getElementById("aux-tiers") as HTMLSelectElement | null;
+  auxTiers?.addEventListener("change", () => {
+    auxiliaireTiersId = auxTiers.value || null;
+    auxiliaireMode = null;
+    auxiliaireGroupes = null;
+    auxiliaireEcartes = [];
+    render();
+  });
+  document.getElementById("btn-pre-lettrage")?.addEventListener("click", () => {
+    const id = auxiliaireTiersId || auxTiers?.value || "";
+    if (!snap || !id) return;
+    const r = proposerPreLettrage(mouvementsTiers(snap, id));
+    auxiliaireTiersId = id;
+    auxiliaireMode = "pre";
+    auxiliaireGroupes = r.groupes;
+    auxiliaireEcartes = r.ecartes;
+    message = r.groupes.length
+      ? `${r.groupes.length} pré-lettrage(s) proposé(s). Rien n’a été écrit.`
+      : "Aucun pré-lettrage proposé. Rien n’a été écrit.";
+    render();
+  });
+  document.getElementById("btn-lettrage-auto")?.addEventListener("click", () => {
+    const id = auxiliaireTiersId || auxTiers?.value || "";
+    if (!snap || !id) return;
+    const r = proposerLettrageAuto(mouvementsTiers(snap, id));
+    auxiliaireTiersId = id;
+    auxiliaireMode = "auto";
+    auxiliaireGroupes = r.groupes;
+    auxiliaireEcartes = r.ecartes;
+    message = r.groupes.length
+      ? `${r.groupes.length} rapprochement(s) proposé(s). Rien n’a été écrit.`
+      : "Aucun rapprochement proposé. Rien n’a été écrit.";
+    render();
+  });
+  document.getElementById("btn-retenir-pre")?.addEventListener("click", () => {
+    void appliquerLettrage("pre");
+  });
+  document.getElementById("btn-appliquer-auto")?.addEventListener("click", () => {
+    void appliquerLettrage("auto");
+  });
+  document.getElementById("btn-confirmer-pre")?.addEventListener("click", () => {
+    void confirmerPreLettrage();
+  });
+  document.getElementById("btn-lettrer-manuel")?.addEventListener("click", () => {
+    void lettrerSelection();
+  });
+}
+
+async function loadEcheances(manuel: boolean) {
+  if (!online) {
+    if (manuel) {
+      error = "Internet requis pour actualiser les échéances.";
+      render();
+    }
+    return;
+  }
+  const res = await api.request("/api/echeances");
+  if (!res.ok) {
+    error = res.data?.erreur || "Impossible de charger les échéances.";
+    render();
+    return;
+  }
+  echeancesCache = (res.data || {}) as Record<string, unknown>;
+  if (manuel) message = "Suivi des échéances actualisé.";
+  error = "";
+  render();
+}
+
+async function loadTaux(manuel: boolean) {
+  if (!online) return;
+  const res = await api.request(`/api/taux-change?date=${new Date().toISOString().slice(0, 10)}`);
+  if (!res.ok) {
+    if (manuel) {
+      error = res.data?.erreur || "Impossible de charger les taux.";
+      render();
+    }
+    return;
+  }
+  tauxCache = (res.data || {}) as Record<string, unknown>;
+  if (manuel) message = "Taux actualisés.";
+  render();
+}
+
+async function loadBudget(manuel: boolean) {
+  if (!online) return;
+  const res = await api.request("/api/budget");
+  if (!res.ok) {
+    if (manuel) {
+      error = res.data?.erreur || "Impossible de charger le budget.";
+      render();
+    }
+    return;
+  }
+  budgetCache = (res.data || {}) as Record<string, unknown>;
+  if (manuel) message = "Budget actualisé.";
+  render();
+}
+
+async function loadSmig() {
+  if (!online) {
+    error = "Internet requis pour charger le SMIG.";
+    render();
+    return;
+  }
+  const smig = await api.request("/api/rh/smig");
+  const box = document.getElementById("rh-smig-box");
+  if (!smig.ok) {
+    error = smig.data?.erreur || "SMIG indisponible.";
+    render();
+    return;
+  }
+  const montant = smig.data?.montant ?? smig.data?.smig ?? smig.data?.valeur;
+  if (box) box.textContent = `SMIG : ${montant != null ? money(Number(montant)) : "chargé"}`;
+  message = "SMIG / barème chargés.";
+  error = "";
+}
+
+async function appliquerLettrage(mode: "pre" | "auto") {
+  if (!["administrateur", "validateur", "saisie"].includes(user?.role || "")) {
+    error = "Droit insuffisant pour lettrer.";
+    render();
+    return;
+  }
+  if (!online) {
+    error = "Internet requis pour écrire un lettrage. La proposition locale reste visible.";
+    render();
+    return;
+  }
+  const tiersId = auxiliaireTiersId || (document.getElementById("aux-tiers") as HTMLSelectElement | null)?.value || "";
+  const coches =
+    mode === "pre"
+      ? [...document.querySelectorAll(".aux-groupe:checked")].map((el) => (el as HTMLInputElement).value)
+      : (auxiliaireGroupes || []).map((g) => g.code);
+  const groupes = (auxiliaireGroupes || []).filter((g) => coches.includes(g.code));
+  if (!tiersId || !groupes.length) {
+    error = mode === "pre" ? "Cochez au moins un pré-lettrage à retenir." : "Aucun rapprochement à lettrer.";
+    render();
+    return;
+  }
+  const path = mode === "pre" ? "/api/tiers/lettrage/prelettrage/retenir" : "/api/tiers/lettrage/appliquer";
+  const res = await api.request(path, {
+    method: "POST",
+    body: JSON.stringify({
+      tiersId,
+      groupes: groupes.map((g) => ({ ligneIds: g.ligneIds, code: g.code })),
+    }),
+  });
+  if (!res.ok) {
+    error = res.data?.erreur || "Lettrage refusé.";
+    render();
+    return;
+  }
+  message = mode === "pre" ? "Pré-lettrage retenu." : "Rapprochements lettrés.";
+  error = "";
+  auxiliaireGroupes = null;
+  auxiliaireMode = null;
+  await doSync();
+}
+
+async function confirmerPreLettrage() {
+  if (!online) {
+    error = "Internet requis pour passer un pré-lettrage en lettrage définitif.";
+    render();
+    return;
+  }
+  const tiersId = auxiliaireTiersId || (document.getElementById("aux-tiers") as HTMLSelectElement | null)?.value || "";
+  if (!snap || !tiersId) return;
+  const codes = [
+    ...new Set(
+      mouvementsTiers(snap, tiersId)
+        .map((m) => String(m.lettrage || "").trim())
+        .filter((c) => c && c === c.toLowerCase() && c !== c.toUpperCase())
+    ),
+  ];
+  if (!codes.length) {
+    error = "Aucun pré-lettrage à passer en lettrage définitif.";
+    render();
+    return;
+  }
+  const res = await api.request("/api/tiers/lettrage/prelettrage/confirmer", {
+    method: "POST",
+    body: JSON.stringify({ tiersId, codes }),
+  });
+  if (!res.ok) {
+    error = res.data?.erreur || "Confirmation refusée.";
+    render();
+    return;
+  }
+  message = "Pré-lettrage passé en lettrage définitif.";
+  error = "";
+  await doSync();
+}
+
+async function lettrerSelection() {
+  if (!online) {
+    error = "Internet requis pour lettrer la sélection.";
+    render();
+    return;
+  }
+  const ligneIds = [...document.querySelectorAll(".aux-ligne:checked")].map(
+    (el) => (el as HTMLInputElement).value
+  );
+  if (ligneIds.length < 2) {
+    error = "Cochez au moins deux lignes à lettrer.";
+    render();
+    return;
+  }
+  const res = await api.request("/api/tiers/lettrage", {
+    method: "POST",
+    body: JSON.stringify({ ligneIds, code: "MAN" }),
+  });
+  if (!res.ok) {
+    error = res.data?.erreur || "Lettrage manuel refusé.";
+    render();
+    return;
+  }
+  message = "Sélection lettrée.";
+  error = "";
+  await doSync();
 }
 
 function render() {

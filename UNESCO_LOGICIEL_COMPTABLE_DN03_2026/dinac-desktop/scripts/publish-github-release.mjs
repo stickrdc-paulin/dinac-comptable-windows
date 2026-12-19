@@ -151,7 +151,18 @@ Sans certificat **EV Code Signing**, Windows affiche **éditeur inconnu** malgr�
     /* pas encore de release */
   }
 
-  const notes = `DINAC Comptable ${version}
+  const notes = `DINAC Comptable Windows ${version}
+
+Aligné sur le web ${version} (https://dinac.stickrdc.cd).
+
+- Menus utiles du web, dont Échéances et retards
+- Journaux affichés : Entrées de trésorerie, Sorties de trésorerie, Opérations internes, Opérations diverses
+- Tri des tableaux ; les montants CDF et USD restent groupés par devise
+- Auxiliaire : lettrage manuel, rapprochements proposés, pré-lettrage (rien n’est écrit sans validation)
+- Bi-devise CDF / USD
+- Sync automatique, statut Connecté / Hors ligne
+- Version installée visible, vérification manuelle des mises à jour
+- Fichiers Setup.exe retirés après installation
 
 Éditeur : STICK RDC SARLU · https://stickrdc.cd
 Feed autoupdate : GitHub Releases (ce dépôt)

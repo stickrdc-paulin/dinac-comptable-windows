@@ -101,10 +101,17 @@ fs.writeFileSync(
   notesFile,
   `DINAC Comptable Android ${version}
 
-Éditeur : STICK RDC SARLU · https://stickrdc.cd
-Schéma : login online → offline → sync auto → export jour (dinac-day-pack)
+Aligné sur le web ${version} (https://dinac.stickrdc.cd).
 
-Build debug APK (Capacitor). Pour Play Store / signature release : tranche suivante.
+- Menus utiles du web, dont Échéances et retards, Paramètres RH, Taux de change, Budget, Guide
+- Journaux affichés : Entrées de trésorerie, Sorties de trésorerie, Opérations internes, Opérations diverses
+- Tri des tableaux ; les montants CDF et USD restent groupés par devise
+- Auxiliaire : lettrage manuel, rapprochements proposés, pré-lettrage (rien n’est écrit sans validation)
+- Sync automatique, statut Connecté / Hors ligne
+- Version installée visible, vérification manuelle des mises à jour
+- APK de mise à jour retiré après installation
+
+Éditeur : STICK RDC SARLU · https://stickrdc.cd
 `,
   "utf8"
 );

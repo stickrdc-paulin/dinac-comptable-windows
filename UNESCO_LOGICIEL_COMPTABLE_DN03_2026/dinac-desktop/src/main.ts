@@ -1,4 +1,16 @@
 import { getSoldesFondsParProjetsLocal } from "./projet-fonds";
+import {
+  bindTableSort,
+  htmlAuxiliaireLettrage,
+  journalPourEnregistrement,
+  journauxVisiblesSaisie,
+  libelleJournalAffiche,
+  mouvementsTiers,
+  piecesDuPorte,
+  proposerLettrageAuto,
+  proposerPreLettrage,
+  type GroupeLettrage,
+} from "./alignement";
 
 type User = { id: string; login: string; nomComplet: string; role: string };
 
@@ -6,6 +18,7 @@ type User = { id: string; login: string; nomComplet: string; role: string };
 const MODULES = [
   { id: "accueil", label: "Accueil", groupe: "accueil" },
   { id: "ecritures", label: "Saisie d'écritures", groupe: "saisie" },
+  { id: "echeances", label: "Échéances et retards", groupe: "saisie" },
   { id: "journaux", label: "Journaux", groupe: "consultation" },
   { id: "grand-livre", label: "Grand livre", groupe: "consultation" },
   { id: "balance", label: "Balance", groupe: "consultation" },
@@ -47,7 +60,12 @@ let error = "";
 let syncTimer: number | undefined;
 let expireLe: string | null = null;
 let moduleId: ModuleId = "accueil";
-let journalFilterId: string | null = null;
+let journalFilterPorte: string | null = null;
+let auxiliaireTiersId: string | null = null;
+let auxiliaireMode: "pre" | "auto" | null = null;
+let auxiliaireGroupes: GroupeLettrage[] | null = null;
+let auxiliaireEcartes: { ligneId: string; motif: string }[] = [];
+let echeancesCache: Record<string, unknown> | null = null;
 let snap: Awaited<ReturnType<typeof window.dinac.snapshot>> | null = null;
 /** Anti double-clic / double-submit (login, sync, Plan, écriture). */
 let actionBusy = false;
@@ -741,8 +759,8 @@ function moduleBody(): string {
       .filter((c: { id: string; numero: string; libelle: string; actif?: boolean; autorise_saisie?: boolean; devise?: string }) => c.actif !== false && c.autorise_saisie !== false)
       .map((c) => `<option value="${esc(c.id)}" data-devise="${esc(c.devise || "CDF")}">${esc(c.numero)} — ${esc(c.libelle)} (${esc(c.devise || "CDF")})</option>`)
       .join("");
-    const journauxOpts = (s.journaux || [])
-      .map((j: { code: string; libelle: string }) => `<option value="${esc(j.code)}">${esc(j.code)} — ${esc(j.libelle)}</option>`)
+    const journauxOpts = journauxVisiblesSaisie((s.journaux || []) as { code: string; libelle?: string }[])
+      .map((j) => `<option value="${esc(j.code)}">${esc(j.libelle)}</option>`)
       .join("");
     const axes = ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string }[] }).axes || []);
     const axeOpts = (type: string) =>
@@ -787,21 +805,63 @@ function moduleBody(): string {
         }"/>
         <button type="submit" id="btn-save-ecriture" style="margin-top:.75rem">Enregistrer (file sync)</button>
       </form>
-      <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Jnl</th><th>N°</th><th>Libellé</th><th>Pièce</th></tr></thead>
+      <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Journal</th><th>N°</th><th>Libellé</th><th>Pièce</th></tr></thead>
       <tbody>${(s.ecritures || []).slice().reverse().slice(0, 40).map((e: { date_ecriture: string; journal_code: string; numero: number; libelle: string; piece?: string; piece_jointe_nom?: string }) =>
-        `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(e.journal_code)}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(e.piece_jointe_nom || e.piece || "—")}</td></tr>`
+        `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(libelleJournalAffiche(e.journal_code))}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(e.piece_jointe_nom || e.piece || "—")}</td></tr>`
       ).join("")}</tbody></table>`;
   }
 
+  if (moduleId === "echeances") {
+    const data = (echeancesCache || {}) as {
+      jour?: string;
+      echeances?: {
+        type_echeance?: string;
+        libelle?: string;
+        devise?: string;
+        montant_principal?: string | number;
+        date_echeance?: string;
+        suiviLibelle?: string;
+      }[];
+      salaires?: { libelle?: string; montant?: number; devise?: string; dateEcheance?: string | null; suiviLibelle?: string }[];
+      budgetSuivi?: { code?: string; libelle?: string; montant?: number; devise?: string; dateEcheance?: string | null; suiviLibelle?: string }[];
+    };
+    const lignes = data.echeances || [];
+    return `<h2>Échéances et retards</h2>
+      <p class="page-sub">Suivi des emprunts, prêts, abonnements, salaires et fournisseurs. Jour de référence : <strong>${esc(data.jour || "—")}</strong>.</p>
+      <div class="actions no-print">
+        <button type="button" id="btn-load-echeances" ${online ? "" : "disabled"}>Actualiser le suivi</button>
+      </div>
+      <p class="hint">${online ? "Les montants restent dans leur devise native CDF ou USD." : "Hors ligne — le suivi se recharge à la reconnexion."}</p>
+      <table><thead><tr><th>Type</th><th>Libellé</th><th>Échéance</th><th>Suivi</th><th class="num">Montant</th></tr></thead>
+      <tbody>${lignes
+        .map((e) => {
+          const dev = String(e.devise || "CDF").toUpperCase();
+          return `<tr><td>${esc(e.type_echeance || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(e.date_echeance || "—")}</td><td>${esc(e.suiviLibelle || "—")}</td><td class="num">${moneyDev(Number(e.montant_principal || 0), dev)}</td></tr>`;
+        })
+        .join("") || `<tr><td colspan="5">${online ? "Aucune échéance — actualisez le suivi." : "Aucune échéance en cache."}</td></tr>`}</tbody></table>
+      <h3>Salaires suivis</h3>
+      <table><thead><tr><th>Libellé</th><th>Échéance</th><th>Suivi</th><th class="num">Montant</th></tr></thead>
+      <tbody>${(data.salaires || [])
+        .map(
+          (e) =>
+            `<tr><td>${esc(e.libelle || "")}</td><td>${esc(e.dateEcheance || "—")}</td><td>${esc(e.suiviLibelle || "—")}</td><td class="num">${moneyDev(Number(e.montant || 0), e.devise || "CDF")}</td></tr>`
+        )
+        .join("") || `<tr><td colspan="4">Aucun salaire suivi.</td></tr>`}</tbody></table>
+      <h3>Budget suivi</h3>
+      <table><thead><tr><th>Code</th><th>Libellé</th><th>Échéance</th><th>Suivi</th><th class="num">Montant</th></tr></thead>
+      <tbody>${(data.budgetSuivi || [])
+        .map((e) => {
+          const dev = String(e.devise || "CDF").toUpperCase();
+          return `<tr><td>${esc(e.code || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(e.dateEcheance || "—")}</td><td>${esc(e.suiviLibelle || "—")}</td><td class="num">${moneyDev(Number(e.montant || 0), dev)}</td></tr>`;
+        })
+        .join("") || `<tr><td colspan="5">Aucune ligne de budget suivie.</td></tr>`}</tbody></table>`;
+  }
+
   if (moduleId === "journaux") {
-    const journaux = s.journaux || [];
-    const selected =
-      journaux.find((j: { id: string }) => j.id === journalFilterId) ||
-      journaux[0] ||
-      null;
-    const sid = selected?.id || "";
-    const pieces = (s.ecritures || [])
-      .filter((e: { journal_id: string }) => !sid || e.journal_id === sid)
+    const journaux = (s.journaux || []) as { id: string; code: string; libelle: string; type_journal: string }[];
+    const portes = journauxVisiblesSaisie(journaux as { code: string; libelle?: string }[]);
+    const selectedPorte = journalFilterPorte || portes[0]?.code || "OD";
+    const pieces = piecesDuPorte(s.ecritures || [], journaux, selectedPorte)
       .slice()
       .sort((a: { date_ecriture: string; numero: number }, b: { date_ecriture: string; numero: number }) =>
         String(b.date_ecriture).localeCompare(String(a.date_ecriture)) || b.numero - a.numero
@@ -814,28 +874,39 @@ function moduleBody(): string {
           : " Consultation seule pour votre rôle."
       }</p>
       <div class="actions no-print">
-        <label>Journal <select id="jnl-filter">${journaux.map((j: { id: string; code: string; libelle: string }) =>
-          `<option value="${esc(j.id)}"${j.id === sid ? " selected" : ""}>${esc(j.code)} — ${esc(j.libelle)}</option>`
-        ).join("")}</select></label>
+        <label>Journal <select id="jnl-filter">${portes
+          .map(
+            (j) =>
+              `<option value="${esc(j.code)}"${j.code === selectedPorte ? " selected" : ""}>${esc(j.libelle)}</option>`
+          )
+          .join("")}</select></label>
         <button type="button" class="secondary" data-print-doc="journaux">Imprimer / PDF</button>
       </div>
       <section id="print-journaux" class="bilan-doc etat-print-block" data-print-doc="journaux">
         <header class="etat-formel-head">
-          <div class="etat-formel-brand">DINAC · Journal ${esc(selected?.code || "")}</div>
-          <h3>${esc(selected?.libelle || "Journaux")}</h3>
+          <div class="etat-formel-brand">DINAC · ${esc(libelleJournalAffiche(selectedPorte))}</div>
+          <h3>${esc(libelleJournalAffiche(selectedPorte))}</h3>
           <p class="page-sub">OHADA SYCEBNL — consultation des pièces</p>
         </header>
-        <table class="bilan-table"><thead><tr><th>Code</th><th>Libellé</th><th>Type</th><th class="num">Nb</th></tr></thead><tbody>
-        ${journaux.map((j: { code: string; libelle: string; type_journal: string; id: string }) => {
-          const n = (s.ecritures || []).filter((e: { journal_id: string }) => e.journal_id === j.id).length;
-          return `<tr${j.id === sid ? ' class="bilan-poste"' : ""}><td>${esc(j.code)}</td><td>${esc(j.libelle)}</td><td>${esc(j.type_journal)}</td><td class="num">${n}</td></tr>`;
-        }).join("")}
+        <table class="bilan-table"><thead><tr><th>Journal</th><th class="num">Nb</th></tr></thead><tbody>
+        ${portes
+          .map((j) => {
+            const n = piecesDuPorte(s.ecritures || [], journaux, j.code).length;
+            return `<tr${j.code === selectedPorte ? ' class="bilan-poste"' : ""}><td>${esc(j.libelle)}</td><td class="num">${n}</td></tr>`;
+          })
+          .join("")}
         </tbody></table>
         <h4 style="margin-top:1rem">Pièces du journal</h4>
-        <table class="bilan-table"><thead><tr><th>Date</th><th>N°</th><th>Libellé</th><th>Pièce</th></tr></thead>
-        <tbody>${pieces.map((e: { date_ecriture: string; numero: number; libelle: string; piece?: string; piece_jointe_nom?: string }) =>
-          `<tr><td>${esc(e.date_ecriture)}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(e.piece_jointe_nom || e.piece || "—")}</td></tr>`
-        ).join("") || `<tr><td colspan="4">Aucune pièce</td></tr>`}</tbody></table>
+        <table class="bilan-table"><thead><tr><th>Date</th><th>Journal</th><th>N°</th><th>Libellé</th><th>Pièce</th><th class="num">Montant</th></tr></thead>
+        <tbody>${pieces
+          .map((e: { date_ecriture: string; journal_code?: string; journal_id?: string; numero: number; libelle: string; piece?: string; piece_jointe_nom?: string; lignes?: { debit?: number; devise?: string }[] }) => {
+            const journalCode =
+              e.journal_code || journaux.find((j) => j.id === e.journal_id)?.code || selectedPorte;
+            const debit = (e.lignes || []).reduce((acc, l) => acc + Number(l.debit || 0), 0);
+            const devise = String((e.lignes || []).find((l) => l.devise)?.devise || "CDF").toUpperCase();
+            return `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(libelleJournalAffiche(journalCode))}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(e.piece_jointe_nom || e.piece || "—")}</td><td class="num">${moneyDev(debit, devise)}</td></tr>`;
+          })
+          .join("") || `<tr><td colspan="6">Aucune pièce</td></tr>`}</tbody></table>
         <footer class="etat-formel-foot">DINAC Comptable — journal SYCEBNL</footer>
       </section>`;
   }
@@ -928,18 +999,16 @@ function moduleBody(): string {
   }
 
   if (moduleId === "auxiliaire") {
-    const tiers = s.tiers || [];
+    const tiers = (s.tiers || []) as { id?: string; code: string; nom: string; type_tiers: string }[];
     const mvByTiers = new Map<string, number>();
-    for (const e of s.ecritures || []) {
-      for (const l of e.lignes || []) {
-        const tid = (l as { tiers_id?: string }).tiers_id;
-        if (!tid) continue;
-        mvByTiers.set(tid, (mvByTiers.get(tid) || 0) + 1);
-      }
+    for (const t of tiers) {
+      mvByTiers.set(t.id || "", mouvementsTiers(s, t.id || "").length);
     }
     const canWrite = canWriteMetier(user?.role);
+    const selected = auxiliaireTiersId || tiers[0]?.id || "";
+    const mouvements = selected ? mouvementsTiers(s, selected) : [];
     return `<h2>Auxiliaire (tiers) · SYCEBNL</h2>
-      <p class="page-sub">Fournisseurs / clients / agents — compte collectif et mouvements locaux.</p>
+      <p class="page-sub">Fournisseurs / clients / agents — mouvements, lettrage manuel, rapprochements et pré-lettrage.</p>
       ${
         canWrite
           ? `<form id="f-tiers" class="grid-2 no-print">
@@ -950,17 +1019,37 @@ function moduleBody(): string {
       </form>`
           : `<p class="hint no-print">Lecture seule — votre rôle ne permet pas de créer des tiers.</p>`
       }
-      <div class="actions no-print"><button type="button" class="secondary" data-print-doc="aux">Imprimer / PDF</button></div>
+      <div class="actions no-print">
+        <label>Tiers <select id="aux-tiers">${tiers
+          .map(
+            (t) =>
+              `<option value="${esc(t.id || "")}"${t.id === selected ? " selected" : ""}>${esc(t.code)} — ${esc(t.nom)}</option>`
+          )
+          .join("")}</select></label>
+        <button type="button" class="secondary" data-print-doc="aux">Imprimer / PDF</button>
+      </div>
       <section id="print-aux" class="bilan-doc etat-print-block" data-print-doc="aux">
         <header class="etat-formel-head">
           <div class="etat-formel-brand">DINAC · Auxiliaire</div>
           <h3>Tiers</h3>
         </header>
         <table class="bilan-table"><thead><tr><th>Code</th><th>Nom</th><th>Type</th><th class="num">Mouv.</th></tr></thead>
-        <tbody>${tiers.map((t: { id?: string; code: string; nom: string; type_tiers: string }) =>
-          `<tr><td>${esc(t.code)}</td><td>${esc(t.nom)}</td><td>${esc(t.type_tiers)}</td><td class="num">${mvByTiers.get(t.id || "") || 0}</td></tr>`
-        ).join("") || "<tr><td colspan=4>Aucun tiers.</td></tr>"}</tbody></table>
-        <footer class="etat-formel-foot">Lettrage avancé : web connecté — DINAC</footer>
+        <tbody>${tiers
+          .map(
+            (t) =>
+              `<tr><td>${esc(t.code)}</td><td>${esc(t.nom)}</td><td>${esc(t.type_tiers)}</td><td class="num">${mvByTiers.get(t.id || "") || 0}</td></tr>`
+          )
+          .join("") || "<tr><td colspan=4>Aucun tiers.</td></tr>"}</tbody></table>
+        ${htmlAuxiliaireLettrage({
+          mouvements,
+          groupes: auxiliaireGroupes,
+          mode: auxiliaireMode,
+          ecartes: auxiliaireEcartes,
+          canWrite,
+          money: (n, devise) => moneyDev(n, devise || "CDF"),
+          esc,
+        })}
+        <footer class="etat-formel-foot">Lettrage des tiers — DINAC</footer>
       </section>`;
   }
 
@@ -981,9 +1070,9 @@ function moduleBody(): string {
         ${canWrite ? `<td class="no-print">${r.id ? `<button type="button" class="secondary btn-pointe-releve" data-id="${esc(r.id)}" data-pointe="${r.pointe ? "0" : "1"}">${r.pointe ? "Dépointer" : "Pointer"}</button>` : ""}</td>` : ""}</tr>`
       ).join("") || `<tr><td colspan="${canWrite ? 5 : 4}">Aucun relevé en cache — sync ou web.</td></tr>`}</tbody></table>
       <h3 style="margin-top:1rem">Écritures trésorerie (cl. 5)</h3>
-      <table><thead><tr><th>Date</th><th>Jnl</th><th>Compte</th><th>Libellé</th><th class="num">D</th><th class="num">C</th><th>Pointé</th>${canWrite ? `<th class="no-print"></th>` : ""}</tr></thead>
+      <table><thead><tr><th>Date</th><th>Journal</th><th>Compte</th><th>Libellé</th><th class="num">D</th><th class="num">C</th><th>Pointé</th>${canWrite ? `<th class="no-print"></th>` : ""}</tr></thead>
       <tbody>${mvt.map((r) =>
-        `<tr><td>${esc(r.date)}</td><td>${esc(r.journal)}</td><td class="num">${esc(r.compte)}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.debit)}</td><td class="num">${money(r.credit)}</td><td>${r.pointe ? "oui" : "non"}</td>
+        `<tr><td>${esc(r.date)}</td><td>${esc(libelleJournalAffiche(r.journal))}</td><td class="num">${esc(r.compte)}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.debit)}</td><td class="num">${money(r.credit)}</td><td>${r.pointe ? "oui" : "non"}</td>
         ${canWrite ? `<td class="no-print"><button type="button" class="secondary btn-pointe-ligne" data-id="${esc(r.ligne_id)}" data-pointe="${r.pointe ? "0" : "1"}">${r.pointe ? "Dépointer" : "Pointer"}</button></td>` : ""}</tr>`
       ).join("") || `<tr><td colspan="${canWrite ? 8 : 7}">Aucun mouvement classe 5 local.</td></tr>`}</tbody></table>`;
   }
@@ -1712,8 +1801,17 @@ function bindModuleEvents() {
           for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
           pieceJointeBase64 = btoa(binary);
         }
+        const porte = String(fd.get("journalCode") || "OD");
+        const compteDebitInfo = (snap?.comptes || []).find((c) => c.id === compteDebit);
+        const compteCreditInfo = (snap?.comptes || []).find((c) => c.id === compteCredit);
+        const journalCode = journalPourEnregistrement(
+          porte,
+          compteDebitInfo?.numero || "",
+          compteCreditInfo?.numero || "",
+          (snap?.journaux || []) as { code: string }[]
+        );
         const res = await window.dinac.createEcriture({
-          journalCode: String(fd.get("journalCode") || "OD"),
+          journalCode,
           dateEcriture: String(fd.get("dateEcriture")),
           piece,
           libelle: String(fd.get("libelle")),
@@ -1797,7 +1895,7 @@ function bindModuleEvents() {
       const out = document.getElementById("gl-out")!;
       out.innerHTML = `<table class="bilan-table"><thead><tr><th>Date</th><th>Jnl</th><th>Libellé</th><th class="num">D</th><th class="num">C</th><th class="num">Cumul</th></tr></thead><tbody>
         ${rows.map((r: { date: string; journal: string; libelle: string; debit: number; credit: number; cumul: number }) =>
-          `<tr><td>${esc(r.date)}</td><td>${esc(r.journal)}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.debit)}</td><td class="num">${money(r.credit)}</td><td class="num">${money(r.cumul)}</td></tr>`
+          `<tr><td>${esc(r.date)}</td><td>${esc(libelleJournalAffiche(r.journal))}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.debit)}</td><td class="num">${money(r.credit)}</td><td class="num">${money(r.cumul)}</td></tr>`
         ).join("") || `<tr><td colspan="6">Aucun mouvement</td></tr>`}</tbody></table>`;
     });
   }
@@ -1805,7 +1903,7 @@ function bindModuleEvents() {
   const jnlFilter = document.getElementById("jnl-filter") as HTMLSelectElement | null;
   if (jnlFilter) {
     jnlFilter.addEventListener("change", () => {
-      journalFilterId = jnlFilter.value || null;
+      journalFilterPorte = jnlFilter.value || null;
       render();
     });
   }
@@ -2033,6 +2131,8 @@ function renderApp() {
   });
   bindWebParityEvents();
   bindModuleEvents();
+  bindAlignementEvents();
+  bindTableSort(document.querySelector(".panel"), moduleId);
 }
 
 async function refreshTauxFromApi() {
@@ -2063,6 +2163,188 @@ async function refreshBudgetFromApi() {
   await window.dinac.saveBudgetCache?.(res.data || { lignes: [] });
   await refreshSnap();
   return true;
+}
+
+function bindAlignementEvents() {
+  document.getElementById("btn-load-echeances")?.addEventListener("click", () => {
+    void loadEcheances(true);
+  });
+  if (moduleId === "echeances" && online && !echeancesCache) {
+    void loadEcheances(false);
+  }
+  const auxTiers = document.getElementById("aux-tiers") as HTMLSelectElement | null;
+  auxTiers?.addEventListener("change", () => {
+    auxiliaireTiersId = auxTiers.value || null;
+    auxiliaireMode = null;
+    auxiliaireGroupes = null;
+    auxiliaireEcartes = [];
+    render();
+  });
+  document.getElementById("btn-pre-lettrage")?.addEventListener("click", () => {
+    const id = auxiliaireTiersId || (document.getElementById("aux-tiers") as HTMLSelectElement | null)?.value || "";
+    if (!snap || !id) return;
+    const r = proposerPreLettrage(mouvementsTiers(snap, id));
+    auxiliaireTiersId = id;
+    auxiliaireMode = "pre";
+    auxiliaireGroupes = r.groupes;
+    auxiliaireEcartes = r.ecartes;
+    message = r.groupes.length
+      ? `${r.groupes.length} pré-lettrage(s) proposé(s). Rien n’a été écrit.`
+      : "Aucun pré-lettrage proposé. Rien n’a été écrit.";
+    render();
+  });
+  document.getElementById("btn-lettrage-auto")?.addEventListener("click", () => {
+    const id = auxiliaireTiersId || (document.getElementById("aux-tiers") as HTMLSelectElement | null)?.value || "";
+    if (!snap || !id) return;
+    const r = proposerLettrageAuto(mouvementsTiers(snap, id));
+    auxiliaireTiersId = id;
+    auxiliaireMode = "auto";
+    auxiliaireGroupes = r.groupes;
+    auxiliaireEcartes = r.ecartes;
+    message = r.groupes.length
+      ? `${r.groupes.length} rapprochement(s) proposé(s). Rien n’a été écrit.`
+      : "Aucun rapprochement proposé. Rien n’a été écrit.";
+    render();
+  });
+  document.getElementById("btn-retenir-pre")?.addEventListener("click", () => {
+    void appliquerLettrage("pre");
+  });
+  document.getElementById("btn-appliquer-auto")?.addEventListener("click", () => {
+    void appliquerLettrage("auto");
+  });
+  document.getElementById("btn-confirmer-pre")?.addEventListener("click", () => {
+    void confirmerPreLettrage();
+  });
+  document.getElementById("btn-lettrer-manuel")?.addEventListener("click", () => {
+    void lettrerSelection();
+  });
+}
+
+async function loadEcheances(manuel: boolean) {
+  if (!online || !window.dinac.apiRequest) {
+    if (manuel) {
+      error = "Internet requis pour actualiser les échéances.";
+      render();
+    }
+    return;
+  }
+  const res = await window.dinac.apiRequest({ method: "GET", path: "/api/echeances" });
+  if (!res.ok) {
+    error = res.erreur || "Impossible de charger les échéances.";
+    render();
+    return;
+  }
+  echeancesCache = (res.data || {}) as Record<string, unknown>;
+  if (manuel) message = "Suivi des échéances actualisé.";
+  error = "";
+  render();
+}
+
+async function appliquerLettrage(mode: "pre" | "auto") {
+  if (!canWriteMetier(user?.role)) {
+    error = "Droit insuffisant pour lettrer.";
+    render();
+    return;
+  }
+  if (!online || !window.dinac.apiRequest) {
+    error = "Internet requis pour écrire un lettrage. La proposition locale reste visible.";
+    render();
+    return;
+  }
+  const tiersId =
+    auxiliaireTiersId || (document.getElementById("aux-tiers") as HTMLSelectElement | null)?.value || "";
+  const coches =
+    mode === "pre"
+      ? [...document.querySelectorAll(".aux-groupe:checked")].map((el) => (el as HTMLInputElement).value)
+      : (auxiliaireGroupes || []).map((g) => g.code);
+  const groupes = (auxiliaireGroupes || []).filter((g) => coches.includes(g.code));
+  if (!tiersId || !groupes.length) {
+    error = mode === "pre" ? "Cochez au moins un pré-lettrage à retenir." : "Aucun rapprochement à lettrer.";
+    render();
+    return;
+  }
+  const path =
+    mode === "pre" ? "/api/tiers/lettrage/prelettrage/retenir" : "/api/tiers/lettrage/appliquer";
+  const res = await window.dinac.apiRequest({
+    method: "POST",
+    path,
+    body: { tiersId, groupes: groupes.map((g) => ({ ligneIds: g.ligneIds, code: g.code })) },
+  });
+  if (!res.ok) {
+    error = res.erreur || "Lettrage refusé.";
+    render();
+    return;
+  }
+  message = mode === "pre" ? "Pré-lettrage retenu." : "Rapprochements lettrés.";
+  error = "";
+  auxiliaireGroupes = null;
+  auxiliaireMode = null;
+  await doSync(true, false);
+}
+
+async function confirmerPreLettrage() {
+  if (!online || !window.dinac.apiRequest) {
+    error = "Internet requis pour passer un pré-lettrage en lettrage définitif.";
+    render();
+    return;
+  }
+  const tiersId =
+    auxiliaireTiersId || (document.getElementById("aux-tiers") as HTMLSelectElement | null)?.value || "";
+  if (!snap || !tiersId) return;
+  const codes = [
+    ...new Set(
+      mouvementsTiers(snap, tiersId)
+        .map((m) => String(m.lettrage || "").trim())
+        .filter((c) => c && c === c.toLowerCase() && c !== c.toUpperCase())
+    ),
+  ];
+  if (!codes.length) {
+    error = "Aucun pré-lettrage à passer en lettrage définitif.";
+    render();
+    return;
+  }
+  const res = await window.dinac.apiRequest({
+    method: "POST",
+    path: "/api/tiers/lettrage/prelettrage/confirmer",
+    body: { tiersId, codes },
+  });
+  if (!res.ok) {
+    error = res.erreur || "Confirmation refusée.";
+    render();
+    return;
+  }
+  message = "Pré-lettrage passé en lettrage définitif.";
+  error = "";
+  await doSync(true, false);
+}
+
+async function lettrerSelection() {
+  if (!online || !window.dinac.apiRequest) {
+    error = "Internet requis pour lettrer la sélection.";
+    render();
+    return;
+  }
+  const ligneIds = [...document.querySelectorAll(".aux-ligne:checked")].map(
+    (el) => (el as HTMLInputElement).value
+  );
+  if (ligneIds.length < 2) {
+    error = "Cochez au moins deux lignes à lettrer.";
+    render();
+    return;
+  }
+  const res = await window.dinac.apiRequest({
+    method: "POST",
+    path: "/api/tiers/lettrage",
+    body: { ligneIds, code: "MAN" },
+  });
+  if (!res.ok) {
+    error = res.erreur || "Lettrage manuel refusé.";
+    render();
+    return;
+  }
+  message = "Sélection lettrée.";
+  error = "";
+  await doSync(true, false);
 }
 
 function bindWebParityEvents() {

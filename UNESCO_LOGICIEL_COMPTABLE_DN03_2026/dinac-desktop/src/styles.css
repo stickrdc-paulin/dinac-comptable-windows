@@ -326,6 +326,11 @@ th {
   background: #f7f9fb;
 }
 
+th.tri {
+  cursor: pointer;
+  user-select: none;
+}
+
 td.num,
 th.num {
   text-align: right;
