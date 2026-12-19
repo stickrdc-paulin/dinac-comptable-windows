@@ -8,6 +8,7 @@ import {
   modeSaisieDepuisJournal,
   noteRoleJournal,
   operationDefautJournal,
+  ordreModesJournal,
   ordonnerJournauxSaisie,
   prefixeTresoJournal,
 } from "./saisie-journal.ts";
@@ -93,6 +94,23 @@ test("ordre Sage des journaux AC BQ CA MM OD VE", () => {
     ordered.map((j) => j.code),
     ["AC", "BQ", "CA", "MM", "OD", "VE"]
   );
+});
+
+test("le journal ordonne les opérations, sans en retirer", () => {
+  assert.deepEqual(ordreModesJournal("AC").slice(0, 3), [
+    "paiement",
+    "encaissement",
+    "change",
+  ]);
+  assert.equal(ordreModesJournal("VE")[0], "encaissement");
+  assert.equal(ordreModesJournal("OD")[0], "od");
+  assert.equal(ordreModesJournal("CA")[0], "paiement");
+  for (const code of ["AC", "BQ", "CA", "MM", "OD", "VE"]) {
+    assert.deepEqual(
+      [...ordreModesJournal(code)].sort(),
+      [...MODES_JOURNAL.map((m) => m.id)].sort()
+    );
+  }
 });
 
 test("notes de rôle du journal", () => {

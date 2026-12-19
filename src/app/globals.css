@@ -1033,50 +1033,34 @@ textarea:focus {
   display: none !important;
 }
 
-/* Basculer meme si React n a pas hydrate (radios hors panels) */
-form.panel:has(#mode-paiement:checked) .mode-panel-simple,
-form.panel:has(#mode-paiement:checked) .mode-panel-multi,
-form.panel:has(#mode-paiement:checked) .mode-panel-change,
-form.panel:has(#mode-encaissement:checked) .mode-panel-simple,
-form.panel:has(#mode-encaissement:checked) .mode-panel-multi,
-form.panel:has(#mode-encaissement:checked) .mode-panel-change {
-  display: none !important;
+.saisie-operations {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
 }
-form.panel:has(#mode-paiement:checked) .mode-panel-reglement,
-form.panel:has(#mode-encaissement:checked) .mode-panel-reglement {
-  display: block !important;
+
+.saisie-operation {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.35rem 0.7rem 0.55rem;
+  background: #fff;
 }
-form.panel:has(#mode-change:checked) .mode-panel-simple,
-form.panel:has(#mode-change:checked) .mode-panel-multi,
-form.panel:has(#mode-change:checked) .mode-panel-reglement {
-  display: none !important;
+
+.saisie-operation > summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 0.35rem 0;
 }
-form.panel:has(#mode-change:checked) .mode-panel-change {
-  display: block !important;
+
+.saisie-operation[open] > summary {
+  margin-bottom: 0.35rem;
 }
-form.panel:has(#mode-od:checked) .mode-panel-reglement,
-form.panel:has(#mode-od:checked) .mode-panel-change,
-form.panel:has(#mode-od:checked) .mode-panel-multi,
-form.panel:has(#mode-cloture:checked) .mode-panel-reglement,
-form.panel:has(#mode-cloture:checked) .mode-panel-change,
-form.panel:has(#mode-cloture:checked) .mode-panel-multi,
-form.panel:has(#mode-simple:checked) .mode-panel-reglement,
-form.panel:has(#mode-simple:checked) .mode-panel-change,
-form.panel:has(#mode-simple:checked) .mode-panel-multi {
-  display: none !important;
-}
-form.panel:has(#mode-od:checked) .mode-panel-simple,
-form.panel:has(#mode-cloture:checked) .mode-panel-simple,
-form.panel:has(#mode-simple:checked) .mode-panel-simple {
-  display: block !important;
-}
-form.panel:has(#mode-multi:checked) .mode-panel-reglement,
-form.panel:has(#mode-multi:checked) .mode-panel-change,
-form.panel:has(#mode-multi:checked) .mode-panel-simple {
-  display: none !important;
-}
-form.panel:has(#mode-multi:checked) .mode-panel-multi {
-  display: block !important;
+
+.saisie-operation .saisie-groupe {
+  margin: 0;
+  border: 0;
+  padding: 0;
 }
 
 .sr-only {

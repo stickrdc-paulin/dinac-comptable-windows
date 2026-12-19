@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.25 — 19 déc. 2026
+- Sur **Saisie d’écritures**, plus de rangée **Saisie dans** le journal. Le journal choisi ordonne directement le formulaire.
+- Paiement, encaissement, change, OD, clôture, ligne unique et multi-lignes restent disponibles sous le journal.
+- Conservé : échéances 0.1.24, bi-devise, solde après enregistrement, garde trésorerie.
+
 ### 0.1.24 — 19 déc. 2026
 - Intérêt seulement pour un emprunt ou un prêt. Salaire, abonnement, fournisseur : principal et pénalité de retard, sans intérêt inventé.
 - Lignes budgétisées 611 / 641 / 601 : liaison à une échéance, puis même suivi (rappel, dû, retard) et mention au bilan.
