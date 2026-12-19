@@ -63,8 +63,9 @@ const FAQ = [
             change et clôture. Le choix des comptes s’ouvre en une
             contrepartie et une trésorerie. Ajouter une ligne
             conserve comptes, montants, libellé, date et axes, et
-            ajoute une autre source (banque
-            et caisse). Si la pièce n’est pas équilibrée, le montant
+            ajoute un autre bénéficiaire et une autre source (banque
+            et caisse). Une ligne vide ne bloque pas si la pièce est
+            déjà équilibrée. Si la pièce n’est pas équilibrée, le montant
             manquant s’affiche avec la devise. Sur une trésorerie
             bi-devises, la devise de la somme choisit le solde CDF ou
             USD.

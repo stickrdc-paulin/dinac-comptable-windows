@@ -126,7 +126,7 @@ export default async function EcrituresPage({
         le formulaire. Choix des comptes, change et clôture. Le
         choix des comptes s’ouvre en une contrepartie et une
         trésorerie. Ajouter une ligne conserve la saisie et ajoute
-        une autre source de fonds.
+        un autre bénéficiaire et une autre source de fonds.
         Un numéro de compte porte CDF et USD ; la devise de la pièce
         décide. Plan comptable centralisé, axes, pièces jointes.
       </p>

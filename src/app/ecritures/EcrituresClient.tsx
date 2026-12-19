@@ -217,6 +217,9 @@ export function EcrituresClient({
   const [sourcesExtra, setSourcesExtra] = useState<
     { compteId: string; montant: string; devise: DeviseCode }[]
   >([]);
+  const [beneficiairesExtra, setBeneficiairesExtra] = useState<
+    { compteId: string; montant: string; devise: DeviseCode }[]
+  >([]);
   const [montantTresoReglement, setMontantTresoReglement] = useState("");
   const [compteChangeId, setCompteChangeId] = useState("");
   const [sensChange, setSensChange] = useState<SensChange>("USD_VERS_CDF");
@@ -328,6 +331,7 @@ export function EcrituresClient({
     setSensReglement(sensDefautJournal(code));
     setReglementEtendu(false);
     setSourcesExtra([]);
+    setBeneficiairesExtra([]);
     setMontantTresoReglement("");
   }
 
@@ -338,6 +342,7 @@ export function EcrituresClient({
       setSensReglement(sensDefautJournal(journalInitial));
       setReglementEtendu(false);
       setSourcesExtra([]);
+      setBeneficiairesExtra([]);
       setMontantTresoReglement("");
     }
   }, [journalInitial, journaux]);
@@ -346,6 +351,7 @@ export function EcrituresClient({
     if (modeJournal !== "reglement" && modeJournal !== "paiement" && modeJournal !== "encaissement") {
       setReglementEtendu(false);
       setSourcesExtra([]);
+      setBeneficiairesExtra([]);
       setMontantTresoReglement("");
     }
   }, [modeJournal]);
@@ -570,13 +576,19 @@ export function EcrituresClient({
       sensReglement,
       montantTresoReglement === ""
         ? null
-        : Number(montantTresoReglement)
+        : Number(montantTresoReglement),
+      beneficiairesExtra.map((s) => ({
+        compteId: s.compteId,
+        montant: Number(s.montant || 0),
+        devise: s.devise,
+      }))
     );
   }, [
     previewReglement,
     reglementEtendu,
     compteTresoReglementId,
     sourcesExtra,
+    beneficiairesExtra,
     sensReglement,
     montantTresoReglement,
   ]);
@@ -617,6 +629,14 @@ export function EcrituresClient({
       ...prev,
       {
         compteId: autreTreso?.id || "",
+        montant: "",
+        devise: deviseObligation,
+      },
+    ]);
+    setBeneficiairesExtra((prev) => [
+      ...prev,
+      {
+        compteId: "",
         montant: "",
         devise: deviseObligation,
       },
@@ -893,6 +913,7 @@ export function EcrituresClient({
     setMontantRegleUsd("");
     setReglementEtendu(false);
     setSourcesExtra([]);
+    setBeneficiairesExtra([]);
     setMontantTresoReglement("");
     setPiece("");
     setLibelle("");
@@ -945,6 +966,16 @@ export function EcrituresClient({
             `${cContre.numero} — ${MSG_RESSOURCE_AU_DEBIT}`
           );
           return;
+        }
+        if (sensReglement === "PAIEMENT") {
+          for (const extra of beneficiairesExtra) {
+            if (!extra.compteId || !(Number(extra.montant) > 0)) continue;
+            const cExtra = comptes.find((c) => c.id === extra.compteId);
+            if (cExtra && isCompteRessource(cExtra)) {
+              setErreur(`${cExtra.numero} — ${MSG_RESSOURCE_AU_DEBIT}`);
+              return;
+            }
+          }
         }
         payloadLignes = lignesReglementEffectives || previewReglement.lignes;
       } else if (modeSaisie === "simple") {
@@ -1131,8 +1162,8 @@ export function EcrituresClient({
               Le journal ouvre la pièce et ordonne le formulaire.
               Choix des comptes, change et clôture. Le choix des
               comptes s’ouvre en une contrepartie et une trésorerie.
-              Ajouter une ligne conserve la saisie et ajoute une
-              autre source de fonds.
+              Ajouter une ligne conserve la saisie et ajoute un
+              autre bénéficiaire et une autre source de fonds.
               Un numéro de compte porte CDF et USD ; la devise de la
               pièce décide. Taux en lecture seule.
             </p>
@@ -1680,6 +1711,144 @@ export function EcrituresClient({
                 </select>
               </label>
               </div>
+              {reglementEtendu
+                ? beneficiairesExtra.map((ben, idx) => {
+                    const src = sourcesExtra[idx] || {
+                      compteId: "",
+                      montant: "",
+                      devise: deviseObligation,
+                    };
+                    return (
+                    <div
+                      key={`ajout-deux-cotes-${idx}`}
+                      className="saisie-grid saisie-grid-2"
+                      data-testid="ligne-ajout-deux-cotes"
+                      style={{ marginTop: "0.55rem" }}
+                    >
+                      <div data-testid="ligne-beneficiaire-extra">
+                        <label>
+                          Autre bénéficiaire
+                          <select
+                            value={ben.compteId}
+                            onChange={(e) => {
+                              const next = [...beneficiairesExtra];
+                              next[idx] = { ...ben, compteId: e.target.value };
+                              setBeneficiairesExtra(next);
+                            }}
+                          >
+                            <option value="">Choisir…</option>
+                            {comptes
+                              .filter(
+                                (c) =>
+                                  Number(c.classe) !== 5 &&
+                                  c.numero !== "676000" &&
+                                  c.numero !== "776000"
+                              )
+                              .map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {libelleCompteChoix(c)}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                        <label>
+                          Devise
+                          <select
+                            value={ben.devise}
+                            onChange={(e) => {
+                              const next = [...beneficiairesExtra];
+                              next[idx] = {
+                                ...ben,
+                                devise: normalizeDevise(e.target.value),
+                              };
+                              setBeneficiairesExtra(next);
+                            }}
+                          >
+                            <option value="CDF">CDF</option>
+                            <option value="USD">USD</option>
+                          </select>
+                        </label>
+                        <label>
+                          Montant
+                          <input
+                            className="num"
+                            inputMode="decimal"
+                            placeholder="0,00"
+                            value={ben.montant}
+                            onChange={(e) => {
+                              const next = [...beneficiairesExtra];
+                              next[idx] = { ...ben, montant: e.target.value };
+                              setBeneficiairesExtra(next);
+                            }}
+                          />
+                        </label>
+                      </div>
+                      <div data-testid="ligne-source-extra">
+                        <label>
+                          Autre source de fonds
+                          <select
+                            value={src.compteId}
+                            onChange={(e) => {
+                              const next = [...sourcesExtra];
+                              next[idx] = { ...src, compteId: e.target.value };
+                              setSourcesExtra(next);
+                            }}
+                          >
+                            <option value="">Choisir…</option>
+                            {comptesTreso.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {libelleCompteChoix(c)}
+                              </option>
+                            ))}
+                            {comptes
+                              .filter(
+                                (c) =>
+                                  estCompteTreso(c) &&
+                                  !comptesTreso.some((t) => t.id === c.id)
+                              )
+                              .map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {libelleCompteChoix(c)}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                        <label>
+                          Devise
+                          <select
+                            value={src.devise}
+                            onChange={(e) => {
+                              const next = [...sourcesExtra];
+                              next[idx] = {
+                                ...src,
+                                devise: normalizeDevise(e.target.value),
+                              };
+                              setSourcesExtra(next);
+                            }}
+                          >
+                            <option value="CDF">CDF</option>
+                            <option value="USD">USD</option>
+                          </select>
+                        </label>
+                        <label>
+                          Montant
+                          <input
+                            className="num"
+                            inputMode="decimal"
+                            placeholder="0,00"
+                            value={src.montant}
+                            onChange={(e) => {
+                              const next = [...sourcesExtra];
+                              next[idx] = { ...src, montant: e.target.value };
+                              setSourcesExtra(next);
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </div>
+                    );
+                  })
+                : null}
               <div className="saisie-grid saisie-grid-3">
               <label>
                 Montant de l’obligation
@@ -1871,77 +2040,6 @@ export function EcrituresClient({
                   />
                 </label>
               ) : null}
-              {reglementEtendu
-                ? sourcesExtra.map((src, idx) => (
-                    <div
-                      key={`source-extra-${idx}`}
-                      className="saisie-grid saisie-grid-3"
-                      data-testid="ligne-source-extra"
-                      style={{ marginTop: "0.55rem" }}
-                    >
-                      <label>
-                        Autre source de fonds
-                        <select
-                          value={src.compteId}
-                          onChange={(e) => {
-                            const next = [...sourcesExtra];
-                            next[idx] = { ...src, compteId: e.target.value };
-                            setSourcesExtra(next);
-                          }}
-                        >
-                          <option value="">Choisir…</option>
-                          {comptesTreso.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {libelleCompteChoix(c)}
-                            </option>
-                          ))}
-                          {comptes
-                            .filter(
-                              (c) =>
-                                estCompteTreso(c) &&
-                                !comptesTreso.some((t) => t.id === c.id)
-                            )
-                            .map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {libelleCompteChoix(c)}
-                              </option>
-                            ))}
-                        </select>
-                      </label>
-                      <label>
-                        Devise
-                        <select
-                          value={src.devise}
-                          onChange={(e) => {
-                            const next = [...sourcesExtra];
-                            next[idx] = {
-                              ...src,
-                              devise: normalizeDevise(e.target.value),
-                            };
-                            setSourcesExtra(next);
-                          }}
-                        >
-                          <option value="CDF">CDF</option>
-                          <option value="USD">USD</option>
-                        </select>
-                      </label>
-                      <label>
-                        Montant
-                        <input
-                          className="num"
-                          inputMode="decimal"
-                          placeholder="0,00"
-                          value={src.montant}
-                          onChange={(e) => {
-                            const next = [...sourcesExtra];
-                            next[idx] = { ...src, montant: e.target.value };
-                            setSourcesExtra(next);
-                          }}
-                        />
-                      </label>
-                    </div>
-                  ))
-                : null}
               <div className="actions" style={{ marginTop: "0.55rem" }}>
                 <button
                   type="button"

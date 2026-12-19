@@ -160,6 +160,42 @@ test("une source renseignée s’ajoute sans effacer le fournisseur ni la banque
   );
 });
 
+test("lignes vides des deux côtés ne changent pas la pièce déjà saisie", () => {
+  const base = [
+    { compteId: "fournisseur", debit: 2000000, credit: 0, devise: "USD" },
+    { compteId: "banque", debit: 0, credit: 2000000, devise: "USD" },
+  ];
+  const lignes = lignesAvecSourcesSupplementaires(
+    base,
+    "banque",
+    [{ compteId: "caisse", montant: 0, devise: "USD" }],
+    "PAIEMENT",
+    null,
+    [{ compteId: "autre-fournisseur", montant: 0, devise: "USD" }]
+  );
+  assert.deepEqual(lignes, base);
+  assert.deepEqual(ecartsEquilibreParDevise(lignes), []);
+});
+
+test("bénéficiaire et source renseignés s’ajoutent sans effacer la pièce", () => {
+  const lignes = lignesAvecSourcesSupplementaires(
+    [
+      { compteId: "fournisseur", debit: 2000000, credit: 0, devise: "USD" },
+      { compteId: "banque", debit: 0, credit: 2000000, devise: "USD" },
+    ],
+    "banque",
+    [{ compteId: "caisse", montant: 500000, devise: "USD" }],
+    "PAIEMENT",
+    2000000,
+    [{ compteId: "autre-fournisseur", montant: 500000, devise: "USD" }]
+  );
+  assert.equal(lignes.find((l) => l.compteId === "fournisseur")?.debit, 2000000);
+  assert.equal(lignes.find((l) => l.compteId === "banque")?.credit, 2000000);
+  assert.equal(lignes.find((l) => l.compteId === "autre-fournisseur")?.debit, 500000);
+  assert.equal(lignes.find((l) => l.compteId === "caisse")?.credit, 500000);
+  assert.deepEqual(ecartsEquilibreParDevise(lignes), []);
+});
+
 test("totaux égaux : aucun écart, ligne caisse vide comprise", () => {
   const ecarts = ecartsEquilibreParDevise([
     { debit: 2000000, credit: 0, devise: "USD" },

@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.28 — 19 déc. 2026
+- **Ajouter une ligne** ajoute les deux côtés : un autre bénéficiaire sous le compte à régler, une autre source de fonds sous la caisse, banque ou mobile money.
+- Les données déjà saisies restent. Une ligne vide ne bloque pas l’enregistrement si la pièce est déjà équilibrée.
+- L’enregistrement est permis dès que l’équilibre est constaté après saisie des montants.
+- Conservé : choix des comptes 0.1.27, écart affiché, journal 0.1.25, bi-devise, solde après, garde trésorerie par compte, fonds projet.
+
 ### 0.1.27 — 19 déc. 2026
 - **Ajouter une ligne** conserve comptes, devises, montants, libellé, date, axes et le reste de la pièce.
 - La nouvelle ligne s’ajoute avec seulement la source suivante, sans effacer la saisie.
