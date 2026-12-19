@@ -1024,8 +1024,8 @@ export function RhClient({
               uniquement dans{" "}
               <Link href="/ecritures">Saisie d’écritures</Link>
               {" "}
-              (débit charge / crédit trésorerie). Ensuite, collez l’identifiant
-              de la pièce pour marquer les paiements payés.
+              (débit charge / crédit trésorerie). Ensuite, choisissez la pièce
+              du journal pour marquer les paiements payés.
             </p>
             <form className="grid-form" onSubmit={lierEcriture}>
               <label>
