@@ -905,147 +905,165 @@ export function EcrituresClient({
   return (
     <>
       {canWrite ? (
-        <form className="panel" onSubmit={soumettre}>
+        <form className="panel saisie-form" onSubmit={soumettre}>
           <h2>Nouvelle écriture · SYCEBNL</h2>
-          <p className="page-sub" style={{ marginTop: 0 }}>
-            Une seule somme : débit + contrepartie. Fonds bailleur (App. 8
-            SYCEBNL) : débit banque <strong>521000</strong> / caisse{" "}
-            <strong>531000</strong>, crédit <strong>162000</strong>{" "}
-            (investissements) + <strong>462000</strong> (administration) ; à
-            l’emploi des charges, neutralisation auto{" "}
-            <strong>462 → 702</strong>. Autres : <strong>161000</strong>{" "}
-            (prêt), <strong>101000</strong> (fonds propres),{" "}
-            <strong>707000</strong> (accessoires). Les sorties de trésorerie
-            exigent un solde suffisant ; les entrées non. Pièce obligatoire
-            pour journal CA / BQ / MM et charges.
-          </p>
-          <div className="grid-form">
-            <label>
-              Journal
-              <select
-                name="journalCode"
-                value={journalCode}
-                onChange={(e) => setJournalCode(e.target.value)}
-              >
-                {journaux.map((j) => (
-                  <option key={j.code} value={j.code}>
-                    {j.code} — {j.libelle}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Date
-              <input
-                name="dateEcriture"
-                type="date"
-                required
-                value={dateEcriture}
-                onChange={(e) => setDateEcriture(e.target.value)}
-              />
-            </label>
-            <label>
-              N° pièce
-              <input
-                name="piece"
-                placeholder="N° facture / reçu"
-                value={piece}
-                onChange={(e) => setPiece(e.target.value)}
-              />
-            </label>
-            <label>
-              Libellé
-              <input
-                name="libelle"
-                required
-                value={libelle}
-                onChange={(e) => setLibelle(e.target.value)}
-              />
-            </label>
-            <label>
-              Axe projet (obligatoire)
-              <select
-                required
-                value={axeProjetId}
-                onChange={(e) => setAxeProjetId(e.target.value)}
-              >
-                <option value="">— choisir un projet —</option>
-                {axesProjet.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.code} — {a.libelle}
-                  </option>
-                ))}
-              </select>
-              {axesProjet.length === 0 ? (
-                <span className="page-sub">
-                  Aucun projet actif —{" "}
-                  <Link href="/parametres-projets">Paramètres → Projets</Link>
-                </span>
-              ) : null}
-            </label>
-            <label>
-              Axe fonds
-              <select
-                value={axeFondsId}
-                onChange={(e) => setAxeFondsId(e.target.value)}
-              >
-                <option value="">—</option>
-                {axesFonds.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.code} — {a.libelle}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Axe bailleur
-              <select
-                value={axeBailleurId}
-                onChange={(e) => setAxeBailleurId(e.target.value)}
-              >
-                <option value="">—</option>
-                {axesBailleur.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.code} — {a.libelle}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Fichier pièce (stocké en local)
-              <input
-                type="file"
-                accept="image/*,.pdf"
-                onChange={async (e) => {
-                  const f = e.target.files?.[0];
-                  if (!f) {
-                    setPieceJointeNom("");
-                    setPieceJointeBase64("");
-                    return;
-                  }
-                  setPieceJointeNom(f.name);
-                  const buf = await f.arrayBuffer();
-                  const bytes = new Uint8Array(buf);
-                  let binary = "";
-                  for (let i = 0; i < bytes.length; i += 1) {
-                    binary += String.fromCharCode(bytes[i]);
-                  }
-                  setPieceJointeBase64(btoa(binary));
-                }}
-              />
-            </label>
-            <label>
-              Motif si pas de pièce
-              <input
-                placeholder="ex. reçu oral en attente"
-                value={motifAbsencePiece}
-                onChange={(e) => setMotifAbsencePiece(e.target.value)}
-              />
-            </label>
+          <div className="saisie-aide">
+            <p>
+              Journal unique. Pièce obligatoire pour CA, BQ, MM et charges.
+              Sortie de trésorerie seulement si le solde suffit. Taux en
+              lecture seule.
+            </p>
+            <details>
+              <summary>Rappel SYCEBNL</summary>
+              <p>
+                Fonds bailleur (App. 8) : débit banque <strong>521000</strong>{" "}
+                / caisse <strong>531000</strong>, crédit{" "}
+                <strong>162000</strong> (investissements) +{" "}
+                <strong>462000</strong> (administration) ; à l’emploi des
+                charges, neutralisation auto <strong>462 → 702</strong>.
+                Autres : <strong>161000</strong> (prêt),{" "}
+                <strong>101000</strong> (fonds propres),{" "}
+                <strong>707000</strong> (accessoires).
+              </p>
+            </details>
           </div>
 
-          <fieldset className="mode-saisie-toggle" data-testid="mode-saisie">
-            <legend className="sr-only">Mode de saisie</legend>
+          <fieldset className="saisie-groupe">
+            <legend>Pièce</legend>
+            <div className="saisie-grid saisie-grid-3">
+              <label>
+                Journal
+                <select
+                  name="journalCode"
+                  value={journalCode}
+                  onChange={(e) => setJournalCode(e.target.value)}
+                >
+                  {journaux.map((j) => (
+                    <option key={j.code} value={j.code}>
+                      {j.code} — {j.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Date
+                <input
+                  name="dateEcriture"
+                  type="date"
+                  required
+                  value={dateEcriture}
+                  onChange={(e) => setDateEcriture(e.target.value)}
+                />
+              </label>
+              <label>
+                N° pièce
+                <input
+                  name="piece"
+                  placeholder="N° facture / reçu"
+                  value={piece}
+                  onChange={(e) => setPiece(e.target.value)}
+                />
+              </label>
+              <label className="saisie-span-all">
+                Libellé
+                <input
+                  name="libelle"
+                  required
+                  value={libelle}
+                  onChange={(e) => setLibelle(e.target.value)}
+                />
+              </label>
+              <label>
+                Fichier pièce (stocké en local)
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) {
+                      setPieceJointeNom("");
+                      setPieceJointeBase64("");
+                      return;
+                    }
+                    setPieceJointeNom(f.name);
+                    const buf = await f.arrayBuffer();
+                    const bytes = new Uint8Array(buf);
+                    let binary = "";
+                    for (let i = 0; i < bytes.length; i += 1) {
+                      binary += String.fromCharCode(bytes[i]);
+                    }
+                    setPieceJointeBase64(btoa(binary));
+                  }}
+                />
+              </label>
+              <label className="saisie-span-2">
+                Motif si pas de pièce
+                <input
+                  placeholder="ex. reçu oral en attente"
+                  value={motifAbsencePiece}
+                  onChange={(e) => setMotifAbsencePiece(e.target.value)}
+                />
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset className="saisie-groupe">
+            <legend>Axes</legend>
+            <div className="saisie-grid saisie-grid-3">
+              <label>
+                Axe projet (obligatoire)
+                <select
+                  required
+                  value={axeProjetId}
+                  onChange={(e) => setAxeProjetId(e.target.value)}
+                >
+                  <option value="">— choisir un projet —</option>
+                  {axesProjet.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.code} — {a.libelle}
+                    </option>
+                  ))}
+                </select>
+                {axesProjet.length === 0 ? (
+                  <span className="page-sub">
+                    Aucun projet actif —{" "}
+                    <Link href="/parametres-projets">Paramètres → Projets</Link>
+                  </span>
+                ) : null}
+              </label>
+              <label>
+                Axe fonds
+                <select
+                  value={axeFondsId}
+                  onChange={(e) => setAxeFondsId(e.target.value)}
+                >
+                  <option value="">—</option>
+                  {axesFonds.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.code} — {a.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Axe bailleur
+                <select
+                  value={axeBailleurId}
+                  onChange={(e) => setAxeBailleurId(e.target.value)}
+                >
+                  <option value="">—</option>
+                  {axesBailleur.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.code} — {a.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset className="saisie-groupe mode-saisie-toggle" data-testid="mode-saisie">
+            <legend>Mode de saisie</legend>
             <label
               className={
                 modeSaisie === "simple" ? "mode-saisie-opt active" : "mode-saisie-opt"
@@ -1122,118 +1140,116 @@ export function EcrituresClient({
             className="mode-saisie-panels"
             data-mode={modeSaisie}
           >
-            <div
-              className="mode-panel mode-panel-simple grid-form"
-              style={{ marginTop: "0.75rem" }}
+            <fieldset
+              className="saisie-groupe mode-panel mode-panel-simple"
               hidden={modeSaisie !== "simple"}
               aria-hidden={modeSaisie !== "simple"}
             >
-              <label>
-                Compte à débiter
-                <select
-                  value={compteDebitId}
-                  onChange={(e) => setCompteDebitId(e.target.value)}
-                  required={modeSaisie === "simple"}
-                  disabled={modeSaisie !== "simple"}
-                >
-                  <option value="">Choisir…</option>
-                  {comptes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.numero} — {c.libelle} (
-                      {c.devise == null || String(c.devise).trim() === ""
-                        ? "MULTI"
-                        : c.devise}
-                      {Number(c.classe) === 5 && c.devise
-                        ? " · tréso"
-                        : ""}
-                      )
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Compte à créditer (contrepartie)
-                <select
-                  value={compteCreditId}
-                  onChange={(e) => setCompteCreditId(e.target.value)}
-                  required={modeSaisie === "simple"}
-                  disabled={modeSaisie !== "simple"}
-                >
-                  <option value="">Choisir…</option>
-                  {comptes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.numero} — {c.libelle} (
-                      {c.devise == null || String(c.devise).trim() === ""
-                        ? "MULTI"
-                        : c.devise}
-                      {Number(c.classe) === 5 && c.devise
-                        ? " · tréso"
-                        : ""}
-                      )
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Devise de la somme
-                <select
-                  value={deviseSaisie}
-                  onChange={(e) =>
-                    setDeviseSaisie(normalizeDevise(e.target.value))
-                  }
-                  disabled={modeSaisie !== "simple"}
-                >
-                  <option value="CDF">CDF</option>
-                  <option value="USD">USD</option>
-                </select>
-              </label>
-              <label>
-                Somme
-                <input
-                  className="num"
-                  inputMode="decimal"
-                  required={modeSaisie === "simple"}
-                  disabled={modeSaisie !== "simple"}
-                  placeholder="0,00"
-                  value={montantUnique}
-                  onChange={(e) => setMontantUnique(e.target.value)}
-                />
-              </label>
-              <label>
-                Taux d’achat USD (admin)
-                <input
-                  className="num"
-                  readOnly
-                  tabIndex={-1}
-                  title="Fixé par l’ordonnateur — Paramètres → Taux de change"
-                  placeholder="Non défini"
-                  value={tauxAchatUsd}
-                  aria-readonly="true"
-                />
-                <span className="muted" style={{ fontSize: "0.85em" }}>
-                  Lecture seule — FC pour 1 USD (achat)
-                </span>
-              </label>
-              <label>
-                Taux de vente USD (admin)
-                <input
-                  className="num"
-                  readOnly
-                  tabIndex={-1}
-                  title="Fixé par l’ordonnateur — Paramètres → Taux de change"
-                  placeholder="Non défini"
-                  value={tauxVenteUsd}
-                  aria-readonly="true"
-                />
-                <span className="muted" style={{ fontSize: "0.85em" }}>
-                  Lecture seule — FC pour 1 USD (vente) ·{" "}
-                  <Link href="/parametres-change">Paramètres → Taux de change</Link>
-                </span>
-              </label>
-              <div
-                className="muted"
-                style={{ alignSelf: "end", paddingBottom: "0.35rem" }}
-              >
+              <legend>Comptes, somme et taux</legend>
+              <div className="saisie-grid saisie-grid-2">
+                <label>
+                  Compte à débiter
+                  <select
+                    value={compteDebitId}
+                    onChange={(e) => setCompteDebitId(e.target.value)}
+                    required={modeSaisie === "simple"}
+                    disabled={modeSaisie !== "simple"}
+                  >
+                    <option value="">Choisir…</option>
+                    {comptes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.numero} — {c.libelle} (
+                        {c.devise == null || String(c.devise).trim() === ""
+                          ? "MULTI"
+                          : c.devise}
+                        {Number(c.classe) === 5 && c.devise
+                          ? " · tréso"
+                          : ""}
+                        )
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Compte à créditer (contrepartie)
+                  <select
+                    value={compteCreditId}
+                    onChange={(e) => setCompteCreditId(e.target.value)}
+                    required={modeSaisie === "simple"}
+                    disabled={modeSaisie !== "simple"}
+                  >
+                    <option value="">Choisir…</option>
+                    {comptes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.numero} — {c.libelle} (
+                        {c.devise == null || String(c.devise).trim() === ""
+                          ? "MULTI"
+                          : c.devise}
+                        {Number(c.classe) === 5 && c.devise
+                          ? " · tréso"
+                          : ""}
+                        )
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="saisie-grid saisie-grid-4">
+                <label>
+                  Devise de la somme
+                  <select
+                    value={deviseSaisie}
+                    onChange={(e) =>
+                      setDeviseSaisie(normalizeDevise(e.target.value))
+                    }
+                    disabled={modeSaisie !== "simple"}
+                  >
+                    <option value="CDF">CDF</option>
+                    <option value="USD">USD</option>
+                  </select>
+                </label>
+                <label>
+                  Somme
+                  <input
+                    className="num"
+                    inputMode="decimal"
+                    required={modeSaisie === "simple"}
+                    disabled={modeSaisie !== "simple"}
+                    placeholder="0,00"
+                    value={montantUnique}
+                    onChange={(e) => setMontantUnique(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Taux d’achat USD (admin)
+                  <input
+                    className="num"
+                    readOnly
+                    tabIndex={-1}
+                    title="Fixé par l’ordonnateur — Paramètres → Taux de change"
+                    placeholder="Non défini"
+                    value={tauxAchatUsd}
+                    aria-readonly="true"
+                  />
+                </label>
+                <label>
+                  Taux de vente USD (admin)
+                  <input
+                    className="num"
+                    readOnly
+                    tabIndex={-1}
+                    title="Fixé par l’ordonnateur — Paramètres → Taux de change"
+                    placeholder="Non défini"
+                    value={tauxVenteUsd}
+                    aria-readonly="true"
+                  />
+                </label>
+              </div>
+              <p className="saisie-taux-note muted">
+                Taux en FC pour 1 USD, lecture seule ·{" "}
+                <Link href="/parametres-change">Paramètres → Taux de change</Link>
+              </p>
+              <div className="saisie-statut muted">
                 {mixte ? (
                   <span className="badge warn">
                     Mixte {deviseDebit}/{deviseCredit} — refusé. Utilisez le
@@ -1284,20 +1300,19 @@ export function EcrituresClient({
                   </div>
                 ) : null}
               </div>
-            </div>
-            <div
-              className="mode-panel mode-panel-change grid-form"
+            </fieldset>
+            <fieldset
+              className="saisie-groupe mode-panel mode-panel-change"
               hidden={modeSaisie !== "change"}
               aria-hidden={modeSaisie !== "change"}
-              style={{ marginTop: "0.75rem" }}
             >
-              <p className="page-sub" style={{ gridColumn: "1 / -1", marginTop: 0 }}>
-                Une conversion = une seule pièce à 4 lignes : sortie trésorerie
-                (devise cédée), entrée trésorerie (devise reçue), position de
-                change USD 478100, position de change CDF 478200. Écart de taux :
-                gain 776000 ou perte 676000 dans la même pièce. Taux admin achat
-                / vente.
+              <legend>Change USD ↔ CDF</legend>
+              <p className="saisie-aide">
+                Une conversion = une pièce : trésorerie, positions 478100 /
+                478200, écart 776000 ou 676000 si besoin. Taux admin achat /
+                vente.
               </p>
+              <div className="saisie-grid saisie-grid-3">
               <label>
                 Compte de trésorerie
                 <select
@@ -1342,8 +1357,9 @@ export function EcrituresClient({
                   {sensChange === "USD_VERS_CDF" ? "USD" : "CDF"}
                 </span>
               </label>
+              </div>
               {previewChange ? (
-                <div className="muted" style={{ gridColumn: "1 / -1" }}>
+                <div className="muted saisie-preview">
                   <p>
                     Pièce unique · {previewChange.lignes.length} lignes · taux{" "}
                     {previewChange.tauxApplique} FC / 1 USD
@@ -1366,22 +1382,20 @@ export function EcrituresClient({
                   </ul>
                 </div>
               ) : null}
-            </div>
-            <div
-              className="mode-panel mode-panel-reglement grid-form"
+            </fieldset>
+            <fieldset
+              className="saisie-groupe mode-panel mode-panel-reglement"
               hidden={modeSaisie !== "reglement"}
               aria-hidden={modeSaisie !== "reglement"}
-              style={{ marginTop: "0.75rem" }}
             >
-              <p className="page-sub" style={{ gridColumn: "1 / -1", marginTop: 0 }}>
-                Tout paiement ou encaissement (salaire, fournisseur, charge,
-                vente…) peut être réglé en CDF, en USD, ou mixte, au{" "}
-                <strong>taux direction</strong> fixé par l’ordonnateur. Une
-                seule pièce, uniquement des comptes du plan : le compte à
-                régler, une caisse ou banque, et si besoin les positions{" "}
-                <strong>478100 / 478200</strong> déjà au plan. Pas de gain
-                776. Le bilan reste équilibré en CDF et en USD.
+              <legend>Règlement CDF / USD</legend>
+              <p className="saisie-aide">
+                Paiement ou encaissement en CDF, USD ou mixte, au taux
+                direction. Comptes du plan uniquement, positions 478100 /
+                478200 si besoin. Pas de 776. Bilan équilibré dans chaque
+                devise.
               </p>
+              <div className="saisie-grid saisie-grid-3">
               <label>
                 Sens
                 <select
@@ -1434,6 +1448,8 @@ export function EcrituresClient({
                   ))}
                 </select>
               </label>
+              </div>
+              <div className="saisie-grid saisie-grid-3">
               <label>
                 Montant de l’obligation
                 <input
@@ -1514,7 +1530,7 @@ export function EcrituresClient({
                 </span>
               </label>
               {compteTresoReglementId ? (
-                <div className="muted" style={{ alignSelf: "end" }}>
+                <div className="muted saisie-dispo">
                   Disponible{" "}
                   {formatMontantDevise(
                     soldesTreso[`${compteTresoReglementId}:CDF`] || 0,
@@ -1527,8 +1543,9 @@ export function EcrituresClient({
                   )}
                 </div>
               ) : null}
+              </div>
               {previewReglement ? (
-                <div className="muted" style={{ gridColumn: "1 / -1" }}>
+                <div className="muted saisie-preview">
                   <p>
                     Pièce unique · {previewReglement.lignes.length} lignes ·
                     règlement{" "}
@@ -1553,17 +1570,18 @@ export function EcrituresClient({
                 </div>
               ) : null}
               {alerteFonds.length > 0 && modeSaisie === "reglement" ? (
-                <p className="error" style={{ gridColumn: "1 / -1" }}>
+                <p className="error">
                   Fonds insuffisants : {alerteFonds.join(" ; ")}
                 </p>
               ) : null}
-            </div>
-            <div
-              className="mode-panel mode-panel-multi"
+            </fieldset>
+            <fieldset
+              className="saisie-groupe mode-panel mode-panel-multi"
               hidden={modeSaisie !== "multi"}
               aria-hidden={modeSaisie !== "multi"}
             >
-              <table className="table saisie-grid" style={{ marginTop: "0.75rem" }}>
+              <legend>Lignes débit / crédit</legend>
+              <table className="table saisie-lignes">
                 <thead>
                   <tr>
                     <th>Compte</th>
@@ -1703,7 +1721,7 @@ export function EcrituresClient({
                   Ajouter une ligne
                 </button>
               </div>
-            </div>
+            </fieldset>
           </div>
 
           <div className="actions" style={{ marginTop: "0.75rem" }}>
