@@ -58,13 +58,17 @@ const FAQ = [
             Ordonnateur, Validateur ou Préparateur).
           </li>
           <li>
-            Choisir d’abord le journal : Sorties de trésorerie, Entrées de trésorerie, Trésorerie
-            ou Opérations diverses. Banque, caisse et mobile money
-            s’appellent Trésorerie. Dans ce journal, le compte reste
-            caisse, banque ou mobile money. Le journal ouvre
-            la pièce et ordonne le formulaire. Choix des comptes,
-            change et clôture. Le choix des comptes s’ouvre en une
-            contrepartie et une trésorerie. Ajouter une ligne
+            Choisir d’abord une porte : Entrées de trésorerie, Sorties de trésorerie, Opérations internes
+            ou Opérations diverses. Le journal choisi ouvre la pièce.
+            Entrées de trésorerie : fonds qui
+            entrent dans l’organisation. Sorties de trésorerie : fonds
+            qui sortent. Opérations internes : virements internes seulement,
+            banque vers caisse, caisse vers mobile money, et les autres
+            mouvements de fonds dans la même organisation. Ce journal
+            demande un compte trésorerie d’origine et un compte
+            trésorerie de destination. Opérations diverses peut
+            impliquer une entrée, une sortie et une opération de
+            trésorerie interne. Ajouter une ligne
             conserve comptes, montants, libellé, date et axes, et
             ajoute un autre bénéficiaire et une autre source (banque
             et caisse). Les lignes ajoutées n’ont pas de devise à choisir :
@@ -104,7 +108,7 @@ const FAQ = [
           <li>
             Menu Saisie →{" "}
             <Link href="/ecritures">Saisie d&apos;écritures</Link> (journal
-            Trésorerie).
+            Entrées de trésorerie).
           </li>
           <li>
             Débit : caisse <strong>531000</strong> ou banque{" "}

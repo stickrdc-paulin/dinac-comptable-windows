@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.33 — 19 déc. 2026
+- Les quatre portes de saisie : **Entrées de trésorerie**, **Sorties de trésorerie**, **Opérations internes**, **Opérations diverses**. Le journal choisi ouvre la pièce, sans second choix de porte.
+- **Opérations internes** : fonds qui tournent dans la même organisation. L’écran demande un compte trésorerie d’origine et un compte trésorerie de destination.
+- **Opérations diverses** : peut impliquer une entrée, une sortie et une opération de trésorerie interne.
+- **Entrées de trésorerie** et **Sorties de trésorerie** restent les journaux des fonds qui entrent et qui sortent. Les taux achat USD et vente USD ne changent pas.
+- Conservé : Compte trésorerie, ajout de ligne, bi-devise, garde trésorerie, fonds projet.
+
 ### 0.1.32 — 19 déc. 2026
 - Sur la saisie, **AC — Achats** s’affiche **Sorties de trésorerie** et **VE — Ventes** s’affiche **Entrées de trésorerie**. Trésorerie et OD — Opérations diverses restent.
 - Les textes d’aide de ces journaux disent Sorties de trésorerie ou Entrées de trésorerie. Les codes AC et VE restent en base. Les taux achat USD et vente USD ne changent pas.

@@ -122,11 +122,12 @@ export default async function EcrituresPage({
     <AppFrame>
       <h1>Saisie d&apos;écritures</h1>
       <p className="page-sub">
-        Le journal (Sorties de trésorerie, Entrées de trésorerie, Trésorerie, Opérations diverses)
-        ouvre la pièce et ordonne le formulaire. Dans Trésorerie, le
-        compte reste caisse, banque ou mobile money. Choix des comptes,
-        change et clôture. Le choix des comptes s’ouvre en une
-        contrepartie et une trésorerie. Ajouter une ligne conserve la
+        Quatre portes ouvrent la saisie : Entrées de trésorerie, Sorties de trésorerie,
+        Opérations internes, Opérations diverses. Le journal choisi ouvre la pièce.
+        Entrées de trésorerie : fonds qui entrent. Sorties de trésorerie : fonds qui sortent.
+        Opérations internes : virements internes seulement, compte d’origine et
+        compte de destination. Opérations diverses peut impliquer une entrée, une sortie
+        et une opération de trésorerie interne. Ajouter une ligne conserve la
         saisie et ajoute un autre bénéficiaire et une autre source de
         fonds. Les lignes ajoutées suivent la devise de l’obligation et
         Comment régler. Plan comptable centralisé, axes, pièces jointes.

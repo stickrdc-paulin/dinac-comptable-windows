@@ -46,11 +46,12 @@ import {
   devisesSourceLigneAjoutee,
   ecartsEquilibreParDevise,
   journalEnregistrementTreso,
+  journalOdMouvementsMixtes,
   journalSaisieDepuisCode,
+  journalVirementInterne,
   journauxVisiblesSaisie,
   legendLigneUnique,
   libelleEcartEquilibre,
-  libelleModeJournal,
   lignesAvecSourcesSupplementaires,
   modeSaisieDepuisJournal,
   noteRoleJournal,
@@ -344,6 +345,7 @@ export function EcrituresClient({
     setJournalCode(code);
     setModeJournal(operationDefautJournal(code));
     setSensReglement(sensDefautJournal(code));
+    setCompteReglementId("");
     setReglementEtendu(false);
     setSourcesExtra([]);
     setBeneficiairesExtra([]);
@@ -358,6 +360,7 @@ export function EcrituresClient({
       setJournalCode(initial);
       setModeJournal(operationDefautJournal(initial));
       setSensReglement(sensDefautJournal(initial));
+      setCompteReglementId("");
       setReglementEtendu(false);
       setSourcesExtra([]);
       setBeneficiairesExtra([]);
@@ -1039,9 +1042,27 @@ export function EcrituresClient({
       }[] = [];
 
       if (modeSaisie === "reglement") {
+        if (journalVirementInterne(journalCode)) {
+          const origine = comptes.find((c) => c.id === compteTresoReglementId);
+          const destination = comptes.find((c) => c.id === compteReglementId);
+          if (
+            !origine ||
+            !destination ||
+            !estCompteTreso(origine) ||
+            !estCompteTreso(destination) ||
+            origine.id === destination.id
+          ) {
+            setErreur(
+              "Choisir le compte trésorerie d’origine et le compte trésorerie de destination."
+            );
+            return;
+          }
+        }
         if (!previewReglement) {
           setErreur(
-            "Choix des comptes incomplet : compte à régler, trésorerie, montant, et taux direction."
+            journalVirementInterne(journalCode)
+              ? "Virement interne incomplet : compte d’origine, compte de destination, montant, et taux direction."
+              : "Choix des comptes incomplet : compte à régler, trésorerie, montant, et taux direction."
           );
           return;
         }
@@ -1254,11 +1275,12 @@ export function EcrituresClient({
           <h2>Nouvelle écriture · SYCEBNL</h2>
           <div className="saisie-aide">
             <p>
-              Le journal ouvre la pièce et ordonne le formulaire.
-              Quatre journaux : Sorties de trésorerie, Entrées de trésorerie, Trésorerie, Opérations
-              diverses. Dans Trésorerie, le compte reste caisse, banque
-              ou mobile money. Choix des comptes, change et clôture. Le choix des
-              comptes s’ouvre en une contrepartie et une trésorerie.
+              Quatre portes ouvrent la saisie : Entrées de trésorerie, Sorties de trésorerie,
+              Opérations internes, Opérations diverses. Le journal choisi ouvre la pièce.
+              Entrées de trésorerie : fonds qui entrent. Sorties de trésorerie : fonds qui sortent.
+              Opérations internes : virements banque, caisse ou mobile money dans la même organisation.
+              Opérations diverses peut impliquer une entrée, une sortie et une opération de
+              trésorerie interne.
               Ajouter une ligne conserve la saisie et ajoute un
               autre bénéficiaire et une autre source de fonds.
               Les lignes ajoutées suivent la devise de l’obligation
@@ -1284,7 +1306,7 @@ export function EcrituresClient({
             className="saisie-groupe mode-saisie-toggle"
             data-testid="journal-porte"
           >
-            <legend>Journal</legend>
+            <legend>Portes de saisie</legend>
             <div className="saisie-journaux">
               {journauxOrdonnes.map((j) => (
                 <label
@@ -1304,9 +1326,7 @@ export function EcrituresClient({
                     onChange={() => choisirJournal(j.code)}
                     onClick={() => choisirJournal(j.code)}
                   />
-                  {j.code === "TR" || j.code === "AC" || j.code === "VE"
-                    ? j.libelle
-                    : `${j.code} — ${j.libelle}`}
+                  {j.libelle}
                 </label>
               ))}
             </div>
@@ -1439,27 +1459,20 @@ export function EcrituresClient({
             data-journal={journalCode}
             data-mode={modeSaisie}
           >
-            {ordreModesJournal(journalCode).map((modeOp) => {
-              const actif = modeJournal === modeOp;
-              const montrerSimple = actif && modeOp === "cloture";
-              const montrerChange = actif && modeOp === "change";
-              const montrerReglement = actif && modeOp === "reglement";
-              const montrerMulti = actif && modeOp === "multi";
+            {ordreModesJournal(journalCode)
+              .filter((modeOp) => modeJournal === modeOp)
+              .map((modeOp) => {
+              const montrerSimple = modeOp === "cloture";
+              const montrerChange = modeOp === "change";
+              const montrerReglement = modeOp === "reglement";
+              const montrerMulti = modeOp === "multi";
               return (
-                <details
+                <div
                   key={modeOp}
-                  className="saisie-operation"
-                  open={actif}
+                  className="saisie-piece-ouverte"
+                  data-testid="piece-ouverte"
                   data-mode={modeOp}
                 >
-                  <summary
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setModeJournal(modeOp);
-                    }}
-                  >
-                    {libelleModeJournal(modeOp)}
-                  </summary>
                   {montrerSimple ? (
             <fieldset
               className="saisie-groupe mode-panel mode-panel-simple"
@@ -1741,14 +1754,19 @@ export function EcrituresClient({
               hidden={modeSaisie !== "reglement"}
               aria-hidden={modeSaisie !== "reglement"}
             >
-              <legend>Choix des comptes — contrepartie et trésorerie</legend>
+              <legend>
+                {journalVirementInterne(journalCode)
+                  ? "Virement interne — origine et destination"
+                  : "Choix des comptes — contrepartie et trésorerie"}
+              </legend>
               <p className="saisie-aide">
-                Une contrepartie, une trésorerie. CDF, USD
-                ou mixte, au taux direction. Comptes du plan uniquement.
-                Pas de 776. Bilan équilibré dans chaque devise. Ajouter
-                une ligne pour un autre bénéficiaire et une autre
-                source de fonds.
+                {journalVirementInterne(journalCode)
+                  ? "Les fonds tournent dans la même organisation. Compte trésorerie d’origine et compte trésorerie de destination, banque, caisse ou mobile money. Pas d’entrée ni de sortie externe dans ce journal."
+                  : journalOdMouvementsMixtes(journalCode)
+                    ? "OD peut impliquer une entrée, une sortie et une opération de trésorerie interne. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour un autre bénéficiaire et une autre source de fonds."
+                    : "Une contrepartie, une trésorerie. CDF, USD ou mixte, au taux direction. Comptes du plan uniquement. Pas de 776. Bilan équilibré dans chaque devise. Ajouter une ligne pour un autre bénéficiaire et une autre source de fonds."}
               </p>
+              {journalVirementInterne(journalCode) ? null : (
               <div className="saisie-grid saisie-grid-2">
               <label>
                 Sens du règlement
@@ -1769,7 +1787,27 @@ export function EcrituresClient({
                 </select>
               </label>
               </div>
+              )}
               <div className="saisie-grid saisie-grid-2">
+              {journalVirementInterne(journalCode) ? (
+              <label>
+                Compte trésorerie d’origine
+                <select
+                  data-testid="compte-treso-origine"
+                  value={compteTresoReglementId}
+                  onChange={(e) => setCompteTresoReglementId(e.target.value)}
+                  required={modeSaisie === "reglement"}
+                  disabled={modeSaisie !== "reglement"}
+                >
+                  <option value="">Choisir…</option>
+                  {comptesTreso.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {libelleCompteChoix(c)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              ) : (
               <label>
                 Compte à régler
                 <select
@@ -1780,12 +1818,13 @@ export function EcrituresClient({
                 >
                   <option value="">Choisir…</option>
                   {comptes
-                    .filter(
-                      (c) =>
-                        Number(c.classe) !== 5 &&
-                        c.numero !== "676000" &&
-                        c.numero !== "776000"
-                    )
+                    .filter((c) => {
+                      if (c.numero === "676000" || c.numero === "776000") {
+                        return false;
+                      }
+                      if (journalOdMouvementsMixtes(journalCode)) return true;
+                      return Number(c.classe) !== 5;
+                    })
                     .map((c) => (
                       <option key={c.id} value={c.id}>
                         {libelleCompteChoix(c)}
@@ -1793,16 +1832,35 @@ export function EcrituresClient({
                     ))}
                 </select>
               </label>
+              )}
               <label>
-                Compte trésorerie
+                {journalVirementInterne(journalCode)
+                  ? "Compte trésorerie de destination"
+                  : "Compte trésorerie"}
                 <select
-                  value={compteTresoReglementId}
-                  onChange={(e) => setCompteTresoReglementId(e.target.value)}
+                  data-testid={
+                    journalVirementInterne(journalCode)
+                      ? "compte-treso-destination"
+                      : "compte-tresorerie"
+                  }
+                  value={
+                    journalVirementInterne(journalCode)
+                      ? compteReglementId
+                      : compteTresoReglementId
+                  }
+                  onChange={(e) =>
+                    journalVirementInterne(journalCode)
+                      ? setCompteReglementId(e.target.value)
+                      : setCompteTresoReglementId(e.target.value)
+                  }
                   required={modeSaisie === "reglement"}
                   disabled={modeSaisie !== "reglement"}
                 >
                   <option value="">Choisir…</option>
-                  {comptesTreso.map((c) => (
+                  {(journalVirementInterne(journalCode)
+                    ? comptesTreso.filter((c) => c.id !== compteTresoReglementId)
+                    : comptesTreso
+                  ).map((c) => (
                     <option key={c.id} value={c.id}>
                       {libelleCompteChoix(c)}
                     </option>
@@ -1833,7 +1891,9 @@ export function EcrituresClient({
                     >
                       <div data-testid="ligne-beneficiaire-extra">
                         <label>
-                          Autre bénéficiaire
+                          {journalVirementInterne(journalCode)
+                            ? "Autre compte de destination"
+                            : "Autre bénéficiaire"}
                           <select
                             value={ben.compteId}
                             onChange={(e) => {
@@ -1844,12 +1904,18 @@ export function EcrituresClient({
                           >
                             <option value="">Choisir…</option>
                             {comptes
-                              .filter(
-                                (c) =>
-                                  Number(c.classe) !== 5 &&
-                                  c.numero !== "676000" &&
-                                  c.numero !== "776000"
-                              )
+                              .filter((c) => {
+                                if (c.numero === "676000" || c.numero === "776000") {
+                                  return false;
+                                }
+                                if (journalVirementInterne(journalCode)) {
+                                  return Number(c.classe) === 5;
+                                }
+                                if (journalOdMouvementsMixtes(journalCode)) {
+                                  return true;
+                                }
+                                return Number(c.classe) !== 5;
+                              })
                               .map((c) => (
                                 <option key={c.id} value={c.id}>
                                   {libelleCompteChoix(c)}
@@ -1874,7 +1940,9 @@ export function EcrituresClient({
                       </div>
                       <div data-testid="ligne-source-extra">
                         <label>
-                          Autre source de fonds
+                          {journalVirementInterne(journalCode)
+                            ? "Autre compte d’origine"
+                            : "Autre source de fonds"}
                           <select
                             value={src.compteId}
                             onChange={(e) => {
@@ -2361,7 +2429,7 @@ export function EcrituresClient({
               </div>
             </fieldset>
                   ) : null}
-                </details>
+                </div>
               );
             })}
           </div>
