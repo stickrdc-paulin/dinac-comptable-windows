@@ -8,7 +8,39 @@ export type TriTableau<K extends string = string> = {
   sens: SensTri;
 };
 
-export type ValeurTri = string | number | boolean | null | undefined;
+/** Montant natif d’une devise : CDF et USD ne se comparent jamais comme la même unité. */
+export type MontantDeviseTri = {
+  montant: number;
+  devise: string;
+};
+
+export type ValeurTri =
+  | string
+  | number
+  | boolean
+  | MontantDeviseTri
+  | null
+  | undefined;
+
+export function montantDeviseTri(
+  montant: number | string | null | undefined,
+  devise?: string | null
+): MontantDeviseTri {
+  const n = Number(montant || 0);
+  return {
+    montant: Number.isFinite(n) ? n : 0,
+    devise: String(devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF",
+  };
+}
+
+export function estMontantDeviseTri(valeur: ValeurTri): valeur is MontantDeviseTri {
+  return (
+    typeof valeur === "object" &&
+    valeur != null &&
+    "montant" in valeur &&
+    "devise" in valeur
+  );
+}
 
 export function sensPremierTri(genre: GenreTri): SensTri {
   switch (genre) {
@@ -85,7 +117,37 @@ function dateDepuisTexte(valeur: string): string | null {
   return null;
 }
 
+function rangDevise(devise: string): number {
+  return String(devise || "").toUpperCase() === "USD" ? 1 : 0;
+}
+
+/** CDF avant USD ; dans chaque devise, le montant natif. */
+export function comparerMontantsDevise(
+  a: MontantDeviseTri,
+  b: MontantDeviseTri
+): number {
+  const da = rangDevise(a.devise);
+  const db = rangDevise(b.devise);
+  if (da !== db) return da < db ? -1 : 1;
+  return comparerNombre(Number(a.montant || 0), Number(b.montant || 0));
+}
+
+function deviseDepuisTexte(valeur: string): "CDF" | "USD" | null {
+  if (/\busd\b/i.test(valeur)) return "USD";
+  if (/\bcdf\b/i.test(valeur)) return "CDF";
+  return null;
+}
+
 export function comparerValeursTri(a: ValeurTri, b: ValeurTri): number {
+  if (estMontantDeviseTri(a) || estMontantDeviseTri(b)) {
+    const ma = estMontantDeviseTri(a)
+      ? a
+      : montantDeviseTri(typeof a === "number" ? a : 0, "CDF");
+    const mb = estMontantDeviseTri(b)
+      ? b
+      : montantDeviseTri(typeof b === "number" ? b : 0, "CDF");
+    return comparerMontantsDevise(ma, mb);
+  }
   if (typeof a === "number" || typeof b === "number") {
     const na = typeof a === "number" ? a : Number(a);
     const nb = typeof b === "number" ? b : Number(b);
@@ -107,7 +169,17 @@ export function comparerValeursTri(a: ValeurTri, b: ValeurTri): number {
     const seulementNombre =
       /^[\d\s.,+\-−]+(?:\s*(?:cdf|usd|%))?$/i.test(String(a || "").trim()) &&
       /^[\d\s.,+\-−]+(?:\s*(?:cdf|usd|%))?$/i.test(String(b || "").trim());
-    if (seulementNombre) return comparerNombre(na, nb);
+    if (seulementNombre) {
+      const da = deviseDepuisTexte(String(a || ""));
+      const db = deviseDepuisTexte(String(b || ""));
+      if (da && db) {
+        return comparerMontantsDevise(
+          { montant: na, devise: da },
+          { montant: nb, devise: db }
+        );
+      }
+      return comparerNombre(na, nb);
+    }
   }
   return comparerTexte(ta, tb);
 }

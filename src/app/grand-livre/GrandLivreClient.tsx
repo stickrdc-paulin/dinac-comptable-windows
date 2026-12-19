@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { libelleJournalAffiche } from "@/lib/saisie-journal";
+import { montantDeviseTri } from "@/lib/tri-tableau";
 
 type Compte = { id: string; numero: string; libelle: string };
 type Mouvement = {
@@ -61,11 +62,11 @@ export function GrandLivreClient({
         case "libelle":
           return m.ecriture_libelle;
         case "debit":
-          return Number(m.debit || 0);
+          return montantDeviseTri(m.debit, m.devise);
         case "credit":
-          return Number(m.credit || 0);
+          return montantDeviseTri(m.credit, m.devise);
         case "solde":
-          return m.solde;
+          return montantDeviseTri(m.solde, m.devise);
         default:
           return "";
       }

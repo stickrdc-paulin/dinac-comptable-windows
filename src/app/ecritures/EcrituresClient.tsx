@@ -31,6 +31,7 @@ import {
 } from "@/lib/sycebnl-rules.js";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { montantDeviseTri } from "@/lib/tri-tableau";
 import {
   afficherBadgeContrepassation,
   ariaSortTriListe,
@@ -313,9 +314,15 @@ export function EcrituresClient({
         case "devise":
           return l.devise;
         case "debit":
-          return Number(String(l.debit).replace(",", ".") || 0);
+          return montantDeviseTri(
+            String(l.debit).replace(",", ".") || 0,
+            l.devise
+          );
         case "credit":
-          return Number(String(l.credit).replace(",", ".") || 0);
+          return montantDeviseTri(
+            String(l.credit).replace(",", ".") || 0,
+            l.devise
+          );
         default:
           return "";
       }

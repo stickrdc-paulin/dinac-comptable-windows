@@ -6,6 +6,7 @@ import {
   normalizeDevise,
   type DeviseCode,
 } from "@/lib/currency";
+import { montantDeviseTri } from "@/lib/tri-tableau";
 
 export type EcritureLigneTable = {
   id: string;
@@ -41,9 +42,9 @@ export function EcritureLignesTable({
         case "devise":
           return normalizeDevise(l.devise);
         case "debit":
-          return Number(l.debit || 0);
+          return montantDeviseTri(l.debit, l.devise);
         case "credit":
-          return Number(l.credit || 0);
+          return montantDeviseTri(l.credit, l.devise);
         default:
           return "";
       }

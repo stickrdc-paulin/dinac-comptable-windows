@@ -130,6 +130,33 @@ test("tri défaut : date puis saisie la plus récente, pièce 20:08 avant OD du 
   );
 });
 
+test("tri Débit : CDF puis USD, sans comparer 1 000 USD à 2 300 CDF", () => {
+  const cdf = {
+    ...OD_24,
+    id: "cdf-2300",
+    debit_cdf: "2300",
+    credit_cdf: "2300",
+    debit_usd: "0",
+    credit_usd: "0",
+  };
+  const usd = {
+    ...PIECE_STICK,
+    id: "usd-1000",
+    debit_usd: "1000",
+    credit_usd: "1000",
+  };
+  const asc = trierEcrituresListe([usd, cdf], { cle: "debit", sens: "asc" });
+  assert.deepEqual(
+    asc.map((e) => e.id),
+    ["cdf-2300", "usd-1000"]
+  );
+  const desc = trierEcrituresListe([usd, cdf], { cle: "debit", sens: "desc" });
+  assert.deepEqual(
+    desc.map((e) => e.id),
+    ["usd-1000", "cdf-2300"]
+  );
+});
+
 test("clic Date inverse l’ordre ; clic Journal change de colonne", () => {
   const inverse = prochainTriListe(TRI_LISTE_DEFAUT, "date");
   assert.deepEqual(inverse, { cle: "date", sens: "asc" });

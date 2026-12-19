@@ -9,7 +9,7 @@ import {
   type DeviseCode,
 } from "@/lib/currency";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
-import { trierTableau } from "@/lib/tri-tableau";
+import { montantDeviseTri, trierTableau } from "@/lib/tri-tableau";
 
 type Ligne = {
   classe: number;
@@ -659,7 +659,10 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
         case "cible":
           return r.cible;
         case "montant":
-          return r.montant;
+          return montantDeviseTri(
+            r.montant,
+            /\(USD\)/.test(r.libelle) ? "USD" : "CDF"
+          );
         default:
           return "";
       }
@@ -1584,11 +1587,11 @@ function LignesConsultationBlock({
         case "devise":
           return (l.devise || "CDF").toUpperCase();
         case "debit":
-          return Number(l.total_debit || 0);
+          return montantDeviseTri(l.total_debit, l.devise);
         case "credit":
-          return Number(l.total_credit || 0);
+          return montantDeviseTri(l.total_credit, l.devise);
         case "solde":
-          return Number(l.solde || 0);
+          return montantDeviseTri(l.solde, l.devise);
         default:
           return "";
       }

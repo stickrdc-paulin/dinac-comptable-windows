@@ -6,6 +6,7 @@ import Link from "next/link";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { libelleJournalAffiche } from "@/lib/saisie-journal";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { montantDeviseTri } from "@/lib/tri-tableau";
 
 type CompteBanque = {
   id: string;
@@ -91,9 +92,9 @@ export function BanqueClient({
         case "libelle":
           return l.libelle;
         case "debit":
-          return Number(l.debit || 0);
+          return montantDeviseTri(l.debit, l.devise);
         case "credit":
-          return Number(l.credit || 0);
+          return montantDeviseTri(l.credit, l.devise);
         case "pointe":
           return l.pointe;
         default:
