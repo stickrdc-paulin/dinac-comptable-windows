@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.26 — 19 déc. 2026
+- Paiement et encaissement s’ouvrent en **ligne unique**, sans changer de formulaire.
+- Bouton **Ajouter une ligne** : la même saisie passe en multi-lignes, pour une autre source de fonds (banque et caisse).
+- Conservé : journal 0.1.25, échéances 0.1.24, bi-devise, équilibre par devise, taux lecture seule, solde après, garde trésorerie par compte, fonds projet.
+
 ### 0.1.25 — 19 déc. 2026
 - Sur **Saisie d’écritures**, plus de rangée **Saisie dans** le journal. Le journal choisi ordonne directement le formulaire.
 - Paiement, encaissement, change, OD, clôture, ligne unique et multi-lignes restent disponibles sous le journal.

@@ -179,3 +179,36 @@ export function legendLigneUnique(mode: ModeJournal): string {
   if (mode === "cloture") return "Clôture — comptes, somme et taux";
   return "Ligne unique — comptes, somme et taux";
 }
+
+export type LigneSaisieUi = {
+  compteId: string;
+  debit: string;
+  credit: string;
+  devise: string;
+};
+
+/** Recopie le paiement (ou l’encaissement) en lignes, plus une source de fonds. */
+export function lignesMultiDepuisReglement(
+  lignes: {
+    compteId: string;
+    debit: number;
+    credit: number;
+    devise?: string | null;
+  }[],
+  extra?: { compteId: string; devise: string } | null
+): LigneSaisieUi[] {
+  const deviseDefaut = String(lignes[0]?.devise || extra?.devise || "CDF");
+  const out: LigneSaisieUi[] = lignes.map((l) => ({
+    compteId: l.compteId,
+    debit: Number(l.debit) > 0 ? String(l.debit) : "",
+    credit: Number(l.credit) > 0 ? String(l.credit) : "",
+    devise: String(l.devise || deviseDefaut),
+  }));
+  out.push({
+    compteId: extra?.compteId || "",
+    debit: "",
+    credit: "",
+    devise: extra?.devise || deviseDefaut,
+  });
+  return out;
+}
