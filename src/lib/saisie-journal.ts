@@ -1,14 +1,25 @@
 /**
  * Parcours Sage : le journal ouvre la pièce.
- * CA / BQ / MM = trésorerie de ce journal.
- * AC / VE = achats et ventes.
- * OD = opérations internes.
+ * Saisie visible : AC Achats, VE Ventes, Trésorerie (BQ+CA+MM), OD.
+ * Dans Trésorerie, le compte reste caisse, banque ou mobile money.
  * Les modes visibles : Choix des comptes, Change USD↔CDF, Clôture.
  * Paiement et encaissement partagent le même volet Choix des comptes.
  * OD, ligne unique et multi-lignes restent le moteur interne.
  */
 
-export const ORDRE_JOURNAUX_SAISIE = ["AC", "BQ", "CA", "MM", "OD", "VE"] as const;
+export const CODE_JOURNAL_TRESORERIE_SAISIE = "TR";
+
+export const ORDRE_JOURNAUX_SAISIE = ["AC", "VE", "TR", "OD"] as const;
+
+export const LIBELLES_JOURNAUX_SAISIE: Record<
+  (typeof ORDRE_JOURNAUX_SAISIE)[number],
+  string
+> = {
+  AC: "Achats",
+  VE: "Ventes",
+  TR: "Trésorerie",
+  OD: "Opérations diverses",
+};
 
 export type ModeJournal =
   | "reglement"
@@ -45,7 +56,16 @@ export function codeJournal(code: string): string {
 
 export function estJournalTresorerie(code: string): boolean {
   const c = codeJournal(code);
-  return c === "CA" || c === "BQ" || c === "MM";
+  return c === "CA" || c === "BQ" || c === "MM" || c === "TR";
+}
+
+/** Journal affiché à la saisie : BQ, CA et MM deviennent Trésorerie. */
+export function journalSaisieDepuisCode(code: string): string {
+  const c = codeJournal(code);
+  if (c === "CA" || c === "BQ" || c === "MM" || c === "TR") {
+    return CODE_JOURNAL_TRESORERIE_SAISIE;
+  }
+  return c;
 }
 
 export function prefixeTresoJournal(code: string): string | null {
@@ -53,6 +73,24 @@ export function prefixeTresoJournal(code: string): string | null {
   if (c === "CA") return "53";
   if (c === "BQ") return "52";
   if (c === "MM") return "57";
+  return null;
+}
+
+export function prefixesTresoJournal(code: string): string[] | null {
+  const c = codeJournal(code);
+  if (c === "TR") return ["52", "53", "57"];
+  const prefixe = prefixeTresoJournal(c);
+  return prefixe ? [prefixe] : null;
+}
+
+/** Journal d’enregistrement selon le compte de trésorerie choisi. */
+export function journalEnregistrementTreso(
+  numeroCompte: string
+): "BQ" | "CA" | "MM" | null {
+  const n = String(numeroCompte || "");
+  if (n.startsWith("52")) return "BQ";
+  if (n.startsWith("53")) return "CA";
+  if (n.startsWith("57")) return "MM";
   return null;
 }
 
@@ -77,14 +115,8 @@ export function libelleModeJournal(mode: ModeJournal): string {
 
 export function noteRoleJournal(code: string): string {
   const c = codeJournal(code);
-  if (c === "CA") {
-    return "Journal caisse : trésorerie de ce journal (comptes 53). Choix des comptes, change et clôture restent disponibles.";
-  }
-  if (c === "BQ") {
-    return "Journal banque : trésorerie de ce journal (comptes 52). Choix des comptes, change et clôture restent disponibles.";
-  }
-  if (c === "MM") {
-    return "Journal mobile money : trésorerie de ce journal (comptes 57). Choix des comptes, change et clôture restent disponibles.";
+  if (c === "CA" || c === "BQ" || c === "MM" || c === "TR") {
+    return "Journal Trésorerie : le compte reste caisse, banque ou mobile money. Choix des comptes, change et clôture restent disponibles.";
   }
   if (c === "AC") {
     return "Journal achats : fournisseurs et charges. Le choix des comptes (sortie de fonds) se fait dans ce journal. Change et clôture restent disponibles.";
@@ -102,21 +134,42 @@ export function compteEstTresoJournal(
   numero: string,
   journalCode: string
 ): boolean {
-  const prefixe = prefixeTresoJournal(journalCode);
-  if (!prefixe) return true;
-  return String(numero || "").startsWith(prefixe);
+  const prefixes = prefixesTresoJournal(journalCode);
+  if (!prefixes) return true;
+  const n = String(numero || "");
+  return prefixes.some((p) => n.startsWith(p));
 }
 
 export function filtrerTresoJournal<T extends { numero: string }>(
   comptes: T[],
   journalCode: string
 ): T[] {
-  const prefixe = prefixeTresoJournal(journalCode);
-  if (!prefixe) return comptes;
+  const prefixes = prefixesTresoJournal(journalCode);
+  if (!prefixes) return comptes;
   const filtres = comptes.filter((c) =>
-    String(c.numero || "").startsWith(prefixe)
+    prefixes.some((p) => String(c.numero || "").startsWith(p))
   );
   return filtres.length > 0 ? filtres : comptes;
+}
+
+/** Quatre journaux de saisie : AC, VE, Trésorerie, OD. */
+export function journauxVisiblesSaisie<
+  T extends { code: string; libelle?: string },
+>(journaux: T[]): { code: string; libelle: string }[] {
+  const presents = new Set(journaux.map((j) => codeJournal(j.code)));
+  const visibles: { code: string; libelle: string }[] = [];
+  for (const code of ORDRE_JOURNAUX_SAISIE) {
+    if (code === "TR") {
+      if (presents.has("BQ") || presents.has("CA") || presents.has("MM")) {
+        visibles.push({ code: "TR", libelle: LIBELLES_JOURNAUX_SAISIE.TR });
+      }
+      continue;
+    }
+    if (presents.has(code)) {
+      visibles.push({ code, libelle: LIBELLES_JOURNAUX_SAISIE[code] });
+    }
+  }
+  return visibles;
 }
 
 export function ordonnerJournauxSaisie<T extends { code: string }>(
@@ -126,8 +179,8 @@ export function ordonnerJournauxSaisie<T extends { code: string }>(
     ORDRE_JOURNAUX_SAISIE.map((code, i) => [code, i] as const)
   );
   return [...journaux].sort((a, b) => {
-    const ca = codeJournal(a.code);
-    const cb = codeJournal(b.code);
+    const ca = journalSaisieDepuisCode(a.code);
+    const cb = journalSaisieDepuisCode(b.code);
     const ia = rang.has(ca as (typeof ORDRE_JOURNAUX_SAISIE)[number])
       ? (rang.get(ca as (typeof ORDRE_JOURNAUX_SAISIE)[number]) as number)
       : 100;

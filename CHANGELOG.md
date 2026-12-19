@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.30 — 19 déc. 2026
+- La saisie part de quatre journaux : **AC Achats**, **VE Ventes**, **Trésorerie**, **OD Opérations diverses**.
+- Banque, caisse et mobile money s’appellent seulement **Trésorerie**. Dans ce journal, le compte reste caisse, banque ou mobile money.
+- Conservé : lignes ajoutées sans liste Devise (0.1.29), ajouter une ligne des deux côtés, bi-devise, solde après, garde trésorerie, fonds projet.
+
 ### 0.1.29 — 19 déc. 2026
 - Sous les lignes ajoutées (autre bénéficiaire, autre source), plus de liste **Devise**.
 - Ces lignes suivent **Devise de l’obligation** et **Comment régler** (même devise, l’autre devise, ou mixte CDF + USD).

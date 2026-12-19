@@ -45,6 +45,9 @@ import {
   deviseBeneficiaireLigneAjoutee,
   devisesSourceLigneAjoutee,
   ecartsEquilibreParDevise,
+  journalEnregistrementTreso,
+  journalSaisieDepuisCode,
+  journauxVisiblesSaisie,
   legendLigneUnique,
   libelleEcartEquilibre,
   libelleModeJournal,
@@ -54,7 +57,6 @@ import {
   operationDefautJournal,
   ordreModesJournal,
   sensDefautJournal,
-  ordonnerJournauxSaisie,
   type ModeJournal,
 } from "@/lib/saisie-journal";
 
@@ -198,10 +200,15 @@ export function EcrituresClient({
   tauxDirectionUsdInitial?: number | null;
 }) {
   const router = useRouter();
+  const journauxSaisie = journauxVisiblesSaisie(journaux);
+  const journalInitialSaisie = journalInitial
+    ? journalSaisieDepuisCode(journalInitial)
+    : "";
   const defaultJournal =
-    journalInitial && journaux.some((j) => j.code === journalInitial)
-      ? journalInitial
-      : ordonnerJournauxSaisie(journaux)[0]?.code || "OD";
+    journalInitialSaisie &&
+    journauxSaisie.some((j) => j.code === journalInitialSaisie)
+      ? journalInitialSaisie
+      : journauxSaisie[0]?.code || "OD";
 
   const [journalCode, setJournalCode] = useState(defaultJournal);
   const [dateEcriture, setDateEcriture] = useState(todayIso());
@@ -289,7 +296,7 @@ export function EcrituresClient({
   const deviseCredit = deviseSaisie;
   const mixte = !!compteDebit && !!compteCredit && deviseDebit !== deviseCredit;
   const journauxOrdonnes = useMemo(
-    () => ordonnerJournauxSaisie(journaux),
+    () => journauxVisiblesSaisie(journaux),
     [journaux]
   );
   const comptesTreso = useMemo(() => {
@@ -344,10 +351,13 @@ export function EcrituresClient({
   }
 
   useEffect(() => {
-    if (journalInitial && journaux.some((j) => j.code === journalInitial)) {
-      setJournalCode(journalInitial);
-      setModeJournal(operationDefautJournal(journalInitial));
-      setSensReglement(sensDefautJournal(journalInitial));
+    const initial = journalInitial
+      ? journalSaisieDepuisCode(journalInitial)
+      : "";
+    if (initial && journauxVisiblesSaisie(journaux).some((j) => j.code === initial)) {
+      setJournalCode(initial);
+      setModeJournal(operationDefautJournal(initial));
+      setSensReglement(sensDefautJournal(initial));
       setReglementEtendu(false);
       setSourcesExtra([]);
       setBeneficiairesExtra([]);
@@ -996,6 +1006,28 @@ export function EcrituresClient({
         setErreur("Axe projet obligatoire sur chaque écriture.");
         return;
       }
+      let journalPoster = journalCode;
+      if (estJournalTresorerie(journalCode)) {
+        const compteTresoId =
+          modeSaisie === "change"
+            ? compteChangeId
+            : modeSaisie === "reglement"
+              ? compteTresoReglementId
+              : "";
+        const compteTreso =
+          comptes.find((c) => c.id === compteTresoId) ||
+          lignes
+            .map((l) => comptes.find((c) => c.id === l.compteId))
+            .find((c) => c && estCompteTreso(c));
+        const journalCompte = journalEnregistrementTreso(
+          compteTreso?.numero || ""
+        );
+        if (!journalCompte) {
+          setErreur("Choisir la caisse, la banque ou le mobile money.");
+          return;
+        }
+        journalPoster = journalCompte;
+      }
       let payloadLignes: {
         compteId: string;
         debit: number;
@@ -1170,7 +1202,7 @@ export function EcrituresClient({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          journalCode,
+          journalCode: journalPoster,
           dateEcriture,
           piece,
           libelle,
@@ -1206,7 +1238,7 @@ export function EcrituresClient({
         return;
       }
       setOk(
-        `Écriture n° ${data.ecriture.numero} enregistrée — journal ${journalCode} conservé.`
+        `Écriture n° ${data.ecriture.numero} enregistrée — journal ${journalPoster} conservé.`
       );
       resetApresOk();
       router.refresh();
@@ -1223,7 +1255,9 @@ export function EcrituresClient({
           <div className="saisie-aide">
             <p>
               Le journal ouvre la pièce et ordonne le formulaire.
-              Choix des comptes, change et clôture. Le choix des
+              Quatre journaux : Achats, Ventes, Trésorerie, Opérations
+              diverses. Dans Trésorerie, le compte reste caisse, banque
+              ou mobile money. Choix des comptes, change et clôture. Le choix des
               comptes s’ouvre en une contrepartie et une trésorerie.
               Ajouter une ligne conserve la saisie et ajoute un
               autre bénéficiaire et une autre source de fonds.
@@ -1270,7 +1304,7 @@ export function EcrituresClient({
                     onChange={() => choisirJournal(j.code)}
                     onClick={() => choisirJournal(j.code)}
                   />
-                  {j.code} — {j.libelle}
+                  {j.code === "TR" ? j.libelle : `${j.code} — ${j.libelle}`}
                 </label>
               ))}
             </div>
@@ -1758,9 +1792,7 @@ export function EcrituresClient({
                 </select>
               </label>
               <label>
-                {estJournalTresorerie(journalCode)
-                  ? "Trésorerie de ce journal"
-                  : "Caisse, banque ou mobile money"}
+                Caisse, banque ou mobile money
                 <select
                   value={compteTresoReglementId}
                   onChange={(e) => setCompteTresoReglementId(e.target.value)}
