@@ -127,10 +127,11 @@ export default async function EcrituresPage({
         Entrées de trésorerie : fonds qui entrent. Sorties de trésorerie : fonds qui sortent.
         Opérations internes : virements internes seulement, compte d’origine et
         compte de destination. Opérations diverses peut impliquer une entrée, une sortie
-        et une opération de trésorerie interne. Ajouter une ligne conserve la
-        saisie et ajoute un autre bénéficiaire et une autre source de
-        fonds. Les lignes ajoutées suivent la devise de l’obligation et
-        Comment régler. Plan comptable centralisé, axes, pièces jointes.
+        et une opération de trésorerie interne. Choix des comptes suit la
+        porte : réception de fonds sur Entrées, sortie de fonds sur Sorties.
+        Ajouter une ligne conserve la saisie et ajoute une autre contrepartie
+        et un autre compte de trésorerie. Les lignes ajoutées suivent la
+        devise de la pièce. Plan comptable centralisé, axes, pièces jointes.
       </p>
       <EcrituresClient
         comptes={comptes.rows}

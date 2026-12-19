@@ -27,6 +27,7 @@ import {
   journalOdMouvementsMixtes,
   journalMontreSensReglement,
   sensReglementEffectif,
+  libellesChoixComptes,
 } from "./saisie-journal.ts";
 
 test("le journal caisse, banque ou MM est une trésorerie", () => {
@@ -180,6 +181,26 @@ test("Sens du règlement seulement sur Opérations diverses", () => {
   assert.equal(sensReglementEffectif("TR", "ENCAISSEMENT"), "PAIEMENT");
   assert.equal(sensReglementEffectif("OD", "ENCAISSEMENT"), "ENCAISSEMENT");
   assert.equal(sensReglementEffectif("OD", "PAIEMENT"), "PAIEMENT");
+});
+
+test("Choix des comptes suit Entrées et Sorties", () => {
+  const entrees = libellesChoixComptes("VE", "PAIEMENT");
+  assert.equal(entrees.legend, "Choix des comptes — réception de fonds");
+  assert.equal(entrees.compteContrepartie, "Compte de contrepartie");
+  assert.equal(entrees.montant, "Montant reçu");
+  assert.equal(entrees.comment, "Comment recevoir");
+  assert.doesNotMatch(entrees.aide, /paiement|payer|régler/i);
+  const sorties = libellesChoixComptes("AC", "ENCAISSEMENT");
+  assert.equal(sorties.legend, "Choix des comptes — sortie de fonds");
+  assert.equal(sorties.compteContrepartie, "Compte à payer");
+  assert.equal(sorties.montant, "Montant de la sortie");
+  assert.equal(sorties.comment, "Comment payer");
+  const odPaiement = libellesChoixComptes("OD", "PAIEMENT");
+  assert.equal(odPaiement.compteContrepartie, "Compte à payer");
+  const odReception = libellesChoixComptes("OD", "ENCAISSEMENT");
+  assert.equal(odReception.compteContrepartie, "Compte de contrepartie");
+  const internes = libellesChoixComptes("TR", "PAIEMENT");
+  assert.equal(internes.legend, "Virement interne — origine et destination");
 });
 
 test("ajouter une source vide ne change pas le paiement déjà saisi", () => {

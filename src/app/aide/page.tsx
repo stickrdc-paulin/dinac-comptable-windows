@@ -72,11 +72,14 @@ const FAQ = [
             de fonds. Sorties de trésorerie fixe le paiement. Sens du
             règlement reste seulement sur Opérations diverses. Sous le
             formulaire, Change USD↔CDF et Clôture restent repliés.
+            Choix des comptes suit la porte : réception de fonds sur
+            Entrées de trésorerie, sortie de fonds sur Sorties de trésorerie.
             Ajouter une ligne
             conserve comptes, montants, libellé, date et axes, et
-            ajoute un autre bénéficiaire et une autre source (banque
-            et caisse). Les lignes ajoutées n’ont pas de devise à choisir :
-            elles suivent la devise de l’obligation et Comment régler.
+            ajoute une autre contrepartie et un autre compte de
+            trésorerie. Les lignes ajoutées n’ont pas de devise à choisir :
+            elles suivent la devise de la pièce et le mode de règlement
+            en devises.
             Une ligne vide ne bloque pas si la pièce est
             déjà équilibrée. Si la pièce n’est pas équilibrée, le montant
             manquant s’affiche avec la devise. Sur une trésorerie

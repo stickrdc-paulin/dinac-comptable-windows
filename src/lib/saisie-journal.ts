@@ -7,6 +7,7 @@
  * Opérations diverses peut impliquer une entrée, une sortie et une opération de trésorerie interne.
  * Entrées de trésorerie fixe la réception de fonds. Sorties de trésorerie fixe le paiement.
  * Sens du règlement reste seulement sur Opérations diverses.
+ * Choix des comptes suit la porte : réception sur Entrées, sortie sur Sorties.
  * Change et clôture restent des gestes de la pièce ouverte, pas des portes.
  * Paiement et encaissement partagent le même volet Choix des comptes.
  * OD, ligne unique et multi-lignes restent le moteur interne.
@@ -134,6 +135,77 @@ export function sensReglementEffectif(
 ): "PAIEMENT" | "ENCAISSEMENT" {
   if (journalMontreSensReglement(code)) return sensOd;
   return sensDefautJournal(code);
+}
+
+export type LibellesChoixComptes = {
+  legend: string;
+  aide: string;
+  compteContrepartie: string;
+  montant: string;
+  devise: string;
+  comment: string;
+  autreContrepartie: string;
+  autreTreso: string;
+  incomplet: string;
+  avantLigne: string;
+};
+
+/** Libellés de Choix des comptes selon la porte et, sur OD, le sens choisi. */
+export function libellesChoixComptes(
+  code: string,
+  sensOd: "PAIEMENT" | "ENCAISSEMENT"
+): LibellesChoixComptes {
+  if (journalVirementInterne(code)) {
+    return {
+      legend: "Virement interne — origine et destination",
+      aide: "Les fonds tournent dans la même organisation. Compte trésorerie d’origine et compte trésorerie de destination, banque, caisse ou mobile money. Pas d’entrée ni de sortie externe dans ce journal.",
+      compteContrepartie: "Compte trésorerie de destination",
+      montant: "Montant de l’obligation",
+      devise: "Devise de l’obligation",
+      comment: "Comment régler",
+      autreContrepartie: "Autre compte de destination",
+      autreTreso: "Autre compte d’origine",
+      incomplet:
+        "Virement interne incomplet : compte d’origine, compte de destination, montant, et taux direction.",
+      avantLigne:
+        "Compléter le compte d’origine, le compte de destination et le montant avant d’ajouter une ligne.",
+    };
+  }
+  const reception = sensReglementEffectif(code, sensOd) === "ENCAISSEMENT";
+  if (reception) {
+    return {
+      legend: "Choix des comptes — réception de fonds",
+      aide: journalOdMouvementsMixtes(code)
+        ? "Réception de fonds. OD peut aussi impliquer une sortie et une opération de trésorerie interne. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour une autre contrepartie et un autre compte trésorerie."
+        : "Réception de fonds : compte de contrepartie et compte trésorerie qui reçoit. CDF, USD ou mixte, au taux direction. Comptes du plan uniquement. Pas de 776. Bilan équilibré dans chaque devise. Ajouter une ligne pour une autre contrepartie et un autre compte trésorerie.",
+      compteContrepartie: "Compte de contrepartie",
+      montant: "Montant reçu",
+      devise: "Devise de la réception",
+      comment: "Comment recevoir",
+      autreContrepartie: "Autre contrepartie",
+      autreTreso: "Autre compte trésorerie",
+      incomplet:
+        "Choix des comptes incomplet : compte de contrepartie, trésorerie, montant, et taux direction.",
+      avantLigne:
+        "Compléter le compte de contrepartie, la trésorerie et le montant avant d’ajouter une ligne.",
+    };
+  }
+  return {
+    legend: "Choix des comptes — sortie de fonds",
+    aide: journalOdMouvementsMixtes(code)
+      ? "Sortie de fonds. OD peut aussi impliquer une entrée et une opération de trésorerie interne. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour un autre bénéficiaire et une autre source de fonds."
+      : "Sortie de fonds : compte à payer et compte trésorerie qui verse. CDF, USD ou mixte, au taux direction. Comptes du plan uniquement. Pas de 776. Bilan équilibré dans chaque devise. Ajouter une ligne pour un autre bénéficiaire et une autre source de fonds.",
+    compteContrepartie: "Compte à payer",
+    montant: "Montant de la sortie",
+    devise: "Devise de la sortie",
+    comment: "Comment payer",
+    autreContrepartie: "Autre bénéficiaire",
+    autreTreso: "Autre source de fonds",
+    incomplet:
+      "Choix des comptes incomplet : compte à payer, trésorerie, montant, et taux direction.",
+    avantLigne:
+      "Compléter le compte à payer, la trésorerie et le montant avant d’ajouter une ligne.",
+  };
 }
 
 /** Ordre des opérations sous le journal. Le journal ouvre déjà le choix des comptes. */

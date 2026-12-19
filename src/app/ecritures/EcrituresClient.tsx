@@ -54,6 +54,7 @@ import {
   legendLigneUnique,
   libelleEcartEquilibre,
   libelleModeJournal,
+  libellesChoixComptes,
   lignesAvecSourcesSupplementaires,
   modeSaisieDepuisJournal,
   noteRoleJournal,
@@ -280,6 +281,7 @@ export function EcrituresClient({
   const [soldesTreso, setSoldesTreso] = useState<Record<string, number>>({});
   const modeSaisie: ModeSaisie = modeSaisieDepuisJournal(modeJournal);
   const sensPiece = sensReglementEffectif(journalCode, sensReglement);
+  const libellesPiece = libellesChoixComptes(journalCode, sensReglement);
   const [lignes, setLignes] = useState<Ligne[]>([
     { compteId: "", debit: "", credit: "", devise: "CDF" },
     { compteId: "", debit: "", credit: "", devise: "CDF" },
@@ -688,7 +690,7 @@ export function EcrituresClient({
       !(Number(montantObligation) > 0)
     ) {
       setErreur(
-        "Compléter le compte à régler, la trésorerie et le montant avant d’ajouter une ligne."
+        libellesPiece.avantLigne
       );
       return;
     }
@@ -1064,9 +1066,7 @@ export function EcrituresClient({
         }
         if (!previewReglement) {
           setErreur(
-            journalVirementInterne(journalCode)
-              ? "Virement interne incomplet : compte d’origine, compte de destination, montant, et taux direction."
-              : "Choix des comptes incomplet : compte à régler, trésorerie, montant, et taux direction."
+            libellesPiece.incomplet
           );
           return;
         }
@@ -1286,10 +1286,12 @@ export function EcrituresClient({
               Opérations diverses peut impliquer une entrée, une sortie et une opération de
               trésorerie interne. Sens du règlement reste seulement sur Opérations diverses.
               Sous le formulaire, Change USD↔CDF et Clôture restent repliés.
-              Ajouter une ligne conserve la saisie et ajoute un
-              autre bénéficiaire et une autre source de fonds.
-              Les lignes ajoutées suivent la devise de l’obligation
-              et Comment régler. Un numéro de compte porte CDF et USD.
+              Choix des comptes suit la porte : réception de fonds sur Entrées de trésorerie,
+              sortie de fonds sur Sorties de trésorerie.
+              Ajouter une ligne conserve la saisie et ajoute une autre contrepartie
+              et un autre compte de trésorerie.
+              Les lignes ajoutées suivent la devise de la pièce
+              et le mode de règlement en devises. Un numéro de compte porte CDF et USD.
               Taux en lecture seule.
             </p>
             <details>
@@ -1766,18 +1768,8 @@ export function EcrituresClient({
               hidden={modeSaisie !== "reglement"}
               aria-hidden={modeSaisie !== "reglement"}
             >
-              <legend>
-                {journalVirementInterne(journalCode)
-                  ? "Virement interne — origine et destination"
-                  : "Choix des comptes — contrepartie et trésorerie"}
-              </legend>
-              <p className="saisie-aide">
-                {journalVirementInterne(journalCode)
-                  ? "Les fonds tournent dans la même organisation. Compte trésorerie d’origine et compte trésorerie de destination, banque, caisse ou mobile money. Pas d’entrée ni de sortie externe dans ce journal."
-                  : journalOdMouvementsMixtes(journalCode)
-                    ? "OD peut impliquer une entrée, une sortie et une opération de trésorerie interne. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour un autre bénéficiaire et une autre source de fonds."
-                    : "Une contrepartie, une trésorerie. CDF, USD ou mixte, au taux direction. Comptes du plan uniquement. Pas de 776. Bilan équilibré dans chaque devise. Ajouter une ligne pour un autre bénéficiaire et une autre source de fonds."}
-              </p>
+              <legend>{libellesPiece.legend}</legend>
+              <p className="saisie-aide">{libellesPiece.aide}</p>
               {journalMontreSensReglement(journalCode) ? (
               <div className="saisie-grid saisie-grid-2">
               <label>
@@ -1821,7 +1813,7 @@ export function EcrituresClient({
               </label>
               ) : (
               <label>
-                Compte à régler
+                {libellesPiece.compteContrepartie}
                 <select
                   value={compteReglementId}
                   onChange={(e) => setCompteReglementId(e.target.value)}
@@ -1903,9 +1895,7 @@ export function EcrituresClient({
                     >
                       <div data-testid="ligne-beneficiaire-extra">
                         <label>
-                          {journalVirementInterne(journalCode)
-                            ? "Autre compte de destination"
-                            : "Autre bénéficiaire"}
+                          {libellesPiece.autreContrepartie}
                           <select
                             value={ben.compteId}
                             onChange={(e) => {
@@ -1952,9 +1942,7 @@ export function EcrituresClient({
                       </div>
                       <div data-testid="ligne-source-extra">
                         <label>
-                          {journalVirementInterne(journalCode)
-                            ? "Autre compte d’origine"
-                            : "Autre source de fonds"}
+                          {libellesPiece.autreTreso}
                           <select
                             value={src.compteId}
                             onChange={(e) => {
@@ -2042,7 +2030,7 @@ export function EcrituresClient({
                 : null}
               <div className="saisie-grid saisie-grid-3">
               <label>
-                Montant de l’obligation
+                {libellesPiece.montant}
                 <input
                   className="num"
                   inputMode="decimal"
@@ -2054,7 +2042,7 @@ export function EcrituresClient({
                 />
               </label>
               <label>
-                Devise de l’obligation
+                {libellesPiece.devise}
                 <select
                   value={deviseObligation}
                   onChange={(e) =>
@@ -2067,7 +2055,7 @@ export function EcrituresClient({
                 </select>
               </label>
               <label>
-                Comment régler
+                {libellesPiece.comment}
                 <select
                   value={modeReglementDevise}
                   onChange={(e) =>
