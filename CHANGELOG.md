@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.16 — 19 déc. 2026
+- Liste **Dernières écritures** : dates JJ/MM/AAAA, colonnes stables, libellés et pièces trop longs en ellipse (texte complet au survol).
+- Montants toujours avec **CDF** ou **USD** sur la même ligne ; pièce mixte = totaux natifs CDF et USD séparés (plus d’addition CDF+USD étiquetée CDF).
+- Contrepassation signalée ; clic ligne → détail des lignes ; projet, pièce et saisi par conservés.
+- Conservé : règlements croisés 0.1.15, login Gmail / UNESCO, écarts 0.1.14, plan comptable.
+
 ### 0.1.15 — 19 déc. 2026
 - Règlement de **tout paiement ou encaissement** (salaires, fournisseurs, charges, ventes…) en CDF, en USD ou mixte, au **taux direction** fixé par l’ordonnateur.
 - Une seule pièce, un seul compte de caisse ou banque. Pas de gain 776 / perte 676.
