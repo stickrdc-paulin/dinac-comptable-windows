@@ -1024,9 +1024,11 @@ export function RhClient({
               uniquement dans{" "}
               <Link href="/ecritures">Saisie d’écritures</Link>
               {" "}
-              — porte <strong>Opérations mixtes</strong> : salaire CDF payable
-              en USD (ou mixte) si les fonds sont disponibles, au taux
-              direction, sans 776. Ensuite, liez la pièce du journal.
+              — journal <strong>CA</strong>, <strong>BQ</strong> ou{" "}
+              <strong>MM</strong>, opération <strong>Paiement</strong> :
+              salaire CDF payable en USD (ou mixte) si les fonds sont
+              disponibles, au taux direction, sans 776. Ensuite, liez la
+              pièce du journal.
             </p>
             <form className="grid-form" onSubmit={lierEcriture}>
               <label>

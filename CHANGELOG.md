@@ -13,11 +13,17 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
-### 0.1.23 — 19 déc. 2026
+### 0.1.24 — 19 déc. 2026
 - Intérêt seulement pour un emprunt ou un prêt. Salaire, abonnement, fournisseur : principal et pénalité de retard, sans intérêt inventé.
 - Lignes budgétisées 611 / 641 / 601 : liaison à une échéance, puis même suivi (rappel, dû, retard) et mention au bilan.
 - Porter au bilan : une seule pièce par échéance, même en cas de double envoi.
-- Conservé : 0.1.22 échéances, bi-devise, solde après enregistrement, garde trésorerie.
+- Conservé : saisie Sage par journal 0.1.23, échéances 0.1.22, bi-devise, solde après enregistrement, garde trésorerie.
+
+### 0.1.23 — 19 déc. 2026
+- Le **journal** (AC, BQ, CA, MM, OD, VE) ouvre la pièce. Plus de bloc séparé **Porte d’entrée** (Opérations mixtes / Opérations internes).
+- Dans le journal choisi : paiement, encaissement, change USD↔CDF, OD, clôture, ligne unique et multi-lignes.
+- CA, BQ, MM : trésorerie de ce journal. AC, VE : achats et ventes. OD : opérations internes.
+- Conservé : bi-devise native, devise de la pièce, taux en lecture seule, disponible et solde après, garde trésorerie, fonds projet, échéances 0.1.22.
 
 ### 0.1.22 — 19 déc. 2026
 - Écran **Échéances et retards** : programmer emprunt / prêt (ex. 101000 / 161000), abonnement, salaire, fournisseur — échéance, rappel, avec ou sans intérêt.

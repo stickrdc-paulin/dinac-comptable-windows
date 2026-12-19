@@ -58,9 +58,11 @@ const FAQ = [
             Ordonnateur, Validateur ou Préparateur).
           </li>
           <li>
-            Choisir le journal, la date et le libellé. Une seule somme : compte à
-            débiter + contrepartie à créditer. Sur une trésorerie bi-devises,
-            la devise de la somme choisit le solde CDF ou USD.
+            Choisir d’abord le journal (AC, BQ, CA, MM, OD, VE) : il ouvre
+            la pièce. Puis la date, le libellé et le mode du journal
+            (paiement, encaissement, change, OD, clôture, ligne unique ou
+            multi-lignes). Sur une trésorerie bi-devises, la devise de la
+            somme choisit le solde CDF ou USD.
           </li>
           <li>
             Si USD et CDF sont mélangés, la conversion utilise le{" "}
