@@ -26,8 +26,10 @@ export default async function EcrituresPage({
       libelle: string;
       devise: string;
       classe: number;
+      sens_solde: string;
     }>(
-      `SELECT id, numero, libelle, devise, classe
+      `SELECT id, numero, libelle, devise, classe,
+              COALESCE(sens_solde, 'debiteur') AS sens_solde
        FROM comptes
        WHERE actif = TRUE
          AND COALESCE(autorise_saisie, TRUE) = TRUE

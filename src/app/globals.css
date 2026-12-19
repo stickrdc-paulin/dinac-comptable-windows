@@ -523,7 +523,8 @@ h2 {
   font-size: 0.85rem;
 }
 
-.saisie-dispo [data-testid="disponible-apres"] {
+.saisie-dispo [data-testid="disponible-apres"],
+.saisie-dispo [data-testid="solde-apres-enregistrement"] {
   margin-top: 0.15rem;
   color: var(--ink);
   font-weight: 600;

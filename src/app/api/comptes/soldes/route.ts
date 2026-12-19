@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { query } from "@/lib/db";
-import { isCompteTresorerieDisponible } from "@/lib/fonds-prealables";
 import { normalizeDevise } from "@/lib/currency";
 
-/** Soldes disponibles des comptes de trésorerie, **par devise native**. */
+/** Soldes actuels des comptes saisissables, **par devise native**. */
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) {
@@ -42,7 +41,8 @@ export async function GET() {
      LEFT JOIN ecritures e
        ON e.id = l.ecriture_id
       AND ($1::uuid IS NULL OR e.exercice_id = $1)
-     WHERE c.actif = TRUE AND c.classe = 5
+     WHERE c.actif = TRUE
+       AND COALESCE(c.autorise_saisie, TRUE) = TRUE
      GROUP BY c.id, c.numero, c.libelle, c.classe, c.sens_solde,
               COALESCE(NULLIF(l.devise, ''), 'CDF')
      ORDER BY c.numero`,
@@ -59,20 +59,11 @@ export async function GET() {
       solde: number;
       soldeCdf: number;
       soldeUsd: number;
+      sensSolde: string;
     }
   >();
 
   for (const c of res.rows) {
-    if (
-      !isCompteTresorerieDisponible({
-        id: c.id,
-        numero: c.numero,
-        classe: Number(c.classe),
-        sens_solde: c.sens_solde,
-      })
-    ) {
-      continue;
-    }
     const cur = byId.get(c.id) || {
       compteId: c.id,
       numero: c.numero,
@@ -81,6 +72,7 @@ export async function GET() {
       solde: 0,
       soldeCdf: 0,
       soldeUsd: 0,
+      sensSolde: c.sens_solde,
     };
     const d = normalizeDevise(c.devise_ligne);
     const s = Number(c.solde || 0);
