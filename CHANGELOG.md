@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.35 — 19 déc. 2026
+- **Choix des comptes** suit la porte. **Entrées de trésorerie** parle de réception de fonds : compte de contrepartie, montant reçu, comment recevoir. **Sorties de trésorerie** parle de sortie : compte à payer, montant de la sortie, comment payer.
+- **Opérations diverses** garde **Sens du règlement** ; les libellés suivent le sens choisi. **Opérations internes** reste le virement origine / destination.
+- Conservé : quatre portes, Compte trésorerie, ajout de ligne, bi-devise, Change USD↔CDF, Clôture, garde trésorerie, fonds projet.
+
 ### 0.1.34 — 19 déc. 2026
 - **Sens du règlement** reste seulement sur **Opérations diverses**. **Entrées de trésorerie** fixe la réception de fonds. **Sorties de trésorerie** fixe le paiement. **Opérations internes** garde le virement origine / destination.
 - Sous le formulaire de chaque porte, **Change USD↔CDF** et **Clôture** reviennent repliés, comme en 0.1.31. Ce ne sont pas des portes d’entrée. Les quatre libellés de portes restent.
