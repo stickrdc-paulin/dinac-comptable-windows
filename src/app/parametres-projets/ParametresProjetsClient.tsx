@@ -20,6 +20,14 @@ type SoldesFonds = {
   fondsDisponible: number;
   sourceDecaisses: "ecritures" | "aucun";
   devise?: "CDF";
+  natif?: {
+    recusCdf: number;
+    recusUsd: number;
+    utilisesCdf: number;
+    utilisesUsd: number;
+    disponibleCdf: number;
+    disponibleUsd: number;
+  };
 };
 
 function money(n: number, devise: string = "CDF") {
@@ -41,6 +49,14 @@ function soldesOf(
       fondsDisponible: 0,
       sourceDecaisses: "aucun",
       devise: "CDF",
+      natif: {
+        recusCdf: 0,
+        recusUsd: 0,
+        utilisesCdf: 0,
+        utilisesUsd: 0,
+        disponibleCdf: 0,
+        disponibleUsd: 0,
+      },
     }
   );
 }
@@ -181,8 +197,10 @@ export function ParametresProjetsClient({
             <strong>Fonds décaissés (reçus)</strong> : écritures sur le projet —
             fonds propres <strong>101</strong>, emprunts <strong>161</strong>,
             schéma officiel <strong>162/462</strong>, legacy{" "}
-            <strong>701/751</strong> (crédit net, CV CDF). Le budget n’alimente
-            pas ce solde.
+            <strong>701/751</strong> (crédit net). Affichage en soldes natifs{" "}
+            <strong>CDF</strong> et <strong>USD</strong> (pas de contrevaleur).
+            Le garde-fou de saisie reste en contrevaleur CDF. Le budget
+            n’alimente pas ce solde.
           </li>
           <li>
             <strong>Fonds utilisés</strong> : dépenses / emplois (classes 6 et
@@ -286,9 +304,12 @@ export function ParametresProjetsClient({
             <tr>
               <th>Code</th>
               <th>Libellé</th>
-              <th className="num">Fonds décaissés (reçus)</th>
-              <th className="num">Fonds utilisés</th>
-              <th className="num">Fonds disponibles</th>
+              <th className="num">Reçus CDF</th>
+              <th className="num">Reçus USD</th>
+              <th className="num">Utilisés CDF</th>
+              <th className="num">Utilisés USD</th>
+              <th className="num">Dispo CDF</th>
+              <th className="num">Dispo USD</th>
               <th>Actif</th>
               {canWrite ? <th></th> : null}
             </tr>
@@ -296,7 +317,7 @@ export function ParametresProjetsClient({
           <tbody>
             {axes.map((a) => {
               const s = soldesOf(soldes, a.id);
-              const devise = s.devise || "CDF";
+              const n = s.natif;
               return (
                 <tr key={a.id}>
                   <td>
@@ -307,17 +328,31 @@ export function ParametresProjetsClient({
                   </td>
                   <td>{a.libelle}</td>
                   <td className="num" title={s.sourceDecaisses}>
-                    {money(s.fondsDecaisses, devise)}
+                    {money(n?.recusCdf ?? 0, "CDF")}
                   </td>
-                  <td className="num">{money(s.fondsUtilises, devise)}</td>
+                  <td className="num">{money(n?.recusUsd ?? 0, "USD")}</td>
+                  <td className="num">{money(n?.utilisesCdf ?? 0, "CDF")}</td>
+                  <td className="num">{money(n?.utilisesUsd ?? 0, "USD")}</td>
                   <td
                     className="num"
                     style={{
-                      color: s.fondsDisponible < 0 ? "#8b2e2e" : undefined,
+                      color:
+                        (n?.disponibleCdf ?? 0) < 0 || (n?.disponibleUsd ?? 0) < 0
+                          ? "#8b2e2e"
+                          : undefined,
                       fontWeight: 600,
                     }}
                   >
-                    {money(s.fondsDisponible, devise)}
+                    {money(n?.disponibleCdf ?? 0, "CDF")}
+                  </td>
+                  <td
+                    className="num"
+                    style={{
+                      color: (n?.disponibleUsd ?? 0) < 0 ? "#8b2e2e" : undefined,
+                      fontWeight: 600,
+                    }}
+                  >
+                    {money(n?.disponibleUsd ?? 0, "USD")}
                   </td>
                   <td>{a.actif ? "oui" : "non"}</td>
                   {canWrite ? (
@@ -347,7 +382,7 @@ export function ParametresProjetsClient({
             })}
             {axes.length === 0 ? (
               <tr>
-                <td colSpan={canWrite ? 7 : 6} className="muted">
+                <td colSpan={canWrite ? 10 : 9} className="muted">
                   Aucun projet — créez-en un ou laissez le seed PRJ-DN03 se
                   créer au démarrage.
                 </td>

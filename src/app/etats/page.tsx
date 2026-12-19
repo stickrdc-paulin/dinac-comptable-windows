@@ -3,6 +3,7 @@ import { getBalance, getEtatParClasses } from "@/lib/accounting";
 import { getBilanSycebnl } from "@/lib/bilan";
 import { ensureBudgetSeed } from "@/lib/budget";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
+import { getControlesEtats } from "@/lib/etats-controles";
 import {
   getCompteExploitation,
   getEmploisRessources,
@@ -64,13 +65,16 @@ async function loadCdrN1(exerciceId?: string) {
 async function loadBalanceLignes(
   dateDebut: string,
   dateFin: string,
-  exerciceId?: string
+  exerciceId?: string,
+  axeProjetId?: string
 ): Promise<LigneEtat[]> {
   const [bal, classesMap] = await Promise.all([
     getBalance({
       dateDebut: dateDebut || undefined,
       dateFin: dateFin || undefined,
       exerciceId,
+      axeProjetId: axeProjetId || undefined,
+      strictDates: true,
     }),
     query<{ numero: string; classe: number }>(
       `SELECT numero, classe FROM comptes WHERE actif = TRUE`
@@ -122,11 +126,7 @@ export default async function EtatsPage({
     dateFin: dateFin || undefined,
     exerciceId: exercice?.id,
     axeProjetId: axeProjetId || undefined,
-  };
-  const periodSansAxe = {
-    dateDebut: dateDebut || undefined,
-    dateFin: dateFin || undefined,
-    exerciceId: exercice?.id,
+    strictDates: true as const,
   };
 
   let lignes: LigneEtat[] = [];
@@ -144,20 +144,22 @@ export default async function EtatsPage({
   let executionBudgetaire = null as Awaited<
     ReturnType<typeof getExecutionBudgetaire>
   > | null;
+  let controles = null as Awaited<ReturnType<typeof getControlesEtats>> | null;
   let totalChargesN1: number | undefined;
   let totalProduitsN1: number | undefined;
   let resultatN1: number | undefined;
 
   const axes = await listAxesProjet();
+  controles = await getControlesEtats(period);
 
   if (type === "tout") {
     const [bilanRes, er, expl, reco, exec, balRes, n1] = await Promise.all([
-      getBilanSycebnl(periodSansAxe),
+      getBilanSycebnl(period),
       getEmploisRessources(period),
       getCompteExploitation(period),
       getRecoTresorerie(period),
       getExecutionBudgetaire(period),
-      loadBalanceLignes(dateDebut, dateFin, exercice?.id),
+      loadBalanceLignes(dateDebut, dateFin, exercice?.id, axeProjetId),
       loadCdrN1(exercice?.id),
     ]);
     bilan = bilanRes;
@@ -170,7 +172,7 @@ export default async function EtatsPage({
     totalProduitsN1 = n1.totalProduitsN1;
     resultatN1 = n1.resultatN1;
   } else if (type === "bilan" || type === "annexes") {
-    bilan = await getBilanSycebnl(periodSansAxe);
+    bilan = await getBilanSycebnl(period);
   } else if (type === "emplois-ressources") {
     emploisRessources = await getEmploisRessources(period);
   } else if (type === "compte-exploitation") {
@@ -180,7 +182,7 @@ export default async function EtatsPage({
   } else if (type === "execution-budgetaire") {
     executionBudgetaire = await getExecutionBudgetaire(period);
   } else if (type === "cdr") {
-    const res = await getEtatParClasses({ classes: [6, 7], ...periodSansAxe });
+    const res = await getEtatParClasses({ classes: [6, 7], ...period });
     lignes = res.rows;
     const n1 = await loadCdrN1(exercice?.id);
     totalChargesN1 = n1.totalChargesN1;
@@ -189,11 +191,16 @@ export default async function EtatsPage({
   } else if (type === "situation") {
     const res = await getEtatParClasses({
       classes: [1, 2, 3, 4, 5],
-      ...periodSansAxe,
+      ...period,
     });
     lignes = res.rows;
   } else {
-    lignes = await loadBalanceLignes(dateDebut, dateFin, exercice?.id);
+    lignes = await loadBalanceLignes(
+      dateDebut,
+      dateFin,
+      exercice?.id,
+      axeProjetId
+    );
   }
 
   const totalCharges = lignes
@@ -213,6 +220,7 @@ export default async function EtatsPage({
       <p className="page-sub">
         {sousTitre}
         {exercice ? ` · exercice ${exercice.code}` : ""}
+        {" · soldes natifs CDF | USD · même source que Balance, bilan et projets"}
       </p>
       <EtatsClient
         type={type}
@@ -230,6 +238,7 @@ export default async function EtatsPage({
         compteExploitation={compteExploitation}
         recoTresorerie={recoTresorerie}
         executionBudgetaire={executionBudgetaire}
+        controles={controles}
         totalChargesN1={totalChargesN1}
         totalProduitsN1={totalProduitsN1}
         resultatN1={resultatN1}

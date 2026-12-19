@@ -94,8 +94,15 @@ type LigneMontant = {
   numero: string;
   libelle: string;
   montant: number;
+  montantCdf?: number;
+  montantUsd?: number;
   nature?: string;
   code?: string;
+};
+
+type ControlesEtats = {
+  toutOk: boolean;
+  alertes: { ok: boolean; code: string; titre: string; detail: string }[];
 };
 
 type RetraitementLigne = {
@@ -127,6 +134,18 @@ type EmploisRessources = {
   fondsDisponibleFin?: number;
   controleEquilibre?: boolean;
   notes?: string;
+  ressourcesCdf?: number;
+  ressourcesUsd?: number;
+  emploisCdf?: number;
+  emploisUsd?: number;
+  soldeCdf?: number;
+  soldeUsd?: number;
+  fondsDisponibleDebutCdf?: number;
+  fondsDisponibleDebutUsd?: number;
+  montantNetEncaisseCdf?: number;
+  montantNetEncaisseUsd?: number;
+  fondsDisponibleFinCdf?: number;
+  fondsDisponibleFinUsd?: number;
 };
 
 type CompteExploitation = {
@@ -140,6 +159,13 @@ type CompteExploitation = {
   lignesRessources: LigneMontant[];
   lignesChargesExclues: LigneMontant[];
   totalChargesExclues: number;
+  totalChargesCdf?: number;
+  totalChargesUsd?: number;
+  totalRessourcesCdf?: number;
+  totalRessourcesUsd?: number;
+  soldeOperationsCdf?: number;
+  soldeOperationsUsd?: number;
+  detailSolde?: { messages: string[] };
 };
 
 type CompteTresoLigne = {
@@ -150,6 +176,14 @@ type CompteTresoLigne = {
   debits: number;
   credits: number;
   cloture: number;
+  ouvertureCdf?: number;
+  ouvertureUsd?: number;
+  debitsCdf?: number;
+  debitsUsd?: number;
+  creditsCdf?: number;
+  creditsUsd?: number;
+  clotureCdf?: number;
+  clotureUsd?: number;
 };
 
 type RecoTresorerie = {
@@ -160,10 +194,39 @@ type RecoTresorerie = {
   totalDebits: number;
   totalCredits: number;
   totalCloture: number;
+  totalOuvertureCdf?: number;
+  totalOuvertureUsd?: number;
+  totalDebitsCdf?: number;
+  totalDebitsUsd?: number;
+  totalCreditsCdf?: number;
+  totalCreditsUsd?: number;
+  totalClotureCdf?: number;
+  totalClotureUsd?: number;
   equilibreMouvements: boolean;
-  banques: { ouverture: number; debits: number; credits: number; cloture: number };
-  caisse: { ouverture: number; debits: number; credits: number; cloture: number };
-  mobile: { ouverture: number; debits: number; credits: number; cloture: number };
+  banques: {
+    ouverture: number;
+    debits: number;
+    credits: number;
+    cloture: number;
+    clotureCdf?: number;
+    clotureUsd?: number;
+  };
+  caisse: {
+    ouverture: number;
+    debits: number;
+    credits: number;
+    cloture: number;
+    clotureCdf?: number;
+    clotureUsd?: number;
+  };
+  mobile: {
+    ouverture: number;
+    debits: number;
+    credits: number;
+    cloture: number;
+    clotureCdf?: number;
+    clotureUsd?: number;
+  };
 };
 
 type BudgetExecLigne = {
@@ -208,6 +271,14 @@ const TYPES_SYCEBNL = [
 
 function money(n: number, devise: DeviseCode = "CDF") {
   return formatMontantDevise(n, devise);
+}
+
+function cdfOf(l: { montant?: number; montantCdf?: number }) {
+  return l.montantCdf != null ? l.montantCdf : Number(l.montant || 0);
+}
+
+function usdOf(l: { montantUsd?: number }) {
+  return l.montantUsd != null ? l.montantUsd : 0;
 }
 
 function moneyBare(n: number) {
@@ -449,37 +520,59 @@ function BilanBlock({
 }
 
 function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
+  const rC = data.ressourcesCdf ?? data.ressources;
+  const rU = data.ressourcesUsd ?? 0;
+  const eC = data.emploisCdf ?? data.emplois;
+  const eU = data.emploisUsd ?? 0;
+  const sC = data.soldeCdf ?? data.solde;
+  const sU = data.soldeUsd ?? 0;
   return (
     <div className="panel etat-formel">
       <div className="etat-formel-brand">DINAC · Comptabilité OHADA SYCEBNL</div>
       <h2>{data.titre}</h2>
       <p className="page-sub">{data.norme}</p>
+      <p className="page-sub">
+        Colonnes <strong>CDF</strong> et <strong>USD</strong> = montants natifs
+        (pas de contrevaleur).
+      </p>
       <div className="grid-form" style={{ marginBottom: "1rem" }}>
         <div>
           <span className="muted">I. Ressources (FA–FD)</span>
-          <div className="num">{money(data.totalRessources ?? data.ressources)}</div>
+          <div className="num">{money(rC, "CDF")}</div>
+          <div className="num">{money(rU, "USD")}</div>
         </div>
         <div>
           <span className="muted">II. Emplois (caisse, notes 2–8)</span>
-          <div className="num">{money(data.totalEmplois ?? data.emplois)}</div>
+          <div className="num">{money(eC, "CDF")}</div>
+          <div className="num">{money(eU, "USD")}</div>
         </div>
         <div>
           <span className="muted">III. Excédent / déficit (GV)</span>
-          <div className="num">
-            {money(data.excedentDeficit ?? data.solde)}
-          </div>
+          <div className="num">{money(sC, "CDF")}</div>
+          <div className="num">{money(sU, "USD")}</div>
         </div>
         <div>
           <span className="muted">IV. Fonds dispo début (GW)</span>
-          <div className="num">{money(data.fondsDisponibleDebut ?? 0)}</div>
+          <div className="num">
+            {money(data.fondsDisponibleDebutCdf ?? data.fondsDisponibleDebut ?? 0, "CDF")}
+          </div>
+          <div className="num">
+            {money(data.fondsDisponibleDebutUsd ?? 0, "USD")}
+          </div>
         </div>
         <div>
           <span className="muted">V. Net encaissé disponible (GX)</span>
-          <div className="num">{money(data.montantNetEncaisse ?? 0)}</div>
+          <div className="num">
+            {money(data.montantNetEncaisseCdf ?? data.montantNetEncaisse ?? 0, "CDF")}
+          </div>
+          <div className="num">{money(data.montantNetEncaisseUsd ?? 0, "USD")}</div>
         </div>
         <div>
           <span className="muted">VI. Fonds dispo fin (GY)</span>
-          <div className="num">{money(data.fondsDisponibleFin ?? 0)}</div>
+          <div className="num">
+            {money(data.fondsDisponibleFinCdf ?? data.fondsDisponibleFin ?? 0, "CDF")}
+          </div>
+          <div className="num">{money(data.fondsDisponibleFinUsd ?? 0, "USD")}</div>
         </div>
       </div>
       {data.controleEquilibre != null ? (
@@ -490,8 +583,8 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
           }}
         >
           {data.controleEquilibre
-            ? "VII. Contrôle OK : total V = total VI."
-            : "VII. Écart de contrôle V ≠ VI — vérifier trésorerie / axes."}
+            ? "VII. Contrôle OK : total V = total VI (CDF et USD)."
+            : "VII. Écart de contrôle V ≠ VI — vérifier trésorerie / axes / devises."}
         </p>
       ) : null}
       <table className="table">
@@ -502,7 +595,8 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
             <th>Compte</th>
             <th>Libellé</th>
             <th>Nature</th>
-            <th className="num">Montant</th>
+            <th className="num">CDF</th>
+            <th className="num">USD</th>
           </tr>
         </thead>
         <tbody>
@@ -513,7 +607,8 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
               <td>{l.numero}</td>
               <td>{l.libelle}</td>
               <td>{l.nature}</td>
-              <td className="num">{money(l.montant)}</td>
+              <td className="num">{money(cdfOf(l), "CDF")}</td>
+              <td className="num">{money(usdOf(l), "USD")}</td>
             </tr>
           ))}
           {data.lignesEmplois.map((l) => (
@@ -523,13 +618,14 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
               <td>{l.numero}</td>
               <td>{l.libelle}</td>
               <td>{l.nature}</td>
-              <td className="num">{money(l.montant)}</td>
+              <td className="num">{money(cdfOf(l), "CDF")}</td>
+              <td className="num">{money(usdOf(l), "USD")}</td>
             </tr>
           ))}
           {data.lignesRessources.length === 0 &&
           data.lignesEmplois.length === 0 ? (
             <tr>
-              <td colSpan={6} className="muted">
+              <td colSpan={7} className="muted">
                 Aucun mouvement emplois / ressources sur la période.
               </td>
             </tr>
@@ -538,15 +634,18 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
         <tfoot>
           <tr>
             <th colSpan={5}>I. Total ressources</th>
-            <th className="num">{money(data.ressources)}</th>
+            <th className="num">{money(rC, "CDF")}</th>
+            <th className="num">{money(rU, "USD")}</th>
           </tr>
           <tr>
             <th colSpan={5}>II. Total emplois (après notes 2–8)</th>
-            <th className="num">{money(data.emplois)}</th>
+            <th className="num">{money(eC, "CDF")}</th>
+            <th className="num">{money(eU, "USD")}</th>
           </tr>
           <tr>
             <th colSpan={5}>III. Excédent / déficit (I − II)</th>
-            <th className="num">{money(data.solde)}</th>
+            <th className="num">{money(sC, "CDF")}</th>
+            <th className="num">{money(sU, "USD")}</th>
           </tr>
         </tfoot>
       </table>
@@ -568,7 +667,12 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
                   <td>{r.note}</td>
                   <td>{r.libelle}</td>
                   <td>{r.cible}</td>
-                  <td className="num">{money(r.montant)}</td>
+                  <td className="num">
+                    {money(
+                      r.montant,
+                      /\(USD\)/.test(r.libelle) ? "USD" : "CDF"
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -584,34 +688,46 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
 }
 
 function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
+  const cC = data.totalChargesCdf ?? data.totalCharges;
+  const cU = data.totalChargesUsd ?? 0;
+  const rC = data.totalRessourcesCdf ?? data.totalRessources;
+  const rU = data.totalRessourcesUsd ?? 0;
+  const sC = data.soldeOperationsCdf ?? data.soldeOperations;
+  const sU = data.soldeOperationsUsd ?? 0;
   return (
     <div className="panel etat-formel">
       <div className="etat-formel-brand">DINAC · Comptabilité OHADA SYCEBNL</div>
       <h2>{data.titre}</h2>
       <p className="page-sub">{data.norme}</p>
+      <p className="page-sub">
+        Colonnes <strong>CDF</strong> et <strong>USD</strong> = montants natifs
+        (pas de contrevaleur).
+      </p>
       <p
         style={{
-          color: data.equilibre
-            ? "#1f5c3a"
-            : data.soldeOperations < 0
-              ? "#8b2e2e"
-              : "#6b4e16",
+          color: data.equilibre ? "#1f5c3a" : "#8b2e2e",
           fontWeight: 600,
         }}
       >
         {data.equilibre
-          ? "Solde des opérations de l’exercice = 0 (conforme SYCEBNL projet)."
-          : data.soldeOperations < 0
-            ? `Alerte déficit : solde des opérations = ${money(data.soldeOperations)}. Vérifier la neutralisation 462→702 (App. 8) ou un produit saisi au débit.`
-            : `Ressources > charges (${money(data.soldeOperations)}) : fonds reçus non encore employés — normal tant que les dépenses / 702 n’ont pas été constatés. Solde cible = 0 en fin de cycle.`}
+          ? "Solde des opérations de l’exercice = 0 en CDF et en USD (conforme SYCEBNL projet)."
+          : `Alerte : solde des opérations = ${money(sC, "CDF")} · ${money(sU, "USD")}. Détail ci-dessous — le chiffre n’est pas isolé.`}
       </p>
+      {!data.equilibre && data.detailSolde?.messages?.length ? (
+        <ul className="page-sub" style={{ marginTop: 0 }}>
+          {data.detailSolde.messages.map((m) => (
+            <li key={m}>{m}</li>
+          ))}
+        </ul>
+      ) : null}
       <table className="table">
         <thead>
           <tr>
             <th>Côté</th>
             <th>Compte</th>
             <th>Libellé</th>
-            <th className="num">Montant</th>
+            <th className="num">CDF</th>
+            <th className="num">USD</th>
           </tr>
         </thead>
         <tbody>
@@ -620,7 +736,8 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
               <td>Charge</td>
               <td>{l.numero}</td>
               <td>{l.libelle}</td>
-              <td className="num">{money(l.montant)}</td>
+              <td className="num">{money(cdfOf(l), "CDF")}</td>
+              <td className="num">{money(usdOf(l), "USD")}</td>
             </tr>
           ))}
           {data.lignesRessources.map((l) => (
@@ -628,13 +745,14 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
               <td>Ressource</td>
               <td>{l.numero}</td>
               <td>{l.libelle}</td>
-              <td className="num">{money(l.montant)}</td>
+              <td className="num">{money(cdfOf(l), "CDF")}</td>
+              <td className="num">{money(usdOf(l), "USD")}</td>
             </tr>
           ))}
           {data.lignesCharges.length === 0 &&
           data.lignesRessources.length === 0 ? (
             <tr>
-              <td colSpan={4} className="muted">
+              <td colSpan={5} className="muted">
                 Aucun mouvement d’exploitation sur la période.
               </td>
             </tr>
@@ -643,24 +761,29 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
         <tfoot>
           <tr>
             <th colSpan={3}>Total charges (hors amort. / dépréc.)</th>
-            <th className="num">{money(data.totalCharges)}</th>
+            <th className="num">{money(cC, "CDF")}</th>
+            <th className="num">{money(cU, "USD")}</th>
           </tr>
           <tr>
             <th colSpan={3}>Total ressources</th>
-            <th className="num">{money(data.totalRessources)}</th>
+            <th className="num">{money(rC, "CDF")}</th>
+            <th className="num">{money(rU, "USD")}</th>
           </tr>
           <tr>
             <th colSpan={3}>Solde des opérations de l’exercice</th>
-            <th className="num">{money(data.soldeOperations)}</th>
+            <th className="num">{money(sC, "CDF")}</th>
+            <th className="num">{money(sU, "USD")}</th>
           </tr>
         </tfoot>
       </table>
       {data.lignesChargesExclues.length > 0 ? (
         <p className="page-sub" style={{ marginTop: "0.75rem" }}>
           Exclus (amortissements / dépréciations) :{" "}
-          {money(data.totalChargesExclues)} —{" "}
           {data.lignesChargesExclues
-            .map((l) => `${l.numero} ${l.libelle}`)
+            .map(
+              (l) =>
+                `${l.numero} ${l.libelle} ${money(cdfOf(l), "CDF")} / ${money(usdOf(l), "USD")}`
+            )
             .join(" · ")}
         </p>
       ) : (
@@ -682,23 +805,41 @@ function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
       <div className="etat-formel-brand">DINAC · Comptabilité OHADA SYCEBNL</div>
       <h2>{data.titre}</h2>
       <p className="page-sub">{data.norme}</p>
+      <p className="page-sub">
+        Colonnes <strong>CDF</strong> et <strong>USD</strong> = soldes natifs
+        (pas de contrevaleur). Les 300 000,00 USD de banque apparaissent ici.
+      </p>
       <div className="grid-form" style={{ marginBottom: "1rem" }}>
         <div>
           <span className="muted">Banques — clôture</span>
-          <div className="num">{money(data.banques.cloture)}</div>
+          <div className="num">
+            {money(data.banques.clotureCdf ?? data.banques.cloture, "CDF")}
+          </div>
+          <div className="num">{money(data.banques.clotureUsd ?? 0, "USD")}</div>
         </div>
         <div>
           <span className="muted">Caisse — clôture</span>
-          <div className="num">{money(data.caisse.cloture)}</div>
+          <div className="num">
+            {money(data.caisse.clotureCdf ?? data.caisse.cloture, "CDF")}
+          </div>
+          <div className="num">{money(data.caisse.clotureUsd ?? 0, "USD")}</div>
         </div>
         <div>
           <span className="muted">Mobile Money — clôture</span>
-          <div className="num">{money(data.mobile.cloture)}</div>
+          <div className="num">
+            {money(data.mobile.clotureCdf ?? data.mobile.cloture, "CDF")}
+          </div>
+          <div className="num">{money(data.mobile.clotureUsd ?? 0, "USD")}</div>
         </div>
         <div>
           <span className="muted">Total trésorerie clôture</span>
           <div className="num">
-            <strong>{money(data.totalCloture)}</strong>
+            <strong>
+              {money(data.totalClotureCdf ?? data.totalCloture, "CDF")}
+            </strong>
+          </div>
+          <div className="num">
+            <strong>{money(data.totalClotureUsd ?? 0, "USD")}</strong>
           </div>
         </div>
       </div>
@@ -708,10 +849,14 @@ function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
             <th>Compte</th>
             <th>Libellé</th>
             <th>Famille</th>
-            <th className="num">Ouverture</th>
-            <th className="num">Débits</th>
-            <th className="num">Crédits</th>
-            <th className="num">Clôture</th>
+            <th className="num">Ouv. CDF</th>
+            <th className="num">Ouv. USD</th>
+            <th className="num">Débits CDF</th>
+            <th className="num">Débits USD</th>
+            <th className="num">Crédits CDF</th>
+            <th className="num">Crédits USD</th>
+            <th className="num">Clôt. CDF</th>
+            <th className="num">Clôt. USD</th>
           </tr>
         </thead>
         <tbody>
@@ -720,15 +865,19 @@ function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
               <td>{l.numero}</td>
               <td>{l.libelle}</td>
               <td>{l.famille}</td>
-              <td className="num">{money(l.ouverture)}</td>
-              <td className="num">{money(l.debits)}</td>
-              <td className="num">{money(l.credits)}</td>
-              <td className="num">{money(l.cloture)}</td>
+              <td className="num">{money(l.ouvertureCdf ?? l.ouverture, "CDF")}</td>
+              <td className="num">{money(l.ouvertureUsd ?? 0, "USD")}</td>
+              <td className="num">{money(l.debitsCdf ?? l.debits, "CDF")}</td>
+              <td className="num">{money(l.debitsUsd ?? 0, "USD")}</td>
+              <td className="num">{money(l.creditsCdf ?? l.credits, "CDF")}</td>
+              <td className="num">{money(l.creditsUsd ?? 0, "USD")}</td>
+              <td className="num">{money(l.clotureCdf ?? l.cloture, "CDF")}</td>
+              <td className="num">{money(l.clotureUsd ?? 0, "USD")}</td>
             </tr>
           ))}
           {data.lignes.length === 0 ? (
             <tr>
-              <td colSpan={7} className="muted">
+              <td colSpan={11} className="muted">
                 Aucun mouvement de trésorerie sur la période.
               </td>
             </tr>
@@ -737,10 +886,22 @@ function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
         <tfoot>
           <tr>
             <th colSpan={3}>Totaux</th>
-            <th className="num">{money(data.totalOuverture)}</th>
-            <th className="num">{money(data.totalDebits)}</th>
-            <th className="num">{money(data.totalCredits)}</th>
-            <th className="num">{money(data.totalCloture)}</th>
+            <th className="num">
+              {money(data.totalOuvertureCdf ?? data.totalOuverture, "CDF")}
+            </th>
+            <th className="num">{money(data.totalOuvertureUsd ?? 0, "USD")}</th>
+            <th className="num">
+              {money(data.totalDebitsCdf ?? data.totalDebits, "CDF")}
+            </th>
+            <th className="num">{money(data.totalDebitsUsd ?? 0, "USD")}</th>
+            <th className="num">
+              {money(data.totalCreditsCdf ?? data.totalCredits, "CDF")}
+            </th>
+            <th className="num">{money(data.totalCreditsUsd ?? 0, "USD")}</th>
+            <th className="num">
+              {money(data.totalClotureCdf ?? data.totalCloture, "CDF")}
+            </th>
+            <th className="num">{money(data.totalClotureUsd ?? 0, "USD")}</th>
           </tr>
         </tfoot>
       </table>
@@ -838,13 +999,57 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
       </table>
       {data.notes ? <p className="page-sub">{data.notes}</p> : null}
       <p className="page-sub" style={{ marginTop: "0.75rem" }}>
-        Réalisé = mouvements des comptes dont le numéro commence par le préfixe
-        (contrevaleur CDF).{" "}
+        Budget saisi en <strong>CDF</strong>. Réalisé / décaissement = mouvements
+        natifs CDF (colonnes actuelles). Les montants USD natifs sont dans
+        l’export CSV. Pas de contrevaleur silencieuse.{" "}
         <Link href="/parametres-budget">Modifier le budget</Link>
       </p>
       <p className="etat-formel-foot">
         Généré par DINAC Comptable — OHADA SYCEBNL — dépôt / contrôle.
       </p>
+    </div>
+  );
+}
+
+function ControlesBlock({ data }: { data: ControlesEtats }) {
+  return (
+    <div className="panel etat-formel">
+      <h2>Contrôles de recoupement</h2>
+      <p className="page-sub">
+        Même source (exercice, dates, projet) pour Balance, bilan,
+        emplois–ressources, exploitation, trésorerie et projets. Alerte visible
+        si un total diverge.
+      </p>
+      <p
+        style={{
+          color: data.toutOk ? "#1f5c3a" : "#8b2e2e",
+          fontWeight: 600,
+        }}
+      >
+        {data.toutOk
+          ? "Tous les contrôles sont alignés."
+          : "Écart détecté — voir le détail ci-dessous avant de justifier un état."}
+      </p>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Contrôle</th>
+            <th>Statut</th>
+            <th>Détail</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.alertes.map((a) => (
+            <tr key={a.code}>
+              <td>{a.titre}</td>
+              <td style={{ color: a.ok ? "#1f5c3a" : "#8b2e2e", fontWeight: 600 }}>
+                {a.ok ? "OK" : "Écart"}
+              </td>
+              <td>{a.detail}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -962,6 +1167,7 @@ export function EtatsClient({
   compteExploitation,
   recoTresorerie,
   executionBudgetaire,
+  controles,
   totalChargesN1,
   totalProduitsN1,
   resultatN1,
@@ -981,6 +1187,7 @@ export function EtatsClient({
   compteExploitation: CompteExploitation | null;
   recoTresorerie: RecoTresorerie | null;
   executionBudgetaire: ExecutionBudgetaire | null;
+  controles?: ControlesEtats | null;
   totalChargesN1?: number;
   totalProduitsN1?: number;
   resultatN1?: number;
@@ -1137,9 +1344,12 @@ export function EtatsClient({
         <p className="page-sub" style={{ marginTop: "0.75rem" }}>
           Cinq états SYCEBNL projet / ONG : emplois–ressources, exécution
           budgétaire, réconciliation trésorerie, bilan, compte d’exploitation
-          (solde opérations = 0, hors amortissements).
+          (solde opérations = 0, hors amortissements). Montants natifs CDF et
+          USD.
         </p>
       </div>
+
+      {controles ? <ControlesBlock data={controles} /> : null}
 
       {showEr && emploisRessources ? (
         <EmploisRessourcesBlock data={emploisRessources} />

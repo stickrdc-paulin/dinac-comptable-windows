@@ -15,7 +15,10 @@ export default async function ParametresProjetsPage() {
   const exercice = await getExerciceCourant();
   const [axes, soldes] = await Promise.all([
     listAxesProjetAll(),
-    getSoldesFondsParProjets(exercice?.id || null),
+    getSoldesFondsParProjets(exercice?.id || null, {
+      dateDebut: exercice?.dateDebut,
+      dateFin: exercice?.dateFin,
+    }),
   ]);
 
   return (
@@ -24,8 +27,9 @@ export default async function ParametresProjetsPage() {
       <p className="page-sub">
         Créez et activez les projets utilisés à la saisie, au budget et dans les
         états SYCEBNL. Pour chaque projet :{" "}
-        <strong>fonds décaissés (reçus)</strong>, <strong>fonds utilisés</strong>
-        , <strong>fonds disponibles</strong> (écritures ; CDF ; disponible ≥ 0).
+        <strong>fonds reçus</strong>, <strong>fonds utilisés</strong>
+        , <strong>fonds disponibles</strong> (écritures ; CDF | USD natifs ;
+        disponible ≥ 0).
         Le seed <strong>PRJ-DN03</strong> reste protégé.
         {exercice ? ` · Exercice ${exercice.code}` : ""}
       </p>

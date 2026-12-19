@@ -12,6 +12,8 @@ export async function GET(req: Request) {
     dateDebut: searchParams.get("debut") || undefined,
     dateFin: searchParams.get("fin") || undefined,
     exerciceId: searchParams.get("exerciceId") || undefined,
+    axeProjetId: searchParams.get("projet") || undefined,
+    strictDates: true,
   });
   return NextResponse.json({ balance: res.rows });
 }

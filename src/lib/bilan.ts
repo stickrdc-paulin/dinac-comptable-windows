@@ -22,12 +22,14 @@ type LigneRow = {
   taux_cdf: number;
   devise: string | null;
   libelle: string | null;
+  axe_projet_id: string | null;
 };
 
 async function loadEcrituresBundle(opts: {
   dateDebut?: string | null;
   dateFin?: string | null;
   exerciceId?: string | null;
+  axeProjetId?: string | null;
   /**
    * Si true avec exerciceId : restreint aussi aux dates.
    * Défaut false — aligné Balance : toutes les écritures de l’exercice
@@ -39,6 +41,7 @@ async function loadEcrituresBundle(opts: {
   const dateFin = opts.dateFin || null;
   const exerciceId = opts.exerciceId || null;
   const applyDates = !exerciceId || opts.strictDates === true;
+  const axeProjetId = opts.axeProjetId || null;
 
   const ecrituresRes = await query<EcritureRow>(
     `SELECT e.id, e.date_ecriture::text, e.libelle, j.code AS journal_code, e.numero
@@ -64,9 +67,12 @@ async function loadEcrituresBundle(opts: {
               debit::float8 AS debit, credit::float8 AS credit,
               COALESCE(NULLIF(taux_cdf, 0), 1)::float8 AS taux_cdf,
               NULLIF(TRIM(COALESCE(devise, '')), '') AS devise,
-              libelle
-       FROM lignes_ecriture WHERE ecriture_id = ANY($1::uuid[])`,
-      [ids]
+              libelle,
+              axe_projet_id::text AS axe_projet_id
+       FROM lignes_ecriture
+       WHERE ecriture_id = ANY($1::uuid[])
+         AND ($2::uuid IS NULL OR axe_projet_id = $2)`,
+      [ids, axeProjetId]
     );
     lignes = lr.rows;
   }
@@ -95,10 +101,14 @@ export async function getBilanSycebnl(opts?: {
   dateDebut?: string;
   dateFin?: string;
   exerciceId?: string;
+  axeProjetId?: string | null;
+  strictDates?: boolean;
 }) {
   const dateDebut = opts?.dateDebut || null;
   const dateFin = opts?.dateFin || null;
   const exerciceId = opts?.exerciceId || null;
+  const axeProjetId = opts?.axeProjetId || null;
+  const strictDates = opts?.strictDates;
 
   const [comptes, profil, exercices, axes, pjStats] = await Promise.all([
     query<{
@@ -167,6 +177,8 @@ export async function getBilanSycebnl(opts?: {
     dateDebut: dateDebut || courant?.date_debut || null,
     dateFin: dateFin || courant?.date_fin || null,
     exerciceId: courant?.id || exerciceId || null,
+    axeProjetId,
+    strictDates,
   });
   const bilanBrut = computeBilanSycebnl(ecrituresN, comptes.rows, {
     date: dateFin || courant?.date_fin || new Date().toISOString().slice(0, 10),

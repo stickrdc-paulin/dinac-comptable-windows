@@ -88,15 +88,18 @@ export const COMPTES_PROJET_OFFICIELS: CompteProjetSeed[] = [
   },
 ];
 
-/** Préfixes App. 21 — ressources (mouvements crédit). */
+/** Préfixes App. 21 — ressources (mouvements crédit). 101/165 = fonds reçus projet. */
 export function isPrefixeRessourceEmploisRessources(numero: string): boolean {
   const n = String(numero || "");
-  return /^(161|162|163|164|462|463|464|707|77)/.test(n);
+  if (/^702/.test(n)) return false;
+  return /^(101|161|162|163|164|165|462|463|464|707|77)/.test(n);
 }
 
 /** Nature ressource pour libellé App. 21 (FA/FB/FC/FD). */
 export function natureRessourceApp21(numero: string): string {
   const n = String(numero || "");
+  if (/^101/.test(n)) return "fonds propres (101) — fonds reçus";
+  if (/^165/.test(n)) return "fonds affectés / non consommés (165) — fonds reçus";
   if (/^(161|162|462)/.test(n)) return "fonds bailleurs (161/162/462)";
   if (/^(163|463)/.test(n)) return "fonds contrepartie État (163/463)";
   if (/^(164|464|707|77)/.test(n)) return "autres fonds (164/464/707/77)";

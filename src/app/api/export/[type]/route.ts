@@ -34,6 +34,7 @@ export async function GET(
     dateFin: fin || exercice?.dateFin,
     exerciceId: exercice?.id,
     axeProjetId: projet,
+    strictDates: true as const,
   };
 
   let filename = "export.csv";
@@ -102,80 +103,115 @@ export async function GET(
       dateDebut: debut || exercice?.dateDebut,
       dateFin: fin || exercice?.dateFin,
       exerciceId: exercice?.id,
+      axeProjetId: projet,
+      strictDates: true,
     });
     csv = exportBilanCsv(bilan);
     filename = "bilan-sycebnl.csv";
   } else if (type === "emplois-ressources") {
-    const er = await getEmploisRessources(periodSyce);
+    const er = await getEmploisRessources({ ...periodSyce, strictDates: true });
     const rows: Array<Array<string | number>> = [
-      ["cote", "numero", "libelle", "nature", "montant"],
-      ["total_ressources", "", "", "", er.ressources],
-      ["total_emplois", "", "", "", er.emplois],
-      ["solde", "", "", "", er.solde],
+      ["cote", "numero", "libelle", "nature", "cdf_natif", "usd_natif"],
+      ["total_ressources", "", "", "", er.ressourcesCdf, er.ressourcesUsd],
+      ["total_emplois", "", "", "", er.emploisCdf, er.emploisUsd],
+      ["solde", "", "", "", er.soldeCdf, er.soldeUsd],
     ];
     for (const l of er.lignesRessources) {
-      rows.push(["ressource", l.numero, l.libelle, l.nature || "", l.montant]);
+      rows.push([
+        "ressource",
+        l.numero,
+        l.libelle,
+        l.nature || "",
+        l.montantCdf,
+        l.montantUsd,
+      ]);
     }
     for (const l of er.lignesEmplois) {
-      rows.push(["emploi", l.numero, l.libelle, l.nature || "", l.montant]);
+      rows.push([
+        "emploi",
+        l.numero,
+        l.libelle,
+        l.nature || "",
+        l.montantCdf,
+        l.montantUsd,
+      ]);
     }
     csv = toCsv(rows[0] as string[], rows.slice(1));
     filename = "emplois-ressources-sycebnl.csv";
   } else if (type === "compte-exploitation") {
-    const ce = await getCompteExploitation(periodSyce);
+    const ce = await getCompteExploitation({ ...periodSyce, strictDates: true });
     const rows: Array<Array<string | number>> = [
-      ["cote", "numero", "libelle", "montant"],
-      ["total_charges", "", "", ce.totalCharges],
-      ["total_ressources", "", "", ce.totalRessources],
-      ["solde_operations", "", "", ce.soldeOperations],
-      ["equilibre", "", "", ce.equilibre ? "oui" : "non"],
+      ["cote", "numero", "libelle", "cdf_natif", "usd_natif"],
+      ["total_charges", "", "", ce.totalChargesCdf, ce.totalChargesUsd],
+      ["total_ressources", "", "", ce.totalRessourcesCdf, ce.totalRessourcesUsd],
+      ["solde_operations", "", "", ce.soldeOperationsCdf, ce.soldeOperationsUsd],
+      ["equilibre", "", "", ce.equilibre ? "oui" : "non", ""],
     ];
     for (const l of ce.lignesCharges) {
-      rows.push(["charge", l.numero, l.libelle, l.montant]);
+      rows.push(["charge", l.numero, l.libelle, l.montantCdf, l.montantUsd]);
     }
     for (const l of ce.lignesRessources) {
-      rows.push(["ressource", l.numero, l.libelle, l.montant]);
+      rows.push(["ressource", l.numero, l.libelle, l.montantCdf, l.montantUsd]);
     }
     for (const l of ce.lignesChargesExclues) {
-      rows.push(["exclu_amort_deprec", l.numero, l.libelle, l.montant]);
+      rows.push([
+        "exclu_amort_deprec",
+        l.numero,
+        l.libelle,
+        l.montantCdf,
+        l.montantUsd,
+      ]);
     }
     csv = toCsv(rows[0] as string[], rows.slice(1));
     filename = "compte-exploitation-sycebnl.csv";
   } else if (type === "reco-tresorerie") {
-    const rt = await getRecoTresorerie(periodSyce);
+    const rt = await getRecoTresorerie({ ...periodSyce, strictDates: true });
     csv = toCsv(
       [
         "numero",
         "libelle",
         "famille",
-        "ouverture",
-        "debits",
-        "credits",
-        "cloture",
+        "ouverture_cdf",
+        "ouverture_usd",
+        "debits_cdf",
+        "debits_usd",
+        "credits_cdf",
+        "credits_usd",
+        "cloture_cdf",
+        "cloture_usd",
       ],
       rt.lignes.map((l) => [
         l.numero,
         l.libelle,
         l.famille,
-        l.ouverture,
-        l.debits,
-        l.credits,
-        l.cloture,
+        l.ouvertureCdf,
+        l.ouvertureUsd,
+        l.debitsCdf,
+        l.debitsUsd,
+        l.creditsCdf,
+        l.creditsUsd,
+        l.clotureCdf,
+        l.clotureUsd,
       ])
     );
     filename = "reco-tresorerie-sycebnl.csv";
   } else if (type === "execution-budgetaire") {
-    const eb = await getExecutionBudgetaire(periodSyce);
+    const eb = await getExecutionBudgetaire({
+      ...periodSyce,
+      strictDates: true,
+    });
     csv = toCsv(
       [
         "code",
         "libelle",
         "compte_prefixe",
-        "budget",
-        "decaissement",
-        "engagement",
-        "realisation",
-        "disponible",
+        "budget_cdf",
+        "decaissement_cdf",
+        "decaissement_usd",
+        "engagement_cdf",
+        "realisation_cdf",
+        "realisation_usd",
+        "disponible_cdf",
         "taux_pct",
       ],
       eb.lignes.map((l) => [
@@ -183,9 +219,11 @@ export async function GET(
         l.libelle,
         l.compte_prefixe,
         l.previsionnel,
-        l.decaissement,
+        l.decaissementCdf,
+        l.decaissementUsd,
         l.engagement,
-        l.realisation,
+        l.realisationCdf,
+        l.realisationUsd,
         l.disponible,
         l.tauxExecution == null ? "" : l.tauxExecution,
       ])
@@ -235,6 +273,8 @@ export async function GET(
       dateDebut: debut || exercice?.dateDebut,
       dateFin: fin || exercice?.dateFin,
       exerciceId: exercice?.id,
+      axeProjetId: projet,
+      strictDates: true,
     });
     csv = toCsv(
       ["compte", "libelle", "devise", "debit", "credit", "solde"],

@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.12 — 19 déc. 2026
+- États projet : même source (exercice, dates, projet) pour Balance, bilan, emplois–ressources, exploitation, réconciliation de trésorerie et fonds projets.
+- Colonnes **CDF** et **USD** natives sur emplois–ressources, exploitation, réconciliation et fonds projets ; plus de total tout-CDF qui masque les 300 000 USD.
+- Contrôles visibles : résultat d’exploitation = résultat du bilan ; ressources ER = fonds reçus ; trésorerie bilan = clôture reco ; alerte si écart.
+- Solde d’exploitation non nul : détail des charges / ressources (dont 702 orpheline), pas un chiffre isolé.
+- Fonds reçus ER : 101 et 165 inclus, pour recouper les dépôts UNESCO en USD.
+
 ### 0.1.11 — 19 déc. 2026
 - Saisie : chaque devise native doit équilibrer (débit USD = crédit USD, idem CDF). Une pièce mixte dont seul le contrevaleur CDF équilibre est refusée.
 - Plus de conversion automatique USD→CDF à la saisie (ex. compte 521000). Un dépôt USD va sur le solde USD de la trésorerie, crédit ressource USD.
