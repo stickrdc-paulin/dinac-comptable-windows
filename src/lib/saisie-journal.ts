@@ -207,20 +207,29 @@ export type SourceSupplementaire = {
   devise: string;
 };
 
-/** Garde les lignes déjà saisies et ajoute une autre source, sans vider le paiement. */
+export type ContrepartieSupplementaire = {
+  compteId: string;
+  montant: number;
+  devise: string;
+};
+
+/** Garde les lignes déjà saisies et ajoute source et bénéficiaire, sans vider la pièce. */
 export function lignesAvecSourcesSupplementaires<
   T extends {
     compteId: string;
     debit: number;
     credit: number;
     devise: string;
+    montant_saisi?: number;
+    devise_saisie?: string;
   },
 >(
   lignes: T[],
   compteTresoId: string,
   extras: SourceSupplementaire[],
   sens: "PAIEMENT" | "ENCAISSEMENT",
-  montantTreso?: number | null
+  montantTreso?: number | null,
+  contreparties: ContrepartieSupplementaire[] = []
 ): T[] {
   const out = lignes.map((l) => ({ ...l }));
   if (montantTreso != null && Number.isFinite(Number(montantTreso))) {
@@ -232,6 +241,31 @@ export function lignesAvecSourcesSupplementaires<
     }
   }
   const modele = out.find((l) => l.compteId === compteTresoId) || out[0];
+  for (const extra of contreparties) {
+    const montant = Math.round(Number(extra.montant || 0) * 100) / 100;
+    if (!extra.compteId || !(montant > 0.009)) continue;
+    if (sens === "PAIEMENT") {
+      out.push({
+        ...(modele as T),
+        compteId: extra.compteId,
+        debit: montant,
+        credit: 0,
+        devise: extra.devise,
+        montant_saisi: montant,
+        devise_saisie: extra.devise,
+      });
+    } else {
+      out.push({
+        ...(modele as T),
+        compteId: extra.compteId,
+        debit: 0,
+        credit: montant,
+        devise: extra.devise,
+        montant_saisi: montant,
+        devise_saisie: extra.devise,
+      });
+    }
+  }
   for (const extra of extras) {
     const montant = Math.round(Number(extra.montant || 0) * 100) / 100;
     if (!extra.compteId || !(montant > 0.009)) continue;
@@ -242,6 +276,8 @@ export function lignesAvecSourcesSupplementaires<
         debit: 0,
         credit: montant,
         devise: extra.devise,
+        montant_saisi: montant,
+        devise_saisie: extra.devise,
       });
     } else {
       out.push({
@@ -250,6 +286,8 @@ export function lignesAvecSourcesSupplementaires<
         debit: montant,
         credit: 0,
         devise: extra.devise,
+        montant_saisi: montant,
+        devise_saisie: extra.devise,
       });
     }
   }
