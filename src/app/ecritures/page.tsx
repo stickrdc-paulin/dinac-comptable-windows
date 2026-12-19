@@ -122,7 +122,7 @@ export default async function EcrituresPage({
     <AppFrame>
       <h1>Saisie d&apos;écritures</h1>
       <p className="page-sub">
-        Le journal (Achats, Ventes, Trésorerie, Opérations diverses)
+        Le journal (Sorties de trésorerie, Entrées de trésorerie, Trésorerie, Opérations diverses)
         ouvre la pièce et ordonne le formulaire. Dans Trésorerie, le
         compte reste caisse, banque ou mobile money. Choix des comptes,
         change et clôture. Le choix des comptes s’ouvre en une

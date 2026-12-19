@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatMontantDevise } from "@/lib/currency";
+import { libelleJournalAffiche } from "@/lib/saisie-journal";
 
 type Journal = { code: string; libelle: string; type_journal: string };
 type Ecriture = {
@@ -39,7 +40,7 @@ export function JournauxClient({
   const router = useRouter();
   const journalFiltre = journaux.find((j) => j.code === code);
   const titreEcritures = journalFiltre
-    ? `Écritures — ${journalFiltre.libelle} (${journalFiltre.code})`
+    ? `Écritures — ${libelleJournalAffiche(journalFiltre.code, journalFiltre.libelle)} (${journalFiltre.code})`
     : "Écritures — tous les journaux";
 
   function apply(form: HTMLFormElement) {
@@ -70,7 +71,7 @@ export function JournauxClient({
               <option value="">Tous</option>
               {journaux.map((j) => (
                 <option key={j.code} value={j.code}>
-                  {j.libelle} ({j.code})
+                  {libelleJournalAffiche(j.code, j.libelle)} ({j.code})
                 </option>
               ))}
             </select>
@@ -88,7 +89,7 @@ export function JournauxClient({
           </button>
           {code ? (
             <Link className="btn secondary" href={`/ecritures?journal=${code}`}>
-              Saisir dans {journalFiltre?.libelle || code}
+              Saisir dans {journalFiltre ? libelleJournalAffiche(journalFiltre.code, journalFiltre.libelle) : code}
             </Link>
           ) : (
             <Link className="btn secondary" href="/ecritures">
@@ -116,7 +117,7 @@ export function JournauxClient({
                   <Link
                     href={`/journaux?code=${j.code}&debut=${dateDebut}&fin=${dateFin}`}
                   >
-                    {j.libelle}
+                    {libelleJournalAffiche(j.code, j.libelle)}
                   </Link>
                 </td>
                 <td>{j.code}</td>
@@ -162,7 +163,7 @@ export function JournauxClient({
                 >
                   <td>{e.date_ecriture}</td>
                   <td>
-                    <span>{e.journal_libelle || e.journal}</span>
+                    <span>{libelleJournalAffiche(e.journal, e.journal_libelle)}</span>
                     <div className="muted" style={{ fontSize: "0.78rem" }}>
                       {e.journal}
                     </div>

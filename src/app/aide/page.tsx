@@ -58,7 +58,7 @@ const FAQ = [
             Ordonnateur, Validateur ou Préparateur).
           </li>
           <li>
-            Choisir d’abord le journal : Achats, Ventes, Trésorerie
+            Choisir d’abord le journal : Sorties de trésorerie, Entrées de trésorerie, Trésorerie
             ou Opérations diverses. Banque, caisse et mobile money
             s’appellent Trésorerie. Dans ce journal, le compte reste
             caisse, banque ou mobile money. Le journal ouvre

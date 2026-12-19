@@ -1,6 +1,7 @@
 /**
  * Parcours Sage : le journal ouvre la pièce.
- * Saisie visible : AC Achats, VE Ventes, Trésorerie (BQ+CA+MM), OD.
+ * Saisie visible : Sorties de trésorerie (AC), Entrées de trésorerie (VE), Trésorerie (BQ+CA+MM), OD.
+ * Les codes AC et VE restent en base ; l’affichage utilisateur utilise les nouveaux noms.
  * Dans Trésorerie, le compte reste caisse, banque ou mobile money.
  * Les modes visibles : Choix des comptes, Change USD↔CDF, Clôture.
  * Paiement et encaissement partagent le même volet Choix des comptes.
@@ -15,8 +16,8 @@ export const LIBELLES_JOURNAUX_SAISIE: Record<
   (typeof ORDRE_JOURNAUX_SAISIE)[number],
   string
 > = {
-  AC: "Achats",
-  VE: "Ventes",
+  AC: "Sorties de trésorerie",
+  VE: "Entrées de trésorerie",
   TR: "Trésorerie",
   OD: "Opérations diverses",
 };
@@ -98,7 +99,7 @@ export function operationDefautJournal(code: string): ModeJournal {
   return codeJournal(code) ? "reglement" : "reglement";
 }
 
-/** Sens par défaut du règlement : ventes = encaissement, sinon paiement. */
+/** Sens par défaut du règlement : entrées de trésorerie = encaissement, sinon paiement. */
 export function sensDefautJournal(code: string): "PAIEMENT" | "ENCAISSEMENT" {
   return codeJournal(code) === "VE" ? "ENCAISSEMENT" : "PAIEMENT";
 }
@@ -119,10 +120,10 @@ export function noteRoleJournal(code: string): string {
     return "Journal Trésorerie : le compte reste caisse, banque ou mobile money. Choix des comptes, change et clôture restent disponibles.";
   }
   if (c === "AC") {
-    return "Journal achats : fournisseurs et charges. Le choix des comptes (sortie de fonds) se fait dans ce journal. Change et clôture restent disponibles.";
+    return "Journal Sorties de trésorerie : le choix des comptes (sortie de fonds) se fait dans ce journal. Change et clôture restent disponibles.";
   }
   if (c === "VE") {
-    return "Journal ventes : clients et produits. Le choix des comptes (réception de fonds) se fait dans ce journal. Change et clôture restent disponibles.";
+    return "Journal Entrées de trésorerie : le choix des comptes (réception de fonds) se fait dans ce journal. Change et clôture restent disponibles.";
   }
   if (c === "OD") {
     return "Journal OD : opérations internes. Choix des comptes, change et clôture restent disponibles.";
@@ -152,7 +153,16 @@ export function filtrerTresoJournal<T extends { numero: string }>(
   return filtres.length > 0 ? filtres : comptes;
 }
 
-/** Quatre journaux de saisie : AC, VE, Trésorerie, OD. */
+/** Libellé utilisateur d’un journal. AC et VE gardent leur code interne. */
+export function libelleJournalAffiche(code: string, libelle?: string): string {
+  const c = codeJournal(code);
+  if (c === "AC" || c === "VE" || c === "TR" || c === "OD") {
+    return LIBELLES_JOURNAUX_SAISIE[c];
+  }
+  return String(libelle || c);
+}
+
+/** Quatre journaux de saisie : Sorties de trésorerie, Entrées de trésorerie, Trésorerie, OD. */
 export function journauxVisiblesSaisie<
   T extends { code: string; libelle?: string },
 >(journaux: T[]): { code: string; libelle: string }[] {

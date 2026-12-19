@@ -7,6 +7,7 @@ import {
   normalizeDevise,
   type DeviseCode,
 } from "@/lib/currency";
+import { libelleJournalAffiche } from "@/lib/saisie-journal";
 
 export default async function EcritureDetailPage({
   params,
@@ -34,7 +35,7 @@ export default async function EcritureDetailPage({
       </h1>
       <p className="page-sub">
         <Link href={`/journaux?code=${entete.journal}`}>
-          ← Retour aux écritures ({entete.journal_libelle})
+          ← Retour aux écritures ({libelleJournalAffiche(entete.journal, entete.journal_libelle)})
         </Link>
         {" · "}
         <Link href="/ecritures">Nouvelle saisie</Link>
@@ -49,7 +50,7 @@ export default async function EcritureDetailPage({
           <div>
             <span className="muted">Journal</span>
             <div>
-              {entete.journal_libelle} ({entete.journal})
+              {libelleJournalAffiche(entete.journal, entete.journal_libelle)} ({entete.journal})
             </div>
           </div>
           <div>
