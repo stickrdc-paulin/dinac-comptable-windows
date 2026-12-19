@@ -9,6 +9,7 @@ import {
   buildLignesSommeUnique,
   cdfPourCouvrirUsd,
   DeviseCode,
+  disponibleApresLignes,
   formatMontantDevise,
   isBalancedNatifParDevise,
   normalizeDevise,
@@ -62,6 +63,38 @@ function deviseComptePourSaisie(
 
 const MSG_RESSOURCE_AU_DEBIT =
   "Compte ressource (classe 7, ex. 702000) : saisir au crédit, pas au débit. Encaissement bailleur : D 52 · C 162/462 ; à l’emploi D 462 · C 702.";
+
+function DispoTresoLignes({
+  actuelCdf,
+  actuelUsd,
+  apresCdf,
+  apresUsd,
+  montrerApres,
+}: {
+  actuelCdf: number;
+  actuelUsd: number;
+  apresCdf: number;
+  apresUsd: number;
+  montrerApres: boolean;
+}) {
+  return (
+    <div className="muted saisie-dispo" data-testid="disponible-treso">
+      <div>
+        Disponible actuel{" "}
+        {formatMontantDevise(actuelCdf, "CDF")} ·{" "}
+        {formatMontantDevise(actuelUsd, "USD")}
+      </div>
+      {montrerApres ? (
+        <div data-testid="disponible-apres">
+          Après opération{" "}
+          {formatMontantDevise(apresCdf, "CDF")} ·{" "}
+          {formatMontantDevise(apresUsd, "USD")}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 type Journal = { code: string; libelle: string };
 type Axe = { id: string; code: string; libelle: string; type_axe: string };
 type Ecriture = {
@@ -476,6 +509,13 @@ export function EcrituresClient({
     sensReglement,
     comptes,
   ]);
+
+  function soldesCompteTreso(compteId: string) {
+    return {
+      cdf: Number(soldesTreso[`${compteId}:CDF`] || 0),
+      usd: Number(soldesTreso[`${compteId}:USD`] || 0),
+    };
+  }
 
   const totaux = useMemo(() => {
     if (modeSaisie === "simple" && previewSimple) {
@@ -926,8 +966,8 @@ export function EcrituresClient({
           <h2>Nouvelle écriture · SYCEBNL</h2>
           <div className="saisie-aide">
             <p>
-              Règlement des fonds : paiements et réceptions, y compris le
-              change. Autre pièce seulement pour OD et clôture. Taux en
+              Opérations mixtes : paiements et réceptions, y compris le
+              change. Opérations internes pour OD et clôture. Taux en
               lecture seule.
             </p>
             <details>
@@ -1098,7 +1138,7 @@ export function EcrituresClient({
                 onChange={() => setPorteSaisie("reglement")}
                 onClick={() => setPorteSaisie("reglement")}
               />
-              Règlement des fonds
+              Opérations mixtes
             </label>
             <label
               className={
@@ -1115,7 +1155,7 @@ export function EcrituresClient({
                 onChange={() => setPorteSaisie("piece")}
                 onClick={() => setPorteSaisie("piece")}
               />
-              Autre pièce
+              Opérations internes
             </label>
             <p className="saisie-porte-note muted">
               {porteSaisie === "reglement"
@@ -1354,24 +1394,38 @@ export function EcrituresClient({
                 ) : (
                   <span className="badge warn">Choisir les comptes</span>
                 )}
-                {compteCredit && soldesTreso[compteCredit.id] != null ? (
-                  <div style={{ marginTop: "0.35rem" }}>
-                    Solde {compteCredit.numero} :{" "}
-                    {formatMontantDevise(
-                      soldesTreso[compteCredit.id],
-                      deviseCredit
-                    )}
-                  </div>
-                ) : null}
-                {compteDebit && soldesTreso[compteDebit.id] != null ? (
-                  <div style={{ marginTop: "0.2rem" }}>
-                    Solde {compteDebit.numero} :{" "}
-                    {formatMontantDevise(
-                      soldesTreso[compteDebit.id],
-                      deviseDebit
-                    )}
-                  </div>
-                ) : null}
+                {[compteCredit, compteDebit]
+                  .filter(
+                    (c, i, arr): c is Compte =>
+                      !!c &&
+                      soldesTreso[c.id] != null &&
+                      arr.findIndex((x) => x?.id === c.id) === i
+                  )
+                  .map((c) => {
+                    const actuel = soldesCompteTreso(c.id);
+                    const apres = previewSimple
+                      ? disponibleApresLignes({
+                          compteId: c.id,
+                          soldeCdf: actuel.cdf,
+                          soldeUsd: actuel.usd,
+                          lignes: previewSimple.lignes,
+                        })
+                      : actuel;
+                    return (
+                      <div key={c.id} style={{ marginTop: "0.35rem" }}>
+                        <div>
+                          {c.numero} — {c.libelle}
+                        </div>
+                        <DispoTresoLignes
+                          actuelCdf={actuel.cdf}
+                          actuelUsd={actuel.usd}
+                          apresCdf={apres.cdf}
+                          apresUsd={apres.usd}
+                          montrerApres={!!previewSimple}
+                        />
+                      </div>
+                    );
+                  })}
                 {equilibree && previewSimple ? (
                   <div style={{ marginTop: "0.35rem" }}>
                     Débit {formatMontantDevise(totaux.montantDebit, deviseDebit)}{" "}
@@ -1400,7 +1454,7 @@ export function EcrituresClient({
             >
               <legend>Change USD ↔ CDF</legend>
               <p className="saisie-aide">
-                Conversion dans la porte Règlement : une pièce, trésorerie,
+                Conversion dans Opérations mixtes : une pièce, trésorerie,
                 positions 478100 / 478200. Taux admin achat / vente.
               </p>
               <div className="saisie-grid saisie-grid-3">
@@ -1449,6 +1503,28 @@ export function EcrituresClient({
                 </span>
               </label>
               </div>
+              {compteChangeId ? (
+                (() => {
+                  const actuel = soldesCompteTreso(compteChangeId);
+                  const apres = previewChange
+                    ? disponibleApresLignes({
+                        compteId: compteChangeId,
+                        soldeCdf: actuel.cdf,
+                        soldeUsd: actuel.usd,
+                        lignes: previewChange.lignes,
+                      })
+                    : actuel;
+                  return (
+                    <DispoTresoLignes
+                      actuelCdf={actuel.cdf}
+                      actuelUsd={actuel.usd}
+                      apresCdf={apres.cdf}
+                      apresUsd={apres.usd}
+                      montrerApres={!!previewChange}
+                    />
+                  );
+                })()
+              ) : null}
               {previewChange ? (
                 <div className="muted saisie-preview">
                   <p>
@@ -1610,18 +1686,26 @@ export function EcrituresClient({
                 </span>
               </label>
               {compteTresoReglementId ? (
-                <div className="muted saisie-dispo">
-                  Disponible{" "}
-                  {formatMontantDevise(
-                    soldesTreso[`${compteTresoReglementId}:CDF`] || 0,
-                    "CDF"
-                  )}{" "}
-                  ·{" "}
-                  {formatMontantDevise(
-                    soldesTreso[`${compteTresoReglementId}:USD`] || 0,
-                    "USD"
-                  )}
-                </div>
+                (() => {
+                  const actuel = soldesCompteTreso(compteTresoReglementId);
+                  const apres = previewReglement
+                    ? disponibleApresLignes({
+                        compteId: compteTresoReglementId,
+                        soldeCdf: actuel.cdf,
+                        soldeUsd: actuel.usd,
+                        lignes: previewReglement.lignes,
+                      })
+                    : actuel;
+                  return (
+                    <DispoTresoLignes
+                      actuelCdf={actuel.cdf}
+                      actuelUsd={actuel.usd}
+                      apresCdf={apres.cdf}
+                      apresUsd={apres.usd}
+                      montrerApres={!!previewReglement}
+                    />
+                  );
+                })()
               ) : null}
               </div>
               {previewReglement ? (
@@ -1787,6 +1871,50 @@ export function EcrituresClient({
                   Fonds insuffisants sur trésorerie : {alerteFonds.join(" ; ")}
                 </p>
               ) : null}
+              {[
+                ...new Set(
+                  lignes
+                    .map((l) => l.compteId)
+                    .filter((id) => id && soldesTreso[id] != null)
+                ),
+              ].map((id) => {
+                const c = comptes.find((x) => x.id === id);
+                const actuel = soldesCompteTreso(id);
+                const mapped = lignes
+                  .filter((l) => l.compteId)
+                  .map((l) => ({
+                    compteId: l.compteId,
+                    debit: Number(l.debit || 0),
+                    credit: Number(l.credit || 0),
+                    devise: l.devise,
+                  }));
+                const apres = disponibleApresLignes({
+                  compteId: id,
+                  soldeCdf: actuel.cdf,
+                  soldeUsd: actuel.usd,
+                  lignes: mapped,
+                });
+                const aMouvement = mapped.some(
+                  (l) =>
+                    l.compteId === id && (l.debit > 0 || l.credit > 0)
+                );
+                return (
+                  <div key={id} style={{ marginTop: "0.45rem" }}>
+                    {c ? (
+                      <div className="muted">
+                        {c.numero} — {c.libelle}
+                      </div>
+                    ) : null}
+                    <DispoTresoLignes
+                      actuelCdf={actuel.cdf}
+                      actuelUsd={actuel.usd}
+                      apresCdf={apres.cdf}
+                      apresUsd={apres.usd}
+                      montrerApres={aMouvement}
+                    />
+                  </div>
+                );
+              })}
               <div className="actions" style={{ marginTop: "0.55rem" }}>
                 <button
                   type="button"

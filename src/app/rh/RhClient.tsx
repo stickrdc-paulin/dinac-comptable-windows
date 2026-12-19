@@ -1024,7 +1024,7 @@ export function RhClient({
               uniquement dans{" "}
               <Link href="/ecritures">Saisie d’écritures</Link>
               {" "}
-              — porte <strong>Règlement des fonds</strong> : salaire CDF payable
+              — porte <strong>Opérations mixtes</strong> : salaire CDF payable
               en USD (ou mixte) si les fonds sont disponibles, au taux
               direction, sans 776. Ensuite, liez la pièce du journal.
             </p>

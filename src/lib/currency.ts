@@ -650,3 +650,31 @@ export function buildLignesReglement(opts: {
     montantUsd,
   };
 }
+
+export type LigneDisponible = {
+  compteId: string;
+  debit: number;
+  credit: number;
+  devise?: string | null;
+};
+
+/** Disponible trésorerie après la pièce, par devise native (classe 5 débitrice). */
+export function disponibleApresLignes(opts: {
+  compteId: string;
+  soldeCdf: number;
+  soldeUsd: number;
+  lignes: LigneDisponible[];
+}): { cdf: number; usd: number } {
+  let cdf = roundMoney(Number(opts.soldeCdf || 0));
+  let usd = roundMoney(Number(opts.soldeUsd || 0));
+  for (const l of opts.lignes) {
+    if (String(l.compteId) !== String(opts.compteId)) continue;
+    const delta = roundMoney(Number(l.debit || 0) - Number(l.credit || 0));
+    if (normalizeDevise(l.devise || "CDF") === "USD") {
+      usd = roundMoney(usd + delta);
+    } else {
+      cdf = roundMoney(cdf + delta);
+    }
+  }
+  return { cdf, usd };
+}
