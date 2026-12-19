@@ -422,3 +422,231 @@ export function buildLignesChange(opts: {
     tauxApplique,
   };
 }
+
+export type SensReglement = "PAIEMENT" | "ENCAISSEMENT";
+
+export type LigneReglement = LigneChange;
+
+/** Contrevaleur CDF au taux direction (FC pour 1 USD). */
+export function contrevaleurAuTauxDirection(
+  montant: number,
+  devise: DeviseCode,
+  tauxDirectionUsd: number
+): number {
+  const m = roundMoney(montant);
+  if (devise === "CDF") return m;
+  const t = Number(tauxDirectionUsd);
+  if (!(t > 0)) throw new Error("TAUX_MANQUANT");
+  return roundMoney(m * t);
+}
+
+/**
+ * USD nécessaires pour couvrir un montant CDF, avec résidu CDF d’arrondi
+ * (centimes USD × taux).
+ */
+export function usdPourCouvrirCdf(
+  montantCdf: number,
+  tauxDirectionUsd: number
+): { montantUsd: number; residuCdf: number } {
+  const t = Number(tauxDirectionUsd);
+  if (!(t > 0)) throw new Error("TAUX_MANQUANT");
+  const cdf = roundMoney(montantCdf);
+  let usd = roundMoney(cdf / t);
+  let back = roundMoney(usd * t);
+  let residu = roundMoney(cdf - back);
+  while (residu < -0.004 && usd >= 0.01) {
+    usd = roundMoney(usd - 0.01);
+    back = roundMoney(usd * t);
+    residu = roundMoney(cdf - back);
+  }
+  return { montantUsd: usd, residuCdf: residu };
+}
+
+/** CDF nécessaires pour couvrir un montant USD. */
+export function cdfPourCouvrirUsd(
+  montantUsd: number,
+  tauxDirectionUsd: number
+): number {
+  const t = Number(tauxDirectionUsd);
+  if (!(t > 0)) throw new Error("TAUX_MANQUANT");
+  return roundMoney(roundMoney(montantUsd) * t);
+}
+
+export function couvertureReglement(opts: {
+  montantObligation: number;
+  deviseObligation: DeviseCode;
+  montantCdf: number;
+  montantUsd: number;
+  tauxDirectionUsd: number;
+}): { ok: boolean; obligationCv: number; reglementCv: number; ecartCdf: number } {
+  const taux = Number(opts.tauxDirectionUsd);
+  if (!(taux > 0)) throw new Error("TAUX_MANQUANT");
+  const obligationCv = contrevaleurAuTauxDirection(
+    opts.montantObligation,
+    opts.deviseObligation,
+    taux
+  );
+  const reglementCv = roundMoney(
+    roundMoney(opts.montantCdf || 0) + roundMoney(opts.montantUsd || 0) * taux
+  );
+  const ecartCdf = roundMoney(reglementCv - obligationCv);
+  return {
+    ok: Math.abs(ecartCdf) < 0.015,
+    obligationCv,
+    reglementCv,
+    ecartCdf,
+  };
+}
+
+/**
+ * Règlement d’un paiement ou d’un encaissement, dans la même devise,
+ * dans l’autre devise, ou mixte CDF+USD — **une seule pièce**.
+ *
+ * Taux unique fixé par la direction : aucun 776 / 676.
+ * Si les devises diffèrent, les positions 478100 / 478200 équilibrent
+ * chaque devise native pour que le bilan reste Actif = Passif en CDF et en USD.
+ */
+export function buildLignesReglement(opts: {
+  compteContrepartieId: string;
+  compteTresoId: string;
+  compteChangeUsdId: string;
+  compteChangeCdfId: string;
+  sens: SensReglement;
+  montantObligation: number;
+  deviseObligation: DeviseCode;
+  montantCdf: number;
+  montantUsd: number;
+  tauxDirectionUsd: number;
+  libelle?: string;
+}): {
+  lignes: LigneReglement[];
+  mixteOuCroise: boolean;
+  tauxDirectionUsd: number;
+  montantCdf: number;
+  montantUsd: number;
+} {
+  if (!opts.compteContrepartieId || !opts.compteTresoId) {
+    throw new Error("COMPTES_REQUIS");
+  }
+  if (opts.compteContrepartieId === opts.compteTresoId) {
+    throw new Error("CONTREPARTIE_IDENTIQUE");
+  }
+  if (opts.sens !== "PAIEMENT" && opts.sens !== "ENCAISSEMENT") {
+    throw new Error("SENS_REGLEMENT_INVALIDE");
+  }
+  const montantObligation = roundMoney(opts.montantObligation);
+  if (!(montantObligation > 0)) throw new Error("MONTANT_INVALIDE");
+  const montantCdf = roundMoney(opts.montantCdf || 0);
+  const montantUsd = roundMoney(opts.montantUsd || 0);
+  if (montantCdf < 0 || montantUsd < 0) throw new Error("MONTANT_INVALIDE");
+  if (!(montantCdf > 0) && !(montantUsd > 0)) {
+    throw new Error("MONTANT_INVALIDE");
+  }
+  const tauxDirectionUsd = Number(opts.tauxDirectionUsd);
+  if (!(tauxDirectionUsd > 0)) throw new Error("TAUX_MANQUANT");
+
+  const couv = couvertureReglement({
+    montantObligation,
+    deviseObligation: opts.deviseObligation,
+    montantCdf,
+    montantUsd,
+    tauxDirectionUsd,
+  });
+  if (!couv.ok) throw new Error("REGLEMENT_MONTANTS_INCOHERENTS");
+
+  const paiement = opts.sens === "PAIEMENT";
+  const ligne = (
+    compteId: string,
+    debit: number,
+    credit: number,
+    devise: DeviseCode
+  ): LigneReglement => ({
+    compteId,
+    debit: roundMoney(debit),
+    credit: roundMoney(credit),
+    devise,
+    taux_cdf: tauxVersCdf({ devise, tauxAchatUsd: tauxDirectionUsd }),
+    montant_saisi: montantObligation,
+    devise_saisie: opts.deviseObligation,
+    libelle: opts.libelle,
+  });
+
+  const lignes: LigneReglement[] = [];
+  const dContre = paiement ? montantObligation : 0;
+  const cContre = paiement ? 0 : montantObligation;
+  lignes.push(
+    ligne(
+      opts.compteContrepartieId,
+      dContre,
+      cContre,
+      opts.deviseObligation
+    )
+  );
+
+  if (montantCdf > 0) {
+    lignes.push(
+      ligne(
+        opts.compteTresoId,
+        paiement ? 0 : montantCdf,
+        paiement ? montantCdf : 0,
+        "CDF"
+      )
+    );
+  }
+  if (montantUsd > 0) {
+    lignes.push(
+      ligne(
+        opts.compteTresoId,
+        paiement ? 0 : montantUsd,
+        paiement ? montantUsd : 0,
+        "USD"
+      )
+    );
+  }
+
+  const memeDevise =
+    (opts.deviseObligation === "CDF" && montantUsd === 0) ||
+    (opts.deviseObligation === "USD" && montantCdf === 0);
+
+  if (!memeDevise) {
+    if (!opts.compteChangeUsdId || !opts.compteChangeCdfId) {
+      throw new Error("COMPTES_CHANGE_MANQUANTS");
+    }
+    let cdfViaFx = 0;
+    let usdViaFx = 0;
+    if (opts.deviseObligation === "CDF") {
+      cdfViaFx = roundMoney(montantObligation - montantCdf);
+      usdViaFx = montantUsd;
+    } else {
+      usdViaFx = roundMoney(montantObligation - montantUsd);
+      cdfViaFx = montantCdf;
+    }
+    if (cdfViaFx > 0.009 && usdViaFx > 0.009) {
+      // Paiement CDF réglé en USD (ou mixte) : USD sort, 478100 débit, 478200 crédit.
+      // Paiement USD réglé en CDF : CDF sort, 478200 débit, 478100 crédit.
+      // Encaissement : sens inverse.
+      const usdSort =
+        (paiement && opts.deviseObligation === "CDF") ||
+        (!paiement && opts.deviseObligation === "USD");
+      if (usdSort) {
+        lignes.push(ligne(opts.compteChangeUsdId, usdViaFx, 0, "USD"));
+        lignes.push(ligne(opts.compteChangeCdfId, 0, cdfViaFx, "CDF"));
+      } else {
+        lignes.push(ligne(opts.compteChangeUsdId, 0, usdViaFx, "USD"));
+        lignes.push(ligne(opts.compteChangeCdfId, cdfViaFx, 0, "CDF"));
+      }
+    }
+  }
+
+  if (!isBalancedNatifParDevise(lignes) || !isBalancedContrevaleurCdf(lignes)) {
+    throw new Error("ECRITURE_NON_EQUILIBREE");
+  }
+
+  return {
+    lignes,
+    mixteOuCroise: !memeDevise,
+    tauxDirectionUsd,
+    montantCdf,
+    montantUsd,
+  };
+}

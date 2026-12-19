@@ -13,6 +13,14 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.15 — 19 déc. 2026
+- Règlement de **tout paiement ou encaissement** (salaires, fournisseurs, charges, ventes…) en CDF, en USD ou mixte, au **taux direction** fixé par l’ordonnateur.
+- Une seule pièce, un seul compte de caisse ou banque. Pas de gain 776 / perte 676.
+- Positions 478100 / 478200 **du plan comptable** dans la même pièce pour que le bilan reste Actif = Passif en CDF **et** en USD.
+- Paiement, encaissement, conversion et règlement : uniquement des comptes existants du plan centralisé. Compte absent → refus.
+- Taux direction distinct (repli = taux d’achat). Soldes de trésorerie affichés par devise.
+- Conservé : UNESCO / Gmail, écarts 0.1.14, canal journal unique, équilibre natif.
+
 ### 0.1.14 — 19 déc. 2026
 - Écarts historiques : rattachement des 4 lignes sans axe au projet PRJ-DN03 ; contrepassation journal de la quote-part 702 orpheline (115 000 000 CDF) après annulation des charges, pour solde d’exploitation nul et emplois–ressources = fonds projets.
 - Garde-fous : axe projet obligatoire ; 702 uniquement avec 462/463/464 ; extourne 702 si les charges sont contrepassées ; contrôles de recoupement bloquent export / impression / validation d’état.

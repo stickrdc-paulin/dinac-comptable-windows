@@ -20,6 +20,11 @@ export type TauxPairJour = {
   tauxAchatUsd: number | null;
   /** Vente USD : combien de FC pour 1 USD (paramètre distinct). */
   tauxVenteUsd: number | null;
+  /**
+   * Taux direction (règlements croisés / mixtes) : FC pour 1 USD.
+   * S’il n’est pas fixé, le taux d’achat USD sert de repli.
+   */
+  tauxDirectionUsd: number | null;
 };
 
 /** Défauts Stick : achat 2300 / vente 2280 FC pour 1 USD. */
@@ -61,13 +66,32 @@ export async function getTauxUsdCdf(dateIso: string): Promise<number | null> {
   return getTauxAchatUsd(dateIso);
 }
 
-/** Les deux taux admin du jour (tous deux en FC pour 1 USD). */
+/** Taux direction du jour (FC / 1 USD), sinon taux d’achat. */
+export async function getTauxDirectionUsd(
+  dateIso: string
+): Promise<number | null> {
+  const res = await query<{ taux: string }>(
+    `SELECT taux::text FROM taux_direction
+     WHERE date_taux <= $1::date
+     ORDER BY date_taux DESC
+     LIMIT 1`,
+    [dateIso]
+  );
+  if (res.rows[0]) {
+    const t = Number(res.rows[0].taux);
+    if (t > 0) return t;
+  }
+  return getTauxAchatUsd(dateIso);
+}
+
+/** Les deux taux admin du jour (tous deux en FC pour 1 USD) + taux direction. */
 export async function getTauxPairJour(dateIso: string): Promise<TauxPairJour> {
-  const [tauxAchatUsd, tauxVenteUsd] = await Promise.all([
+  const [tauxAchatUsd, tauxVenteUsd, tauxDirectionUsd] = await Promise.all([
     getTauxAchatUsd(dateIso),
     getTauxVenteUsd(dateIso),
+    getTauxDirectionUsd(dateIso),
   ]);
-  return { date: dateIso, tauxAchatUsd, tauxVenteUsd };
+  return { date: dateIso, tauxAchatUsd, tauxVenteUsd, tauxDirectionUsd };
 }
 
 export async function listTauxChange(limit = 30): Promise<TauxChangeRow[]> {
@@ -148,4 +172,24 @@ export async function upsertTauxPairAdmin(input: {
     sourceInfo: note.startsWith("vente") ? note : `vente|${note}`,
   });
   return { achat: rowAchat, vente: rowVente };
+}
+
+/** Fixe le taux direction (FC pour 1 USD) — règlements croisés, sans écart 776. */
+export async function upsertTauxDirection(input: {
+  dateTaux: string;
+  tauxDirectionUsd: number;
+  sourceInfo?: string;
+}): Promise<{ date_taux: string; taux: string }> {
+  const taux = Number(input.tauxDirectionUsd);
+  if (!(taux > 0)) throw new Error("TAUX_INVALIDE");
+  if (taux < 1) throw new Error("TAUX_FC_PAR_USD_ATTENDU");
+  const res = await query<{ date_taux: string; taux: string }>(
+    `INSERT INTO taux_direction (date_taux, taux, source_info)
+     VALUES ($1::date, $2, $3)
+     ON CONFLICT (date_taux)
+     DO UPDATE SET taux = EXCLUDED.taux, source_info = EXCLUDED.source_info
+     RETURNING date_taux::text, taux::text`,
+    [input.dateTaux, taux, input.sourceInfo || "direction|parametre-admin"]
+  );
+  return res.rows[0];
 }

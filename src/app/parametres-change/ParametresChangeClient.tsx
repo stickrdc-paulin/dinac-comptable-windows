@@ -25,12 +25,14 @@ type TauxRow = {
 export function ParametresChangeClient({
   tauxAchatUsd,
   tauxVenteUsd,
+  tauxDirectionUsd,
   historique,
   canWrite,
   dateInitiale,
 }: {
   tauxAchatUsd: number | null;
   tauxVenteUsd: number | null;
+  tauxDirectionUsd: number | null;
   historique: TauxRow[];
   canWrite: boolean;
   dateInitiale: string;
@@ -43,6 +45,13 @@ export function ParametresChangeClient({
   );
   const [vente, setVente] = useState(
     tauxVenteUsd && tauxVenteUsd > 0 ? String(tauxVenteUsd) : ""
+  );
+  const [direction, setDirection] = useState(
+    tauxDirectionUsd && tauxDirectionUsd > 0
+      ? String(tauxDirectionUsd)
+      : tauxAchatUsd && tauxAchatUsd > 0
+        ? String(tauxAchatUsd)
+        : ""
   );
   const [sourceInfo, setSourceInfo] = useState("parametre-admin");
   const [busy, setBusy] = useState(false);
@@ -58,13 +67,14 @@ export function ParametresChangeClient({
     try {
       const tAchat = Number(achat);
       const tVente = Number(vente);
-      if (!(tAchat > 0) || !(tVente > 0)) {
+      const tDirection = Number(direction || achat);
+      if (!(tAchat > 0) || !(tVente > 0) || !(tDirection > 0)) {
         setErreur(
-          "Indiquer les deux taux (achat et vente USD), en FC pour 1 USD, strictement positifs."
+          "Indiquer les taux (achat, vente et direction USD), en FC pour 1 USD, strictement positifs."
         );
         return;
       }
-      if (tAchat < 1 || tVente < 1) {
+      if (tAchat < 1 || tVente < 1 || tDirection < 1) {
         setErreur(
           "Les taux s’expriment en FC pour 1 USD (ex. 2300 et 2280) — plus de taux inverse."
         );
@@ -77,6 +87,7 @@ export function ParametresChangeClient({
           dateTaux,
           tauxAchatUsd: tAchat,
           tauxVenteUsd: tVente,
+          tauxDirectionUsd: tDirection,
           sourceInfo: sourceInfo || "parametre-admin",
         }),
       });
@@ -86,7 +97,7 @@ export function ParametresChangeClient({
         return;
       }
       setOk(
-        `Taux validés pour le ${dateTaux} : achat = ${formatTaux(tAchat)} FC / 1 USD ; vente = ${formatTaux(tVente)} FC / 1 USD.`
+        `Taux validés pour le ${dateTaux} : achat = ${formatTaux(tAchat)} FC / 1 USD ; vente = ${formatTaux(tVente)} FC / 1 USD ; direction = ${formatTaux(tDirection)} FC / 1 USD.`
       );
       router.refresh();
     } finally {
@@ -97,7 +108,7 @@ export function ParametresChangeClient({
   return (
     <>
       <div className="panel">
-        <h2>Taux d’achat et de vente USD (paramètre admin)</h2>
+        <h2>Taux d’achat, de vente et de direction USD (paramètre admin)</h2>
         <p className="page-sub" style={{ marginTop: 0 }}>
           En vigueur à la saisie — les deux en FC pour 1 USD :
         </p>
@@ -113,6 +124,15 @@ export function ParametresChangeClient({
             {tauxVenteUsd && tauxVenteUsd > 0
               ? `${formatTaux(tauxVenteUsd)} FC pour 1 USD`
               : "non défini"}
+          </li>
+          <li>
+            <strong>Taux direction</strong> (règlements salaires, fournisseurs
+            et autres paiements dans l’autre devise ou mixte, sans 776) :{" "}
+            {tauxDirectionUsd && tauxDirectionUsd > 0
+              ? `${formatTaux(tauxDirectionUsd)} FC pour 1 USD`
+              : tauxAchatUsd && tauxAchatUsd > 0
+                ? `${formatTaux(tauxAchatUsd)} FC pour 1 USD (repli = achat)`
+                : "non défini"}
           </li>
         </ul>
         {canWrite ? (
@@ -156,6 +176,20 @@ export function ParametresChangeClient({
               </span>
             </label>
             <label>
+              Taux direction
+              <input
+                className="num"
+                inputMode="decimal"
+                required
+                placeholder="ex. 2300"
+                value={direction}
+                onChange={(e) => setDirection(e.target.value)}
+              />
+              <span className="muted" style={{ fontSize: "0.85em" }}>
+                FC pour 1 USD — règlements croisés, sans écart de change
+              </span>
+            </label>
+            <label>
               Source / note
               <input
                 value={sourceInfo}
@@ -165,7 +199,7 @@ export function ParametresChangeClient({
             </label>
             <div className="actions" style={{ alignSelf: "end" }}>
               <button className="btn" type="submit" disabled={busy}>
-                {busy ? "Validation…" : "Valider les deux taux"}
+                {busy ? "Validation…" : "Valider les taux"}
               </button>
             </div>
           </form>

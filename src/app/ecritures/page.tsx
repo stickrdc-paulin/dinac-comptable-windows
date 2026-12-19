@@ -92,8 +92,10 @@ export default async function EcrituresPage({
     <AppFrame>
       <h1>Saisie d&apos;écritures</h1>
       <p className="page-sub">
-        Journal unique — toute écriture (fonds, salaires, change, clôture)
-        se saisit ici. OHADA SYCEBNL, USD/CDF, axes, pièces jointes
+        Journal unique — toute écriture (fonds, salaires, fournisseurs,
+        règlement CDF/USD, change, clôture) se saisit ici, uniquement sur
+        les comptes du plan comptable centralisé. OHADA SYCEBNL,
+        USD/CDF, axes, pièces jointes
       </p>
       <EcrituresClient
         comptes={comptes.rows}
@@ -104,6 +106,7 @@ export default async function EcrituresPage({
         journalInitial={journalInitial}
         tauxAchatUsdInitial={tauxPair.tauxAchatUsd}
         tauxVenteUsdInitial={tauxPair.tauxVenteUsd}
+        tauxDirectionUsdInitial={tauxPair.tauxDirectionUsd}
       />
     </AppFrame>
   );
