@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.17 — 19 déc. 2026
+- Formulaire **Nouvelle écriture** regroupé : Pièce, Axes, Mode de saisie, puis comptes / somme / taux selon le mode.
+- Aide courte en tête ; rappel SYCEBNL disponible sans encombrer. Taux toujours en lecture seule.
+- Conservé : tableau Dernières écritures 0.1.16, règlements croisés, login Gmail / UNESCO, plan, fonds.
+
 ### 0.1.16 — 19 déc. 2026
 - Liste **Dernières écritures** : dates JJ/MM/AAAA, colonnes stables, libellés et pièces trop longs en ellipse (texte complet au survol).
 - Montants toujours avec **CDF** ou **USD** sur la même ligne ; pièce mixte = totaux natifs CDF et USD séparés (plus d’addition CDF+USD étiquetée CDF).

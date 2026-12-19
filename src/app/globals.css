@@ -453,6 +453,85 @@ h2 {
   margin-bottom: 0.55rem;
 }
 
+.saisie-aide {
+  margin: 0 0 0.65rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.saisie-aide p {
+  margin: 0 0 0.3rem;
+}
+
+.saisie-aide details {
+  margin-top: 0.15rem;
+}
+
+.saisie-aide summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.saisie-groupe {
+  margin: 0 0 0.7rem;
+  padding: 0.55rem 0.7rem 0.7rem;
+  border: 1px solid var(--line-soft);
+  background: #fbfcfd;
+  min-width: 0;
+}
+
+.saisie-groupe legend {
+  padding: 0 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.saisie-grid {
+  display: grid;
+  gap: 0.5rem 0.65rem;
+  margin: 0 0 0.45rem;
+}
+
+.saisie-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.saisie-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.saisie-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.saisie-span-2 {
+  grid-column: span 2;
+}
+
+.saisie-span-all {
+  grid-column: 1 / -1;
+}
+
+.saisie-taux-note,
+.saisie-preview,
+.saisie-dispo {
+  margin: 0.15rem 0 0.4rem;
+  font-size: 0.85rem;
+}
+
+.saisie-statut {
+  margin-top: 0.2rem;
+}
+
+.saisie-lignes input.num,
+.saisie-lignes select {
+  width: 100%;
+}
+
 label {
   display: flex;
   flex-direction: column;
@@ -884,12 +963,11 @@ textarea:focus {
 }
 
 .mode-saisie-toggle {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  margin: 0.75rem 0 0;
-  padding: 0;
-  border: 0;
+  display: block;
+}
+
+.mode-saisie-toggle .mode-saisie-opt {
+  margin: 0.15rem 0.35rem 0.15rem 0;
 }
 
 .mode-saisie-opt {
@@ -930,7 +1008,7 @@ form.panel:has(#mode-saisie-simple:checked) .mode-panel-multi {
   display: none !important;
 }
 form.panel:has(#mode-saisie-simple:checked) .mode-panel-simple {
-  display: grid !important;
+  display: block !important;
 }
 
 .sr-only {
@@ -987,8 +1065,10 @@ form.panel:has(#mode-saisie-simple:checked) .mode-panel-simple {
   margin: 0.35rem 0 0;
 }
 
-.saisie-grid input.num,
-.saisie-grid select {
+.saisie-grid input,
+.saisie-grid select,
+.saisie-lignes input.num,
+.saisie-lignes select {
   width: 100%;
 }
 
@@ -1095,6 +1175,17 @@ form.panel:has(#mode-saisie-simple:checked) .mode-panel-simple {
 
   .grid-form {
     grid-template-columns: 1fr;
+  }
+
+  .saisie-grid-2,
+  .saisie-grid-3,
+  .saisie-grid-4 {
+    grid-template-columns: 1fr;
+  }
+
+  .saisie-span-2,
+  .saisie-span-all {
+    grid-column: auto;
   }
 
   .role-cols {
