@@ -12,6 +12,7 @@ import {
   formatMontantDevise,
   soldeApresLignes,
   isBalancedNatifParDevise,
+  lignesPositionsChangeReglement,
   normalizeDevise,
   roundMoney,
   usdPourCouvrirCdf,
@@ -41,6 +42,8 @@ import {
 import {
   estJournalTresorerie,
   filtrerTresoJournal,
+  deviseBeneficiaireLigneAjoutee,
+  devisesSourceLigneAjoutee,
   ecartsEquilibreParDevise,
   legendLigneUnique,
   libelleEcartEquilibre,
@@ -215,10 +218,15 @@ export function EcrituresClient({
   );
   const [reglementEtendu, setReglementEtendu] = useState(false);
   const [sourcesExtra, setSourcesExtra] = useState<
-    { compteId: string; montant: string; devise: DeviseCode }[]
+    {
+      compteId: string;
+      montant: string;
+      montantCdf: string;
+      montantUsd: string;
+    }[]
   >([]);
   const [beneficiairesExtra, setBeneficiairesExtra] = useState<
-    { compteId: string; montant: string; devise: DeviseCode }[]
+    { compteId: string; montant: string }[]
   >([]);
   const [montantTresoReglement, setMontantTresoReglement] = useState("");
   const [compteChangeId, setCompteChangeId] = useState("");
@@ -565,24 +573,75 @@ export function EcrituresClient({
   const lignesReglementEffectives = useMemo(() => {
     if (!previewReglement) return null;
     if (!reglementEtendu) return previewReglement.lignes;
-    return lignesAvecSourcesSupplementaires(
+    const deviseBeneficiaire = deviseBeneficiaireLigneAjoutee(deviseObligation);
+    const devisesSource = devisesSourceLigneAjoutee(
+      deviseObligation,
+      modeReglementDevise
+    );
+    const sourcesAjoutees = sourcesExtra.flatMap((s) => {
+      if (modeReglementDevise === "mixte") {
+        return [
+          {
+            compteId: s.compteId,
+            montant: Number(s.montantCdf || 0),
+            devise: "CDF",
+          },
+          {
+            compteId: s.compteId,
+            montant: Number(s.montantUsd || 0),
+            devise: "USD",
+          },
+        ];
+      }
+      return [
+        {
+          compteId: s.compteId,
+          montant: Number(s.montant || 0),
+          devise: devisesSource[0],
+        },
+      ];
+    });
+    const beneficiairesAjoutes = beneficiairesExtra.map((s) => ({
+      compteId: s.compteId,
+      montant: Number(s.montant || 0),
+      devise: deviseBeneficiaire,
+    }));
+    const lignes = lignesAvecSourcesSupplementaires(
       previewReglement.lignes,
       compteTresoReglementId,
-      sourcesExtra.map((s) => ({
-        compteId: s.compteId,
-        montant: Number(s.montant || 0),
-        devise: s.devise,
-      })),
+      sourcesAjoutees,
       sensReglement,
       montantTresoReglement === ""
         ? null
         : Number(montantTresoReglement),
-      beneficiairesExtra.map((s) => ({
-        compteId: s.compteId,
-        montant: Number(s.montant || 0),
-        devise: s.devise,
-      }))
+      beneficiairesAjoutes
     );
+    const montantContreAjoute = beneficiairesAjoutes.reduce(
+      (s, x) => s + (x.compteId && x.montant > 0.009 ? x.montant : 0),
+      0
+    );
+    const montantCdfAjoute = sourcesAjoutees.reduce(
+      (s, x) =>
+        s + (x.compteId && x.devise === "CDF" && x.montant > 0.009 ? x.montant : 0),
+      0
+    );
+    const montantUsdAjoute = sourcesAjoutees.reduce(
+      (s, x) =>
+        s + (x.compteId && x.devise === "USD" && x.montant > 0.009 ? x.montant : 0),
+      0
+    );
+    const positions = lignesPositionsChangeReglement({
+      sens: sensReglement,
+      montantObligation: montantContreAjoute,
+      deviseObligation: deviseBeneficiaire,
+      montantCdf: montantCdfAjoute,
+      montantUsd: montantUsdAjoute,
+      tauxDirectionUsd: Number(tauxDirectionUsd),
+      compteChangeUsdId: idCompteNumero("478100"),
+      compteChangeCdfId: idCompteNumero("478200"),
+    });
+    if (!positions || positions.length === 0) return lignes;
+    return [...lignes, ...positions];
   }, [
     previewReglement,
     reglementEtendu,
@@ -591,6 +650,10 @@ export function EcrituresClient({
     beneficiairesExtra,
     sensReglement,
     montantTresoReglement,
+    deviseObligation,
+    modeReglementDevise,
+    tauxDirectionUsd,
+    comptes,
   ]);
 
   function soldesCompteTreso(compteId: string) {
@@ -630,7 +693,8 @@ export function EcrituresClient({
       {
         compteId: autreTreso?.id || "",
         montant: "",
-        devise: deviseObligation,
+        montantCdf: "",
+        montantUsd: "",
       },
     ]);
     setBeneficiairesExtra((prev) => [
@@ -638,7 +702,6 @@ export function EcrituresClient({
       {
         compteId: "",
         montant: "",
-        devise: deviseObligation,
       },
     ]);
     setMontantTresoReglement((prev) => {
@@ -1164,8 +1227,9 @@ export function EcrituresClient({
               comptes s’ouvre en une contrepartie et une trésorerie.
               Ajouter une ligne conserve la saisie et ajoute un
               autre bénéficiaire et une autre source de fonds.
-              Un numéro de compte porte CDF et USD ; la devise de la
-              pièce décide. Taux en lecture seule.
+              Les lignes ajoutées suivent la devise de l’obligation
+              et Comment régler. Un numéro de compte porte CDF et USD.
+              Taux en lecture seule.
             </p>
             <details>
               <summary>Rappel SYCEBNL</summary>
@@ -1717,8 +1781,15 @@ export function EcrituresClient({
                     const src = sourcesExtra[idx] || {
                       compteId: "",
                       montant: "",
-                      devise: deviseObligation,
+                      montantCdf: "",
+                      montantUsd: "",
                     };
+                    const deviseBeneficiaire =
+                      deviseBeneficiaireLigneAjoutee(deviseObligation);
+                    const devisesSource = devisesSourceLigneAjoutee(
+                      deviseObligation,
+                      modeReglementDevise
+                    );
                     return (
                     <div
                       key={`ajout-deux-cotes-${idx}`}
@@ -1753,24 +1824,7 @@ export function EcrituresClient({
                           </select>
                         </label>
                         <label>
-                          Devise
-                          <select
-                            value={ben.devise}
-                            onChange={(e) => {
-                              const next = [...beneficiairesExtra];
-                              next[idx] = {
-                                ...ben,
-                                devise: normalizeDevise(e.target.value),
-                              };
-                              setBeneficiairesExtra(next);
-                            }}
-                          >
-                            <option value="CDF">CDF</option>
-                            <option value="USD">USD</option>
-                          </select>
-                        </label>
-                        <label>
-                          Montant
+                          Montant ({deviseBeneficiaire})
                           <input
                             className="num"
                             inputMode="decimal"
@@ -1814,37 +1868,59 @@ export function EcrituresClient({
                               ))}
                           </select>
                         </label>
-                        <label>
-                          Devise
-                          <select
-                            value={src.devise}
-                            onChange={(e) => {
-                              const next = [...sourcesExtra];
-                              next[idx] = {
-                                ...src,
-                                devise: normalizeDevise(e.target.value),
-                              };
-                              setSourcesExtra(next);
-                            }}
-                          >
-                            <option value="CDF">CDF</option>
-                            <option value="USD">USD</option>
-                          </select>
-                        </label>
-                        <label>
-                          Montant
-                          <input
-                            className="num"
-                            inputMode="decimal"
-                            placeholder="0,00"
-                            value={src.montant}
-                            onChange={(e) => {
-                              const next = [...sourcesExtra];
-                              next[idx] = { ...src, montant: e.target.value };
-                              setSourcesExtra(next);
-                            }}
-                          />
-                        </label>
+                        {modeReglementDevise === "mixte" ? (
+                          <>
+                            <label>
+                              Montant CDF
+                              <input
+                                className="num"
+                                inputMode="decimal"
+                                placeholder="0,00"
+                                value={src.montantCdf}
+                                onChange={(e) => {
+                                  const next = [...sourcesExtra];
+                                  next[idx] = {
+                                    ...src,
+                                    montantCdf: e.target.value,
+                                  };
+                                  setSourcesExtra(next);
+                                }}
+                              />
+                            </label>
+                            <label>
+                              Montant USD
+                              <input
+                                className="num"
+                                inputMode="decimal"
+                                placeholder="0,00"
+                                value={src.montantUsd}
+                                onChange={(e) => {
+                                  const next = [...sourcesExtra];
+                                  next[idx] = {
+                                    ...src,
+                                    montantUsd: e.target.value,
+                                  };
+                                  setSourcesExtra(next);
+                                }}
+                              />
+                            </label>
+                          </>
+                        ) : (
+                          <label>
+                            Montant ({devisesSource[0]})
+                            <input
+                              className="num"
+                              inputMode="decimal"
+                              placeholder="0,00"
+                              value={src.montant}
+                              onChange={(e) => {
+                                const next = [...sourcesExtra];
+                                next[idx] = { ...src, montant: e.target.value };
+                                setSourcesExtra(next);
+                              }}
+                            />
+                          </label>
+                        )}
                       </div>
                     </div>
                     );

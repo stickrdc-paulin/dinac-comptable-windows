@@ -8,6 +8,7 @@ import {
   buildLignesReglement,
   isBalancedNatifParDevise,
   isBalancedContrevaleurCdf,
+  lignesPositionsChangeReglement,
   usdPourCouvrirCdf,
 } from "./currency.ts";
 
@@ -109,6 +110,33 @@ describe("règlement croisé salaire / fournisseur", () => {
     const produit = built.lignes.find((l) => l.compteId === "701");
     assert.equal(produit.credit, 100);
     assert.equal(produit.devise, "USD");
+  });
+
+  it("positions 478 des montants ajoutés croisés, vides si même devise", () => {
+    assert.deepEqual(
+      lignesPositionsChangeReglement({
+        ...ids,
+        sens: "PAIEMENT",
+        montantObligation: 100,
+        deviseObligation: "USD",
+        montantCdf: 0,
+        montantUsd: 100,
+      }),
+      []
+    );
+    const positions = lignesPositionsChangeReglement({
+      ...ids,
+      sens: "PAIEMENT",
+      montantObligation: 100,
+      deviseObligation: "USD",
+      montantCdf: 230000,
+      montantUsd: 0,
+    });
+    assert.equal(positions?.length, 2);
+    assert.equal(positions?.[0].compteId, "478100");
+    assert.equal(positions?.[0].credit, 100);
+    assert.equal(positions?.[1].compteId, "478200");
+    assert.equal(positions?.[1].debit, 230000);
   });
 
   it("refuse un mixte qui ne couvre pas l’obligation", () => {

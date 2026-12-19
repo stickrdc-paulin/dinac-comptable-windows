@@ -127,8 +127,8 @@ export default async function EcrituresPage({
         choix des comptes s’ouvre en une contrepartie et une
         trésorerie. Ajouter une ligne conserve la saisie et ajoute
         un autre bénéficiaire et une autre source de fonds.
-        Un numéro de compte porte CDF et USD ; la devise de la pièce
-        décide. Plan comptable centralisé, axes, pièces jointes.
+        Les lignes ajoutées suivent la devise de l’obligation et
+        Comment régler. Plan comptable centralisé, axes, pièces jointes.
       </p>
       <EcrituresClient
         comptes={comptes.rows}

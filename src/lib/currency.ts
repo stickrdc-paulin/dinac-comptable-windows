@@ -608,35 +608,18 @@ export function buildLignesReglement(opts: {
     (opts.deviseObligation === "CDF" && montantUsd === 0) ||
     (opts.deviseObligation === "USD" && montantCdf === 0);
 
-  if (!memeDevise) {
-    if (!opts.compteChangeUsdId || !opts.compteChangeCdfId) {
-      throw new Error("COMPTES_CHANGE_MANQUANTS");
-    }
-    let cdfViaFx = 0;
-    let usdViaFx = 0;
-    if (opts.deviseObligation === "CDF") {
-      cdfViaFx = roundMoney(montantObligation - montantCdf);
-      usdViaFx = montantUsd;
-    } else {
-      usdViaFx = roundMoney(montantObligation - montantUsd);
-      cdfViaFx = montantCdf;
-    }
-    if (cdfViaFx > 0.009 && usdViaFx > 0.009) {
-      // Paiement CDF réglé en USD (ou mixte) : USD sort, 478100 débit, 478200 crédit.
-      // Paiement USD réglé en CDF : CDF sort, 478200 débit, 478100 crédit.
-      // Encaissement : sens inverse.
-      const usdSort =
-        (paiement && opts.deviseObligation === "CDF") ||
-        (!paiement && opts.deviseObligation === "USD");
-      if (usdSort) {
-        lignes.push(ligne(opts.compteChangeUsdId, usdViaFx, 0, "USD"));
-        lignes.push(ligne(opts.compteChangeCdfId, 0, cdfViaFx, "CDF"));
-      } else {
-        lignes.push(ligne(opts.compteChangeUsdId, 0, usdViaFx, "USD"));
-        lignes.push(ligne(opts.compteChangeCdfId, cdfViaFx, 0, "CDF"));
-      }
-    }
-  }
+  const positions = lignesPositionsChangeReglement({
+    sens: opts.sens,
+    montantObligation,
+    deviseObligation: opts.deviseObligation,
+    montantCdf,
+    montantUsd,
+    tauxDirectionUsd,
+    compteChangeUsdId: opts.compteChangeUsdId,
+    compteChangeCdfId: opts.compteChangeCdfId,
+  });
+  if (positions === null) throw new Error("COMPTES_CHANGE_MANQUANTS");
+  lignes.push(...positions);
 
   if (!isBalancedNatifParDevise(lignes) || !isBalancedContrevaleurCdf(lignes)) {
     throw new Error("ECRITURE_NON_EQUILIBREE");
@@ -649,6 +632,79 @@ export function buildLignesReglement(opts: {
     montantCdf,
     montantUsd,
   };
+}
+
+/**
+ * Positions 478 d’un règlement croisé ou mixte.
+ * `null` si les comptes 478 manquent alors que les devises diffèrent.
+ * Tableau vide si même devise, ou si les montants ne couvrent pas l’obligation.
+ */
+export function lignesPositionsChangeReglement(opts: {
+  sens: SensReglement;
+  montantObligation: number;
+  deviseObligation: DeviseCode;
+  montantCdf: number;
+  montantUsd: number;
+  tauxDirectionUsd: number;
+  compteChangeUsdId: string;
+  compteChangeCdfId: string;
+}): LigneReglement[] | null {
+  const montantObligation = roundMoney(opts.montantObligation);
+  const montantCdf = roundMoney(opts.montantCdf || 0);
+  const montantUsd = roundMoney(opts.montantUsd || 0);
+  const tauxDirectionUsd = Number(opts.tauxDirectionUsd);
+  if (!(montantObligation > 0) || !(tauxDirectionUsd > 0)) return [];
+  const memeDevise =
+    (opts.deviseObligation === "CDF" && montantUsd === 0) ||
+    (opts.deviseObligation === "USD" && montantCdf === 0);
+  if (memeDevise) return [];
+  if (!opts.compteChangeUsdId || !opts.compteChangeCdfId) return null;
+  const couv = couvertureReglement({
+    montantObligation,
+    deviseObligation: opts.deviseObligation,
+    montantCdf,
+    montantUsd,
+    tauxDirectionUsd,
+  });
+  if (!couv.ok) return [];
+  let cdfViaFx = 0;
+  let usdViaFx = 0;
+  if (opts.deviseObligation === "CDF") {
+    cdfViaFx = roundMoney(montantObligation - montantCdf);
+    usdViaFx = montantUsd;
+  } else {
+    usdViaFx = roundMoney(montantObligation - montantUsd);
+    cdfViaFx = montantCdf;
+  }
+  if (!(cdfViaFx > 0.009) || !(usdViaFx > 0.009)) return [];
+  const paiement = opts.sens === "PAIEMENT";
+  const usdSort =
+    (paiement && opts.deviseObligation === "CDF") ||
+    (!paiement && opts.deviseObligation === "USD");
+  const ligne = (
+    compteId: string,
+    debit: number,
+    credit: number,
+    devise: DeviseCode
+  ): LigneReglement => ({
+    compteId,
+    debit: roundMoney(debit),
+    credit: roundMoney(credit),
+    devise,
+    taux_cdf: tauxVersCdf({ devise, tauxAchatUsd: tauxDirectionUsd }),
+    montant_saisi: montantObligation,
+    devise_saisie: opts.deviseObligation,
+  });
+  if (usdSort) {
+    return [
+      ligne(opts.compteChangeUsdId, usdViaFx, 0, "USD"),
+      ligne(opts.compteChangeCdfId, 0, cdfViaFx, "CDF"),
+    ];
+  }
+  return [
+    ligne(opts.compteChangeUsdId, 0, usdViaFx, "USD"),
+    ligne(opts.compteChangeCdfId, cdfViaFx, 0, "CDF"),
+  ];
 }
 
 export type LigneDisponible = {

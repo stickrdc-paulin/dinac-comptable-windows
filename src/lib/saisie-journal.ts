@@ -213,6 +213,46 @@ export type ContrepartieSupplementaire = {
   devise: string;
 };
 
+export type ModeReglementDevise = "meme" | "autre" | "mixte";
+
+function deviseNormee(devise: string): "CDF" | "USD" {
+  return String(devise || "").toUpperCase() === "USD" ? "USD" : "CDF";
+}
+
+/** Contrepartie ajoutée : toujours la devise de l’obligation. */
+export function deviseBeneficiaireLigneAjoutee(deviseObligation: string): "CDF" | "USD" {
+  return deviseNormee(deviseObligation);
+}
+
+/**
+ * Source ajoutée : Comment régler décide.
+ * Même devise → obligation ; autre devise → l’autre ; mixte → CDF et USD.
+ */
+export function devisesSourceLigneAjoutee(
+  deviseObligation: string,
+  mode: ModeReglementDevise
+): Array<"CDF" | "USD"> {
+  const obligation = deviseNormee(deviseObligation);
+  if (mode === "mixte") return ["CDF", "USD"];
+  if (mode === "autre") return [obligation === "USD" ? "CDF" : "USD"];
+  if (mode === "meme") return [obligation];
+  const _jamais: never = mode;
+  return _jamais;
+}
+
+function tauxCdfLigneAjoutee(
+  devise: string,
+  modele: { taux_cdf?: number } | undefined,
+  lignes: { taux_cdf?: number }[]
+): number | undefined {
+  if (modele == null || !("taux_cdf" in modele)) return undefined;
+  if (String(devise || "").toUpperCase() !== "USD") return 1;
+  const duModele = Number(modele.taux_cdf || 0);
+  if (duModele > 1) return duModele;
+  const usd = lignes.find((l) => Number(l.taux_cdf || 0) > 1);
+  return usd ? Number(usd.taux_cdf) : 1;
+}
+
 /** Garde les lignes déjà saisies et ajoute source et bénéficiaire, sans vider la pièce. */
 export function lignesAvecSourcesSupplementaires<
   T extends {
@@ -222,6 +262,7 @@ export function lignesAvecSourcesSupplementaires<
     devise: string;
     montant_saisi?: number;
     devise_saisie?: string;
+    taux_cdf?: number;
   },
 >(
   lignes: T[],
@@ -241,55 +282,34 @@ export function lignesAvecSourcesSupplementaires<
     }
   }
   const modele = out.find((l) => l.compteId === compteTresoId) || out[0];
+  const pousser = (
+    extra: { compteId: string; montant: number; devise: string },
+    debit: number,
+    credit: number
+  ) => {
+    const montant = Math.round(Number(extra.montant || 0) * 100) / 100;
+    if (!extra.compteId || !(montant > 0.009)) return;
+    const taux = tauxCdfLigneAjoutee(extra.devise, modele, out);
+    out.push({
+      ...(modele as T),
+      compteId: extra.compteId,
+      debit,
+      credit,
+      devise: extra.devise,
+      montant_saisi: montant,
+      devise_saisie: extra.devise,
+      ...(taux != null ? { taux_cdf: taux } : {}),
+    });
+  };
   for (const extra of contreparties) {
     const montant = Math.round(Number(extra.montant || 0) * 100) / 100;
-    if (!extra.compteId || !(montant > 0.009)) continue;
-    if (sens === "PAIEMENT") {
-      out.push({
-        ...(modele as T),
-        compteId: extra.compteId,
-        debit: montant,
-        credit: 0,
-        devise: extra.devise,
-        montant_saisi: montant,
-        devise_saisie: extra.devise,
-      });
-    } else {
-      out.push({
-        ...(modele as T),
-        compteId: extra.compteId,
-        debit: 0,
-        credit: montant,
-        devise: extra.devise,
-        montant_saisi: montant,
-        devise_saisie: extra.devise,
-      });
-    }
+    if (sens === "PAIEMENT") pousser(extra, montant, 0);
+    else pousser(extra, 0, montant);
   }
   for (const extra of extras) {
     const montant = Math.round(Number(extra.montant || 0) * 100) / 100;
-    if (!extra.compteId || !(montant > 0.009)) continue;
-    if (sens === "PAIEMENT") {
-      out.push({
-        ...(modele as T),
-        compteId: extra.compteId,
-        debit: 0,
-        credit: montant,
-        devise: extra.devise,
-        montant_saisi: montant,
-        devise_saisie: extra.devise,
-      });
-    } else {
-      out.push({
-        ...(modele as T),
-        compteId: extra.compteId,
-        debit: montant,
-        credit: 0,
-        devise: extra.devise,
-        montant_saisi: montant,
-        devise_saisie: extra.devise,
-      });
-    }
+    if (sens === "PAIEMENT") pousser(extra, 0, montant);
+    else pousser(extra, montant, 0);
   }
   return out.filter((l) => Number(l.debit) > 0.009 || Number(l.credit) > 0.009);
 }
