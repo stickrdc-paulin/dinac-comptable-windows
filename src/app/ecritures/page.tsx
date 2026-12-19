@@ -128,8 +128,8 @@ export default async function EcrituresPage({
         Opérations internes, Opérations diverses. Le journal choisi ouvre la pièce.
         Entrées de trésorerie : fonds qui entrent. Sorties de trésorerie : fonds qui sortent.
         Opérations internes : virements internes seulement, compte d’origine et
-        compte de destination. Opérations diverses peut impliquer une entrée, une sortie
-        et une opération de trésorerie interne. Choix des comptes suit la
+        compte de destination. Opérations diverses doit contenir au moins un virement interne
+        et au moins une entrée ou une sortie de fonds. Choix des comptes suit la
         porte : réception de fonds sur Entrées, sortie de fonds sur Sorties.
         Ajouter une ligne conserve la saisie et ajoute une autre contrepartie
         et un autre compte de trésorerie. Les lignes ajoutées suivent la

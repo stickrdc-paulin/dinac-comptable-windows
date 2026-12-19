@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.39 — 19 déc. 2026
+- **Opérations diverses** : la pièce doit contenir au moins un virement interne (banque, caisse ou mobile money) et au moins une entrée ou une sortie de fonds. Sinon l’enregistrement est refusé : la pièce n’est pas une opération diverse.
+- Une entrée seule reste dans **Entrées de trésorerie**. Une sortie seule reste dans **Sorties de trésorerie**. Un virement seul reste dans **Opérations internes**.
+- Conservé : noms complets des journaux à l’écran, tri par date et saisie, quatre portes, Sens du règlement sur Opérations diverses, Compte trésorerie, ajout de ligne, bi-devise, Change USD↔CDF, Clôture.
+
 ### 0.1.38 — 19 déc. 2026
 - Sur **Dernières écritures**, **Journaux**, le détail d’une écriture et le **grand livre**, le journal s’affiche sous son nom complet : **Entrées de trésorerie**, **Sorties de trésorerie**, **Opérations internes**, **Opérations diverses**.
 - Les codes internes VE, AC, BQ, CA, MM et OD restent en base. L’écran ne montre plus VE, AC, Ventes ni Achats.

@@ -68,6 +68,7 @@ import {
   noteRoleJournal,
   operationDefautJournal,
   ordreModesJournal,
+  refusOperationDiverse,
   sensDefautJournal,
   sensReglementEffectif,
   type ModeJournal,
@@ -1246,6 +1247,24 @@ export function EcrituresClient({
         return;
       }
 
+      const refusDiverse = refusOperationDiverse(
+        journalPoster,
+        payloadLignes.map((l) => {
+          const c = comptes.find((compte) => compte.id === l.compteId);
+          return {
+            compteId: l.compteId,
+            numero: c?.numero,
+            classe: c?.classe,
+            debit: l.debit,
+            credit: l.credit,
+          };
+        })
+      );
+      if (refusDiverse) {
+        setErreur(refusDiverse);
+        return;
+      }
+
       const res = await fetch("/api/ecritures", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1306,8 +1325,9 @@ export function EcrituresClient({
               Opérations internes, Opérations diverses. Le journal choisi ouvre la pièce.
               Entrées de trésorerie : fonds qui entrent. Sorties de trésorerie : fonds qui sortent.
               Opérations internes : virements banque, caisse ou mobile money dans la même organisation.
-              Opérations diverses peut impliquer une entrée, une sortie et une opération de
-              trésorerie interne. Sens du règlement reste seulement sur Opérations diverses.
+              Opérations diverses doit contenir au moins un virement interne et au moins une
+              entrée ou une sortie de fonds. Sinon, la pièce n’est pas une opération diverse.
+              Sens du règlement reste seulement sur Opérations diverses.
               Sous le formulaire, Change USD↔CDF et Clôture restent repliés.
               Choix des comptes suit la porte : réception de fonds sur Entrées de trésorerie,
               sortie de fonds sur Sorties de trésorerie.

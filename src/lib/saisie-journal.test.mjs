@@ -29,6 +29,11 @@ import {
   sensReglementEffectif,
   libellesChoixComptes,
   compteContrepartiePorte,
+  pieceContientOperationInterne,
+  pieceContientOperationExterne,
+  pieceEstOperationDiverse,
+  refusOperationDiverse,
+  MSG_PAS_OPERATION_DIVERSE,
 } from "./saisie-journal.ts";
 
 test("le journal caisse, banque ou MM est une trésorerie", () => {
@@ -380,11 +385,56 @@ test("notes de rôle du journal", () => {
   assert.match(noteRoleJournal("OD"), /Opérations diverses/);
   assert.match(noteRoleJournal("OD"), /entrée/);
   assert.match(noteRoleJournal("OD"), /sortie/);
-  assert.match(noteRoleJournal("OD"), /trésorerie interne/);
+  assert.match(noteRoleJournal("OD"), /virement interne/);
+  assert.match(noteRoleJournal("OD"), /n’est pas une opération diverse/);
   assert.match(noteRoleJournal("VE"), /ouvre la pièce/);
   assert.doesNotMatch(noteRoleJournal("VE"), /Change et clôture/);
   assert.equal(journalVirementInterne("TR"), true);
   assert.equal(journalVirementInterne("OD"), false);
   assert.equal(journalOdMouvementsMixtes("OD"), true);
   assert.equal(journalOdMouvementsMixtes("TR"), false);
+});
+
+test("opération diverse : interne et externe ensemble, sinon refus", () => {
+  const entree = [
+    { compteId: "bq", numero: "521000", classe: 5, debit: 100, credit: 0 },
+    { compteId: "fonds", numero: "164000", classe: 1, debit: 0, credit: 100 },
+  ];
+  const sortie = [
+    { compteId: "ca", numero: "5710000", classe: 5, debit: 0, credit: 40 },
+    { compteId: "charge", numero: "601000", classe: 6, debit: 40, credit: 0 },
+  ];
+  const virement = [
+    { compteId: "bq", numero: "521000", classe: 5, debit: 0, credit: 25 },
+    { compteId: "ca", numero: "531000", classe: 5, debit: 25, credit: 0 },
+  ];
+  const diverse = [
+    { compteId: "ca", numero: "5710000", classe: 5, debit: 0, credit: 40 },
+    { compteId: "charge", numero: "601000", classe: 6, debit: 40, credit: 0 },
+    { compteId: "bq", numero: "521000", classe: 5, debit: 0, credit: 25 },
+    { compteId: "ca2", numero: "531000", classe: 5, debit: 25, credit: 0 },
+  ];
+  const changeSeul = [
+    { compteId: "bq", numero: "521000", classe: 5, debit: 10, credit: 0 },
+    { compteId: "bq", numero: "521000", classe: 5, debit: 0, credit: 10 },
+    { compteId: "p1", numero: "478100", classe: 4, debit: 0, credit: 10 },
+    { compteId: "p2", numero: "478200", classe: 4, debit: 10, credit: 0 },
+  ];
+  assert.equal(pieceContientOperationExterne(entree), true);
+  assert.equal(pieceContientOperationInterne(entree), false);
+  assert.equal(pieceEstOperationDiverse(entree), false);
+  assert.equal(pieceContientOperationExterne(sortie), true);
+  assert.equal(pieceContientOperationInterne(sortie), false);
+  assert.equal(pieceContientOperationInterne(virement), true);
+  assert.equal(pieceContientOperationExterne(virement), false);
+  assert.equal(pieceEstOperationDiverse(diverse), true);
+  assert.equal(pieceContientOperationExterne(changeSeul), false);
+  assert.equal(refusOperationDiverse("VE", entree), null);
+  assert.equal(refusOperationDiverse("AC", sortie), null);
+  assert.equal(refusOperationDiverse("TR", virement), null);
+  assert.equal(refusOperationDiverse("OD", diverse), null);
+  assert.equal(refusOperationDiverse("OD", entree), MSG_PAS_OPERATION_DIVERSE);
+  assert.equal(refusOperationDiverse("OD", sortie), MSG_PAS_OPERATION_DIVERSE);
+  assert.equal(refusOperationDiverse("OD", virement), MSG_PAS_OPERATION_DIVERSE);
+  assert.match(MSG_PAS_OPERATION_DIVERSE, /n’est pas une opération diverse/);
 });

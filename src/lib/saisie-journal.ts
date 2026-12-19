@@ -4,7 +4,7 @@
  * Les codes AC, VE et OD restent en base ; l’affichage utilisateur utilise ces quatre noms.
  * Le journal choisi ouvre la pièce. Pas de second choix de porte ensuite.
  * Dans Opérations internes, seulement le virement interne : compte d’origine et compte de destination.
- * Opérations diverses peut impliquer une entrée, une sortie et une opération de trésorerie interne.
+ * Opérations diverses doit contenir au moins une opération interne et une opération externe.
  * Entrées de trésorerie fixe la réception de fonds. Sorties de trésorerie fixe le paiement.
  * Sens du règlement reste seulement sur Opérations diverses.
  * Choix des comptes suit la porte : réception sur Entrées, sortie sur Sorties.
@@ -119,6 +119,94 @@ export function journalOdMouvementsMixtes(code: string): boolean {
   return codeJournal(code) === "OD";
 }
 
+export const MSG_PAS_OPERATION_DIVERSE =
+  "Cette pièce n’est pas une opération diverse. Une opération diverse doit contenir au moins un virement interne (banque, caisse ou mobile money) et au moins une entrée ou une sortie de fonds. Une entrée seule se saisit dans Entrées de trésorerie. Une sortie seule se saisit dans Sorties de trésorerie. Un virement seul se saisit dans Opérations internes.";
+
+const COMPTES_TECHNIQUES_CHANGE = new Set([
+  "478100",
+  "478200",
+  "676000",
+  "776000",
+]);
+
+export type LigneAnalyseDiverse = {
+  compteId?: string | null;
+  numero?: string | null;
+  classe?: number | null;
+  debit?: number | null;
+  credit?: number | null;
+};
+
+function montantLigneDiverse(ligne: LigneAnalyseDiverse): number {
+  return Math.abs(Number(ligne.debit || 0)) + Math.abs(Number(ligne.credit || 0));
+}
+
+/** Banque, caisse ou mobile money : classe 5, ou préfixe 52 / 53 / 57. */
+export function estCompteTresorerieDiverse(ligne: LigneAnalyseDiverse): boolean {
+  if (Number(ligne.classe || 0) === 5) return true;
+  return /^(52|53|57)/.test(String(ligne.numero || ""));
+}
+
+function cleCompteDiverse(ligne: LigneAnalyseDiverse): string {
+  return String(ligne.compteId || ligne.numero || "");
+}
+
+/**
+ * Virement interne : au moins deux comptes de trésorerie distincts,
+ * l’un débité et l’autre crédité.
+ */
+export function pieceContientOperationInterne(
+  lignes: LigneAnalyseDiverse[]
+): boolean {
+  const treso = lignes.filter(
+    (l) => montantLigneDiverse(l) > 0.009 && estCompteTresorerieDiverse(l)
+  );
+  const comptes = new Set(treso.map(cleCompteDiverse).filter(Boolean));
+  const debit = treso.some((l) => Number(l.debit || 0) > 0.009);
+  const credit = treso.some((l) => Number(l.credit || 0) > 0.009);
+  return comptes.size >= 2 && debit && credit;
+}
+
+/**
+ * Entrée ou sortie : au moins un compte de trésorerie et au moins
+ * une contrepartie hors trésorerie, hors comptes techniques de change.
+ */
+export function pieceContientOperationExterne(
+  lignes: LigneAnalyseDiverse[]
+): boolean {
+  const utiles = lignes.filter((l) => montantLigneDiverse(l) > 0.009);
+  const aTreso = utiles.some((l) => estCompteTresorerieDiverse(l));
+  const aExterne = utiles.some((l) => {
+    if (estCompteTresorerieDiverse(l)) return false;
+    return !COMPTES_TECHNIQUES_CHANGE.has(String(l.numero || ""));
+  });
+  return aTreso && aExterne;
+}
+
+/** Une pièce diverse exige le virement interne et l’entrée ou la sortie. */
+export function pieceEstOperationDiverse(
+  lignes: LigneAnalyseDiverse[]
+): boolean {
+  return (
+    pieceContientOperationInterne(lignes) &&
+    pieceContientOperationExterne(lignes)
+  );
+}
+
+/** Sur le journal OD, une pièce de trésorerie qui n’est pas mixte est refusée. */
+export function refusOperationDiverse(
+  journalCode: string,
+  lignes: LigneAnalyseDiverse[]
+): string | null {
+  if (codeJournal(journalCode) !== "OD") return null;
+  const toucheTreso = lignes.some(
+    (l) => montantLigneDiverse(l) > 0.009 && estCompteTresorerieDiverse(l)
+  );
+  if (!toucheTreso) return null;
+  if (pieceEstOperationDiverse(lignes)) return null;
+  return MSG_PAS_OPERATION_DIVERSE;
+}
+
 function numeroCompte(compte: { numero?: string | null }): string {
   return String(compte.numero || "");
 }
@@ -225,7 +313,7 @@ export function libellesChoixComptes(
     return {
       legend: "Choix des comptes — réception de fonds",
       aide: journalOdMouvementsMixtes(code)
-        ? "Réception de fonds. OD peut aussi impliquer une sortie et une opération de trésorerie interne. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour une autre contrepartie et un autre compte trésorerie."
+        ? "Réception de fonds. Une opération diverse doit aussi contenir un virement interne, banque, caisse ou mobile money. Sinon, utilisez Entrées de trésorerie. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour le virement interne."
         : "Réception de fonds : compte de contrepartie et compte trésorerie qui reçoit. CDF, USD ou mixte, au taux direction. Comptes du plan uniquement. Pas de 776. Bilan équilibré dans chaque devise. Ajouter une ligne pour une autre contrepartie et un autre compte trésorerie.",
       compteContrepartie: "Compte de contrepartie",
       montant: "Montant reçu",
@@ -242,7 +330,7 @@ export function libellesChoixComptes(
   return {
     legend: "Choix des comptes — sortie de fonds",
     aide: journalOdMouvementsMixtes(code)
-      ? "Sortie de fonds. OD peut aussi impliquer une entrée et une opération de trésorerie interne. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour un autre bénéficiaire et une autre source de fonds."
+      ? "Sortie de fonds. Une opération diverse doit aussi contenir un virement interne, banque, caisse ou mobile money. Sinon, utilisez Sorties de trésorerie. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour le virement interne."
       : "Sortie de fonds : compte à payer et compte trésorerie qui verse. CDF, USD ou mixte, au taux direction. Comptes du plan uniquement. Pas de 776. Bilan équilibré dans chaque devise. Ajouter une ligne pour un autre bénéficiaire et une autre source de fonds.",
     compteContrepartie: "Compte à payer",
     montant: "Montant de la sortie",
@@ -279,7 +367,7 @@ export function noteRoleJournal(code: string): string {
     return "Porte Entrées de trésorerie : fonds qui entrent dans l’organisation. Cette porte fixe la réception de fonds. Ce journal ouvre la pièce.";
   }
   if (c === "OD") {
-    return "Porte Opérations diverses : pièces qui peuvent impliquer une entrée, une sortie et une opération de trésorerie interne. Sens du règlement reste sur cette porte. Ce journal ouvre la pièce.";
+    return "Porte Opérations diverses : la pièce doit contenir au moins un virement interne, banque, caisse ou mobile money, et au moins une entrée ou une sortie de fonds. Sinon, ce n’est pas une opération diverse. Sens du règlement reste sur cette porte. Ce journal ouvre la pièce.";
   }
   return "Le journal choisi ouvre la pièce.";
 }

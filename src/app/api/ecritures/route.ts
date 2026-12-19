@@ -189,6 +189,8 @@ export async function POST(req: Request) {
         "Pièce jointe obligatoire (ou motif d’absence) pour trésorerie / dépense.",
       RESSOURCE_AU_DEBIT:
         "Compte ressource (classe 7, ex. 702000) : saisir au crédit. Encaissement bailleur : D 52 · C 162/462 ; à l’emploi D 462 · C 702.",
+      PAS_OPERATION_DIVERSE:
+        "Cette pièce n’est pas une opération diverse. Une opération diverse doit contenir au moins un virement interne (banque, caisse ou mobile money) et au moins une entrée ou une sortie de fonds. Une entrée seule se saisit dans Entrées de trésorerie. Une sortie seule se saisit dans Sorties de trésorerie. Un virement seul se saisit dans Opérations internes.",
     };
     let erreur = map[msg] || msg;
     if (msg.startsWith("COMPTE_INACTIF:")) {

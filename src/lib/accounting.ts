@@ -7,6 +7,7 @@ import {
   validateEcritureSycebnl,
 } from "./sycebnl-rules.js";
 import { savePieceJointeLocale } from "./pieces";
+import { refusOperationDiverse } from "./saisie-journal";
 import {
   getTauxAchatUsd,
   getTauxDirectionUsd,
@@ -374,6 +375,21 @@ export async function createEcritureEquilibree(input: {
       ecritureChange: !!input.ecritureChange,
     }) as { ok: boolean; code?: string };
     if (!syceCheck.ok) throw new Error(syceCheck.code || "ECRITURE_INVALIDE");
+
+    const refusDiverse = refusOperationDiverse(
+      input.journalCode,
+      lignesEnrichies.map((l) => {
+        const c = comptesById.get(l.compteId);
+        return {
+          compteId: l.compteId,
+          numero: c?.numero,
+          classe: c?.classe,
+          debit: l.debit,
+          credit: l.credit,
+        };
+      })
+    );
+    if (refusDiverse) throw new Error("PAS_OPERATION_DIVERSE");
 
     // Fonds préalables : sortie ≤ solde **dans la même devise** (exercice ouvert).
     const soldesRes = await q<{
