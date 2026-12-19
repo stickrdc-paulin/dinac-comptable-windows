@@ -43,6 +43,7 @@ import {
   filtrerTresoJournal,
   legendLigneUnique,
   libelleModeJournal,
+  lignesMultiDepuisReglement,
   modeSaisieDepuisJournal,
   noteRoleJournal,
   operationDefautJournal,
@@ -209,6 +210,7 @@ export function EcrituresClient({
   const [modeJournal, setModeJournal] = useState<ModeJournal>(
     operationDefautJournal(defaultJournal)
   );
+  const [reglementEtendu, setReglementEtendu] = useState(false);
   const [compteChangeId, setCompteChangeId] = useState("");
   const [sensChange, setSensChange] = useState<SensChange>("USD_VERS_CDF");
   const [montantChange, setMontantChange] = useState("");
@@ -245,7 +247,11 @@ export function EcrituresClient({
     "meme" | "autre" | "mixte"
   >("meme");
   const [soldesTreso, setSoldesTreso] = useState<Record<string, number>>({});
-  const modeSaisie: ModeSaisie = modeSaisieDepuisJournal(modeJournal);
+  const modeSaisie: ModeSaisie =
+    reglementEtendu &&
+    (modeJournal === "paiement" || modeJournal === "encaissement")
+      ? "multi"
+      : modeSaisieDepuisJournal(modeJournal);
   const [lignes, setLignes] = useState<Ligne[]>([
     { compteId: "", debit: "", credit: "", devise: "CDF" },
     { compteId: "", debit: "", credit: "", devise: "CDF" },
@@ -314,18 +320,23 @@ export function EcrituresClient({
   function choisirJournal(code: string) {
     setJournalCode(code);
     setModeJournal(operationDefautJournal(code));
+    setReglementEtendu(false);
   }
 
   useEffect(() => {
     if (journalInitial && journaux.some((j) => j.code === journalInitial)) {
       setJournalCode(journalInitial);
       setModeJournal(operationDefautJournal(journalInitial));
+      setReglementEtendu(false);
     }
   }, [journalInitial, journaux]);
 
   useEffect(() => {
     if (modeJournal === "paiement") setSensReglement("PAIEMENT");
     if (modeJournal === "encaissement") setSensReglement("ENCAISSEMENT");
+    if (modeJournal !== "paiement" && modeJournal !== "encaissement") {
+      setReglementEtendu(false);
+    }
   }, [modeJournal]);
 
   useEffect(() => {
@@ -541,6 +552,86 @@ export function EcrituresClient({
     };
   }
 
+  function passerReglementEnMultiLignes() {
+    setErreur("");
+    let source:
+      | {
+          compteId: string;
+          debit: number;
+          credit: number;
+          devise?: string | null;
+        }[]
+      | undefined = previewReglement?.lignes;
+    if (
+      !source &&
+      compteReglementId &&
+      compteTresoReglementId &&
+      Number(montantObligation) > 0
+    ) {
+      const m = Number(montantObligation);
+      source =
+        sensReglement === "PAIEMENT"
+          ? [
+              {
+                compteId: compteReglementId,
+                debit: m,
+                credit: 0,
+                devise: deviseObligation,
+              },
+              {
+                compteId: compteTresoReglementId,
+                debit: 0,
+                credit: m,
+                devise: deviseObligation,
+              },
+            ]
+          : [
+              {
+                compteId: compteTresoReglementId,
+                debit: m,
+                credit: 0,
+                devise: deviseObligation,
+              },
+              {
+                compteId: compteReglementId,
+                debit: 0,
+                credit: m,
+                devise: deviseObligation,
+              },
+            ];
+    }
+    if (!source || source.length === 0) {
+      setErreur(
+        "Compléter le compte à régler, la trésorerie et le montant avant d’ajouter une ligne."
+      );
+      return;
+    }
+    const autreTreso = comptes.find(
+      (c) =>
+        estCompteTreso(c) &&
+        c.id !== compteTresoReglementId &&
+        (sensReglement === "PAIEMENT"
+          ? String(c.numero).startsWith("53")
+          : String(c.numero).startsWith("53") ||
+            String(c.numero).startsWith("52"))
+    );
+    setLignes(
+      lignesMultiDepuisReglement(
+        source,
+        autreTreso
+          ? { compteId: autreTreso.id, devise: deviseObligation }
+          : { compteId: "", devise: deviseObligation }
+      ).map((l) => ({
+        compteId: l.compteId,
+        debit: l.debit,
+        credit: l.credit,
+        devise: normalizeDevise(l.devise),
+      }))
+    );
+    setDeviseSaisie(deviseObligation);
+    setReglementEtendu(true);
+  }
+
   const totaux = useMemo(() => {
     if (modeSaisie === "simple" && previewSimple) {
       const debit = previewSimple.lignes.reduce(
@@ -744,6 +835,7 @@ export function EcrituresClient({
     setMontantObligation("");
     setMontantRegleCdf("");
     setMontantRegleUsd("");
+    setReglementEtendu(false);
     setPiece("");
     setLibelle("");
     setPieceJointeNom("");
@@ -977,10 +1069,11 @@ export function EcrituresClient({
           <h2>Nouvelle écriture · SYCEBNL</h2>
           <div className="saisie-aide">
             <p>
-              Le journal ouvre la pièce et ordonne le formulaire. Paiement,
-              encaissement, change USD↔CDF, OD, clôture, ligne unique et
-              multi-lignes restent disponibles. Un numéro de compte porte CDF
-              et USD ; la devise de la pièce décide. Taux en lecture seule.
+              Le journal ouvre la pièce et ordonne le formulaire. Le
+              paiement s’ouvre en ligne unique. Ajouter une ligne passe
+              la même saisie en multi-lignes, pour une autre source de
+              fonds. Un numéro de compte porte CDF et USD ; la devise de
+              la pièce décide. Taux en lecture seule.
             </p>
             <details>
               <summary>Rappel SYCEBNL</summary>
@@ -1162,7 +1255,11 @@ export function EcrituresClient({
               const montrerChange = actif && modeOp === "change";
               const montrerReglement =
                 actif && (modeOp === "paiement" || modeOp === "encaissement");
-              const montrerMulti = actif && modeOp === "multi";
+              const montrerMulti =
+                (actif && modeOp === "multi") ||
+                (actif &&
+                  reglementEtendu &&
+                  (modeOp === "paiement" || modeOp === "encaissement"));
               return (
                 <details
                   key={modeOp}
@@ -1456,8 +1553,8 @@ export function EcrituresClient({
                   {montrerReglement ? (
             <fieldset
               className="saisie-groupe mode-panel mode-panel-reglement"
-              hidden={modeSaisie !== "reglement"}
-              aria-hidden={modeSaisie !== "reglement"}
+              hidden={modeSaisie !== "reglement" && !reglementEtendu}
+              aria-hidden={modeSaisie !== "reglement" && !reglementEtendu}
             >
               <legend>
                 {sensReglement === "ENCAISSEMENT"
@@ -1465,9 +1562,13 @@ export function EcrituresClient({
                   : "Paiement — sortie de fonds"}
               </legend>
               <p className="saisie-aide">
-                CDF, USD ou mixte, au taux direction. Comptes du plan
-                uniquement. Pas de 776. Bilan équilibré dans chaque devise.
+                Ligne unique : une contrepartie, une trésorerie. CDF, USD
+                ou mixte, au taux direction. Comptes du plan uniquement.
+                Pas de 776. Bilan équilibré dans chaque devise. Ajouter
+                une ligne pour une autre source de fonds.
               </p>
+              {!reglementEtendu ? (
+              <>
               <div className="saisie-grid saisie-grid-2">
               <label>
                 Compte à régler
@@ -1678,6 +1779,23 @@ export function EcrituresClient({
                   Fonds insuffisants : {alerteFonds.join(" ; ")}
                 </p>
               ) : null}
+              <div className="actions" style={{ marginTop: "0.55rem" }}>
+                <button
+                  type="button"
+                  className="btn secondary"
+                  data-testid="ajouter-ligne-paiement"
+                  onClick={passerReglementEnMultiLignes}
+                >
+                  Ajouter une ligne
+                </button>
+              </div>
+              </>
+              ) : (
+                <p className="saisie-aide">
+                  Même saisie en multi-lignes. Répartir le montant entre
+                  la banque et la caisse, chacune selon son disponible.
+                </p>
+              )}
             </fieldset>
                   ) : null}
                   {montrerMulti ? (
@@ -1686,7 +1804,13 @@ export function EcrituresClient({
               hidden={modeSaisie !== "multi"}
               aria-hidden={modeSaisie !== "multi"}
             >
-              <legend>Lignes débit / crédit</legend>
+              <legend>
+                {reglementEtendu
+                  ? sensReglement === "ENCAISSEMENT"
+                    ? "Encaissement — plusieurs sources"
+                    : "Paiement — plusieurs sources"
+                  : "Lignes débit / crédit"}
+              </legend>
               <table className="table saisie-lignes">
                 <thead>
                   <tr>

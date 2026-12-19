@@ -8,6 +8,7 @@ import {
   modeSaisieDepuisJournal,
   noteRoleJournal,
   operationDefautJournal,
+  lignesMultiDepuisReglement,
   ordreModesJournal,
   ordonnerJournauxSaisie,
   prefixeTresoJournal,
@@ -111,6 +112,35 @@ test("le journal ordonne les opérations, sans en retirer", () => {
       [...MODES_JOURNAL.map((m) => m.id)].sort()
     );
   }
+});
+
+test("paiement en ligne unique passe en multi-lignes avec une autre source", () => {
+  const lignes = lignesMultiDepuisReglement(
+    [
+      { compteId: "fournisseur", debit: 2000000, credit: 0, devise: "USD" },
+      { compteId: "banque", debit: 0, credit: 2000000, devise: "USD" },
+    ],
+    { compteId: "caisse", devise: "USD" }
+  );
+  assert.equal(lignes.length, 3);
+  assert.deepEqual(lignes[0], {
+    compteId: "fournisseur",
+    debit: "2000000",
+    credit: "",
+    devise: "USD",
+  });
+  assert.deepEqual(lignes[1], {
+    compteId: "banque",
+    debit: "",
+    credit: "2000000",
+    devise: "USD",
+  });
+  assert.deepEqual(lignes[2], {
+    compteId: "caisse",
+    debit: "",
+    credit: "",
+    devise: "USD",
+  });
 });
 
 test("notes de rôle du journal", () => {

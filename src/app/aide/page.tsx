@@ -59,10 +59,13 @@ const FAQ = [
           </li>
           <li>
             Choisir d’abord le journal (AC, BQ, CA, MM, OD, VE) : il ouvre
-            la pièce et ordonne le formulaire. Paiement, encaissement,
-            change, OD, clôture, ligne unique et multi-lignes restent
-            disponibles sous le journal. Sur une trésorerie bi-devises, la
-            devise de la somme choisit le solde CDF ou USD.
+            la pièce et ordonne le formulaire. Le paiement s’ouvre en
+            ligne unique. Ajouter une ligne passe la même saisie en
+            multi-lignes, pour payer depuis plusieurs sources (banque et
+            caisse). Paiement, encaissement, change, OD, clôture, ligne
+            unique et multi-lignes restent disponibles sous le journal.
+            Sur une trésorerie bi-devises, la devise de la somme choisit
+            le solde CDF ou USD.
           </li>
           <li>
             Si USD et CDF sont mélangés, la conversion utilise le{" "}
