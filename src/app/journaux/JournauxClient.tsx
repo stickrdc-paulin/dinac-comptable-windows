@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { formatMontantDevise } from "@/lib/currency";
+import { montantDeviseTri } from "@/lib/tri-tableau";
 import {
   journalSaisieDepuisCode,
   libelleJournalAffiche,
@@ -68,7 +69,7 @@ export function JournauxClient({
         case "libelle":
           return e.libelle;
         case "montant":
-          return Number(e.total_debit || 0);
+          return montantDeviseTri(e.total_debit, e.devise);
         case "statut":
           return estEquilibree(e.total_debit, e.total_credit)
             ? "Équilibrée"

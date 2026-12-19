@@ -13,6 +13,7 @@ import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { libelleJournalAffiche } from "@/lib/saisie-journal";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { montantDeviseTri } from "@/lib/tri-tableau";
 
 type Compte = { id: string; numero: string; libelle: string };
 type Tiers = {
@@ -109,9 +110,9 @@ export function AuxiliaireClient({
         case "libelle":
           return m.libelle;
         case "debit":
-          return Number(m.debit || 0);
+          return montantDeviseTri(m.debit, m.devise);
         case "credit":
-          return Number(m.credit || 0);
+          return montantDeviseTri(m.credit, m.devise);
         case "lettrage":
           return m.lettrage || "";
         default:

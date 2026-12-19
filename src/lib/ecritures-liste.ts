@@ -150,6 +150,27 @@ function montantsTri(
     : { cdf: t.creditCdf, usd: t.creditUsd };
 }
 
+/** CDF seul, puis pièces mixtes, puis USD seul. Jamais 1 000 USD comparé à 2 300 CDF. */
+function rangGroupeMontant(m: { cdf: number; usd: number }): number {
+  const cdf = m.cdf !== 0;
+  const usd = m.usd !== 0;
+  if (cdf && usd) return 1;
+  if (usd) return 2;
+  return 0;
+}
+
+function comparerMontantsListe(
+  a: { cdf: number; usd: number },
+  b: { cdf: number; usd: number }
+): number {
+  const ga = rangGroupeMontant(a);
+  const gb = rangGroupeMontant(b);
+  if (ga !== gb) return ga < gb ? -1 : 1;
+  if (ga === 2) return comparerNombre(a.usd, b.usd);
+  const cdf = comparerNombre(a.cdf, b.cdf);
+  return cdf !== 0 ? cdf : comparerNombre(a.usd, b.usd);
+}
+
 function comparerCle(a: LigneTriListe, b: LigneTriListe, cle: CleTriListe): number {
   switch (cle) {
     case "date":
@@ -167,18 +188,13 @@ function comparerCle(a: LigneTriListe, b: LigneTriListe, cle: CleTriListe): numb
         texteTri(a.piece_jointe_nom || a.piece),
         texteTri(b.piece_jointe_nom || b.piece)
       );
-    case "debit": {
-      const ma = montantsTri(a, "debit");
-      const mb = montantsTri(b, "debit");
-      const cdf = comparerNombre(ma.cdf, mb.cdf);
-      return cdf !== 0 ? cdf : comparerNombre(ma.usd, mb.usd);
-    }
-    case "credit": {
-      const ma = montantsTri(a, "credit");
-      const mb = montantsTri(b, "credit");
-      const cdf = comparerNombre(ma.cdf, mb.cdf);
-      return cdf !== 0 ? cdf : comparerNombre(ma.usd, mb.usd);
-    }
+    case "debit":
+      return comparerMontantsListe(montantsTri(a, "debit"), montantsTri(b, "debit"));
+    case "credit":
+      return comparerMontantsListe(
+        montantsTri(a, "credit"),
+        montantsTri(b, "credit")
+      );
     case "saisi_par":
       return comparerTexte(texteTri(a.saisi_par), texteTri(b.saisi_par));
     default: {

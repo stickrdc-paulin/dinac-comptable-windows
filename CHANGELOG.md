@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.42 — 19 déc. 2026
+- Tri des colonnes de montants : les lignes se groupent d’abord par devise (CDF puis USD, ou l’inverse au second clic), puis le montant natif se trie dans chaque devise.
+- Un montant USD n’est plus comparé à un montant CDF comme s’il s’agissait de la même unité. Exemple : **1 000,00 USD** ne passe plus avant **2 300,00 CDF** par le seul nombre.
+- Montants toujours affichés en CDF ou USD. Zéro reste **0,00**. Livres inchangés. Aucune nouvelle pièce.
+- Conservé : tri des en-têtes depuis 0.1.41, Dernières écritures, noms complets des journaux, quatre portes, Sens du règlement, Compte trésorerie, ajout de ligne, bi-devise, Change USD↔CDF, Clôture.
+
 ### 0.1.41 — 19 déc. 2026
 - Sur **Journaux** et sur tous les tableaux web, un clic sur le titre d’une colonne trie les lignes. Un second clic inverse l’ordre.
 - Premier clic : texte de A à Z ; montants et dates du plus grand / plus récent au plus petit / plus ancien.

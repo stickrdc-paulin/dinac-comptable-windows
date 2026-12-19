@@ -10,6 +10,7 @@ import {
   type TypeEcheance,
 } from "@/lib/echeances";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { montantDeviseTri } from "@/lib/tri-tableau";
 
 type Compte = { id: string; numero: string; libelle: string };
 type Axe = { id: string; code: string; libelle: string };
@@ -167,11 +168,14 @@ export function EcheancesClient({
         case "libelle":
           return e.libelle;
         case "principal":
-          return Number(e.montant_principal || 0);
+          return montantDeviseTri(e.montant_principal, e.devise);
         case "interets":
-          return e.avec_interet ? Number(e.montant_interet || 0) : 0;
+          return montantDeviseTri(
+            e.avec_interet ? e.montant_interet : 0,
+            e.devise
+          );
         case "penalite":
-          return Number(e.montant_penalite || 0);
+          return montantDeviseTri(e.montant_penalite, e.devise);
         case "echeance":
           return e.date_echeance;
         case "suivi":
@@ -220,7 +224,7 @@ export function EcheancesClient({
         case "prefixe":
           return b.prefixe;
         case "budget":
-          return Number(b.montant || 0);
+          return montantDeviseTri(b.montant, b.devise);
         case "echeance":
           return b.dateEcheance || "";
         case "suivi":
