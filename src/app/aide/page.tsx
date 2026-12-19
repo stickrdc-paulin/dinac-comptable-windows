@@ -64,7 +64,9 @@ const FAQ = [
             contrepartie et une trésorerie. Ajouter une ligne
             conserve comptes, montants, libellé, date et axes, et
             ajoute un autre bénéficiaire et une autre source (banque
-            et caisse). Une ligne vide ne bloque pas si la pièce est
+            et caisse).             Les lignes ajoutées n’ont pas de devise à choisir :
+            elles suivent la devise de l’obligation et Comment régler.
+            Une ligne vide ne bloque pas si la pièce est
             déjà équilibrée. Si la pièce n’est pas équilibrée, le montant
             manquant s’affiche avec la devise. Sur une trésorerie
             bi-devises, la devise de la somme choisit le solde CDF ou

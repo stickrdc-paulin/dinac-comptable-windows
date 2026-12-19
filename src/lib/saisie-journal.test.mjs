@@ -12,6 +12,8 @@ import {
   MODES_JOURNAL_VISIBLES,
   ecartsEquilibreParDevise,
   libelleEcartEquilibre,
+  deviseBeneficiaireLigneAjoutee,
+  devisesSourceLigneAjoutee,
   lignesAvecSourcesSupplementaires,
   lignesMultiDepuisReglement,
   ordreModesJournal,
@@ -236,6 +238,15 @@ test("paiement en ligne unique passe en multi-lignes avec une autre source", () 
     credit: "",
     devise: "USD",
   });
+});
+
+test("ligne ajoutée : bénéficiaire suit l’obligation, source suit Comment régler", () => {
+  assert.equal(deviseBeneficiaireLigneAjoutee("USD"), "USD");
+  assert.equal(deviseBeneficiaireLigneAjoutee("CDF"), "CDF");
+  assert.deepEqual(devisesSourceLigneAjoutee("USD", "meme"), ["USD"]);
+  assert.deepEqual(devisesSourceLigneAjoutee("USD", "autre"), ["CDF"]);
+  assert.deepEqual(devisesSourceLigneAjoutee("CDF", "autre"), ["USD"]);
+  assert.deepEqual(devisesSourceLigneAjoutee("USD", "mixte"), ["CDF", "USD"]);
 });
 
 test("notes de rôle du journal", () => {

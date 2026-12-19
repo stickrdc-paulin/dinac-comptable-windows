@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.29 — 19 déc. 2026
+- Sous les lignes ajoutées (autre bénéficiaire, autre source), plus de liste **Devise**.
+- Ces lignes suivent **Devise de l’obligation** et **Comment régler** (même devise, l’autre devise, ou mixte CDF + USD).
+- Conservé : ajouter une ligne des deux côtés 0.1.28, saisie conservée, lignes vides, écart affiché, choix des comptes, bi-devise, solde après, garde trésorerie, fonds projet.
+
 ### 0.1.28 — 19 déc. 2026
 - **Ajouter une ligne** ajoute les deux côtés : un autre bénéficiaire sous le compte à régler, une autre source de fonds sous la caisse, banque ou mobile money.
 - Les données déjà saisies restent. Une ligne vide ne bloque pas l’enregistrement si la pièce est déjà équilibrée.
