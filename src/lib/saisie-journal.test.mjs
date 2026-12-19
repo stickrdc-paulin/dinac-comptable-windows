@@ -8,6 +8,11 @@ import {
   modeSaisieDepuisJournal,
   noteRoleJournal,
   operationDefautJournal,
+  sensDefautJournal,
+  MODES_JOURNAL_VISIBLES,
+  ecartsEquilibreParDevise,
+  libelleEcartEquilibre,
+  lignesAvecSourcesSupplementaires,
   lignesMultiDepuisReglement,
   ordreModesJournal,
   ordonnerJournauxSaisie,
@@ -52,15 +57,18 @@ test("CA ne propose que la caisse, avec repli si le plan n’a pas 53", () => {
   assert.equal(compteEstTresoJournal("521000", "AC"), true);
 });
 
-test("défaut d’opération selon le journal, sans retirer les autres modes", () => {
-  assert.equal(operationDefautJournal("CA"), "paiement");
-  assert.equal(operationDefautJournal("AC"), "paiement");
-  assert.equal(operationDefautJournal("VE"), "encaissement");
-  assert.equal(operationDefautJournal("OD"), "od");
-  assert.equal(MODES_JOURNAL.length, 7);
+test("défaut d’opération : règlement, sens selon le journal", () => {
+  assert.equal(operationDefautJournal("CA"), "reglement");
+  assert.equal(operationDefautJournal("AC"), "reglement");
+  assert.equal(operationDefautJournal("VE"), "reglement");
+  assert.equal(operationDefautJournal("OD"), "reglement");
+  assert.equal(sensDefautJournal("VE"), "ENCAISSEMENT");
+  assert.equal(sensDefautJournal("AC"), "PAIEMENT");
+  assert.equal(MODES_JOURNAL.length, 8);
   assert.deepEqual(
     MODES_JOURNAL.map((m) => m.id),
     [
+      "reglement",
       "paiement",
       "encaissement",
       "change",
@@ -70,9 +78,11 @@ test("défaut d’opération selon le journal, sans retirer les autres modes", (
       "multi",
     ]
   );
+  assert.deepEqual(MODES_JOURNAL_VISIBLES, ["reglement", "change", "cloture"]);
 });
 
 test("modes moteur inchangés", () => {
+  assert.equal(modeSaisieDepuisJournal("reglement"), "reglement");
   assert.equal(modeSaisieDepuisJournal("paiement"), "reglement");
   assert.equal(modeSaisieDepuisJournal("encaissement"), "reglement");
   assert.equal(modeSaisieDepuisJournal("change"), "change");
@@ -97,21 +107,66 @@ test("ordre Sage des journaux AC BQ CA MM OD VE", () => {
   );
 });
 
-test("le journal ordonne les opérations, sans en retirer", () => {
-  assert.deepEqual(ordreModesJournal("AC").slice(0, 3), [
-    "paiement",
-    "encaissement",
-    "change",
-  ]);
-  assert.equal(ordreModesJournal("VE")[0], "encaissement");
-  assert.equal(ordreModesJournal("OD")[0], "od");
-  assert.equal(ordreModesJournal("CA")[0], "paiement");
+test("le journal ouvre Choix des comptes, Change et Clôture", () => {
   for (const code of ["AC", "BQ", "CA", "MM", "OD", "VE"]) {
-    assert.deepEqual(
-      [...ordreModesJournal(code)].sort(),
-      [...MODES_JOURNAL.map((m) => m.id)].sort()
-    );
+    assert.deepEqual(ordreModesJournal(code), [
+      "reglement",
+      "change",
+      "cloture",
+    ]);
+    assert.equal(ordreModesJournal(code).includes("paiement"), false);
+    assert.equal(ordreModesJournal(code).includes("encaissement"), false);
+    assert.equal(ordreModesJournal(code).includes("od"), false);
+    assert.equal(ordreModesJournal(code).includes("simple"), false);
+    assert.equal(ordreModesJournal(code).includes("multi"), false);
   }
+});
+
+test("ajouter une source vide ne change pas le paiement déjà saisi", () => {
+  const base = [
+    { compteId: "fournisseur", debit: 2000000, credit: 0, devise: "USD" },
+    { compteId: "banque", debit: 0, credit: 2000000, devise: "USD" },
+  ];
+  const lignes = lignesAvecSourcesSupplementaires(
+    base,
+    "banque",
+    [{ compteId: "caisse", montant: 0, devise: "USD" }],
+    "PAIEMENT"
+  );
+  assert.deepEqual(lignes, base);
+});
+
+test("une source renseignée s’ajoute sans effacer le fournisseur ni la banque", () => {
+  const lignes = lignesAvecSourcesSupplementaires(
+    [
+      { compteId: "fournisseur", debit: 2000000, credit: 0, devise: "USD" },
+      { compteId: "banque", debit: 0, credit: 2000000, devise: "USD" },
+    ],
+    "banque",
+    [{ compteId: "caisse", montant: 1700000, devise: "USD" }],
+    "PAIEMENT"
+  );
+  assert.equal(lignes[0].compteId, "fournisseur");
+  assert.equal(lignes[0].debit, 2000000);
+  assert.equal(lignes.find((l) => l.compteId === "banque")?.credit, 2000000);
+  assert.equal(lignes.find((l) => l.compteId === "caisse")?.credit, 1700000);
+  const ecarts = ecartsEquilibreParDevise(lignes);
+  assert.equal(ecarts.length, 1);
+  assert.equal(ecarts[0].sens, "debit");
+  assert.equal(ecarts[0].manque, 1700000);
+  assert.match(
+    libelleEcartEquilibre(ecarts, (m, d) => `${m} ${d}`),
+    /Débit manquant 1700000 USD/
+  );
+});
+
+test("totaux égaux : aucun écart, ligne caisse vide comprise", () => {
+  const ecarts = ecartsEquilibreParDevise([
+    { debit: 2000000, credit: 0, devise: "USD" },
+    { debit: 0, credit: 2000000, devise: "USD" },
+    { debit: 0, credit: 0, devise: "USD" },
+  ]);
+  assert.deepEqual(ecarts, []);
 });
 
 test("paiement en ligne unique passe en multi-lignes avec une autre source", () => {

@@ -123,10 +123,12 @@ export default async function EcrituresPage({
       <h1>Saisie d&apos;écritures</h1>
       <p className="page-sub">
         Le journal (AC, BQ, CA, MM, OD, VE) ouvre la pièce et ordonne
-        le formulaire. Le paiement s’ouvre en ligne unique. Ajouter une
-        ligne passe la même saisie en multi-lignes, pour une autre source
-        de fonds. Un numéro de compte porte CDF et USD ; la devise de la
-        pièce décide. Plan comptable centralisé, axes, pièces jointes.
+        le formulaire. Choix des comptes, change et clôture. Le
+        choix des comptes s’ouvre en une contrepartie et une
+        trésorerie. Ajouter une ligne conserve la saisie et ajoute
+        une autre source de fonds.
+        Un numéro de compte porte CDF et USD ; la devise de la pièce
+        décide. Plan comptable centralisé, axes, pièces jointes.
       </p>
       <EcrituresClient
         comptes={comptes.rows}
