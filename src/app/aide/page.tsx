@@ -68,7 +68,11 @@ const FAQ = [
             demande un compte trésorerie d’origine et un compte
             trésorerie de destination. Opérations diverses peut
             impliquer une entrée, une sortie et une opération de
-            trésorerie interne. Ajouter une ligne
+            trésorerie interne. Entrées de trésorerie fixe la réception
+            de fonds. Sorties de trésorerie fixe le paiement. Sens du
+            règlement reste seulement sur Opérations diverses. Sous le
+            formulaire, Change USD↔CDF et Clôture restent repliés.
+            Ajouter une ligne
             conserve comptes, montants, libellé, date et axes, et
             ajoute un autre bénéficiaire et une autre source (banque
             et caisse). Les lignes ajoutées n’ont pas de devise à choisir :
