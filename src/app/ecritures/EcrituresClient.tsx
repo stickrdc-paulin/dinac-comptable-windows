@@ -114,6 +114,9 @@ type Ligne = {
 };
 
 type ModeSaisie = "simple" | "multi" | "change" | "reglement";
+type PorteSaisie = "reglement" | "piece";
+type OperationFonds = "paiement" | "encaissement" | "change";
+type FormePiece = "simple" | "multi";
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -156,7 +159,10 @@ export function EcrituresClient({
   const [motifAbsencePiece, setMotifAbsencePiece] = useState("");
   const [pieceJointeNom, setPieceJointeNom] = useState("");
   const [pieceJointeBase64, setPieceJointeBase64] = useState("");
-  const [modeSaisie, setModeSaisie] = useState<ModeSaisie>("simple");
+  const [porteSaisie, setPorteSaisie] = useState<PorteSaisie>("reglement");
+  const [operationFonds, setOperationFonds] =
+    useState<OperationFonds>("paiement");
+  const [formePiece, setFormePiece] = useState<FormePiece>("simple");
   const [compteChangeId, setCompteChangeId] = useState("");
   const [sensChange, setSensChange] = useState<SensChange>("USD_VERS_CDF");
   const [montantChange, setMontantChange] = useState("");
@@ -191,8 +197,14 @@ export function EcrituresClient({
   const [montantRegleUsd, setMontantRegleUsd] = useState("");
   const [modeReglementDevise, setModeReglementDevise] = useState<
     "meme" | "autre" | "mixte"
-  >("autre");
+  >("meme");
   const [soldesTreso, setSoldesTreso] = useState<Record<string, number>>({});
+  const modeSaisie: ModeSaisie =
+    porteSaisie === "piece"
+      ? formePiece
+      : operationFonds === "change"
+        ? "change"
+        : "reglement";
   const [lignes, setLignes] = useState<Ligne[]>([
     { compteId: "", debit: "", credit: "", devise: "CDF" },
     { compteId: "", debit: "", credit: "", devise: "CDF" },
@@ -259,6 +271,11 @@ export function EcrituresClient({
       setJournalCode(journalInitial);
     }
   }, [journalInitial, journaux]);
+
+  useEffect(() => {
+    if (operationFonds === "paiement") setSensReglement("PAIEMENT");
+    if (operationFonds === "encaissement") setSensReglement("ENCAISSEMENT");
+  }, [operationFonds]);
 
   useEffect(() => {
     if (compteDebit && !isTresoMultiUi(compteDebit)) {
@@ -909,8 +926,8 @@ export function EcrituresClient({
           <h2>Nouvelle écriture · SYCEBNL</h2>
           <div className="saisie-aide">
             <p>
-              Journal unique. Pièce obligatoire pour CA, BQ, MM et charges.
-              Sortie de trésorerie seulement si le solde suffit. Taux en
+              Règlement des fonds : paiements et réceptions, y compris le
+              change. Autre pièce seulement pour OD et clôture. Taux en
               lecture seule.
             </p>
             <details>
@@ -1062,78 +1079,153 @@ export function EcrituresClient({
             </div>
           </fieldset>
 
-          <fieldset className="saisie-groupe mode-saisie-toggle" data-testid="mode-saisie">
-            <legend>Mode de saisie</legend>
+          <fieldset className="saisie-groupe mode-saisie-toggle" data-testid="porte-saisie">
+            <legend>Porte d’entrée</legend>
             <label
               className={
-                modeSaisie === "simple" ? "mode-saisie-opt active" : "mode-saisie-opt"
-              }
-              onClick={() => setModeSaisie("simple")}
-            >
-              <input
-                id="mode-saisie-simple"
-                type="radio"
-                name="modeSaisie"
-                value="simple"
-                checked={modeSaisie === "simple"}
-                onChange={() => setModeSaisie("simple")}
-                onClick={() => setModeSaisie("simple")}
-              />
-              Somme unique
-            </label>
-            <label
-              className={
-                modeSaisie === "multi" ? "mode-saisie-opt active" : "mode-saisie-opt"
-              }
-              onClick={() => setModeSaisie("multi")}
-            >
-              <input
-                id="mode-saisie-multi"
-                type="radio"
-                name="modeSaisie"
-                value="multi"
-                checked={modeSaisie === "multi"}
-                onChange={() => setModeSaisie("multi")}
-                onClick={() => setModeSaisie("multi")}
-              />
-              Multi-lignes
-            </label>
-            <label
-              className={
-                modeSaisie === "change" ? "mode-saisie-opt active" : "mode-saisie-opt"
-              }
-              onClick={() => setModeSaisie("change")}
-            >
-              <input
-                id="mode-saisie-change"
-                type="radio"
-                name="modeSaisie"
-                value="change"
-                checked={modeSaisie === "change"}
-                onChange={() => setModeSaisie("change")}
-                onClick={() => setModeSaisie("change")}
-              />
-              Change USD↔CDF
-            </label>
-            <label
-              className={
-                modeSaisie === "reglement"
+                porteSaisie === "reglement"
                   ? "mode-saisie-opt active"
                   : "mode-saisie-opt"
               }
-              onClick={() => setModeSaisie("reglement")}
+              onClick={() => setPorteSaisie("reglement")}
             >
               <input
-                id="mode-saisie-reglement"
+                id="porte-reglement"
                 type="radio"
-                name="modeSaisie"
+                name="porteSaisie"
                 value="reglement"
-                checked={modeSaisie === "reglement"}
-                onChange={() => setModeSaisie("reglement")}
-                onClick={() => setModeSaisie("reglement")}
+                checked={porteSaisie === "reglement"}
+                onChange={() => setPorteSaisie("reglement")}
+                onClick={() => setPorteSaisie("reglement")}
               />
-              Règlement CDF / USD
+              Règlement des fonds
             </label>
+            <label
+              className={
+                porteSaisie === "piece" ? "mode-saisie-opt active" : "mode-saisie-opt"
+              }
+              onClick={() => setPorteSaisie("piece")}
+            >
+              <input
+                id="porte-piece"
+                type="radio"
+                name="porteSaisie"
+                value="piece"
+                checked={porteSaisie === "piece"}
+                onChange={() => setPorteSaisie("piece")}
+                onClick={() => setPorteSaisie("piece")}
+              />
+              Autre pièce
+            </label>
+            <p className="saisie-porte-note muted">
+              {porteSaisie === "reglement"
+                ? "Paiements et réceptions de fonds, débiteurs et créditeurs. Le change en fait partie."
+                : "OD, clôture et pièces hors caisse / banque. Ligne unique ou multi-lignes."}
+            </p>
+            {porteSaisie === "reglement" ? (
+              <div className="saisie-souschoix" data-testid="operation-fonds">
+                <span className="saisie-souschoix-label">Opération</span>
+                <label
+                  className={
+                    operationFonds === "paiement"
+                      ? "mode-saisie-opt active"
+                      : "mode-saisie-opt"
+                  }
+                  onClick={() => setOperationFonds("paiement")}
+                >
+                  <input
+                    id="op-paiement"
+                    type="radio"
+                    name="operationFonds"
+                    value="paiement"
+                    checked={operationFonds === "paiement"}
+                    onChange={() => setOperationFonds("paiement")}
+                    onClick={() => setOperationFonds("paiement")}
+                  />
+                  Paiement
+                </label>
+                <label
+                  className={
+                    operationFonds === "encaissement"
+                      ? "mode-saisie-opt active"
+                      : "mode-saisie-opt"
+                  }
+                  onClick={() => setOperationFonds("encaissement")}
+                >
+                  <input
+                    id="op-encaissement"
+                    type="radio"
+                    name="operationFonds"
+                    value="encaissement"
+                    checked={operationFonds === "encaissement"}
+                    onChange={() => setOperationFonds("encaissement")}
+                    onClick={() => setOperationFonds("encaissement")}
+                  />
+                  Encaissement
+                </label>
+                <label
+                  className={
+                    operationFonds === "change"
+                      ? "mode-saisie-opt active"
+                      : "mode-saisie-opt"
+                  }
+                  onClick={() => setOperationFonds("change")}
+                >
+                  <input
+                    id="op-change"
+                    type="radio"
+                    name="operationFonds"
+                    value="change"
+                    checked={operationFonds === "change"}
+                    onChange={() => setOperationFonds("change")}
+                    onClick={() => setOperationFonds("change")}
+                  />
+                  Change USD↔CDF
+                </label>
+              </div>
+            ) : (
+              <div className="saisie-souschoix" data-testid="forme-piece">
+                <span className="saisie-souschoix-label">Forme de pièce</span>
+                <label
+                  className={
+                    formePiece === "simple"
+                      ? "mode-saisie-opt active"
+                      : "mode-saisie-opt"
+                  }
+                  onClick={() => setFormePiece("simple")}
+                >
+                  <input
+                    id="forme-simple"
+                    type="radio"
+                    name="formePiece"
+                    value="simple"
+                    checked={formePiece === "simple"}
+                    onChange={() => setFormePiece("simple")}
+                    onClick={() => setFormePiece("simple")}
+                  />
+                  Ligne unique
+                </label>
+                <label
+                  className={
+                    formePiece === "multi"
+                      ? "mode-saisie-opt active"
+                      : "mode-saisie-opt"
+                  }
+                  onClick={() => setFormePiece("multi")}
+                >
+                  <input
+                    id="forme-multi"
+                    type="radio"
+                    name="formePiece"
+                    value="multi"
+                    checked={formePiece === "multi"}
+                    onChange={() => setFormePiece("multi")}
+                    onClick={() => setFormePiece("multi")}
+                  />
+                  Multi-lignes
+                </label>
+              </div>
+            )}
           </fieldset>
 
           <div
@@ -1145,7 +1237,7 @@ export function EcrituresClient({
               hidden={modeSaisie !== "simple"}
               aria-hidden={modeSaisie !== "simple"}
             >
-              <legend>Comptes, somme et taux</legend>
+              <legend>Ligne unique — comptes, somme et taux</legend>
               <div className="saisie-grid saisie-grid-2">
                 <label>
                   Compte à débiter
@@ -1308,9 +1400,8 @@ export function EcrituresClient({
             >
               <legend>Change USD ↔ CDF</legend>
               <p className="saisie-aide">
-                Une conversion = une pièce : trésorerie, positions 478100 /
-                478200, écart 776000 ou 676000 si besoin. Taux admin achat /
-                vente.
+                Conversion dans la porte Règlement : une pièce, trésorerie,
+                positions 478100 / 478200. Taux admin achat / vente.
               </p>
               <div className="saisie-grid saisie-grid-3">
               <label>
@@ -1388,27 +1479,16 @@ export function EcrituresClient({
               hidden={modeSaisie !== "reglement"}
               aria-hidden={modeSaisie !== "reglement"}
             >
-              <legend>Règlement CDF / USD</legend>
+              <legend>
+                {sensReglement === "ENCAISSEMENT"
+                  ? "Encaissement — réception de fonds"
+                  : "Paiement — sortie de fonds"}
+              </legend>
               <p className="saisie-aide">
-                Paiement ou encaissement en CDF, USD ou mixte, au taux
-                direction. Comptes du plan uniquement, positions 478100 /
-                478200 si besoin. Pas de 776. Bilan équilibré dans chaque
-                devise.
+                CDF, USD ou mixte, au taux direction. Comptes du plan
+                uniquement. Pas de 776. Bilan équilibré dans chaque devise.
               </p>
-              <div className="saisie-grid saisie-grid-3">
-              <label>
-                Sens
-                <select
-                  value={sensReglement}
-                  onChange={(e) =>
-                    setSensReglement(e.target.value as SensReglement)
-                  }
-                  disabled={modeSaisie !== "reglement"}
-                >
-                  <option value="PAIEMENT">Paiement (sortie de fonds)</option>
-                  <option value="ENCAISSEMENT">Encaissement (entrée de fonds)</option>
-                </select>
-              </label>
+              <div className="saisie-grid saisie-grid-2">
               <label>
                 Compte à régler
                 <select
