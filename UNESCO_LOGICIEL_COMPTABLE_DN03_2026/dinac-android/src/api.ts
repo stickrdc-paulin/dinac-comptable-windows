@@ -8,6 +8,10 @@ import {
   type User,
 } from "./store";
 
+export async function request(path: string, init: RequestInit = {}) {
+  return apiFetch(path, init);
+}
+
 export async function isOnline(): Promise<boolean> {
   try {
     const st = await Network.getStatus();
