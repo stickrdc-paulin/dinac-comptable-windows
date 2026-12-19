@@ -66,9 +66,10 @@ const FAQ = [
             banque vers caisse, caisse vers mobile money, et les autres
             mouvements de fonds dans la même organisation. Ce journal
             demande un compte trésorerie d’origine et un compte
-            trésorerie de destination. Opérations diverses peut
-            impliquer une entrée, une sortie et une opération de
-            trésorerie interne. Entrées de trésorerie fixe la réception
+            trésorerie de destination. Opérations diverses doit
+            contenir au moins un virement interne et au moins une
+            entrée ou une sortie de fonds. Sinon, la pièce n’est pas
+            une opération diverse. Entrées de trésorerie fixe la réception
             de fonds. Sorties de trésorerie fixe le paiement. Sens du
             règlement reste seulement sur Opérations diverses. Sous le
             formulaire, Change USD↔CDF et Clôture restent repliés.
