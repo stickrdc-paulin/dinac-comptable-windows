@@ -5,6 +5,8 @@
  * Le journal choisi ouvre la pièce. Pas de second choix de porte ensuite.
  * Dans Opérations internes, seulement le virement interne : compte d’origine et compte de destination.
  * Opérations diverses peut impliquer une entrée, une sortie et une opération de trésorerie interne.
+ * Entrées de trésorerie fixe la réception de fonds. Sorties de trésorerie fixe le paiement.
+ * Sens du règlement reste seulement sur Opérations diverses.
  * Change et clôture restent des gestes de la pièce ouverte, pas des portes.
  * Paiement et encaissement partagent le même volet Choix des comptes.
  * OD, ligne unique et multi-lignes restent le moteur interne.
@@ -116,6 +118,24 @@ export function journalOdMouvementsMixtes(code: string): boolean {
   return codeJournal(code) === "OD";
 }
 
+/** Le champ Sens du règlement n’apparaît que sur Opérations diverses. */
+export function journalMontreSensReglement(code: string): boolean {
+  return journalOdMouvementsMixtes(code);
+}
+
+/**
+ * Sens appliqué à la pièce.
+ * Entrées = réception. Sorties et Opérations internes = paiement.
+ * Opérations diverses garde le choix de l’écran.
+ */
+export function sensReglementEffectif(
+  code: string,
+  sensOd: "PAIEMENT" | "ENCAISSEMENT"
+): "PAIEMENT" | "ENCAISSEMENT" {
+  if (journalMontreSensReglement(code)) return sensOd;
+  return sensDefautJournal(code);
+}
+
 /** Ordre des opérations sous le journal. Le journal ouvre déjà le choix des comptes. */
 export function ordreModesJournal(code: string): ModeJournal[] {
   return codeJournal(code) ? [...MODES_JOURNAL_VISIBLES] : [...MODES_JOURNAL_VISIBLES];
@@ -132,13 +152,13 @@ export function noteRoleJournal(code: string): string {
     return "Porte Opérations internes : virements internes seulement, banque, caisse ou mobile money. Les fonds tournent dans la même organisation. Compte trésorerie d’origine et compte trésorerie de destination. Ce journal ouvre la pièce et ne sert pas aux entrées ni aux sorties externes.";
   }
   if (c === "AC") {
-    return "Porte Sorties de trésorerie : fonds qui sortent de l’organisation. Ce journal ouvre la pièce.";
+    return "Porte Sorties de trésorerie : fonds qui sortent de l’organisation. Cette porte fixe le paiement. Ce journal ouvre la pièce.";
   }
   if (c === "VE") {
-    return "Porte Entrées de trésorerie : fonds qui entrent dans l’organisation. Ce journal ouvre la pièce.";
+    return "Porte Entrées de trésorerie : fonds qui entrent dans l’organisation. Cette porte fixe la réception de fonds. Ce journal ouvre la pièce.";
   }
   if (c === "OD") {
-    return "Porte Opérations diverses : pièces qui peuvent impliquer une entrée, une sortie et une opération de trésorerie interne. Ce journal ouvre la pièce.";
+    return "Porte Opérations diverses : pièces qui peuvent impliquer une entrée, une sortie et une opération de trésorerie interne. Sens du règlement reste sur cette porte. Ce journal ouvre la pièce.";
   }
   return "Le journal choisi ouvre la pièce.";
 }

@@ -46,18 +46,21 @@ import {
   devisesSourceLigneAjoutee,
   ecartsEquilibreParDevise,
   journalEnregistrementTreso,
+  journalMontreSensReglement,
   journalOdMouvementsMixtes,
   journalSaisieDepuisCode,
   journalVirementInterne,
   journauxVisiblesSaisie,
   legendLigneUnique,
   libelleEcartEquilibre,
+  libelleModeJournal,
   lignesAvecSourcesSupplementaires,
   modeSaisieDepuisJournal,
   noteRoleJournal,
   operationDefautJournal,
   ordreModesJournal,
   sensDefautJournal,
+  sensReglementEffectif,
   type ModeJournal,
 } from "@/lib/saisie-journal";
 
@@ -276,6 +279,7 @@ export function EcrituresClient({
   >("meme");
   const [soldesTreso, setSoldesTreso] = useState<Record<string, number>>({});
   const modeSaisie: ModeSaisie = modeSaisieDepuisJournal(modeJournal);
+  const sensPiece = sensReglementEffectif(journalCode, sensReglement);
   const [lignes, setLignes] = useState<Ligne[]>([
     { compteId: "", debit: "", credit: "", devise: "CDF" },
     { compteId: "", debit: "", credit: "", devise: "CDF" },
@@ -561,7 +565,7 @@ export function EcrituresClient({
         compteTresoId: compteTresoReglementId,
         compteChangeUsdId: idCompteNumero("478100"),
         compteChangeCdfId: idCompteNumero("478200"),
-        sens: sensReglement,
+        sens: sensPiece,
         montantObligation: Number(montantObligation),
         deviseObligation,
         montantCdf: montantsReglementEffectifs.cdf,
@@ -579,7 +583,7 @@ export function EcrituresClient({
     deviseObligation,
     montantsReglementEffectifs,
     tauxDirectionUsd,
-    sensReglement,
+    sensPiece,
     comptes,
   ]);
 
@@ -623,7 +627,7 @@ export function EcrituresClient({
       previewReglement.lignes,
       compteTresoReglementId,
       sourcesAjoutees,
-      sensReglement,
+      sensPiece,
       montantTresoReglement === ""
         ? null
         : Number(montantTresoReglement),
@@ -644,7 +648,7 @@ export function EcrituresClient({
       0
     );
     const positions = lignesPositionsChangeReglement({
-      sens: sensReglement,
+      sens: sensPiece,
       montantObligation: montantContreAjoute,
       deviseObligation: deviseBeneficiaire,
       montantCdf: montantCdfAjoute,
@@ -661,7 +665,7 @@ export function EcrituresClient({
     compteTresoReglementId,
     sourcesExtra,
     beneficiairesExtra,
-    sensReglement,
+    sensPiece,
     montantTresoReglement,
     deviseObligation,
     modeReglementDevise,
@@ -696,7 +700,7 @@ export function EcrituresClient({
       (c) =>
         estCompteTreso(c) &&
         !deja.has(c.id) &&
-        (sensReglement === "PAIEMENT"
+        (sensPiece === "PAIEMENT"
           ? String(c.numero).startsWith("53")
           : String(c.numero).startsWith("53") ||
             String(c.numero).startsWith("52"))
@@ -723,7 +727,7 @@ export function EcrituresClient({
         (l) => l.compteId === compteTresoReglementId
       );
       const montant =
-        sensReglement === "PAIEMENT"
+        sensPiece === "PAIEMENT"
           ? Number(ligneTreso?.credit || 0)
           : Number(ligneTreso?.debit || 0);
       return montant > 0 ? String(montant) : montantObligation;
@@ -1076,14 +1080,14 @@ export function EcrituresClient({
         if (
           cContre &&
           isCompteRessource(cContre) &&
-          sensReglement === "PAIEMENT"
+          sensPiece === "PAIEMENT"
         ) {
           setErreur(
             `${cContre.numero} — ${MSG_RESSOURCE_AU_DEBIT}`
           );
           return;
         }
-        if (sensReglement === "PAIEMENT") {
+        if (sensPiece === "PAIEMENT") {
           for (const extra of beneficiairesExtra) {
             if (!extra.compteId || !(Number(extra.montant) > 0)) continue;
             const cExtra = comptes.find((c) => c.id === extra.compteId);
@@ -1242,7 +1246,7 @@ export function EcrituresClient({
           reglement:
             modeSaisie === "reglement" && !reglementEtendu
               ? {
-                  sens: sensReglement,
+                  sens: sensPiece,
                   compteContrepartieId: compteReglementId,
                   compteTresoId: compteTresoReglementId,
                   montantObligation: Number(montantObligation),
@@ -1280,7 +1284,8 @@ export function EcrituresClient({
               Entrées de trésorerie : fonds qui entrent. Sorties de trésorerie : fonds qui sortent.
               Opérations internes : virements banque, caisse ou mobile money dans la même organisation.
               Opérations diverses peut impliquer une entrée, une sortie et une opération de
-              trésorerie interne.
+              trésorerie interne. Sens du règlement reste seulement sur Opérations diverses.
+              Sous le formulaire, Change USD↔CDF et Clôture restent repliés.
               Ajouter une ligne conserve la saisie et ajoute un
               autre bénéficiaire et une autre source de fonds.
               Les lignes ajoutées suivent la devise de l’obligation
@@ -1459,20 +1464,27 @@ export function EcrituresClient({
             data-journal={journalCode}
             data-mode={modeSaisie}
           >
-            {ordreModesJournal(journalCode)
-              .filter((modeOp) => modeJournal === modeOp)
-              .map((modeOp) => {
-              const montrerSimple = modeOp === "cloture";
-              const montrerChange = modeOp === "change";
-              const montrerReglement = modeOp === "reglement";
-              const montrerMulti = modeOp === "multi";
+            {ordreModesJournal(journalCode).map((modeOp) => {
+              const actif = modeJournal === modeOp;
+              const montrerSimple = actif && modeOp === "cloture";
+              const montrerChange = actif && modeOp === "change";
+              const montrerReglement = actif && modeOp === "reglement";
+              const montrerMulti = actif && modeOp === "multi";
               return (
-                <div
+                <details
                   key={modeOp}
-                  className="saisie-piece-ouverte"
-                  data-testid="piece-ouverte"
+                  className="saisie-operation"
+                  open={actif}
                   data-mode={modeOp}
                 >
+                  <summary
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setModeJournal(modeOp);
+                    }}
+                  >
+                    {libelleModeJournal(modeOp)}
+                  </summary>
                   {montrerSimple ? (
             <fieldset
               className="saisie-groupe mode-panel mode-panel-simple"
@@ -1766,7 +1778,7 @@ export function EcrituresClient({
                     ? "OD peut impliquer une entrée, une sortie et une opération de trésorerie interne. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour un autre bénéficiaire et une autre source de fonds."
                     : "Une contrepartie, une trésorerie. CDF, USD ou mixte, au taux direction. Comptes du plan uniquement. Pas de 776. Bilan équilibré dans chaque devise. Ajouter une ligne pour un autre bénéficiaire et une autre source de fonds."}
               </p>
-              {journalVirementInterne(journalCode) ? null : (
+              {journalMontreSensReglement(journalCode) ? (
               <div className="saisie-grid saisie-grid-2">
               <label>
                 Sens du règlement
@@ -1787,7 +1799,7 @@ export function EcrituresClient({
                 </select>
               </label>
               </div>
-              )}
+              ) : null}
               <div className="saisie-grid saisie-grid-2">
               {journalVirementInterne(journalCode) ? (
               <label>
@@ -2429,7 +2441,7 @@ export function EcrituresClient({
               </div>
             </fieldset>
                   ) : null}
-                </div>
+                </details>
               );
             })}
           </div>

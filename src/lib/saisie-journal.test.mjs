@@ -25,6 +25,8 @@ import {
   libelleJournalAffiche,
   journalVirementInterne,
   journalOdMouvementsMixtes,
+  journalMontreSensReglement,
+  sensReglementEffectif,
 } from "./saisie-journal.ts";
 
 test("le journal caisse, banque ou MM est une trésorerie", () => {
@@ -166,6 +168,18 @@ test("le journal ouvre la pièce, sans second choix de porte", () => {
     assert.equal(ordreModesJournal(code).includes("simple"), false);
     assert.equal(ordreModesJournal(code).includes("multi"), false);
   }
+});
+
+test("Sens du règlement seulement sur Opérations diverses", () => {
+  assert.equal(journalMontreSensReglement("VE"), false);
+  assert.equal(journalMontreSensReglement("AC"), false);
+  assert.equal(journalMontreSensReglement("TR"), false);
+  assert.equal(journalMontreSensReglement("OD"), true);
+  assert.equal(sensReglementEffectif("VE", "PAIEMENT"), "ENCAISSEMENT");
+  assert.equal(sensReglementEffectif("AC", "ENCAISSEMENT"), "PAIEMENT");
+  assert.equal(sensReglementEffectif("TR", "ENCAISSEMENT"), "PAIEMENT");
+  assert.equal(sensReglementEffectif("OD", "ENCAISSEMENT"), "ENCAISSEMENT");
+  assert.equal(sensReglementEffectif("OD", "PAIEMENT"), "PAIEMENT");
 });
 
 test("ajouter une source vide ne change pas le paiement déjà saisi", () => {

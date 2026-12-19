@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.34 — 19 déc. 2026
+- **Sens du règlement** reste seulement sur **Opérations diverses**. **Entrées de trésorerie** fixe la réception de fonds. **Sorties de trésorerie** fixe le paiement. **Opérations internes** garde le virement origine / destination.
+- Sous le formulaire de chaque porte, **Change USD↔CDF** et **Clôture** reviennent repliés, comme en 0.1.31. Ce ne sont pas des portes d’entrée. Les quatre libellés de portes restent.
+- Conservé : quatre portes, Compte trésorerie, ajout de ligne, bi-devise, garde trésorerie, fonds projet.
+
 ### 0.1.33 — 19 déc. 2026
 - Les quatre portes de saisie : **Entrées de trésorerie**, **Sorties de trésorerie**, **Opérations internes**, **Opérations diverses**. Le journal choisi ouvre la pièce, sans second choix de porte.
 - **Opérations internes** : fonds qui tournent dans la même organisation. L’écran demande un compte trésorerie d’origine et un compte trésorerie de destination.
