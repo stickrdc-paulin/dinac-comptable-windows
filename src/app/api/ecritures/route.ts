@@ -138,6 +138,16 @@ export async function POST(req: Request) {
       CONTREPARTIE_IDENTIQUE: "La contrepartie doit être un compte différent.",
       COMPTE_NON_AUTORISE:
         "Compte non autorisé à la saisie (inactif, parent MULTI ou interdit SYCEBNL).",
+      COMPTE_INCONNU:
+        "Compte inconnu : il doit exister dans le plan comptable.",
+      COMPTE_HORS_PLAN:
+        "Écriture refusée : un compte n’existe pas dans le plan comptable. Aucun solde hors plan.",
+      AXE_PROJET_REQUIS:
+        "Axe projet obligatoire sur chaque écriture.",
+      QUOTE_PART_SANS_462:
+        "Le compte 702 doit être lié aux fonds d’administration 462/463/464 dans la même pièce.",
+      QUOTE_PART_SANS_EMPLOI:
+        "Quote-part 702 refusée : elle dépasserait les charges encore en compte. Contrepasser d’abord les emplois, ou lier 702 aux charges.",
       SOUS_COMPTE_DEVISE_MANQUANT:
         "Compte parent sans sous-compte pour cette devise — créez CDF et USD au plan.",
       PIECE_REQUISE:

@@ -270,3 +270,57 @@ export async function listerLignesSansAxe(
     devise: normalizeDevise(r.devise),
   }));
 }
+
+export type LigneHorsPlan = {
+  date: string;
+  journal: string;
+  piece: string;
+  libelle: string;
+  compteId: string;
+  debit: number;
+  credit: number;
+};
+
+/** Lignes dont le compte n’existe plus dans le plan (ne devrait jamais arriver). */
+export async function listerLignesHorsPlan(
+  opts: PeriodeEtats
+): Promise<LigneHorsPlan[]> {
+  const p = periodeEtats(opts);
+  const applyDates = applyDatesFlag(p);
+  const res = await query<{
+    date_ecriture: string;
+    journal: string;
+    piece: string | null;
+    libelle: string;
+    compte_id: string;
+    debit: string;
+    credit: string;
+  }>(
+    `SELECT e.date_ecriture::text, j.code AS journal, e.piece, e.libelle,
+            l.compte_id::text, l.debit::text, l.credit::text
+     FROM lignes_ecriture l
+     JOIN ecritures e ON e.id = l.ecriture_id
+     JOIN journaux j ON j.id = e.journal_id
+     LEFT JOIN comptes c ON c.id = l.compte_id
+     WHERE c.id IS NULL
+       AND ($1::uuid IS NULL OR e.exercice_id = $1)
+       AND (
+         $2::boolean = FALSE
+         OR (
+           ($3::date IS NULL OR e.date_ecriture >= $3::date)
+           AND ($4::date IS NULL OR e.date_ecriture <= $4::date)
+         )
+       )
+     ORDER BY e.date_ecriture, e.numero`,
+    [p.exerciceId, applyDates, p.dateDebut, p.dateFin]
+  );
+  return res.rows.map((r) => ({
+    date: r.date_ecriture,
+    journal: r.journal,
+    piece: r.piece || "",
+    libelle: r.libelle,
+    compteId: r.compte_id,
+    debit: roundMoney(Number(r.debit)),
+    credit: roundMoney(Number(r.credit)),
+  }));
+}

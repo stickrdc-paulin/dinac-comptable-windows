@@ -11,7 +11,18 @@ import {
   getRecoTresorerie,
 } from "@/lib/etats-sycebnl";
 import { getExerciceCourant } from "@/lib/exercice";
+import { getControlesEtats } from "@/lib/etats-controles";
 import { query } from "@/lib/db";
+
+const EXPORTS_ETATS_BLOQUANTS = new Set([
+  "bilan",
+  "emplois-ressources",
+  "compte-exploitation",
+  "reco-tresorerie",
+  "execution-budgetaire",
+  "cdr",
+  "balance",
+]);
 
 export async function GET(
   req: Request,
@@ -36,6 +47,20 @@ export async function GET(
     axeProjetId: projet,
     strictDates: true as const,
   };
+
+  if (EXPORTS_ETATS_BLOQUANTS.has(type)) {
+    const controles = await getControlesEtats(periodSyce);
+    if (!controles.toutOk) {
+      return NextResponse.json(
+        {
+          erreur:
+            "État non validable : les contrôles de recoupement ne sont pas alignés. Corrigez les écarts avant export ou clôture.",
+          controles,
+        },
+        { status: 409 }
+      );
+    }
+  }
 
   let filename = "export.csv";
   let csv = "";

@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.14 — 19 déc. 2026
+- Écarts historiques : rattachement des 4 lignes sans axe au projet PRJ-DN03 ; contrepassation journal de la quote-part 702 orpheline (115 000 000 CDF) après annulation des charges, pour solde d’exploitation nul et emplois–ressources = fonds projets.
+- Garde-fous : axe projet obligatoire ; 702 uniquement avec 462/463/464 ; extourne 702 si les charges sont contrepassées ; contrôles de recoupement bloquent export / impression / validation d’état.
+- Plan comptable : toute écriture n’utilise que des comptes existants du plan (saisie, sync, OD auto, correction historique). Pas de compte fantôme ni de solde hors plan.
+- Conservé : connexion Gmail / UNESCO 0.1.13, équilibre bi-devises, états 0.1.12, canal journal unique.
+
 ### 0.1.13 — 19 déc. 2026
 - Connexion / inscription : choix **Gmail** (Google) ou **UNESCO** (code secret envoyé à `@unesco.org`), puis validation Ordonnateur. Restaure le flux SV-61 écrasé par les builds 0.1.10–0.1.12 (lignées divergentes sans l’UI OTP).
 - Conservé : équilibre bi-devises 0.1.11 et états projet 0.1.12.
