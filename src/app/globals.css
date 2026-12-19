@@ -398,6 +398,31 @@ h2 {
   vertical-align: top;
 }
 
+.table-ecritures th .tri-entete {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  text-align: inherit;
+}
+
+.table-ecritures th.num .tri-entete {
+  width: 100%;
+  justify-content: flex-end;
+}
+
+.table-ecritures th .tri-entete:hover,
+.table-ecritures th .tri-entete:focus-visible {
+  text-decoration: underline;
+}
+
 .table-ecritures .nowrap,
 .table-ecritures .num {
   white-space: nowrap;

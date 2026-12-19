@@ -6,7 +6,10 @@ import {
   formatDateListe,
   listeMixteDevises,
   listeUsdSeul,
+  prochainTriListe,
   totauxListeDepuisRow,
+  TRI_LISTE_DEFAUT,
+  trierEcrituresListe,
 } from "./ecritures-liste.ts";
 
 test("date liste JJ/MM/AAAA", () => {
@@ -69,4 +72,71 @@ test("pièce USD seule", () => {
   });
   assert.equal(listeUsdSeul(t), true);
   assert.equal(listeMixteDevises(t), false);
+});
+
+const PIECE_STICK = {
+  id: "ve-1",
+  numero: 1,
+  date_ecriture: "2026-12-19",
+  cree_le: "2026-12-19T18:08:48.770Z",
+  piece: "290888",
+  libelle: "fonds du gouvenrenment pour les toilettes publiques",
+  journal: "VE",
+  saisi_par: "stickrdc",
+  axe_projet: "PRJ-DN03",
+  debit_cdf: "0",
+  credit_cdf: "0",
+  debit_usd: "1000",
+  credit_usd: "1000",
+};
+
+const OD_24 = {
+  id: "od-24",
+  numero: 24,
+  date_ecriture: "2026-12-19",
+  cree_le: "2026-12-19T09:29:14.853Z",
+  piece: "CP-N702-ORPHELINE-2026-12-19",
+  libelle: "Contrepassation quote-part 702 orpheline",
+  journal: "OD",
+  saisi_par: "admin",
+  axe_projet: "PRJ-DN03",
+  debit_cdf: "115000000",
+  credit_cdf: "115000000",
+  debit_usd: "0",
+  credit_usd: "0",
+};
+
+const OD_23 = {
+  id: "od-23",
+  numero: 23,
+  date_ecriture: "2026-12-19",
+  cree_le: "2026-12-18T22:23:11.394Z",
+  piece: "CP-88-BRIQUE-2026-12-19",
+  libelle: "Annulation AC n°2 pièce 88",
+  journal: "OD",
+  saisi_par: "admin",
+  axe_projet: "PRJ-DN03",
+  debit_cdf: "115000000",
+  credit_cdf: "115000000",
+  debit_usd: "0",
+  credit_usd: "0",
+};
+
+test("tri défaut : date puis saisie la plus récente, pièce 20:08 avant OD du jour", () => {
+  const triees = trierEcrituresListe([OD_24, OD_23, PIECE_STICK], TRI_LISTE_DEFAUT);
+  assert.deepEqual(
+    triees.map((e) => e.id),
+    ["ve-1", "od-24", "od-23"]
+  );
+});
+
+test("clic Date inverse l’ordre ; clic Journal change de colonne", () => {
+  const inverse = prochainTriListe(TRI_LISTE_DEFAUT, "date");
+  assert.deepEqual(inverse, { cle: "date", sens: "asc" });
+  const parJournal = prochainTriListe(TRI_LISTE_DEFAUT, "journal");
+  assert.deepEqual(parJournal, { cle: "journal", sens: "asc" });
+  const journalInverse = prochainTriListe(parJournal, "journal");
+  assert.deepEqual(journalInverse, { cle: "journal", sens: "desc" });
+  const parNumero = prochainTriListe(parJournal, "numero");
+  assert.deepEqual(parNumero, { cle: "numero", sens: "desc" });
 });

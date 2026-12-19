@@ -32,12 +32,19 @@ import {
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import {
   afficherBadgeContrepassation,
+  ariaSortTriListe,
   estEcritureContrepassation,
   formatDateListe,
+  indicateurTriListe,
   listeMixteDevises,
   listeUsdSeul,
+  prochainTriListe,
   totauxListeDepuisRow,
+  TRI_LISTE_DEFAUT,
+  trierEcrituresListe,
+  type CleTriListe,
   type TotauxDeviseListe,
+  type TriListeEcritures,
 } from "@/lib/ecritures-liste";
 import {
   estJournalTresorerie,
@@ -137,6 +144,7 @@ type Ecriture = {
   libelle: string;
   journal: string;
   saisi_par: string;
+  cree_le?: string | null;
   total_debit: string;
   total_credit: string;
   debit_cdf?: string | null;
@@ -270,6 +278,7 @@ export function EcrituresClient({
   );
   const [compteReglementId, setCompteReglementId] = useState("");
   const [filtreListe, setFiltreListe] = useState("");
+  const [triListe, setTriListe] = useState<TriListeEcritures>(TRI_LISTE_DEFAUT);
   const [compteTresoReglementId, setCompteTresoReglementId] = useState("");
   const [montantObligation, setMontantObligation] = useState("");
   const [deviseObligation, setDeviseObligation] = useState<DeviseCode>("CDF");
@@ -327,25 +336,31 @@ export function EcrituresClient({
   );
   const ecrituresFiltrees = useMemo(() => {
     const q = filtreListe.trim().toLowerCase();
-    if (!q) return ecritures;
-    return ecritures.filter((e) =>
-      [
-        e.date_ecriture,
-        formatDateListe(e.date_ecriture),
-        e.journal,
-        String(e.numero),
-        e.libelle,
-        e.axe_projet,
-        e.piece,
-        e.piece_jointe_nom,
-        e.saisi_par,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(q)
-    );
-  }, [ecritures, filtreListe]);
+    const base = !q
+      ? ecritures
+      : ecritures.filter((e) =>
+          [
+            e.date_ecriture,
+            formatDateListe(e.date_ecriture),
+            e.journal,
+            String(e.numero),
+            e.libelle,
+            e.axe_projet,
+            e.piece,
+            e.piece_jointe_nom,
+            e.saisi_par,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase()
+            .includes(q)
+        );
+    return trierEcrituresListe(base, triListe);
+  }, [ecritures, filtreListe, triListe]);
+
+  function changerTriListe(cle: CleTriListe) {
+    setTriListe((actuel) => prochainTriListe(actuel, cle));
+  }
 
   function choisirJournal(code: string) {
     setJournalCode(code);
@@ -2445,6 +2460,8 @@ export function EcrituresClient({
         <h2>Dernières écritures</h2>
         <p className="page-sub" style={{ marginTop: 0 }}>
           Cliquez une ligne pour ouvrir le détail (lignes débit / crédit).
+          Cliquez un en-tête pour changer l’ordre. Par défaut, la date la plus
+          récente d’abord ; à date égale, la saisie la plus récente.
           Montants en devise native CDF ou USD.
         </p>
         <div className="liste-ecritures-toolbar">
@@ -2461,15 +2478,34 @@ export function EcrituresClient({
         <table className="table table-ecritures">
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Journal</th>
-              <th>N°</th>
-              <th>Libellé</th>
-              <th>Projet</th>
-              <th>Pièce</th>
-              <th className="num">Débit</th>
-              <th className="num">Crédit</th>
-              <th>Saisi par</th>
+              {(
+                [
+                  ["date", "Date", ""],
+                  ["journal", "Journal", ""],
+                  ["numero", "N°", ""],
+                  ["libelle", "Libellé", ""],
+                  ["projet", "Projet", ""],
+                  ["piece", "Pièce", ""],
+                  ["debit", "Débit", "num"],
+                  ["credit", "Crédit", "num"],
+                  ["saisi_par", "Saisi par", ""],
+                ] as const
+              ).map(([cle, libelle, extra]) => (
+                <th
+                  key={cle}
+                  className={extra || undefined}
+                  aria-sort={ariaSortTriListe(triListe, cle)}
+                >
+                  <button
+                    type="button"
+                    className="tri-entete"
+                    onClick={() => changerTriListe(cle)}
+                  >
+                    {libelle}
+                    {indicateurTriListe(triListe, cle)}
+                  </button>
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
