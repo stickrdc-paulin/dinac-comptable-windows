@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.40 — 19 déc. 2026
+- Les pièces déjà en livres dont le journal était **Opérations diverses** sans mélange d’un virement interne et d’une entrée ou d’une sortie sont reclassées : réception seule → **Entrées de trésorerie** ; sortie seule → **Sorties de trésorerie** ; virement seul → **Opérations internes**.
+- Une pièce qui a vraiment un virement interne **et** une entrée ou une sortie reste **Opérations diverses**. Une pièce sans compte de trésorerie, dont une constatation d’échéance, reste **Opérations diverses**.
+- Montants, devises, comptes, dates, libellés et numéros de pièce inchangés. Aucune nouvelle pièce. Aucune contrepassation.
+- Conservé : refus d’une nouvelle OD incomplète, noms complets des journaux, tri par date et saisie, quatre portes, Sens du règlement, Compte trésorerie, ajout de ligne, bi-devise, Change USD↔CDF, Clôture.
+
 ### 0.1.39 — 19 déc. 2026
 - **Opérations diverses** : la pièce doit contenir au moins un virement interne (banque, caisse ou mobile money) et au moins une entrée ou une sortie de fonds. Sinon l’enregistrement est refusé : la pièce n’est pas une opération diverse.
 - Une entrée seule reste dans **Entrées de trésorerie**. Une sortie seule reste dans **Sorties de trésorerie**. Un virement seul reste dans **Opérations internes**.
