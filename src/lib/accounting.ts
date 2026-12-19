@@ -1,11 +1,12 @@
 import { query, withTransaction } from "./db";
+import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import {
   isBalanced as sycebnlIsBalanced,
   roundMoney as sycebnlRoundMoney,
   validateEcritureSycebnl,
 } from "./sycebnl-rules.js";
 import { savePieceJointeLocale } from "./pieces";
-import { getTauxAchatUsd } from "./taux-change";
+import { getTauxAchatUsd, getTauxVenteUsd } from "./taux-change";
 import {
   controlerFondsPrealables,
   messageFondsInsuffisants,
@@ -16,7 +17,7 @@ import {
   isCompteTresoMultiDevise,
 } from "./compte-hierarchie";
 import { resolveComptePourDevise } from "./compte-hierarchie-db";
-import { normalizeDevise } from "./currency";
+import { isBalancedNatifParDevise, normalizeDevise } from "./currency";
 import {
   COMPTE_FONDS_ADMIN,
   COMPTE_QUOTE_PART_ADMIN,
@@ -69,7 +70,10 @@ export async function createEcritureEquilibree(input: {
   pieceJointeChemin?: string;
   /** Évite la récursion sur l’OD de neutralisation 462→702. */
   skipAutoNeutralisation?: boolean;
+  /** Écriture de change USD↔CDF (taux admin) — seule pièce mixte autorisée. */
+  ecritureChange?: boolean;
 }) {
+  await ensureSycebnlSchema();
   return withTransaction(async (q) => {
     const exercice = await q<{
       id: string;
@@ -176,15 +180,32 @@ export async function createEcritureEquilibree(input: {
       return d === "USD";
     });
     let tauxAchatUsdJour = 0;
-    if (needsUsdTaux) {
+    if (needsUsdTaux || input.ecritureChange) {
       const t = await getTauxAchatUsd(dateEcriture);
       if (!(t && t > 0)) throw new Error("TAUX_MANQUANT");
       tauxAchatUsdJour = t;
     }
+    if (input.ecritureChange) {
+      const tv = await getTauxVenteUsd(dateEcriture);
+      if (!(tv && tv > 0)) throw new Error("TAUX_MANQUANT");
+    }
 
     // Enrichir devise / taux_cdf. Trésorerie MULTI : devise = celle de la ligne.
+    // Pas de conversion auto vers la devise du compte (ex. USD saisi sur 521000 CDF).
     const lignesEnrichies: LigneSaisie[] = lignesResolues.map((l) => {
       const c = comptesById.get(l.compteId);
+      const deviseDemandee = l.devise || l.devise_saisie;
+      if (c && deviseDemandee) {
+        const voulue = normalizeDevise(deviseDemandee);
+        const treso = isCompteTresoMultiDevise(c);
+        const compteDev =
+          c.devise == null || String(c.devise).trim() === ""
+            ? null
+            : normalizeDevise(c.devise);
+        if (!treso && compteDev && compteDev !== voulue) {
+          throw new Error("DEVISE_COMPTE_INCOMPATIBLE");
+        }
+      }
       const devise = c
         ? deviseLigneEffective(l.devise || l.devise_saisie, c)
         : normalizeDevise(l.devise || "CDF");
@@ -203,6 +224,33 @@ export async function createEcritureEquilibree(input: {
         devise_saisie: l.devise_saisie || devise,
       };
     });
+
+    if (input.ecritureChange) {
+      const devises = new Set(
+        lignesEnrichies.map((l) => normalizeDevise(l.devise || "CDF"))
+      );
+      if (!(devises.has("CDF") && devises.has("USD"))) {
+        throw new Error("CHANGE_DEVISES_REQUISES");
+      }
+      const numerosOk = new Set(["478100", "478200", "676000", "776000"]);
+      let lignesTreso = 0;
+      for (const l of lignesEnrichies) {
+        const c = comptesById.get(l.compteId);
+        if (!c) throw new Error("COMPTE_INCONNU");
+        if (isCompteTresoMultiDevise(c)) {
+          lignesTreso += 1;
+          continue;
+        }
+        if (!numerosOk.has(String(c.numero))) {
+          throw new Error("CHANGE_COMPTES_INVALIDES");
+        }
+      }
+      if (lignesTreso < 2) throw new Error("CHANGE_TRESORERIE_REQUISE");
+      if (lignesEnrichies.length < 4) throw new Error("CHANGE_QUATRE_LIGNES");
+    }
+    if (!isBalancedNatifParDevise(lignesEnrichies)) {
+      throw new Error("ECRITURE_NON_EQUILIBREE_NATIF");
+    }
     const journauxRes = await q<{
       code: string;
       type_journal: string;
@@ -231,6 +279,7 @@ export async function createEcritureEquilibree(input: {
       axeProjetId: input.axeProjetId,
       requireAxeProjet:
         profil.rows[0]?.type_entite === "projet_developpement",
+      ecritureChange: !!input.ecritureChange,
     }) as { ok: boolean; code?: string };
     if (!syceCheck.ok) throw new Error(syceCheck.code || "ECRITURE_INVALIDE");
 
@@ -304,7 +353,7 @@ export async function createEcritureEquilibree(input: {
       comptesMeta,
       input.axeProjetId || null
     );
-    if (Object.keys(impactProjet).length > 0) {
+    if (!input.ecritureChange && Object.keys(impactProjet).length > 0) {
       const soldesProjet = await getSoldesFondsParProjets(exercice.rows[0].id);
       const projetCheck = controlerFondsProjetApresPiece({
         soldesAvant: soldesProjet,
@@ -326,8 +375,9 @@ export async function createEcritureEquilibree(input: {
     const ecriture = await q<{ id: string; numero: number }>(
       `INSERT INTO ecritures (
          exercice_id, journal_id, numero, date_ecriture, piece, libelle, cree_par,
-         piece_justifiee_absence, motif_absence_piece, piece_jointe_nom, piece_jointe_chemin
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         piece_justifiee_absence, motif_absence_piece, piece_jointe_nom, piece_jointe_chemin,
+         ecriture_change
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        RETURNING id, numero`,
       [
         exercice.rows[0].id,
@@ -341,6 +391,7 @@ export async function createEcritureEquilibree(input: {
         input.motifAbsencePiece || null,
         input.pieceJointeNom || null,
         pieceChemin,
+        !!input.ecritureChange,
       ]
     );
     if (input.pieceJointeBase64 && input.pieceJointeNom) {
@@ -452,7 +503,7 @@ export async function createEcritureEquilibree(input: {
     );
 
     // App. 8 : au fur et à mesure des charges, D 462 / C 702 (neutralité résultat).
-    if (!input.skipAutoNeutralisation) {
+    if (!input.skipAutoNeutralisation && !input.ecritureChange) {
       const dejaNeutralise = comptesRes.rows.some(
         (c) =>
           c.numero === COMPTE_FONDS_ADMIN ||

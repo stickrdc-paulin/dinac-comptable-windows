@@ -192,6 +192,38 @@
       "autorise_saisie": true
     },
     {
+      "numero": "478100",
+      "libelle": "Position de change — USD",
+      "classe": 4,
+      "type_compte": "actif",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "478200",
+      "libelle": "Position de change — CDF",
+      "classe": 4,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "676000",
+      "libelle": "Pertes de change",
+      "classe": 6,
+      "type_compte": "charge",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "776000",
+      "libelle": "Gains de change",
+      "classe": 7,
+      "type_compte": "produit",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
       "numero": "702000",
       "libelle": "Quote-part de fonds d’administration transférés",
       "classe": 7,

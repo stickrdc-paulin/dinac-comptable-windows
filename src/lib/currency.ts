@@ -76,6 +76,7 @@ export function libellePaireTaux(source: string, cible: string): string {
  * Convertit un montant si devise source ≠ devise cible.
  * Sinon retourne le montant inchangé (pas de conversion).
  * `tauxDirect` = unités de devise_cible pour 1 unité de devise_source.
+ * Réservé à l’écriture de change — jamais à la saisie courante.
  */
 export function convertirMontant(opts: {
   montant: number;
@@ -131,12 +132,50 @@ export function isBalancedContrevaleurCdf(
   return Math.abs(debit - credit) < 0.005 && debit > 0;
 }
 
+export type TotauxDevise = { debit: number; credit: number };
+
+/** Totaux natifs débit / crédit par devise de ligne. */
+export function totauxNatifParDevise(
+  lignes: { debit: number; credit: number; devise?: string | null }[]
+): Record<DeviseCode, TotauxDevise> {
+  const out: Record<DeviseCode, TotauxDevise> = {
+    CDF: { debit: 0, credit: 0 },
+    USD: { debit: 0, credit: 0 },
+  };
+  for (const l of lignes || []) {
+    const d = normalizeDevise(l.devise || "CDF");
+    out[d].debit = roundMoney(out[d].debit + Number(l.debit || 0));
+    out[d].credit = roundMoney(out[d].credit + Number(l.credit || 0));
+  }
+  return out;
+}
+
+/**
+ * Chaque devise native présente doit équilibrer (débit = crédit > 0).
+ * Une pièce mixte USD/CDF dont seul le CV CDF équilibre est refusée.
+ */
+export function isBalancedNatifParDevise(
+  lignes: { debit: number; credit: number; devise?: string | null }[]
+) {
+  const totaux = totauxNatifParDevise(lignes);
+  let any = false;
+  for (const devise of DEVISES) {
+    const debit = totaux[devise].debit;
+    const credit = totaux[devise].credit;
+    if (debit === 0 && credit === 0) continue;
+    any = true;
+    if (Math.abs(debit - credit) >= 0.005 || !(debit > 0)) return false;
+  }
+  return any;
+}
+
+export type SensChange = "USD_VERS_CDF" | "CDF_VERS_USD";
+
 /**
  * Construit 2 lignes (débit / crédit) à partir d'une somme unique.
- * - Même devise comptes → pas de conversion, même montant.
- * - Devises différentes → conversion au taux du jour :
- *   - USD → CDF : × taux d’achat (FC pour 1 USD)
- *   - CDF → USD : ÷ taux de vente (FC pour 1 USD)
+ * Pas de conversion automatique : les deux comptes doivent porter la même devise
+ * de ligne. Un dépôt USD va en trésorerie USD + crédit ressource USD.
+ * La conversion USD↔CDF se fait uniquement par `buildLignesChange`.
  */
 export function buildLignesSommeUnique(opts: {
   compteDebitId: string;
@@ -146,11 +185,10 @@ export function buildLignesSommeUnique(opts: {
   montant: number;
   /** Devise dans laquelle la somme est saisie (défaut = devise du compte débité). */
   deviseSaisie?: DeviseCode;
-  /** Taux d’achat USD : FC pour 1 USD. */
+  /** Taux d’achat USD : FC pour 1 USD (contrevaleur des lignes USD). */
   tauxAchatUsd: number;
   /**
-   * Taux de vente USD : FC pour 1 USD (paramètre distinct).
-   * Requis si la conversion va vers USD (division).
+   * Conservé pour compatibilité d’appel ; inutilisé hors écriture de change.
    */
   tauxVenteUsd?: number;
   libelle?: string;
@@ -188,49 +226,20 @@ export function buildLignesSommeUnique(opts: {
   const tauxAchatUsd = Number(opts.tauxAchatUsd);
   const tauxVenteUsd = Number(opts.tauxVenteUsd || 0);
 
-  function versDevise(cible: DeviseCode): number {
-    if (deviseSaisie === cible) {
-      return montant;
-    }
-    if (deviseSaisie === "USD" && cible === "CDF") {
-      if (!(tauxAchatUsd > 0)) throw new Error("TAUX_MANQUANT");
-      return convertirMontant({
-        montant,
-        deviseSource: "USD",
-        deviseCible: "CDF",
-        tauxDirect: tauxAchatUsd,
-      }).montant;
-    }
-    if (deviseSaisie === "CDF" && cible === "USD") {
-      if (!(tauxVenteUsd > 0)) throw new Error("TAUX_MANQUANT");
-      return roundMoney(montant / tauxVenteUsd);
-    }
-    return montant;
+  if (opts.deviseDebit !== opts.deviseCredit) {
+    throw new Error("DEVISES_MIXTES_INTERDITES");
   }
-
-  const montantDebit = versDevise(opts.deviseDebit);
-  const montantCredit = versDevise(opts.deviseCredit);
-  const conversionAppliquee = opts.deviseDebit !== opts.deviseCredit;
-
-  if (conversionAppliquee) {
-    const needAchat =
-      deviseSaisie === "USD" ||
-      opts.deviseDebit === "CDF" ||
-      opts.deviseCredit === "CDF";
-    // Contrevaleur CDF des lignes USD exige toujours le taux d’achat.
-    if (needAchat && !(tauxAchatUsd > 0)) throw new Error("TAUX_MANQUANT");
-    if (
-      deviseSaisie === "CDF" &&
-      (opts.deviseDebit === "USD" || opts.deviseCredit === "USD")
-    ) {
-      if (!(tauxVenteUsd > 0)) throw new Error("TAUX_MANQUANT");
-    }
+  if (deviseSaisie !== opts.deviseDebit) {
+    throw new Error("DEVISE_SAISIE_INCOMPATIBLE");
+  }
+  if (opts.deviseDebit === "USD" && !(tauxAchatUsd > 0)) {
+    throw new Error("TAUX_MANQUANT");
   }
 
   const lignes = [
     {
       compteId: opts.compteDebitId,
-      debit: montantDebit,
+      debit: montant,
       credit: 0,
       devise: opts.deviseDebit,
       taux_cdf: tauxVersCdf({
@@ -244,7 +253,7 @@ export function buildLignesSommeUnique(opts: {
     {
       compteId: opts.compteCreditId,
       debit: 0,
-      credit: montantCredit,
+      credit: montant,
       devise: opts.deviseCredit,
       taux_cdf: tauxVersCdf({
         devise: opts.deviseCredit,
@@ -256,20 +265,160 @@ export function buildLignesSommeUnique(opts: {
     },
   ];
 
-  if (!isBalancedContrevaleurCdf(lignes)) {
+  if (!isBalancedNatifParDevise(lignes) || !isBalancedContrevaleurCdf(lignes)) {
     throw new Error("ECRITURE_NON_EQUILIBREE");
   }
 
   return {
     lignes,
     conversion: {
-      appliquee: conversionAppliquee,
-      montantDebit,
-      montantCredit,
+      appliquee: false,
+      montantDebit: montant,
+      montantCredit: montant,
       deviseDebit: opts.deviseDebit,
       deviseCredit: opts.deviseCredit,
       tauxAchatUsd: tauxAchatUsd > 0 ? tauxAchatUsd : 1,
       tauxVenteUsd: tauxVenteUsd > 0 ? tauxVenteUsd : 0,
     },
+  };
+}
+
+export type LigneChange = {
+  compteId: string;
+  debit: number;
+  credit: number;
+  devise: DeviseCode;
+  taux_cdf: number;
+  montant_saisi: number;
+  devise_saisie: DeviseCode;
+  libelle?: string;
+};
+
+/**
+ * Une conversion = **une seule pièce**, 4 lignes de base (pas 4 écritures) :
+ * 1. sortie trésorerie devise cédée
+ * 2. entrée trésorerie devise reçue
+ * 3. position de change USD (478100) — équilibre natif USD
+ * 4. position de change CDF (478200) — équilibre natif CDF
+ * Si le taux de vente crée un écart vs la contrevaleur d’achat, une 5ᵉ ligne
+ * dans la **même** pièce : gain 776000 ou perte 676000.
+ * USD → CDF : taux d’achat admin ; CDF → USD : taux de vente admin.
+ */
+export function buildLignesChange(opts: {
+  compteTresoId: string;
+  compteChangeUsdId: string;
+  compteChangeCdfId: string;
+  compteGainId: string;
+  comptePerteId: string;
+  sens: SensChange;
+  montantSource: number;
+  tauxAchatUsd: number;
+  tauxVenteUsd: number;
+  libelle?: string;
+}): {
+  lignes: LigneChange[];
+  montantUsd: number;
+  montantCdf: number;
+  montantCvUsd: number;
+  ecartCdf: number;
+  tauxApplique: number;
+} {
+  if (
+    !opts.compteTresoId ||
+    !opts.compteChangeUsdId ||
+    !opts.compteChangeCdfId ||
+    !opts.compteGainId ||
+    !opts.comptePerteId
+  ) {
+    throw new Error("COMPTES_CHANGE_MANQUANTS");
+  }
+  const montantSource = roundMoney(opts.montantSource);
+  if (!(montantSource > 0)) throw new Error("MONTANT_INVALIDE");
+  const tauxAchatUsd = Number(opts.tauxAchatUsd);
+  const tauxVenteUsd = Number(opts.tauxVenteUsd);
+  if (!(tauxAchatUsd > 0) || !(tauxVenteUsd > 0)) {
+    throw new Error("TAUX_MANQUANT");
+  }
+
+  let montantUsd: number;
+  let montantCdf: number;
+  let tauxApplique: number;
+  const deviseSaisie: DeviseCode =
+    opts.sens === "USD_VERS_CDF" ? "USD" : "CDF";
+
+  if (opts.sens === "USD_VERS_CDF") {
+    tauxApplique = tauxAchatUsd;
+    montantUsd = montantSource;
+    montantCdf = roundMoney(montantSource * tauxAchatUsd);
+  } else if (opts.sens === "CDF_VERS_USD") {
+    tauxApplique = tauxVenteUsd;
+    montantCdf = montantSource;
+    montantUsd = roundMoney(montantSource / tauxVenteUsd);
+  } else {
+    throw new Error("SENS_CHANGE_INVALIDE");
+  }
+
+  if (!(montantUsd > 0) || !(montantCdf > 0)) {
+    throw new Error("MONTANT_INVALIDE");
+  }
+
+  const montantCvUsd = roundMoney(montantUsd * tauxAchatUsd);
+  const ligne = (
+    compteId: string,
+    debit: number,
+    credit: number,
+    devise: DeviseCode
+  ): LigneChange => ({
+    compteId,
+    debit: roundMoney(debit),
+    credit: roundMoney(credit),
+    devise,
+    taux_cdf: tauxVersCdf({ devise, tauxAchatUsd }),
+    montant_saisi: montantSource,
+    devise_saisie: deviseSaisie,
+    libelle: opts.libelle,
+  });
+
+  const lignes: LigneChange[] = [];
+  if (opts.sens === "USD_VERS_CDF") {
+    lignes.push(ligne(opts.compteTresoId, 0, montantUsd, "USD"));
+    lignes.push(ligne(opts.compteTresoId, montantCdf, 0, "CDF"));
+    lignes.push(ligne(opts.compteChangeUsdId, montantUsd, 0, "USD"));
+    lignes.push(ligne(opts.compteChangeCdfId, 0, montantCvUsd, "CDF"));
+  } else {
+    lignes.push(ligne(opts.compteTresoId, 0, montantCdf, "CDF"));
+    lignes.push(ligne(opts.compteTresoId, montantUsd, 0, "USD"));
+    lignes.push(ligne(opts.compteChangeUsdId, 0, montantUsd, "USD"));
+    lignes.push(ligne(opts.compteChangeCdfId, montantCvUsd, 0, "CDF"));
+  }
+
+  // Écart CDF : contrevaleur USD (taux d’achat) vs CDF réellement échangé.
+  const cdfCredit = roundMoney(
+    lignes.reduce((s, l) => s + (l.devise === "CDF" ? l.credit : 0), 0)
+  );
+  const cdfDebit = roundMoney(
+    lignes.reduce((s, l) => s + (l.devise === "CDF" ? l.debit : 0), 0)
+  );
+  const ecartCdf = roundMoney(cdfDebit - cdfCredit);
+  if (Math.abs(ecartCdf) >= 0.005) {
+    if (ecartCdf > 0) {
+      // Débit CDF > crédit CDF → gain 776
+      lignes.push(ligne(opts.compteGainId, 0, ecartCdf, "CDF"));
+    } else {
+      lignes.push(ligne(opts.comptePerteId, roundMoney(-ecartCdf), 0, "CDF"));
+    }
+  }
+
+  if (!isBalancedNatifParDevise(lignes) || !isBalancedContrevaleurCdf(lignes)) {
+    throw new Error("ECRITURE_NON_EQUILIBREE");
+  }
+
+  return {
+    lignes,
+    montantUsd,
+    montantCdf,
+    montantCvUsd,
+    ecartCdf,
+    tauxApplique,
   };
 }

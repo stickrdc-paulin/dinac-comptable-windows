@@ -11,8 +11,7 @@ export function roundMoney(n) {
 /** Tolérance d’équilibre après arrondi centime (demi-centime). */
 export const EQUILIBRE_TOLERANCE = 0.005;
 
-export function isBalanced(lignes) {
-  // Contrevaleur CDF si taux_cdf fourni (multi-devises) ; sinon totaux bruts.
+export function isBalancedContrevaleur(lignes) {
   const debit = roundMoney(
     (lignes || []).reduce(
       (s, l) => s + Number(l.debit || 0) * Number(l.taux_cdf != null ? l.taux_cdf : 1),
@@ -26,6 +25,44 @@ export function isBalanced(lignes) {
     )
   );
   return Math.abs(debit - credit) < EQUILIBRE_TOLERANCE && debit > 0;
+}
+
+/** Totaux natifs par devise de ligne (défaut CDF). */
+export function totauxNatifParDevise(lignes) {
+  const out = {
+    CDF: { debit: 0, credit: 0 },
+    USD: { debit: 0, credit: 0 },
+  };
+  for (const l of lignes || []) {
+    const raw = String(l.devise || l.devise_saisie || "CDF")
+      .trim()
+      .toUpperCase();
+    const d = raw === "USD" ? "USD" : "CDF";
+    out[d].debit = roundMoney(out[d].debit + Number(l.debit || 0));
+    out[d].credit = roundMoney(out[d].credit + Number(l.credit || 0));
+  }
+  return out;
+}
+
+/** Débit = crédit dans chaque devise native présente. */
+export function isBalancedNatifParDevise(lignes) {
+  const totaux = totauxNatifParDevise(lignes);
+  let any = false;
+  for (const devise of ["CDF", "USD"]) {
+    const debit = totaux[devise].debit;
+    const credit = totaux[devise].credit;
+    if (debit === 0 && credit === 0) continue;
+    any = true;
+    if (Math.abs(debit - credit) >= EQUILIBRE_TOLERANCE || !(debit > 0)) {
+      return false;
+    }
+  }
+  return any;
+}
+
+export function isBalanced(lignes) {
+  // Équilibre natif par devise + contrevaleur CDF (identité).
+  return isBalancedNatifParDevise(lignes) && isBalancedContrevaleur(lignes);
 }
 
 export function isTresorerieJournal(journal, journauxMeta) {
@@ -79,8 +116,10 @@ export function validateEcritureSycebnl(input) {
   if (!isBalanced(lignes)) {
     return {
       ok: false,
-      code: "ECRITURE_NON_EQUILIBREE",
-      message: "Débit ≠ crédit.",
+      code: isBalancedContrevaleur(lignes)
+        ? "ECRITURE_NON_EQUILIBREE_NATIF"
+        : "ECRITURE_NON_EQUILIBREE",
+      message: "Débit ≠ crédit dans chaque devise (CDF et USD).",
     };
   }
 
@@ -167,6 +206,9 @@ export default {
   roundMoney,
   EQUILIBRE_TOLERANCE,
   isBalanced,
+  isBalancedContrevaleur,
+  isBalancedNatifParDevise,
+  totauxNatifParDevise,
   isTresorerieJournal,
   isCompteRessource,
   validateEcritureSycebnl,

@@ -133,15 +133,18 @@ describe("bilan USD natifs alignés Balance (16500)", () => {
     assert.equal(Math.abs(soldeBalance), 300000);
   });
 
-  it("équilibe Actif=Passif en devise principale (CV CDF)", () => {
+  it("identité CV CDF tenue, mais USD natif déséquilibré → alerte", () => {
     const bilan = computeBilanSycebnl(ecritures, comptes, {
       date: "2026-12-31",
       libelleEntite: "DINAC",
       exercice: "2026",
     });
-    assert.equal(bilan.equilibre, true);
-    assert.ok(Math.abs(bilan.ecart) < 0.005);
+    assert.equal(bilan.equilibreCv, true);
     assert.equal(bilan.actif.total, bilan.passif.total);
+    assert.equal(bilan.equilibreUsd, false);
+    assert.equal(bilan.equilibre, false);
+    assert.equal(Number(bilan.actif.totalUsd), 0);
+    assert.equal(Number(bilan.passif.totalUsd), 300000);
   });
 
   it("banque CDF native en colonne CDF, USD 0 (pas de fill)", () => {
@@ -154,5 +157,87 @@ describe("bilan USD natifs alignés Balance (16500)", () => {
     assert.ok(banque);
     assert.equal(Number(banque.montantCdf), 690000000);
     assert.equal(Number(banque.montantUsd), 0);
+  });
+});
+
+describe("bilan équilibré après dépôt USD natif", () => {
+  const comptes = [
+    {
+      id: "c-16500",
+      numero: "16500",
+      libelle: "Fond affecté à un projet specique",
+      classe: 1,
+      type_compte: "passif",
+      sens_solde: "crediteur",
+      actif: true,
+      devise: "USD",
+    },
+    {
+      id: "c-521000",
+      numero: "521000",
+      libelle: "Banque locale",
+      classe: 5,
+      type_compte: "actif",
+      sens_solde: "debiteur",
+      actif: true,
+      devise: "CDF",
+    },
+  ];
+  const ecritures = [
+    {
+      id: "e2",
+      lignes: [
+        {
+          compte_id: "c-521000",
+          debit: 100000,
+          credit: 0,
+          taux_cdf: 2300,
+          devise: "USD",
+        },
+        {
+          compte_id: "c-16500",
+          debit: 0,
+          credit: 100000,
+          taux_cdf: 2300,
+          devise: "USD",
+        },
+      ],
+    },
+    {
+      id: "e4",
+      lignes: [
+        {
+          compte_id: "c-521000",
+          debit: 200000,
+          credit: 0,
+          taux_cdf: 2300,
+          devise: "USD",
+        },
+        {
+          compte_id: "c-16500",
+          debit: 0,
+          credit: 200000,
+          taux_cdf: 2300,
+          devise: "USD",
+        },
+      ],
+    },
+  ];
+
+  it("Actif USD = Passif USD = 300000 et bilan équilibré", () => {
+    const bilan = computeBilanSycebnl(ecritures, comptes, {
+      date: "2026-12-31",
+      libelleEntite: "DINAC",
+      exercice: "2026",
+    });
+    const banque = findLigne(bilan, "521000");
+    const fonds = findLigne(bilan, "16500");
+    assert.equal(Number(banque.montantUsd), 300000);
+    assert.equal(Number(fonds.montantUsd), 300000);
+    assert.equal(Number(bilan.actif.totalUsd), 300000);
+    assert.equal(Number(bilan.passif.totalUsd), 300000);
+    assert.equal(bilan.equilibreUsd, true);
+    assert.equal(bilan.equilibreCdf, true);
+    assert.equal(bilan.equilibre, true);
   });
 });
