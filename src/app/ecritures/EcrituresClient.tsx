@@ -1347,7 +1347,12 @@ export function EcrituresClient({
                 >
                   <option value="">Choisir…</option>
                   {comptes
-                    .filter((c) => Number(c.classe) !== 5)
+                    .filter(
+                      (c) =>
+                        Number(c.classe) !== 5 &&
+                        c.numero !== "676000" &&
+                        c.numero !== "776000"
+                    )
                     .map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.numero} — {c.libelle}
