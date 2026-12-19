@@ -13,6 +13,10 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.31 — 19 déc. 2026
+- Sur le choix des comptes, le champ s’appelle **Compte trésorerie**. La liste des comptes reste caisse, banque ou mobile money.
+- Conservé : quatre journaux 0.1.30, lignes ajoutées sans liste Devise, bi-devise, solde après, garde trésorerie, fonds projet.
+
 ### 0.1.30 — 19 déc. 2026
 - La saisie part de quatre journaux : **AC Achats**, **VE Ventes**, **Trésorerie**, **OD Opérations diverses**.
 - Banque, caisse et mobile money s’appellent seulement **Trésorerie**. Dans ce journal, le compte reste caisse, banque ou mobile money.

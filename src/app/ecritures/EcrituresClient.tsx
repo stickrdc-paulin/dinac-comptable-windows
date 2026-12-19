@@ -1792,7 +1792,7 @@ export function EcrituresClient({
                 </select>
               </label>
               <label>
-                Caisse, banque ou mobile money
+                Compte trésorerie
                 <select
                   value={compteTresoReglementId}
                   onChange={(e) => setCompteTresoReglementId(e.target.value)}
