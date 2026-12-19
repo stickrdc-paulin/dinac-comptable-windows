@@ -1646,7 +1646,8 @@ export function EcrituresClient({
                 Une contrepartie, une trésorerie. CDF, USD
                 ou mixte, au taux direction. Comptes du plan uniquement.
                 Pas de 776. Bilan équilibré dans chaque devise. Ajouter
-                une ligne pour une autre source de fonds.
+                une ligne pour un autre bénéficiaire et une autre
+                source de fonds.
               </p>
               <div className="saisie-grid saisie-grid-2">
               <label>
