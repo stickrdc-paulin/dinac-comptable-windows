@@ -19,7 +19,7 @@ Aucune fusion vers `main` sans accord.
 - Contrôles visibles : résultat d’exploitation = résultat du bilan ; ressources ER = fonds reçus ; trésorerie bilan = clôture reco ; alerte si écart.
 - Solde d’exploitation non nul : détail des charges / ressources (dont 702 orpheline), pas un chiffre isolé.
 - Fonds reçus ER : 101 et 165 inclus, pour recouper les dépôts UNESCO en USD.
-- Canal unique : toute écriture future passe par Saisie d’écritures (et le sync hors ligne de cette même saisie). Portes fermées côté serveur : reçu de fonds, avance / retour logisticien, remise caisse, reset trésorerie, clôture 162/165, comptabilisation RH. Le moteur refuse tout appel sans canal journal.
+- Canal unique : toute écriture future passe par Saisie d’écritures (et le sync hors ligne de cette même saisie, y compris Windows / Android). Portes fermées côté serveur : reçu de fonds, avance / retour logisticien, remise caisse, reset trésorerie, clôture 162/165, comptabilisation RH. Scripts et patch SQL de migration 701→462 ne postent plus. Le moteur refuse tout appel sans canal journal.
 - Bilan : position de clôture à la date de fin, y compris les soldes d’ouverture si le filtre commence plus tard.
 - Contrôle exploitation / bilan : hors amortissements et dépréciations (68/69), comme le compte d’exploitation.
 - Export CDR : même filtre projet que l’écran. Exécution budgétaire : décaissements USD nets de la hausse des dettes USD.

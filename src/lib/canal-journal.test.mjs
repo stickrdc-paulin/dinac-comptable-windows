@@ -15,12 +15,13 @@ import {
 } from "./canal-journal.ts";
 
 const SRC = fileURLToPath(new URL("..", import.meta.url));
+const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
-function walk(dir, acc = []) {
+function walk(dir, acc = [], exts = /\.(ts|tsx|js)$/) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
-    if (statSync(p).isDirectory()) walk(p, acc);
-    else if (/\.(ts|tsx|js)$/.test(name)) acc.push(p);
+    if (statSync(p).isDirectory()) walk(p, acc, exts);
+    else if (exts.test(name)) acc.push(p);
   }
   return acc;
 }
@@ -74,6 +75,18 @@ describe("canal journal", () => {
       const text = readFileSync(file, "utf8");
       if (text.includes("INSERT INTO ecritures") && !allowed.has(rel)) {
         offenders.push(rel);
+      }
+    }
+    assert.deepEqual(offenders, []);
+  });
+
+  it("bloque les INSERT d’écritures dans scripts et patches SQL", () => {
+    const offenders = [];
+    for (const dir of ["scripts", "sql"]) {
+      for (const file of walk(join(ROOT, dir), [], /\.(mjs|js|sql|cjs)$/)) {
+        const rel = relative(ROOT, file).replaceAll("\\", "/");
+        const text = readFileSync(file, "utf8");
+        if (text.includes("INSERT INTO ecritures")) offenders.push(rel);
       }
     }
     assert.deepEqual(offenders, []);
