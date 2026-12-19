@@ -306,13 +306,25 @@ export function filtrerTresoJournal<T extends { numero: string }>(
   return filtres.length > 0 ? filtres : comptes;
 }
 
-/** Libellé utilisateur d’un journal. AC et VE gardent leur code interne. */
+/**
+ * Nom visible d’un journal. Les codes VE, AC, BQ, CA, MM et OD restent en base.
+ * L’utilisateur voit Entrées de trésorerie, Sorties de trésorerie,
+ * Opérations internes ou Opérations diverses.
+ */
 export function libelleJournalAffiche(code: string, libelle?: string): string {
   const c = codeJournal(code);
-  if (c === "AC" || c === "VE" || c === "TR" || c === "OD") {
-    return LIBELLES_JOURNAUX_SAISIE[c];
+  const porte = journalSaisieDepuisCode(c);
+  if (porte === "AC" || porte === "VE" || porte === "TR" || porte === "OD") {
+    return LIBELLES_JOURNAUX_SAISIE[porte];
   }
-  return String(libelle || c);
+  const nom = String(libelle || "").trim();
+  if (/^(ventes|achats)$/i.test(nom)) {
+    if (c === "VE") return LIBELLES_JOURNAUX_SAISIE.VE;
+    if (c === "AC") return LIBELLES_JOURNAUX_SAISIE.AC;
+  }
+  if (c === "VE") return LIBELLES_JOURNAUX_SAISIE.VE;
+  if (c === "AC") return LIBELLES_JOURNAUX_SAISIE.AC;
+  return nom || c;
 }
 
 /** Quatre portes de saisie : Entrées de trésorerie, Sorties de trésorerie, Opérations internes, Opérations diverses. */

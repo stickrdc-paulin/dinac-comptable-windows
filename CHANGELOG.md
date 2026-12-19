@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.38 — 19 déc. 2026
+- Sur **Dernières écritures**, **Journaux**, le détail d’une écriture et le **grand livre**, le journal s’affiche sous son nom complet : **Entrées de trésorerie**, **Sorties de trésorerie**, **Opérations internes**, **Opérations diverses**.
+- Les codes internes VE, AC, BQ, CA, MM et OD restent en base. L’écran ne montre plus VE, AC, Ventes ni Achats.
+- Conservé : tri par date et saisie, en-têtes cliquables, quatre portes, listes de contrepartie filtrées, Sens du règlement sur Opérations diverses, virement origine / destination, Compte trésorerie, ajout de ligne, bi-devise, Change USD↔CDF, Clôture.
+
 ### 0.1.37 — 19 déc. 2026
 - **Dernières écritures** : tri par défaut selon la date de pièce, la plus récente d’abord. À date égale, la saisie la plus récente passe en premier.
 - Chaque en-tête (Date, Journal, N°, Libellé, Projet, Pièce, Débit, Crédit, Saisi par) est cliquable et inverse ou change l’ordre.

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
+import { libelleJournalAffiche } from "@/lib/saisie-journal";
 
 type Compte = { id: string; numero: string; libelle: string };
 type Mouvement = {
@@ -116,7 +117,7 @@ export function GrandLivreClient({
                 <td>
                   {m.numero} — {m.compte_libelle}
                 </td>
-                <td>{m.journal_code}</td>
+                <td>{libelleJournalAffiche(m.journal_code)}</td>
                 <td>{m.numero_ecriture}</td>
                 <td>
                   <Link

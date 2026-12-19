@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatMontantDevise } from "@/lib/currency";
-import { libelleJournalAffiche } from "@/lib/saisie-journal";
+import {
+  journalSaisieDepuisCode,
+  libelleJournalAffiche,
+} from "@/lib/saisie-journal";
 
-type Journal = { code: string; libelle: string; type_journal: string };
+type Journal = { code: string; libelle: string };
 type Ecriture = {
   id: string;
   numero: number;
@@ -38,9 +41,10 @@ export function JournauxClient({
   dateFin: string;
 }) {
   const router = useRouter();
-  const journalFiltre = journaux.find((j) => j.code === code);
+  const codeFiltre = code ? journalSaisieDepuisCode(code) : "";
+  const journalFiltre = journaux.find((j) => j.code === codeFiltre);
   const titreEcritures = journalFiltre
-    ? `Écritures — ${libelleJournalAffiche(journalFiltre.code, journalFiltre.libelle)} (${journalFiltre.code})`
+    ? `Écritures — ${libelleJournalAffiche(journalFiltre.code, journalFiltre.libelle)}`
     : "Écritures — tous les journaux";
 
   function apply(form: HTMLFormElement) {
@@ -67,11 +71,11 @@ export function JournauxClient({
         >
           <label>
             Journal
-            <select name="code" defaultValue={code}>
+            <select name="code" defaultValue={codeFiltre}>
               <option value="">Tous</option>
               {journaux.map((j) => (
                 <option key={j.code} value={j.code}>
-                  {libelleJournalAffiche(j.code, j.libelle)} ({j.code})
+                  {libelleJournalAffiche(j.code, j.libelle)}
                 </option>
               ))}
             </select>
@@ -87,9 +91,12 @@ export function JournauxClient({
           <button className="btn" type="submit">
             Filtrer
           </button>
-          {code ? (
-            <Link className="btn secondary" href={`/ecritures?journal=${code}`}>
-              Saisir dans {journalFiltre ? libelleJournalAffiche(journalFiltre.code, journalFiltre.libelle) : code}
+          {codeFiltre ? (
+            <Link className="btn secondary" href={`/ecritures?journal=${codeFiltre}`}>
+              Saisir dans{" "}
+              {journalFiltre
+                ? libelleJournalAffiche(journalFiltre.code, journalFiltre.libelle)
+                : libelleJournalAffiche(codeFiltre)}
             </Link>
           ) : (
             <Link className="btn secondary" href="/ecritures">
@@ -105,8 +112,6 @@ export function JournauxClient({
           <thead>
             <tr>
               <th>Journal</th>
-              <th>Code</th>
-              <th>Type</th>
               <th></th>
             </tr>
           </thead>
@@ -120,8 +125,6 @@ export function JournauxClient({
                     {libelleJournalAffiche(j.code, j.libelle)}
                   </Link>
                 </td>
-                <td>{j.code}</td>
-                <td>{j.type_journal}</td>
                 <td>
                   <Link href={`/ecritures?journal=${j.code}`}>Saisir</Link>
                 </td>
@@ -163,14 +166,11 @@ export function JournauxClient({
                 >
                   <td>{e.date_ecriture}</td>
                   <td>
-                    <span>{libelleJournalAffiche(e.journal, e.journal_libelle)}</span>
-                    <div className="muted" style={{ fontSize: "0.78rem" }}>
-                      {e.journal}
-                    </div>
+                    <span>
+                      {libelleJournalAffiche(e.journal, e.journal_libelle)}
+                    </span>
                   </td>
-                  <td>
-                    {e.journal}-{e.numero}
-                  </td>
+                  <td>{e.numero}</td>
                   <td>{e.piece || "—"}</td>
                   <td>
                     <Link

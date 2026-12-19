@@ -18,6 +18,7 @@ import {
 } from "@/lib/rh-smig";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
+import { libelleJournalAffiche } from "@/lib/saisie-journal";
 
 type BaremeEchelon = {
   id: string;
@@ -1024,8 +1025,8 @@ export function RhClient({
               uniquement dans{" "}
               <Link href="/ecritures">Saisie d’écritures</Link>
               {" "}
-              — journal <strong>CA</strong>, <strong>BQ</strong> ou{" "}
-              <strong>MM</strong>, opération <strong>Paiement</strong> :
+              — <strong>Sorties de trésorerie</strong>, opération{" "}
+              <strong>Paiement</strong> :
               salaire CDF payable en USD (ou mixte) si les fonds sont
               disponibles, au taux direction, sans 776. Ensuite, liez la
               pièce du journal.
@@ -1039,7 +1040,7 @@ export function RhClient({
                   </option>
                   {ecrituresJournal.map((e) => (
                     <option key={e.id} value={e.id}>
-                      {e.journal} n°{e.numero} · {e.date_ecriture} — {e.libelle}
+                      {libelleJournalAffiche(e.journal)} n°{e.numero} · {e.date_ecriture} — {e.libelle}
                     </option>
                   ))}
                 </select>

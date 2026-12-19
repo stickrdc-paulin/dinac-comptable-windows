@@ -370,8 +370,13 @@ test("notes de rôle du journal", () => {
   assert.doesNotMatch(noteRoleJournal("VE"), /ventes|clients|produits/i);
   assert.equal(libelleJournalAffiche("AC", "Achats"), "Sorties de trésorerie");
   assert.equal(libelleJournalAffiche("VE", "Ventes"), "Entrées de trésorerie");
-  assert.equal(libelleJournalAffiche("BQ", "Banque"), "Banque");
+  assert.equal(libelleJournalAffiche("BQ", "Banque"), "Opérations internes");
+  assert.equal(libelleJournalAffiche("CA", "Caisse"), "Opérations internes");
+  assert.equal(libelleJournalAffiche("MM", "Mobile Money"), "Opérations internes");
   assert.equal(libelleJournalAffiche("TR", "Trésorerie"), "Opérations internes");
+  assert.equal(libelleJournalAffiche("OD", "OD"), "Opérations diverses");
+  assert.doesNotMatch(libelleJournalAffiche("VE", "Ventes"), /VE|Ventes/);
+  assert.doesNotMatch(libelleJournalAffiche("AC", "Achats"), /AC|Achats/);
   assert.match(noteRoleJournal("OD"), /Opérations diverses/);
   assert.match(noteRoleJournal("OD"), /entrée/);
   assert.match(noteRoleJournal("OD"), /sortie/);

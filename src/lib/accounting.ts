@@ -1026,7 +1026,14 @@ export async function listEcrituresJournal(opts: {
      JOIN utilisateurs u ON u.id = e.cree_par
      LEFT JOIN lignes_ecriture l ON l.ecriture_id = e.id
      LEFT JOIN comptes c ON c.id = l.compte_id
-     WHERE ($1::text IS NULL OR j.code = $1)
+     WHERE (
+         $1::text IS NULL
+         OR j.code = $1
+         OR (
+           UPPER($1) = 'TR'
+           AND j.code IN ('BQ', 'CA', 'MM', 'TR')
+         )
+       )
        AND ($2::date IS NULL OR e.date_ecriture >= $2::date)
        AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
        AND ($4::uuid IS NULL OR e.exercice_id = $4)

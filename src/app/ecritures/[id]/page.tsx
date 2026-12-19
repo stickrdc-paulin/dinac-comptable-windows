@@ -7,7 +7,10 @@ import {
   normalizeDevise,
   type DeviseCode,
 } from "@/lib/currency";
-import { libelleJournalAffiche } from "@/lib/saisie-journal";
+import {
+  journalSaisieDepuisCode,
+  libelleJournalAffiche,
+} from "@/lib/saisie-journal";
 
 export default async function EcritureDetailPage({
   params,
@@ -19,6 +22,8 @@ export default async function EcritureDetailPage({
   if (!detail) notFound();
 
   const { entete, lignes } = detail;
+  const nomJournal = libelleJournalAffiche(entete.journal, entete.journal_libelle);
+  const codeJournalListe = journalSaisieDepuisCode(entete.journal);
   const totalDebit = lignes.reduce((s, l) => s + Number(l.debit), 0);
   const totalCredit = lignes.reduce((s, l) => s + Number(l.credit), 0);
   const equilibre = Math.abs(totalDebit - totalCredit) < 0.005;
@@ -31,11 +36,11 @@ export default async function EcritureDetailPage({
   return (
     <AppFrame>
       <h1>
-        Écriture {entete.journal}-{entete.numero}
+        Écriture n° {entete.numero}
       </h1>
       <p className="page-sub">
-        <Link href={`/journaux?code=${entete.journal}`}>
-          ← Retour aux écritures ({libelleJournalAffiche(entete.journal, entete.journal_libelle)})
+        <Link href={`/journaux?code=${codeJournalListe}`}>
+          ← Retour aux écritures ({nomJournal})
         </Link>
         {" · "}
         <Link href="/ecritures">Nouvelle saisie</Link>
@@ -50,7 +55,7 @@ export default async function EcritureDetailPage({
           <div>
             <span className="muted">Journal</span>
             <div>
-              {libelleJournalAffiche(entete.journal, entete.journal_libelle)} ({entete.journal})
+              {nomJournal}
             </div>
           </div>
           <div>
