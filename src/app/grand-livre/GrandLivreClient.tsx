@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
@@ -19,6 +20,7 @@ type Mouvement = {
   debit: string;
   credit: string;
   devise?: string;
+  lettrage?: string | null;
   journal_code: string;
   numero_ecriture: number;
   ecriture_id: string;
@@ -36,6 +38,7 @@ export function GrandLivreClient({
   fonds,
   bailleurs,
   mouvements,
+  filtreLettrage,
 }: {
   comptes: Compte[];
   compteId: string;
@@ -48,18 +51,27 @@ export function GrandLivreClient({
   fonds: AxeOpt[];
   bailleurs: AxeOpt[];
   mouvements: Mouvement[];
+  filtreLettrage: string;
 }) {
   const router = useRouter();
 
-  const soldesParDevise = new Map<string, number>();
-  const rows = mouvements.map((m) => {
-    const devise = normalizeDevise(m.devise);
-    const prev = soldesParDevise.get(devise) || 0;
-    const solde =
-      Math.round((prev + Number(m.debit) - Number(m.credit)) * 100) / 100;
-    soldesParDevise.set(devise, solde);
-    return { ...m, devise, solde };
-  });
+  const soldesParCompte = new Map<string, number>();
+  const rows = mouvements
+    .filter((m) => {
+      const code = String(m.lettrage || "").trim();
+      if (filtreLettrage === "ouvert") return !code;
+      if (filtreLettrage === "lettre") return Boolean(code);
+      return true;
+    })
+    .map((m) => {
+      const devise = normalizeDevise(m.devise);
+      const cle = `${m.compte_id}|${devise}`;
+      const prev = soldesParCompte.get(cle) || 0;
+      const solde =
+        Math.round((prev + Number(m.debit) - Number(m.credit)) * 100) / 100;
+      soldesParCompte.set(cle, solde);
+      return { ...m, devise, solde };
+    });
   const tri = useTriTableau(
     rows,
     (m, cle) => {
@@ -72,6 +84,10 @@ export function GrandLivreClient({
           return journalLibelleAvecCode(m.journal_code);
         case "numero":
           return m.numero_ecriture;
+        case "piece":
+          return m.piece || "";
+        case "lettrage":
+          return m.lettrage || "";
         case "libelle":
           return m.ecriture_libelle;
         case "debit":
@@ -102,7 +118,9 @@ export function GrandLivreClient({
     const projet = String(fd.get("projet") || "");
     const fondsId = String(fd.get("fonds") || "");
     const bailleur = String(fd.get("bailleur") || "");
+    const lettrage = String(fd.get("lettrage") || "");
     if (c) q.set("compteId", c);
+    if (lettrage) q.set("lettrage", lettrage);
     if (d) q.set("debut", d);
     if (f) q.set("fin", f);
     if (projet) q.set("projet", projet);
@@ -173,9 +191,18 @@ export function GrandLivreClient({
               ))}
             </select>
           </label>
+          <label>
+            Lettrage
+            <select name="lettrage" defaultValue={filtreLettrage}>
+              <option value="">Tous</option>
+              <option value="ouvert">Non lettrés</option>
+              <option value="lettre">Lettrés</option>
+            </select>
+          </label>
           <button className="btn" type="submit">
             Afficher
           </button>
+          <BoutonImprimer label="Imprimer le grand livre" />
           {compteId ? (
             <Link className="btn secondary" href={`/lettrage-comptes?compteId=${compteId}`}>
               Lettrer ce compte
@@ -199,8 +226,14 @@ export function GrandLivreClient({
               <ThTri cle="numero" tri={tri.tri} onTri={tri.changerTri}>
                 N°
               </ThTri>
+              <ThTri cle="piece" tri={tri.tri} onTri={tri.changerTri}>
+                Pièce
+              </ThTri>
               <ThTri cle="libelle" tri={tri.tri} onTri={tri.changerTri}>
                 Libellé
+              </ThTri>
+              <ThTri cle="lettrage" tri={tri.tri} onTri={tri.changerTri}>
+                Lettrage
               </ThTri>
               <ThTri cle="debit" tri={tri.tri} onTri={tri.changerTri} className="num">
                 Débit
@@ -226,6 +259,7 @@ export function GrandLivreClient({
                 </td>
                 <td>{journalLibelleAvecCode(m.journal_code)}</td>
                 <td>{m.numero_ecriture}</td>
+                <td>{m.piece || "—"}</td>
                 <td>
                   <Link
                     href={`/ecritures/${m.ecriture_id}`}
@@ -234,6 +268,7 @@ export function GrandLivreClient({
                     {m.ecriture_libelle}
                   </Link>
                 </td>
+                <td>{m.lettrage || "—"}</td>
                 <td className="num">
                   {formatMontantDevise(m.debit, m.devise)}
                 </td>
@@ -247,7 +282,7 @@ export function GrandLivreClient({
             ))}
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={8} className="muted">
+                <td colSpan={10} className="muted">
                   Aucun mouvement sur la période.
                 </td>
               </tr>

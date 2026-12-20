@@ -74,6 +74,15 @@ export function journalSaisieDepuisCode(code: string): string {
   return c;
 }
 
+/** Code de consultation : ET, ST et OI retrouvent le journal enregistré. */
+export function journalConsultationDepuisCode(code: string): string {
+  const c = journalSaisieDepuisCode(code);
+  if (c === "ET") return "VE";
+  if (c === "ST") return "AC";
+  if (c === "OI") return "TR";
+  return c;
+}
+
 export function prefixeTresoJournal(code: string): string | null {
   const c = codeJournal(code);
   if (c === "CA") return "53";

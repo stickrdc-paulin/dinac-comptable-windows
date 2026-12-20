@@ -1,9 +1,9 @@
 import { AppFrame } from "@/components/AppFrame";
-import { listEcrituresJournal } from "@/lib/accounting";
 import { getExerciceCourant } from "@/lib/exercice";
 import { query } from "@/lib/db";
+import { listEcrituresJournal, getTotauxJournal } from "@/lib/accounting";
 import {
-  journalSaisieDepuisCode,
+  journalConsultationDepuisCode,
   journauxVisiblesConsultation,
 } from "@/lib/saisie-journal";
 import { JournauxClient } from "./JournauxClient";
@@ -16,11 +16,11 @@ export default async function JournauxPage({
   const sp = await searchParams;
   const exercice = await getExerciceCourant();
   const codeBrut = sp.code || "";
-  const code = codeBrut ? journalSaisieDepuisCode(codeBrut) : "";
+  const code = codeBrut ? journalConsultationDepuisCode(codeBrut) : "";
   const dateDebut = sp.debut || exercice?.dateDebut || "";
   const dateFin = sp.fin || exercice?.dateFin || "";
 
-  const [journaux, ecritures] = await Promise.all([
+  const [journaux, ecritures, totaux] = await Promise.all([
     query<{ code: string; libelle: string; type_journal: string }>(
       `SELECT code, libelle, type_journal FROM journaux ORDER BY code`
     ),
@@ -30,6 +30,12 @@ export default async function JournauxPage({
       dateFin: dateFin || undefined,
       exerciceId: exercice?.id,
       limit: 150,
+    }),
+    getTotauxJournal({
+      journalCode: code || undefined,
+      dateDebut: dateDebut || undefined,
+      dateFin: dateFin || undefined,
+      exerciceId: exercice?.id,
     }),
   ]);
 
@@ -43,6 +49,7 @@ export default async function JournauxPage({
       <JournauxClient
         journaux={journauxVisiblesConsultation(journaux.rows)}
         ecritures={ecritures.rows}
+        totaux={totaux}
         code={code}
         dateDebut={dateDebut}
         dateFin={dateFin}

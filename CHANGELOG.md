@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.66 — 20 déc. 2026
+- Journaux : le code affiché ET, ST ou OI ouvre le même journal que VE, AC ou OI. Totaux débit et crédit par devise, impression.
+- Grand livre : colonnes Pièce et Lettrage, solde cumulé par compte, filtre lettrés / non lettrés, impression.
+- Balance : ouverture, mouvements et clôture. Colonnes N−1 seulement s’il existe un exercice précédent.
+- Lettrage : filtre des mouvements non lettrés et impression.
+- Pièce : impression, et duplication au brouillard sans écrire dans les livres.
+
 ### 0.1.64 — 20 déc. 2026
 - Bilan et compte de résultat : les colonnes N−1 suivent les mêmes filtres projet, fonds et bailleur que l’exercice en cours.
 - Synchronisation des applications : les lignes d’écriture emportent aussi le fonds et le bailleur.

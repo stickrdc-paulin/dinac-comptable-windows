@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { formatMontantDevise } from "@/lib/currency";
 import { montantDeviseTri } from "@/lib/tri-tableau";
 import {
@@ -34,12 +35,14 @@ function estEquilibree(debit: string, credit: string) {
 export function JournauxClient({
   journaux,
   ecritures,
+  totaux,
   code,
   dateDebut,
   dateFin,
 }: {
   journaux: Journal[];
   ecritures: Ecriture[];
+  totaux: { devise: string; pieces: string; debit: string; credit: string }[];
   code: string;
   dateDebut: string;
   dateFin: string;
@@ -133,6 +136,7 @@ export function JournauxClient({
           <button className="btn" type="submit">
             Filtrer
           </button>
+          <BoutonImprimer label="Imprimer le journal" />
           {codeFiltre ? (
             <Link className="btn secondary" href={`/ecritures?journal=${codeFiltre}`}>
               Saisir dans{" "}
@@ -303,6 +307,18 @@ export function JournauxClient({
               </tr>
             ) : null}
           </tbody>
+          <tfoot>
+            {totaux.map((t) => (
+              <tr key={t.devise}>
+                <th colSpan={5}>Total journal {t.devise}</th>
+                <th className="num">
+                  {formatMontantDevise(t.debit, t.devise)} débit ·{" "}
+                  {formatMontantDevise(t.credit, t.devise)} crédit
+                </th>
+                <th colSpan={3}>{t.pieces} pièce(s)</th>
+              </tr>
+            ))}
+          </tfoot>
         </table>
       </div>
     </>
