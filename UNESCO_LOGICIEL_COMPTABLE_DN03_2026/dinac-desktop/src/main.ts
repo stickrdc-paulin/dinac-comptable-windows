@@ -290,6 +290,30 @@ function moneyDev(n: number, devise: string = "CDF") {
   return `${money(n)} ${devise}`;
 }
 
+function montantPieceLignes(lignes: { debit?: number; credit?: number; devise?: string }[] | undefined) {
+  let debitCdf = 0;
+  let creditCdf = 0;
+  let debitUsd = 0;
+  let creditUsd = 0;
+  for (const l of lignes || []) {
+    const usd = String(l.devise || "CDF").toUpperCase() === "USD";
+    if (usd) {
+      debitUsd += Number(l.debit || 0);
+      creditUsd += Number(l.credit || 0);
+    } else {
+      debitCdf += Number(l.debit || 0);
+      creditCdf += Number(l.credit || 0);
+    }
+  }
+  const cdf = debitCdf !== 0 || creditCdf !== 0;
+  const usd = debitUsd !== 0 || creditUsd !== 0;
+  const montantCdf = Math.abs(debitCdf) >= 0.005 ? debitCdf : creditCdf;
+  const montantUsd = Math.abs(debitUsd) >= 0.005 ? debitUsd : creditUsd;
+  if (cdf && usd) return `${moneyDev(montantCdf, "CDF")} · ${moneyDev(montantUsd, "USD")}`;
+  if (usd) return moneyDev(montantUsd, "USD");
+  return moneyDev(montantCdf, "CDF");
+}
+
 async function refreshConnectivity() {
   const prev = online;
   const st = await window.dinac.online();
@@ -998,9 +1022,7 @@ function moduleBody(): string {
           .map((e: { date_ecriture: string; journal_code?: string; journal_id?: string; numero: number; libelle: string; piece?: string; piece_jointe_nom?: string; lignes?: { debit?: number; devise?: string }[] }) => {
             const journalCode =
               e.journal_code || journaux.find((j) => j.id === e.journal_id)?.code || selectedPorte;
-            const debit = (e.lignes || []).reduce((acc, l) => acc + Number(l.debit || 0), 0);
-            const devise = String((e.lignes || []).find((l) => l.devise)?.devise || "CDF").toUpperCase();
-            return `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(journalLibelleAvecCode(journalCode))}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(e.piece_jointe_nom || e.piece || "—")}</td><td class="num">${moneyDev(debit, devise)}</td></tr>`;
+            return `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(journalLibelleAvecCode(journalCode))}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(e.piece_jointe_nom || e.piece || "—")}</td><td class="num">${montantPieceLignes(e.lignes)}</td></tr>`;
           })
           .join("") || `<tr><td colspan="6">Aucune pièce</td></tr>`}</tbody></table>
         <footer class="etat-formel-foot">DINAC Comptable — journal SYCEBNL</footer>
@@ -2198,7 +2220,11 @@ function bindModuleEvents() {
         ${rows.map((r: { date: string; journal: string; piece?: string; libelle: string; lettrage?: string; debit: number; credit: number; cumul: number; devise?: string }) => {
           const devise = String(r.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF";
           return `<tr><td>${esc(r.date)}</td><td>${esc(journalLibelleAvecCode(r.journal))}</td><td>${esc(r.piece || "—")}</td><td>${esc(r.libelle)}</td><td>${esc(r.lettrage || "—")}</td><td class="num">${moneyDev(r.debit, devise)}</td><td class="num">${moneyDev(r.credit, devise)}</td><td class="num">${moneyDev(r.cumul, devise)}</td></tr>`;
-        }).join("") || `<tr><td colspan="8">Aucun mouvement</td></tr>`}</tbody></table>`;
+        }).join("") || `<tr><td colspan="8">Aucun mouvement</td></tr>`}</tbody>
+        <tfoot>
+          <tr><th colspan="5">Total CDF</th><th class="num">${moneyDev(rows.filter((r: { devise?: string }) => String(r.devise || "CDF").toUpperCase() !== "USD").reduce((s: number, r: { debit: number }) => s + Number(r.debit || 0), 0), "CDF")}</th><th class="num">${moneyDev(rows.filter((r: { devise?: string }) => String(r.devise || "CDF").toUpperCase() !== "USD").reduce((s: number, r: { credit: number }) => s + Number(r.credit || 0), 0), "CDF")}</th><th></th></tr>
+          <tr><th colspan="5">Total USD</th><th class="num">${moneyDev(rows.filter((r: { devise?: string }) => String(r.devise || "CDF").toUpperCase() === "USD").reduce((s: number, r: { debit: number }) => s + Number(r.debit || 0), 0), "USD")}</th><th class="num">${moneyDev(rows.filter((r: { devise?: string }) => String(r.devise || "CDF").toUpperCase() === "USD").reduce((s: number, r: { credit: number }) => s + Number(r.credit || 0), 0), "USD")}</th><th></th></tr>
+        </tfoot></table>`;
       const out = document.getElementById("gl-out")!;
       out.innerHTML = glSortieHtml;
     });

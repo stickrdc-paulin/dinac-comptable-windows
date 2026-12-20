@@ -218,6 +218,30 @@ function money(n: number) {
   });
 }
 
+function montantPieceLignes(lignes: { debit?: number; credit?: number; devise?: string }[] | undefined) {
+  let debitCdf = 0;
+  let debitUsd = 0;
+  let creditCdf = 0;
+  let creditUsd = 0;
+  for (const l of lignes || []) {
+    const usd = String(l.devise || "CDF").toUpperCase() === "USD";
+    if (usd) {
+      debitUsd += Number(l.debit || 0);
+      creditUsd += Number(l.credit || 0);
+    } else {
+      debitCdf += Number(l.debit || 0);
+      creditCdf += Number(l.credit || 0);
+    }
+  }
+  const cdf = debitCdf !== 0 || creditCdf !== 0;
+  const usd = debitUsd !== 0 || creditUsd !== 0;
+  const montantCdf = Math.abs(debitCdf) >= 0.005 ? debitCdf : creditCdf;
+  const montantUsd = Math.abs(debitUsd) >= 0.005 ? debitUsd : creditUsd;
+  if (cdf && usd) return `${moneyDev(montantCdf, "CDF")} · ${moneyDev(montantUsd, "USD")}`;
+  if (usd) return moneyDev(montantUsd, "USD");
+  return moneyDev(montantCdf, "CDF");
+}
+
 function moneyDev(n: number, devise: string = "CDF") {
   return `${money(n)} ${devise}`;
 }
@@ -535,9 +559,7 @@ function moduleBody(): string {
       <table><thead><tr><th>Date</th><th>Journal</th><th>N°</th><th>Libellé</th><th class="num">Montant</th></tr></thead>
       <tbody>${pieces
         .map((e: any) => {
-          const debit = (e.lignes || []).reduce((acc: number, l: any) => acc + Number(l.debit || 0), 0);
-          const devise = String((e.lignes || []).find((l: any) => l.devise)?.devise || "CDF").toUpperCase();
-          return `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(journalLibelleAvecCode(e.journal_code || selectedPorte))}</td><td class="num">${esc(String(e.numero || ""))}</td><td>${esc(e.libelle || "")}</td><td class="num">${moneyDev(debit, devise)}</td></tr>`;
+          return `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(journalLibelleAvecCode(e.journal_code || selectedPorte))}</td><td class="num">${esc(String(e.numero || ""))}</td><td>${esc(e.libelle || "")}</td><td class="num">${montantPieceLignes(e.lignes)}</td></tr>`;
         })
         .join("") || `<tr><td colspan="5">Aucune pièce</td></tr>`}</tbody></table>`;
   }
