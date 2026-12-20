@@ -4,6 +4,8 @@ import {
   htmlAuxiliaireLettrage,
   journalLibelleAvecCode,
   journalPourEnregistrement,
+  journalPorteOuvert,
+  journauxAutorisesSaisie,
   journauxVisiblesSaisie,
   libelleJournalAffiche,
   mouvementsTiers,
@@ -92,6 +94,7 @@ let clotureEchec = false;
 let clotureEnCours = false;
 let assisteeCache: { brouillard?: unknown[]; modeles?: unknown[]; abonnements?: unknown[] } | null = null;
 let journauxDroitsCache: { restreint?: boolean; journaux?: string[] } | null = null;
+let compteBanqueChoisi = "";
 let rapprochementCache: {
   compteId?: string;
   propositions?: { releveId?: string; ligneId?: string; montant?: number; devise?: string }[];
@@ -487,6 +490,8 @@ function renderLogin() {
         return;
       }
       user = res.utilisateur;
+      chargerDroitsLocaux();
+      void loadJournauxDroits(true);
       await doSync(true);
       startSyncLoop((await window.dinac.getConfig()).syncIntervalSec);
       render();
@@ -791,7 +796,11 @@ function moduleBody(): string {
       .filter((c: { id: string; numero: string; libelle: string; actif?: boolean; autorise_saisie?: boolean; devise?: string }) => c.actif !== false && c.autorise_saisie !== false)
       .map((c) => `<option value="${esc(c.id)}" data-devise="${esc(c.devise || "CDF")}">${esc(c.numero)} — ${esc(c.libelle)} (${esc(c.devise || "CDF")})</option>`)
       .join("");
-    const journauxOpts = journauxVisiblesSaisie((s.journaux || []) as { code: string; libelle?: string }[])
+    const journauxOpts = journauxAutorisesSaisie(
+      (s.journaux || []) as { code: string; libelle?: string }[],
+      journauxDroitsCache,
+      user?.role
+    )
       .map((j) => `<option value="${esc(j.code)}">${esc(j.libelle)}</option>`)
       .join("");
     const axes = ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string }[] }).axes || []);
@@ -1096,6 +1105,15 @@ function moduleBody(): string {
     return `<h2>Rapprochement bancaire · local</h2>
       <p class="page-sub">Pointage local des relevés et des écritures classe 5. Une proposition automatique n’est pointée qu’après validation. Un relevé CDF ne se rapproche pas d’une écriture USD.</p>
       <p class="hint">Comptes banque : ${(b.comptes_bancaires || []).length} · Relevés : ${(b.releves || []).length}${canWrite ? "" : " · lecture seule (pas de pointage)"}</p>
+      <label>Compte banque
+        <select id="banque-compte">${(b.comptes_bancaires || [])
+          .map((raw) => {
+            const c = raw as { id?: string; code?: string; libelle?: string };
+            const id = String(c.id || "");
+            return `<option value="${esc(id)}"${id === compteBanqueActif() ? " selected" : ""}>${esc(c.code || "")} — ${esc(c.libelle || "")}</option>`;
+          })
+          .join("")}</select>
+      </label>
       <div class="actions">
         <button type="button" class="secondary" id="btn-rapprochement-auto">Proposer le rapprochement automatique</button>
         ${
@@ -1117,7 +1135,13 @@ function moduleBody(): string {
       }
       <h3>Relevés</h3>
       <table><thead><tr><th>Date</th><th>Libellé</th><th class="num">Montant</th><th>Devise</th><th>Pointé</th>${canWrite ? `<th class="no-print"></th>` : ""}</tr></thead>
-      <tbody>${(b.releves || []).slice(0, 50).map((raw) => {
+      <tbody>${(b.releves || [])
+        .filter((raw) => {
+          const r = raw as { compte_bancaire_id?: string };
+          return !compteBanqueActif() || !r.compte_bancaire_id || r.compte_bancaire_id === compteBanqueActif();
+        })
+        .slice(0, 50)
+        .map((raw) => {
         const r = raw as { id?: string; date_operation: string; libelle: string; montant: number; devise?: string | null; pointe: boolean };
         return `<tr><td>${esc(r.date_operation)}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.montant)}</td><td>${esc(r.devise || "—")}</td><td>${r.pointe ? "oui" : "non"}</td>
         ${canWrite ? `<td class="no-print">${r.id ? `<button type="button" class="secondary btn-pointe-releve" data-id="${esc(r.id)}" data-pointe="${r.pointe ? "0" : "1"}">${r.pointe ? "Dépointer" : "Pointer"}</button>` : ""}</td>` : ""}</tr>`;
@@ -2004,6 +2028,11 @@ function bindModuleEvents() {
           pieceJointeBase64 = btoa(binary);
         }
         const porte = String(fd.get("journalCode") || "OD");
+        if (!journalPorteOuvert(porte, journauxDroitsCache, user?.role)) {
+          error = "Ce journal n’est pas ouvert à votre compte.";
+          render();
+          return;
+        }
         const compteDebitInfo = (snap?.comptes || []).find((c) => c.id === compteDebit);
         const compteCreditInfo = (snap?.comptes || []).find((c) => c.id === compteCredit);
         const journalCode = journalPourEnregistrement(
@@ -2311,6 +2340,7 @@ function renderApp() {
     echeancesEnCours = false;
     assisteeCache = null;
     journauxDroitsCache = null;
+    compteBanqueChoisi = "";
     rapprochementCache = null;
     if (syncTimer) window.clearInterval(syncTimer);
     renderLogin();
@@ -2408,12 +2438,48 @@ async function loadJournauxDroits(force: boolean) {
     restreint: Boolean((res.data || {}).restreint),
     journaux: Array.isArray((res.data || {}).journaux) ? ((res.data || {}).journaux as string[]) : [],
   };
+  sauverDroitsLocaux();
   render();
 }
 
-function premierCompteBanque(): string {
-  const comptes = (snap?.banque?.comptes_bancaires || []) as { id?: string }[];
+function cleDroitsLocaux(): string {
+  return `dinac-journaux-droits:${user?.id || ""}`;
+}
+
+function sauverDroitsLocaux() {
+  if (!user?.id || !journauxDroitsCache) return;
+  localStorage.setItem(cleDroitsLocaux(), JSON.stringify(journauxDroitsCache));
+}
+
+function chargerDroitsLocaux() {
+  if (journauxDroitsCache || !user?.id) return;
+  try {
+    const brut = localStorage.getItem(cleDroitsLocaux());
+    if (!brut) return;
+    const lu = JSON.parse(brut) as { restreint?: boolean; journaux?: string[] };
+    journauxDroitsCache = {
+      restreint: Boolean(lu.restreint),
+      journaux: Array.isArray(lu.journaux) ? lu.journaux : [],
+    };
+  } catch {
+    /* droits locaux illisibles */
+  }
+}
+
+function comptesBanque(): { id?: string; code?: string; libelle?: string }[] {
+  return (snap?.banque?.comptes_bancaires || []) as { id?: string; code?: string; libelle?: string }[];
+}
+
+function compteBanqueActif(): string {
+  const comptes = comptesBanque();
+  if (compteBanqueChoisi && comptes.some((c) => String(c.id || "") === compteBanqueChoisi)) {
+    return compteBanqueChoisi;
+  }
   return String(comptes[0]?.id || "");
+}
+
+function premierCompteBanque(): string {
+  return compteBanqueActif();
 }
 
 async function proposerRapprochementAuto() {
@@ -2709,7 +2775,14 @@ function bindAlignementEvents() {
     void loadAssistee(true);
   });
   if (moduleId === "saisie-assistee" && online && !assisteeCache) void loadAssistee(false);
-  if (moduleId === "utilisateurs" && online && !journauxDroitsCache) void loadJournauxDroits(false);
+  if ((moduleId === "utilisateurs" || moduleId === "ecritures") && online && !journauxDroitsCache) {
+    void loadJournauxDroits(false);
+  }
+  document.getElementById("banque-compte")?.addEventListener("change", (ev) => {
+    compteBanqueChoisi = String((ev.currentTarget as HTMLSelectElement).value || "");
+    rapprochementCache = null;
+    render();
+  });
   document.getElementById("btn-rapprochement-auto")?.addEventListener("click", () => {
     void proposerRapprochementAuto();
   });
@@ -3286,6 +3359,8 @@ async function boot() {
   if (session.ok && session.utilisateur) {
     user = session.utilisateur;
     expireLe = session.expire_le || null;
+    chargerDroitsLocaux();
+    void loadJournauxDroits(true);
     await refreshConnectivity();
     await refreshSnap();
     startSyncLoop((await window.dinac.getConfig()).syncIntervalSec);

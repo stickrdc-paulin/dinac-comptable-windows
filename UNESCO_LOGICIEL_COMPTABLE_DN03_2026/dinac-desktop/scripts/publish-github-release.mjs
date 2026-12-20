@@ -155,8 +155,8 @@ Sans certificat **EV Code Signing**, Windows affiche **éditeur inconnu** malgr�
 
 Aligné sur le web ${version} (https://dinac.stickrdc.cd).
 
-- Droits / utilisateurs : journaux ouverts au compte
-- Rapprochement bancaire : proposition automatique, devise du relevé, rien n’est pointé tant que la proposition n’est pas validée
+- Droits / utilisateurs : journaux ouverts au compte. La saisie locale n’offre que ces journaux, y compris hors ligne après la dernière lecture.
+- Rapprochement bancaire : choix du compte banque, proposition automatique, devise du relevé, rien n’est pointé tant que la proposition n’est pas validée
 - États de suivi : soldes par projet, par fonds et par bailleur
 - CDF et USD restent séparés
 - Sync automatique, statut Connecté / Hors ligne
