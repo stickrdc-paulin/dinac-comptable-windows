@@ -54,7 +54,11 @@ export function lirePiece(body: Record<string, unknown> | null) {
 }
 
 export function erreurJson(e: unknown) {
-  const msg = e instanceof Error ? e.message : "Erreur";
+  const brut = e instanceof Error ? e.message : "Erreur";
+  const msg =
+    brut === "REEVAL_USD_APRES"
+      ? "La réévaluation des devises est déjà enregistrée. Aucune nouvelle pièce USD n’est acceptée sur cet exercice."
+      : brut;
   if (e instanceof Error && "doublon" in e && (e as { doublon?: boolean }).doublon) {
     return NextResponse.json({ erreur: msg, doublon: true }, { status: 409 });
   }

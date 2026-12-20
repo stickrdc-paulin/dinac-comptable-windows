@@ -551,7 +551,11 @@ export async function applyEcritureOp(
       entite_id: created.id,
     };
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : "Erreur";
+    const brut = e instanceof Error ? e.message : "Erreur";
+    const msg =
+      brut === "REEVAL_USD_APRES"
+        ? "La réévaluation des devises est déjà enregistrée. Aucune nouvelle pièce USD n’est acceptée sur cet exercice."
+        : brut;
     return { client_op_id: clientOpId, status: "rejected", message: msg };
   }
 }

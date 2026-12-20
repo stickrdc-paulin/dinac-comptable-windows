@@ -256,5 +256,8 @@ export function messageEcheance(code: string): string {
   if (code === "ECRITURE_MANQUANTE") {
     return "Écriture de constatation non créée.";
   }
+  if (code === "REEVAL_USD_APRES") {
+    return "La réévaluation des devises est déjà enregistrée. Aucune nouvelle pièce USD n’est acceptée sur cet exercice.";
+  }
   return code;
 }

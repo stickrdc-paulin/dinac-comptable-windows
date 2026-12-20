@@ -10,8 +10,10 @@ import {
   analyserSelectionLettrage,
   COMPTE_ECART_CHARGE,
   COMPTE_ECART_PRODUIT,
+  dateEcartDansExercice,
   mouvementLettrageDepuisLigne,
 } from "@/lib/lettrage-auto";
+import { getExerciceCourant } from "@/lib/exercice";
 import { canWriteMetier } from "@/lib/roles";
 import { normalizeDevise, roundMoney } from "@/lib/currency";
 
@@ -119,11 +121,15 @@ export async function POST(req: Request) {
     );
   }
 
-  const dateEcriture =
-    selection
-      .map((m) => m.date_ecriture)
-      .sort()
-      .at(-1) || new Date().toISOString().slice(0, 10);
+  const exercice = await getExerciceCourant();
+  if (!exercice) {
+    return NextResponse.json({ erreur: "Aucun exercice ouvert." }, { status: 400 });
+  }
+  const dateEcriture = dateEcartDansExercice(
+    selection.map((m) => m.date_ecriture),
+    exercice.dateDebut,
+    exercice.dateFin
+  );
   const devise = normalizeDevise(groupe.devise);
   const montant = roundMoney(proposition.montant);
   const debitCompte = proposition.sens === "produit" ? montant : 0;
@@ -195,8 +201,12 @@ export async function POST(req: Request) {
     });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Erreur";
+    const lisible =
+      msg === "REEVAL_USD_APRES"
+        ? "La réévaluation des devises est déjà enregistrée. Aucune nouvelle pièce USD n’est acceptée sur cet exercice."
+        : msg;
     return NextResponse.json(
-      { erreur: `Écriture d’écart refusée : ${msg}` },
+      { erreur: `Écriture d’écart refusée : ${lisible}` },
       { status: 400 }
     );
   }

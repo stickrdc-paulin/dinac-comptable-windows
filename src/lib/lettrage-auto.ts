@@ -8,6 +8,23 @@ export const SEUIL_ECART_DEFAUT = 1;
 export const COMPTE_ECART_CHARGE = "651000";
 export const COMPTE_ECART_PRODUIT = "707000";
 
+/** Date d’écriture d’écart : dernier mouvement, ramenée dans l’exercice ouvert. */
+export function dateEcartDansExercice(
+  datesMouvements: string[],
+  dateDebut: string,
+  dateFin: string,
+  aujourdhui = new Date().toISOString().slice(0, 10)
+): string {
+  const triees = datesMouvements
+    .map((d) => String(d || "").slice(0, 10))
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort();
+  let date = triees.at(-1) || aujourdhui;
+  if (date < dateDebut) date = dateDebut;
+  if (date > dateFin) date = dateFin;
+  return date;
+}
+
 export type MouvementLettrage = {
   ligneId: string;
   date: string;
