@@ -1,4 +1,4 @@
-/** Alignement Android 0.1.74 : saisie plus directe, CDF et USD séparés. */
+/** Alignement Android 0.1.75 : plan Sage, numéro de compte, CDF et USD séparés. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   BQ: "Banque",
