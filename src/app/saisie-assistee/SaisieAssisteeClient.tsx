@@ -4,6 +4,8 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { journalLibelleAvecCode, journalSaisieDepuisCode } from "@/lib/saisie-journal";
 import { EcrituresClient } from "@/app/ecritures/EcrituresClient";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
+import { BoutonCsv } from "@/components/BoutonCsv";
 import {
   ORIGINES_BROUILLARD,
   equilibreNatif,
@@ -498,6 +500,23 @@ export function SaisieAssisteeClient({
       {onglet === "brouillard" ? (
         <section className="panel">
           <h2>Brouillard</h2>
+          <p className="no-print">
+            <BoutonImprimer label="Imprimer le brouillard" />{" "}
+            <BoutonCsv
+              label="Exporter le brouillard CSV"
+              nomFichier="brouillard.csv"
+              entetes={["date", "journal", "piece", "libelle", "montant", "justificatif", "origine"]}
+              lignes={brouillard.map((p) => [
+                p.date_ecriture,
+                journalLibelleAvecCode(p.journal_code),
+                p.piece || "",
+                p.libelle,
+                totauxPiece(p.lignes),
+                justificatifBrouillard(p.piece_jointe_nom, p.motif_absence),
+                ORIGINES_BROUILLARD[p.origine] || p.origine,
+              ])}
+            />
+          </p>
           <p className="muted">
             Les pièces ci-dessous ne sont pas encore dans les journaux, le grand
             livre ni la balance. Valider les fait entrer dans les livres, avec les

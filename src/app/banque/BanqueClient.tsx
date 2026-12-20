@@ -1,11 +1,12 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { BoutonCsv } from "@/components/BoutonCsv";
 import { montantDeviseTri } from "@/lib/tri-tableau";
 
 type CompteBanque = {
@@ -62,10 +63,28 @@ export function BanqueClient({
   const [propositions, setPropositions] = useState<
     { releveId: string; ligneId: string; montant: number; jours: number; devise: string }[]
   >([]);
+  const [recherchePointage, setRecherchePointage] = useState("");
 
   const nonPointees = lignes.filter((l) => !l.pointe);
   const pointees = lignes.filter((l) => l.pointe);
   const lignesPointage = [...nonPointees, ...pointees];
+  const lignesPointageFiltrees = useMemo(() => {
+    const q = recherchePointage.trim().toLowerCase();
+    if (!q) return lignesPointage;
+    return lignesPointage.filter((l) =>
+      [
+        l.date_ecriture,
+        journalLibelleAvecCode(l.journal_code),
+        String(l.numero_ecriture),
+        l.libelle,
+        l.devise || "",
+        l.pointe ? "oui" : "non",
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [lignesPointage, recherchePointage]);
   const triComptes = useTriTableau(
     comptesBanque,
     (b, cle) => {
@@ -84,7 +103,7 @@ export function BanqueClient({
     }
   );
   const triPointage = useTriTableau(
-    lignesPointage,
+    lignesPointageFiltrees,
     (l, cle) => {
       switch (cle) {
         case "date":
@@ -405,6 +424,31 @@ export function BanqueClient({
                 </button>
               </div>
             ) : null}
+            <p className="no-print">
+              <label>
+                Rechercher{" "}
+                <input
+                  value={recherchePointage}
+                  onChange={(e) => setRecherchePointage(e.target.value)}
+                  placeholder="Date, journal, n°, libellé ou pointage"
+                />
+              </label>{" "}
+              <BoutonCsv
+                label="Exporter le rapprochement CSV"
+                nomFichier="rapprochement-bancaire.csv"
+                entetes={["date", "journal", "numero", "libelle", "debit", "credit", "devise", "pointe"]}
+                lignes={triPointage.lignesTriees.map((l) => [
+                  l.date_ecriture,
+                  journalLibelleAvecCode(l.journal_code),
+                  l.numero_ecriture,
+                  l.libelle,
+                  formatMontantDevise(l.debit, normalizeDevise(l.devise)),
+                  formatMontantDevise(l.credit, normalizeDevise(l.devise)),
+                  normalizeDevise(l.devise),
+                  l.pointe ? "Oui" : "Non",
+                ])}
+              />
+            </p>
             <table className="table">
               <thead>
                 <tr>
@@ -501,10 +545,12 @@ export function BanqueClient({
                     </td>
                   </tr>
                 ))}
-                {lignes.length === 0 ? (
+                {lignesPointageFiltrees.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="muted">
-                      Aucune écriture sur ce compte.
+                      {lignes.length === 0
+                        ? "Aucune écriture sur ce compte."
+                        : "Aucune écriture pour cette recherche."}
                     </td>
                   </tr>
                 ) : null}

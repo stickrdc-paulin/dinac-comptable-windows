@@ -10,6 +10,8 @@ import {
   type TypeEcheance,
 } from "@/lib/echeances";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
+import { BoutonCsv } from "@/components/BoutonCsv";
 import { montantDeviseTri } from "@/lib/tri-tableau";
 
 type Compte = { id: string; numero: string; libelle: string };
@@ -158,9 +160,27 @@ export function EcheancesClient({
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
   const [busy, setBusy] = useState(false);
+  const [recherche, setRecherche] = useState("");
   const lignesBudgetType = initial.budgetSuivi.filter((b) => b.type === type);
+  const echeancesFiltrees = useMemo(() => {
+    const q = recherche.trim().toLowerCase();
+    if (!q) return initial.echeances;
+    return initial.echeances.filter((e) =>
+      [
+        TYPE_LIBELLE[e.type_echeance],
+        e.libelle,
+        e.devise,
+        e.date_echeance,
+        e.suiviLibelle,
+        e.porteAuBilan ? "Porté" : "Pas encore dû",
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [initial.echeances, recherche]);
   const triEcheances = useTriTableau(
-    initial.echeances,
+    echeancesFiltrees,
     (e, cle) => {
       switch (cle) {
         case "nature":
@@ -620,6 +640,45 @@ export function EcheancesClient({
       <div className="panel" data-testid="liste-echeances">
         <h2>Échéances programmées</h2>
         <p className="muted">Aujourd’hui {initial.jour} (heure de Lubumbashi).</p>
+        <p className="no-print">
+          <BoutonImprimer label="Imprimer les échéances" />{" "}
+          <label>
+            Rechercher{" "}
+            <input
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              placeholder="Nature, libellé, date ou suivi"
+            />
+          </label>{" "}
+          <BoutonCsv
+            label="Exporter les échéances CSV"
+            nomFichier="echeances.csv"
+            entetes={[
+              "nature",
+              "libelle",
+              "devise",
+              "principal",
+              "interets",
+              "penalite",
+              "echeance",
+              "suivi",
+              "bilan",
+            ]}
+            lignes={triEcheances.lignesTriees.map((e) => [
+              TYPE_LIBELLE[e.type_echeance],
+              e.libelle,
+              e.devise,
+              formatMontantDevise(Number(e.montant_principal), e.devise),
+              e.avec_interet
+                ? formatMontantDevise(Number(e.montant_interet), e.devise)
+                : "Sans intérêt",
+              formatMontantDevise(Number(e.montant_penalite), e.devise),
+              e.date_echeance,
+              e.suiviLibelle,
+              e.porteAuBilan ? "Porté" : "Pas encore dû",
+            ])}
+          />
+        </p>
         <table>
           <thead>
             <tr>
@@ -682,9 +741,13 @@ export function EcheancesClient({
             </tr>
           </thead>
           <tbody>
-            {initial.echeances.length === 0 ? (
+            {triEcheances.lignesTriees.length === 0 ? (
               <tr>
-                <td colSpan={8}>Aucune échéance programmée.</td>
+                <td colSpan={8}>
+                  {initial.echeances.length === 0
+                    ? "Aucune échéance programmée."
+                    : "Aucune échéance pour cette recherche."}
+                </td>
               </tr>
             ) : (
               triEcheances.lignesTriees.map((e) => (

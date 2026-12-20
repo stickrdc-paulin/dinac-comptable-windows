@@ -22,6 +22,14 @@ type Compte = {
   parent_id?: string | null;
 };
 
+function reportCompte(classe: number) {
+  return classe >= 1 && classe <= 5 ? "Oui" : "Non";
+}
+
+function lettrableCompte(classe: number) {
+  return classe === 4 ? "Oui" : "Non";
+}
+
 type EditDraft = {
   numero: string;
   libelle: string;
@@ -121,6 +129,10 @@ export function PlanComptableClient({
           return c.autorise_saisie !== false;
         case "actif":
           return c.actif;
+        case "report":
+          return reportCompte(c.classe);
+        case "lettrable":
+          return lettrableCompte(c.classe);
         default:
           return "";
       }
@@ -448,7 +460,7 @@ export function PlanComptableClient({
           <BoutonCsv
             label="Exporter le plan CSV"
             nomFichier="plan-comptable.csv"
-            entetes={["numero", "libelle", "classe", "type", "sens", "devise", "saisie", "actif"]}
+            entetes={["numero", "libelle", "classe", "type", "sens", "devise", "saisie", "actif", "report", "lettrable"]}
             lignes={triPlan.lignesTriees.map((row) => [
               row.compte.numero,
               row.compte.libelle,
@@ -458,6 +470,8 @@ export function PlanComptableClient({
               libelleDevisesCompte(row.compte),
               row.compte.autorise_saisie === false ? "Non" : "Oui",
               row.compte.actif ? "Oui" : "Non",
+              reportCompte(row.compte.classe),
+              lettrableCompte(row.compte.classe),
             ])}
           />
         </div>
@@ -490,6 +504,12 @@ export function PlanComptableClient({
               </ThTri>
               <ThTri cle="actif" tri={triPlan.tri} onTri={triPlan.changerTri}>
                 Actif
+              </ThTri>
+              <ThTri cle="report" tri={triPlan.tri} onTri={triPlan.changerTri}>
+                Report
+              </ThTri>
+              <ThTri cle="lettrable" tri={triPlan.tri} onTri={triPlan.changerTri}>
+                Lettrable
               </ThTri>
               {canWrite ? <th>Actions</th> : null}
             </tr>
@@ -579,6 +599,8 @@ export function PlanComptableClient({
                     </td>
                     <td>{c.autorise_saisie === false ? "Non" : "Oui"}</td>
                     <td>{c.actif ? "Oui" : "Non"}</td>
+                    <td>{reportCompte(c.classe)}</td>
+                    <td>{lettrableCompte(c.classe)}</td>
                     <td>
                       <div className="actions">
                         <button
@@ -623,6 +645,8 @@ export function PlanComptableClient({
                     <td>{libelleDevisesCompte(c)}</td>
                     <td>{c.autorise_saisie === false ? "Non" : "Oui"}</td>
                     <td>{c.actif ? "Oui" : "Non"}</td>
+                    <td>{reportCompte(c.classe)}</td>
+                    <td>{lettrableCompte(c.classe)}</td>
                     {canWrite ? (
                       <td>
                         <div className="actions">
