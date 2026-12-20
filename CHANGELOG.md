@@ -13,6 +13,10 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.64 — 20 déc. 2026
+- Bilan et compte de résultat : les colonnes N−1 suivent les mêmes filtres projet, fonds et bailleur que l’exercice en cours.
+- Synchronisation des applications : les lignes d’écriture emportent aussi le fonds et le bailleur.
+
 ### 0.1.63 — 20 déc. 2026
 - Grand livre, balance et états financiers : filtres projet, fonds et bailleur. CDF et USD restent séparés. Les recoupements d’états suivent le même filtre.
 
@@ -373,6 +377,9 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.64 — 20 déc. 2026
+- Grand livre, balance et états : filtres projet, fonds et bailleur. Les colonnes N−1 des états suivent le même filtre.
+
 ### 0.1.26 — 19 déc. 2026 00:47
 - Tag source : `windows-v0.1.26` → `1f85743`
 - Branche : `cursor/dinac-fonds-apps-parity-29fa`
@@ -417,6 +424,9 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.64 — 20 déc. 2026
+- Grand livre, balance et états : filtres projet, fonds et bailleur.
 
 ### 0.1.17 — 19 déc. 2026 00:47
 - Tag source (dépôt windows, code apps) : `android-v0.1.17` → `1f85743`

@@ -207,6 +207,9 @@ export async function getBilanSycebnl(opts?: {
       dateDebut: n1.date_debut,
       dateFin: n1.date_fin,
       exerciceId: n1.id,
+      axeProjetId,
+      axeFondsId,
+      axeBailleurId,
     });
     bilanN1 = computeBilanSycebnl(ecrituresPrev, comptes.rows, {
       date: n1.date_fin,
