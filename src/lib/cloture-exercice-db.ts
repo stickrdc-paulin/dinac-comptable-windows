@@ -276,7 +276,7 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
   const created = await withTransaction(async (q) => {
     const ins = await q<{ id: string }>(
       `INSERT INTO exercices (code, libelle, date_debut, date_fin, cloture)
-       VALUES ($1, $2, $3::date, $4::date, FALSE)
+       VALUES ($1, $2, $3::date, $4::date, TRUE)
        RETURNING id`,
       [suivant.code, suivant.libelle, suivant.dateDebut, suivant.dateFin]
     );
@@ -289,6 +289,10 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
     );
     return ins.rows[0];
   });
+
+  await query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+    `dinac-cloture:${created.id}`,
+  ]);
 
   const reports: { devise: string; ecritureId: string; numero: number }[] = [];
   try {
@@ -307,6 +311,7 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
           "Reports à-nouveaux de clôture d’exercice — soldes natifs, sans conversion",
         skipAutoNeutralisation: true,
         reportsAnouveau: true,
+        exerciceId: created.id,
         lignes: piece.lignes.map((l) => ({
           compteId: l.compteId,
           libelle: l.libelle,
@@ -323,7 +328,22 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
         numero: posted.numero,
       });
     }
+    await query(
+      `UPDATE exercices SET cloture = FALSE WHERE id = $1 AND code = $2`,
+      [created.id, suivant.code]
+    );
   } catch (e) {
+    await query(
+      `UPDATE exercices
+       SET cloture = FALSE, reports_exercice_suivant_id = NULL
+       WHERE id = $1`,
+      [source.id]
+    );
+    await query(
+      `DELETE FROM lignes_ecriture
+       WHERE ecriture_id IN (SELECT id FROM ecritures WHERE exercice_id = $1)`,
+      [created.id]
+    ).catch(() => undefined);
     await query(
       `DELETE FROM ecritures WHERE exercice_id = $1`,
       [created.id]
@@ -332,12 +352,6 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
       created.id,
       suivant.code,
     ]).catch(() => undefined);
-    await query(
-      `UPDATE exercices
-       SET cloture = FALSE, reports_exercice_suivant_id = NULL
-       WHERE id = $1`,
-      [source.id]
-    );
     throw e;
   }
 

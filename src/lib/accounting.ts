@@ -113,21 +113,39 @@ export async function createEcritureEquilibree(input: {
    * Le solde USD reste en USD. Journaux encore ouverts.
    */
   reevaluationDevises?: boolean;
+  /**
+   * Exercice cible des reports à-nouveaux, encore fermé tant que
+   * les reports ne sont pas tous écrits.
+   */
+  exerciceId?: string;
 }) {
   assertCanalJournal(input.canal);
   await ensureSycebnlSchema();
   const poster = () => withTransaction(async (q) => {
-    const exercice = await q<{
-      id: string;
-      date_debut: string;
-      date_fin: string;
-      code: string;
-      journaux_clotures: boolean;
-    }>(
-      `SELECT id, date_debut::text, date_fin::text, code,
-              COALESCE(journaux_clotures, FALSE) AS journaux_clotures
-       FROM exercices WHERE cloture = FALSE ORDER BY date_debut DESC LIMIT 1`
-    );
+    const exercice = input.reportsAnouveau && input.exerciceId
+      ? await q<{
+          id: string;
+          date_debut: string;
+          date_fin: string;
+          code: string;
+          journaux_clotures: boolean;
+        }>(
+          `SELECT id, date_debut::text, date_fin::text, code,
+                  COALESCE(journaux_clotures, FALSE) AS journaux_clotures
+           FROM exercices WHERE id = $1`,
+          [input.exerciceId]
+        )
+      : await q<{
+          id: string;
+          date_debut: string;
+          date_fin: string;
+          code: string;
+          journaux_clotures: boolean;
+        }>(
+          `SELECT id, date_debut::text, date_fin::text, code,
+                  COALESCE(journaux_clotures, FALSE) AS journaux_clotures
+           FROM exercices WHERE cloture = FALSE ORDER BY date_debut DESC LIMIT 1`
+        );
     if (!exercice.rows[0]) throw new Error("AUCUN_EXERCICE");
     if (exercice.rows[0].journaux_clotures && !input.reportsAnouveau) {
       throw new Error("JOURNAUX_CLOTURES");
@@ -803,7 +821,19 @@ export async function createEcritureEquilibree(input: {
     `SELECT id FROM exercices WHERE cloture = FALSE ORDER BY date_debut DESC LIMIT 1`
   );
   if (!ouvert.rows[0]) throw new Error("AUCUN_EXERCICE");
-  return withAdvisoryLock(`dinac-cloture:${ouvert.rows[0].id}`, poster);
+  const premierId = ouvert.rows[0].id;
+  return withAdvisoryLock(`dinac-cloture:${premierId}`, async () => {
+    const actuel = await query<{ id: string }>(
+      `SELECT id FROM exercices WHERE cloture = FALSE ORDER BY date_debut DESC LIMIT 1`
+    );
+    if (!actuel.rows[0]) throw new Error("AUCUN_EXERCICE");
+    if (actuel.rows[0].id !== premierId) {
+      await query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+        `dinac-cloture:${actuel.rows[0].id}`,
+      ]);
+    }
+    return poster();
+  });
 }
 
 async function insererOdQuotePart(
