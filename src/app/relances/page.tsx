@@ -5,6 +5,7 @@ import { dateDuJourLubumbashi } from "@/lib/saisie-assistee";
 import { formatMontantDevise } from "@/lib/currency";
 import { soldesRelance, texteRelance } from "@/lib/relances-tiers";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
+import { RelancesExport } from "./RelancesExport";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +69,21 @@ export default async function RelancesPage() {
         et n’écrit aucune pièce. Au {aujourdhui}.
       </p>
       <p className="no-print">
-        <BoutonImprimer label="Imprimer les relances" />
+        <BoutonImprimer label="Imprimer les relances" />{" "}
+        <RelancesExport
+          lignes={soldes.map((s) => {
+            const t = parId.get(s.tiersId);
+            return {
+              tiers: t ? `${t.code} — ${t.nom}` : s.tiersId,
+              type: t?.type_tiers || "",
+              devise: s.devise,
+              solde: formatMontantDevise(s.solde, s.devise),
+              plusAncienne: s.plusAncienne,
+              jours: s.jours,
+              relance: s.jours >= 30 ? "Relance à préparer" : "Suivi en cours",
+            };
+          })}
+        />
       </p>
       <table className="table">
         <thead>

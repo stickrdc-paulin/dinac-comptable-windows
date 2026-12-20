@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.71 — 20 déc. 2026
+- Balance : colonnes Solde débiteur et Solde créditeur, CDF et USD séparés. Les totaux suivent les mêmes colonnes.
+- Plan : colonnes Report et Lettrable. Le plan SYCEBNL reste inchangé.
+- Saisie assistée : impression du brouillard.
+- Relances : export CSV. CDF et USD restent séparés.
+
 ### 0.1.70 — 20 déc. 2026
 - Lettrage des comptes : recherche par pièce, libellé, numéro ou code de lettrage, et export CSV des mouvements affichés. Changer le filtre vide la sélection.
 - Auxiliaire : colonne Pièce, recherche, export CSV. CDF et USD restent séparés dans les totaux.

@@ -48,6 +48,14 @@ function fmt(n: number, devise: DeviseCode) {
   return formatMontantDevise(n, devise);
 }
 
+function soldeDebiteur(n: number) {
+  return n > 0 ? n : 0;
+}
+
+function soldeCrediteur(n: number) {
+  return n < 0 ? -n : 0;
+}
+
 /** Une ligne = un compte ; soldes CDF et USD côte à côte (pas de contrevaleur). */
 function pivotParCompte(lignes: Ligne[]): LigneUnite[] {
   const map = new Map<string, LigneUnite>();
@@ -147,6 +155,10 @@ export function BalanceClient({
           return u.creditCdf;
         case "clotureCdf":
           return u.clotureCdf;
+        case "sdCdf":
+          return soldeDebiteur(u.clotureCdf);
+        case "scCdf":
+          return soldeCrediteur(u.clotureCdf);
         case "n1Cdf":
           return u.n1Cdf;
         case "ouvUsd":
@@ -157,6 +169,10 @@ export function BalanceClient({
           return u.creditUsd;
         case "clotureUsd":
           return u.clotureUsd;
+        case "sdUsd":
+          return soldeDebiteur(u.clotureUsd);
+        case "scUsd":
+          return soldeCrediteur(u.clotureUsd);
         case "n1Usd":
           return u.n1Usd;
         default:
@@ -169,11 +185,15 @@ export function BalanceClient({
       debitCdf: "nombre",
       creditCdf: "nombre",
       clotureCdf: "nombre",
+      sdCdf: "nombre",
+      scCdf: "nombre",
       n1Cdf: "nombre",
       ouvUsd: "nombre",
       debitUsd: "nombre",
       creditUsd: "nombre",
       clotureUsd: "nombre",
+      sdUsd: "nombre",
+      scUsd: "nombre",
       n1Usd: "nombre",
     }
   );
@@ -184,9 +204,11 @@ export function BalanceClient({
       d: s.d + u.debitCdf,
       c: s.c + u.creditCdf,
       cloture: s.cloture + u.clotureCdf,
+      sd: s.sd + soldeDebiteur(u.clotureCdf),
+      sc: s.sc + soldeCrediteur(u.clotureCdf),
       n1: s.n1 + u.n1Cdf,
     }),
-    { o: 0, d: 0, c: 0, cloture: 0, n1: 0 }
+    { o: 0, d: 0, c: 0, cloture: 0, sd: 0, sc: 0, n1: 0 }
   );
   const totUsd = unites.reduce(
     (s, u) => ({
@@ -194,9 +216,11 @@ export function BalanceClient({
       d: s.d + u.debitUsd,
       c: s.c + u.creditUsd,
       cloture: s.cloture + u.clotureUsd,
+      sd: s.sd + soldeDebiteur(u.clotureUsd),
+      sc: s.sc + soldeCrediteur(u.clotureUsd),
       n1: s.n1 + u.n1Usd,
     }),
-    { o: 0, d: 0, c: 0, cloture: 0, n1: 0 }
+    { o: 0, d: 0, c: 0, cloture: 0, sd: 0, sc: 0, n1: 0 }
   );
 
   function applyFilters(form: HTMLFormElement) {
@@ -289,10 +313,14 @@ export function BalanceClient({
               "debit_cdf",
               "credit_cdf",
               "cloture_cdf",
+              "solde_debiteur_cdf",
+              "solde_crediteur_cdf",
               "ouverture_usd",
               "debit_usd",
               "credit_usd",
               "cloture_usd",
+              "solde_debiteur_usd",
+              "solde_crediteur_usd",
             ]}
             lignes={unitesFiltrees.map((u) => [
               u.numero,
@@ -301,10 +329,14 @@ export function BalanceClient({
               u.debitCdf,
               u.creditCdf,
               u.clotureCdf,
+              soldeDebiteur(u.clotureCdf),
+              soldeCrediteur(u.clotureCdf),
               u.ouvUsd,
               u.debitUsd,
               u.creditUsd,
               u.clotureUsd,
+              soldeDebiteur(u.clotureUsd),
+              soldeCrediteur(u.clotureUsd),
             ])}
           />
         </form>
@@ -337,10 +369,10 @@ export function BalanceClient({
               >
                 Libellé
               </ThTri>
-              <th colSpan={comparatifN1 ? 5 : 4} style={{ textAlign: "center" }}>
+              <th colSpan={comparatifN1 ? 7 : 6} style={{ textAlign: "center" }}>
                 CDF
               </th>
-              <th colSpan={comparatifN1 ? 5 : 4} style={{ textAlign: "center" }}>
+              <th colSpan={comparatifN1 ? 7 : 6} style={{ textAlign: "center" }}>
                 USD
               </th>
             </tr>
@@ -356,6 +388,12 @@ export function BalanceClient({
               </ThTri>
               <ThTri cle="clotureCdf" tri={tri.tri} onTri={tri.changerTri} className="num">
                 Clôture
+              </ThTri>
+              <ThTri cle="sdCdf" tri={tri.tri} onTri={tri.changerTri} className="num">
+                Solde débiteur
+              </ThTri>
+              <ThTri cle="scCdf" tri={tri.tri} onTri={tri.changerTri} className="num">
+                Solde créditeur
               </ThTri>
               {comparatifN1 ? (
                 <ThTri cle="n1Cdf" tri={tri.tri} onTri={tri.changerTri} className="num">
@@ -373,6 +411,12 @@ export function BalanceClient({
               </ThTri>
               <ThTri cle="clotureUsd" tri={tri.tri} onTri={tri.changerTri} className="num">
                 Clôture
+              </ThTri>
+              <ThTri cle="sdUsd" tri={tri.tri} onTri={tri.changerTri} className="num">
+                Solde débiteur
+              </ThTri>
+              <ThTri cle="scUsd" tri={tri.tri} onTri={tri.changerTri} className="num">
+                Solde créditeur
               </ThTri>
               {comparatifN1 ? (
                 <ThTri cle="n1Usd" tri={tri.tri} onTri={tri.changerTri} className="num">
@@ -396,6 +440,8 @@ export function BalanceClient({
                 <td className="num">{fmt(u.debitCdf, "CDF")}</td>
                 <td className="num">{fmt(u.creditCdf, "CDF")}</td>
                 <td className="num">{fmt(u.clotureCdf, "CDF")}</td>
+                <td className="num">{fmt(soldeDebiteur(u.clotureCdf), "CDF")}</td>
+                <td className="num">{fmt(soldeCrediteur(u.clotureCdf), "CDF")}</td>
                 {comparatifN1 ? (
                   <td className="num">{fmt(u.n1Cdf, "CDF")}</td>
                 ) : null}
@@ -403,6 +449,8 @@ export function BalanceClient({
                 <td className="num">{fmt(u.debitUsd, "USD")}</td>
                 <td className="num">{fmt(u.creditUsd, "USD")}</td>
                 <td className="num">{fmt(u.clotureUsd, "USD")}</td>
+                <td className="num">{fmt(soldeDebiteur(u.clotureUsd), "USD")}</td>
+                <td className="num">{fmt(soldeCrediteur(u.clotureUsd), "USD")}</td>
                 {comparatifN1 ? (
                   <td className="num">{fmt(u.n1Usd, "USD")}</td>
                 ) : null}
@@ -410,7 +458,7 @@ export function BalanceClient({
             ))}
             {unites.length === 0 ? (
               <tr>
-                <td colSpan={comparatifN1 ? 12 : 10} className="muted">
+                <td colSpan={comparatifN1 ? 16 : 14} className="muted">
                   Aucun compte sur l&apos;exercice.
                 </td>
               </tr>
@@ -423,6 +471,8 @@ export function BalanceClient({
               <th className="num">{fmt(totCdf.d, "CDF")}</th>
               <th className="num">{fmt(totCdf.c, "CDF")}</th>
               <th className="num">{fmt(totCdf.cloture, "CDF")}</th>
+              <th className="num">{fmt(totCdf.sd, "CDF")}</th>
+              <th className="num">{fmt(totCdf.sc, "CDF")}</th>
               {comparatifN1 ? (
                 <th className="num">{fmt(totCdf.n1, "CDF")}</th>
               ) : null}
@@ -430,6 +480,8 @@ export function BalanceClient({
               <th className="num">{fmt(totUsd.d, "USD")}</th>
               <th className="num">{fmt(totUsd.c, "USD")}</th>
               <th className="num">{fmt(totUsd.cloture, "USD")}</th>
+              <th className="num">{fmt(totUsd.sd, "USD")}</th>
+              <th className="num">{fmt(totUsd.sc, "USD")}</th>
               {comparatifN1 ? (
                 <th className="num">{fmt(totUsd.n1, "USD")}</th>
               ) : null}
