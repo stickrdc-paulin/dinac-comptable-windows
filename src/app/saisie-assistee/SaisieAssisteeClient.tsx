@@ -94,11 +94,11 @@ export function SaisieAssisteeClient({
         : [...JOURNAUX],
     [journauxAutorises]
   );
-  const [journalCode, setJournalCode] = useState(
+  const [journalCode, setJournalCode] = useState<string>(
     journauxOuverts.includes("OD") ? "OD" : journauxOuverts[0] || "OD"
   );
   useEffect(() => {
-    if (!journauxOuverts.includes(journalCode as (typeof JOURNAUX)[number])) {
+    if (!(journauxOuverts as readonly string[]).includes(journalCode)) {
       setJournalCode(journauxOuverts[0] || "OD");
     }
   }, [journauxOuverts, journalCode]);
