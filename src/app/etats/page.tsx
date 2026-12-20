@@ -58,11 +58,13 @@ async function loadCdrN1(
     axeFondsId: axeFondsId || undefined,
     axeBailleurId: axeBailleurId || undefined,
   });
+  const estUsd = (l: { devise?: string }) =>
+    String(l.devise || "CDF").toUpperCase() === "USD";
   const totalChargesN1 = prevEtat.rows
-    .filter((l) => l.classe === 6)
+    .filter((l) => l.classe === 6 && !estUsd(l))
     .reduce((s, l) => s + Number(l.total_debit) - Number(l.total_credit), 0);
   const totalProduitsN1 = prevEtat.rows
-    .filter((l) => l.classe === 7)
+    .filter((l) => l.classe === 7 && !estUsd(l))
     .reduce((s, l) => s + Number(l.total_credit) - Number(l.total_debit), 0);
   return {
     totalChargesN1,
@@ -240,13 +242,6 @@ export default async function EtatsPage({
     );
   }
 
-  const totalCharges = lignes
-    .filter((l) => l.classe === 6)
-    .reduce((s, l) => s + Number(l.total_debit) - Number(l.total_credit), 0);
-  const totalProduits = lignes
-    .filter((l) => l.classe === 7)
-    .reduce((s, l) => s + Number(l.total_credit) - Number(l.total_debit), 0);
-
   const sousTitre = TYPES_5.has(type)
     ? "Cinq états financiers SYCEBNL projet / ONG"
     : "Consultation complémentaire";
@@ -271,9 +266,6 @@ export default async function EtatsPage({
         axesBailleur={axesBailleur}
         lignes={lignes}
         lignesBalance={lignesBalance}
-        totalCharges={totalCharges}
-        totalProduits={totalProduits}
-        resultat={totalProduits - totalCharges}
         bilan={bilan}
         emploisRessources={emploisRessources}
         compteExploitation={compteExploitation}

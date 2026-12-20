@@ -1022,6 +1022,12 @@ textarea:focus {
   gap: 0.25rem 0.35rem;
 }
 
+.saisie-journaux a.btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .saisie-souschoix {
   display: flex;
   flex-wrap: wrap;

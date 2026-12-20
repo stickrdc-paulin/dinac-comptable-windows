@@ -1672,7 +1672,7 @@ function LignesConsultationBlock({
           {tri.lignesTriees.map((l) => {
             const devise = (l.devise || "CDF").toUpperCase();
             return (
-              <tr key={`${titre}-${l.numero}`}>
+              <tr key={`${titre}-${l.numero}-${devise}`}>
                 <td>
                   <NumeroCompte numero={l.numero} />
                 </td>
@@ -1710,23 +1710,50 @@ function LignesConsultationBlock({
   );
 }
 
+function deviseLigneEtat(l: { devise?: string }) {
+  return String(l.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF";
+}
+
+function totauxCdrNatif(lignes: Ligne[]) {
+  let chargesCdf = 0;
+  let chargesUsd = 0;
+  let produitsCdf = 0;
+  let produitsUsd = 0;
+  for (const l of lignes) {
+    const usd = deviseLigneEtat(l) === "USD";
+    if (l.classe === 6) {
+      const montant = Number(l.total_debit) - Number(l.total_credit);
+      if (usd) chargesUsd += montant;
+      else chargesCdf += montant;
+    }
+    if (l.classe === 7) {
+      const montant = Number(l.total_credit) - Number(l.total_debit);
+      if (usd) produitsUsd += montant;
+      else produitsCdf += montant;
+    }
+  }
+  return {
+    chargesCdf,
+    chargesUsd,
+    produitsCdf,
+    produitsUsd,
+    resultatCdf: produitsCdf - chargesCdf,
+    resultatUsd: produitsUsd - chargesUsd,
+  };
+}
+
 function CdrBlock({
   lignes,
-  totalCharges,
-  totalProduits,
-  resultat,
   totalChargesN1,
   totalProduitsN1,
   resultatN1,
 }: {
   lignes: Ligne[];
-  totalCharges: number;
-  totalProduits: number;
-  resultat: number;
   totalChargesN1?: number;
   totalProduitsN1?: number;
   resultatN1?: number;
 }) {
+  const totaux = totauxCdrNatif(lignes);
   const tri = useTriTableau(
     lignes,
     (l, cle) => {
@@ -1737,12 +1764,14 @@ function CdrBlock({
           return l.libelle;
         case "classe":
           return l.classe;
+        case "devise":
+          return deviseLigneEtat(l);
         case "debit":
-          return Number(l.total_debit || 0);
+          return montantDeviseTri(l.total_debit, l.devise);
         case "credit":
-          return Number(l.total_credit || 0);
+          return montantDeviseTri(l.total_credit, l.devise);
         case "solde":
-          return Number(l.solde || 0);
+          return montantDeviseTri(l.solde, l.devise);
         default:
           return "";
       }
@@ -1760,6 +1789,7 @@ function CdrBlock({
         DINAC · Comptabilité OHADA SYCEBNL
       </div>
       <h2>Compte de résultat (CDR) — classes 6 et 7</h2>
+      <p className="muted">CDF et USD restent séparés. Aucun total ne mélange les deux devises.</p>
       <table className="table">
         <thead>
           <tr>
@@ -1771,6 +1801,9 @@ function CdrBlock({
             </ThTri>
             <ThTri cle="classe" tri={tri.tri} onTri={tri.changerTri}>
               Classe
+            </ThTri>
+            <ThTri cle="devise" tri={tri.tri} onTri={tri.changerTri}>
+              Devise
             </ThTri>
             <ThTri
               cle="debit"
@@ -1799,31 +1832,37 @@ function CdrBlock({
           </tr>
         </thead>
         <tbody>
-          {tri.lignesTriees.map((l) => (
-            <tr key={`cdr-${l.numero}`}>
-              <td>
-                <NumeroCompte numero={l.numero} />
-              </td>
-              <td>{l.libelle}</td>
-              <td>{l.classe}</td>
-              <td className="num">{money(Number(l.total_debit), "CDF")}</td>
-              <td className="num">{money(Number(l.total_credit), "CDF")}</td>
-              <td className="num">{money(Number(l.solde), "CDF")}</td>
-            </tr>
-          ))}
+          {tri.lignesTriees.map((l) => {
+            const devise = deviseLigneEtat(l);
+            return (
+              <tr key={`cdr-${l.numero}-${devise}`}>
+                <td>
+                  <NumeroCompte numero={l.numero} />
+                </td>
+                <td>{l.libelle}</td>
+                <td>{l.classe}</td>
+                <td>{devise}</td>
+                <td className="num">{money(Number(l.total_debit), devise)}</td>
+                <td className="num">{money(Number(l.total_credit), devise)}</td>
+                <td className="num">{money(Number(l.solde), devise)}</td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       <div className="grid-form" style={{ marginTop: "0.75rem" }}>
         <div>
           <span className="muted">Total charges N</span>
-          <div className="num">{money(totalCharges, "CDF")}</div>
+          <div className="num">{money(totaux.chargesCdf, "CDF")}</div>
+          <div className="num">{money(totaux.chargesUsd, "USD")}</div>
           {typeof totalChargesN1 === "number" ? (
             <div className="muted">N−1 : {money(totalChargesN1, "CDF")}</div>
           ) : null}
         </div>
         <div>
           <span className="muted">Total produits N</span>
-          <div className="num">{money(totalProduits, "CDF")}</div>
+          <div className="num">{money(totaux.produitsCdf, "CDF")}</div>
+          <div className="num">{money(totaux.produitsUsd, "USD")}</div>
           {typeof totalProduitsN1 === "number" ? (
             <div className="muted">N−1 : {money(totalProduitsN1, "CDF")}</div>
           ) : null}
@@ -1831,7 +1870,10 @@ function CdrBlock({
         <div>
           <span className="muted">Résultat N</span>
           <div className="num">
-            <strong>{money(resultat, "CDF")}</strong>
+            <strong>{money(totaux.resultatCdf, "CDF")}</strong>
+          </div>
+          <div className="num">
+            <strong>{money(totaux.resultatUsd, "USD")}</strong>
           </div>
           {typeof resultatN1 === "number" ? (
             <div className="muted">N−1 : {money(resultatN1, "CDF")}</div>
@@ -1854,9 +1896,6 @@ export function EtatsClient({
   axesBailleur,
   lignes,
   lignesBalance = [],
-  totalCharges,
-  totalProduits,
-  resultat,
   bilan,
   emploisRessources,
   compteExploitation,
@@ -1878,9 +1917,6 @@ export function EtatsClient({
   axesBailleur: AxeProjet[];
   lignes: Ligne[];
   lignesBalance?: Ligne[];
-  totalCharges: number;
-  totalProduits: number;
-  resultat: number;
   bilan: Bilan | null;
   emploisRessources: EmploisRessources | null;
   compteExploitation: CompteExploitation | null;
@@ -2129,9 +2165,6 @@ export function EtatsClient({
       {showCdr ? (
         <CdrBlock
           lignes={lignes}
-          totalCharges={totalCharges}
-          totalProduits={totalProduits}
-          resultat={resultat}
           totalChargesN1={totalChargesN1}
           totalProduitsN1={totalProduitsN1}
           resultatN1={resultatN1}

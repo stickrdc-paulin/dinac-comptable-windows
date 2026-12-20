@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.76 — 20 déc. 2026
+- Compte de résultat : colonne Devise, montants CDF ou USD, totaux séparés. L’export CSV garde la devise.
+- Saisie assistée : le journal ouvre la pièce tout de suite. Les pièces déjà dans les livres et l’extourne restent repliées. Les comptes démo restent en place.
+- Cette version ne clôture pas 2026, ne touche pas la pièce 290888 et ne fusionne pas `main`.
+
 ### 0.1.75 — 20 déc. 2026
 - Plan : nature du compte, soldes CDF et USD, filtre par classe, bouton Interroger vers le grand livre.
 - Clôture : contrôles avant clôture (brouillard et pièces non équilibrées), journal Reports à-nouveaux toujours visible, export CSV. L’exercice 2026 reste ouvert.
