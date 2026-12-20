@@ -120,7 +120,9 @@ export function AppShell({
           <div className="topbar-left">
             <span className="exercice-chip" title={exercice?.libelle || "Aucun exercice"}>
               {exercice
-                ? `Exercice ${exercice.code} · ouvert`
+                ? exercice.journauxClotures
+                  ? `Exercice ${exercice.code} · journaux clos`
+                  : `Exercice ${exercice.code} · ouvert`
                 : "Aucun exercice ouvert"}
             </span>
             {exercice ? (

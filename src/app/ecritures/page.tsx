@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { canSaisirEcritures } from "@/lib/roles";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { getTauxPairJour } from "@/lib/taux-change";
+import { getExerciceCourant } from "@/lib/exercice";
 import { EcrituresClient } from "./EcrituresClient";
 
 export default async function EcrituresPage({
@@ -16,6 +17,8 @@ export default async function EcrituresPage({
   const journalInitial = sp.journal || "";
 
   await ensureSycebnlSchema();
+  const exercice = await getExerciceCourant();
+  const journauxClotures = Boolean(exercice?.journauxClotures);
   const today = new Date().toISOString().slice(0, 10);
   const tauxPair = await getTauxPairJour(today);
 
@@ -135,12 +138,20 @@ export default async function EcrituresPage({
         et un autre compte de trésorerie. Les lignes ajoutées suivent la
         devise de la pièce. Plan comptable centralisé, axes, pièces jointes.
       </p>
+      {journauxClotures ? (
+        <p className="error">
+          Les journaux de l’exercice {exercice?.code} sont clos. Aucune nouvelle
+          pièce n’est acceptée. Voir Clôture d’exercice.
+        </p>
+      ) : null}
       <EcrituresClient
         comptes={comptes.rows}
         journaux={journaux.rows}
         axes={axes.rows}
         ecritures={ecritures.rows}
-        canWrite={user ? canSaisirEcritures(user.role) : false}
+        canWrite={
+          Boolean(user && canSaisirEcritures(user.role) && !journauxClotures)
+        }
         journalInitial={journalInitial}
         tauxAchatUsdInitial={tauxPair.tauxAchatUsd}
         tauxVenteUsdInitial={tauxPair.tauxVenteUsd}

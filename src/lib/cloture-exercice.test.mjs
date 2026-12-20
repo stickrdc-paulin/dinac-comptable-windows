@@ -1,0 +1,157 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  construireAssistantReports,
+  datesExerciceSuivant,
+  ligneDepuisSolde,
+} from "./cloture-exercice.ts";
+
+const banque = {
+  compteId: "bq",
+  numero: "521000",
+  libelle: "Banque",
+  classe: 5,
+  typeCompte: "actif",
+  devise: "USD",
+  debit: 1000,
+  credit: 0,
+};
+const fonds = {
+  compteId: "fd",
+  numero: "162000",
+  libelle: "Fonds affectés",
+  classe: 1,
+  typeCompte: "passif",
+  devise: "USD",
+  debit: 0,
+  credit: 1000,
+};
+const caisseCdf = {
+  compteId: "ca",
+  numero: "531000",
+  libelle: "Caisse",
+  classe: 5,
+  typeCompte: "actif",
+  devise: "CDF",
+  debit: 2300,
+  credit: 0,
+};
+const fondsCdf = {
+  compteId: "fp",
+  numero: "101000",
+  libelle: "Fonds propres",
+  classe: 1,
+  typeCompte: "passif",
+  devise: "CDF",
+  debit: 0,
+  credit: 2300,
+};
+const charge = {
+  compteId: "ch",
+  numero: "601000",
+  libelle: "Achats",
+  classe: 6,
+  typeCompte: "charge",
+  devise: "CDF",
+  debit: 500,
+  credit: 0,
+};
+const produit = {
+  compteId: "pr",
+  numero: "702000",
+  libelle: "Quote-part",
+  classe: 7,
+  typeCompte: "produit",
+  devise: "CDF",
+  debit: 0,
+  credit: 500,
+};
+
+test("un solde débiteur se reporte au débit, un créditeur au crédit", () => {
+  assert.deepEqual(ligneDepuisSolde(1000), { debit: 1000, credit: 0 });
+  assert.deepEqual(ligneDepuisSolde(-250.5), { debit: 0, credit: 250.5 });
+  assert.equal(ligneDepuisSolde(0), null);
+});
+
+test("reports USD et CDF séparés, sans conversion, pièce Stick 1000 USD", () => {
+  const assistant = construireAssistantReports({
+    soldes: [banque, fonds, caisseCdf, fondsCdf],
+    compteResultat: { id: "r", numero: "165000", libelle: "Fonds non consommés" },
+  });
+  assert.equal(assistant.pret, true);
+  assert.equal(assistant.pieces.length, 2);
+  const usd = assistant.pieces.find((p) => p.devise === "USD");
+  const cdf = assistant.pieces.find((p) => p.devise === "CDF");
+  assert.ok(usd);
+  assert.ok(cdf);
+  assert.equal(usd.equilibre, true);
+  assert.equal(cdf.equilibre, true);
+  assert.equal(usd.totalDebit, 1000);
+  assert.equal(cdf.totalDebit, 2300);
+  const ligneUsd = usd.lignes.find((l) => l.numero === "521000");
+  assert.equal(ligneUsd.devise, "USD");
+  assert.equal(ligneUsd.debit, 1000);
+  assert.equal(
+    usd.lignes.some((l) => l.devise === "CDF"),
+    false
+  );
+});
+
+test("charges et produits ne sont pas reportés ; le résultat équilibre la pièce", () => {
+  const assistant = construireAssistantReports({
+    soldes: [
+      { ...caisseCdf, debit: 1800 },
+      fondsCdf,
+      charge,
+    ],
+    compteResultat: { id: "r", numero: "165000", libelle: "Fonds non consommés" },
+  });
+  assert.equal(assistant.resultatCdf, -500);
+  assert.equal(
+    assistant.lignesBilan.some((l) => l.classe === 6 || l.classe === 7),
+    false
+  );
+  const cdf = assistant.pieces.find((p) => p.devise === "CDF");
+  assert.ok(cdf);
+  const res = cdf.lignes.find((l) => l.resultat);
+  assert.ok(res);
+  assert.equal(res.debit, 500);
+  assert.equal(cdf.equilibre, true);
+});
+
+test("un résultat non nul est porté au compte SYCEBNL, dans la même devise", () => {
+  const assistant = construireAssistantReports({
+    soldes: [
+      { ...caisseCdf, debit: 2800 },
+      fondsCdf,
+      produit,
+    ],
+    compteResultat: { id: "r", numero: "165000", libelle: "Fonds non consommés" },
+  });
+  assert.equal(assistant.resultatCdf, 500);
+  const cdf = assistant.pieces.find((p) => p.devise === "CDF");
+  assert.ok(cdf);
+  const res = cdf.lignes.find((l) => l.resultat);
+  assert.ok(res);
+  assert.equal(res.numero, "165000");
+  assert.equal(res.credit, 500);
+  assert.equal(res.devise, "CDF");
+  assert.equal(cdf.equilibre, true);
+});
+
+test("un déséquilibre d’une devise n’est pas compensé par l’autre", () => {
+  const assistant = construireAssistantReports({
+    soldes: [banque, fondsCdf],
+    compteResultat: { id: "r", numero: "165000", libelle: "Fonds non consommés" },
+  });
+  assert.equal(assistant.pret, false);
+  assert.equal(assistant.equilibreUsd, false);
+  assert.equal(assistant.equilibreCdf, false);
+});
+
+test("exercice suivant : lendemain de la date de fin", () => {
+  const n = datesExerciceSuivant("2026-12-31");
+  assert.equal(n.code, "2027");
+  assert.equal(n.dateDebut, "2027-01-01");
+  assert.equal(n.dateFin, "2027-12-31");
+});

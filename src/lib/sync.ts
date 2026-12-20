@@ -121,7 +121,8 @@ export async function pullJournaux() {
 export async function pullExercices() {
   return (
     await query(
-      `SELECT id, code, libelle, date_debut::text, date_fin::text, cloture
+      `SELECT id, code, libelle, date_debut::text, date_fin::text, cloture,
+              COALESCE(journaux_clotures, FALSE) AS journaux_clotures
        FROM exercices ORDER BY date_debut DESC`
     )
   ).rows;

@@ -215,7 +215,11 @@ export function validateEcritureSycebnl(input) {
       toucheAdmin = true;
       debitAdmin = roundMoney(debitAdmin + Number(l.debit || 0));
     }
-    if (isCompteRessource(c) && Number(l.debit) > 0) {
+    if (
+      !input.reportsAnouveau &&
+      isCompteRessource(c) &&
+      Number(l.debit) > 0
+    ) {
       if (!(isCompteQuotePart702(c) && extourne702)) {
         return {
           ok: false,
@@ -226,7 +230,7 @@ export function validateEcritureSycebnl(input) {
     }
   }
 
-  if (touche702 && !toucheAdmin) {
+  if (!input.reportsAnouveau && touche702 && !toucheAdmin) {
     return {
       ok: false,
       code: "QUOTE_PART_SANS_462",
@@ -234,7 +238,11 @@ export function validateEcritureSycebnl(input) {
         "Le compte 702 ne peut être mouvementé qu’avec les fonds d’administration 462/463/464 dans la même pièce.",
     };
   }
-  if (credit702 > 0.009 && debitAdmin + 0.005 < credit702) {
+  if (
+    !input.reportsAnouveau &&
+    credit702 > 0.009 &&
+    debitAdmin + 0.005 < credit702
+  ) {
     return {
       ok: false,
       code: "QUOTE_PART_SANS_462",

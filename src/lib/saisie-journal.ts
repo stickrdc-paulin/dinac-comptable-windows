@@ -435,6 +435,21 @@ export function journauxVisiblesSaisie<
   return visibles;
 }
 
+/** Consultation : les quatre journaux de saisie, plus Reports à-nouveaux s’il existe. */
+export function journauxVisiblesConsultation<
+  T extends { code: string; libelle?: string },
+>(journaux: T[]): { code: string; libelle: string }[] {
+  const visibles = journauxVisiblesSaisie(journaux);
+  const an = journaux.find((j) => codeJournal(j.code) === "AN");
+  if (an) {
+    visibles.push({
+      code: "AN",
+      libelle: an.libelle || "Reports à-nouveaux",
+    });
+  }
+  return visibles;
+}
+
 export function ordonnerJournauxSaisie<T extends { code: string }>(
   journaux: T[]
 ): T[] {

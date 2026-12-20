@@ -100,6 +100,11 @@ export async function createEcritureEquilibree(input: {
   };
   /** Seul le canal journal (saisie / sync de la même saisie) est accepté. */
   canal: CanalEcriture;
+  /**
+   * Reports à-nouveaux : reprend les soldes de bilan tels quels,
+   * sans garde de fonds ni neutralisation 462→702.
+   */
+  reportsAnouveau?: boolean;
 }) {
   assertCanalJournal(input.canal);
   await ensureSycebnlSchema();
@@ -109,11 +114,16 @@ export async function createEcritureEquilibree(input: {
       date_debut: string;
       date_fin: string;
       code: string;
+      journaux_clotures: boolean;
     }>(
-      `SELECT id, date_debut::text, date_fin::text, code
+      `SELECT id, date_debut::text, date_fin::text, code,
+              COALESCE(journaux_clotures, FALSE) AS journaux_clotures
        FROM exercices WHERE cloture = FALSE ORDER BY date_debut DESC LIMIT 1`
     );
     if (!exercice.rows[0]) throw new Error("AUCUN_EXERCICE");
+    if (exercice.rows[0].journaux_clotures && !input.reportsAnouveau) {
+      throw new Error("JOURNAUX_CLOTURES");
+    }
 
     const dateEcriture = String(input.dateEcriture || "").trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateEcriture)) {
@@ -373,6 +383,7 @@ export async function createEcritureEquilibree(input: {
       axeProjetId: input.axeProjetId,
       requireAxeProjet: true,
       ecritureChange: !!input.ecritureChange,
+      reportsAnouveau: !!input.reportsAnouveau,
     }) as { ok: boolean; code?: string };
     if (!syceCheck.ok) throw new Error(syceCheck.code || "ECRITURE_INVALIDE");
 
@@ -421,7 +432,9 @@ export async function createEcritureEquilibree(input: {
       const d = normalizeDevise(row.devise);
       soldesAvant.set(`${row.compte_id}:${d}`, Number(row.solde || 0));
     }
-    const fondsCheck = controlerFondsPrealables({
+    const fondsCheck = input.reportsAnouveau
+      ? { ok: true as const, detail: "" }
+      : controlerFondsPrealables({
       lignes: lignesEnrichies.map((l) => ({
         compteId: l.compteId,
         debit: Number(l.debit || 0),
@@ -461,7 +474,11 @@ export async function createEcritureEquilibree(input: {
       comptesMeta,
       input.axeProjetId || null
     );
-    if (!input.ecritureChange && Object.keys(impactProjet).length > 0) {
+    if (
+      !input.ecritureChange &&
+      !input.reportsAnouveau &&
+      Object.keys(impactProjet).length > 0
+    ) {
       const soldesProjet = await getSoldesFondsParProjets(exercice.rows[0].id);
       const projetCheck = controlerFondsProjetApresPiece({
         soldesAvant: soldesProjet,
@@ -744,7 +761,7 @@ export async function createEcritureEquilibree(input: {
     );
     const chargesEx = roundMoney(Number(qpCtrl.rows[0]?.charges || 0));
     const quoteEx = roundMoney(Number(qpCtrl.rows[0]?.quote || 0));
-    if (quoteEx - Math.max(0, chargesEx) > 0.009) {
+    if (!input.reportsAnouveau && quoteEx - Math.max(0, chargesEx) > 0.009) {
       throw new Error("QUOTE_PART_SANS_EMPLOI");
     }
 

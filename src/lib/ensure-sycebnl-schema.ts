@@ -347,6 +347,20 @@ CREATE TABLE IF NOT EXISTS echeances (
   modifie_le                  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_echeances_date ON echeances(date_echeance);
+
+ALTER TABLE exercices
+  ADD COLUMN IF NOT EXISTS journaux_clotures BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE exercices
+  ADD COLUMN IF NOT EXISTS journaux_clotures_le TIMESTAMPTZ;
+ALTER TABLE exercices
+  ADD COLUMN IF NOT EXISTS journaux_clotures_par UUID REFERENCES utilisateurs(id);
+ALTER TABLE exercices
+  ADD COLUMN IF NOT EXISTS reports_exercice_suivant_id UUID REFERENCES exercices(id);
+
+INSERT INTO journaux (code, libelle, type_journal)
+VALUES ('AN', 'Reports à-nouveaux', 'OD')
+ON CONFLICT (code) DO UPDATE SET
+  libelle = EXCLUDED.libelle;
 `;
 
 export async function ensureSycebnlSchema(): Promise<void> {
