@@ -124,6 +124,11 @@ export function GrandLivreClient({
           <button className="btn" type="submit">
             Afficher
           </button>
+          {compteId ? (
+            <Link className="btn secondary" href={`/lettrage-comptes?compteId=${compteId}`}>
+              Lettrer ce compte
+            </Link>
+          ) : null}
         </form>
       </div>
       <div className="panel">
