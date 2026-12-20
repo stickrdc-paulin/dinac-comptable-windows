@@ -13,6 +13,15 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.74 — 20 déc. 2026
+- Saisie assistée : seule porte de saisie. Saisie d’écritures n’est plus une seconde porte ; `/ecritures` ouvre la Saisie assistée.
+- Journaux de départ : Banque, Caisse, Mobile Money, Opérations diverses, Reports à-nouveaux. Un journal créé ensuite s’ajoute seul.
+- Le journal choisi ouvre la pièce. Paiement, encaissement, change, OD, ligne unique et multi-lignes s’y saisissent.
+- Les dernières écritures restent consultables ici : recherche, impression et export CSV. CDF et USD restent séparés.
+- La consultation des journaux garde les journaux déjà utilisés, y compris les pièces historiques. La pièce 290888 reste à 1 000,00 USD.
+- Brouillard, modèles, abonnements, lot, relevé et extourne restent. La pièce entre dans les livres seulement après validation.
+- Cette version ne clôture pas 2026.
+
 ### 0.1.73 — 20 déc. 2026
 - Saisie : recherche, impression et export CSV des dernières écritures. CDF et USD restent séparés.
 - Auxiliaire : recherche, impression et export CSV de la liste des tiers.

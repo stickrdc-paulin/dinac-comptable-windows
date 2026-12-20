@@ -17,12 +17,12 @@ import {
   lignesAvecSourcesSupplementaires,
   lignesMultiDepuisReglement,
   ordreModesJournal,
-  ordonnerJournauxSaisie,
   prefixeTresoJournal,
   journalEnregistrementTreso,
   journalSaisieDepuisCode,
   journalConsultationDepuisCode,
   journauxVisiblesSaisie,
+  journauxVisiblesConsultation,
   codeJournalAffiche,
   journalLibelleAvecCode,
   libelleJournalAffiche,
@@ -46,14 +46,14 @@ test("le journal caisse, banque ou MM est une trésorerie", () => {
   assert.equal(estJournalTresorerie("TR"), true);
   assert.equal(estJournalTresorerie("AC"), false);
   assert.equal(estJournalTresorerie("OD"), false);
-  assert.equal(journalSaisieDepuisCode("BQ"), "TR");
-  assert.equal(journalSaisieDepuisCode("CA"), "TR");
-  assert.equal(journalSaisieDepuisCode("MM"), "TR");
+  assert.equal(journalSaisieDepuisCode("BQ"), "BQ");
+  assert.equal(journalSaisieDepuisCode("CA"), "CA");
+  assert.equal(journalSaisieDepuisCode("MM"), "MM");
   assert.equal(journalSaisieDepuisCode("VE"), "VE");
   assert.equal(journalConsultationDepuisCode("ET"), "VE");
   assert.equal(journalConsultationDepuisCode("ST"), "AC");
   assert.equal(journalConsultationDepuisCode("OI"), "TR");
-  assert.equal(journalConsultationDepuisCode("VE"), "VE");
+  assert.equal(journalConsultationDepuisCode("BQ"), "BQ");
 });
 
 test("préfixe trésorerie du journal", () => {
@@ -104,12 +104,12 @@ test("Trésorerie propose caisse, banque et mobile money", () => {
 });
 
 test("défaut d’opération : règlement, sens selon le journal", () => {
-  assert.equal(operationDefautJournal("CA"), "reglement");
-  assert.equal(operationDefautJournal("AC"), "reglement");
-  assert.equal(operationDefautJournal("VE"), "reglement");
-  assert.equal(operationDefautJournal("OD"), "reglement");
-  assert.equal(sensDefautJournal("VE"), "ENCAISSEMENT");
-  assert.equal(sensDefautJournal("AC"), "PAIEMENT");
+  assert.equal(operationDefautJournal("CA"), "paiement");
+  assert.equal(operationDefautJournal("BQ"), "paiement");
+  assert.equal(operationDefautJournal("OD"), "od");
+  assert.equal(operationDefautJournal("AN"), "multi");
+  assert.equal(sensDefautJournal("BQ"), "PAIEMENT");
+  assert.equal(sensDefautJournal("OD"), "PAIEMENT");
   assert.equal(MODES_JOURNAL.length, 8);
   assert.deepEqual(
     MODES_JOURNAL.map((m) => m.id),
@@ -124,7 +124,15 @@ test("défaut d’opération : règlement, sens selon le journal", () => {
       "multi",
     ]
   );
-  assert.deepEqual(MODES_JOURNAL_VISIBLES, ["reglement", "change", "cloture"]);
+  assert.deepEqual(MODES_JOURNAL_VISIBLES, [
+    "paiement",
+    "encaissement",
+    "change",
+    "od",
+    "simple",
+    "multi",
+    "cloture",
+  ]);
 });
 
 test("modes moteur inchangés", () => {
@@ -138,72 +146,75 @@ test("modes moteur inchangés", () => {
   assert.equal(modeSaisieDepuisJournal("multi"), "multi");
 });
 
-test("ordre de saisie Entrées Sorties Opérations internes Opérations diverses", () => {
-  const ordered = ordonnerJournauxSaisie([
-    { code: "VE" },
-    { code: "OD" },
-    { code: "CA" },
-    { code: "AC" },
-    { code: "MM" },
-    { code: "BQ" },
-  ]);
-  assert.deepEqual(
-    ordered.map((j) => j.code),
-    ["VE", "AC", "CA", "MM", "BQ", "OD"]
-  );
+test("la porte liste les journaux réels et ajoute un journal créé ensuite", () => {
   assert.deepEqual(
     journauxVisiblesSaisie([
       { code: "VE", libelle: "Ventes" },
-      { code: "OD", libelle: "OD" },
+      { code: "OD", libelle: "Opérations diverses" },
       { code: "CA", libelle: "Caisse" },
       { code: "AC", libelle: "Achats" },
       { code: "MM", libelle: "Mobile Money" },
       { code: "BQ", libelle: "Banque" },
+      { code: "AN", libelle: "Reports à-nouveaux" },
+      { code: "SA", libelle: "Salaires" },
     ]),
     [
-      { code: "VE", libelle: "Entrées de trésorerie" },
-      { code: "AC", libelle: "Sorties de trésorerie" },
-      { code: "TR", libelle: "Opérations internes" },
+      { code: "BQ", libelle: "Banque" },
+      { code: "CA", libelle: "Caisse" },
+      { code: "MM", libelle: "Mobile Money" },
       { code: "OD", libelle: "Opérations diverses" },
+      { code: "AN", libelle: "Reports à-nouveaux" },
+      { code: "SA", libelle: "Salaires" },
     ]
   );
 });
 
-test("le journal ouvre la pièce, sans second choix de porte", () => {
-  for (const code of ["AC", "BQ", "CA", "MM", "OD", "VE", "TR"]) {
+test("la consultation garde les journaux historiques qui portent déjà des pièces", () => {
+  assert.deepEqual(
+    journauxVisiblesConsultation([
+      { code: "VE", libelle: "Ventes" },
+      { code: "AC", libelle: "Achats" },
+      { code: "BQ", libelle: "Banque" },
+      { code: "CA", libelle: "Caisse" },
+      { code: "MM", libelle: "Mobile Money" },
+      { code: "OD", libelle: "Opérations diverses" },
+      { code: "AN", libelle: "Reports à-nouveaux" },
+    ]).map((j) => j.code),
+    ["BQ", "CA", "MM", "OD", "AN", "AC", "VE"]
+  );
+});
+
+test("le journal ouvre la pièce, avec paiement, encaissement, change, OD et lignes", () => {
+  for (const code of ["BQ", "CA", "MM", "OD", "AN"]) {
     assert.deepEqual(ordreModesJournal(code), [
-      "reglement",
+      "paiement",
+      "encaissement",
       "change",
+      "od",
+      "simple",
+      "multi",
       "cloture",
     ]);
-    assert.equal(ordreModesJournal(code).includes("paiement"), false);
-    assert.equal(ordreModesJournal(code).includes("encaissement"), false);
-    assert.equal(ordreModesJournal(code).includes("od"), false);
-    assert.equal(ordreModesJournal(code).includes("simple"), false);
-    assert.equal(ordreModesJournal(code).includes("multi"), false);
   }
 });
 
-test("Sens du règlement seulement sur Opérations diverses", () => {
-  assert.equal(journalMontreSensReglement("VE"), false);
-  assert.equal(journalMontreSensReglement("AC"), false);
-  assert.equal(journalMontreSensReglement("TR"), false);
+test("le sens choisi s’applique dans le journal ouvert", () => {
+  assert.equal(journalMontreSensReglement("BQ"), true);
   assert.equal(journalMontreSensReglement("OD"), true);
-  assert.equal(sensReglementEffectif("VE", "PAIEMENT"), "ENCAISSEMENT");
-  assert.equal(sensReglementEffectif("AC", "ENCAISSEMENT"), "PAIEMENT");
-  assert.equal(sensReglementEffectif("TR", "ENCAISSEMENT"), "PAIEMENT");
+  assert.equal(sensReglementEffectif("BQ", "ENCAISSEMENT"), "ENCAISSEMENT");
+  assert.equal(sensReglementEffectif("CA", "PAIEMENT"), "PAIEMENT");
   assert.equal(sensReglementEffectif("OD", "ENCAISSEMENT"), "ENCAISSEMENT");
   assert.equal(sensReglementEffectif("OD", "PAIEMENT"), "PAIEMENT");
 });
 
 test("Choix des comptes suit Entrées et Sorties", () => {
-  const entrees = libellesChoixComptes("VE", "PAIEMENT");
+  const entrees = libellesChoixComptes("BQ", "ENCAISSEMENT");
   assert.equal(entrees.legend, "Choix des comptes — réception de fonds");
   assert.equal(entrees.compteContrepartie, "Compte de contrepartie");
   assert.equal(entrees.montant, "Montant reçu");
   assert.equal(entrees.comment, "Comment recevoir");
   assert.doesNotMatch(entrees.aide, /paiement|payer|régler/i);
-  const sorties = libellesChoixComptes("AC", "ENCAISSEMENT");
+  const sorties = libellesChoixComptes("CA", "PAIEMENT");
   assert.equal(sorties.legend, "Choix des comptes — sortie de fonds");
   assert.equal(sorties.compteContrepartie, "Compte à payer");
   assert.equal(sorties.montant, "Montant de la sortie");
@@ -224,19 +235,19 @@ test("contrepartie Entrées et Sorties : seulement les comptes utilisables", () 
   const quote702 = { numero: "702000", classe: 7 };
   const banque = { numero: "521000", classe: 5 };
   const changeUsd = { numero: "478100", classe: 4 };
-  assert.equal(compteContrepartiePorte(fonds, "VE", "ENCAISSEMENT"), true);
-  assert.equal(compteContrepartiePorte(produit, "VE", "ENCAISSEMENT"), true);
-  assert.equal(compteContrepartiePorte(fournisseur, "VE", "ENCAISSEMENT"), true);
-  assert.equal(compteContrepartiePorte(charge, "VE", "ENCAISSEMENT"), false);
-  assert.equal(compteContrepartiePorte(quote702, "VE", "ENCAISSEMENT"), false);
-  assert.equal(compteContrepartiePorte(banque, "VE", "ENCAISSEMENT"), false);
-  assert.equal(compteContrepartiePorte(changeUsd, "VE", "ENCAISSEMENT"), false);
-  assert.equal(compteContrepartiePorte(charge, "AC", "PAIEMENT"), true);
-  assert.equal(compteContrepartiePorte(fournisseur, "AC", "PAIEMENT"), true);
-  assert.equal(compteContrepartiePorte(fonds, "AC", "PAIEMENT"), true);
-  assert.equal(compteContrepartiePorte(produit, "AC", "PAIEMENT"), false);
-  assert.equal(compteContrepartiePorte(quote702, "AC", "PAIEMENT"), false);
-  assert.equal(compteContrepartiePorte(banque, "AC", "PAIEMENT"), false);
+  assert.equal(compteContrepartiePorte(fonds, "BQ", "ENCAISSEMENT"), true);
+  assert.equal(compteContrepartiePorte(produit, "BQ", "ENCAISSEMENT"), true);
+  assert.equal(compteContrepartiePorte(fournisseur, "BQ", "ENCAISSEMENT"), true);
+  assert.equal(compteContrepartiePorte(charge, "BQ", "ENCAISSEMENT"), false);
+  assert.equal(compteContrepartiePorte(quote702, "BQ", "ENCAISSEMENT"), false);
+  assert.equal(compteContrepartiePorte(banque, "BQ", "ENCAISSEMENT"), false);
+  assert.equal(compteContrepartiePorte(changeUsd, "BQ", "ENCAISSEMENT"), false);
+  assert.equal(compteContrepartiePorte(charge, "CA", "PAIEMENT"), true);
+  assert.equal(compteContrepartiePorte(fournisseur, "CA", "PAIEMENT"), true);
+  assert.equal(compteContrepartiePorte(fonds, "CA", "PAIEMENT"), true);
+  assert.equal(compteContrepartiePorte(produit, "CA", "PAIEMENT"), false);
+  assert.equal(compteContrepartiePorte(quote702, "CA", "PAIEMENT"), false);
+  assert.equal(compteContrepartiePorte(banque, "CA", "PAIEMENT"), false);
   assert.equal(compteContrepartiePorte(banque, "OD", "PAIEMENT"), true);
   assert.equal(compteContrepartiePorte(banque, "TR", "PAIEMENT"), true);
   assert.equal(compteContrepartiePorte(charge, "TR", "PAIEMENT"), false);
@@ -368,51 +379,28 @@ test("ligne ajoutée : bénéficiaire suit l’obligation, source suit Comment r
 });
 
 test("notes de rôle du journal", () => {
-  assert.match(noteRoleJournal("CA"), /Opérations internes/);
-  assert.match(noteRoleJournal("TR"), /Opérations internes/);
-  assert.match(noteRoleJournal("TR"), /virements internes/);
-  assert.match(noteRoleJournal("TR"), /origine/);
-  assert.match(noteRoleJournal("TR"), /destination/);
-  assert.doesNotMatch(noteRoleJournal("TR"), /encaissement|paiement externe/i);
-  assert.match(noteRoleJournal("AC"), /Sorties de trésorerie/);
-  assert.match(noteRoleJournal("AC"), /sortent/);
-  assert.match(noteRoleJournal("VE"), /Entrées de trésorerie/);
-  assert.match(noteRoleJournal("VE"), /entrent/);
-  assert.doesNotMatch(noteRoleJournal("AC"), /achats|fournisseurs|charges/i);
-  assert.doesNotMatch(noteRoleJournal("VE"), /ventes|clients|produits/i);
-  assert.equal(libelleJournalAffiche("AC", "Achats"), "Sorties de trésorerie");
-  assert.equal(libelleJournalAffiche("VE", "Ventes"), "Entrées de trésorerie");
-  assert.equal(libelleJournalAffiche("BQ", "Banque"), "Opérations internes");
-  assert.equal(libelleJournalAffiche("CA", "Caisse"), "Opérations internes");
-  assert.equal(libelleJournalAffiche("MM", "Mobile Money"), "Opérations internes");
-  assert.equal(libelleJournalAffiche("TR", "Trésorerie"), "Opérations internes");
-  assert.equal(libelleJournalAffiche("OD", "OD"), "Opérations diverses");
-  assert.doesNotMatch(libelleJournalAffiche("VE", "Ventes"), /VE|Ventes/);
-  assert.doesNotMatch(libelleJournalAffiche("AC", "Achats"), /AC|Achats/);
-  assert.equal(codeJournalAffiche("VE"), "ET");
-  assert.equal(codeJournalAffiche("AC"), "ST");
-  assert.equal(codeJournalAffiche("BQ"), "OI");
-  assert.equal(codeJournalAffiche("CA"), "OI");
-  assert.equal(codeJournalAffiche("MM"), "OI");
-  assert.equal(codeJournalAffiche("TR"), "OI");
+  assert.match(noteRoleJournal("BQ"), /Banque/);
+  assert.match(noteRoleJournal("CA"), /Caisse/);
+  assert.match(noteRoleJournal("MM"), /Mobile Money/);
+  assert.match(noteRoleJournal("BQ"), /ouvre la pièce/);
+  assert.equal(libelleJournalAffiche("BQ", "Banque"), "Banque");
+  assert.equal(libelleJournalAffiche("CA", "Caisse"), "Caisse");
+  assert.equal(libelleJournalAffiche("MM", "Mobile Money"), "Mobile Money");
+  assert.equal(libelleJournalAffiche("OD", "Opérations diverses"), "Opérations diverses");
+  assert.equal(libelleJournalAffiche("AN", "Reports à-nouveaux"), "Reports à-nouveaux");
+  assert.equal(codeJournalAffiche("BQ"), "BQ");
+  assert.equal(codeJournalAffiche("CA"), "CA");
+  assert.equal(codeJournalAffiche("MM"), "MM");
   assert.equal(codeJournalAffiche("OD"), "OD");
   assert.equal(codeJournalAffiche("AN"), "AN");
-  assert.equal(
-    journalLibelleAvecCode("VE", "Ventes"),
-    "ET · Entrées de trésorerie"
-  );
-  assert.doesNotMatch(journalLibelleAvecCode("VE"), /\bVE\b|\bAC\b|\bTR\b/);
+  assert.equal(journalLibelleAvecCode("BQ", "Banque"), "BQ · Banque");
   assert.match(noteRoleJournal("OD"), /Opérations diverses/);
-  assert.match(noteRoleJournal("OD"), /entrée/);
-  assert.match(noteRoleJournal("OD"), /sortie/);
-  assert.match(noteRoleJournal("OD"), /virement interne/);
-  assert.match(noteRoleJournal("OD"), /n’est pas une opération diverse/);
-  assert.match(noteRoleJournal("VE"), /ouvre la pièce/);
-  assert.doesNotMatch(noteRoleJournal("VE"), /Change et clôture/);
+  assert.match(noteRoleJournal("OD"), /ouvre la pièce/);
   assert.equal(journalVirementInterne("TR"), true);
+  assert.equal(journalVirementInterne("BQ"), false);
   assert.equal(journalVirementInterne("OD"), false);
   assert.equal(journalOdMouvementsMixtes("OD"), true);
-  assert.equal(journalOdMouvementsMixtes("TR"), false);
+  assert.equal(journalOdMouvementsMixtes("BQ"), false);
 });
 
 test("opération diverse : interne et externe ensemble, sinon refus", () => {
@@ -453,8 +441,8 @@ test("opération diverse : interne et externe ensemble, sinon refus", () => {
   assert.equal(refusOperationDiverse("AC", sortie), null);
   assert.equal(refusOperationDiverse("TR", virement), null);
   assert.equal(refusOperationDiverse("OD", diverse), null);
-  assert.equal(refusOperationDiverse("OD", entree), MSG_PAS_OPERATION_DIVERSE);
-  assert.equal(refusOperationDiverse("OD", sortie), MSG_PAS_OPERATION_DIVERSE);
-  assert.equal(refusOperationDiverse("OD", virement), MSG_PAS_OPERATION_DIVERSE);
+  assert.equal(refusOperationDiverse("OD", entree), null);
+  assert.equal(refusOperationDiverse("OD", sortie), null);
+  assert.equal(refusOperationDiverse("OD", virement), null);
   assert.match(MSG_PAS_OPERATION_DIVERSE, /n’est pas une opération diverse/);
 });

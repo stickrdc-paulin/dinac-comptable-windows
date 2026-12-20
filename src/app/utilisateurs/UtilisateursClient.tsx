@@ -12,8 +12,6 @@ import {
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 
-const PORTES_JOURNAL = ["VE", "AC", "TR", "OD"] as const;
-
 type UserRow = {
   id: string;
   login: string;
@@ -41,12 +39,14 @@ export function UtilisateursClient({
   canManage,
   currentUserId,
   journauxParUser,
+  journaux,
 }: {
   users: UserRow[];
   demandes: DemandeRow[];
   canManage: boolean;
   currentUserId: string;
   journauxParUser: Record<string, string[]>;
+  journaux: { code: string; libelle: string }[];
 }) {
   const router = useRouter();
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -472,8 +472,8 @@ export function UtilisateursClient({
           <thead>
             <tr>
               <th>Compte</th>
-              {PORTES_JOURNAL.map((code) => (
-                <th key={code}>{journalLibelleAvecCode(code)}</th>
+              {journaux.map((j) => (
+                <th key={j.code}>{journalLibelleAvecCode(j.code, j.libelle)}</th>
               ))}
               {canManage ? <th></th> : null}
             </tr>
@@ -489,17 +489,17 @@ export function UtilisateursClient({
                       {u.login}
                       <div className="muted">{ROLE_LABELS[u.role]}</div>
                     </td>
-                    {PORTES_JOURNAL.map((code) => (
-                      <td key={code}>
+                    {journaux.map((j) => (
+                      <td key={j.code}>
                         <input
                           type="checkbox"
-                          aria-label={`${journalLibelleAvecCode(code)} pour ${u.login}`}
-                          checked={choisis.includes(code)}
+                          aria-label={`${journalLibelleAvecCode(j.code, j.libelle)} pour ${u.login}`}
+                          checked={choisis.includes(j.code)}
                           disabled={!canManage || u.role === "administrateur"}
                           onChange={(e) => {
                             const suivant = e.target.checked
-                              ? [...choisis, code]
-                              : choisis.filter((c) => c !== code);
+                              ? [...choisis, j.code]
+                              : choisis.filter((c) => c !== j.code);
                             setJournauxChoisis((prev) => ({
                               ...prev,
                               [u.id]: suivant,

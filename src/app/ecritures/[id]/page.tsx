@@ -53,7 +53,7 @@ export default async function EcritureDetailPage({
           ← Retour aux écritures ({nomJournal})
         </Link>
         {" · "}
-        <Link href="/ecritures">Nouvelle saisie</Link>
+        <Link href="/saisie-assistee">Nouvelle saisie</Link>
       </p>
       <p className="no-print">
         <BoutonImprimer label="Imprimer la pièce" />
