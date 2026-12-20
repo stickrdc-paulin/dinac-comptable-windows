@@ -25,6 +25,7 @@ type Mouvement = {
   journal_code: string;
   numero_ecriture: number;
   ecriture_id: string;
+  contrepartie?: string | null;
 };
 type Ouverture = {
   compte_id: string;
@@ -49,6 +50,7 @@ export function GrandLivreClient({
   mouvements,
   ouvertures,
   filtreLettrage,
+  recherche,
 }: {
   comptes: Compte[];
   compteId: string;
@@ -63,6 +65,7 @@ export function GrandLivreClient({
   mouvements: Mouvement[];
   ouvertures: Ouverture[];
   filtreLettrage: string;
+  recherche: string;
 }) {
   const router = useRouter();
 
@@ -160,8 +163,29 @@ export function GrandLivreClient({
     const code = String(m.lettrage || "").trim();
     if (filtreLettrage === "ouvert") return !code;
     if (filtreLettrage === "lettre") return Boolean(code);
-    return true;
+    const q = recherche.trim().toLowerCase();
+    if (!q) return true;
+    return [m.piece || "", m.ecriture_libelle, m.contrepartie || "", String(m.numero_ecriture)]
+      .join(" ")
+      .toLowerCase()
+      .includes(q);
   });
+  const totauxMensuels = (() => {
+    const map = new Map<string, { mois: string; debitCdf: number; creditCdf: number; debitUsd: number; creditUsd: number }>();
+    for (const m of rows) {
+      const mois = String(m.date_ecriture || "").slice(0, 7);
+      const prev = map.get(mois) || { mois, debitCdf: 0, creditCdf: 0, debitUsd: 0, creditUsd: 0 };
+      if (normalizeDevise(m.devise) === "USD") {
+        prev.debitUsd = Math.round((prev.debitUsd + Number(m.debit)) * 100) / 100;
+        prev.creditUsd = Math.round((prev.creditUsd + Number(m.credit)) * 100) / 100;
+      } else {
+        prev.debitCdf = Math.round((prev.debitCdf + Number(m.debit)) * 100) / 100;
+        prev.creditCdf = Math.round((prev.creditCdf + Number(m.credit)) * 100) / 100;
+      }
+      map.set(mois, prev);
+    }
+    return [...map.values()].sort((a, b) => a.mois.localeCompare(b.mois));
+  })();
   const tri = useTriTableau(
     rows,
     (m, cle) => {
@@ -180,6 +204,8 @@ export function GrandLivreClient({
           return m.lettrage || "";
         case "libelle":
           return m.ecriture_libelle;
+        case "contrepartie":
+          return m.contrepartie || "";
         case "debit":
           return montantDeviseTri(m.debit, m.devise);
         case "credit":
@@ -209,6 +235,7 @@ export function GrandLivreClient({
     const fondsId = String(fd.get("fonds") || "");
     const bailleur = String(fd.get("bailleur") || "");
     const lettrage = String(fd.get("lettrage") || "");
+    const qte = String(fd.get("q") || "").trim();
     if (c) q.set("compteId", c);
     if (lettrage) q.set("lettrage", lettrage);
     if (d) q.set("debut", d);
@@ -216,6 +243,7 @@ export function GrandLivreClient({
     if (projet) q.set("projet", projet);
     if (fondsId) q.set("fonds", fondsId);
     if (bailleur) q.set("bailleur", bailleur);
+    if (qte) q.set("q", qte);
     router.push(`/grand-livre?${q.toString()}`);
   }
 
@@ -289,6 +317,15 @@ export function GrandLivreClient({
               <option value="lettre">Lettrés</option>
             </select>
           </label>
+          <label>
+            Rechercher
+            <input
+              type="search"
+              name="q"
+              defaultValue={recherche}
+              placeholder="Pièce, libellé ou contrepartie"
+            />
+          </label>
           <button className="btn" type="submit">
             Afficher
           </button>
@@ -303,6 +340,7 @@ export function GrandLivreClient({
               "numero",
               "piece",
               "libelle",
+              "contrepartie",
               "lettrage",
               "debit",
               "credit",
@@ -318,8 +356,9 @@ export function GrandLivreClient({
                 "",
                 "Solde d’ouverture",
                 "",
-                o.devise === "USD" ? "" : o.solde >= 0 ? o.solde : 0,
-                o.devise === "USD" ? "" : o.solde < 0 ? Math.abs(o.solde) : 0,
+                "",
+                o.solde >= 0 ? o.solde : 0,
+                o.solde < 0 ? Math.abs(o.solde) : 0,
                 o.solde,
                 o.devise,
               ]),
@@ -330,6 +369,7 @@ export function GrandLivreClient({
                 m.numero_ecriture,
                 m.piece || "",
                 m.ecriture_libelle,
+                m.contrepartie || "",
                 m.lettrage || "",
                 m.debit,
                 m.credit,
@@ -367,6 +407,9 @@ export function GrandLivreClient({
               <ThTri cle="libelle" tri={tri.tri} onTri={tri.changerTri}>
                 Libellé
               </ThTri>
+              <ThTri cle="contrepartie" tri={tri.tri} onTri={tri.changerTri}>
+                Contrepartie
+              </ThTri>
               <ThTri cle="lettrage" tri={tri.tri} onTri={tri.changerTri}>
                 Lettrage
               </ThTri>
@@ -392,6 +435,7 @@ export function GrandLivreClient({
                 <td></td>
                 <td></td>
                 <td>Solde d’ouverture</td>
+                <td>—</td>
                 <td>—</td>
                 <td className="num">
                   {formatMontantDevise(o.solde >= 0 ? o.solde : 0, o.devise)}
@@ -423,6 +467,7 @@ export function GrandLivreClient({
                     {m.ecriture_libelle}
                   </Link>
                 </td>
+                <td>{m.contrepartie || "—"}</td>
                 <td>{m.lettrage || "—"}</td>
                 <td className="num">
                   {formatMontantDevise(m.debit, m.devise)}
@@ -437,7 +482,7 @@ export function GrandLivreClient({
             ))}
             {rows.length === 0 && ouverturesAffichees.length === 0 ? (
               <tr>
-                <td colSpan={10} className="muted">
+                <td colSpan={11} className="muted">
                   Aucun mouvement sur la période.
                 </td>
               </tr>
@@ -445,18 +490,50 @@ export function GrandLivreClient({
           </tbody>
           <tfoot>
             <tr>
-              <th colSpan={7}>Total période CDF</th>
+              <th colSpan={8}>Total période CDF</th>
               <th className="num">{formatMontantDevise(totauxCdf.debit, "CDF")}</th>
               <th className="num">{formatMontantDevise(totauxCdf.credit, "CDF")}</th>
               <th></th>
             </tr>
             <tr>
-              <th colSpan={7}>Total période USD</th>
+              <th colSpan={8}>Total période USD</th>
               <th className="num">{formatMontantDevise(totauxUsd.debit, "USD")}</th>
               <th className="num">{formatMontantDevise(totauxUsd.credit, "USD")}</th>
               <th></th>
             </tr>
           </tfoot>
+        </table>
+      </div>
+      <div className="panel">
+        <h2 style={{ marginTop: 0 }}>Totaux mensuels</h2>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Mois</th>
+              <th className="num">Débit CDF</th>
+              <th className="num">Crédit CDF</th>
+              <th className="num">Débit USD</th>
+              <th className="num">Crédit USD</th>
+            </tr>
+          </thead>
+          <tbody>
+            {totauxMensuels.map((t) => (
+              <tr key={t.mois}>
+                <td>{t.mois}</td>
+                <td className="num">{formatMontantDevise(t.debitCdf, "CDF")}</td>
+                <td className="num">{formatMontantDevise(t.creditCdf, "CDF")}</td>
+                <td className="num">{formatMontantDevise(t.debitUsd, "USD")}</td>
+                <td className="num">{formatMontantDevise(t.creditUsd, "USD")}</td>
+              </tr>
+            ))}
+            {totauxMensuels.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="muted">
+                  Aucun total mensuel sur la période.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
         </table>
       </div>
     </>

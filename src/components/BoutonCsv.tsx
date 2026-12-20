@@ -1,7 +1,10 @@
 "use client";
 
 function echapper(valeur: string | number | null | undefined) {
-  const texte = valeur == null ? "" : String(valeur);
+  let texte = valeur == null ? "" : String(valeur);
+  if (typeof valeur === "string" && /^[=+\-@]/.test(texte.trim())) {
+    texte = `'${texte}`;
+  }
   if (/[;"\n\r]/.test(texte)) return `"${texte.replace(/"/g, '""')}"`;
   return texte;
 }

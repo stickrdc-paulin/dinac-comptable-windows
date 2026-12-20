@@ -918,7 +918,10 @@ export function AuxiliaireClient({
               Mouvements
               <select
                 value={filtreMouvements}
-                onChange={(e) => setFiltreMouvements(e.target.value)}
+                onChange={(e) => {
+                  setFiltreMouvements(e.target.value);
+                  setSelectedLignes([]);
+                }}
               >
                 <option value="tous">Tous</option>
                 <option value="ouvert">Non lettrés</option>

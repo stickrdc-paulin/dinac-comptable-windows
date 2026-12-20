@@ -6,6 +6,7 @@ import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { libelleDevisesCompte } from "@/lib/compte-hierarchie";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
+import { BoutonCsv } from "@/components/BoutonCsv";
 
 type Compte = {
   id: string;
@@ -444,6 +445,21 @@ export function PlanComptableClient({
             />
           </label>
           <BoutonImprimer label="Imprimer le plan" />
+          <BoutonCsv
+            label="Exporter le plan CSV"
+            nomFichier="plan-comptable.csv"
+            entetes={["numero", "libelle", "classe", "type", "sens", "devise", "saisie", "actif"]}
+            lignes={triPlan.lignesTriees.map((row) => [
+              row.compte.numero,
+              row.compte.libelle,
+              row.compte.classe,
+              row.compte.type_compte,
+              row.compte.sens_solde,
+              libelleDevisesCompte(row.compte),
+              row.compte.autorise_saisie === false ? "Non" : "Oui",
+              row.compte.actif ? "Oui" : "Non",
+            ])}
+          />
         </div>
         <table className="table">
           <thead>

@@ -972,6 +972,7 @@ export async function getGrandLivre(opts?: {
     journal_code: string;
     numero_ecriture: number;
     ecriture_id: string;
+    contrepartie: string | null;
   }>(
     `SELECT
        c.id AS compte_id,
@@ -987,7 +988,18 @@ export async function getGrandLivre(opts?: {
        l.lettrage,
        j.code AS journal_code,
        e.numero AS numero_ecriture,
-       e.id AS ecriture_id
+       e.id AS ecriture_id,
+       (
+         SELECT CASE
+           WHEN COUNT(DISTINCT c2.numero) = 1 THEN MIN(c2.numero)
+           WHEN COUNT(DISTINCT c2.numero) > 1 THEN 'Multiples'
+           ELSE NULL
+         END
+         FROM lignes_ecriture l2
+         JOIN comptes c2 ON c2.id = l2.compte_id
+         WHERE l2.ecriture_id = e.id
+           AND l2.compte_id <> c.id
+       ) AS contrepartie
      FROM lignes_ecriture l
      JOIN ecritures e ON e.id = l.ecriture_id
      JOIN comptes c ON c.id = l.compte_id
