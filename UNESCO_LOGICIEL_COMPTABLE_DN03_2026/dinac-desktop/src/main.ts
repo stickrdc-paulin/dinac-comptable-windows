@@ -110,6 +110,8 @@ let balanceFiltree: unknown[] | null = null;
 let etatsFiltres: Awaited<ReturnType<typeof window.dinac.snapshot>>["etats"] | null = null;
 let glSortieHtml = "";
 let glCompteId = "";
+let filtreListePlan: "tous" | "actifs" | "sommeil" = "tous";
+let ficheCompteId = "";
 /** Anti double-clic / double-submit (login, sync, Plan, écriture). */
 let actionBusy = false;
 let syncBusy = false;
@@ -298,6 +300,30 @@ function moneyCdfUsd(cdf: number, usd: number) {
 function libelleDevisesCompte(c: { autorise_saisie?: boolean | null }) {
   if (c.autorise_saisie === false) return "Regroupement";
   return "CDF + USD";
+}
+
+function typeListeCompte(autoriseSaisie?: boolean) {
+  return autoriseSaisie === false ? "Total" : "Détail";
+}
+
+function comptePasseListePlan(actif: boolean | undefined, filtre: "tous" | "actifs" | "sommeil") {
+  if (filtre === "actifs") return actif !== false;
+  if (filtre === "sommeil") return actif === false;
+  return true;
+}
+
+function idCompteDepuisSaisie(valeur: string) {
+  const q = String(valeur || "").trim();
+  const comptes = (snap?.comptes || []) as { id: string; numero: string }[];
+  return comptes.find((c) => c.id === q)?.id || comptes.find((c) => c.numero === q)?.id || "";
+}
+
+function datalistNumerosComptes(id: string) {
+  const opts = ((snap?.comptes || []) as { numero: string; libelle: string; actif?: boolean; autorise_saisie?: boolean }[])
+    .filter((c) => c.actif !== false && c.autorise_saisie !== false)
+    .map((c) => `<option value="${esc(c.numero)}">${esc(c.libelle)}</option>`)
+    .join("");
+  return `<datalist id="${id}">${opts}</datalist>`;
 }
 
 function natureCompte(numero: string, classe: number, typeCompte?: string) {
@@ -917,15 +943,46 @@ function moduleBody(): string {
       <p class="hint">Sans mouvement → suppression ; avec mouvement → désactivation (archivage). Trésorerie : créer un compte CDF et un compte USD si besoin.</p>`
           : `<p class="hint">Lecture seule — votre rôle ne permet pas de modifier le plan comptable.</p>`
       }
-      <table><thead><tr><th>N°</th><th>Libellé</th><th>Cl.</th><th>Type</th><th>Nature</th><th>Devise</th><th>Report</th><th>Lettrable</th><th class="num">Solde CDF</th><th class="num">Solde USD</th><th>Interroger</th>${canWrite ? "<th>Actions</th>" : ""}</tr></thead>
-      <tbody>${s.comptes.map((c: { id: string; numero: string; libelle: string; classe: number; type_compte: string; referentiel?: string; autorise_saisie?: boolean; actif?: boolean; devise?: string; sens_solde?: string }) => {
+      <div class="actions">
+        <label>Liste
+          <select id="filtre-liste-plan">
+            <option value="tous"${filtreListePlan === "tous" ? " selected" : ""}>Tous les comptes</option>
+            <option value="actifs"${filtreListePlan === "actifs" ? " selected" : ""}>Comptes actifs</option>
+            <option value="sommeil"${filtreListePlan === "sommeil" ? " selected" : ""}>Comptes mis en sommeil</option>
+          </select>
+        </label>
+        <label>Atteindre un compte
+          <input id="atteindre-compte" placeholder="521000" autocomplete="off"/>
+        </label>
+        <button type="button" class="secondary" id="btn-atteindre-compte">Atteindre</button>
+      </div>
+      ${(() => {
+        const fiche = (s.comptes || []).find((c: { id: string }) => c.id === ficheCompteId) as
+          | { id: string; numero: string; libelle: string; classe: number; type_compte: string; autorise_saisie?: boolean; actif?: boolean }
+          | undefined;
+        if (!fiche) return "";
+        const soldesFiche = soldesCompteLocal(
+          (s.ecritures || []) as { lignes?: { compte_id?: string; compteId?: string; debit?: number; credit?: number; devise?: string }[] }[],
+          (s.comptes || []) as { id: string; devise?: string; sens_solde?: string }[],
+          fiche.id
+        );
+        return `<div class="panel"><h3>Fiche du compte</h3>
+          <p><strong>${esc(fiche.numero)} — ${esc(fiche.libelle)}</strong></p>
+          <p>${esc(typeListeCompte(fiche.autorise_saisie))} · Nature ${esc(natureCompte(fiche.numero, fiche.classe, fiche.type_compte))} · Classe ${fiche.classe} · ${fiche.actif === false ? "Compte mis en sommeil" : "Compte actif"}</p>
+          <p>Solde ${moneyDev(soldesFiche.cdf, "CDF")} · ${moneyDev(soldesFiche.usd, "USD")}</p>
+          <p>${boutonInterroger(fiche.id, fiche.numero)} <button type="button" class="secondary" id="btn-fermer-fiche">Fermer la fiche</button></p>
+        </div>`;
+      })()}
+      <table><thead><tr><th>Type</th><th>N°</th><th>Libellé</th><th>Cl.</th><th>Catégorie</th><th>Nature</th><th>Devise</th><th>Report</th><th>Lettrable</th><th class="num">Solde CDF</th><th class="num">Solde USD</th><th>Interroger</th>${canWrite ? "<th>Actions</th>" : ""}</tr></thead>
+      <tbody>${s.comptes.filter((c: { actif?: boolean }) => comptePasseListePlan(c.actif, filtreListePlan)).map((c: { id: string; numero: string; libelle: string; classe: number; type_compte: string; referentiel?: string; autorise_saisie?: boolean; actif?: boolean; devise?: string; sens_solde?: string }) => {
         const soldes = soldesCompteLocal(
           (s.ecritures || []) as { lignes?: { compte_id?: string; compteId?: string; debit?: number; credit?: number; devise?: string }[] }[],
           (s.comptes || []) as { id: string; devise?: string; sens_solde?: string }[],
           c.id
         );
         return `<tr data-compte-id="${esc(c.id)}">
-        <td class="num">${esc(c.numero)}</td>
+        <td>${esc(typeListeCompte(c.autorise_saisie))}</td>
+        <td class="num"><button type="button" class="secondary btn-ouvrir-fiche" data-id="${esc(c.id)}">${esc(c.numero)}</button></td>
         <td class="compte-libelle">${esc(c.libelle)}</td>
         <td>${c.classe}</td>
         <td>${esc(c.type_compte)}</td>
@@ -949,10 +1006,6 @@ function moduleBody(): string {
   }
 
   if (moduleId === "ecritures" || moduleId === "saisie-assistee") {
-    const comptesOpts = s.comptes
-      .filter((c: { id: string; numero: string; libelle: string; actif?: boolean; autorise_saisie?: boolean; devise?: string }) => c.actif !== false && c.autorise_saisie !== false)
-      .map((c) => `<option value="${esc(c.id)}" data-devise="${esc(c.devise || "CDF")}">${esc(c.numero)} — ${esc(c.libelle)}</option>`)
-      .join("");
     const droitsPrets = droitsJournauxCharges(journauxDroitsCache, user?.role);
     const journauxOuverts = droitsPrets
       ? journauxAutorisesSaisie(
@@ -1011,8 +1064,8 @@ function moduleBody(): string {
         </details>
         <p class="hint">Compte, contrepartie, somme, puis Placer au brouillard. CDF et USD restent séparés.</p>
         <div class="grid-2">
-          <div><label>Compte à débiter</label><select id="c1" required>${comptesOpts}</select></div>
-          <div><label>Compte à créditer (contrepartie)</label><select id="c2" required>${comptesOpts}</select></div>
+          <div><label>Compte à débiter</label><input id="c1" list="dl-comptes-saisie" required placeholder="Numéro de compte" autocomplete="off"/>${datalistNumerosComptes("dl-comptes-saisie")}</div>
+          <div><label>Compte à créditer (contrepartie)</label><input id="c2" list="dl-comptes-saisie" required placeholder="Numéro de compte" autocomplete="off"/></div>
           <div><label>Devise de la somme</label><select id="devise-saisie"><option value="CDF">CDF</option><option value="USD">USD</option></select></div>
           <div><label>Somme</label><input id="montant" type="number" step="0.01" min="0.01" required placeholder="0,00"/></div>
         </div>
@@ -1901,8 +1954,10 @@ function moduleBody(): string {
         const controles = (etat.controles || {}) as {
           brouillard?: number;
           piecesNonEquilibrees?: { piece?: string; journal?: string; date?: string; ecartCdf?: number; ecartUsd?: number }[];
+          lettrageTiers?: { numero?: string; libelle?: string; mouvements?: number }[];
         };
         const pieces = controles.piecesNonEquilibrees || [];
+        const lettrageTiers = controles.lettrageTiers || [];
         return `<p>Brouillard : <strong>${
           Number(controles.brouillard || 0) === 0
             ? "aucune pièce en attente"
@@ -1919,6 +1974,22 @@ function moduleBody(): string {
               `<tr><td>${esc(p.piece || "")}</td><td>${esc(p.journal || "")}</td><td>${esc(p.date || "")}</td><td>${moneyDev(Number(p.ecartCdf || 0), "CDF")}</td><td>${moneyDev(Number(p.ecartUsd || 0), "USD")}</td></tr>`
           )
           .join("")}</tbody></table>`
+        }
+        <p>Lettrage des tiers : <strong>${
+          lettrageTiers.length === 0
+            ? "aucun mouvement de tiers non lettré"
+            : `${lettrageTiers.length} compte(s) avec des mouvements non lettrés`
+        }</strong></p>
+        ${
+          lettrageTiers.length
+            ? `<table><thead><tr><th>Compte</th><th>Libellé</th><th>Mouvements non lettrés</th></tr></thead>
+        <tbody>${lettrageTiers
+          .map(
+            (c) =>
+              `<tr><td>${esc(c.numero || "")}</td><td>${esc(c.libelle || "")}</td><td>${Number(c.mouvements || 0)}</td></tr>`
+          )
+          .join("")}</tbody></table>`
+            : ""
         }`;
       })()}
       <h3>Réévaluation des devises</h3>
@@ -2063,6 +2134,37 @@ async function syncCompteAfterLocal(okMessage: string) {
 }
 
 function bindPlanGestes() {
+  document.getElementById("filtre-liste-plan")?.addEventListener("change", (ev) => {
+    const v = (ev.target as HTMLSelectElement).value;
+    if (v === "actifs" || v === "sommeil" || v === "tous") filtreListePlan = v;
+    render();
+  });
+  const atteindre = () => {
+    const saisie = (document.getElementById("atteindre-compte") as HTMLInputElement | null)?.value.trim() || "";
+    const comptes = (snap?.comptes || []) as { id: string; numero: string }[];
+    const trouve = comptes.find((c) => c.numero === saisie) || comptes.find((c) => c.numero.startsWith(saisie));
+    ficheCompteId = trouve?.id || "";
+    if (!trouve) error = "Aucun compte de ce numéro.";
+    else error = "";
+    render();
+  };
+  document.getElementById("btn-atteindre-compte")?.addEventListener("click", atteindre);
+  document.getElementById("atteindre-compte")?.addEventListener("keydown", (ev) => {
+    if ((ev as KeyboardEvent).key === "Enter") {
+      ev.preventDefault();
+      atteindre();
+    }
+  });
+  document.querySelectorAll(".btn-ouvrir-fiche").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      ficheCompteId = (btn as HTMLElement).getAttribute("data-id") || "";
+      render();
+    });
+  });
+  document.getElementById("btn-fermer-fiche")?.addEventListener("click", () => {
+    ficheCompteId = "";
+    render();
+  });
   document.querySelectorAll(".btn-interroger-compte").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const idAttr = (btn as HTMLElement).getAttribute("data-id") || "";
@@ -2226,8 +2328,8 @@ function bindModuleEvents() {
       ev.preventDefault();
       if (actionBusy) return;
       const fd = new FormData(fEcr as HTMLFormElement);
-      const compteDebit = (document.getElementById("c1") as HTMLSelectElement).value;
-      const compteCredit = (document.getElementById("c2") as HTMLSelectElement).value;
+      const compteDebit = idCompteDepuisSaisie((document.getElementById("c1") as HTMLInputElement).value);
+      const compteCredit = idCompteDepuisSaisie((document.getElementById("c2") as HTMLInputElement).value);
       const montant = round2(
         Number((document.getElementById("montant") as HTMLInputElement).value || 0)
       );
