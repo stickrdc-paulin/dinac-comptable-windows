@@ -14,6 +14,7 @@ import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
+import { BoutonCsv } from "@/components/BoutonCsv";
 import { montantDeviseTri } from "@/lib/tri-tableau";
 import {
   analyserSelectionLettrage,
@@ -85,6 +86,7 @@ export function AuxiliaireClient({
   const [preCoches, setPreCoches] = useState<string[]>([]);
   const [ecartes, setEcartes] = useState<MouvementEcarte[]>([]);
   const [filtreMouvements, setFiltreMouvements] = useState("tous");
+  const [recherche, setRecherche] = useState("");
 
   const selected = useMemo(
     () => tiers.find((t) => t.id === selectedId) || null,
@@ -97,13 +99,25 @@ export function AuxiliaireClient({
   }, [comptes, typeTiers]);
 
   const mouvementsAffiches = useMemo(() => {
+    const q = recherche.trim().toLowerCase();
     return mouvements.filter((m) => {
       const code = String(m.lettrage || "").trim();
-      if (filtreMouvements === "ouvert") return !code;
-      if (filtreMouvements === "lettre") return Boolean(code);
-      return true;
+      if (filtreMouvements === "ouvert" && code) return false;
+      if (filtreMouvements === "lettre" && !code) return false;
+      if (!q) return true;
+      const hay = [
+        m.piece,
+        m.libelle,
+        String(m.numero_ecriture),
+        m.journal_code,
+        m.compte_numero,
+        m.lettrage,
+      ]
+        .map((v) => String(v || "").toLowerCase())
+        .join(" ");
+      return hay.includes(q);
     });
-  }, [mouvements, filtreMouvements]);
+  }, [mouvements, filtreMouvements, recherche]);
   const totauxAux = useMemo(() => {
     const t = { debitCdf: 0, creditCdf: 0, debitUsd: 0, creditUsd: 0 };
     for (const m of mouvementsAffiches) {
@@ -146,6 +160,8 @@ export function AuxiliaireClient({
           return journalLibelleAvecCode(m.journal_code);
         case "numero":
           return m.numero_ecriture;
+        case "piece":
+          return m.piece || "";
         case "compte":
           return m.compte_numero;
         case "libelle":
@@ -928,7 +944,47 @@ export function AuxiliaireClient({
                 <option value="lettre">Lettrés</option>
               </select>
             </label>
+            <label>
+              Rechercher
+              <input
+                type="search"
+                value={recherche}
+                onChange={(e) => {
+                  setRecherche(e.target.value);
+                  setSelectedLignes([]);
+                }}
+                placeholder="Pièce, libellé, n° ou compte"
+              />
+            </label>
             <BoutonImprimer label="Imprimer les mouvements" />
+            <BoutonCsv
+              label="Exporter les mouvements CSV"
+              nomFichier="auxiliaire-mouvements.csv"
+              entetes={[
+                "date",
+                "journal",
+                "numero",
+                "piece",
+                "compte",
+                "libelle",
+                "debit",
+                "credit",
+                "devise",
+                "lettrage",
+              ]}
+              lignes={triMouvements.lignesTriees.map((m) => [
+                m.date_ecriture,
+                journalLibelleAvecCode(m.journal_code),
+                m.numero_ecriture,
+                m.piece || "",
+                m.compte_numero,
+                m.libelle,
+                m.debit,
+                m.credit,
+                normalizeDevise(m.devise),
+                m.lettrage || "",
+              ])}
+            />
           </div>
           <table className="table">
             <thead>
@@ -954,6 +1010,13 @@ export function AuxiliaireClient({
                   onTri={triMouvements.changerTri}
                 >
                   N°
+                </ThTri>
+                <ThTri
+                  cle="piece"
+                  tri={triMouvements.tri}
+                  onTri={triMouvements.changerTri}
+                >
+                  Pièce
                 </ThTri>
                 <ThTri
                   cle="compte"
@@ -1011,6 +1074,7 @@ export function AuxiliaireClient({
                       {m.numero_ecriture}
                     </Link>
                   </td>
+                  <td>{m.piece || "—"}</td>
                   <td>{m.compte_numero}</td>
                   <td>{m.libelle}</td>
                   <td className="num">
@@ -1024,7 +1088,7 @@ export function AuxiliaireClient({
               ))}
               {mouvementsAffiches.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="muted">
+                    <td colSpan={10} className="muted">
                     Aucun mouvement pour ce tiers.
                   </td>
                 </tr>
@@ -1032,7 +1096,7 @@ export function AuxiliaireClient({
             </tbody>
             <tfoot>
               <tr>
-                <th colSpan={6}>Totaux CDF</th>
+                <th colSpan={7}>Totaux CDF</th>
                 <th className="num">{formatMontantDevise(totauxAux.debitCdf, "CDF")}</th>
                 <th className="num">{formatMontantDevise(totauxAux.creditCdf, "CDF")}</th>
                 <th className="num">
@@ -1040,7 +1104,7 @@ export function AuxiliaireClient({
                 </th>
               </tr>
               <tr>
-                <th colSpan={6}>Totaux USD</th>
+                <th colSpan={7}>Totaux USD</th>
                 <th className="num">{formatMontantDevise(totauxAux.debitUsd, "USD")}</th>
                 <th className="num">{formatMontantDevise(totauxAux.creditUsd, "USD")}</th>
                 <th className="num">

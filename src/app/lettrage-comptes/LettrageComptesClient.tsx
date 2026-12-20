@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
+import { BoutonCsv } from "@/components/BoutonCsv";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
@@ -53,20 +54,31 @@ export function LettrageComptesClient({
   );
   const [preCoches, setPreCoches] = useState<string[]>([]);
   const [filtreMouvements, setFiltreMouvements] = useState("tous");
+  const [recherche, setRecherche] = useState("");
   const compte = comptes.find((c) => c.id === compteId);
   const ouverts = useMemo(
     () => mouvements.filter((m) => !String(m.lettrage || "").trim()).length,
     [mouvements]
   );
   const mouvementsVisibles = useMemo(() => {
-    if (filtreMouvements === "ouvert") {
-      return mouvements.filter((m) => !String(m.lettrage || "").trim());
-    }
-    if (filtreMouvements === "lettre") {
-      return mouvements.filter((m) => String(m.lettrage || "").trim());
-    }
-    return mouvements;
-  }, [mouvements, filtreMouvements]);
+    const q = recherche.trim().toLowerCase();
+    return mouvements.filter((m) => {
+      const code = String(m.lettrage || "").trim();
+      if (filtreMouvements === "ouvert" && code) return false;
+      if (filtreMouvements === "lettre" && !code) return false;
+      if (!q) return true;
+      const hay = [
+        m.piece,
+        m.libelle,
+        String(m.numero_ecriture),
+        m.journal_code,
+        m.lettrage,
+      ]
+        .map((v) => String(v || "").toLowerCase())
+        .join(" ");
+      return hay.includes(q);
+    });
+  }, [mouvements, filtreMouvements, recherche]);
   const mouvementsLettrage = useMemo(
     () =>
       mouvements.map((m) => ({
@@ -706,14 +718,55 @@ export function LettrageComptesClient({
                 Mouvements
                 <select
                   value={filtreMouvements}
-                  onChange={(e) => setFiltreMouvements(e.target.value)}
+                  onChange={(e) => {
+                    setFiltreMouvements(e.target.value);
+                    setSelected([]);
+                  }}
                 >
                   <option value="tous">Tous</option>
                   <option value="ouvert">Non lettrés</option>
                   <option value="lettre">Lettrés</option>
                 </select>
               </label>
+              <label>
+                Rechercher
+                <input
+                  type="search"
+                  value={recherche}
+                  onChange={(e) => {
+                    setRecherche(e.target.value);
+                    setSelected([]);
+                  }}
+                  placeholder="Pièce, libellé, n° ou lettrage"
+                />
+              </label>
               <BoutonImprimer label="Imprimer les mouvements" />
+              <BoutonCsv
+                label="Exporter les mouvements CSV"
+                nomFichier="lettrage-mouvements.csv"
+                entetes={[
+                  "date",
+                  "journal",
+                  "numero",
+                  "piece",
+                  "libelle",
+                  "debit",
+                  "credit",
+                  "devise",
+                  "lettrage",
+                ]}
+                lignes={mouvementsVisibles.map((m) => [
+                  m.date_ecriture,
+                  journalLibelleAvecCode(m.journal_code),
+                  m.numero_ecriture,
+                  m.piece || "",
+                  m.libelle,
+                  m.debit,
+                  m.credit,
+                  normalizeDevise(m.devise),
+                  m.lettrage || "",
+                ])}
+              />
             </div>
             <table className="table">
               <thead>
