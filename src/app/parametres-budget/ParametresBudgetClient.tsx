@@ -1,9 +1,11 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
+import { BoutonCsv } from "@/components/BoutonCsv";
 
 type BudgetLigne = {
   id: string;
@@ -68,8 +70,19 @@ export function ParametresBudgetClient({
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
   const [busy, setBusy] = useState(false);
+  const [recherche, setRecherche] = useState("");
+  const lignesFiltrees = useMemo(() => {
+    const q = recherche.trim().toLowerCase();
+    if (!q) return lignes;
+    return lignes.filter((l) =>
+      [l.code, l.libelle, l.compte_prefixe, l.axe_code || "", l.actif ? "oui" : "non"]
+        .join(" ")
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [lignes, recherche]);
   const triBudget = useTriTableau(
-    lignes,
+    lignesFiltrees,
     (l, cle) => {
       switch (cle) {
         case "code":
@@ -346,6 +359,30 @@ export function ParametresBudgetClient({
 
       <div className="panel">
         <h2>Lignes de l’exercice</h2>
+        <p className="no-print">
+          <BoutonImprimer label="Imprimer le budget" />{" "}
+          <label>
+            Rechercher{" "}
+            <input
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              placeholder="Code, libellé, préfixe ou axe"
+            />
+          </label>{" "}
+          <BoutonCsv
+            label="Exporter le budget CSV"
+            nomFichier="budget.csv"
+            entetes={["code", "libelle", "prefixe", "axe", "previsionnel", "actif"]}
+            lignes={triBudget.lignesTriees.map((l) => [
+              l.code,
+              l.libelle,
+              l.compte_prefixe,
+              l.axe_code || "",
+              money(l.montant_previsionnel),
+              l.actif ? "oui" : "non",
+            ])}
+          />
+        </p>
         <table className="table">
           <thead>
             <tr>

@@ -1,10 +1,12 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AXE_PROJET_SEED_CODE } from "@/lib/axes-constants";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
+import { BoutonCsv } from "@/components/BoutonCsv";
 
 type AxeProjet = {
   id: string;
@@ -83,8 +85,16 @@ export function ParametresProjetsClient({
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
   const [busy, setBusy] = useState(false);
+  const [recherche, setRecherche] = useState("");
+  const axesFiltres = useMemo(() => {
+    const q = recherche.trim().toLowerCase();
+    if (!q) return axes;
+    return axes.filter((a) =>
+      [a.code, a.libelle, a.actif ? "oui" : "non"].join(" ").toLowerCase().includes(q)
+    );
+  }, [axes, recherche]);
   const triProjets = useTriTableau(
-    axes,
+    axesFiltres,
     (a, cle) => {
       const n = soldesOf(soldes, a.id).natif;
       switch (cle) {
@@ -336,6 +346,46 @@ export function ParametresProjetsClient({
 
       <div className="panel">
         <h2>Projets et soldes fonds</h2>
+        <p className="no-print">
+          <BoutonImprimer label="Imprimer les projets" />{" "}
+          <label>
+            Rechercher{" "}
+            <input
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              placeholder="Code ou libellé"
+            />
+          </label>{" "}
+          <BoutonCsv
+            label="Exporter les projets CSV"
+            nomFichier="projets.csv"
+            entetes={[
+              "code",
+              "libelle",
+              "recus_cdf",
+              "recus_usd",
+              "utilises_cdf",
+              "utilises_usd",
+              "dispo_cdf",
+              "dispo_usd",
+              "actif",
+            ]}
+            lignes={triProjets.lignesTriees.map((a) => {
+              const n = soldesOf(soldes, a.id).natif;
+              return [
+                a.code,
+                a.libelle,
+                money(n?.recusCdf ?? 0, "CDF"),
+                money(n?.recusUsd ?? 0, "USD"),
+                money(n?.utilisesCdf ?? 0, "CDF"),
+                money(n?.utilisesUsd ?? 0, "USD"),
+                money(n?.disponibleCdf ?? 0, "CDF"),
+                money(n?.disponibleUsd ?? 0, "USD"),
+                a.actif ? "oui" : "non",
+              ];
+            })}
+          />
+        </p>
         <table className="table">
           <thead>
             <tr>

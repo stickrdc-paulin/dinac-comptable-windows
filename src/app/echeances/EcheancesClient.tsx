@@ -213,8 +213,18 @@ export function EcheancesClient({
       echeance: "date",
     }
   );
+  const salairesFiltres = useMemo(() => {
+    const q = recherche.trim().toLowerCase();
+    if (!q) return initial.salaires;
+    return initial.salaires.filter((s) =>
+      [s.libelle, s.devise, s.dateEcheance || "", s.suiviLibelle]
+        .join(" ")
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [initial.salaires, recherche]);
   const triSalaires = useTriTableau(
-    initial.salaires,
+    salairesFiltres,
     (s, cle) => {
       switch (cle) {
         case "paiement":
@@ -233,8 +243,26 @@ export function EcheancesClient({
     },
     { montant: "nombre", date: "date" }
   );
+  const budgetSuiviFiltre = useMemo(() => {
+    const q = recherche.trim().toLowerCase();
+    if (!q) return initial.budgetSuivi;
+    return initial.budgetSuivi.filter((b) =>
+      [
+        b.type ? TYPE_LIBELLE[b.type] : b.prefixe,
+        b.code,
+        b.libelle,
+        b.prefixe,
+        b.axe,
+        b.dateEcheance || "",
+        b.suiviLibelle,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [initial.budgetSuivi, recherche]);
   const triBudget = useTriTableau(
-    initial.budgetSuivi,
+    budgetSuiviFiltre,
     (b, cle) => {
       switch (cle) {
         case "nature":
@@ -840,9 +868,13 @@ export function EcheancesClient({
             </tr>
           </thead>
           <tbody>
-            {initial.salaires.length === 0 ? (
+            {triSalaires.lignesTriees.length === 0 ? (
               <tr>
-                <td colSpan={5}>Aucun salaire en cours.</td>
+                <td colSpan={5}>
+                  {initial.salaires.length === 0
+                    ? "Aucun salaire en cours."
+                    : "Aucun salaire pour cette recherche."}
+                </td>
               </tr>
             ) : (
               triSalaires.lignesTriees.map((s) => (

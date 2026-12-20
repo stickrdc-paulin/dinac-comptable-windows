@@ -1,7 +1,9 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
 
 type Row = {
   id: number;
@@ -34,8 +36,19 @@ export function TracabiliteClient({
   logins: string[];
 }) {
   const router = useRouter();
+  const [recherche, setRecherche] = useState("");
+  const rowsFiltrees = useMemo(() => {
+    const q = recherche.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((r) =>
+      [r.cree_le, r.login || "", r.action, r.entite, r.entite_id || ""]
+        .join(" ")
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [rows, recherche]);
   const tri = useTriTableau(
-    rows,
+    rowsFiltrees,
     (r, cle) => {
       switch (cle) {
         case "date":
@@ -129,6 +142,17 @@ export function TracabiliteClient({
             Export CSV
           </button>
         </form>
+        <p className="no-print">
+          <BoutonImprimer label="Imprimer la traçabilité" />{" "}
+          <label>
+            Rechercher{" "}
+            <input
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              placeholder="Date, utilisateur, action ou entité"
+            />
+          </label>
+        </p>
       </div>
       <div className="panel">
         <table className="table">
@@ -163,7 +187,7 @@ export function TracabiliteClient({
                 </td>
               </tr>
             ))}
-            {rows.length === 0 ? (
+            {rowsFiltrees.length === 0 ? (
               <tr>
                 <td colSpan={5} className="muted">
                   Aucun événement pour ce filtre.

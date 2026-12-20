@@ -31,6 +31,8 @@ import {
 } from "@/lib/sycebnl-rules.js";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
+import { BoutonCsv } from "@/components/BoutonCsv";
 import { montantDeviseTri } from "@/lib/tri-tableau";
 import {
   afficherBadgeContrepassation,
@@ -2568,16 +2570,48 @@ export function EcrituresClient({
           récente d’abord ; à date égale, la saisie la plus récente.
           Montants en devise native CDF ou USD.
         </p>
-        <div className="liste-ecritures-toolbar">
+        <div className="liste-ecritures-toolbar no-print">
+          <BoutonImprimer label="Imprimer les écritures" />{" "}
           <label>
-            Filtrer
+            Rechercher
             <input
               type="search"
               value={filtreListe}
               onChange={(ev) => setFiltreListe(ev.target.value)}
               placeholder="Libellé, pièce, journal, projet…"
             />
-          </label>
+          </label>{" "}
+          <BoutonCsv
+            label="Exporter les écritures CSV"
+            nomFichier="ecritures.csv"
+            entetes={["date", "journal", "numero", "libelle", "projet", "piece", "debit", "credit", "saisi_par"]}
+            lignes={ecrituresFiltrees.map((e) => {
+              const totaux = totauxListeDepuisRow(e);
+              const debit = [
+                totaux.debitCdf ? formatMontantDevise(totaux.debitCdf, "CDF") : "",
+                totaux.debitUsd ? formatMontantDevise(totaux.debitUsd, "USD") : "",
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              const credit = [
+                totaux.creditCdf ? formatMontantDevise(totaux.creditCdf, "CDF") : "",
+                totaux.creditUsd ? formatMontantDevise(totaux.creditUsd, "USD") : "",
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              return [
+                e.date_ecriture,
+                journalLibelleAvecCode(e.journal),
+                e.numero,
+                e.libelle,
+                e.axe_projet || "",
+                e.piece_jointe_nom || e.piece || "",
+                debit,
+                credit,
+                e.saisi_par,
+              ];
+            })}
+          />
         </div>
         <table className="table table-ecritures">
           <thead>
