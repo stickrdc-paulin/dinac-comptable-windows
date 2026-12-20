@@ -153,11 +153,10 @@ Sans certificat **EV Code Signing**, Windows affiche **éditeur inconnu** malgr�
 
   const notes = `DINAC Comptable Windows ${version}
 
-Aligné sur le web ${version} (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.64 (https://dinac.stickrdc.cd).
 
+- Grand livre : chaque montant porte CDF ou USD. Le cumul suit la devise de la ligne, sans additionner les deux devises.
 - Grand livre, balance et états : filtres projet, fonds et bailleur. Les colonnes N−1 des états suivent le même filtre.
-- Droits de journal : tant que les droits n’ont pas été lus, la saisie locale reste fermée. Un compte restreint n’est plus traité comme non restreint.
-- Au démarrage Windows, les droits sont relus une fois la connexion connue.
 - CDF et USD restent séparés
 
 Éditeur : STICK RDC SARLU · https://stickrdc.cd

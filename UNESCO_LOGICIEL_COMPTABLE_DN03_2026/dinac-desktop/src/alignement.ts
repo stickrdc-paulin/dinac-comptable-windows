@@ -1,4 +1,4 @@
-/** Alignement Windows 0.1.64 : filtres projet, fonds et bailleur sur grand livre, balance et états. */
+/** Alignement Windows 0.1.65 : grand livre en CDF ou USD, filtres projet, fonds et bailleur. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   AC: "Sorties de trésorerie",

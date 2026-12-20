@@ -101,11 +101,10 @@ fs.writeFileSync(
   notesFile,
   `DINAC Comptable Android ${version}
 
-Aligné sur le web ${version} (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.64 (https://dinac.stickrdc.cd).
 
+- Grand livre : chaque montant porte CDF ou USD.
 - Grand livre, balance et états : filtres projet, fonds et bailleur.
-- Droits de journal : tant que les droits n’ont pas été lus, la saisie locale reste fermée. Un compte restreint n’est plus traité comme non restreint.
-- Au démarrage, les droits sont relus une fois la connexion connue.
 - CDF et USD restent séparés
 - APK de mise à jour retiré après installation
 

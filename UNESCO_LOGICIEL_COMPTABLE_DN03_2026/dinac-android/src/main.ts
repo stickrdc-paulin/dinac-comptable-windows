@@ -548,15 +548,16 @@ function moduleBody(): string {
       for (const l of e.lignes || []) {
         const id = l.compte_id || l.compteId || "";
         const compte = s.comptes.find((c: any) => c.id === id);
+        const devise = String(l.devise || compte?.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF";
         rows.push(
-          `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(compte?.numero || id)}</td><td class="num">${money(l.debit || 0)}</td><td class="num">${money(l.credit || 0)}</td></tr>`
+          `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(compte?.numero || id)}</td><td class="num">${moneyDev(l.debit || 0, devise)}</td><td class="num">${moneyDev(l.credit || 0, devise)}</td></tr>`
         );
         if (rows.length >= 80) break;
       }
       if (rows.length >= 80) break;
     }
     return `<h2>Grand livre (extrait)</h2>
-      <p class="hint">Filtres projet, fonds et bailleur.</p>
+      <p class="hint">Filtres projet, fonds et bailleur. Chaque montant porte CDF ou USD.</p>
       ${htmlFiltresAxes(s, "gl")}
       <table><thead><tr><th>Date</th><th>Compte</th><th>D</th><th>C</th></tr></thead>
       <tbody>${rows.join("") || "<tr><td colspan=4>Pas de mouvements.</td></tr>"}</tbody></table>`;

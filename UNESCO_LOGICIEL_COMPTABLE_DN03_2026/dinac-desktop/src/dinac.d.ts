@@ -176,6 +176,7 @@ export type DinacApi = {
       debit: number;
       credit: number;
       cumul: number;
+      devise: string;
     }[]
   >;
   consultationAxes: (filtres?: {
