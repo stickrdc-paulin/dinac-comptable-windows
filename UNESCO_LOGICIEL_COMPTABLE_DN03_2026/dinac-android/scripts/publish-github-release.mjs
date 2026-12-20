@@ -104,12 +104,13 @@ fs.writeFileSync(
 Aligné sur le web ${version} (https://dinac.stickrdc.cd).
 
 - Menus du web : saisie assistée, clôture d’exercice, lettrage des comptes, relances, états de suivi
+- Lettrage des comptes : pré-lettrage d’un compte du plan, codes provisoires en minuscules
+- Un écart de règlement dans la même devise peut être proposé, sans conversion CDF/USD
+- Relances : texte de relance préparé. Rien n’est envoyé, rien n’est lettré
 - Clôture d’exercice : réévaluation des devises, soldes USD inchangés, écart seulement en CDF
 - Reports à-nouveaux : chaque ligne montre le projet d’origine
 - Journaux affichés avec les codes ET, ST, OI, OD et AN
 - CDF et USD restent séparés. L’écran de clôture n’écrit rien sans confirmation
-- États de suivi, lettrage des comptes et relances restent disponibles
-- L’écran de clôture ne relance pas sans fin une lecture refusée
 - Sync automatique, statut Connecté / Hors ligne
 - Version installée visible, vérification manuelle des mises à jour
 - APK de mise à jour retiré après installation

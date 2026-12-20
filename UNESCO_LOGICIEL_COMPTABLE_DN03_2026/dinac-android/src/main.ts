@@ -180,6 +180,7 @@ let suiviTiersId = "";
 let lettrageCompteId = "";
 let lettrageCompteProposition = "";
 let lettrageCompteGroupes: { ligneIds: string[]; code: string }[] = [];
+let lettrageComptePreGroupes: { ligneIds: string[]; code: string }[] = [];
 let clotureCache: Record<string, unknown> | null = null;
 let clotureEchec = false;
 let clotureEnCours = false;
@@ -1208,15 +1209,11 @@ function bindAlignementEvents() {
     lettrageCompteId = lettrageCompte.value || "";
     lettrageCompteProposition = "";
     lettrageCompteGroupes = [];
+    lettrageComptePreGroupes = [];
     render();
   });
-  document.getElementById("btn-proposer-compte")?.addEventListener("click", () => {
-    if (!snap || !lettrageCompteId) {
-      error = "Choisissez un compte.";
-      render();
-      return;
-    }
-    const mouvements = mouvementsDuCompte(snap, lettrageCompteId).map((m) => ({
+  const mouvementsCompteLettrage = () =>
+    mouvementsDuCompte(snap!, lettrageCompteId).map((m) => ({
       ligneId: m.ligneId,
       date: m.date,
       debit: m.debit,
@@ -1230,16 +1227,130 @@ function bindAlignementEvents() {
       tiersId: m.tiersId,
       journal: m.journal,
     }));
-    const propose = proposerLettrageAuto(mouvements);
-    lettrageCompteGroupes = (propose.groupes || []).map((g) => ({
-      ligneIds: g.ligneIds,
-      code: g.code,
-    }));
+  document.getElementById("btn-pre-lettrage-compte")?.addEventListener("click", () => {
+    if (!snap || !lettrageCompteId) {
+      error = "Choisissez un compte.";
+      render();
+      return;
+    }
+    const propose = proposerPreLettrage(mouvementsCompteLettrage(), { compteGeneral: true });
+    lettrageComptePreGroupes = (propose.groupes || [])
+      .filter((g) => g.equilibre)
+      .map((g) => ({ ligneIds: g.ligneIds, code: g.code }));
+    const details = (propose.groupes || [])
+      .map(
+        (g) =>
+          `${g.code} · ${g.devise} · écart ${Math.abs(g.ecart).toFixed(2)} ${g.devise}`
+      )
+      .join(" ; ");
     lettrageCompteProposition =
-      lettrageCompteGroupes.length > 0
-        ? `${lettrageCompteGroupes.length} rapprochement(s) proposé(s). Rien n’a été écrit.`
+      (propose.groupes || []).length > 0
+        ? `${propose.groupes.length} pré-lettrage(s) proposé(s). Ce n’est pas un lettrage définitif. Rien n’a été écrit. ${details}`
+        : "Aucun pré-lettrage proposé. Rien n’a été écrit.";
+    error = "";
+    render();
+  });
+  document.getElementById("btn-proposer-compte")?.addEventListener("click", () => {
+    if (!snap || !lettrageCompteId) {
+      error = "Choisissez un compte.";
+      render();
+      return;
+    }
+    const propose = proposerLettrageAuto(mouvementsCompteLettrage(), { compteGeneral: true });
+    lettrageCompteGroupes = (propose.groupes || [])
+      .filter((g) => g.equilibre)
+      .map((g) => ({
+        ligneIds: g.ligneIds,
+        code: g.code,
+      }));
+    const ecarts = (propose.groupes || []).filter((g) => !g.equilibre);
+    const details = (propose.groupes || [])
+      .map(
+        (g) =>
+          `${g.code} · ${g.devise} · écart ${Math.abs(g.ecart).toFixed(2)} ${g.devise}`
+      )
+      .join(" ; ");
+    lettrageCompteProposition =
+      (propose.groupes || []).length > 0
+        ? `${propose.groupes.length} rapprochement(s) proposé(s). Rien n’a été écrit. ${details}${
+            ecarts.length
+              ? " Un écart dans la même devise n’est enregistré que s’il est validé."
+              : ""
+          }`
         : "Aucun rapprochement proposé. Rien n’a été écrit.";
     error = "";
+    render();
+  });
+  document.getElementById("btn-retenir-pre-compte")?.addEventListener("click", async () => {
+    if (!["administrateur", "validateur", "saisie"].includes(user?.role || "")) {
+      error = "Droit insuffisant pour pré-lettrer.";
+      render();
+      return;
+    }
+    if (!online) {
+      error = "Internet requis pour retenir un pré-lettrage.";
+      render();
+      return;
+    }
+    if (!lettrageCompteId || lettrageComptePreGroupes.length === 0) {
+      error = "Proposez d’abord le pré-lettrage.";
+      render();
+      return;
+    }
+    const res = await api.request("/api/lettrage-comptes/prelettrage/retenir", {
+      method: "POST",
+      body: JSON.stringify({ compteId: lettrageCompteId, groupes: lettrageComptePreGroupes }),
+    });
+    if (!res.ok) {
+      error = (res.data && res.data.erreur) || "Pré-lettrage refusé.";
+      render();
+      return;
+    }
+    message = `Pré-lettrage retenu : ${((res.data && res.data.codes) || []).join(", ")}. Ce n’est pas encore un lettrage définitif.`;
+    lettrageCompteProposition = "";
+    lettrageComptePreGroupes = [];
+    await doSync();
+    render();
+  });
+  document.getElementById("btn-confirmer-pre-compte")?.addEventListener("click", async () => {
+    if (!["administrateur", "validateur", "saisie"].includes(user?.role || "")) {
+      error = "Droit insuffisant pour lettrer.";
+      render();
+      return;
+    }
+    if (!online) {
+      error = "Internet requis pour confirmer un pré-lettrage.";
+      render();
+      return;
+    }
+    if (!snap || !lettrageCompteId) {
+      error = "Choisissez un compte.";
+      render();
+      return;
+    }
+    const codes = [
+      ...new Set(
+        mouvementsDuCompte(snap, lettrageCompteId)
+          .map((m) => String(m.lettrage || "").trim())
+          .filter((c) => c && c === c.toLowerCase() && c !== c.toUpperCase())
+      ),
+    ];
+    if (codes.length === 0) {
+      error = "Aucun pré-lettrage à passer en lettrage définitif.";
+      render();
+      return;
+    }
+    const res = await api.request("/api/lettrage-comptes/prelettrage/confirmer", {
+      method: "POST",
+      body: JSON.stringify({ compteId: lettrageCompteId, codes }),
+    });
+    if (!res.ok) {
+      error = (res.data && res.data.erreur) || "Confirmation refusée.";
+      render();
+      return;
+    }
+    message = `Lettrage définitif : ${((res.data && res.data.codes) || []).join(", ")}`;
+    await doSync();
     render();
   });
   document.getElementById("btn-lettrer-compte")?.addEventListener("click", async () => {

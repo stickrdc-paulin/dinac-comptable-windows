@@ -157,6 +157,30 @@ function nomTiers(snap: Snap, id: string): string {
   return t ? `${t.code || ""} — ${t.nom || ""}` : id;
 }
 
+function texteRelance(opts: {
+  code: string;
+  nom: string;
+  devise: "CDF" | "USD";
+  solde: number;
+  plusAncienne: string;
+  jours: number;
+  aujourdhui: string;
+}): string {
+  const montant = Math.abs(roundMoney(opts.solde)).toFixed(2);
+  const sens = opts.solde >= 0 ? "débiteur" : "créditeur";
+  return [
+    "DINAC — texte de relance",
+    `Au ${opts.aujourdhui}`,
+    "",
+    `${opts.code} — ${opts.nom}`,
+    `Solde encore ouvert : ${montant} ${opts.devise} ${sens}`,
+    `Plus ancienne écriture non lettrée : ${opts.plusAncienne} (${opts.jours} jours)`,
+    "",
+    "Ce texte prépare la relance. Il n’envoie rien et ne lettre aucun mouvement.",
+    "Les montants CDF et USD restent séparés.",
+  ].join("\n");
+}
+
 export function htmlRelances(
   snap: Snap,
   esc: (s: string) => string,
@@ -184,14 +208,27 @@ export function htmlRelances(
     .filter((s) => Math.abs(s.solde) > 0.009)
     .sort((a, b) => b.jours - a.jours);
   return `<h2>Relances</h2>
-    <p class="page-sub">Soldes encore ouverts des tiers, d’après les mouvements non lettrés du tiers ou de son compte collectif, lorsque ce compte n’est utilisé que par ce tiers. CDF et USD restent séparés. Cet écran n’écrit aucune pièce. Au ${esc(jour)}.</p>
+    <p class="page-sub">Soldes encore ouverts des tiers, d’après les mouvements non lettrés du tiers ou de son compte collectif, lorsque ce compte n’est utilisé que par ce tiers. CDF et USD restent séparés. Cet écran prépare un texte de relance. Il n’envoie rien, ne lettre rien et n’écrit aucune pièce. Au ${esc(jour)}.</p>
     <table><thead><tr><th>Tiers</th><th>Devise</th><th class="num">Solde ouvert</th><th>Plus ancienne</th><th class="num">Jours</th><th>Relance</th></tr></thead>
     <tbody>${
       lignes
-        .map(
-          (s) =>
-            `<tr><td>${esc(nomTiers(snap, s.tiersId))}</td><td>${esc(s.devise)}</td><td class="num">${esc(moneyDev(s.solde, s.devise))}</td><td>${esc(s.plusAncienne)}</td><td class="num">${s.jours}</td><td>${s.jours >= 30 ? "Relance à préparer" : "Suivi en cours"}</td></tr>`
-        )
+        .map((s) => {
+          const t = (snap.tiers || []).find((x) => x.id === s.tiersId);
+          const texte = t
+            ? `<pre class="hint" style="white-space:pre-wrap;margin:0.35rem 0 0">${esc(
+                texteRelance({
+                  code: String(t.code || ""),
+                  nom: String(t.nom || ""),
+                  devise: s.devise,
+                  solde: s.solde,
+                  plusAncienne: s.plusAncienne,
+                  jours: s.jours,
+                  aujourdhui: jour,
+                })
+              )}</pre>`
+            : "";
+          return `<tr><td>${esc(nomTiers(snap, s.tiersId))}</td><td>${esc(s.devise)}</td><td class="num">${esc(moneyDev(s.solde, s.devise))}</td><td>${esc(s.plusAncienne)}</td><td class="num">${s.jours}</td><td>${s.jours >= 30 ? "Relance à préparer" : "Suivi en cours"}${texte}</td></tr>`;
+        })
         .join("") || `<tr><td colspan="6">Aucun solde de tiers à relancer.</td></tr>`
     }</tbody></table>`;
 }
@@ -357,7 +394,7 @@ export function htmlLettrageComptes(
   const comptes = (snap.comptes || []).filter((c) => c.id);
   const mouvements = compteId ? mouvementsDuCompte(snap, compteId) : [];
   return `<h2>Lettrage des comptes</h2>
-    <p class="page-sub">Lettrage d’un compte du plan. CDF avec CDF, USD avec USD, sans conversion. Rien n’est lettré tant que les rapprochements ne sont pas validés. Le lettrage des tiers reste dans Auxiliaire.</p>
+    <p class="page-sub">Lettrage d’un compte du plan. CDF avec CDF, USD avec USD, sans conversion. Le pré-lettrage reste provisoire. Un écart dans la même devise peut être proposé. Rien n’est lettré tant que les rapprochements ne sont pas validés. Le lettrage des tiers reste dans Auxiliaire.</p>
     <label>Compte <select id="lettrage-compte"><option value="">Choisir un compte</option>${comptes
       .map((c) => `<option value="${esc(c.id)}"${c.id === compteId ? " selected" : ""}>${esc(c.numero || "")}</option>`)
       .join("")}</select></label>
@@ -371,8 +408,15 @@ export function htmlLettrageComptes(
         .join("") || `<tr><td colspan="8">${compteId ? "Aucun mouvement sur ce compte." : "Choisissez un compte."}</td></tr>`
     }</tbody></table>
     <div class="actions">
+      <button type="button" class="secondary" id="btn-pre-lettrage-compte">Proposer le pré-lettrage</button>
       <button type="button" class="secondary" id="btn-proposer-compte">Proposer les rapprochements</button>
-      ${canWrite ? `<button type="button" id="btn-lettrer-compte">Lettrer les rapprochements proposés</button>` : `<p class="hint">Consultation seule.</p>`}
+      ${
+        canWrite
+          ? `<button type="button" class="secondary" id="btn-retenir-pre-compte">Retenir le pré-lettrage proposé</button>
+      <button type="button" class="secondary" id="btn-confirmer-pre-compte">Passer le pré-lettrage en définitif</button>
+      <button type="button" id="btn-lettrer-compte">Lettrer les rapprochements proposés</button>`
+          : `<p class="hint">Consultation seule. Vous pouvez proposer un pré-lettrage ou un rapprochement, sans rien enregistrer.</p>`
+      }
     </div>
     ${proposition ? `<p class="okmsg">${esc(proposition)}</p>` : ""}`;
 }
