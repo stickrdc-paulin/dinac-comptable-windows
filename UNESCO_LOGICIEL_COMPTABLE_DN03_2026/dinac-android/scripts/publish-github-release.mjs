@@ -103,10 +103,11 @@ fs.writeFileSync(
 
 Aligné sur le web ${version} (https://dinac.stickrdc.cd).
 
-- Menus utiles du web, dont Échéances et retards, Paramètres RH, Taux de change, Budget, Guide
-- Journaux affichés : Entrées de trésorerie, Sorties de trésorerie, Opérations internes, Opérations diverses
-- Tri des tableaux ; les montants CDF et USD restent groupés par devise
-- Auxiliaire : lettrage manuel, rapprochements proposés, pré-lettrage (rien n’est écrit sans validation)
+- Menus du web : saisie assistée, clôture d’exercice, lettrage des comptes, relances, états de suivi
+- États de suivi : grand livre et balance des tiers, balance âgée, échéancier, justificatif de solde, soldes par projet
+- Journaux affichés avec les codes ET, ST, OI, OD et AN
+- CDF et USD restent séparés. Les écrans de suivi n’écrivent aucune pièce
+- Clôture et lettrage n’enregistrent rien sans la confirmation demandée
 - Sync automatique, statut Connecté / Hors ligne
 - Version installée visible, vérification manuelle des mises à jour
 - APK de mise à jour retiré après installation
