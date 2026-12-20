@@ -838,18 +838,22 @@ function createLocalStore(getRoot) {
     }
     if (type === "ecritures") {
       const rows = loadEntity("ecritures");
-      const lines =
-        "date;journal;numero;piece;piece_jointe;libelle;axe_projet;axe_fonds;axe_bailleur;debit;credit";
-      const out = [lines];
+      const comptes = loadEntity("comptes");
+      const parId = new Map((comptes || []).map((c) => [c.id, c]));
+      const out = [
+        "date;journal;numero;piece;libelle;compte;debit;credit;devise",
+      ];
       for (const e of rows) {
-        const d = (e.lignes || []).reduce((s, l) => s + Number(l.debit || 0), 0);
-        const c = (e.lignes || []).reduce(
-          (s, l) => s + Number(l.credit || 0),
-          0
-        );
-        out.push(
-          `${e.date_ecriture};${e.journal_code};${e.numero};${e.piece || ""};${e.piece_jointe_nom || ""};${e.libelle};${e.axe_projet_id || ""};${e.axe_fonds_id || ""};${e.axe_bailleur_id || ""};${roundMoney(d)};${roundMoney(c)}`
-        );
+        for (const l of e.lignes || []) {
+          const compte = parId.get(l.compte_id || l.compteId);
+          const devise =
+            String(l.devise || compte?.devise || "CDF").toUpperCase() === "USD"
+              ? "USD"
+              : "CDF";
+          out.push(
+            `${e.date_ecriture};${e.journal_code};${e.numero};${e.piece || ""};${e.libelle};${compte?.numero || ""};${roundMoney(l.debit)};${roundMoney(l.credit)};${devise}`
+          );
+        }
       }
       return out.join("\n");
     }
