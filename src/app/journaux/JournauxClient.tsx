@@ -6,6 +6,8 @@ import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { formatMontantDevise } from "@/lib/currency";
 import { montantDeviseTri } from "@/lib/tri-tableau";
 import {
+  codeJournalAffiche,
+  journalLibelleAvecCode,
   journalSaisieDepuisCode,
   libelleJournalAffiche,
 } from "@/lib/saisie-journal";
@@ -46,7 +48,7 @@ export function JournauxClient({
   const codeFiltre = code ? journalSaisieDepuisCode(code) : "";
   const journalFiltre = journaux.find((j) => j.code === codeFiltre);
   const titreEcritures = journalFiltre
-    ? `Écritures — ${libelleJournalAffiche(journalFiltre.code, journalFiltre.libelle)}`
+    ? `Écritures — ${journalLibelleAvecCode(journalFiltre.code, journalFiltre.libelle)}`
     : "Écritures — tous les journaux";
 
   const triJournaux = useTriTableau(
@@ -61,7 +63,7 @@ export function JournauxClient({
         case "date":
           return e.date_ecriture;
         case "journal":
-          return libelleJournalAffiche(e.journal, e.journal_libelle);
+          return journalLibelleAvecCode(e.journal, e.journal_libelle);
         case "numero":
           return e.numero;
         case "piece":
@@ -115,7 +117,7 @@ export function JournauxClient({
               <option value="">Tous</option>
               {journaux.map((j) => (
                 <option key={j.code} value={j.code}>
-                  {libelleJournalAffiche(j.code, j.libelle)}
+                  {journalLibelleAvecCode(j.code, j.libelle)}
                 </option>
               ))}
             </select>
@@ -135,8 +137,8 @@ export function JournauxClient({
             <Link className="btn secondary" href={`/ecritures?journal=${codeFiltre}`}>
               Saisir dans{" "}
               {journalFiltre
-                ? libelleJournalAffiche(journalFiltre.code, journalFiltre.libelle)
-                : libelleJournalAffiche(codeFiltre)}
+                ? journalLibelleAvecCode(journalFiltre.code, journalFiltre.libelle)
+                : journalLibelleAvecCode(codeFiltre)}
             </Link>
           ) : (
             <Link className="btn secondary" href="/ecritures">
@@ -154,6 +156,7 @@ export function JournauxClient({
         <table className="table">
           <thead>
             <tr>
+              <th>Code</th>
               <ThTri
                 cle="journal"
                 tri={triJournaux.tri}
@@ -167,6 +170,7 @@ export function JournauxClient({
           <tbody>
             {triJournaux.lignesTriees.map((j) => (
               <tr key={j.code} className="clickable">
+                <td>{codeJournalAffiche(j.code)}</td>
                 <td>
                   <Link
                     href={`/journaux?code=${j.code}&debut=${dateDebut}&fin=${dateFin}`}
@@ -258,7 +262,7 @@ export function JournauxClient({
                   <td>{e.date_ecriture}</td>
                   <td>
                     <span>
-                      {libelleJournalAffiche(e.journal, e.journal_libelle)}
+                      {journalLibelleAvecCode(e.journal, e.journal_libelle)}
                     </span>
                   </td>
                   <td>{e.numero}</td>

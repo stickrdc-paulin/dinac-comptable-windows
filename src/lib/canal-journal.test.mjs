@@ -45,7 +45,10 @@ describe("canal journal", () => {
     const allowed = new Set([
       "lib/accounting.ts",
       "app/api/ecritures/route.ts",
+      "app/api/echeances/constater/route.ts",
+      "app/api/tiers/lettrage/ecart/route.ts",
       "lib/sync.ts",
+      "lib/cloture-exercice-db.ts",
     ]);
     const offenders = [];
     for (const file of walk(SRC)) {

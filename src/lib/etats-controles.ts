@@ -15,7 +15,7 @@ import {
   type PeriodeEtats,
 } from "./etats-source";
 import { getSoldesFondsParProjets } from "./projet-fonds";
-import { libelleJournalAffiche } from "./saisie-journal";
+import { journalLibelleAvecCode } from "./saisie-journal";
 
 export type AlerteControle = {
   ok: boolean;
@@ -166,7 +166,7 @@ export async function getControlesEtats(
       .slice(0, 8)
       .map(
         (l) =>
-          `${libelleJournalAffiche(l.journal)} ${l.piece || ""} ${l.numero} D${l.debit.toFixed(2)} C${l.credit.toFixed(2)} ${l.devise}`
+          `${journalLibelleAvecCode(l.journal)} ${l.piece || ""} ${l.numero} D${l.debit.toFixed(2)} C${l.credit.toFixed(2)} ${l.devise}`
       )
       .join(" · ");
     alertes.push({

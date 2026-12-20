@@ -62,7 +62,8 @@ import {
   journauxVisiblesSaisie,
   legendLigneUnique,
   libelleEcartEquilibre,
-  libelleJournalAffiche,
+  codeJournalAffiche,
+  journalLibelleAvecCode,
   libelleModeJournal,
   libellesChoixComptes,
   lignesAvecSourcesSupplementaires,
@@ -377,7 +378,7 @@ export function EcrituresClient({
             e.date_ecriture,
             formatDateListe(e.date_ecriture),
             e.journal,
-            libelleJournalAffiche(e.journal),
+            journalLibelleAvecCode(e.journal),
             String(e.numero),
             e.libelle,
             e.axe_projet,
@@ -392,7 +393,7 @@ export function EcrituresClient({
         );
     const copies = base.map((e) => ({
       ...e,
-      journal: libelleJournalAffiche(e.journal),
+      journal: journalLibelleAvecCode(e.journal),
     }));
     const ordre = trierEcrituresListe(copies, triListe);
     const parId = new Map(base.map((e) => [e.id, e]));
@@ -1337,7 +1338,7 @@ export function EcrituresClient({
         return;
       }
       setOk(
-        `Écriture n° ${data.ecriture.numero} enregistrée — ${libelleJournalAffiche(journalPoster)} conservé.`
+        `Écriture n° ${data.ecriture.numero} enregistrée — ${journalLibelleAvecCode(journalPoster)} conservé.`
       );
       resetApresOk();
       router.refresh();
@@ -1408,7 +1409,7 @@ export function EcrituresClient({
                     onChange={() => choisirJournal(j.code)}
                     onClick={() => choisirJournal(j.code)}
                   />
-                  {j.libelle}
+                  {codeJournalAffiche(j.code)} · {j.libelle}
                 </label>
               ))}
             </div>
@@ -2626,7 +2627,7 @@ export function EcrituresClient({
                     <td className="nowrap" title={e.date_ecriture}>
                       {formatDateListe(e.date_ecriture)}
                     </td>
-                    <td className="nowrap">{libelleJournalAffiche(e.journal)}</td>
+                    <td className="nowrap">{journalLibelleAvecCode(e.journal)}</td>
                     <td className="nowrap">{e.numero}</td>
                     <td className="col-libelle">
                       {badgeContrepassation ? (

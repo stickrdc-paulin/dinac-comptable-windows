@@ -1,6 +1,6 @@
 {
   "name": "dinac-comptable",
-  "version": "0.1.44",
+  "version": "0.1.47",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -20,6 +20,7 @@
     "test:saisie-journal": "node --test src/lib/saisie-journal.test.mjs",
     "test:tri-tableau": "node --test src/lib/tri-tableau.test.mjs",
     "test:lettrage-auto": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/lettrage-auto.test.mjs",
+    "test:cloture-exercice": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/cloture-exercice.test.mjs",
     "db:migrate": "node scripts/migrate.mjs",
     "db:seed": "node scripts/seed.mjs",
     "db:start": "node scripts/pg-ctl.mjs start",

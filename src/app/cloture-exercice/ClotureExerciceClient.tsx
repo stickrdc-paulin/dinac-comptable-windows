@@ -1,0 +1,308 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { formatMontantDevise, type DeviseCode } from "@/lib/currency";
+import type { EtatClotureExercice } from "@/lib/cloture-exercice";
+import { codeJournalAffiche } from "@/lib/saisie-journal";
+
+function fmt(n: number, devise: DeviseCode) {
+  return formatMontantDevise(n, devise);
+}
+
+export function ClotureExerciceClient({
+  initial,
+  canClose,
+}: {
+  initial: EtatClotureExercice;
+  canClose: boolean;
+}) {
+  const router = useRouter();
+  const [etat, setEtat] = useState(initial);
+  const [confirmJournaux, setConfirmJournaux] = useState("");
+  const [confirmOuverture, setConfirmOuverture] = useState("");
+  const [message, setMessage] = useState("");
+  const [erreur, setErreur] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const lignes = etat.assistant?.lignesBilan || [];
+  const tri = useTriTableau(
+    lignes,
+    (l, cle) => {
+      switch (cle) {
+        case "numero":
+          return l.numero;
+        case "libelle":
+          return l.libelle;
+        case "devise":
+          return l.devise;
+        case "debit":
+          return l.debit;
+        case "credit":
+          return l.credit;
+        default:
+          return "";
+      }
+    },
+    { debit: "nombre", credit: "nombre" }
+  );
+
+  async function poster(url: string, confirmation: string) {
+    setBusy(true);
+    setErreur("");
+    setMessage("");
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ confirmation }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(String(data.erreur || "Action refusée."));
+        return;
+      }
+      if (data.etat) setEtat(data.etat);
+      setMessage("Action enregistrée.");
+      router.refresh();
+    } catch {
+      setErreur("Réseau indisponible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const exercice = etat.exercice;
+  const assistant = etat.assistant;
+  const suivant = etat.exerciceSuivant;
+
+  return (
+    <>
+      <div className="panel">
+        <h2>Exercice en cours</h2>
+        {exercice ? (
+          <p>
+            <strong>
+              Exercice {exercice.code} ·{" "}
+              {exercice.journauxClotures ? "journaux clos" : "ouvert"}
+            </strong>
+            <span className="muted">
+              {" "}
+              {exercice.dateDebut} → {exercice.dateFin}
+            </span>
+          </p>
+        ) : (
+          <p>Aucun exercice ouvert.</p>
+        )}
+        <p className="muted" style={{ marginBottom: 0 }}>
+          Référentiel SYCEBNL. Soldes natifs CDF et USD, sans conversion. Pas de
+          FEC ni de liasse française. Le volet Clôture de la saisie reste une
+          pièce de fonds, distincte de cette clôture d’exercice.
+        </p>
+      </div>
+
+      <div className="panel">
+        <h2>1. Clôture des journaux</h2>
+        <p className="page-sub">
+          Une fois les journaux clos, plus aucune pièce n’est acceptée sur cet
+          exercice. Les livres déjà enregistrés restent consultables.
+        </p>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Journal</th>
+              <th className="num">Pièces</th>
+              <th>État</th>
+            </tr>
+          </thead>
+          <tbody>
+            {etat.journaux
+              .filter((j) => j.code !== "AN" || j.pieces > 0)
+              .map((j) => (
+                <tr key={j.id}>
+                  <td>{codeJournalAffiche(j.code)}</td>
+                  <td>{j.libelle}</td>
+                  <td className="num">{j.pieces}</td>
+                  <td>
+                    {exercice?.journauxClotures ? "Clos" : "Ouvert"}
+                  </td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+        {canClose && exercice && !exercice.journauxClotures ? (
+          <form
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              void poster("/api/cloture-exercice/journaux", confirmJournaux);
+            }}
+            style={{ marginTop: "1rem" }}
+          >
+            <label>
+              Pour confirmer, saisir : clôturer les journaux {exercice.code}
+              <input
+                value={confirmJournaux}
+                onChange={(e) => setConfirmJournaux(e.target.value)}
+                autoComplete="off"
+              />
+            </label>
+            <div style={{ marginTop: "0.75rem" }}>
+              <button className="btn" type="submit" disabled={busy}>
+                Clôturer les journaux de l’exercice
+              </button>
+            </div>
+          </form>
+        ) : null}
+        {exercice?.journauxClotures ? (
+          <p className="muted">Journaux clos. La saisie de cet exercice est bloquée.</p>
+        ) : null}
+      </div>
+
+      <div className="panel">
+        <h2>2. Assistant de reports à-nouveaux</h2>
+        <p className="page-sub">
+          Les comptes de bilan (classes 1 à 5) sont reportés dans leur devise
+          native. Les charges et les produits ne sont pas reportés. Un résultat
+          non nul est porté au compte SYCEBNL de fin d’exercice, dans la même
+          devise. Une pièce CDF et une pièce USD, chacune équilibrée.
+        </p>
+        {assistant ? (
+          <>
+            <p>
+              Résultat de l’exercice :{" "}
+              <strong>{fmt(assistant.resultatCdf, "CDF")}</strong>
+              {" · "}
+              <strong>{fmt(assistant.resultatUsd, "USD")}</strong>
+              {assistant.compteResultat
+                ? ` — reporté sur ${assistant.compteResultat.numero} ${assistant.compteResultat.libelle} si le résultat n’est pas nul.`
+                : ""}
+            </p>
+            {assistant.pieces.map((p) => (
+              <p key={p.devise}>
+                Pièce {p.devise} : débit {fmt(p.totalDebit, p.devise)} · crédit{" "}
+                {fmt(p.totalCredit, p.devise)} ·{" "}
+                {p.equilibre ? "équilibrée" : "déséquilibrée"}
+              </p>
+            ))}
+            {assistant.alertes.length > 0 ? (
+              <ul>
+                {assistant.alertes.map((a) => (
+                  <li key={a}>{a}</li>
+                ))}
+              </ul>
+            ) : (
+              <p>Reports prêts. Rien n’est encore écrit dans les livres.</p>
+            )}
+            <table className="table">
+              <thead>
+                <tr>
+                  <ThTri cle="numero" tri={tri.tri} onTri={tri.changerTri}>
+                    Compte
+                  </ThTri>
+                  <ThTri cle="libelle" tri={tri.tri} onTri={tri.changerTri}>
+                    Libellé
+                  </ThTri>
+                  <ThTri cle="devise" tri={tri.tri} onTri={tri.changerTri}>
+                    Devise
+                  </ThTri>
+                  <ThTri
+                    cle="debit"
+                    tri={tri.tri}
+                    onTri={tri.changerTri}
+                    className="num"
+                  >
+                    Débit
+                  </ThTri>
+                  <ThTri
+                    cle="credit"
+                    tri={tri.tri}
+                    onTri={tri.changerTri}
+                    className="num"
+                  >
+                    Crédit
+                  </ThTri>
+                </tr>
+              </thead>
+              <tbody>
+                {tri.lignesTriees.map((l, i) => (
+                  <tr key={`${l.compteId}-${l.devise}-${l.tiersId || ""}-${i}`}>
+                    <td>{l.numero}</td>
+                    <td>{l.libelle}</td>
+                    <td>{l.devise}</td>
+                    <td className="num">{fmt(l.debit, l.devise)}</td>
+                    <td className="num">{fmt(l.credit, l.devise)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        ) : (
+          <p>Aucun report à préparer.</p>
+        )}
+      </div>
+
+      <div className="panel">
+        <h2>3. Ouverture de l’exercice suivant</h2>
+        {suivant ? (
+          <p>
+            Exercice suivant proposé : <strong>{suivant.code}</strong> (
+            {suivant.dateDebut} → {suivant.dateFin})
+            {suivant.existe ? " — déjà présent." : "."}
+          </p>
+        ) : (
+          <p>Impossible de proposer l’exercice suivant.</p>
+        )}
+        <p className="muted">
+          L’ouverture clôt l’exercice en cours et enregistre les reports
+          à-nouveaux au premier jour du nouvel exercice, journal Reports
+          à-nouveaux. Les soldes CDF restent en CDF, les soldes USD restent en
+          USD.
+        </p>
+        {canClose &&
+        exercice?.journauxClotures &&
+        assistant?.pret &&
+        suivant &&
+        !suivant.existe ? (
+          <form
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              void poster("/api/cloture-exercice/ouvrir", confirmOuverture);
+            }}
+          >
+            <label>
+              Pour confirmer, saisir : ouvrir l’exercice {suivant.code} avec les
+              reports
+              <input
+                value={confirmOuverture}
+                onChange={(e) => setConfirmOuverture(e.target.value)}
+                autoComplete="off"
+              />
+            </label>
+            <div style={{ marginTop: "0.75rem" }}>
+              <button className="btn" type="submit" disabled={busy}>
+                Ouvrir l’exercice suivant avec ces reports
+              </button>
+            </div>
+          </form>
+        ) : (
+          <p className="muted">
+            L’ouverture n’est proposée qu’après la clôture des journaux, avec des
+            reports équilibrés dans chaque devise.
+          </p>
+        )}
+      </div>
+
+      {erreur ? <p className="error">{erreur}</p> : null}
+      {message ? <p>{message}</p> : null}
+      {!canClose ? (
+        <p className="muted">
+          Consultation seule. La clôture des journaux et l’ouverture de
+          l’exercice suivant sont réservées à l’Ordonnateur et au Validateur.
+        </p>
+      ) : null}
+    </>
+  );
+}

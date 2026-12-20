@@ -108,6 +108,27 @@ const FAQ = [
     ),
   },
   {
+    id: "cloture-exercice",
+    titre: "Comment clôturer un exercice ?",
+    corps: (
+      <>
+        <p>
+          Menu <Link href="/cloture-exercice">Clôture d’exercice</Link> :
+          d’abord clôturer les journaux (plus aucune pièce ensuite), puis
+          lire l’assistant de reports à-nouveaux, puis ouvrir l’exercice
+          suivant avec ces reports. Les soldes CDF restent en CDF, les
+          soldes USD restent en USD. Chaque pièce de reports équilibre sa
+          devise. Référentiel SYCEBNL : pas de FEC ni de liasse française.
+          Le volet Clôture de la saisie reste une pièce de fonds, distincte
+          de cette clôture d’exercice. Les journaux portent un code court
+          et leur nom : ET Entrées de trésorerie, ST Sorties de trésorerie,
+          OI Opérations internes, OD Opérations diverses, AN Reports
+          à-nouveaux. Réservé à l’Ordonnateur et au Validateur.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "fonds-tiers",
     titre: "Comment saisir les fonds reçus (subventions, dons, prêts) ?",
     corps: (

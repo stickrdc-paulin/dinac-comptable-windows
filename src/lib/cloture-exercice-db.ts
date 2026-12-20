@@ -1,0 +1,316 @@
+import { query, withTransaction } from "./db";
+import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
+import { createEcritureEquilibree } from "./accounting";
+import { CANAL_JOURNAL } from "./canal-journal";
+import { AXE_PROJET_SEED_CODE } from "./axes-constants";
+import {
+  COMPTE_RESULTAT_PROJET,
+  COMPTE_RESULTAT_REPLI,
+  JOURNAL_REPORTS,
+  construireAssistantReports,
+  datesExerciceSuivant,
+  journauxPourCloture,
+  type EtatClotureExercice,
+  type SoldeCompteDevise,
+} from "./cloture-exercice";
+
+export type { EtatClotureExercice };
+
+async function soldesExercice(exerciceId: string): Promise<SoldeCompteDevise[]> {
+  const res = await query<{
+    compte_id: string;
+    numero: string;
+    libelle: string;
+    classe: number;
+    type_compte: string;
+    devise: string;
+    debit: string;
+    credit: string;
+    tiers_id: string | null;
+    axe_projet_id: string | null;
+  }>(
+    `SELECT
+       c.id AS compte_id,
+       c.numero,
+       c.libelle,
+       c.classe,
+       c.type_compte,
+       COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF') AS devise,
+       COALESCE(SUM(l.debit), 0)::text AS debit,
+       COALESCE(SUM(l.credit), 0)::text AS credit,
+       l.tiers_id,
+       l.axe_projet_id
+     FROM lignes_ecriture l
+     JOIN ecritures e ON e.id = l.ecriture_id
+     JOIN comptes c ON c.id = l.compte_id
+     WHERE e.exercice_id = $1
+       AND c.actif = TRUE
+     GROUP BY c.id, c.numero, c.libelle, c.classe, c.type_compte,
+              COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF'),
+              l.tiers_id, l.axe_projet_id
+     ORDER BY c.numero`,
+    [exerciceId]
+  );
+  return res.rows.map((r) => ({
+    compteId: r.compte_id,
+    numero: r.numero,
+    libelle: r.libelle,
+    classe: Number(r.classe),
+    typeCompte: r.type_compte,
+    devise: r.devise,
+    debit: Number(r.debit || 0),
+    credit: Number(r.credit || 0),
+    tiersId: r.tiers_id,
+    axeProjetId: r.axe_projet_id,
+  }));
+}
+
+async function compteResultatPlan() {
+  const res = await query<{ id: string; numero: string; libelle: string }>(
+    `SELECT id, numero, libelle FROM comptes
+     WHERE numero IN ($1, $2) AND actif = TRUE
+     ORDER BY CASE WHEN numero = $1 THEN 0 ELSE 1 END
+     LIMIT 1`,
+    [COMPTE_RESULTAT_PROJET, COMPTE_RESULTAT_REPLI]
+  );
+  return res.rows[0] || null;
+}
+
+export async function lireEtatClotureExercice(): Promise<EtatClotureExercice> {
+  await ensureSycebnlSchema();
+  const ex = await query<{
+    id: string;
+    code: string;
+    libelle: string;
+    date_debut: string;
+    date_fin: string;
+    cloture: boolean;
+    journaux_clotures: boolean;
+    journaux_clotures_le: string | null;
+  }>(
+    `SELECT id, code, libelle, date_debut::text, date_fin::text, cloture,
+            COALESCE(journaux_clotures, FALSE) AS journaux_clotures,
+            journaux_clotures_le::text
+     FROM exercices
+     WHERE cloture = FALSE
+     ORDER BY date_debut DESC
+     LIMIT 1`
+  );
+  const row = ex.rows[0];
+  if (!row) {
+    return {
+      exercice: null,
+      journaux: [],
+      assistant: null,
+      exerciceSuivant: null,
+    };
+  }
+
+  const journaux = await query<{
+    id: string;
+    code: string;
+    libelle: string;
+    pieces: string;
+  }>(
+    `SELECT j.id, j.code, j.libelle,
+            COUNT(e.id)::text AS pieces
+     FROM journaux j
+     LEFT JOIN ecritures e
+       ON e.journal_id = j.id AND e.exercice_id = $1
+     GROUP BY j.id, j.code, j.libelle
+     ORDER BY j.code`,
+    [row.id]
+  );
+
+  const [soldes, compteResultat] = await Promise.all([
+    soldesExercice(row.id),
+    compteResultatPlan(),
+  ]);
+  const assistant = construireAssistantReports({ soldes, compteResultat });
+  const suivant = datesExerciceSuivant(row.date_fin);
+  const deja = await query<{ id: string }>(
+    `SELECT id FROM exercices WHERE code = $1`,
+    [suivant.code]
+  );
+
+  return {
+    exercice: {
+      id: row.id,
+      code: row.code,
+      libelle: row.libelle,
+      dateDebut: row.date_debut,
+      dateFin: row.date_fin,
+      cloture: row.cloture,
+      journauxClotures: row.journaux_clotures,
+      journauxCloturesLe: row.journaux_clotures_le,
+    },
+    journaux: journauxPourCloture(
+      journaux.rows.map((j) => ({
+        id: j.id,
+        code: j.code,
+        libelle: j.libelle,
+        pieces: Number(j.pieces || 0),
+      }))
+    ),
+    assistant,
+    exerciceSuivant: {
+      ...suivant,
+      existe: Boolean(deja.rows[0]),
+    },
+  };
+}
+
+export async function cloturerJournauxExercice(opts: {
+  utilisateurId: string;
+  confirmation: string;
+}): Promise<EtatClotureExercice> {
+  await ensureSycebnlSchema();
+  const etat = await lireEtatClotureExercice();
+  if (!etat.exercice) throw new Error("AUCUN_EXERCICE");
+  if (etat.exercice.journauxClotures) throw new Error("JOURNAUX_DEJA_CLOTURES");
+  const attendu = `clôturer les journaux ${etat.exercice.code}`;
+  if (String(opts.confirmation || "").trim() !== attendu) {
+    throw new Error("CONFIRMATION_JOURNAUX");
+  }
+  await query(
+    `UPDATE exercices
+     SET journaux_clotures = TRUE,
+         journaux_clotures_le = NOW(),
+         journaux_clotures_par = $2
+     WHERE id = $1 AND cloture = FALSE`,
+    [etat.exercice.id, opts.utilisateurId]
+  );
+  await query(
+    `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
+     VALUES ($1, 'cloture_journaux', 'exercice', $2, $3::jsonb)`,
+    [
+      opts.utilisateurId,
+      etat.exercice.id,
+      JSON.stringify({ code: etat.exercice.code }),
+    ]
+  );
+  return lireEtatClotureExercice();
+}
+
+async function axeProjetDefaut(): Promise<string | undefined> {
+  const res = await query<{ id: string }>(
+    `SELECT id FROM axes_analytiques
+     WHERE type_axe = 'projet' AND actif = TRUE
+     ORDER BY CASE WHEN code = $1 THEN 0 ELSE 1 END, code
+     LIMIT 1`,
+    [AXE_PROJET_SEED_CODE]
+  );
+  return res.rows[0]?.id;
+}
+
+export async function ouvrirExerciceSuivantAvecReports(opts: {
+  utilisateurId: string;
+  confirmation: string;
+}): Promise<{
+  etat: EtatClotureExercice;
+  exerciceSuivant: { id: string; code: string };
+  reports: { devise: string; ecritureId: string; numero: number }[];
+}> {
+  await ensureSycebnlSchema();
+  const etat = await lireEtatClotureExercice();
+  if (!etat.exercice) throw new Error("AUCUN_EXERCICE");
+  if (!etat.exercice.journauxClotures) throw new Error("JOURNAUX_ENCORE_OUVERTS");
+  if (!etat.assistant?.pret) throw new Error("REPORTS_NON_PRETS");
+  if (!etat.exerciceSuivant) throw new Error("EXERCICE_SUIVANT_INCONNU");
+  if (etat.exerciceSuivant.existe) throw new Error("EXERCICE_SUIVANT_EXISTE");
+  const attendu = `ouvrir l’exercice ${etat.exerciceSuivant.code} avec les reports`;
+  if (String(opts.confirmation || "").trim() !== attendu) {
+    throw new Error("CONFIRMATION_OUVERTURE");
+  }
+
+  const source = etat.exercice;
+  const suivant = etat.exerciceSuivant;
+  const assistant = etat.assistant;
+  const axe = await axeProjetDefaut();
+
+  const created = await withTransaction(async (q) => {
+    const ins = await q<{ id: string }>(
+      `INSERT INTO exercices (code, libelle, date_debut, date_fin, cloture)
+       VALUES ($1, $2, $3::date, $4::date, FALSE)
+       RETURNING id`,
+      [suivant.code, suivant.libelle, suivant.dateDebut, suivant.dateFin]
+    );
+    await q(
+      `UPDATE exercices
+       SET cloture = TRUE,
+           reports_exercice_suivant_id = $2
+       WHERE id = $1`,
+      [source.id, ins.rows[0].id]
+    );
+    return ins.rows[0];
+  });
+
+  const reports: { devise: string; ecritureId: string; numero: number }[] = [];
+  try {
+    for (const piece of assistant.pieces) {
+      const posted = await createEcritureEquilibree({
+        canal: CANAL_JOURNAL,
+        journalCode: JOURNAL_REPORTS,
+        dateEcriture: suivant.dateDebut,
+        piece: `AN-${source.code}-${piece.devise}`,
+        libelle: `Reports à-nouveaux ${source.code} → ${suivant.code} (${piece.devise})`,
+        utilisateurId: opts.utilisateurId,
+        axeProjetId: axe,
+        pieceJustifieeAbsence: true,
+        motifAbsencePiece:
+          "Reports à-nouveaux de clôture d’exercice — soldes natifs, sans conversion",
+        skipAutoNeutralisation: true,
+        reportsAnouveau: true,
+        lignes: piece.lignes.map((l) => ({
+          compteId: l.compteId,
+          libelle: l.libelle,
+          debit: l.debit,
+          credit: l.credit,
+          devise: l.devise,
+          tiersId: l.tiersId || undefined,
+        })),
+      });
+      reports.push({
+        devise: piece.devise,
+        ecritureId: posted.id,
+        numero: posted.numero,
+      });
+    }
+  } catch (e) {
+    await query(
+      `DELETE FROM ecritures WHERE exercice_id = $1`,
+      [created.id]
+    ).catch(() => undefined);
+    await query(`DELETE FROM exercices WHERE id = $1 AND code = $2`, [
+      created.id,
+      suivant.code,
+    ]).catch(() => undefined);
+    await query(
+      `UPDATE exercices
+       SET cloture = FALSE, reports_exercice_suivant_id = NULL
+       WHERE id = $1`,
+      [source.id]
+    );
+    throw e;
+  }
+
+  await query(
+    `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
+     VALUES ($1, 'ouverture_reports', 'exercice', $2, $3::jsonb)`,
+    [
+      opts.utilisateurId,
+      created.id,
+      JSON.stringify({
+        source: source.code,
+        suivant: suivant.code,
+        reports,
+      }),
+    ]
+  );
+
+  return {
+    etat: await lireEtatClotureExercice(),
+    exerciceSuivant: { id: created.id, code: suivant.code },
+    reports,
+  };
+}

@@ -153,6 +153,8 @@ export async function POST(req: Request) {
         "Écriture refusée : elle déséquilibrerait le bilan (actif ≠ passif). Vérifiez les comptes et les montants.",
       LIGNE_INVALIDE: "Chaque ligne doit avoir soit un débit, soit un crédit.",
       AUCUN_EXERCICE: "Aucun exercice ouvert.",
+      JOURNAUX_CLOTURES:
+        "Les journaux de l’exercice sont clos. Aucune nouvelle pièce n’est acceptée. Consultez Clôture d’exercice.",
       DATE_INVALIDE:
         "Date d’écriture invalide (format attendu AAAA-MM-JJ).",
       JOURNAL_INCONNU: "Journal inconnu.",

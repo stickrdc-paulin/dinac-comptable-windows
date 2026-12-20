@@ -4,7 +4,7 @@ import { getExerciceCourant } from "@/lib/exercice";
 import { query } from "@/lib/db";
 import {
   journalSaisieDepuisCode,
-  journauxVisiblesSaisie,
+  journauxVisiblesConsultation,
 } from "@/lib/saisie-journal";
 import { JournauxClient } from "./JournauxClient";
 
@@ -41,7 +41,7 @@ export default async function JournauxPage({
         pièce en résumé ; détail des comptes au clic
       </p>
       <JournauxClient
-        journaux={journauxVisiblesSaisie(journaux.rows)}
+        journaux={journauxVisiblesConsultation(journaux.rows)}
         ecritures={ecritures.rows}
         code={code}
         dateDebut={dateDebut}

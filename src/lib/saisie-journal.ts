@@ -395,6 +395,27 @@ export function filtrerTresoJournal<T extends { numero: string }>(
 }
 
 /**
+ * Code visible d’un journal, pour un comptable habitué à Sage 100.
+ * Les codes internes VE, AC, BQ, CA, MM et TR restent en base.
+ * À l’écran : ET, ST, OI, OD, AN — jamais VE ni AC.
+ */
+export function codeJournalAffiche(code: string): string {
+  const c = codeJournal(code);
+  const porte = journalSaisieDepuisCode(c);
+  if (porte === "VE") return "ET";
+  if (porte === "AC") return "ST";
+  if (porte === "TR") return "OI";
+  if (porte === "OD") return "OD";
+  if (c === "AN") return "AN";
+  return c;
+}
+
+/** Code court et nom complet, comme le code journal Sage à côté de l’intitulé. */
+export function journalLibelleAvecCode(code: string, libelle?: string): string {
+  return `${codeJournalAffiche(code)} · ${libelleJournalAffiche(code, libelle)}`;
+}
+
+/**
  * Nom visible d’un journal. Les codes VE, AC, BQ, CA, MM et OD restent en base.
  * L’utilisateur voit Entrées de trésorerie, Sorties de trésorerie,
  * Opérations internes ou Opérations diverses.
@@ -431,6 +452,21 @@ export function journauxVisiblesSaisie<
     if (presents.has(code)) {
       visibles.push({ code, libelle: LIBELLES_JOURNAUX_SAISIE[code] });
     }
+  }
+  return visibles;
+}
+
+/** Consultation : les quatre journaux de saisie, plus Reports à-nouveaux s’il existe. */
+export function journauxVisiblesConsultation<
+  T extends { code: string; libelle?: string },
+>(journaux: T[]): { code: string; libelle: string }[] {
+  const visibles = journauxVisiblesSaisie(journaux);
+  const an = journaux.find((j) => codeJournal(j.code) === "AN");
+  if (an) {
+    visibles.push({
+      code: "AN",
+      libelle: an.libelle || "Reports à-nouveaux",
+    });
   }
   return visibles;
 }

@@ -13,6 +13,22 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.47 — 20 déc. 2026
+- Les journaux réaffichent un **code court** à côté du nom, comme dans Sage 100 : **ET** Entrées de trésorerie, **ST** Sorties de trésorerie, **OI** Opérations internes, **OD** Opérations diverses, **AN** Reports à-nouveaux.
+- Les anciens codes VE, AC et TR ne sont plus montrés. Les codes restent internes en base.
+- Conservé : clôture d’exercice, reports à-nouveaux, CDF et USD natifs, SYCEBNL.
+
+### 0.1.46 — 20 déc. 2026
+- Sur **Clôture d’exercice**, les journaux s’affichent seulement par leur nom : Entrées de trésorerie, Sorties de trésorerie, Opérations internes, Opérations diverses. Les codes internes ne sont plus montrés.
+- Conservé : clôture des journaux, assistant de reports à-nouveaux, ouverture de l’exercice suivant, CDF et USD natifs, SYCEBNL.
+
+### 0.1.45 — 20 déc. 2026
+- Menu **Clôture d’exercice** : clôture des journaux, assistant de reports à-nouveaux, ouverture de l’exercice suivant avec ces reports. Les journaux affichés sont les quatre portes DINAC, plus Reports à-nouveaux.
+- Les reports reprennent les soldes de bilan en CDF et en USD, sans conversion. Une pièce équilibre chaque devise.
+- Les charges et les produits ne sont pas reportés. Un résultat non nul est porté au compte SYCEBNL de fin d’exercice, dans la même devise.
+- Référentiel SYCEBNL : pas de FEC, pas de liasse française. Le volet Clôture de la saisie reste une pièce de fonds.
+- Conservé : pré-lettrage, lettrage automatique, tri des colonnes, bi-devise, Change USD↔CDF.
+
 ### 0.1.44 — 19 déc. 2026
 - Sur l’**auxiliaire**, le **pré-lettrage** propose un rapprochement provisoire des mouvements ouverts d’un même tiers, en CDF ou en USD, sans conversion.
 - Le pré-lettrage reste une proposition visible, distincte du lettrage définitif. Les codes provisoires sont en minuscules.

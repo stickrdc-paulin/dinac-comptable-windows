@@ -4,7 +4,7 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
-import { libelleJournalAffiche } from "@/lib/saisie-journal";
+import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { montantDeviseTri } from "@/lib/tri-tableau";
 
@@ -86,7 +86,7 @@ export function BanqueClient({
         case "date":
           return l.date_ecriture;
         case "journal":
-          return libelleJournalAffiche(l.journal_code);
+          return journalLibelleAvecCode(l.journal_code);
         case "numero":
           return l.numero_ecriture;
         case "libelle":
@@ -402,7 +402,7 @@ export function BanqueClient({
                       />
                     </td>
                     <td>{l.date_ecriture}</td>
-                    <td>{libelleJournalAffiche(l.journal_code)}</td>
+                    <td>{journalLibelleAvecCode(l.journal_code)}</td>
                     <td>
                       <Link href={`/ecritures/${l.ecriture_id}`}>
                         {l.numero_ecriture}
