@@ -99,7 +99,7 @@ export function AppShell({
                   <Link
                     key={m.slug}
                     href={`/${m.slug}`}
-                    className={`${pathname.startsWith(`/${m.slug}`) ? "active" : ""} ${
+                    className={`${pathname === `/${m.slug}` || pathname.startsWith(`/${m.slug}/`) ? "active" : ""} ${
                       (m.statut as string) === "prochaine" ? "stub" : ""
                     }`}
                   >
