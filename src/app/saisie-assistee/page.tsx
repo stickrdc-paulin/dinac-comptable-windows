@@ -71,9 +71,10 @@ export default async function SaisieAssisteePage() {
       date_operation: string;
       libelle: string;
       montant: string;
+      devise: string | null;
       banque: string;
     }>(
-      `SELECT r.id, r.date_operation::text, r.libelle, r.montant::text, b.code AS banque
+      `SELECT r.id, r.date_operation::text, r.libelle, r.montant::text, r.devise, b.code AS banque
        FROM releves_bancaires r
        JOIN comptes_bancaires b ON b.id = r.compte_bancaire_id
        WHERE NOT EXISTS (

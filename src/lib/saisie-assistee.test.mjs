@@ -4,6 +4,8 @@ import {
   dateDuJourLubumbashi,
   dateIsoValide,
   datesAbonnementDues,
+  devisePropositionReleve,
+  deviseReleveEnregistree,
   equilibreNatif,
   journalInterneDepuisSaisie,
   lignesDepuisReleve,
@@ -128,4 +130,12 @@ test("l’extourne inverse débit et crédit sans changer la devise", () => {
     ),
     true
   );
+});
+
+test("la proposition depuis le relevé reprend la devise enregistrée", () => {
+  assert.equal(deviseReleveEnregistree("usd"), "USD");
+  assert.equal(deviseReleveEnregistree(""), null);
+  assert.equal(devisePropositionReleve("USD", "CDF"), "USD");
+  assert.equal(devisePropositionReleve(null, "USD"), "USD");
+  assert.equal(devisePropositionReleve("", "CDF"), "CDF");
 });

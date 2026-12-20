@@ -24,6 +24,25 @@ export function deviseNative(value: string | undefined): DeviseNative {
   return String(value || "CDF").trim().toUpperCase() === "USD" ? "USD" : "CDF";
 }
 
+/** Devise CDF ou USD déjà portée par le relevé. Vide si le relevé n’en a pas. */
+export function deviseReleveEnregistree(
+  value: string | null | undefined
+): DeviseNative | null {
+  const devise = String(value || "")
+    .trim()
+    .toUpperCase();
+  if (devise === "USD" || devise === "CDF") return devise;
+  return null;
+}
+
+/** La devise du relevé l’emporte. Le sélecteur ne sert que si le relevé n’en a pas. */
+export function devisePropositionReleve(
+  deviseEnregistree: string | null | undefined,
+  deviseChoisie: string | undefined
+): DeviseNative {
+  return deviseReleveEnregistree(deviseEnregistree) || deviseNative(deviseChoisie);
+}
+
 export function dateIsoValide(value: string | undefined): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(String(value || "").trim());
 }
