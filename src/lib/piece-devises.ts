@@ -39,14 +39,20 @@ export function pieceEquilibreeParDevise(totaux: TotauxPieceDevise): boolean {
   return (!cdfPresent || cdfOk) && (!usdPresent || usdOk);
 }
 
+function montantDevisePiece(debit: number, credit: number): number {
+  return Math.abs(debit) >= 0.005 ? debit : credit;
+}
+
 export function montantPieceAffiche(totaux: TotauxPieceDevise): string {
   const cdf = totaux.debitCdf !== 0 || totaux.creditCdf !== 0;
   const usd = totaux.debitUsd !== 0 || totaux.creditUsd !== 0;
+  const montantCdf = montantDevisePiece(totaux.debitCdf, totaux.creditCdf);
+  const montantUsd = montantDevisePiece(totaux.debitUsd, totaux.creditUsd);
   if (cdf && usd) {
-    return `${formatMontantDevise(totaux.debitCdf, "CDF")} · ${formatMontantDevise(totaux.debitUsd, "USD")}`;
+    return `${formatMontantDevise(montantCdf, "CDF")} · ${formatMontantDevise(montantUsd, "USD")}`;
   }
-  if (usd) return formatMontantDevise(totaux.debitUsd, "USD");
-  return formatMontantDevise(totaux.debitCdf, "CDF");
+  if (usd) return formatMontantDevise(montantUsd, "USD");
+  return formatMontantDevise(montantCdf, "CDF");
 }
 
 export function totauxPieceDepuisRow(row: {
