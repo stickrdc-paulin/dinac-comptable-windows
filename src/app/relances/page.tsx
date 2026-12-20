@@ -1,11 +1,10 @@
-import Link from "next/link";
 import { AppFrame } from "@/components/AppFrame";
 import { query } from "@/lib/db";
 import { dateDuJourLubumbashi } from "@/lib/saisie-assistee";
 import { formatMontantDevise } from "@/lib/currency";
 import { soldesRelance, texteRelance } from "@/lib/relances-tiers";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
-import { RelancesExport } from "./RelancesExport";
+import { RelancesClient } from "./RelancesClient";
 
 export const dynamic = "force-dynamic";
 
@@ -69,91 +68,35 @@ export default async function RelancesPage() {
         et n’écrit aucune pièce. Au {aujourdhui}.
       </p>
       <p className="no-print">
-        <BoutonImprimer label="Imprimer les relances" />{" "}
-        <RelancesExport
-          lignes={soldes.map((s) => {
-            const t = parId.get(s.tiersId);
-            return {
-              tiers: t ? `${t.code} — ${t.nom}` : s.tiersId,
-              type: t?.type_tiers || "",
-              devise: s.devise,
-              solde: formatMontantDevise(s.solde, s.devise),
-              plusAncienne: s.plusAncienne,
-              jours: s.jours,
-              relance: s.jours >= 30 ? "Relance à préparer" : "Suivi en cours",
-            };
-          })}
-        />
+        <BoutonImprimer label="Imprimer les relances" />
       </p>
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Tiers</th>
-            <th>Type</th>
-            <th>Devise</th>
-            <th>Solde ouvert</th>
-            <th>Plus ancienne</th>
-            <th>Jours</th>
-            <th>Relance</th>
-          </tr>
-        </thead>
-        <tbody>
-          {soldes.length === 0 ? (
-            <tr>
-              <td colSpan={7}>Aucun solde de tiers à relancer.</td>
-            </tr>
-          ) : (
-            soldes.map((s) => {
-              const t = parId.get(s.tiersId);
-              return (
-                <tr key={`${s.tiersId}-${s.devise}`}>
-                  <td>
-                    {t ? (
-                      <Link href={`/auxiliaire?tiersId=${t.id}`}>
-                        {t.code} — {t.nom}
-                      </Link>
-                    ) : (
-                      s.tiersId
-                    )}
-                  </td>
-                  <td>{t?.type_tiers || "—"}</td>
-                  <td>{s.devise}</td>
-                  <td>
-                    {formatMontantDevise(s.solde, s.devise)}
-                  </td>
-                  <td>{s.plusAncienne}</td>
-                  <td>{s.jours}</td>
-                  <td>
-                    <div>
-                      {s.jours >= 30 ? "Relance à préparer" : "Suivi en cours"}
-                    </div>
-                    {t ? (
-                      <pre
-                        className="muted"
-                        style={{
-                          whiteSpace: "pre-wrap",
-                          margin: "0.35rem 0 0",
-                          fontFamily: "inherit",
-                        }}
-                      >
-                        {texteRelance({
-                          code: t.code,
-                          nom: t.nom,
-                          devise: s.devise,
-                          solde: s.solde,
-                          plusAncienne: s.plusAncienne,
-                          jours: s.jours,
-                          aujourdhui,
-                        })}
-                      </pre>
-                    ) : null}
-                  </td>
-                </tr>
-              );
-            })
-          )}
-        </tbody>
-      </table>
+      <RelancesClient
+        lignes={soldes.map((s) => {
+          const t = parId.get(s.tiersId);
+          return {
+            tiersId: s.tiersId,
+            href: t ? `/auxiliaire?tiersId=${t.id}` : null,
+            nom: t ? `${t.code} — ${t.nom}` : s.tiersId,
+            type: t?.type_tiers || "",
+            devise: s.devise,
+            solde: formatMontantDevise(s.solde, s.devise),
+            plusAncienne: s.plusAncienne,
+            jours: s.jours,
+            relance: s.jours >= 30 ? "Relance à préparer" : "Suivi en cours",
+            texte: t
+              ? texteRelance({
+                  code: t.code,
+                  nom: t.nom,
+                  devise: s.devise,
+                  solde: s.solde,
+                  plusAncienne: s.plusAncienne,
+                  jours: s.jours,
+                  aujourdhui,
+                })
+              : null,
+          };
+        })}
+      />
     </AppFrame>
   );
 }

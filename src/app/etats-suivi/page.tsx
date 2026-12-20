@@ -6,6 +6,7 @@ import { dateDuJourLubumbashi } from "@/lib/saisie-assistee";
 import { formatMontantDevise } from "@/lib/currency";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
+import { SuiviTableClient } from "./SuiviTableClient";
 import {
   balanceAgee,
   balanceDesTiers,
@@ -213,14 +214,50 @@ export default async function EtatsSuiviPage({
       </p>
 
       {vue === "balance-tiers" ? (
-        <TableBalance
-          lignes={balanceDesTiers(mouvements)}
-          nomTiers={nomTiers}
+        <SuiviTableClient
+          placeholder="Tiers, devise ou solde"
+          csvLabel="Exporter l’état de suivi CSV"
+          csvFichier="balance-tiers.csv"
+          entetes={["Tiers", "Devise", "Débit", "Crédit", "Solde"]}
+          vide="Aucun mouvement de tiers."
+          lignes={balanceDesTiers(mouvements).map((l) => [
+            {
+              texte: nomTiers(l.tiersId),
+              href: `/etats-suivi?vue=justificatif&tiersId=${l.tiersId}`,
+            },
+            { texte: l.devise },
+            { texte: formatMontantDevise(l.debit, l.devise) },
+            { texte: formatMontantDevise(l.credit, l.devise) },
+            { texte: formatMontantDevise(l.solde, l.devise) },
+          ])}
         />
       ) : null}
 
       {vue === "balance-agee" ? (
-        <TableAgee lignes={balanceAgee(mouvements, aujourdhui)} nomTiers={nomTiers} />
+        <>
+          <p className="page-sub">
+            Montants encore ouverts, rangés selon l’âge de la date d’échéance
+            lorsqu’une échéance ouverte est liée à l’écriture, sinon selon la
+            date d’écriture. Une ligne déjà lettrée n’apparaît pas. Les remises
+            à zéro de trésorerie n’entrent pas dans ce classement.
+          </p>
+          <SuiviTableClient
+            placeholder="Tiers ou devise"
+            csvLabel="Exporter la balance âgée CSV"
+            csvFichier="balance-agee.csv"
+            entetes={["Tiers", "Devise", "0 à 30 jours", "31 à 60", "61 à 90", "Plus de 90", "Total"]}
+            vide="Aucun solde ouvert à classer."
+            lignes={balanceAgee(mouvements, aujourdhui).map((l) => [
+              { texte: nomTiers(l.tiersId) },
+              { texte: l.devise },
+              { texte: formatMontantDevise(l["0-30"], l.devise) },
+              { texte: formatMontantDevise(l["31-60"], l.devise) },
+              { texte: formatMontantDevise(l["61-90"], l.devise) },
+              { texte: formatMontantDevise(l["90+"], l.devise) },
+              { texte: formatMontantDevise(l.total, l.devise) },
+            ])}
+          />
+        </>
       ) : null}
 
       {vue === "echeancier" ? (
@@ -230,41 +267,96 @@ export default async function EtatsSuiviPage({
             L’âge suit la date d’échéance liée, sinon la date d’écriture.
             Les remises à zéro de trésorerie n’apparaissent pas ici.
           </p>
-          <TableEcheancier lignes={echeancierDesTiers(mouvements, aujourdhui)} nomTiers={nomTiers} />
+          <SuiviTableClient
+            placeholder="Tiers, pièce, libellé ou journal"
+            csvLabel="Exporter l’échéancier CSV"
+            csvFichier="echeancier-tiers.csv"
+            entetes={[
+              "Date d’écriture",
+              "Échéance",
+              "Âge depuis",
+              "Jours",
+              "Tiers",
+              "Journal",
+              "Pièce",
+              "Libellé",
+              "Devise",
+              "Montant ouvert",
+            ]}
+            vide="Aucun mouvement de tiers encore ouvert."
+            lignes={echeancierDesTiers(mouvements, aujourdhui).map((l) => [
+              { texte: l.date },
+              { texte: l.dateEcheance || "—" },
+              { texte: l.origineAge === "échéance" ? "échéance" : "date d’écriture" },
+              { texte: String(l.jours) },
+              { texte: nomTiers(l.tiersId) },
+              { texte: journalLibelleAvecCode(l.journal) },
+              { texte: l.piece || "—" },
+              { texte: l.libelle },
+              { texte: l.devise },
+              { texte: formatMontantDevise(l.soldeLigne, l.devise) },
+            ])}
+          />
           <h2>Échéances programmées</h2>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Libellé</th>
-                <th>Devise</th>
-                <th>Montant</th>
-                <th>Situation</th>
-              </tr>
-            </thead>
-            <tbody>
-              {echeances.rows.length === 0 ? (
-                <tr>
-                  <td colSpan={5}>Aucune échéance programmée.</td>
-                </tr>
-              ) : (
-                echeances.rows.map((e) => (
-                  <tr key={e.id}>
-                    <td>{e.date_echeance}</td>
-                    <td>{e.libelle}</td>
-                    <td>{e.devise}</td>
-                    <td>{formatMontantDevise(Number(e.montant_principal || 0), e.devise === "USD" ? "USD" : "CDF")}</td>
-                    <td>{e.regle ? "Réglée" : "Ouverte"}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+          <SuiviTableClient
+            placeholder="Libellé, devise ou situation"
+            csvLabel="Exporter les échéances programmées CSV"
+            csvFichier="echeances-programmees.csv"
+            entetes={["Date", "Libellé", "Devise", "Montant", "Situation"]}
+            vide="Aucune échéance programmée."
+            lignes={echeances.rows.map((e) => [
+              { texte: e.date_echeance },
+              { texte: e.libelle },
+              { texte: e.devise },
+              {
+                texte: formatMontantDevise(
+                  Number(e.montant_principal || 0),
+                  e.devise === "USD" ? "USD" : "CDF"
+                ),
+              },
+              { texte: e.regle ? "Réglée" : "Ouverte" },
+            ])}
+          />
         </>
       ) : null}
 
       {vue === "grand-livre-tiers" ? (
-        <GrandLivre groupes={grandLivreDesTiers(mouvements)} nomTiers={nomTiers} />
+        <SuiviTableClient
+          placeholder="Tiers, pièce, libellé ou compte"
+          csvLabel="Exporter le grand livre des tiers CSV"
+          csvFichier="grand-livre-tiers.csv"
+          entetes={[
+            "Tiers",
+            "Devise",
+            "Date",
+            "Journal",
+            "N°",
+            "Compte",
+            "Pièce",
+            "Libellé",
+            "Débit",
+            "Crédit",
+            "Solde",
+            "Lettrage",
+          ]}
+          vide="Aucun mouvement de tiers."
+          lignes={grandLivreDesTiers(mouvements).flatMap((g) =>
+            g.lignes.map((l) => [
+              { texte: nomTiers(g.tiersId) },
+              { texte: g.devise },
+              { texte: l.date },
+              { texte: journalLibelleAvecCode(l.journal) },
+              { texte: String(l.numero) },
+              { texte: l.compte },
+              { texte: l.piece || "—" },
+              { texte: l.libelle },
+              { texte: formatMontantDevise(l.debit, l.devise) },
+              { texte: formatMontantDevise(l.credit, l.devise) },
+              { texte: formatMontantDevise(l.solde, l.devise) },
+              { texte: l.lettrage || "—" },
+            ])
+          )}
+        />
       ) : null}
 
       {vue === "justificatif" ? (
@@ -285,10 +377,43 @@ export default async function EtatsSuiviPage({
             <button type="submit">Afficher</button>
           </form>
           {tiersId ? (
-            <Justificatif
-              nom={nomTiers(tiersId)}
-              lignes={justificatifDeSolde(mouvements.filter((m) => m.tiersId === tiersId))}
-            />
+            <>
+              <h2>{nomTiers(tiersId)}</h2>
+              <SuiviTableClient
+                placeholder="Pièce, libellé, compte ou lettrage"
+                csvLabel="Exporter le justificatif CSV"
+                csvFichier="justificatif-solde.csv"
+                entetes={[
+                  "Date",
+                  "Journal",
+                  "N°",
+                  "Compte",
+                  "Pièce",
+                  "Libellé",
+                  "Devise",
+                  "Débit",
+                  "Crédit",
+                  "Solde",
+                  "Lettrage",
+                ]}
+                vide="Aucun mouvement pour ce tiers."
+                lignes={justificatifDeSolde(
+                  mouvements.filter((m) => m.tiersId === tiersId)
+                ).map((l) => [
+                  { texte: l.date },
+                  { texte: journalLibelleAvecCode(l.journal) },
+                  { texte: String(l.numero) },
+                  { texte: l.compte },
+                  { texte: l.piece || "—" },
+                  { texte: l.libelle },
+                  { texte: l.devise },
+                  { texte: formatMontantDevise(l.debit, l.devise) },
+                  { texte: formatMontantDevise(l.credit, l.devise) },
+                  { texte: formatMontantDevise(l.solde, l.devise) },
+                  { texte: l.lettrage || "—" },
+                ])}
+              />
+            </>
           ) : (
             <p>Choisissez un tiers pour voir le justificatif de son solde.</p>
           )}
@@ -298,7 +423,12 @@ export default async function EtatsSuiviPage({
       {vue === "analytique" ? (
         <>
           <h2>Soldes par projet</h2>
-          <TableProjets
+          <SuiviTableClient
+            placeholder="Projet ou devise"
+            csvLabel="Exporter les soldes par projet CSV"
+            csvFichier="soldes-projet.csv"
+            entetes={["Projet", "Devise", "Débit", "Crédit", "Solde"]}
+            vide="Aucun mouvement."
             lignes={soldesParProjet(
               mouvementsProjet.rows.map((m) => ({
                 projetId: m.projet_id || "",
@@ -306,13 +436,26 @@ export default async function EtatsSuiviPage({
                 credit: Number(m.credit || 0),
                 devise: m.devise,
               }))
-            )}
-            projetNom={projetNom}
-            colonne="Projet"
-            sansLibelle="Sans projet"
+            ).map((l) => [
+              {
+                texte:
+                  l.projetId === "sans-projet" || l.projetId === "sans-axe"
+                    ? "Sans projet"
+                    : projetNom.get(l.projetId) || l.projetId,
+              },
+              { texte: l.devise },
+              { texte: formatMontantDevise(l.debit, l.devise) },
+              { texte: formatMontantDevise(l.credit, l.devise) },
+              { texte: formatMontantDevise(l.solde, l.devise) },
+            ])}
           />
           <h2>Soldes par fonds</h2>
-          <TableProjets
+          <SuiviTableClient
+            placeholder="Fonds ou devise"
+            csvLabel="Exporter les soldes par fonds CSV"
+            csvFichier="soldes-fonds.csv"
+            entetes={["Fonds", "Devise", "Débit", "Crédit", "Solde"]}
+            vide="Aucun mouvement."
             lignes={soldesParAxe(
               mouvementsFonds.rows.map((m) => ({
                 axeId: m.axe_id || "",
@@ -320,13 +463,26 @@ export default async function EtatsSuiviPage({
                 credit: Number(m.credit || 0),
                 devise: m.devise,
               }))
-            )}
-            projetNom={fondsNom}
-            colonne="Fonds"
-            sansLibelle="Sans fonds"
+            ).map((l) => [
+              {
+                texte:
+                  l.projetId === "sans-projet" || l.projetId === "sans-axe"
+                    ? "Sans fonds"
+                    : fondsNom.get(l.projetId) || l.projetId,
+              },
+              { texte: l.devise },
+              { texte: formatMontantDevise(l.debit, l.devise) },
+              { texte: formatMontantDevise(l.credit, l.devise) },
+              { texte: formatMontantDevise(l.solde, l.devise) },
+            ])}
           />
           <h2>Soldes par bailleur</h2>
-          <TableProjets
+          <SuiviTableClient
+            placeholder="Bailleur ou devise"
+            csvLabel="Exporter les soldes par bailleur CSV"
+            csvFichier="soldes-bailleur.csv"
+            entetes={["Bailleur", "Devise", "Débit", "Crédit", "Solde"]}
+            vide="Aucun mouvement."
             lignes={soldesParAxe(
               mouvementsBailleur.rows.map((m) => ({
                 axeId: m.axe_id || "",
@@ -334,273 +490,21 @@ export default async function EtatsSuiviPage({
                 credit: Number(m.credit || 0),
                 devise: m.devise,
               }))
-            )}
-            projetNom={bailleurNom}
-            colonne="Bailleur"
-            sansLibelle="Sans bailleur"
+            ).map((l) => [
+              {
+                texte:
+                  l.projetId === "sans-projet" || l.projetId === "sans-axe"
+                    ? "Sans bailleur"
+                    : bailleurNom.get(l.projetId) || l.projetId,
+              },
+              { texte: l.devise },
+              { texte: formatMontantDevise(l.debit, l.devise) },
+              { texte: formatMontantDevise(l.credit, l.devise) },
+              { texte: formatMontantDevise(l.solde, l.devise) },
+            ])}
           />
         </>
       ) : null}
     </AppFrame>
-  );
-}
-
-function TableBalance({
-  lignes,
-  nomTiers,
-}: {
-  lignes: ReturnType<typeof balanceDesTiers>;
-  nomTiers: (id: string) => string;
-}) {
-  return (
-    <table className="table">
-      <thead>
-        <tr>
-          <th>Tiers</th>
-          <th>Devise</th>
-          <th>Débit</th>
-          <th>Crédit</th>
-          <th>Solde</th>
-        </tr>
-      </thead>
-      <tbody>
-        {lignes.length === 0 ? (
-          <tr>
-            <td colSpan={5}>Aucun mouvement de tiers.</td>
-          </tr>
-        ) : (
-          lignes.map((l) => (
-            <tr key={`${l.tiersId}-${l.devise}`}>
-              <td>
-                <Link href={`/etats-suivi?vue=justificatif&tiersId=${l.tiersId}`}>{nomTiers(l.tiersId)}</Link>
-              </td>
-              <td>{l.devise}</td>
-              <td>{formatMontantDevise(l.debit, l.devise)}</td>
-              <td>{formatMontantDevise(l.credit, l.devise)}</td>
-              <td>{formatMontantDevise(l.solde, l.devise)}</td>
-            </tr>
-          ))
-        )}
-      </tbody>
-    </table>
-  );
-}
-
-function TableAgee({
-  lignes,
-  nomTiers,
-}: {
-  lignes: ReturnType<typeof balanceAgee>;
-  nomTiers: (id: string) => string;
-}) {
-  return (
-    <>
-      <p className="page-sub">
-        Montants encore ouverts, rangés selon l’âge de la date d’échéance
-        lorsqu’une échéance ouverte est liée à l’écriture, sinon selon la
-        date d’écriture. Une ligne déjà lettrée n’apparaît pas. Les remises
-        à zéro de trésorerie n’entrent pas dans ce classement.
-      </p>
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Tiers</th>
-            <th>Devise</th>
-            <th>0 à 30 jours</th>
-            <th>31 à 60</th>
-            <th>61 à 90</th>
-            <th>Plus de 90</th>
-            <th>Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lignes.length === 0 ? (
-            <tr>
-              <td colSpan={7}>Aucun solde ouvert à classer.</td>
-            </tr>
-          ) : (
-            lignes.map((l) => (
-              <tr key={`${l.tiersId}-${l.devise}`}>
-                <td>{nomTiers(l.tiersId)}</td>
-                <td>{l.devise}</td>
-                <td>{formatMontantDevise(l["0-30"], l.devise)}</td>
-                <td>{formatMontantDevise(l["31-60"], l.devise)}</td>
-                <td>{formatMontantDevise(l["61-90"], l.devise)}</td>
-                <td>{formatMontantDevise(l["90+"], l.devise)}</td>
-                <td>{formatMontantDevise(l.total, l.devise)}</td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </>
-  );
-}
-
-function TableEcheancier({
-  lignes,
-  nomTiers,
-}: {
-  lignes: ReturnType<typeof echeancierDesTiers>;
-  nomTiers: (id: string) => string;
-}) {
-  return (
-    <table className="table">
-      <thead>
-        <tr>
-                <th>Date d’écriture</th>
-                <th>Échéance</th>
-                <th>Âge depuis</th>
-                <th>Jours</th>
-                <th>Tiers</th>
-                <th>Journal</th>
-                <th>Pièce</th>
-                <th>Libellé</th>
-                <th>Devise</th>
-                <th>Montant ouvert</th>
-        </tr>
-      </thead>
-      <tbody>
-        {lignes.length === 0 ? (
-          <tr>
-                  <td colSpan={10}>Aucun mouvement de tiers encore ouvert.</td>
-          </tr>
-        ) : (
-          lignes.map((l, i) => (
-            <tr key={`${l.tiersId}-${l.date}-${l.numero}-${i}`}>
-              <td>{l.date}</td>
-              <td>{l.dateEcheance || "—"}</td>
-              <td>{l.origineAge === "échéance" ? "échéance" : "date d’écriture"}</td>
-              <td>{l.jours}</td>
-              <td>{nomTiers(l.tiersId)}</td>
-              <td>{journalLibelleAvecCode(l.journal)}</td>
-              <td>{l.piece || "—"}</td>
-              <td>{l.libelle}</td>
-              <td>{l.devise}</td>
-              <td>{formatMontantDevise(l.soldeLigne, l.devise)}</td>
-            </tr>
-          ))
-        )}
-      </tbody>
-    </table>
-  );
-}
-
-function GrandLivre({
-  groupes,
-  nomTiers,
-}: {
-  groupes: ReturnType<typeof grandLivreDesTiers>;
-  nomTiers: (id: string) => string;
-}) {
-  if (groupes.length === 0) return <p>Aucun mouvement de tiers.</p>;
-  return (
-    <>
-      {groupes.map((g) => (
-        <section key={`${g.tiersId}-${g.devise}`}>
-          <h2>
-            {nomTiers(g.tiersId)} · {g.devise} · solde {formatMontantDevise(g.solde, g.devise)}
-          </h2>
-          <Justificatif nom="" lignes={g.lignes} />
-        </section>
-      ))}
-    </>
-  );
-}
-
-function Justificatif({
-  nom,
-  lignes,
-}: {
-  nom: string;
-  lignes: ReturnType<typeof justificatifDeSolde>;
-}) {
-  return (
-    <>
-      {nom ? <h2>{nom}</h2> : null}
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Journal</th>
-            <th>N°</th>
-            <th>Compte</th>
-            <th>Pièce</th>
-            <th>Libellé</th>
-            <th>Devise</th>
-            <th>Débit</th>
-            <th>Crédit</th>
-            <th>Solde</th>
-            <th>Lettrage</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lignes.length === 0 ? (
-            <tr>
-              <td colSpan={11}>Aucun mouvement pour ce tiers.</td>
-            </tr>
-          ) : (
-            lignes.map((l, i) => (
-              <tr key={`${l.date}-${l.numero}-${i}`}>
-                <td>{l.date}</td>
-                <td>{journalLibelleAvecCode(l.journal)}</td>
-                <td>{l.numero}</td>
-                <td>{l.compte}</td>
-                <td>{l.piece || "—"}</td>
-                <td>{l.libelle}</td>
-                <td>{l.devise}</td>
-                <td>{formatMontantDevise(l.debit, l.devise)}</td>
-                <td>{formatMontantDevise(l.credit, l.devise)}</td>
-                <td>{formatMontantDevise(l.solde, l.devise)}</td>
-                <td>{l.lettrage || "—"}</td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </>
-  );
-}
-
-function TableProjets({
-  lignes,
-  projetNom,
-  colonne = "Projet",
-  sansLibelle = "Sans projet",
-}: {
-  lignes: ReturnType<typeof soldesParProjet>;
-  projetNom: Map<string, string>;
-  colonne?: string;
-  sansLibelle?: string;
-}) {
-  return (
-    <table className="table">
-      <thead>
-        <tr>
-          <th>{colonne}</th>
-          <th>Devise</th>
-          <th>Débit</th>
-          <th>Crédit</th>
-          <th>Solde</th>
-        </tr>
-      </thead>
-      <tbody>
-        {lignes.length === 0 ? (
-          <tr>
-            <td colSpan={5}>Aucun mouvement.</td>
-          </tr>
-        ) : (
-          lignes.map((l) => (
-            <tr key={`${l.projetId}-${l.devise}`}>
-              <td>{l.projetId === "sans-projet" || l.projetId === "sans-axe" ? sansLibelle : projetNom.get(l.projetId) || l.projetId}</td>
-              <td>{l.devise}</td>
-              <td>{formatMontantDevise(l.debit, l.devise)}</td>
-              <td>{formatMontantDevise(l.credit, l.devise)}</td>
-              <td>{formatMontantDevise(l.solde, l.devise)}</td>
-            </tr>
-          ))
-        )}
-      </tbody>
-    </table>
   );
 }
