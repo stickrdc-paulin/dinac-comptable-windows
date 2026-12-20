@@ -184,7 +184,7 @@ export function htmlRelances(
     .filter((s) => Math.abs(s.solde) > 0.009)
     .sort((a, b) => b.jours - a.jours);
   return `<h2>Relances</h2>
-    <p class="page-sub">Soldes encore ouverts des tiers, d’après les mouvements non lettrés du tiers ou de son compte collectif. CDF et USD restent séparés. Cet écran n’écrit aucune pièce. Au ${esc(jour)}.</p>
+    <p class="page-sub">Soldes encore ouverts des tiers, d’après les mouvements non lettrés du tiers ou de son compte collectif, lorsque ce compte n’est utilisé que par ce tiers. CDF et USD restent séparés. Cet écran n’écrit aucune pièce. Au ${esc(jour)}.</p>
     <table><thead><tr><th>Tiers</th><th>Devise</th><th class="num">Solde ouvert</th><th>Plus ancienne</th><th class="num">Jours</th><th>Relance</th></tr></thead>
     <tbody>${
       lignes
