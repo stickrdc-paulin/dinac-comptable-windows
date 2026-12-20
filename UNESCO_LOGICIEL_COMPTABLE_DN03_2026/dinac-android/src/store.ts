@@ -242,20 +242,26 @@ export async function createEcritureLocal(
       validee: false,
       cree_par: userId,
       cree_le: now,
-      lignes: lignes.map((l: any) => ({
+      lignes: lignes.map((l: any) => {
+        const compteId = l.compteId || l.compte_id;
+        const compte = comptes.find((c: any) => c.id === compteId);
+        const deviseBrute = String(l.devise || compte?.devise || "CDF").toUpperCase();
+        return {
         id: crypto.randomUUID(),
         ecriture_id: id,
-        compte_id: l.compteId || l.compte_id,
+        compte_id: compteId,
         libelle: l.libelle || payload.libelle,
         debit: roundMoney(l.debit || 0),
         credit: roundMoney(l.credit || 0),
+        devise: deviseBrute === "USD" ? "USD" : "CDF",
         tiers_id: l.tiersId || l.tiers_id || null,
         axe_projet_id: payload.axeProjetId || null,
         axe_fonds_id: payload.axeFondsId || null,
         axe_bailleur_id: payload.axeBailleurId || null,
         lettrage: null,
         pointe: false,
-      })),
+        };
+      }),
     };
     ecritures.push(record);
     await saveEntity("ecritures", ecritures);

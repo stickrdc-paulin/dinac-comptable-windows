@@ -218,13 +218,17 @@ function money(n: number) {
   });
 }
 
-function montantPieceLignes(lignes: { debit?: number; credit?: number; devise?: string }[] | undefined) {
+function montantPieceLignes(
+  lignes: { debit?: number; credit?: number; devise?: string; compte_id?: string; compteId?: string }[] | undefined,
+  comptes?: { id: string; devise?: string }[]
+) {
   let debitCdf = 0;
   let debitUsd = 0;
   let creditCdf = 0;
   let creditUsd = 0;
   for (const l of lignes || []) {
-    const usd = String(l.devise || "CDF").toUpperCase() === "USD";
+    const compte = (comptes || []).find((c) => c.id === (l.compte_id || l.compteId));
+    const usd = String(l.devise || compte?.devise || "CDF").toUpperCase() === "USD";
     if (usd) {
       debitUsd += Number(l.debit || 0);
       creditUsd += Number(l.credit || 0);
@@ -501,6 +505,8 @@ function moduleBody(): string {
         <select id="c2">${comptesOpts}</select>
         <label>Crédit</label>
         <input id="c2amt" type="number" step="0.01" value="0" />
+        <label>Devise</label>
+        <select id="devise-saisie"><option value="CDF">CDF</option><option value="USD">USD</option></select>
         <button type="submit" style="margin-top:.75rem">Enregistrer (file sync)</button>
       </form>
       <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Libellé</th><th>Journal</th></tr></thead>
@@ -559,30 +565,66 @@ function moduleBody(): string {
       <table><thead><tr><th>Date</th><th>Journal</th><th>N°</th><th>Libellé</th><th class="num">Montant</th></tr></thead>
       <tbody>${pieces
         .map((e: any) => {
-          return `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(journalLibelleAvecCode(e.journal_code || selectedPorte))}</td><td class="num">${esc(String(e.numero || ""))}</td><td>${esc(e.libelle || "")}</td><td class="num">${montantPieceLignes(e.lignes)}</td></tr>`;
+          return `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(journalLibelleAvecCode(e.journal_code || selectedPorte))}</td><td class="num">${esc(String(e.numero || ""))}</td><td>${esc(e.libelle || "")}</td><td class="num">${montantPieceLignes(e.lignes, s.comptes)}</td></tr>`;
         })
         .join("") || `<tr><td colspan="5">Aucune pièce</td></tr>`}</tbody></table>`;
   }
 
   if (moduleId === "grand-livre") {
     const rows: string[] = [];
+    const moisMap = new Map<string, { debitCdf: number; creditCdf: number; debitUsd: number; creditUsd: number }>();
     for (const e of ecrituresFiltrees(s).slice(0, 40)) {
       for (const l of e.lignes || []) {
         const id = l.compte_id || l.compteId || "";
         const compte = s.comptes.find((c: any) => c.id === id);
         const devise = String(l.devise || compte?.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF";
+        const autres = [
+          ...new Set(
+            (e.lignes || [])
+              .filter((autre: any) => {
+                const autreId = autre.compte_id || autre.compteId || "";
+                return autreId && autreId !== id;
+              })
+              .map((autre: any) => {
+                const autreCompte = s.comptes.find((c: any) => c.id === (autre.compte_id || autre.compteId));
+                return autreCompte?.numero || "";
+              })
+              .filter(Boolean)
+          ),
+        ];
+        const contrepartie = String(autres.length === 1 ? autres[0] : autres.length > 1 ? "Multiples" : "—");
         rows.push(
-          `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(compte?.numero || id)}</td><td>${esc(e.piece || "—")}</td><td>${esc(l.lettrage || "—")}</td><td class="num">${moneyDev(l.debit || 0, devise)}</td><td class="num">${moneyDev(l.credit || 0, devise)}</td></tr>`
+          `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(compte?.numero || id)}</td><td>${esc(e.piece || "—")}</td><td>${esc(contrepartie)}</td><td>${esc(l.lettrage || "—")}</td><td class="num">${moneyDev(l.debit || 0, devise)}</td><td class="num">${moneyDev(l.credit || 0, devise)}</td></tr>`
         );
+        const mois = String(e.date_ecriture || "").slice(0, 7);
+        const prev = moisMap.get(mois) || { debitCdf: 0, creditCdf: 0, debitUsd: 0, creditUsd: 0 };
+        if (devise === "USD") {
+          prev.debitUsd += Number(l.debit || 0);
+          prev.creditUsd += Number(l.credit || 0);
+        } else {
+          prev.debitCdf += Number(l.debit || 0);
+          prev.creditCdf += Number(l.credit || 0);
+        }
+        moisMap.set(mois, prev);
         if (rows.length >= 80) break;
       }
       if (rows.length >= 80) break;
     }
+    const totauxMensuels = [...moisMap.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(
+        ([mois, t]) =>
+          `<tr><td>${esc(mois)}</td><td class="num">${moneyDev(t.debitCdf, "CDF")}</td><td class="num">${moneyDev(t.creditCdf, "CDF")}</td><td class="num">${moneyDev(t.debitUsd, "USD")}</td><td class="num">${moneyDev(t.creditUsd, "USD")}</td></tr>`
+      )
+      .join("");
     return `<h2>Grand livre (extrait)</h2>
       <p class="hint">Filtres projet, fonds et bailleur. Chaque montant porte CDF ou USD.</p>
       ${htmlFiltresAxes(s, "gl")}
-      <table><thead><tr><th>Date</th><th>Compte</th><th>Pièce</th><th>Lettrage</th><th>D</th><th>C</th></tr></thead>
-      <tbody>${rows.join("") || "<tr><td colspan=6>Pas de mouvements.</td></tr>"}</tbody></table>`;
+      <table><thead><tr><th>Date</th><th>Compte</th><th>Pièce</th><th>Contrepartie</th><th>Lettrage</th><th>D</th><th>C</th></tr></thead>
+      <tbody>${rows.join("") || "<tr><td colspan=7>Pas de mouvements.</td></tr>"}</tbody></table>
+      <h3>Totaux mensuels</h3>
+      <table><thead><tr><th>Mois</th><th>Débit CDF</th><th>Crédit CDF</th><th>Débit USD</th><th>Crédit USD</th></tr></thead>
+      <tbody>${totauxMensuels || "<tr><td colspan=5>Aucun total mensuel</td></tr>"}</tbody></table>`;
   }
 
   if (moduleId === "balance") {
@@ -1201,6 +1243,10 @@ function renderApp() {
       const pieceJointeNom = file?.files?.[0]?.name || undefined;
       const compteDebitId = (document.getElementById("c1") as HTMLSelectElement).value;
       const compteCreditId = (document.getElementById("c2") as HTMLSelectElement).value;
+      const deviseSaisie =
+        String((document.getElementById("devise-saisie") as HTMLSelectElement | null)?.value || "CDF").toUpperCase() === "USD"
+          ? "USD"
+          : "CDF";
       const numeroDebit = snap?.comptes.find((c: any) => c.id === compteDebitId)?.numero || "";
       const numeroCredit = snap?.comptes.find((c: any) => c.id === compteCreditId)?.numero || "";
       const porte = String(fd.get("journalCode") || "OD");
@@ -1237,11 +1283,13 @@ function renderApp() {
               compteId: compteDebitId,
               debit: d1,
               credit: 0,
+              devise: deviseSaisie,
             },
             {
               compteId: compteCreditId,
               debit: 0,
               credit: c2 || d1,
+              devise: deviseSaisie,
             },
           ],
         },

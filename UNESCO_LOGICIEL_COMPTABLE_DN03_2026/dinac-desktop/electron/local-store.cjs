@@ -271,11 +271,21 @@ function createLocalStore(getRoot) {
 
   function computeGrandLivre(compteId, filtres) {
     const ecritures = filtrerEcrituresParAxes(loadEntity("ecritures"), filtres);
+    const comptes = loadEntity("comptes") || [];
+    const numeroParId = new Map(comptes.map((c) => [c.id, c.numero]));
     const mouvements = [];
     for (const e of ecritures) {
       for (const l of e.lignes || []) {
         if (compteId && l.compte_id !== compteId) continue;
         const deviseBrute = String(l.devise || "CDF").toUpperCase();
+        const autres = [
+          ...new Set(
+            (e.lignes || [])
+              .filter((autre) => autre.compte_id && autre.compte_id !== l.compte_id)
+              .map((autre) => numeroParId.get(autre.compte_id) || "")
+              .filter(Boolean)
+          ),
+        ];
         mouvements.push({
           date: e.date_ecriture,
           piece: e.piece,
@@ -287,6 +297,7 @@ function createLocalStore(getRoot) {
           lettrage: l.lettrage || "",
           ecriture_id: e.id,
           compte_id: l.compte_id,
+          contrepartie: autres.length === 1 ? autres[0] : autres.length > 1 ? "Multiples" : "",
         });
       }
     }
@@ -564,7 +575,11 @@ function createLocalStore(getRoot) {
         libelle: l.libelle || payload.libelle,
         debit: roundMoney(l.debit || 0),
         credit: roundMoney(l.credit || 0),
-        devise: String(l.devise || "CDF").toUpperCase(),
+        devise: String(
+          l.devise ||
+            (comptes.find((c) => c.id === (l.compteId || l.compte_id)) || {}).devise ||
+            "CDF"
+        ).toUpperCase(),
         taux_cdf: Number(l.taux_cdf || 1) || 1,
         montant_saisi:
           l.montant_saisi != null ? roundMoney(l.montant_saisi) : null,
