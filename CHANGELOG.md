@@ -18,6 +18,7 @@ Aucune fusion vers `main` sans accord.
 - L’échéancier et la balance âgée laissent de côté les remises à zéro de trésorerie. Le grand livre des tiers les garde.
 - Saisie assistée : au brouillard, une pièce jointe ou un motif d’absence. Une pièce identique déjà au brouillard ou dans les livres est signalée avant d’être placée une seconde fois.
 - Une extourne se prépare au brouillard. Elle n’entre dans les livres qu’après validation.
+- La lecture du brouillard et des échéances accepte la session Windows et Android, comme le navigateur.
 - Conservé : lettrage des comptes, clôture d’exercice, saisie assistée, codes journaux, reports à-nouveaux, SYCEBNL.
 
 ### 0.1.54 — 20 déc. 2026

@@ -5,8 +5,8 @@ import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { insererBrouillard } from "@/lib/saisie-assistee-db";
 import { erreurJson, exigerSaisie, lirePiece } from "@/lib/saisie-assistee-api";
 
-export async function GET() {
-  const user = await getCurrentUser();
+export async function GET(req: Request) {
+  const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   await ensureSycebnlSchema();
   const res = await query(
