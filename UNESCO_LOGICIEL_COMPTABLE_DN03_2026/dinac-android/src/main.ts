@@ -252,6 +252,14 @@ function moneyDev(n: number, devise: string = "CDF") {
   return `${money(n)} ${devise}`;
 }
 
+function moneyCdfUsd(cdf: number, usd: number) {
+  return `${moneyDev(cdf, "CDF")} · ${moneyDev(usd, "USD")}`;
+}
+
+function canSaisirEcritures(role: string | undefined) {
+  return role === "administrateur" || role === "validateur" || role === "saisie";
+}
+
 function natureCompte(numero: string, classe: number, typeCompte?: string) {
   const n = String(numero || "").replace(/\D/g, "");
   if (n.startsWith("40") || n.startsWith("481")) return "Fournisseur";
@@ -536,11 +544,17 @@ function moduleBody(): string {
             `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`
         )
         .join("");
+    const peutSaisir = canSaisirEcritures(user?.role);
     return `<h2>Saisie assistée · SYCEBNL</h2>
       <p class="hint">Seule porte de saisie. Banque, Caisse, Mobile Money, Opérations diverses et Reports à-nouveaux sont le départ. Un journal créé ensuite s’ajoute seul. Le journal choisi ouvre la pièce. La pièce reste au brouillard.</p>
       <div class="actions">${porteJournaux}</div>
       ${
-        journalPorteSaisie
+        peutSaisir
+          ? ""
+          : `<p class="hint">Consultation seule. La saisie assistée est réservée à l’Ordonnateur, au Validateur et au Préparateur.</p>`
+      }
+      ${
+        journalPorteSaisie && peutSaisir
           ? `<form id="f-ecriture">
         <label>Journal</label>
         <input name="journalCode" type="hidden" value="${esc(journalPorteSaisie)}" />
@@ -950,31 +964,31 @@ function moduleBody(): string {
       (cote.postes || [])
         .map(
           (p: any) =>
-            `<tr><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${money(p.montant)}</strong></td></tr>` +
+            `<tr><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${moneyDev(p.montantCdf || 0, "CDF")}</strong></td><td class="num"><strong>${moneyDev(p.montantUsd || 0, "USD")}</strong></td></tr>` +
             (p.lignes || [])
               .map(
                 (l: any) =>
-                  `<tr><td class="num">${esc(l.numero)} ${boutonInterroger("", l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td></tr>`
+                  `<tr><td class="num">${esc(l.numero)} ${boutonInterroger("", l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${moneyDev(l.montantCdf || 0, "CDF")}</td><td class="num">${moneyDev(l.montantUsd || 0, "USD")}</td></tr>`
               )
               .join("")
         )
         .join("");
     return `<h2>États · OHADA SYCEBNL</h2>
-      <p class="hint">Bilan professionnel + CDR / Emplois–ressources (aligné Windows). Filtres projet, fonds et bailleur.</p>
+      <p class="hint">Bilan professionnel + CDR / Emplois–ressources. CDF et USD restent séparés. Filtres projet, fonds et bailleur.</p>
       ${htmlFiltresAxes(s, "eta")}
       <h3 class="subh">Bilan</h3>
       <p class="${bilan.equilibre ? "okmsg" : "err"}">${bilan.equilibre ? "Bilan équilibré" : `Écart ${money(bilan.ecart)}`}</p>
-      <h4>ACTIF · ${money(bilan.actif.total)}</h4>
-      <table><thead><tr><th>N°</th><th>Poste</th><th>Montant</th></tr></thead>
-      <tbody>${posteHtml(bilan.actif) || "<tr><td colspan=3>—</td></tr>"}</tbody></table>
-      <h4>PASSIF · ${money(bilan.passif.total)}</h4>
-      <table><thead><tr><th>N°</th><th>Poste</th><th>Montant</th></tr></thead>
-      <tbody>${posteHtml(bilan.passif) || "<tr><td colspan=3>—</td></tr>"}</tbody></table>
+      <h4>ACTIF · ${moneyCdfUsd(bilan.actif.totalCdf || 0, bilan.actif.totalUsd || 0)}</h4>
+      <table><thead><tr><th>N°</th><th>Poste</th><th>CDF</th><th>USD</th></tr></thead>
+      <tbody>${posteHtml(bilan.actif) || "<tr><td colspan=4>—</td></tr>"}</tbody></table>
+      <h4>PASSIF · ${moneyCdfUsd(bilan.passif.totalCdf || 0, bilan.passif.totalUsd || 0)}</h4>
+      <table><thead><tr><th>N°</th><th>Poste</th><th>CDF</th><th>USD</th></tr></thead>
+      <tbody>${posteHtml(bilan.passif) || "<tr><td colspan=4>—</td></tr>"}</tbody></table>
       <h3 class="subh">CDR / Emplois–ressources</h3>
       <table><tbody>
-        <tr><td>Emplois / charges</td><td class="num">${money(er.emplois)}</td></tr>
-        <tr><td>Ressources / produits</td><td class="num">${money(er.ressources)}</td></tr>
-        <tr><td><strong>Solde / résultat</strong></td><td class="num"><strong>${money(er.solde)}</strong></td></tr>
+        <tr><td>Emplois / charges</td><td class="num">${moneyCdfUsd(er.emploisCdf ?? er.emplois, er.emploisUsd || 0)}</td></tr>
+        <tr><td>Ressources / produits</td><td class="num">${moneyCdfUsd(er.ressourcesCdf ?? er.ressources, er.ressourcesUsd || 0)}</td></tr>
+        <tr><td><strong>Solde / résultat</strong></td><td class="num"><strong>${moneyCdfUsd(er.soldeCdf ?? er.solde, er.soldeUsd || 0)}</strong></td></tr>
       </tbody></table>
       <h3 class="subh">Annexes</h3>
       <table><thead><tr><th>Réf.</th><th>Note</th></tr></thead>

@@ -10,6 +10,13 @@ function roundMoney(n) {
   return Math.round(Number(n || 0) * 100) / 100;
 }
 
+function deviseLigne(l, compte) {
+  const raw = String((l && l.devise) || (compte && compte.devise) || "CDF")
+    .trim()
+    .toUpperCase();
+  return raw === "USD" || raw === "US$" || raw === "$" ? "USD" : "CDF";
+}
+
 function isChargeAmortOuDeprec(numero, libelle) {
   const n = String(numero || "");
   if (/^68/.test(n) || /^69/.test(n)) return true;
@@ -40,18 +47,29 @@ function mouvementsParCompte(ecritures, comptes, classes) {
       if (!c || c.actif === false) continue;
       const classe = Number(c.classe || String(c.numero || "0")[0] || 0);
       if (classSet && !classSet.has(classe)) continue;
-      const taux = Number(l.taux_cdf != null ? l.taux_cdf : 1) || 1;
-      const d = roundMoney(Number(l.debit || 0) * taux);
-      const cr = roundMoney(Number(l.credit || 0) * taux);
+      const d = roundMoney(Number(l.debit || 0));
+      const cr = roundMoney(Number(l.credit || 0));
+      const usd = deviseLigne(l, c) === "USD";
       const row = map.get(c.numero) || {
         numero: c.numero,
         libelle: c.libelle,
         classe,
         total_debit: 0,
         total_credit: 0,
+        total_debit_cdf: 0,
+        total_credit_cdf: 0,
+        total_debit_usd: 0,
+        total_credit_usd: 0,
       };
-      row.total_debit = roundMoney(row.total_debit + d);
-      row.total_credit = roundMoney(row.total_credit + cr);
+      if (usd) {
+        row.total_debit_usd = roundMoney(row.total_debit_usd + d);
+        row.total_credit_usd = roundMoney(row.total_credit_usd + cr);
+      } else {
+        row.total_debit_cdf = roundMoney(row.total_debit_cdf + d);
+        row.total_credit_cdf = roundMoney(row.total_credit_cdf + cr);
+      }
+      row.total_debit = row.total_debit_cdf;
+      row.total_credit = row.total_credit_cdf;
       map.set(c.numero, row);
     }
   }
@@ -65,7 +83,13 @@ function soldesTresoAvant(ecritures, comptes, dateDebut) {
   const map = new Map();
   for (const c of comptes || []) {
     if (Number(c.classe) !== 5 || c.actif === false) continue;
-    map.set(c.numero, { numero: c.numero, libelle: c.libelle, solde: 0 });
+    map.set(c.numero, {
+      numero: c.numero,
+      libelle: c.libelle,
+      solde: 0,
+      soldeCdf: 0,
+      soldeUsd: 0,
+    });
   }
   if (!dateDebut) return map;
   for (const e of ecritures || []) {
@@ -74,16 +98,17 @@ function soldesTresoAvant(ecritures, comptes, dateDebut) {
     for (const l of e.lignes || []) {
       const c = byId.get(l.compte_id || l.compteId);
       if (!c || Number(c.classe) !== 5) continue;
-      const taux = Number(l.taux_cdf != null ? l.taux_cdf : 1) || 1;
-      const delta = roundMoney(
-        Number(l.debit || 0) * taux - Number(l.credit || 0) * taux
-      );
+      const delta = roundMoney(Number(l.debit || 0) - Number(l.credit || 0));
       const row = map.get(c.numero) || {
         numero: c.numero,
         libelle: c.libelle,
         solde: 0,
+        soldeCdf: 0,
+        soldeUsd: 0,
       };
-      row.solde = roundMoney(row.solde + delta);
+      if (deviseLigne(l, c) === "USD") row.soldeUsd = roundMoney(row.soldeUsd + delta);
+      else row.soldeCdf = roundMoney(row.soldeCdf + delta);
+      row.solde = row.soldeCdf;
       map.set(c.numero, row);
     }
   }
@@ -98,45 +123,72 @@ function computeCompteExploitation(ecritures, comptes) {
 
   for (const r of rows) {
     if (r.classe === 6) {
-      const m = roundMoney(r.total_debit - r.total_credit);
-      if (!m) continue;
-      const row = { numero: r.numero, libelle: r.libelle, montant: m };
+      const mCdf = roundMoney(r.total_debit_cdf - r.total_credit_cdf);
+      const mUsd = roundMoney(r.total_debit_usd - r.total_credit_usd);
+      if (Math.abs(mCdf) < 0.005 && Math.abs(mUsd) < 0.005) continue;
+      const row = {
+        numero: r.numero,
+        libelle: r.libelle,
+        montant: mCdf,
+        montantCdf: mCdf,
+        montantUsd: mUsd,
+      };
       if (isChargeAmortOuDeprec(r.numero, r.libelle)) {
         lignesChargesExclues.push(row);
       } else {
         lignesCharges.push(row);
       }
     } else if (r.classe === 7) {
-      const m = roundMoney(r.total_credit - r.total_debit);
-      if (!m) continue;
+      const mCdf = roundMoney(r.total_credit_cdf - r.total_debit_cdf);
+      const mUsd = roundMoney(r.total_credit_usd - r.total_debit_usd);
+      if (Math.abs(mCdf) < 0.005 && Math.abs(mUsd) < 0.005) continue;
       lignesRessources.push({
         numero: r.numero,
         libelle: r.libelle,
-        montant: m,
+        montant: mCdf,
+        montantCdf: mCdf,
+        montantUsd: mUsd,
       });
     }
   }
 
-  const totalCharges = roundMoney(
-    lignesCharges.reduce((s, l) => s + l.montant, 0)
+  const totalChargesCdf = roundMoney(
+    lignesCharges.reduce((s, l) => s + l.montantCdf, 0)
   );
-  const totalRessources = roundMoney(
-    lignesRessources.reduce((s, l) => s + l.montant, 0)
+  const totalChargesUsd = roundMoney(
+    lignesCharges.reduce((s, l) => s + l.montantUsd, 0)
   );
-  const soldeOperations = roundMoney(totalRessources - totalCharges);
+  const totalRessourcesCdf = roundMoney(
+    lignesRessources.reduce((s, l) => s + l.montantCdf, 0)
+  );
+  const totalRessourcesUsd = roundMoney(
+    lignesRessources.reduce((s, l) => s + l.montantUsd, 0)
+  );
+  const soldeOperationsCdf = roundMoney(totalRessourcesCdf - totalChargesCdf);
+  const soldeOperationsUsd = roundMoney(totalRessourcesUsd - totalChargesUsd);
 
   return {
     titre: "Compte d’exploitation",
     norme: "OHADA SYCEBNL — hors amortissements et dépréciations",
-    totalCharges,
-    totalRessources,
-    soldeOperations,
-    equilibre: Math.abs(soldeOperations) < 0.005,
+    totalCharges: totalChargesCdf,
+    totalRessources: totalRessourcesCdf,
+    soldeOperations: soldeOperationsCdf,
+    totalChargesCdf,
+    totalChargesUsd,
+    totalRessourcesCdf,
+    totalRessourcesUsd,
+    soldeOperationsCdf,
+    soldeOperationsUsd,
+    equilibre:
+      Math.abs(soldeOperationsCdf) < 0.005 && Math.abs(soldeOperationsUsd) < 0.005,
     lignesCharges,
     lignesRessources,
     lignesChargesExclues,
     totalChargesExclues: roundMoney(
-      lignesChargesExclues.reduce((s, l) => s + l.montant, 0)
+      lignesChargesExclues.reduce((s, l) => s + l.montantCdf, 0)
+    ),
+    totalChargesExcluesUsd: roundMoney(
+      lignesChargesExclues.reduce((s, l) => s + l.montantUsd, 0)
     ),
   };
 }
@@ -149,8 +201,10 @@ function computeRecoTresorerie(ecritures, comptes, dateDebut) {
       r.numero,
       {
         libelle: r.libelle,
-        debit: r.total_debit,
-        credit: r.total_credit,
+        debit: r.total_debit_cdf,
+        credit: r.total_credit_cdf,
+        debitUsd: r.total_debit_usd,
+        creditUsd: r.total_credit_usd,
       },
     ])
   );
@@ -158,19 +212,31 @@ function computeRecoTresorerie(ecritures, comptes, dateDebut) {
   const numeros = new Set([...ouvMap.keys(), ...mvtMap.keys()]);
   const lignes = [];
   for (const numero of [...numeros].sort()) {
-    const ouv = roundMoney((ouvMap.get(numero) || {}).solde || 0);
+    const ouvRow = ouvMap.get(numero) || {};
+    const ouvCdf = roundMoney(ouvRow.soldeCdf || 0);
+    const ouvUsd = roundMoney(ouvRow.soldeUsd || 0);
     const m = mvtMap.get(numero);
-    const debits = roundMoney(m?.debit || 0);
-    const credits = roundMoney(m?.credit || 0);
-    if (!ouv && !debits && !credits) continue;
+    const debitsCdf = roundMoney(m?.debit || 0);
+    const creditsCdf = roundMoney(m?.credit || 0);
+    const debitsUsd = roundMoney(m?.debitUsd || 0);
+    const creditsUsd = roundMoney(m?.creditUsd || 0);
+    if (!ouvCdf && !ouvUsd && !debitsCdf && !creditsCdf && !debitsUsd && !creditsUsd) continue;
     lignes.push({
       numero,
-      libelle: m?.libelle || (ouvMap.get(numero) || {}).libelle || numero,
+      libelle: m?.libelle || ouvRow.libelle || numero,
       famille: familleTreso(numero),
-      ouverture: ouv,
-      debits,
-      credits,
-      cloture: roundMoney(ouv + debits - credits),
+      ouverture: ouvCdf,
+      debits: debitsCdf,
+      credits: creditsCdf,
+      cloture: roundMoney(ouvCdf + debitsCdf - creditsCdf),
+      ouvertureCdf: ouvCdf,
+      debitsCdf,
+      creditsCdf,
+      clotureCdf: roundMoney(ouvCdf + debitsCdf - creditsCdf),
+      ouvertureUsd: ouvUsd,
+      debitsUsd,
+      creditsUsd,
+      clotureUsd: roundMoney(ouvUsd + debitsUsd - creditsUsd),
     });
   }
 
@@ -178,28 +244,51 @@ function computeRecoTresorerie(ecritures, comptes, dateDebut) {
   const parFamille = (fam) => {
     const ls = lignes.filter((l) => l.famille === fam);
     return {
-      ouverture: roundMoney(ls.reduce((s, l) => s + l.ouverture, 0)),
-      debits: roundMoney(ls.reduce((s, l) => s + l.debits, 0)),
-      credits: roundMoney(ls.reduce((s, l) => s + l.credits, 0)),
-      cloture: roundMoney(ls.reduce((s, l) => s + l.cloture, 0)),
+      ouverture: roundMoney(ls.reduce((s, l) => s + l.ouvertureCdf, 0)),
+      debits: roundMoney(ls.reduce((s, l) => s + l.debitsCdf, 0)),
+      credits: roundMoney(ls.reduce((s, l) => s + l.creditsCdf, 0)),
+      cloture: roundMoney(ls.reduce((s, l) => s + l.clotureCdf, 0)),
+      ouvertureCdf: roundMoney(ls.reduce((s, l) => s + l.ouvertureCdf, 0)),
+      debitsCdf: roundMoney(ls.reduce((s, l) => s + l.debitsCdf, 0)),
+      creditsCdf: roundMoney(ls.reduce((s, l) => s + l.creditsCdf, 0)),
+      clotureCdf: roundMoney(ls.reduce((s, l) => s + l.clotureCdf, 0)),
+      ouvertureUsd: roundMoney(ls.reduce((s, l) => s + l.ouvertureUsd, 0)),
+      debitsUsd: roundMoney(ls.reduce((s, l) => s + l.debitsUsd, 0)),
+      creditsUsd: roundMoney(ls.reduce((s, l) => s + l.creditsUsd, 0)),
+      clotureUsd: roundMoney(ls.reduce((s, l) => s + l.clotureUsd, 0)),
     };
   };
 
-  const totalOuverture = sum((l) => l.ouverture);
-  const totalDebits = sum((l) => l.debits);
-  const totalCredits = sum((l) => l.credits);
-  const totalCloture = sum((l) => l.cloture);
-  const controle = roundMoney(totalOuverture + totalDebits - totalCredits);
+  const totalOuvertureCdf = sum((l) => l.ouvertureCdf);
+  const totalDebitsCdf = sum((l) => l.debitsCdf);
+  const totalCreditsCdf = sum((l) => l.creditsCdf);
+  const totalClotureCdf = sum((l) => l.clotureCdf);
+  const totalOuvertureUsd = sum((l) => l.ouvertureUsd);
+  const totalDebitsUsd = sum((l) => l.debitsUsd);
+  const totalCreditsUsd = sum((l) => l.creditsUsd);
+  const totalClotureUsd = sum((l) => l.clotureUsd);
+  const controleCdf = roundMoney(totalOuvertureCdf + totalDebitsCdf - totalCreditsCdf);
+  const controleUsd = roundMoney(totalOuvertureUsd + totalDebitsUsd - totalCreditsUsd);
 
   return {
     titre: "Tableau de réconciliation de trésorerie",
     norme: "OHADA SYCEBNL — disponibilités (classe 5)",
     lignes,
-    totalOuverture,
-    totalDebits,
-    totalCredits,
-    totalCloture,
-    equilibreMouvements: Math.abs(controle - totalCloture) < 0.005,
+    totalOuverture: totalOuvertureCdf,
+    totalDebits: totalDebitsCdf,
+    totalCredits: totalCreditsCdf,
+    totalCloture: totalClotureCdf,
+    totalOuvertureCdf,
+    totalDebitsCdf,
+    totalCreditsCdf,
+    totalClotureCdf,
+    totalOuvertureUsd,
+    totalDebitsUsd,
+    totalCreditsUsd,
+    totalClotureUsd,
+    equilibreMouvements:
+      Math.abs(controleCdf - totalClotureCdf) < 0.005 &&
+      Math.abs(controleUsd - totalClotureUsd) < 0.005,
     banques: parFamille("banque"),
     caisse: parFamille("caisse"),
     mobile: parFamille("mobile"),
@@ -211,14 +300,20 @@ function computeExecutionBudgetaire(ecritures, comptes, budgetLignes) {
   const mvt = mouvementsParCompte(ecritures, comptes, [2, 6, 7]);
   const realisePourPrefixe = (prefixe) => {
     const p = String(prefixe || "").trim();
-    if (!p) return 0;
-    let total = 0;
+    if (!p) return { cdf: 0, usd: 0 };
+    let totalCdf = 0;
+    let totalUsd = 0;
     for (const r of mvt) {
       if (!String(r.numero).startsWith(p)) continue;
-      if (r.classe === 7) total += r.total_credit - r.total_debit;
-      else total += r.total_debit - r.total_credit;
+      if (r.classe === 7) {
+        totalCdf += r.total_credit_cdf - r.total_debit_cdf;
+        totalUsd += r.total_credit_usd - r.total_debit_usd;
+      } else {
+        totalCdf += r.total_debit_cdf - r.total_credit_cdf;
+        totalUsd += r.total_debit_usd - r.total_credit_usd;
+      }
     }
-    return roundMoney(total);
+    return { cdf: roundMoney(totalCdf), usd: roundMoney(totalUsd) };
   };
 
   const lignes = (budgetLignes || [])
@@ -227,9 +322,11 @@ function computeExecutionBudgetaire(ecritures, comptes, budgetLignes) {
       const previsionnel = roundMoney(
         Number(b.montant_previsionnel ?? b.montantPrevisionnel ?? 0)
       );
-      const realise = realisePourPrefixe(
+      const realiseNatif = realisePourPrefixe(
         b.compte_prefixe || b.comptePrefixe || ""
       );
+      const realise = realiseNatif.cdf;
+      const realiseUsd = realiseNatif.usd;
       const ecart = roundMoney(realise - previsionnel);
       const tauxExecution =
         previsionnel > 0 ? roundMoney((realise / previsionnel) * 100) : null;
@@ -240,6 +337,8 @@ function computeExecutionBudgetaire(ecritures, comptes, budgetLignes) {
         compte_prefixe: b.compte_prefixe || b.comptePrefixe || "",
         previsionnel,
         realise,
+        realiseCdf: realise,
+        realiseUsd,
         ecart,
         tauxExecution,
       };
@@ -249,6 +348,7 @@ function computeExecutionBudgetaire(ecritures, comptes, budgetLignes) {
     lignes.reduce((s, l) => s + l.previsionnel, 0)
   );
   const totalReal = roundMoney(lignes.reduce((s, l) => s + l.realise, 0));
+  const totalRealUsd = roundMoney(lignes.reduce((s, l) => s + Number(l.realiseUsd || 0), 0));
 
   return {
     titre: "Tableau d’exécution budgétaire",
@@ -256,6 +356,7 @@ function computeExecutionBudgetaire(ecritures, comptes, budgetLignes) {
     lignes,
     totalPrevisionnel: totalPrev,
     totalRealise: totalReal,
+    totalRealiseUsd: totalRealUsd,
     totalEcart: roundMoney(totalReal - totalPrev),
     tauxGlobal:
       totalPrev > 0 ? roundMoney((totalReal / totalPrev) * 100) : null,

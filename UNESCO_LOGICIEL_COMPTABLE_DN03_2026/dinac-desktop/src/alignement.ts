@@ -1,4 +1,4 @@
-/** Alignement Windows 0.1.72 : plan, clôture et états, gestes Sage visibles. */
+/** Alignement Windows 0.1.73 : CDF et USD séparés sur le bilan et le plan. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   BQ: "Banque",
