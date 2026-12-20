@@ -35,6 +35,7 @@ type Releve = {
   date_operation: string;
   libelle: string;
   montant: string;
+  devise?: string | null;
   pointe: boolean;
 };
 
@@ -121,6 +122,8 @@ export function BanqueClient({
           return r.libelle;
         case "montant":
           return Number(r.montant || 0);
+        case "devise":
+          return r.devise || "";
         default:
           return "";
       }
@@ -222,10 +225,12 @@ export function BanqueClient({
       .filter(Boolean)
       .map((line) => {
         const parts = line.split(/[;,\t]/);
+        const deviseBrute = String(parts[3] || "").trim().toUpperCase();
         return {
           dateOperation: (parts[0] || "").trim(),
           libelle: (parts[1] || "").trim(),
           montant: Number(String(parts[2] || "0").replace(",", ".")),
+          devise: deviseBrute === "USD" || deviseBrute === "CDF" ? deviseBrute : undefined,
         };
       })
       .filter((l) => l.dateOperation && l.libelle && !Number.isNaN(l.montant));
@@ -510,8 +515,10 @@ export function BanqueClient({
           <div className="panel">
             <h2>Import relevé (CSV)</h2>
             <p className="page-sub" style={{ marginTop: 0 }}>
-              Une ligne = <code>date;libellé;montant</code> (montant positif =
-              crédit banque).
+              Une ligne = <code>date;libellé;montant;devise</code> (montant positif =
+              crédit banque). La devise CDF ou USD est facultative : sans elle,
+              le rapprochement automatique n’est proposé que si une seule devise
+              est possible.
             </p>
             {canWrite ? (
               <>
@@ -519,7 +526,7 @@ export function BanqueClient({
                   rows={5}
                   value={csvText}
                   onChange={(e) => setCsvText(e.target.value)}
-                  placeholder={"2026-11-15;Virement reçu;250000\n2026-11-16;Frais;-1500"}
+                  placeholder={"2026-11-15;Virement reçu;250000;CDF\n2026-11-16;Frais;-1500;USD"}
                   style={{ width: "100%", fontFamily: "var(--mono)" }}
                 />
                 <div className="actions" style={{ marginTop: "0.5rem" }}>
@@ -556,6 +563,13 @@ export function BanqueClient({
                   >
                     Montant
                   </ThTri>
+                  <ThTri
+                    cle="devise"
+                    tri={triReleves.tri}
+                    onTri={triReleves.changerTri}
+                  >
+                    Devise
+                  </ThTri>
                 </tr>
               </thead>
               <tbody>
@@ -564,13 +578,14 @@ export function BanqueClient({
                     <td>{r.date_operation}</td>
                     <td>{r.libelle}</td>
                     <td className="num">
-                      {formatMontantDevise(r.montant, "CDF")}
+                      {formatMontantDevise(r.montant, r.devise || "CDF")}
                     </td>
+                    <td>{r.devise || "—"}</td>
                   </tr>
                 ))}
                 {releves.length === 0 ? (
                   <tr>
-                    <td colSpan={3} className="muted">
+                    <td colSpan={4} className="muted">
                       Aucun relevé importé.
                     </td>
                   </tr>

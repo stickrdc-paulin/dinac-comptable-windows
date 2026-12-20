@@ -2,16 +2,18 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { canWriteBanque } from "@/lib/roles";
 import { query } from "@/lib/db";
+import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 
 export async function GET(req: Request) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }
+  await ensureSycebnlSchema();
   const compteId = new URL(req.url).searchParams.get("compteBancaireId");
   const res = await query(
     `SELECT id, compte_bancaire_id, date_operation::text, libelle, montant::text,
-            pointe, ligne_ecriture_id
+            devise, pointe, ligne_ecriture_id
      FROM releves_bancaires
      WHERE ($1::uuid IS NULL OR compte_bancaire_id = $1)
      ORDER BY date_operation DESC, cree_le DESC
@@ -29,12 +31,14 @@ export async function POST(req: Request) {
   if (!canWriteBanque(user.role)) {
     return NextResponse.json({ erreur: "Droit insuffisant." }, { status: 403 });
   }
+  await ensureSycebnlSchema();
   const body = await req.json().catch(() => null);
   const compteBancaireId = String(body?.compteBancaireId || "");
   const lignes: Array<{
     dateOperation?: string;
     libelle?: string;
     montant?: number;
+    devise?: string;
   }> = Array.isArray(body?.lignes) ? body.lignes : [];
 
   if (!compteBancaireId || lignes.length === 0) {
@@ -49,11 +53,13 @@ export async function POST(req: Request) {
     const dateOp = String(l.dateOperation || "").slice(0, 10);
     const libelle = String(l.libelle || "").trim();
     const montant = Number(l.montant);
+    const deviseBrute = String(l.devise || "").trim().toUpperCase();
+    const devise = deviseBrute === "USD" || deviseBrute === "CDF" ? deviseBrute : null;
     if (!dateOp || !libelle || Number.isNaN(montant)) continue;
     await query(
-      `INSERT INTO releves_bancaires (compte_bancaire_id, date_operation, libelle, montant)
-       VALUES ($1, $2, $3, $4)`,
-      [compteBancaireId, dateOp, libelle, montant]
+      `INSERT INTO releves_bancaires (compte_bancaire_id, date_operation, libelle, montant, devise)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [compteBancaireId, dateOp, libelle, montant, devise]
     );
     inserted += 1;
   }

@@ -3,6 +3,7 @@ export type ReleveRapprochement = {
   date: string;
   libelle: string;
   montant: number;
+  devise?: string | null;
   pointe?: boolean;
 };
 
@@ -39,7 +40,14 @@ function montantLigneBanque(ligne: LigneBanqueRapprochement): number {
   return 0;
 }
 
-/** Propose un rapprochement relevé / écriture, même montant, dates proches. Rien n’est pointé. */
+function deviseNormale(value: string | null | undefined): "CDF" | "USD" | "" {
+  const d = String(value || "").trim().toUpperCase();
+  if (d === "USD") return "USD";
+  if (d === "CDF") return "CDF";
+  return "";
+}
+
+/** Propose un rapprochement relevé / écriture, même montant, même devise, dates proches. Rien n’est pointé. */
 export function proposerRapprochementBancaire(
   releves: ReleveRapprochement[],
   lignes: LigneBanqueRapprochement[],
@@ -53,24 +61,33 @@ export function proposerRapprochementBancaire(
   for (const releve of releves.filter((r) => !r.pointe)) {
     const montant = Number(releve.montant || 0);
     if (Math.abs(montant) < 0.009) continue;
-    let meilleur: { ligne: LigneBanqueRapprochement; jours: number } | null = null;
+    const deviseReleve = deviseNormale(releve.devise);
+    const candidats: { ligne: LigneBanqueRapprochement; jours: number }[] = [];
     for (const ligne of libres) {
       if (pris.has(ligne.id)) continue;
       if (Math.abs(montantLigneBanque(ligne) - montant) > 0.009) continue;
       const jours = joursEntre(releve.date, ligne.date);
       if (jours > joursMax) continue;
-      if (!meilleur || jours < meilleur.jours) {
-        meilleur = { ligne, jours };
-      }
+      const deviseLigne = deviseNormale(ligne.devise) || "CDF";
+      if (deviseReleve && deviseLigne !== deviseReleve) continue;
+      candidats.push({ ligne, jours });
     }
-    if (!meilleur) continue;
+    if (candidats.length === 0) continue;
+    if (!deviseReleve) {
+      const devises = new Set(
+        candidats.map((c) => deviseNormale(c.ligne.devise) || "CDF")
+      );
+      if (devises.size !== 1) continue;
+    }
+    candidats.sort((a, b) => a.jours - b.jours);
+    const meilleur = candidats[0];
     pris.add(meilleur.ligne.id);
     propositions.push({
       releveId: releve.id,
       ligneId: meilleur.ligne.id,
       montant,
       jours: meilleur.jours,
-      devise: meilleur.ligne.devise || "CDF",
+      devise: deviseNormale(meilleur.ligne.devise) || "CDF",
     });
   }
   return propositions;

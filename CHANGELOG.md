@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.61 — 20 déc. 2026
+- Saisie assistée : le journal proposé est le premier journal encore ouvert au compte, pas OD si OD est fermé.
+- Droits par journal : le remplacement des journaux ouverts se fait d’un seul geste. Une lecture pendant ce geste ne rouvre pas les journaux fermés.
+- Rapprochement bancaire : le relevé porte une devise CDF ou USD. Une proposition ne mélange pas les devises. Sans devise sur le relevé, une proposition n’est faite que si une seule devise est possible.
+
 ### 0.1.60 — 20 déc. 2026
 - Droits par journal : l’ordonnateur ouvre ou ferme Entrées, Sorties, Opérations internes et Opérations diverses pour chaque compte. Sans restriction, les quatre journaux restent ouverts.
 - Rapprochement bancaire : proposition automatique relevé / écriture, même montant, dates proches. Rien n’est pointé tant que la proposition n’est pas validée.

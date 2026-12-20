@@ -2,6 +2,7 @@ import { AppFrame } from "@/components/AppFrame";
 import { getCurrentUser } from "@/lib/auth";
 import { canWriteBanque } from "@/lib/roles";
 import { query } from "@/lib/db";
+import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { BanqueClient } from "./BanqueClient";
 
 export default async function BanquePage({
@@ -10,6 +11,7 @@ export default async function BanquePage({
   searchParams: Promise<{ compte?: string }>;
 }) {
   const user = await getCurrentUser();
+  await ensureSycebnlSchema();
   const sp = await searchParams;
   const selectedBanqueId = sp.compte || "";
 
@@ -98,9 +100,10 @@ export default async function BanquePage({
       date_operation: string;
       libelle: string;
       montant: string;
+      devise: string | null;
       pointe: boolean;
     }>(
-      `SELECT id, date_operation::text, libelle, montant::text, pointe
+      `SELECT id, date_operation::text, libelle, montant::text, devise, pointe
        FROM releves_bancaires
        WHERE compte_bancaire_id = $1
        ORDER BY date_operation DESC

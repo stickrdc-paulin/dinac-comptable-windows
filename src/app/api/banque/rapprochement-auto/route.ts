@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { canWriteBanque } from "@/lib/roles";
 import { query } from "@/lib/db";
+import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { proposerRapprochementBancaire } from "@/lib/rapprochement-bancaire";
 
 async function charger(compteBancaireId: string) {
+  await ensureSycebnlSchema();
   const banque = await query<{ id: string; compte_id: string | null }>(
     `SELECT id, compte_id FROM comptes_bancaires WHERE id = $1`,
     [compteBancaireId]
@@ -18,9 +20,10 @@ async function charger(compteBancaireId: string) {
       date_operation: string;
       libelle: string;
       montant: string;
+      devise: string | null;
       pointe: boolean;
     }>(
-      `SELECT id, date_operation::text, libelle, montant::text, COALESCE(pointe, FALSE) AS pointe
+      `SELECT id, date_operation::text, libelle, montant::text, devise, COALESCE(pointe, FALSE) AS pointe
        FROM releves_bancaires
        WHERE compte_bancaire_id = $1
        ORDER BY date_operation, id`,
@@ -51,6 +54,7 @@ async function charger(compteBancaireId: string) {
       date: r.date_operation,
       libelle: r.libelle,
       montant: Number(r.montant || 0),
+      devise: r.devise,
       pointe: r.pointe,
     })),
     lignes: lignes.rows.map((l) => ({
