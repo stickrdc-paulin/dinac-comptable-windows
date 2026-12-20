@@ -1,0 +1,310 @@
+import { query } from "./db";
+import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
+import { createEcritureEquilibree } from "./accounting";
+import { CANAL_JOURNAL } from "./canal-journal";
+import { journalEnregistrementTreso } from "./saisie-journal";
+import {
+  dateIsoValide,
+  datesAbonnementDues,
+  journalInterneDepuisSaisie,
+  lignesDepuisReleve,
+  lignesValides,
+  journalDepuisReleve,
+  prochaineDateAbonnement,
+  type DeviseNative,
+  type LigneAssistee,
+  type PeriodiciteAbonnement,
+  deviseNative,
+} from "./saisie-assistee";
+
+export type PieceAssistee = {
+  journalCode: string;
+  dateEcriture: string;
+  piece?: string;
+  libelle: string;
+  lignes: LigneAssistee[];
+  axeProjetId?: string;
+  axeFondsId?: string;
+  axeBailleurId?: string;
+  motifAbsence?: string;
+};
+
+function lireLignes(value: unknown): LigneAssistee[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((raw) => {
+    const l = raw as LigneAssistee;
+    return {
+      compteId: String(l.compteId || ""),
+      compteNumero: l.compteNumero ? String(l.compteNumero) : undefined,
+      libelle: l.libelle ? String(l.libelle) : undefined,
+      debit: Number(l.debit || 0),
+      credit: Number(l.credit || 0),
+      devise: deviseNative(l.devise),
+    };
+  });
+}
+
+export async function carteComptes(): Promise<Map<string, string>> {
+  const res = await query<{ id: string; numero: string }>(
+    `SELECT id, numero FROM comptes WHERE actif = TRUE`
+  );
+  return new Map(res.rows.map((r) => [r.numero, r.id]));
+}
+
+export async function insererBrouillard(
+  piece: PieceAssistee,
+  opts: {
+    origine: "manuel" | "modele" | "abonnement" | "lot" | "releve";
+    origineId?: string;
+    releveId?: string;
+    utilisateurId: string;
+  }
+): Promise<string> {
+  await ensureSycebnlSchema();
+  const journal = journalInterneDepuisSaisie(piece.journalCode);
+  const refus = lignesValides(piece.lignes);
+  if (refus) throw new Error(refus);
+  if (!piece.libelle.trim()) throw new Error("Le libellé est obligatoire.");
+  if (!dateIsoValide(piece.dateEcriture)) throw new Error("La date de la pièce est obligatoire.");
+  if (!piece.axeProjetId) throw new Error("Axe projet obligatoire sur chaque écriture.");
+  const res = await query<{ id: string }>(
+    `INSERT INTO brouillard_ecritures (
+       origine, origine_id, journal_code, date_ecriture, piece, libelle, lignes,
+       axe_projet_id, axe_fonds_id, axe_bailleur_id, motif_absence, releve_id, cree_par
+     ) VALUES ($1,$2,$3,$4::date,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13)
+     RETURNING id`,
+    [
+      opts.origine,
+      opts.origineId || null,
+      journal,
+      piece.dateEcriture,
+      piece.piece || null,
+      piece.libelle.trim(),
+      JSON.stringify(piece.lignes),
+      piece.axeProjetId,
+      piece.axeFondsId || null,
+      piece.axeBailleurId || null,
+      piece.motifAbsence || "Brouillard de saisie",
+      opts.releveId || null,
+      opts.utilisateurId,
+    ]
+  );
+  return res.rows[0].id;
+}
+
+export async function validerBrouillard(
+  id: string,
+  utilisateurId: string
+): Promise<{ ecritureId: string; numero: number }> {
+  await ensureSycebnlSchema();
+  const res = await query<{
+    id: string;
+    journal_code: string;
+    date_ecriture: string;
+    piece: string | null;
+    libelle: string;
+    lignes: unknown;
+    axe_projet_id: string | null;
+    axe_fonds_id: string | null;
+    axe_bailleur_id: string | null;
+    motif_absence: string | null;
+    statut: string;
+  }>(
+    `SELECT id, journal_code, date_ecriture::text, piece, libelle, lignes,
+            axe_projet_id, axe_fonds_id, axe_bailleur_id, motif_absence, statut
+     FROM brouillard_ecritures WHERE id = $1`,
+    [id]
+  );
+  const row = res.rows[0];
+  if (!row) throw new Error("Pièce de brouillard introuvable.");
+  if (row.statut !== "brouillon") throw new Error("Cette pièce n’est plus au brouillard.");
+  const prise = await query<{ id: string }>(
+    `UPDATE brouillard_ecritures
+     SET statut = 'en_cours'
+     WHERE id = $1 AND statut = 'brouillon'
+     RETURNING id`,
+    [id]
+  );
+  if (!prise.rows[0]) throw new Error("Cette pièce n’est plus au brouillard.");
+  const lignes = lireLignes(row.lignes);
+  try {
+    const journalCode = await journalLivres(row.journal_code, lignes);
+    const created = await createEcritureEquilibree({
+      canal: CANAL_JOURNAL,
+      journalCode,
+      dateEcriture: row.date_ecriture,
+      piece: row.piece || undefined,
+      libelle: row.libelle,
+      lignes: lignes.map((l) => ({
+        compteId: l.compteId,
+        libelle: l.libelle,
+        debit: l.debit,
+        credit: l.credit,
+        devise: l.devise,
+      })),
+      utilisateurId,
+      axeProjetId: row.axe_projet_id || undefined,
+      axeFondsId: row.axe_fonds_id || undefined,
+      axeBailleurId: row.axe_bailleur_id || undefined,
+      pieceJustifieeAbsence: true,
+      motifAbsencePiece: row.motif_absence || "Brouillard de saisie",
+    });
+    await query(
+      `UPDATE brouillard_ecritures
+       SET statut = 'valide', ecriture_id = $2
+       WHERE id = $1 AND statut = 'en_cours'`,
+      [id, created.id]
+    );
+    return { ecritureId: created.id, numero: created.numero };
+  } catch (e) {
+    await query(
+      `UPDATE brouillard_ecritures
+       SET statut = 'brouillon'
+       WHERE id = $1 AND statut = 'en_cours' AND ecriture_id IS NULL`,
+      [id]
+    );
+    throw e;
+  }
+}
+
+/** TR n’existe pas en base : OI s’enregistre en BQ, CA ou MM selon le compte. */
+async function journalLivres(journalCode: string, lignes: LigneAssistee[]): Promise<string> {
+  const interne = journalInterneDepuisSaisie(journalCode);
+  if (interne === "VE" || interne === "AC" || interne === "OD" || interne === "AN") {
+    return interne;
+  }
+  if (interne === "BQ" || interne === "CA" || interne === "MM") return interne;
+  const ids = [...new Set(lignes.map((l) => l.compteId).filter(Boolean))];
+  if (ids.length === 0) {
+    throw new Error("Choisir la caisse, la banque ou le mobile money.");
+  }
+  const comptes = await query<{ numero: string }>(
+    `SELECT numero FROM comptes WHERE id = ANY($1::uuid[])`,
+    [ids]
+  );
+  for (const compte of comptes.rows) {
+    const journal = journalEnregistrementTreso(compte.numero);
+    if (journal) return journal;
+  }
+  throw new Error("Choisir la caisse, la banque ou le mobile money.");
+}
+
+export async function genererAbonnementsDus(
+  utilisateurId: string,
+  aujourdhui: string
+): Promise<number> {
+  await ensureSycebnlSchema();
+  const res = await query<{
+    id: string;
+    libelle: string;
+    journal_code: string;
+    periodicite: PeriodiciteAbonnement;
+    date_prochaine: string;
+    date_fin: string | null;
+    lignes: unknown;
+    axe_projet_id: string | null;
+    axe_fonds_id: string | null;
+    axe_bailleur_id: string | null;
+    motif_absence: string | null;
+  }>(
+    `SELECT id, libelle, journal_code, periodicite, date_prochaine::text,
+            date_fin::text, lignes, axe_projet_id, axe_fonds_id, axe_bailleur_id, motif_absence
+     FROM abonnements_ecriture
+     WHERE actif = TRUE AND date_prochaine <= $1::date`,
+    [aujourdhui]
+  );
+  let crees = 0;
+  for (const abo of res.rows) {
+    const dates = datesAbonnementDues({
+      dateProchaine: abo.date_prochaine,
+      dateFin: abo.date_fin,
+      periodicite: abo.periodicite,
+      aujourdhui,
+    });
+    for (const date of dates) {
+      const deja = await query<{ id: string }>(
+        `SELECT id FROM brouillard_ecritures
+         WHERE origine = 'abonnement' AND origine_id = $1 AND date_ecriture = $2::date
+           AND statut <> 'abandonne'`,
+        [abo.id, date]
+      );
+      if (deja.rows[0]) continue;
+      await insererBrouillard(
+        {
+          journalCode: abo.journal_code,
+          dateEcriture: date,
+          libelle: abo.libelle,
+          lignes: lireLignes(abo.lignes),
+          axeProjetId: abo.axe_projet_id || undefined,
+          axeFondsId: abo.axe_fonds_id || undefined,
+          axeBailleurId: abo.axe_bailleur_id || undefined,
+          motifAbsence: abo.motif_absence || "Abonnement comptable",
+        },
+        { origine: "abonnement", origineId: abo.id, utilisateurId }
+      );
+      crees += 1;
+    }
+    if (dates.length > 0) {
+      const suivante = prochaineDateAbonnement(
+        dates[dates.length - 1],
+        abo.periodicite
+      );
+      await query(
+        `UPDATE abonnements_ecriture SET date_prochaine = $2::date WHERE id = $1`,
+        [abo.id, suivante]
+      );
+    }
+  }
+  return crees;
+}
+
+export async function proposerReleve(opts: {
+  releveId: string;
+  compteContrepartieId: string;
+  devise: DeviseNative;
+  axeProjetId: string;
+  utilisateurId: string;
+}): Promise<string> {
+  await ensureSycebnlSchema();
+  const res = await query<{
+    id: string;
+    date_operation: string;
+    libelle: string;
+    montant: string;
+    compte_id: string | null;
+  }>(
+    `SELECT r.id, r.date_operation::text, r.libelle, r.montant::text, b.compte_id
+     FROM releves_bancaires r
+     JOIN comptes_bancaires b ON b.id = r.compte_bancaire_id
+     WHERE r.id = $1`,
+    [opts.releveId]
+  );
+  const row = res.rows[0];
+  if (!row) throw new Error("Ligne de relevé introuvable.");
+  if (!row.compte_id) throw new Error("Ce compte bancaire n’est pas relié au plan.");
+  if (!opts.compteContrepartieId) throw new Error("Choisir le compte de contrepartie.");
+  if (!opts.axeProjetId) throw new Error("Axe projet obligatoire sur chaque écriture.");
+  const montant = Number(row.montant || 0);
+  const lignes = lignesDepuisReleve({
+    montant,
+    devise: opts.devise,
+    compteBanqueId: row.compte_id,
+    compteContrepartieId: opts.compteContrepartieId,
+    libelle: row.libelle,
+  });
+  return insererBrouillard(
+    {
+      journalCode: journalDepuisReleve(montant),
+      dateEcriture: row.date_operation,
+      libelle: row.libelle,
+      lignes,
+      axeProjetId: opts.axeProjetId,
+      motifAbsence: "Proposition depuis le relevé bancaire",
+    },
+    {
+      origine: "releve",
+      releveId: row.id,
+      utilisateurId: opts.utilisateurId,
+    }
+  );
+}
