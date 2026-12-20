@@ -11,6 +11,12 @@ function fmt(n: number, devise: DeviseCode) {
   return formatMontantDevise(n, devise);
 }
 
+function fmtSoldeUsd(n: number) {
+  const montant = formatMontantDevise(Math.abs(n), "USD");
+  if (Math.abs(n) < 0.005) return montant;
+  return `${montant} ${n > 0 ? "débiteur" : "créditeur"}`;
+}
+
 export function ClotureExerciceClient({
   initial,
   canClose,
@@ -219,7 +225,7 @@ export function ClotureExerciceClient({
                     <td>{l.numero}</td>
                     <td>{l.libelle}</td>
                     <td>{l.projetCode || "—"}</td>
-                    <td className="num">{fmt(l.soldeUsd, "USD")}</td>
+                    <td className="num">{fmtSoldeUsd(l.soldeUsd)}</td>
                     <td className="num">{fmt(l.contrevaleurEnregistree, "CDF")}</td>
                     <td className="num">{fmt(l.contrevaleurCloture, "CDF")}</td>
                     <td className="num">{fmt(l.ecartCdf, "CDF")}</td>
