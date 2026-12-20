@@ -7,6 +7,7 @@ import {
   droitsJournauxCharges,
   journalPorteOuvert,
   journauxAutorisesSaisie,
+  journauxVisiblesConsultation,
   journauxVisiblesSaisie,
   libelleJournalAffiche,
   mouvementsTiers,
@@ -28,7 +29,6 @@ type User = { id: string; login: string; nomComplet: string; role: string };
 /** Parité menus web (AppShell / modules.ts) + À propos Windows (MAJ). */
 const MODULES = [
   { id: "accueil", label: "Accueil", groupe: "accueil" },
-  { id: "ecritures", label: "Saisie d'écritures", groupe: "saisie" },
   { id: "saisie-assistee", label: "Saisie assistée", groupe: "saisie" },
   { id: "echeances", label: "Échéances et retards", groupe: "saisie" },
   { id: "cloture-exercice", label: "Clôture d’exercice", groupe: "saisie" },
@@ -76,6 +76,7 @@ let error = "";
 let syncTimer: number | undefined;
 let expireLe: string | null = null;
 let moduleId: ModuleId = "accueil";
+let journalPorteSaisie = "";
 let journalFilterPorte: string | null = null;
 let auxiliaireTiersId: string | null = null;
 let auxiliaireMode: "pre" | "auto" | null = null;
@@ -870,32 +871,47 @@ function moduleBody(): string {
       </tr>`).join("")}</tbody></table>`;
   }
 
-  if (moduleId === "ecritures") {
+  if (moduleId === "ecritures" || moduleId === "saisie-assistee") {
     const comptesOpts = s.comptes
       .filter((c: { id: string; numero: string; libelle: string; actif?: boolean; autorise_saisie?: boolean; devise?: string }) => c.actif !== false && c.autorise_saisie !== false)
       .map((c) => `<option value="${esc(c.id)}" data-devise="${esc(c.devise || "CDF")}">${esc(c.numero)} — ${esc(c.libelle)} (${esc(c.devise || "CDF")})</option>`)
       .join("");
     const droitsPrets = droitsJournauxCharges(journauxDroitsCache, user?.role);
-    const journauxOpts = journauxAutorisesSaisie(
-      (s.journaux || []) as { code: string; libelle?: string }[],
-      journauxDroitsCache,
-      user?.role
-    )
-      .map((j) => `<option value="${esc(j.code)}">${esc(j.libelle)}</option>`)
-      .join("");
-    const journauxSelect = !droitsPrets
-      ? `<option value="">Droits de journal non chargés</option>`
-      : journauxOpts || `<option value="">Aucun journal ouvert</option>`;
+    const journauxOuverts = droitsPrets
+      ? journauxAutorisesSaisie(
+          (s.journaux || []) as { code: string; libelle?: string }[],
+          journauxDroitsCache,
+          user?.role
+        )
+      : [];
+    if (journalPorteSaisie && !journauxOuverts.some((j) => j.code === journalPorteSaisie)) {
+      journalPorteSaisie = "";
+    }
+    const porteJournaux = !droitsPrets
+      ? `<p class="hint">Droits de journal non chargés.</p>`
+      : journauxOuverts.length
+        ? journauxOuverts
+            .map(
+              (j) =>
+                `<button type="button" class="${j.code === journalPorteSaisie ? "" : "secondary"} btn-journal-porte" data-journal="${esc(j.code)}">${esc(journalLibelleAvecCode(j.code, j.libelle))}</button>`
+            )
+            .join("")
+        : `<p class="hint">Aucun journal ouvert.</p>`;
     const axes = ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string }[] }).axes || []);
     const axeOpts = (type: string) =>
       axes
         .filter((a) => a.type_axe === type)
         .map((a) => `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`)
         .join("");
-    return `<h2>Saisie d'écritures · SYCEBNL</h2>
-      <form id="f-ecriture">
+    return `<h2>Saisie assistée · SYCEBNL</h2>
+      <p class="page-sub">Seule porte de saisie. Le journal choisi ouvre la pièce. Banque, Caisse, Mobile Money, Opérations diverses et Reports à-nouveaux sont le départ. Un journal créé ensuite s’ajoute seul. La pièce reste au brouillard tant qu’elle n’est pas validée. Paiement, encaissement, change, OD, ligne unique et multi-lignes se saisissent dans le journal ouvert. Axes projet, fonds et bailleur. CDF et USD natifs. Taux admin en lecture seule.</p>
+      <div class="actions">${porteJournaux}</div>
+      <p class="hint">Le journal choisi ouvre la pièce. Un journal créé ensuite apparaît ici.</p>
+      ${
+        journalPorteSaisie
+          ? `<form id="f-ecriture">
         <div class="grid-2">
-          <div><label>Journal</label><select name="journalCode"${droitsPrets && journauxOpts ? "" : " disabled"}>${journauxSelect}</select></div>
+          <div><label>Journal</label><input name="journalCode" type="hidden" value="${esc(journalPorteSaisie)}"/><strong>${esc(journalLibelleAvecCode(journalPorteSaisie))}</strong></div>
           <div><label>Date</label><input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}"/></div>
           <div><label>Réf. pièce</label><input name="piece" placeholder="n° facture / reçu"/></div>
           <div><label>Libellé</label><input name="libelle" required/></div>
@@ -927,12 +943,31 @@ function moduleBody(): string {
             ? String((s as { taux?: { tauxAchatUsd?: number | null } }).taux!.tauxAchatUsd)
             : "")
         }"/>
-        <button type="submit" id="btn-save-ecriture" style="margin-top:.75rem">Enregistrer (file sync)</button>
-      </form>
+        <button type="submit" id="btn-save-ecriture" style="margin-top:.75rem">Placer au brouillard</button>
+      </form>`
+          : `<p class="hint">Choisir un journal pour ouvrir la pièce.</p>`
+      }
       <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Journal</th><th>N°</th><th>Libellé</th><th>Pièce</th></tr></thead>
       <tbody>${(s.ecritures || []).slice().reverse().slice(0, 40).map((e: { date_ecriture: string; journal_code: string; numero: number; libelle: string; piece?: string; piece_jointe_nom?: string }) =>
         `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(journalLibelleAvecCode(e.journal_code))}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(e.piece_jointe_nom || e.piece || "—")}</td></tr>`
-      ).join("")}</tbody></table>`;
+      ).join("")}</tbody></table>
+      <h3>Brouillard</h3>
+      <p class="hint">Modèles, abonnements, lot, relevé et extourne restent dans cette porte. La validation se fait pièce par pièce.</p>
+      <button type="button" class="secondary" id="btn-load-assistee">Actualiser le brouillard</button>
+      <table><thead><tr><th>Date</th><th>Journal</th><th>Libellé</th><th>Justificatif</th></tr></thead>
+      <tbody>${((assisteeCache?.brouillard || []) as { date_ecriture?: string; journal_code?: string; libelle?: string; piece_jointe_nom?: string | null; motif_absence?: string | null }[])
+        .map((b) => `<tr><td>${esc(b.date_ecriture || "")}</td><td>${esc(journalLibelleAvecCode(b.journal_code || ""))}</td><td>${esc(b.libelle || "")}</td><td>${esc(b.piece_jointe_nom || b.motif_absence || "—")}</td></tr>`)
+        .join("") || `<tr><td colspan="4">Aucune pièce au brouillard.</td></tr>`}</tbody></table>
+      <h3>Modèles</h3>
+      <table><thead><tr><th>Code</th><th>Libellé</th><th>Journal</th></tr></thead>
+      <tbody>${((assisteeCache?.modeles || []) as { code?: string; libelle?: string; journal_code?: string }[])
+        .map((m) => `<tr><td>${esc(m.code || "")}</td><td>${esc(m.libelle || "")}</td><td>${esc(journalLibelleAvecCode(m.journal_code || ""))}</td></tr>`)
+        .join("") || `<tr><td colspan="3">Aucun modèle.</td></tr>`}</tbody></table>
+      <h3>Abonnements</h3>
+      <table><thead><tr><th>Libellé</th><th>Périodicité</th></tr></thead>
+      <tbody>${((assisteeCache?.abonnements || []) as { libelle?: string; periodicite?: string }[])
+        .map((a) => `<tr><td>${esc(a.libelle || "")}</td><td>${esc(a.periodicite || "")}</td></tr>`)
+        .join("") || `<tr><td colspan="2">Aucun abonnement.</td></tr>`}</tbody></table>`;
   }
 
   if (moduleId === "echeances") {
@@ -983,7 +1018,7 @@ function moduleBody(): string {
 
   if (moduleId === "journaux") {
     const journaux = (s.journaux || []) as { id: string; code: string; libelle: string; type_journal: string }[];
-    const portes = journauxVisiblesSaisie(journaux as { code: string; libelle?: string }[]);
+    const portes = journauxVisiblesConsultation(journaux as { code: string; libelle?: string }[]);
     const selectedPorte = journalFilterPorte || portes[0]?.code || "OD";
     const pieces = piecesDuPorte(s.ecritures || [], journaux, selectedPorte)
       .slice()
@@ -994,7 +1029,7 @@ function moduleBody(): string {
     return `<h2>Journaux · OHADA SYCEBNL</h2>
       <p class="page-sub">Pièces par journal (réf. / libellé / pièce).${
         canSaisirEcritures(user?.role)
-          ? ` Saisie : <button type="button" class="secondary nav-mod" data-mod="ecritures">Saisie d'écritures</button>`
+          ? ` Saisie : <button type="button" class="secondary nav-mod" data-mod="saisie-assistee">Saisie assistée</button>`
           : " Consultation seule pour votre rôle."
       }</p>
       <div class="actions no-print">
@@ -1632,7 +1667,7 @@ function moduleBody(): string {
       <div class="panel">
         <h3>1. Saisie d’une écriture</h3>
         <ol>
-          <li>Ouvrir <strong>Saisie d’écritures</strong> (rôles Ordonnateur, Validateur, Préparateur).</li>
+          <li>Ouvrir <strong>Saisie assistée</strong> (rôles Ordonnateur, Validateur, Préparateur). Choisir le journal réel. Un journal créé ensuite apparaît seul.</li>
           <li>Choisir journal, date, libellé ; une seule somme avec compte à débiter et contrepartie.</li>
           <li>Conversion USD/CDF au <strong>taux d’achat</strong> fixé par l’Ordonnateur (lecture seule à la saisie).</li>
           <li>Enregistrer → file sync locale ; envoi auto dès que vous êtes connecté.</li>
@@ -1772,7 +1807,7 @@ function moduleBody(): string {
       }`;
   }
 
-  if (moduleId === "saisie-assistee") {
+  if (moduleId === "saisie-assistee-brouillard") {
     const brouillard = (assisteeCache?.brouillard || []) as { id?: string; libelle?: string; date_ecriture?: string; journal_code?: string; motif_absence?: string | null; piece_jointe_nom?: string | null }[];
     const modeles = (assisteeCache?.modeles || []) as { code?: string; libelle?: string; journal_code?: string }[];
     const abonnements = (assisteeCache?.abonnements || []) as { libelle?: string; periodicite?: string }[];
@@ -2136,7 +2171,15 @@ function bindModuleEvents() {
           compteCreditInfo?.numero || "",
           (snap?.journaux || []) as { code: string }[]
         );
-        const res = await window.dinac.createEcriture({
+        if (!online) {
+          error = "Le brouillard demande la connexion. La pièce n’entre pas dans les livres.";
+          render();
+          return;
+        }
+        const res = await window.dinac.apiRequest({
+          method: "POST",
+          path: "/api/saisie-assistee/brouillard",
+          body: {
           journalCode,
           dateEcriture: String(fd.get("dateEcriture")),
           piece,
@@ -2144,8 +2187,7 @@ function bindModuleEvents() {
           axeProjetId: String(fd.get("axeProjetId") || "") || undefined,
           axeFondsId: String(fd.get("axeFondsId") || "") || undefined,
           axeBailleurId: String(fd.get("axeBailleurId") || "") || undefined,
-          pieceJustifieeAbsence: !piece && !pieceJointeNom && !!motif,
-          motifAbsencePiece: motif || undefined,
+          motifAbsence: motif || undefined,
           pieceJointeNom,
           pieceJointeBase64,
           lignes: [
@@ -2168,21 +2210,16 @@ function bindModuleEvents() {
               devise_saisie: deviseSaisie,
             },
           ],
+          },
         });
         if (!res.ok) {
-          error = res.erreur || "Écriture refusée";
+          error = res.erreur || "Pièce refusée au brouillard.";
           render();
           return;
         }
-        message =
-          deviseDebit === deviseCredit
-            ? `Écriture enregistrée · ${montantDebit.toFixed(2)} ${deviseDebit} (pas de conversion).`
-            : `Écriture mixte · D ${montantDebit.toFixed(2)} ${deviseDebit} / C ${montantCredit.toFixed(2)} ${deviseCredit}.`;
-        if (online) await doSync(true);
-        else {
-          await refreshSnap();
-          render();
-        }
+        message = "Pièce placée au brouillard. Les livres ne sont pas modifiés.";
+        assisteeCache = null;
+        await loadAssistee(false);
       } finally {
         actionBusy = false;
       }
@@ -2472,6 +2509,7 @@ function renderApp() {
       error = "";
       message = "";
       render();
+      if (moduleId === "saisie-assistee" && online) void doSync(true, true);
     });
   });
   document.getElementById("btn-export")!.addEventListener("click", async () => {
@@ -2934,8 +2972,15 @@ function bindAlignementEvents() {
   document.getElementById("btn-load-assistee")?.addEventListener("click", () => {
     void loadAssistee(true);
   });
+  document.querySelectorAll(".btn-journal-porte").forEach((b) => {
+    b.addEventListener("click", () => {
+      journalPorteSaisie = String((b as HTMLElement).getAttribute("data-journal") || "");
+      error = "";
+      render();
+    });
+  });
   if (moduleId === "saisie-assistee" && online && !assisteeCache) void loadAssistee(false);
-  if ((moduleId === "utilisateurs" || moduleId === "ecritures") && online && !journauxDroitsCache) {
+  if ((moduleId === "utilisateurs" || moduleId === "ecritures" || moduleId === "saisie-assistee") && online && !journauxDroitsCache) {
     void loadJournauxDroits(false);
   }
   document.getElementById("banque-compte")?.addEventListener("change", (ev) => {

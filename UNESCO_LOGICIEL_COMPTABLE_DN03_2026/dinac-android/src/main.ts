@@ -18,6 +18,7 @@ import {
   droitsJournauxCharges,
   journalPorteOuvert,
   journauxAutorisesSaisie,
+  journauxVisiblesConsultation,
   journauxVisiblesSaisie,
   libelleJournalAffiche,
   mouvementsTiers,
@@ -46,7 +47,6 @@ const NAV_GROUPS = [
     id: "saisie",
     label: "Saisie",
     items: [
-      { id: "ecritures", label: "Saisie d'écritures" },
       { id: "saisie-assistee", label: "Saisie assistée" },
       { id: "echeances", label: "Échéances et retards" },
       { id: "cloture-exercice", label: "Clôture d’exercice" },
@@ -135,7 +135,7 @@ const MODULE_LABEL: Record<ModuleId, string> = {
   "parametres-budget": "Budget prévisionnel",
   "parametres-projets": "Projets (fonds)",
   "a-propos": "À propos",
-  ecritures: "Saisie d'écritures",
+  ecritures: "Saisie assistée",
   "saisie-assistee": "Saisie assistée",
   echeances: "Échéances et retards",
   "cloture-exercice": "Clôture d’exercice",
@@ -166,6 +166,7 @@ let pending = 0;
 let message = "";
 let error = "";
 let moduleId: ModuleId = "accueil";
+let journalPorteSaisie = "";
 let snap: Snapshot | null = null;
 let expireLe: string | null = null;
 let syncTimer: number | undefined;
@@ -453,7 +454,7 @@ function moduleBody(): string {
       </div>`;
   }
 
-  if (moduleId === "ecritures") {
+  if (moduleId === "ecritures" || moduleId === "saisie-assistee") {
     const comptesOpts = s.comptes
       .filter((c: any) => c.actif !== false && c.autorise_saisie !== false)
       .map(
@@ -462,12 +463,22 @@ function moduleBody(): string {
       )
       .join("");
     const droitsPrets = droitsJournauxCharges(journauxDroitsCache, user?.role);
-    const journauxOpts = journauxAutorisesSaisie(s.journaux || [], journauxDroitsCache, user?.role)
-      .map((j) => `<option value="${esc(j.code)}">${esc(j.libelle)}</option>`)
-      .join("");
-    const journauxSelect = !droitsPrets
-      ? `<option value="">Droits de journal non chargés</option>`
-      : journauxOpts || `<option value="">Aucun journal ouvert</option>`;
+    const journauxOuverts = droitsPrets
+      ? journauxAutorisesSaisie(s.journaux || [], journauxDroitsCache, user?.role)
+      : [];
+    if (journalPorteSaisie && !journauxOuverts.some((j) => j.code === journalPorteSaisie)) {
+      journalPorteSaisie = "";
+    }
+    const porteJournaux = !droitsPrets
+      ? `<p class="hint">Droits de journal non chargés.</p>`
+      : journauxOuverts.length
+        ? journauxOuverts
+            .map(
+              (j) =>
+                `<button type="button" class="${j.code === journalPorteSaisie ? "" : "secondary"} btn-journal-porte" data-journal="${esc(j.code)}">${esc(journalLibelleAvecCode(j.code, j.libelle))}</button>`
+            )
+            .join("")
+        : `<p class="hint">Aucun journal ouvert.</p>`;
     const axeOpts = (type: string) =>
       (s.axes || [])
         .filter((a: any) => a.type_axe === type)
@@ -476,10 +487,15 @@ function moduleBody(): string {
             `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`
         )
         .join("");
-    return `<h2>Saisie d'écritures · SYCEBNL</h2>
-      <form id="f-ecriture">
+    return `<h2>Saisie assistée · SYCEBNL</h2>
+      <p class="hint">Seule porte de saisie. Banque, Caisse, Mobile Money, Opérations diverses et Reports à-nouveaux sont le départ. Un journal créé ensuite s’ajoute seul. Le journal choisi ouvre la pièce. La pièce reste au brouillard.</p>
+      <div class="actions">${porteJournaux}</div>
+      ${
+        journalPorteSaisie
+          ? `<form id="f-ecriture">
         <label>Journal</label>
-        <select name="journalCode"${droitsPrets && journauxOpts ? "" : " disabled"}>${journauxSelect}</select>
+        <input name="journalCode" type="hidden" value="${esc(journalPorteSaisie)}" />
+        <p><strong>${esc(journalLibelleAvecCode(journalPorteSaisie))}</strong></p>
         <label>Date</label>
         <input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}" />
         <label>Réf. pièce</label>
@@ -507,8 +523,10 @@ function moduleBody(): string {
         <input id="c2amt" type="number" step="0.01" value="0" />
         <label>Devise</label>
         <select id="devise-saisie"><option value="CDF">CDF</option><option value="USD">USD</option></select>
-        <button type="submit" style="margin-top:.75rem">Enregistrer (file sync)</button>
-      </form>
+        <button type="submit" style="margin-top:.75rem">Placer au brouillard</button>
+      </form>`
+          : `<p class="hint">Choisir un journal pour ouvrir la pièce.</p>`
+      }
       <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Libellé</th><th>Journal</th></tr></thead>
       <tbody>${
         s.ecritures
@@ -520,7 +538,15 @@ function moduleBody(): string {
               `<tr><td>${esc(e.date_ecriture || e.date || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(journalLibelleAvecCode(e.journal_code || e.journal || ""))}</td></tr>`
           )
           .join("") || "<tr><td colspan=3>Aucune écriture en cache.</td></tr>"
-      }</tbody></table>`;
+      }</tbody></table>
+      <h3>Brouillard</h3>
+      <button type="button" class="secondary" id="btn-load-assistee">Actualiser le brouillard</button>
+      <table><thead><tr><th>Date</th><th>Journal</th><th>Libellé</th></tr></thead>
+      <tbody>${((assisteeCache?.brouillard || []) as { date_ecriture?: string; journal_code?: string; libelle?: string }[])
+        .map((b) => `<tr><td>${esc(b.date_ecriture || "")}</td><td>${esc(journalLibelleAvecCode(b.journal_code || ""))}</td><td>${esc(b.libelle || "")}</td></tr>`)
+        .join("") || `<tr><td colspan="3">Aucune pièce au brouillard.</td></tr>`}</tbody></table>
+      <h3>Modèles</h3>
+      <p class="hint">${((assisteeCache?.modeles || []) as unknown[]).length} modèle(s). Abonnements : ${((assisteeCache?.abonnements || []) as unknown[]).length}. Lot, relevé et extourne restent sur cette porte ; la validation se fait ensuite.</p>`;
   }
 
   if (moduleId === "echeances") {
@@ -550,7 +576,7 @@ function moduleBody(): string {
   }
 
   if (moduleId === "journaux") {
-    const portes = journauxVisiblesSaisie(s.journaux || []);
+    const portes = journauxVisiblesConsultation(s.journaux || []);
     const selectedPorte = journalFilterPorte || portes[0]?.code || "OD";
     const pieces = piecesDuPorte(s.ecritures || [], s.journaux || [], selectedPorte).slice(0, 80);
     return `<h2>Journaux</h2>
@@ -736,8 +762,8 @@ function moduleBody(): string {
 
   if (moduleId === "aide") {
     return `<h2>Guide / FAQ</h2>
-      <p>Saisie : choisir Entrées de trésorerie, Sorties de trésorerie, Opérations internes ou Opérations diverses.</p>
-      <p>Les journaux s’affichent avec ces noms. Les montants CDF et USD restent séparés.</p>
+      <p>Saisie : ouvrir Saisie assistée, puis choisir le journal réel. Banque, Caisse, Mobile Money, Opérations diverses et Reports à-nouveaux sont le départ. Un journal créé ensuite apparaît seul.</p>
+      <p>Les journaux s’affichent avec leur code réel. Les montants CDF et USD restent séparés.</p>
       <p>Hors ligne, le travail continue sur le cache. Dès le retour Internet, la synchronisation reprend toute seule.</p>
       <p>À propos affiche la version installée et permet de vérifier les mises à jour. L’APK de mise à jour est retiré après installation.</p>`;
   }
@@ -747,7 +773,7 @@ function moduleBody(): string {
       <p>Préparation des paiements agents / prestataires sur le web.</p>
       <p class="hint">Sur Android : accès lecture session. Saisie RH → dinac.stickrdc.cd/rh (connecté).</p>
       <div class="actions">
-        <button type="button" class="secondary drawer-item-jump" data-mod="ecritures">Saisie d'écritures</button>
+        <button type="button" class="secondary drawer-item-jump" data-mod="saisie-assistee">Saisie assistée</button>
         <button type="button" class="secondary drawer-item-jump" data-mod="tiers">Auxiliaire (tiers)</button>
       </div>`;
   }
@@ -757,7 +783,7 @@ function moduleBody(): string {
       <p>Session : <strong>${esc(user?.nomComplet || "")}</strong> · rôle <strong>${esc(user?.role || "")}</strong></p>
       <p class="hint">Gestion des 5 comptes nominatifs : web (admin). L’app respecte le rôle de la session locale.</p>
       <h3>Droits par journal</h3>
-      <p>Journaux ouverts à votre compte. Sans restriction, les quatre journaux de saisie restent ouverts. L’ordonnateur pose les droits sur le web.</p>
+      <p>Journaux ouverts à votre compte. Sans restriction, les journaux réels restent ouverts, y compris un journal créé ensuite. L’ordonnateur pose les droits sur le web.</p>
       <p>${
         journauxDroitsCache
           ? journauxDroitsCache.restreint
@@ -1018,7 +1044,7 @@ function moduleBody(): string {
       }`;
   }
 
-  if (moduleId === "saisie-assistee") {
+  if (moduleId === "saisie-assistee-ancien") {
     const brouillard = (assisteeCache?.brouillard || []) as { libelle?: string; date_ecriture?: string; journal_code?: string; motif_absence?: string | null; piece_jointe_nom?: string | null }[];
     const modeles = (assisteeCache?.modeles || []) as { code?: string; libelle?: string; journal_code?: string }[];
     const abonnements = (assisteeCache?.abonnements || []) as { libelle?: string; periodicite?: string }[];
@@ -1178,6 +1204,7 @@ function bindMenu() {
     error = "";
     message = "";
     render();
+    if (moduleId === "saisie-assistee" && online) void doSync();
   };
   document.querySelectorAll(".drawer-item").forEach((b) => {
     b.addEventListener("click", () => goMod(b));
@@ -1266,8 +1293,14 @@ function renderApp() {
         numeroCredit,
         snap?.journaux || []
       );
-      const res = await store.createEcritureLocal(
-        {
+      if (!online) {
+        error = "Le brouillard demande la connexion. La pièce n’entre pas dans les livres.";
+        render();
+        return;
+      }
+      const res = await api.request("/api/saisie-assistee/brouillard", {
+        method: "POST",
+        body: JSON.stringify({
           journalCode,
           dateEcriture: String(fd.get("dateEcriture")),
           piece,
@@ -1275,8 +1308,7 @@ function renderApp() {
           axeProjetId: String(fd.get("axeProjetId") || "") || undefined,
           axeFondsId: String(fd.get("axeFondsId") || "") || undefined,
           axeBailleurId: String(fd.get("axeBailleurId") || "") || undefined,
-          pieceJustifieeAbsence: !piece && !pieceJointeNom && !!motif,
-          motifAbsencePiece: motif || undefined,
+          motifAbsence: motif || undefined,
           pieceJointeNom,
           lignes: [
             {
@@ -1292,21 +1324,16 @@ function renderApp() {
               devise: deviseSaisie,
             },
           ],
-        },
-        user?.id || null
-      );
+        }),
+      });
       if (!res.ok) {
-        error = res.erreur || "Écriture refusée";
+        error = (res.data && res.data.erreur) || "Pièce refusée au brouillard.";
         render();
         return;
       }
-      message = "Écriture locale enregistrée (SYCEBNL).";
-      pending = res.pending;
-      if (online) await doSync();
-      else {
-        snap = await store.snapshot();
-        render();
-      }
+      message = "Pièce placée au brouillard. Les livres ne sont pas modifiés.";
+      assisteeCache = null;
+      await loadAssistee(false);
     });
   }
   const day = document.getElementById("btn-day");
@@ -1708,8 +1735,15 @@ function bindAlignementEvents() {
   document.getElementById("btn-load-assistee")?.addEventListener("click", () => {
     void loadAssistee(true);
   });
+  document.querySelectorAll(".btn-journal-porte").forEach((b) => {
+    b.addEventListener("click", () => {
+      journalPorteSaisie = String((b as HTMLElement).getAttribute("data-journal") || "");
+      error = "";
+      render();
+    });
+  });
   if (moduleId === "saisie-assistee" && online && !assisteeCache) void loadAssistee(false);
-  if ((moduleId === "utilisateurs" || moduleId === "ecritures") && online && !journauxDroitsCache) {
+  if ((moduleId === "utilisateurs" || moduleId === "ecritures" || moduleId === "saisie-assistee") && online && !journauxDroitsCache) {
     void loadJournauxDroits(false);
   }
   document.getElementById("banque-compte")?.addEventListener("change", (ev) => {
