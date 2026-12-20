@@ -710,13 +710,13 @@ function createLocalStore(getRoot) {
     return { record, pending: readOutbox().length };
   }
 
-  function exportCsv(type) {
+  function exportCsv(type, filtres) {
     if (type === "bilan") {
-      const etats = computeEtats();
+      const etats = computeEtats(filtres);
       return bilanToCsv(etats.bilan);
     }
     if (type === "cdr" || type === "emplois-ressources") {
-      const etats = computeEtats();
+      const etats = computeEtats(filtres);
       const er = etats.emploisRessources || {};
       const labelEmplois =
         type === "emplois-ressources" ? "emplois" : "charges";
@@ -745,7 +745,7 @@ function createLocalStore(getRoot) {
       return lines.join("\n");
     }
     if (type === "compte-exploitation") {
-      const ce = computeEtats().compteExploitation || {};
+      const ce = computeEtats(filtres).compteExploitation || {};
       const lines = ["cote;numero;libelle;montant"];
       for (const l of ce.lignesCharges || []) {
         lines.push(`charges;${l.numero};${l.libelle};${roundMoney(l.montant)}`);
@@ -761,7 +761,7 @@ function createLocalStore(getRoot) {
       return lines.join("\n");
     }
     if (type === "reco-tresorerie") {
-      const rt = computeEtats().recoTresorerie || {};
+      const rt = computeEtats(filtres).recoTresorerie || {};
       const lines = [
         "numero;libelle;famille;ouverture;debits;credits;cloture",
       ];
@@ -773,7 +773,7 @@ function createLocalStore(getRoot) {
       return lines.join("\n");
     }
     if (type === "execution-budgetaire") {
-      const eb = computeEtats().executionBudgetaire || {};
+      const eb = computeEtats(filtres).executionBudgetaire || {};
       const lines = [
         "code;libelle;prefixe;previsionnel;realise;ecart;taux_pct",
       ];
@@ -785,7 +785,7 @@ function createLocalStore(getRoot) {
       return lines.join("\n");
     }
     if (type === "balance") {
-      const rows = computeBalance();
+      const rows = computeBalance(filtres);
       const lines = ["numero;libelle;debit;credit;solde"];
       for (const r of rows) {
         lines.push(

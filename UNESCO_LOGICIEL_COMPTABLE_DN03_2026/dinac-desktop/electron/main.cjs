@@ -1489,9 +1489,9 @@ ipcMain.handle("modules:createTiers", (_e, payload) => {
   }
 });
 
-ipcMain.handle("modules:exportCsv", (_e, type) => {
+ipcMain.handle("modules:exportCsv", (_e, type, filtres) => {
   try {
-    const csv = store.exportCsv(type || "balance");
+    const csv = store.exportCsv(type || "balance", filtres || null);
     return { ok: true, csv, type };
   } catch (e) {
     return {

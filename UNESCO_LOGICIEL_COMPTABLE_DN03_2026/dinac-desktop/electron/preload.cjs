@@ -41,7 +41,8 @@ contextBridge.exposeInMainWorld("dinac", {
     ipcRenderer.invoke("modules:setLignePointe", payload),
   openPieceJointe: (chemin) =>
     ipcRenderer.invoke("modules:openPieceJointe", chemin),
-  exportCsv: (type) => ipcRenderer.invoke("modules:exportCsv", type),
+  exportCsv: (type, filtres) =>
+    ipcRenderer.invoke("modules:exportCsv", type, filtres),
   apiRequest: (payload) => ipcRenderer.invoke("api:request", payload),
   saveTauxCache: (data) => ipcRenderer.invoke("cache:saveTaux", data),
   saveBudgetCache: (data) => ipcRenderer.invoke("cache:saveBudget", data),

@@ -223,7 +223,8 @@ export type DinacApi = {
     chemin: string
   ) => Promise<{ ok: boolean; erreur?: string }>;
   exportCsv: (
-    type: string
+    type: string,
+    filtres?: { projet?: string; fonds?: string; bailleur?: string } | null
   ) => Promise<{ ok: boolean; csv?: string; erreur?: string }>;
   apiRequest?: (payload: {
     method?: string;

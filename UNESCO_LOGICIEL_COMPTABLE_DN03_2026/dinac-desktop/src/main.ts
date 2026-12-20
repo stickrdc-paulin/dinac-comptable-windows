@@ -108,6 +108,7 @@ let filtreAxeBailleur = "";
 let balanceFiltree: unknown[] | null = null;
 let etatsFiltres: Awaited<ReturnType<typeof window.dinac.snapshot>>["etats"] | null = null;
 let glSortieHtml = "";
+let glCompteId = "";
 /** Anti double-clic / double-submit (login, sync, Plan, écriture). */
 let actionBusy = false;
 let syncBusy = false;
@@ -1009,7 +1010,7 @@ function moduleBody(): string {
     return `<h2>Grand livre · OHADA SYCEBNL</h2>
       <p class="page-sub">Mouvements par compte avec cumul — document imprimable. Filtres projet, fonds et bailleur.</p>
       <div class="actions no-print">
-        <label>Compte <select id="gl-compte"><option value="">— tous —</option>${s.comptes.map((c) => `<option value="${esc(c.id)}">${esc(c.numero)} ${esc(c.libelle)}</option>`).join("")}</select></label>
+        <label>Compte <select id="gl-compte"><option value="">— tous —</option>${s.comptes.map((c) => `<option value="${esc(c.id)}"${c.id === glCompteId ? " selected" : ""}>${esc(c.numero)} ${esc(c.libelle)}</option>`).join("")}</select></label>
         <button type="button" id="btn-gl" class="secondary">Afficher</button>
         <button type="button" class="secondary" data-print-doc="gl">Imprimer / PDF</button>
       </div>
@@ -1578,6 +1579,8 @@ function moduleBody(): string {
         <button type="button" data-exp="comptes" class="secondary">Comptes CSV</button>
         <button type="button" data-exp="ecritures" class="secondary">Écritures CSV</button>
       </div>
+      ${htmlFiltresAxes(s, "exp")}
+      <p class="hint">Les exports de balance et d’états suivent ces filtres. Comptes et écritures restent complets.</p>
       <pre id="export-out" class="hint" style="white-space:pre-wrap;max-height:320px;overflow:auto"></pre>`;
   }
 
@@ -2187,6 +2190,7 @@ function bindModuleEvents() {
   if (btnGl) {
     btnGl.addEventListener("click", async () => {
       const id = (document.getElementById("gl-compte") as HTMLSelectElement).value;
+      glCompteId = id;
       const filtres = lireFiltresAxes("gl");
       const rows = await window.dinac.grandLivre(id || null, filtres);
       glSortieHtml = `<table class="bilan-table"><thead><tr><th>Date</th><th>Jnl</th><th>Libellé</th><th class="num">D</th><th class="num">C</th><th class="num">Cumul</th></tr></thead><tbody>
@@ -2261,7 +2265,22 @@ function bindModuleEvents() {
   document.querySelectorAll("[data-exp]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const type = (btn as HTMLElement).getAttribute("data-exp") || "balance";
-      const res = await window.dinac.exportCsv(type);
+      const prefixFiltres =
+        moduleId === "balance"
+          ? "bal"
+          : moduleId === "etats"
+            ? "eta"
+            : moduleId === "export"
+              ? "exp"
+              : "";
+      const filtres = prefixFiltres
+        ? lireFiltresAxes(prefixFiltres)
+        : {
+            projet: filtreAxeProjet,
+            fonds: filtreAxeFonds,
+            bailleur: filtreAxeBailleur,
+          };
+      const res = await window.dinac.exportCsv(type, filtres);
       const out = document.getElementById("export-out");
       if (out) {
         out.textContent = res.ok ? res.csv || "" : res.erreur || "";
