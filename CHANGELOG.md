@@ -16,7 +16,7 @@ Aucune fusion vers `main` sans accord.
 ### 0.1.49 — 20 déc. 2026
 - Menu **Lettrage des comptes** : lettrage manuel et automatique d’un compte du plan. CDF avec CDF, USD avec USD, sans conversion. Rien n’est lettré tant que les rapprochements cochés ne sont pas validés. Le lettrage des tiers reste dans Auxiliaire.
 - Depuis le grand livre, un compte ouvert peut ouvrir ce lettrage.
-- Menu **Relances** : soldes encore ouverts des tiers, d’après les mouvements non lettrés. CDF et USD restent séparés. L’écran n’écrit aucune pièce et ne lettre rien.
+- Menu **Relances** : soldes encore ouverts des tiers, d’après les mouvements non lettrés du tiers ou de son compte collectif. CDF et USD restent séparés. L’écran n’écrit aucune pièce et ne lettre rien.
 - Conservé : saisie assistée, clôture d’exercice, codes journaux, reports à-nouveaux, SYCEBNL.
 
 ### 0.1.48 — 20 déc. 2026

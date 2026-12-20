@@ -21,11 +21,14 @@ export default async function RelancesPage() {
       devise: string;
       lettrage: string | null;
     }>(
-      `SELECT l.tiers_id::text, e.date_ecriture::text, l.debit::text, l.credit::text,
+      `SELECT t.id::text AS tiers_id, e.date_ecriture::text, l.debit::text, l.credit::text,
               COALESCE(NULLIF(l.devise, ''), 'CDF') AS devise, l.lettrage
-       FROM lignes_ecriture l
+       FROM tiers t
+       JOIN lignes_ecriture l
+         ON l.tiers_id = t.id
+         OR (t.compte_id IS NOT NULL AND l.compte_id = t.compte_id AND l.tiers_id IS NULL)
        JOIN ecritures e ON e.id = l.ecriture_id
-       WHERE l.tiers_id IS NOT NULL
+       WHERE t.actif = TRUE
          AND COALESCE(l.lettrage, '') = ''`
     ),
   ]);
@@ -47,9 +50,9 @@ export default async function RelancesPage() {
     <AppFrame>
       <h1>Relances</h1>
       <p className="page-sub">
-        Soldes encore ouverts des tiers, d’après les mouvements non lettrés.
-        CDF et USD restent séparés. Cet écran ne lettre rien et n’écrit aucune
-        pièce. Au {aujourdhui}.
+        Soldes encore ouverts des tiers, d’après les mouvements non lettrés
+        du tiers ou de son compte collectif. CDF et USD restent séparés. Cet
+        écran ne lettre rien et n’écrit aucune pièce. Au {aujourdhui}.
       </p>
       <table className="table">
         <thead>
@@ -66,7 +69,7 @@ export default async function RelancesPage() {
         <tbody>
           {soldes.length === 0 ? (
             <tr>
-              <td colSpan={7}>Aucun solde de tiers à relancer. Les mouvements sans tiers ne figurent pas ici.</td>
+              <td colSpan={7}>Aucun solde de tiers à relancer.</td>
             </tr>
           ) : (
             soldes.map((s) => {

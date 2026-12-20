@@ -150,8 +150,9 @@ const FAQ = [
       <>
         <p>
           Menu <Link href="/relances">Relances</Link> : soldes encore
-          ouverts des tiers, d’après les mouvements non lettrés. CDF et USD
-          restent séparés. L’écran n’écrit aucune pièce et ne lettre rien.
+          ouverts des tiers, d’après les mouvements non lettrés du tiers
+          ou de son compte collectif. CDF et USD restent séparés. L’écran
+          n’écrit aucune pièce et ne lettre rien.
           Un solde ancien de 30 jours ou plus est signalé pour préparer une
           relance.
         </p>
