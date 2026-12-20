@@ -3,6 +3,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { canManageUsers, type Role } from "@/lib/roles";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
+import { journauxDepuisDroit } from "@/lib/droits-journaux";
+import { journauxVisiblesSaisie } from "@/lib/saisie-journal";
 import { UtilisateursClient } from "./UtilisateursClient";
 
 export default async function UtilisateursPage() {
@@ -39,14 +41,19 @@ export default async function UtilisateursPage() {
      ORDER BY cree_le ASC`
   );
 
+  const journaux = await query<{ code: string; libelle: string }>(
+    `SELECT code, libelle FROM journaux ORDER BY code`
+  );
   const droits = await query<{ utilisateur_id: string; journal_code: string }>(
     `SELECT utilisateur_id::text, journal_code FROM utilisateur_journaux`
   );
   const journauxParUser: Record<string, string[]> = {};
   for (const row of droits.rows) {
     journauxParUser[row.utilisateur_id] = [
-      ...(journauxParUser[row.utilisateur_id] || []),
-      row.journal_code,
+      ...new Set([
+        ...(journauxParUser[row.utilisateur_id] || []),
+        ...journauxDepuisDroit(row.journal_code),
+      ]),
     ];
   }
 
@@ -71,6 +78,7 @@ export default async function UtilisateursPage() {
         canManage={user ? canManageUsers(user.role) : false}
         currentUserId={user?.id || ""}
         journauxParUser={journauxParUser}
+        journaux={journauxVisiblesSaisie(journaux.rows)}
       />
     </AppFrame>
   );

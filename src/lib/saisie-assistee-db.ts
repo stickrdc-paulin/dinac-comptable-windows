@@ -37,6 +37,17 @@ export type PieceAssistee = {
   pieceJointeNom?: string;
   pieceJointeBase64?: string;
   confirmerDoublon?: boolean;
+  ecritureChange?: boolean;
+  ecritureReglement?: boolean;
+  reglement?: {
+    sens: "PAIEMENT" | "ENCAISSEMENT";
+    compteContrepartieId: string;
+    compteTresoId: string;
+    montantObligation: number;
+    deviseObligation: "CDF" | "USD";
+    montantCdf: number;
+    montantUsd: number;
+  };
 };
 
 export class DoublonPieceError extends Error {
@@ -48,9 +59,7 @@ export class DoublonPieceError extends Error {
 }
 
 function familleJournal(code: string): string {
-  const interne = journalInterneDepuisSaisie(code);
-  if (interne === "BQ" || interne === "CA" || interne === "MM" || interne === "TR") return "TR";
-  return interne;
+  return journalInterneDepuisSaisie(code);
 }
 
 function lireLignes(value: unknown): LigneAssistee[] {
@@ -66,6 +75,9 @@ function lireLignes(value: unknown): LigneAssistee[] {
       devise: deviseNative(l.devise),
       tiersId: l.tiersId ? String(l.tiersId) : undefined,
       axeProjetId: l.axeProjetId ? String(l.axeProjetId) : undefined,
+      taux_cdf: l.taux_cdf,
+      montant_saisi: l.montant_saisi,
+      devise_saisie: l.devise_saisie,
     };
   });
 }
@@ -114,8 +126,8 @@ export async function insererBrouillard(
     `INSERT INTO brouillard_ecritures (
        origine, origine_id, journal_code, date_ecriture, piece, libelle, lignes,
        axe_projet_id, axe_fonds_id, axe_bailleur_id, motif_absence, releve_id, cree_par,
-       piece_jointe_nom
-     ) VALUES ($1,$2,$3,$4::date,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14)
+       piece_jointe_nom, ecriture_change, ecriture_reglement, reglement
+     ) VALUES ($1,$2,$3,$4::date,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17::jsonb)
      RETURNING id`,
     [
       opts.origine,
@@ -132,6 +144,9 @@ export async function insererBrouillard(
       opts.releveId || null,
       opts.utilisateurId,
       nomPiece && fichier ? nomPiece : null,
+      Boolean(piece.ecritureChange),
+      Boolean(piece.ecritureReglement),
+      piece.reglement ? JSON.stringify(piece.reglement) : null,
     ]
   );
   const id = res.rows[0].id;
@@ -245,10 +260,14 @@ export async function validerBrouillard(
     piece_jointe_nom: string | null;
     piece_jointe_chemin: string | null;
     statut: string;
+    ecriture_change: boolean | null;
+    ecriture_reglement: boolean | null;
+    reglement: PieceAssistee["reglement"] | null;
   }>(
     `SELECT id, journal_code, date_ecriture::text, piece, libelle, lignes,
             axe_projet_id, axe_fonds_id, axe_bailleur_id, motif_absence,
-            piece_jointe_nom, piece_jointe_chemin, statut
+            piece_jointe_nom, piece_jointe_chemin, statut,
+            ecriture_change, ecriture_reglement, reglement
      FROM brouillard_ecritures WHERE id = $1`,
     [id]
   );
@@ -280,8 +299,14 @@ export async function validerBrouillard(
         devise: l.devise,
         tiersId: l.tiersId,
         axeProjetId: l.axeProjetId,
+        taux_cdf: l.taux_cdf,
+        montant_saisi: l.montant_saisi,
+        devise_saisie: l.devise_saisie,
       })),
       utilisateurId,
+      ecritureChange: Boolean(row.ecriture_change),
+      ecritureReglement: Boolean(row.ecriture_reglement),
+      reglement: row.reglement || undefined,
       axeProjetId: row.axe_projet_id || undefined,
       axeFondsId: row.axe_fonds_id || undefined,
       axeBailleurId: row.axe_bailleur_id || undefined,
@@ -311,10 +336,7 @@ export async function validerBrouillard(
 /** TR n’existe pas en base : OI s’enregistre en BQ, CA ou MM selon le compte. */
 async function journalLivres(journalCode: string, lignes: LigneAssistee[]): Promise<string> {
   const interne = journalInterneDepuisSaisie(journalCode);
-  if (interne === "VE" || interne === "AC" || interne === "OD" || interne === "AN") {
-    return interne;
-  }
-  if (interne === "BQ" || interne === "CA" || interne === "MM") return interne;
+  if (interne && interne !== "TR") return interne;
   const ids = [...new Set(lignes.map((l) => l.compteId).filter(Boolean))];
   if (ids.length === 0) {
     throw new Error("Choisir la caisse, la banque ou le mobile money.");

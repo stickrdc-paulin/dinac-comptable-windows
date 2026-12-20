@@ -2,7 +2,8 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { journalLibelleAvecCode } from "@/lib/saisie-journal";
+import { journalLibelleAvecCode, journalSaisieDepuisCode } from "@/lib/saisie-journal";
+import { EcrituresClient } from "@/app/ecritures/EcrituresClient";
 import {
   ORIGINES_BROUILLARD,
   equilibreNatif,
@@ -15,8 +16,6 @@ import {
 
 type Compte = { id: string; numero: string; libelle: string };
 type Projet = { id: string; code: string; libelle: string };
-
-const JOURNAUX = ["VE", "AC", "TR", "OD"] as const;
 
 function ligneVide(): LigneAssistee {
   return { compteId: "", debit: 0, credit: 0, devise: "CDF" };
@@ -32,7 +31,14 @@ function totauxPiece(lignes: LigneAssistee[] | undefined): string {
 
 export function SaisieAssisteeClient({
   canWrite,
-  journauxAutorises,
+  journaux,
+  journalInitial,
+  comptesPiece,
+  axes,
+  ecritures,
+  tauxAchatUsdInitial,
+  tauxVenteUsdInitial,
+  tauxDirectionUsdInitial,
   aujourdhui,
   comptes,
   projets,
@@ -43,7 +49,39 @@ export function SaisieAssisteeClient({
   recentes,
 }: {
   canWrite: boolean;
-  journauxAutorises?: string[];
+  journaux: { code: string; libelle: string }[];
+  journalInitial?: string;
+  comptesPiece: {
+    id: string;
+    numero: string;
+    libelle: string;
+    devise?: string | null;
+    classe?: number;
+    sens_solde?: string | null;
+  }[];
+  axes: { id: string; code: string; libelle: string; type_axe: string }[];
+  ecritures: {
+    id: string;
+    numero: number;
+    date_ecriture: string;
+    piece: string | null;
+    piece_jointe_nom: string | null;
+    libelle: string;
+    journal: string;
+    saisi_par: string;
+    cree_le?: string | null;
+    total_debit: string;
+    total_credit: string;
+    debit_cdf?: string | null;
+    credit_cdf?: string | null;
+    debit_usd?: string | null;
+    credit_usd?: string | null;
+    axe_projet: string | null;
+    devise?: string | null;
+  }[];
+  tauxAchatUsdInitial?: number | null;
+  tauxVenteUsdInitial?: number | null;
+  tauxDirectionUsdInitial?: number | null;
   aujourdhui: string;
   comptes: Compte[];
   projets: Projet[];
@@ -90,18 +128,16 @@ export function SaisieAssisteeClient({
   const [erreur, setErreur] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const journauxOuverts = useMemo(
-    () =>
-      journauxAutorises && journauxAutorises.length > 0
-        ? JOURNAUX.filter((j) => journauxAutorises.includes(j))
-        : [...JOURNAUX],
-    [journauxAutorises]
+  const journauxOuverts = useMemo(() => journaux.map((j) => j.code), [journaux]);
+  const journalDemande = journalInitial ? journalSaisieDepuisCode(journalInitial) : "";
+  const [journalChoisi, setJournalChoisi] = useState<string>(
+    journalDemande && journauxOuverts.includes(journalDemande) ? journalDemande : ""
   );
   const [journalCode, setJournalCode] = useState<string>(
-    journauxOuverts.includes("OD") ? "OD" : journauxOuverts[0] || "OD"
+    journalChoisi || journauxOuverts[0] || "OD"
   );
   useEffect(() => {
-    if (!(journauxOuverts as readonly string[]).includes(journalCode)) {
+    if (journalCode && !journauxOuverts.includes(journalCode)) {
       setJournalCode(journauxOuverts[0] || "OD");
     }
   }, [journauxOuverts, journalCode]);
@@ -251,9 +287,9 @@ export function SaisieAssisteeClient({
         <label>
           Journal
           <select value={journalCode} onChange={(e) => setJournalCode(e.target.value)}>
-            {journauxOuverts.map((j) => (
-              <option key={j} value={j}>
-                {journalLibelleAvecCode(j)}
+            {journaux.map((j) => (
+              <option key={j.code} value={j.code}>
+                {journalLibelleAvecCode(j.code, j.libelle)}
               </option>
             ))}
           </select>
@@ -390,6 +426,48 @@ export function SaisieAssisteeClient({
 
   return (
     <div>
+      <fieldset className="saisie-groupe" data-testid="journal-porte">
+        <legend>Journaux</legend>
+        <div className="saisie-journaux">
+          {journaux.map((j) => (
+            <button
+              key={j.code}
+              type="button"
+              className={journalChoisi === j.code ? "btn" : "btn secondary"}
+              onClick={() => {
+                setJournalChoisi(j.code);
+                setJournalCode(j.code);
+              }}
+            >
+              {journalLibelleAvecCode(j.code, j.libelle)}
+            </button>
+          ))}
+        </div>
+        <p className="muted">
+          Le journal choisi ouvre la pièce. Un journal créé ensuite apparaît ici.
+        </p>
+      </fieldset>
+      {journalChoisi && canWrite ? (
+        <EcrituresClient
+          key={journalChoisi}
+          comptes={comptesPiece}
+          journaux={journaux}
+          axes={axes}
+          ecritures={ecritures}
+          canWrite={canWrite}
+          journalInitial={journalChoisi}
+          journauxAutorises={journaux.map((j) => j.code)}
+          tauxAchatUsdInitial={tauxAchatUsdInitial}
+          tauxVenteUsdInitial={tauxVenteUsdInitial}
+          tauxDirectionUsdInitial={tauxDirectionUsdInitial}
+          versBrouillard
+          masquerListe
+        />
+      ) : null}
+      {!journalChoisi ? (
+        <p className="muted">Choisir un journal pour ouvrir la pièce.</p>
+      ) : null}
+
       <div className="saisie-journaux" style={{ marginBottom: "1rem" }}>
         {(
           [
@@ -425,7 +503,6 @@ export function SaisieAssisteeClient({
             livre ni la balance. Valider les fait entrer dans les livres, avec les
             mêmes contrôles que la saisie.
           </p>
-          {formulairePiece}
           {canWrite && brouillard.length > 0 ? (
             <p>
               <button
@@ -662,8 +739,8 @@ export function SaisieAssisteeClient({
           <h2>Saisie par lot</h2>
           <p className="muted">
             Une ligne = date;journal;pièce;libellé;compte;débit;crédit;devise.
-            Les lignes d’une même pièce vont ensemble au brouillard. Les journaux
-            s’écrivent ET, ST, OI ou OD.
+            Les lignes d’une même pièce vont ensemble au brouillard.             Les journaux s’écrivent avec leur code réel : BQ, CA, MM, OD, AN,
+            ou le code d’un journal créé ensuite.
           </p>
           {canWrite ? (
             <form

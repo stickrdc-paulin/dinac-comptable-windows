@@ -57,7 +57,7 @@ export function middleware(req: NextRequest) {
         {
           erreur: MESSAGE_HORS_CANAL,
           canal: "journal",
-          saisie: "/ecritures",
+          saisie: "/saisie-assistee",
         },
         { status: 410 }
       ),

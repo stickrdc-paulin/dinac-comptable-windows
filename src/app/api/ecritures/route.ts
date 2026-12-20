@@ -148,7 +148,7 @@ export async function POST(req: Request) {
         "Comptes de change manquants (478100, 478200, 676000, 776000). Rechargez la page après mise à jour du plan.",
       SENS_CHANGE_INVALIDE: "Sens de change invalide (USD → CDF ou CDF → USD).",
       CANAL_JOURNAL_REQUIS:
-        "Écriture refusée : toutes les pièces passent par Saisie d’écritures (journal unique).",
+        "Écriture refusée : toutes les pièces passent par la Saisie assistée (journal unique).",
       BILAN_DESEQUILIBRE:
         "Écriture refusée : elle déséquilibrerait le bilan (actif ≠ passif). Vérifiez les comptes et les montants.",
       LIGNE_INVALIDE: "Chaque ligne doit avoir soit un débit, soit un crédit.",

@@ -68,6 +68,15 @@ test("le lot regroupe les lignes d’une même pièce", () => {
   assert.equal(lu.erreurs.length, 0);
   assert.equal(lu.pieces.length, 1);
   assert.equal(lu.pieces[0].journalCode, "VE");
+  const reel = parserLotCsv(
+    [
+      "date;journal;piece;libelle;compte;debit;credit;devise",
+      "2026-12-20;BQ;P2;Fonds reçus;521000;1000;0;USD",
+      "2026-12-20;BQ;P2;Fonds reçus;462000;0;1000;USD",
+    ].join("\n"),
+    comptes
+  );
+  assert.equal(reel.pieces[0].journalCode, "BQ");
   assert.equal(lu.pieces[0].lignes.length, 2);
 });
 

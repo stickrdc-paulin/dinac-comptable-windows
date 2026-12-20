@@ -426,6 +426,9 @@ ALTER TABLE brouillard_ecritures
 
 ALTER TABLE brouillard_ecritures ADD COLUMN IF NOT EXISTS piece_jointe_nom TEXT;
 ALTER TABLE brouillard_ecritures ADD COLUMN IF NOT EXISTS piece_jointe_chemin TEXT;
+ALTER TABLE brouillard_ecritures ADD COLUMN IF NOT EXISTS ecriture_change BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE brouillard_ecritures ADD COLUMN IF NOT EXISTS ecriture_reglement BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE brouillard_ecritures ADD COLUMN IF NOT EXISTS reglement JSONB;
 ALTER TABLE brouillard_ecritures DROP CONSTRAINT IF EXISTS brouillard_ecritures_origine_check;
 ALTER TABLE brouillard_ecritures
   ADD CONSTRAINT brouillard_ecritures_origine_check

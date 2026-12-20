@@ -54,12 +54,13 @@ const FAQ = [
         <ol>
           <li>
             Ouvrir{" "}
-            <Link href="/ecritures">Saisie d&apos;écritures</Link> (rôles
+            <Link href="/saisie-assistee">Saisie assistée</Link> (rôles
             Ordonnateur, Validateur ou Préparateur).
           </li>
           <li>
-            Choisir d’abord une porte : Entrées de trésorerie, Sorties de trésorerie, Opérations internes
-            ou Opérations diverses. Le journal choisi ouvre la pièce.
+            Choisir d’abord un journal réel : Banque, Caisse, Mobile Money,
+            Opérations diverses ou Reports à-nouveaux. Un journal créé ensuite
+            apparaît seul. Le journal choisi ouvre la pièce.
             Entrées de trésorerie : fonds qui
             entrent dans l’organisation. Sorties de trésorerie : fonds
             qui sortent. Opérations internes : virements internes seulement,
@@ -125,7 +126,8 @@ const FAQ = [
           Une extourne se prépare au brouillard, sans toucher aux livres
           tant qu’elle n’est pas validée.
           Chaque devise CDF ou USD s’équilibre seule, sans conversion.
-          Les journaux s’affichent ET, ST, OI et OD.
+          Les journaux s’affichent avec leur code réel. Un journal créé
+          ensuite apparaît dans la même porte.
         </p>
       </>
     ),
@@ -206,9 +208,9 @@ const FAQ = [
           pas de FEC ni de liasse française.
           Le volet Clôture de la saisie reste une pièce de fonds, distincte
           de cette clôture d’exercice. Les journaux portent un code court
-          et leur nom : ET Entrées de trésorerie, ST Sorties de trésorerie,
-          OI Opérations internes, OD Opérations diverses, AN Reports
-          à-nouveaux. Réservé à l’Ordonnateur et au Validateur.
+          et leur nom : BQ Banque, CA Caisse, MM Mobile Money, OD Opérations
+          diverses, AN Reports à-nouveaux, plus tout journal créé ensuite.
+          Réservé à l’Ordonnateur et au Validateur.
         </p>
       </>
     ),
@@ -221,8 +223,8 @@ const FAQ = [
         <ol>
           <li>
             Menu Saisie →{" "}
-            <Link href="/ecritures">Saisie d&apos;écritures</Link> (journal
-            Entrées de trésorerie).
+            <Link href="/saisie-assistee">Saisie assistée</Link> (journal
+            Banque ou Caisse, geste Encaissement).
           </li>
           <li>
             Débit : caisse <strong>531000</strong> ou banque{" "}
