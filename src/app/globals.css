@@ -1102,6 +1102,16 @@ textarea:focus {
   padding: 0;
 }
 
+.saisie-justificatif {
+  margin-top: 0.55rem;
+}
+
+.saisie-justificatif > summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 0.2rem 0 0.4rem;
+}
+
 .saisie-autres {
   border: 1px dashed var(--line);
   border-radius: var(--radius);

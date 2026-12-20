@@ -19,6 +19,8 @@ import {
   ordreModesJournal,
   modesPrincipauxJournal,
   modesSecondairesJournal,
+  idAxeSiUnique,
+  montreSensReglementPiece,
   prefixeTresoJournal,
   journalEnregistrementTreso,
   journalSaisieDepuisCode,
@@ -201,6 +203,19 @@ test("le journal ouvre d’abord l’opération utile, les autres restent dispon
       modesSecondairesJournal(code)
     );
   }
+});
+
+test("un axe unique s’ouvre déjà choisi", () => {
+  assert.equal(idAxeSiUnique([{ id: "prj" }]), "prj");
+  assert.equal(idAxeSiUnique([{ id: "a" }, { id: "b" }]), "");
+  assert.equal(idAxeSiUnique([]), "");
+});
+
+test("Paiement et Encaissement n’affichent plus le sens déjà choisi", () => {
+  assert.equal(montreSensReglementPiece("BQ", "paiement"), false);
+  assert.equal(montreSensReglementPiece("BQ", "encaissement"), false);
+  assert.equal(montreSensReglementPiece("OD", "paiement"), false);
+  assert.equal(montreSensReglementPiece("OD", "od"), true);
 });
 
 test("le sens choisi s’applique dans le journal ouvert", () => {

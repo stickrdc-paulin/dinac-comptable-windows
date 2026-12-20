@@ -320,7 +320,7 @@ export function libellesChoixComptes(
       legend: "Choix des comptes — réception de fonds",
       aide: journalOdMouvementsMixtes(code)
         ? "Réception de fonds. Une opération diverse doit aussi contenir un virement interne, banque, caisse ou mobile money. Sinon, utilisez Banque, Caisse ou Mobile Money. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour le virement interne."
-        : "Réception de fonds : compte de contrepartie et compte trésorerie qui reçoit. CDF, USD ou mixte, au taux direction. Comptes du plan uniquement. Pas de 776. Bilan équilibré dans chaque devise. Ajouter une ligne pour une autre contrepartie et un autre compte trésorerie.",
+        : "Compte de contrepartie, montant, puis Placer au brouillard. CDF et USD restent séparés.",
       compteContrepartie: "Compte de contrepartie",
       montant: "Montant reçu",
       devise: "Devise de la réception",
@@ -337,7 +337,7 @@ export function libellesChoixComptes(
     legend: "Choix des comptes — sortie de fonds",
     aide: journalOdMouvementsMixtes(code)
       ? "Sortie de fonds. Une opération diverse doit aussi contenir un virement interne, banque, caisse ou mobile money. Sinon, utilisez Sorties de trésorerie. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour le virement interne."
-      : "Sortie de fonds : compte à payer et compte trésorerie qui verse. CDF, USD ou mixte, au taux direction. Comptes du plan uniquement. Pas de 776. Bilan équilibré dans chaque devise. Ajouter une ligne pour un autre bénéficiaire et une autre source de fonds.",
+      : "Compte à payer, montant, puis Placer au brouillard. CDF et USD restent séparés.",
     compteContrepartie: "Compte à payer",
     montant: "Montant de la sortie",
     devise: "Devise de la sortie",
@@ -349,6 +349,20 @@ export function libellesChoixComptes(
     avantLigne:
       "Compléter le compte à payer, la trésorerie et le montant avant d’ajouter une ligne.",
   };
+}
+
+/** Un axe unique s’ouvre déjà choisi, comme le compte du journal Sage. */
+export function idAxeSiUnique<T extends { id: string }>(axes: T[]): string {
+  return axes.length === 1 ? String(axes[0]?.id || "") : "";
+}
+
+/** Le sens est déjà choisi en ouvrant Paiement ou Encaissement. */
+export function montreSensReglementPiece(
+  journalCode: string,
+  mode: ModeJournal
+): boolean {
+  if (mode === "paiement" || mode === "encaissement") return false;
+  return journalMontreSensReglement(journalCode);
 }
 
 /** Opérations montrées tout de suite : le journal ouvre déjà la pièce utile. */
