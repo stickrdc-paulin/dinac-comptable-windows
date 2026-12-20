@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.72 — 20 déc. 2026
+- États de suivi : recherche et export CSV sur chaque vue. CDF et USD restent séparés.
+- Relances : recherche par tiers, type, devise ou relance. L’export CSV suit la recherche.
+- Échéances : impression, recherche et export CSV.
+- Rapprochement bancaire : recherche des écritures à pointer et export CSV. CDF et USD restent séparés.
+- Saisie assistée : export CSV du brouillard.
+
 ### 0.1.71 — 20 déc. 2026
 - Balance : colonnes Solde débiteur et Solde créditeur, CDF et USD séparés. Les totaux suivent les mêmes colonnes.
 - Plan : colonnes Report et Lettrable. Le plan SYCEBNL reste inchangé.
