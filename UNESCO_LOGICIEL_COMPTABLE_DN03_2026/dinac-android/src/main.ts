@@ -173,6 +173,8 @@ let auxiliaireMode: "pre" | "auto" | null = null;
 let auxiliaireGroupes: GroupeLettrage[] | null = null;
 let auxiliaireEcartes: { ligneId: string; motif: string }[] = [];
 let echeancesCache: Record<string, unknown> | null = null;
+let echeancesEchec = false;
+let echeancesEnCours = false;
 let tauxCache: Record<string, unknown> | null = null;
 let budgetCache: Record<string, unknown> | null = null;
 let suiviVue: VueSuivi = "balance-tiers";
@@ -1411,7 +1413,7 @@ function bindAlignementEvents() {
     void loadAssistee(true);
   });
   if (moduleId === "saisie-assistee" && online && !assisteeCache) void loadAssistee(false);
-  if (moduleId === "etats-suivi" && online && !echeancesCache) void loadEcheances(false);
+  if (moduleId === "etats-suivi" && online && !echeancesCache && !echeancesEchec) void loadEcheances(false);
   const jnlFilter = document.getElementById("jnl-filter") as HTMLSelectElement | null;
   jnlFilter?.addEventListener("change", () => {
     journalFilterPorte = jnlFilter.value || null;
@@ -1420,7 +1422,7 @@ function bindAlignementEvents() {
   document.getElementById("btn-load-echeances")?.addEventListener("click", () => {
     void loadEcheances(true);
   });
-  if (moduleId === "echeances" && online && !echeancesCache) void loadEcheances(false);
+  if (moduleId === "echeances" && online && !echeancesCache && !echeancesEchec) void loadEcheances(false);
   document.getElementById("btn-load-taux")?.addEventListener("click", () => {
     void loadTaux(true);
   });
@@ -1488,16 +1490,26 @@ async function loadEcheances(manuel: boolean) {
     }
     return;
   }
-  const res = await api.request("/api/echeances");
-  if (!res.ok) {
-    error = res.data?.erreur || "Impossible de charger les échéances.";
+  if (!manuel && (echeancesCache || echeancesEchec)) return;
+  if (echeancesEnCours) return;
+  if (manuel) echeancesEchec = false;
+  echeancesEnCours = true;
+  try {
+    const res = await api.request("/api/echeances");
+    if (!res.ok) {
+      echeancesEchec = true;
+      error = res.data?.erreur || "Impossible de charger les échéances.";
+      render();
+      return;
+    }
+    echeancesEchec = false;
+    echeancesCache = (res.data || {}) as Record<string, unknown>;
+    if (manuel) message = "Suivi des échéances actualisé.";
+    error = "";
     render();
-    return;
+  } finally {
+    echeancesEnCours = false;
   }
-  echeancesCache = (res.data || {}) as Record<string, unknown>;
-  if (manuel) message = "Suivi des échéances actualisé.";
-  error = "";
-  render();
 }
 
 async function loadTaux(manuel: boolean) {

@@ -79,6 +79,8 @@ let auxiliaireMode: "pre" | "auto" | null = null;
 let auxiliaireGroupes: GroupeLettrage[] | null = null;
 let auxiliaireEcartes: { ligneId: string; motif: string }[] = [];
 let echeancesCache: Record<string, unknown> | null = null;
+let echeancesEchec = false;
+let echeancesEnCours = false;
 let suiviVue: VueSuivi = "balance-tiers";
 let suiviTiersId = "";
 let lettrageCompteId = "";
@@ -2587,11 +2589,11 @@ function bindAlignementEvents() {
     void loadAssistee(true);
   });
   if (moduleId === "saisie-assistee" && online && !assisteeCache) void loadAssistee(false);
-  if (moduleId === "etats-suivi" && online && !echeancesCache) void loadEcheances(false);
+  if (moduleId === "etats-suivi" && online && !echeancesCache && !echeancesEchec) void loadEcheances(false);
   document.getElementById("btn-load-echeances")?.addEventListener("click", () => {
     void loadEcheances(true);
   });
-  if (moduleId === "echeances" && online && !echeancesCache) {
+  if (moduleId === "echeances" && online && !echeancesCache && !echeancesEchec) {
     void loadEcheances(false);
   }
   const auxTiers = document.getElementById("aux-tiers") as HTMLSelectElement | null;
@@ -2650,16 +2652,26 @@ async function loadEcheances(manuel: boolean) {
     }
     return;
   }
-  const res = await window.dinac.apiRequest({ method: "GET", path: "/api/echeances" });
-  if (!res.ok) {
-    error = res.erreur || "Impossible de charger les échéances.";
+  if (!manuel && (echeancesCache || echeancesEchec)) return;
+  if (echeancesEnCours) return;
+  if (manuel) echeancesEchec = false;
+  echeancesEnCours = true;
+  try {
+    const res = await window.dinac.apiRequest({ method: "GET", path: "/api/echeances" });
+    if (!res.ok) {
+      echeancesEchec = true;
+      error = res.erreur || "Impossible de charger les échéances.";
+      render();
+      return;
+    }
+    echeancesEchec = false;
+    echeancesCache = (res.data || {}) as Record<string, unknown>;
+    if (manuel) message = "Suivi des échéances actualisé.";
+    error = "";
     render();
-    return;
+  } finally {
+    echeancesEnCours = false;
   }
-  echeancesCache = (res.data || {}) as Record<string, unknown>;
-  if (manuel) message = "Suivi des échéances actualisé.";
-  error = "";
-  render();
 }
 
 async function appliquerLettrage(mode: "pre" | "auto") {
