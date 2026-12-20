@@ -1,4 +1,4 @@
-/** Alignement Android 0.1.61 sur le web 0.1.61 : droits par journal, rapprochement par devise, soldes fonds et bailleur. */
+/** Alignement Android 0.1.62 sur le web 0.1.62 : droits de journal à la saisie locale, compte banque choisi, devise du relevé. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   AC: "Sorties de trésorerie",
@@ -63,6 +63,35 @@ export function journauxVisiblesSaisie(
     }
   }
   return visibles;
+}
+
+export type DroitsJournauxLocaux = {
+  restreint?: boolean;
+  journaux?: string[];
+} | null;
+
+/** Journaux encore ouverts au compte. L’ordonnateur n’est pas restreint. */
+export function journauxAutorisesSaisie(
+  journaux: { code: string; libelle?: string }[],
+  droits: DroitsJournauxLocaux,
+  role?: string
+): { code: string; libelle: string }[] {
+  const visibles = journauxVisiblesSaisie(journaux);
+  if (role === "administrateur") return visibles;
+  if (!droits || !droits.restreint) return visibles;
+  const ouverts = new Set((droits.journaux || []).map((j) => codeJournal(j)));
+  return visibles.filter((j) => ouverts.has(codeJournal(j.code)));
+}
+
+export function journalPorteOuvert(
+  porte: string,
+  droits: DroitsJournauxLocaux,
+  role?: string
+): boolean {
+  if (role === "administrateur") return true;
+  if (!droits || !droits.restreint) return true;
+  const ouverte = journalSaisieDepuisCode(porte);
+  return (droits.journaux || []).map((j) => codeJournal(j)).includes(ouverte);
 }
 
 export function journalEnregistrementTreso(numeroCompte: string): "BQ" | "CA" | "MM" | null {

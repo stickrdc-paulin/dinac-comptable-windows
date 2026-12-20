@@ -15,6 +15,8 @@ import {
   htmlAuxiliaireLettrage,
   journalLibelleAvecCode,
   journalPourEnregistrement,
+  journalPorteOuvert,
+  journauxAutorisesSaisie,
   journauxVisiblesSaisie,
   libelleJournalAffiche,
   mouvementsTiers,
@@ -188,6 +190,7 @@ let clotureEchec = false;
 let clotureEnCours = false;
 let assisteeCache: { brouillard?: unknown[]; modeles?: unknown[]; abonnements?: unknown[] } | null = null;
 let journauxDroitsCache: { restreint?: boolean; journaux?: string[] } | null = null;
+let compteBanqueChoisi = "";
 let rapprochementCache: {
   compteId?: string;
   propositions?: { releveId?: string; ligneId?: string; montant?: number; devise?: string }[];
@@ -394,7 +397,7 @@ function moduleBody(): string {
           `<option value="${esc(c.id)}">${esc(c.numero)} — ${esc(c.libelle)}</option>`
       )
       .join("");
-    const journauxOpts = journauxVisiblesSaisie(s.journaux || [])
+    const journauxOpts = journauxAutorisesSaisie(s.journaux || [], journauxDroitsCache, user?.role)
       .map((j) => `<option value="${esc(j.code)}">${esc(j.libelle)}</option>`)
       .join("");
     const axeOpts = (type: string) =>
@@ -680,6 +683,14 @@ function moduleBody(): string {
     const propositions = rapprochementCache?.propositions || [];
     return `<h2>Rapprochement bancaire</h2>
       <p>Une proposition automatique n’est pointée qu’après validation. Un relevé CDF ne se rapproche pas d’une écriture USD.</p>
+      <label>Compte banque
+        <select id="banque-compte">${comptes
+          .map((c: { id?: string; code?: string; libelle?: string }) => {
+            const id = String(c.id || "");
+            return `<option value="${esc(id)}"${id === compteBanqueActif() ? " selected" : ""}>${esc(c.code || c.libelle || "")}</option>`;
+          })
+          .join("")}</select>
+      </label>
       <div class="actions">
         <button type="button" class="secondary" id="btn-rapprochement-auto">Proposer le rapprochement automatique</button>
         ${
@@ -713,6 +724,9 @@ function moduleBody(): string {
       <table><thead><tr><th>Date</th><th>Libellé</th><th>Devise</th></tr></thead>
       <tbody>${
         releves
+          .filter((r: { compte_bancaire_id?: string }) => {
+            return !compteBanqueActif() || !r.compte_bancaire_id || r.compte_bancaire_id === compteBanqueActif();
+          })
           .slice(0, 40)
           .map(
             (r: any) =>
@@ -1026,6 +1040,8 @@ function renderLogin() {
     user = res.utilisateur;
     expireLe = res.expire_le || null;
     menuOpen = false;
+    chargerDroitsLocaux();
+    void loadJournauxDroits(true);
     await doSync();
     startSyncLoop((await store.getConfig()).syncIntervalSec);
   });
@@ -1068,6 +1084,7 @@ function bindMenu() {
     echeancesEnCours = false;
     assisteeCache = null;
     journauxDroitsCache = null;
+    compteBanqueChoisi = "";
     rapprochementCache = null;
     menuOpen = false;
     if (syncTimer) window.clearInterval(syncTimer);
@@ -1118,8 +1135,14 @@ function renderApp() {
       const compteCreditId = (document.getElementById("c2") as HTMLSelectElement).value;
       const numeroDebit = snap?.comptes.find((c: any) => c.id === compteDebitId)?.numero || "";
       const numeroCredit = snap?.comptes.find((c: any) => c.id === compteCreditId)?.numero || "";
+      const porte = String(fd.get("journalCode") || "OD");
+      if (!journalPorteOuvert(porte, journauxDroitsCache, user?.role)) {
+        error = "Ce journal n’est pas ouvert à votre compte.";
+        render();
+        return;
+      }
       const journalCode = journalPourEnregistrement(
-        String(fd.get("journalCode") || "OD"),
+        porte,
         numeroDebit,
         numeroCredit,
         snap?.journaux || []
@@ -1238,12 +1261,48 @@ async function loadJournauxDroits(force: boolean) {
     restreint: Boolean(res.data && res.data.restreint),
     journaux: Array.isArray(res.data && res.data.journaux) ? res.data.journaux : [],
   };
+  sauverDroitsLocaux();
   render();
 }
 
-function premierCompteBanque(): string {
-  const comptes = (snap?.banque?.comptes_bancaires || []) as { id?: string }[];
+function cleDroitsLocaux(): string {
+  return `dinac-journaux-droits:${user?.id || ""}`;
+}
+
+function sauverDroitsLocaux() {
+  if (!user?.id || !journauxDroitsCache) return;
+  localStorage.setItem(cleDroitsLocaux(), JSON.stringify(journauxDroitsCache));
+}
+
+function chargerDroitsLocaux() {
+  if (journauxDroitsCache || !user?.id) return;
+  try {
+    const brut = localStorage.getItem(cleDroitsLocaux());
+    if (!brut) return;
+    const lu = JSON.parse(brut) as { restreint?: boolean; journaux?: string[] };
+    journauxDroitsCache = {
+      restreint: Boolean(lu.restreint),
+      journaux: Array.isArray(lu.journaux) ? lu.journaux : [],
+    };
+  } catch {
+    /* droits locaux illisibles */
+  }
+}
+
+function comptesBanque(): { id?: string; code?: string; libelle?: string }[] {
+  return (snap?.banque?.comptes_bancaires || []) as { id?: string; code?: string; libelle?: string }[];
+}
+
+function compteBanqueActif(): string {
+  const comptes = comptesBanque();
+  if (compteBanqueChoisi && comptes.some((c) => String(c.id || "") === compteBanqueChoisi)) {
+    return compteBanqueChoisi;
+  }
   return String(comptes[0]?.id || "");
+}
+
+function premierCompteBanque(): string {
+  return compteBanqueActif();
 }
 
 async function proposerRapprochementAuto() {
@@ -1529,7 +1588,14 @@ function bindAlignementEvents() {
     void loadAssistee(true);
   });
   if (moduleId === "saisie-assistee" && online && !assisteeCache) void loadAssistee(false);
-  if (moduleId === "utilisateurs" && online && !journauxDroitsCache) void loadJournauxDroits(false);
+  if ((moduleId === "utilisateurs" || moduleId === "ecritures") && online && !journauxDroitsCache) {
+    void loadJournauxDroits(false);
+  }
+  document.getElementById("banque-compte")?.addEventListener("change", (ev) => {
+    compteBanqueChoisi = String((ev.currentTarget as HTMLSelectElement).value || "");
+    rapprochementCache = null;
+    render();
+  });
   document.getElementById("btn-rapprochement-auto")?.addEventListener("click", () => {
     void proposerRapprochementAuto();
   });
@@ -1989,6 +2055,8 @@ async function boot() {
   if (session.ok && session.utilisateur) {
     user = session.utilisateur;
     expireLe = session.expire_le || null;
+    chargerDroitsLocaux();
+    void loadJournauxDroits(true);
     await refreshSnap();
     startSyncLoop((await store.getConfig()).syncIntervalSec);
     if (online) await doSync();
