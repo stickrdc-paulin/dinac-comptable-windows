@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.68 — 20 déc. 2026
+- Journaux et détail de pièce : une pièce CDF et USD affiche chaque devise, sans additionner les montants. L’équilibre se lit dans chaque devise.
+- Grand livre : solde d’ouverture, totaux débit et crédit par devise, export CSV.
+- Balance : l’export CSV reprend ouverture, mouvements et clôture, comme l’écran.
+- Auxiliaire : filtre lettrés / non lettrés, totaux séparés CDF et USD, impression.
+- Plan, relances, états de suivi, rapprochement et clôture : impression. Le plan se filtre par numéro ou libellé.
+
 ### 0.1.67 — 20 déc. 2026
 - Grand livre : le solde cumulé se calcule avant le filtre lettrés / non lettrés.
 - Balance : les reports à-nouveaux entrent dans l’ouverture, pas dans les mouvements de la période.

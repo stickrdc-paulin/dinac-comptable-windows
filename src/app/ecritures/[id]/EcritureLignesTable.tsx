@@ -7,6 +7,7 @@ import {
   type DeviseCode,
 } from "@/lib/currency";
 import { montantDeviseTri } from "@/lib/tri-tableau";
+import type { TotauxPieceDevise } from "@/lib/piece-devises";
 
 export type EcritureLigneTable = {
   id: string;
@@ -21,14 +22,12 @@ export type EcritureLigneTable = {
 export function EcritureLignesTable({
   lignes,
   libelleEntete,
-  totalDebit,
-  totalCredit,
+  totaux,
   devisePiece,
 }: {
   lignes: EcritureLigneTable[];
   libelleEntete: string;
-  totalDebit: number;
-  totalCredit: number;
+  totaux: TotauxPieceDevise;
   devisePiece: DeviseCode;
 }) {
   const tri = useTriTableau(
@@ -100,15 +99,20 @@ export function EcritureLignesTable({
         })}
       </tbody>
       <tfoot>
-        <tr>
-          <th colSpan={3}>Totaux</th>
-          <th className="num">
-            {formatMontantDevise(totalDebit, devisePiece)}
-          </th>
-          <th className="num">
-            {formatMontantDevise(totalCredit, devisePiece)}
-          </th>
-        </tr>
+        {totaux.debitCdf !== 0 || totaux.creditCdf !== 0 || devisePiece === "CDF" ? (
+          <tr>
+            <th colSpan={3}>Totaux CDF</th>
+            <th className="num">{formatMontantDevise(totaux.debitCdf, "CDF")}</th>
+            <th className="num">{formatMontantDevise(totaux.creditCdf, "CDF")}</th>
+          </tr>
+        ) : null}
+        {totaux.debitUsd !== 0 || totaux.creditUsd !== 0 || devisePiece === "USD" ? (
+          <tr>
+            <th colSpan={3}>Totaux USD</th>
+            <th className="num">{formatMontantDevise(totaux.debitUsd, "USD")}</th>
+            <th className="num">{formatMontantDevise(totaux.creditUsd, "USD")}</th>
+          </tr>
+        ) : null}
       </tfoot>
     </table>
   );

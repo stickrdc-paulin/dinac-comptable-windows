@@ -6,11 +6,12 @@ import { getCurrentUser } from "@/lib/auth";
 import { canSaisirEcritures } from "@/lib/roles";
 import { getEcritureDetail } from "@/lib/accounting";
 import { DupliquerPiece } from "./DupliquerPiece";
+import { normalizeDevise, type DeviseCode } from "@/lib/currency";
 import {
-  formatMontantDevise,
-  normalizeDevise,
-  type DeviseCode,
-} from "@/lib/currency";
+  montantPieceAffiche,
+  pieceEquilibreeParDevise,
+  totauxPieceDepuisLignes,
+} from "@/lib/piece-devises";
 import {
   journalLibelleAvecCode,
   journalSaisieDepuisCode,
@@ -34,14 +35,13 @@ export default async function EcritureDetailPage({
   const { entete, lignes } = detail;
   const nomJournal = journalLibelleAvecCode(entete.journal, entete.journal_libelle);
   const codeJournalListe = journalSaisieDepuisCode(entete.journal);
-  const totalDebit = lignes.reduce((s, l) => s + Number(l.debit), 0);
-  const totalCredit = lignes.reduce((s, l) => s + Number(l.credit), 0);
-  const equilibre = Math.abs(totalDebit - totalCredit) < 0.005;
+  const totauxPiece = totauxPieceDepuisLignes(lignes);
+  const equilibre = pieceEquilibreeParDevise(totauxPiece);
   const devises = [
     ...new Set(lignes.map((l) => normalizeDevise(l.devise))),
   ] as DeviseCode[];
   const devisePiece = devises.length === 1 ? devises[0] : "CDF";
-  const montant = formatMontantDevise(totalDebit, devisePiece);
+  const montant = montantPieceAffiche(totauxPiece);
 
   return (
     <AppFrame>
@@ -103,7 +103,6 @@ export default async function EcritureDetailPage({
             <span className="muted">Montant de la pièce</span>
             <div>
               {montant}
-              {devises.length > 1 ? " (totaux multi-devises — détail ci-dessous)" : ""}
               {" · "}
               {equilibre ? (
                 <span className="badge ok">Équilibrée</span>
@@ -131,8 +130,7 @@ export default async function EcritureDetailPage({
         <EcritureLignesTable
           lignes={lignes}
           libelleEntete={entete.libelle}
-          totalDebit={totalDebit}
-          totalCredit={totalCredit}
+          totaux={totauxPiece}
           devisePiece={devisePiece}
         />
       </div>

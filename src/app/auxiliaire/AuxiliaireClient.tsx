@@ -13,6 +13,7 @@ import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { montantDeviseTri } from "@/lib/tri-tableau";
 import {
   analyserSelectionLettrage,
@@ -83,6 +84,7 @@ export function AuxiliaireClient({
   );
   const [preCoches, setPreCoches] = useState<string[]>([]);
   const [ecartes, setEcartes] = useState<MouvementEcarte[]>([]);
+  const [filtreMouvements, setFiltreMouvements] = useState("tous");
 
   const selected = useMemo(
     () => tiers.find((t) => t.id === selectedId) || null,
@@ -94,8 +96,27 @@ export function AuxiliaireClient({
     return comptes.find((c) => c.numero === numero)?.id || "";
   }, [comptes, typeTiers]);
 
-  const totD = mouvements.reduce((s, m) => s + Number(m.debit), 0);
-  const totC = mouvements.reduce((s, m) => s + Number(m.credit), 0);
+  const mouvementsAffiches = useMemo(() => {
+    return mouvements.filter((m) => {
+      const code = String(m.lettrage || "").trim();
+      if (filtreMouvements === "ouvert") return !code;
+      if (filtreMouvements === "lettre") return Boolean(code);
+      return true;
+    });
+  }, [mouvements, filtreMouvements]);
+  const totauxAux = useMemo(() => {
+    const t = { debitCdf: 0, creditCdf: 0, debitUsd: 0, creditUsd: 0 };
+    for (const m of mouvementsAffiches) {
+      if (normalizeDevise(m.devise) === "USD") {
+        t.debitUsd += Number(m.debit);
+        t.creditUsd += Number(m.credit);
+      } else {
+        t.debitCdf += Number(m.debit);
+        t.creditCdf += Number(m.credit);
+      }
+    }
+    return t;
+  }, [mouvementsAffiches]);
   const triTiers = useTriTableau(
     tiers,
     (t, cle) => {
@@ -116,7 +137,7 @@ export function AuxiliaireClient({
     }
   );
   const triMouvements = useTriTableau(
-    mouvements,
+    mouvementsAffiches,
     (m, cle) => {
       switch (cle) {
         case "date":
@@ -892,6 +913,20 @@ export function AuxiliaireClient({
               ))}
             </div>
           ) : null}
+          <div className="actions no-print" style={{ marginBottom: "0.75rem" }}>
+            <label>
+              Mouvements
+              <select
+                value={filtreMouvements}
+                onChange={(e) => setFiltreMouvements(e.target.value)}
+              >
+                <option value="tous">Tous</option>
+                <option value="ouvert">Non lettrés</option>
+                <option value="lettre">Lettrés</option>
+              </select>
+            </label>
+            <BoutonImprimer label="Imprimer les mouvements" />
+          </div>
           <table className="table">
             <thead>
               <tr>
@@ -984,7 +1019,7 @@ export function AuxiliaireClient({
                   <td>{afficherLettrage(m.lettrage)}</td>
                 </tr>
               ))}
-              {mouvements.length === 0 ? (
+              {mouvementsAffiches.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="muted">
                     Aucun mouvement pour ce tiers.
@@ -994,11 +1029,19 @@ export function AuxiliaireClient({
             </tbody>
             <tfoot>
               <tr>
-                <th colSpan={6}>Totaux</th>
-                <th className="num">{formatMontantDevise(totD, "CDF")}</th>
-                <th className="num">{formatMontantDevise(totC, "CDF")}</th>
+                <th colSpan={6}>Totaux CDF</th>
+                <th className="num">{formatMontantDevise(totauxAux.debitCdf, "CDF")}</th>
+                <th className="num">{formatMontantDevise(totauxAux.creditCdf, "CDF")}</th>
                 <th className="num">
-                  {formatMontantDevise(totD - totC, "CDF")}
+                  {formatMontantDevise(totauxAux.debitCdf - totauxAux.creditCdf, "CDF")}
+                </th>
+              </tr>
+              <tr>
+                <th colSpan={6}>Totaux USD</th>
+                <th className="num">{formatMontantDevise(totauxAux.debitUsd, "USD")}</th>
+                <th className="num">{formatMontantDevise(totauxAux.creditUsd, "USD")}</th>
+                <th className="num">
+                  {formatMontantDevise(totauxAux.debitUsd - totauxAux.creditUsd, "USD")}
                 </th>
               </tr>
             </tfoot>

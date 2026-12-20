@@ -6,6 +6,7 @@ import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { formatMontantDevise, type DeviseCode } from "@/lib/currency";
 import type { EtatClotureExercice } from "@/lib/cloture-exercice";
 import { codeJournalAffiche } from "@/lib/saisie-journal";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
 
 function fmt(n: number, devise: DeviseCode) {
   return formatMontantDevise(n, devise);
@@ -121,6 +122,9 @@ export function ClotureExerciceClient({
 
   return (
     <>
+      <p className="no-print">
+        <BoutonImprimer label="Imprimer la clôture" />
+      </p>
       <div className="panel">
         <h2>Exercice en cours</h2>
         {exercice ? (

@@ -4,6 +4,7 @@ import { query } from "@/lib/db";
 import { dateDuJourLubumbashi } from "@/lib/saisie-assistee";
 import { formatMontantDevise } from "@/lib/currency";
 import { soldesRelance, texteRelance } from "@/lib/relances-tiers";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,9 @@ export default async function RelancesPage() {
         que par ce tiers. CDF et USD restent séparés. Cet
         écran prépare un texte de relance. Il n’envoie rien, ne lettre rien
         et n’écrit aucune pièce. Au {aujourdhui}.
+      </p>
+      <p className="no-print">
+        <BoutonImprimer label="Imprimer les relances" />
       </p>
       <table className="table">
         <thead>

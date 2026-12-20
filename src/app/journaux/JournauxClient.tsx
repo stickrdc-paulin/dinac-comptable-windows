@@ -4,7 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
+import { BoutonCsv } from "@/components/BoutonCsv";
 import { formatMontantDevise } from "@/lib/currency";
+import {
+  montantPieceAffiche,
+  pieceEquilibreeParDevise,
+  totauxPieceDepuisRow,
+} from "@/lib/piece-devises";
 import { montantDeviseTri } from "@/lib/tri-tableau";
 import {
   codeJournalAffiche,
@@ -25,12 +31,12 @@ type Ecriture = {
   saisi_par: string;
   total_debit: string;
   total_credit: string;
+  debit_cdf?: string;
+  credit_cdf?: string;
+  debit_usd?: string;
+  credit_usd?: string;
   devise?: string;
 };
-
-function estEquilibree(debit: string, credit: string) {
-  return Math.abs(Number(debit) - Number(credit)) < 0.005;
-}
 
 export function JournauxClient({
   journaux,
@@ -73,10 +79,15 @@ export function JournauxClient({
           return e.piece || "";
         case "libelle":
           return e.libelle;
-        case "montant":
-          return montantDeviseTri(e.total_debit, e.devise);
+        case "montant": {
+          const totauxPiece = totauxPieceDepuisRow(e);
+          return montantDeviseTri(
+            totauxPiece.debitUsd || totauxPiece.debitCdf,
+            totauxPiece.debitUsd ? "USD" : "CDF"
+          );
+        }
         case "statut":
-          return estEquilibree(e.total_debit, e.total_credit)
+          return pieceEquilibreeParDevise(totauxPieceDepuisRow(e))
             ? "Équilibrée"
             : "Non équilibrée";
         case "saisi_par":
@@ -137,6 +148,24 @@ export function JournauxClient({
             Filtrer
           </button>
           <BoutonImprimer label="Imprimer le journal" />
+          <BoutonCsv
+            label="Exporter le journal CSV"
+            nomFichier="journal.csv"
+            entetes={["date", "journal", "numero", "piece", "libelle", "montant", "statut", "saisi_par"]}
+            lignes={ecritures.map((e) => {
+              const totauxPiece = totauxPieceDepuisRow(e);
+              return [
+                e.date_ecriture,
+                journalLibelleAvecCode(e.journal, e.journal_libelle),
+                e.numero,
+                e.piece || "",
+                e.libelle,
+                montantPieceAffiche(totauxPiece),
+                pieceEquilibreeParDevise(totauxPiece) ? "Équilibrée" : "Non équilibrée",
+                e.saisi_par,
+              ];
+            })}
+          />
           {codeFiltre ? (
             <Link className="btn secondary" href={`/ecritures?journal=${codeFiltre}`}>
               Saisir dans{" "}
@@ -255,8 +284,9 @@ export function JournauxClient({
           </thead>
           <tbody>
             {triEcritures.lignesTriees.map((e) => {
-              const ok = estEquilibree(e.total_debit, e.total_credit);
-              const montant = formatMontantDevise(e.total_debit, e.devise);
+              const totauxPiece = totauxPieceDepuisRow(e);
+              const ok = pieceEquilibreeParDevise(totauxPiece);
+              const montant = montantPieceAffiche(totauxPiece);
               return (
                 <tr
                   key={e.id}

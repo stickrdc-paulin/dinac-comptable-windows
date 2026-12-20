@@ -4,6 +4,7 @@ import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { dateDuJourLubumbashi } from "@/lib/saisie-assistee";
 import { formatMontantDevise } from "@/lib/currency";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import {
   balanceAgee,
@@ -196,6 +197,9 @@ export default async function EtatsSuiviPage({
         L’âge part de la date d’échéance lorsqu’une échéance ouverte est liée
         à l’écriture, sinon de la date d’écriture. Les remises à zéro de
         trésorerie restent hors de la balance âgée et de l’échéancier.
+      </p>
+      <p className="no-print">
+        <BoutonImprimer label="Imprimer l’état de suivi" />
       </p>
       <p className="page-sub">
         {VUES.map((v, i) => (
