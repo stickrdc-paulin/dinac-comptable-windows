@@ -1,14 +1,18 @@
 /** Alignement Windows 0.1.65 : grand livre en CDF ou USD, filtres projet, fonds et bailleur. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
-  AC: "Sorties de trésorerie",
-  VE: "Entrées de trésorerie",
-  TR: "Opérations internes",
+  BQ: "Banque",
+  CA: "Caisse",
+  MM: "Mobile Money",
   OD: "Opérations diverses",
   AN: "Reports à-nouveaux",
+  AC: "Achats",
+  VE: "Ventes",
+  TR: "Trésorerie",
 };
 
-const ORDRE_PORTES = ["VE", "AC", "TR", "OD"] as const;
+const ORDRE_JOURNAUX = ["BQ", "CA", "MM", "OD", "AN"] as const;
+const HORS_PORTE = new Set(["VE", "AC", "TR"]);
 
 export function codeJournal(code: string): string {
   return String(code || "")
@@ -18,28 +22,21 @@ export function codeJournal(code: string): string {
 
 export function journalSaisieDepuisCode(code: string): string {
   const c = codeJournal(code);
-  if (c === "CA" || c === "BQ" || c === "MM" || c === "TR") return "TR";
+  if (c === "ET") return "VE";
+  if (c === "ST") return "AC";
+  if (c === "OI") return "TR";
   return c;
 }
 
 export function libelleJournalAffiche(code: string, libelle?: string): string {
-  const porte = journalSaisieDepuisCode(code);
-  if (porte === "AC" || porte === "VE" || porte === "TR" || porte === "OD") {
-    return LIBELLES_JOURNAUX[porte];
-  }
-  if (codeJournal(code) === "AN") return LIBELLES_JOURNAUX.AN;
+  const c = journalSaisieDepuisCode(code);
   const nom = String(libelle || "").trim();
-  return nom || codeJournal(code);
+  if (nom && !/^(ventes|achats|ventes \(legacy\))$/i.test(nom)) return nom;
+  return LIBELLES_JOURNAUX[c] || nom || c;
 }
 
 export function codeJournalAffiche(code: string): string {
-  const porte = journalSaisieDepuisCode(code);
-  if (porte === "VE") return "ET";
-  if (porte === "AC") return "ST";
-  if (porte === "TR") return "OI";
-  if (porte === "OD") return "OD";
-  if (codeJournal(code) === "AN") return "AN";
-  return codeJournal(code);
+  return journalSaisieDepuisCode(code);
 }
 
 export function journalLibelleAvecCode(code: string, libelle?: string): string {
@@ -49,20 +46,19 @@ export function journalLibelleAvecCode(code: string, libelle?: string): string {
 export function journauxVisiblesSaisie(
   journaux: { code: string; libelle?: string }[]
 ): { code: string; libelle: string }[] {
-  const presents = new Set(journaux.map((j) => codeJournal(j.code)));
+  const vus = new Set<string>();
   const visibles: { code: string; libelle: string }[] = [];
-  for (const code of ORDRE_PORTES) {
-    if (code === "TR") {
-      if (presents.has("BQ") || presents.has("CA") || presents.has("MM") || presents.has("TR")) {
-        visibles.push({ code: "TR", libelle: journalLibelleAvecCode("TR") });
-      }
-      continue;
-    }
-    if (presents.has(code)) {
-      visibles.push({ code, libelle: journalLibelleAvecCode(code) });
-    }
+  for (const journal of journaux) {
+    const code = codeJournal(journal.code);
+    if (!code || HORS_PORTE.has(code) || vus.has(code)) continue;
+    vus.add(code);
+    visibles.push({ code, libelle: libelleJournalAffiche(code, journal.libelle) });
   }
-  return visibles;
+  const rang = (code: string) => {
+    const i = (ORDRE_JOURNAUX as readonly string[]).indexOf(code);
+    return i >= 0 ? i : 100;
+  };
+  return visibles.sort((a, b) => rang(a.code) - rang(b.code) || a.code.localeCompare(b.code));
 }
 
 export type DroitsJournauxLocaux = {
@@ -84,11 +80,23 @@ export function journauxAutorisesSaisie(
   droits: DroitsJournauxLocaux,
   role?: string
 ): { code: string; libelle: string }[] {
-  const visibles = journauxVisiblesSaisie(journaux);
+  const visibles = journauxVisiblesSaisie(journaux).filter(
+    (j) => j.code !== "AN" || role === "administrateur" || role === "validateur"
+  );
   if (role === "administrateur") return visibles;
   if (!droits) return [];
   if (!droits.restreint) return visibles;
-  const ouverts = new Set((droits.journaux || []).map((j) => codeJournal(j)));
+  const ouverts = new Set<string>();
+  for (const brut of droits.journaux || []) {
+    const code = journalSaisieDepuisCode(brut);
+    if (code === "TR" || code === "VE" || code === "AC") {
+      ouverts.add("BQ");
+      ouverts.add("CA");
+      ouverts.add("MM");
+    } else if (code) {
+      ouverts.add(code);
+    }
+  }
   return visibles.filter((j) => ouverts.has(codeJournal(j.code)));
 }
 
@@ -101,7 +109,18 @@ export function journalPorteOuvert(
   if (!droits) return false;
   if (!droits.restreint) return true;
   const ouverte = journalSaisieDepuisCode(porte);
-  return (droits.journaux || []).map((j) => codeJournal(j)).includes(ouverte);
+  const ouverts = new Set<string>();
+  for (const brut of droits.journaux || []) {
+    const code = journalSaisieDepuisCode(brut);
+    if (code === "TR" || code === "VE" || code === "AC") {
+      ouverts.add("BQ");
+      ouverts.add("CA");
+      ouverts.add("MM");
+    } else if (code) {
+      ouverts.add(code);
+    }
+  }
+  return ouverts.has(ouverte);
 }
 
 export function journalEnregistrementTreso(numeroCompte: string): "BQ" | "CA" | "MM" | null {
