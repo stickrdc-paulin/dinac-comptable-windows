@@ -48,6 +48,28 @@ export function trouverCompteAtteindre<T extends { numero: string }>(
   return comptes.find((c) => c.numero.startsWith(q)) || null;
 }
 
+export type SensFichePlan = "precedent" | "suivant";
+
+/** Sage 100 : fiche précédent / suivant dans la liste affichée. */
+export function compteVoisinFiche<T extends { id: string }>(
+  comptes: T[],
+  ficheId: string,
+  sens: SensFichePlan
+): T | null {
+  const i = comptes.findIndex((c) => c.id === ficheId);
+  if (i < 0) return null;
+  switch (sens) {
+    case "precedent":
+      return i > 0 ? comptes[i - 1] : null;
+    case "suivant":
+      return i < comptes.length - 1 ? comptes[i + 1] : null;
+    default: {
+      const _never: never = sens;
+      return _never;
+    }
+  }
+}
+
 export function natureCompte(numero: string, classe: number, typeCompte?: string) {
   const n = String(numero || "").replace(/\D/g, "");
   if (n.startsWith("40") || n.startsWith("481")) return "Fournisseur";

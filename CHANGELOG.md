@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.80 — 21 déc. 2026
+- Plan : fiche Compte précédent / Compte suivant, comme le parcours de liste Sage. Le plan reste SYCEBNL, CDF et USD.
+- Saisie : trésorerie, change, OD et lignes se tapent par numéro de compte. Tab retient le compte. La pièce passe encore par le brouillard.
+- Grand livre et lettrage : le compte se tape par son numéro. Vide au grand livre = tous les comptes.
+- Cette version ne clôture pas 2026, ne touche pas la pièce 290888, ne supprime pas les comptes démo et ne fusionne pas `main`.
+
 ### 0.1.79 — 21 déc. 2026
 - Plan : liste Type Détail ou Total, filtre Tous / Actifs / Mis en sommeil, Atteindre un compte, fiche du compte avec Interroger. Le plan reste SYCEBNL, CDF et USD.
 - Saisie : le compte à payer se tape par son numéro, comme en Sage. Tab retient le compte. La pièce passe encore par le brouillard.
