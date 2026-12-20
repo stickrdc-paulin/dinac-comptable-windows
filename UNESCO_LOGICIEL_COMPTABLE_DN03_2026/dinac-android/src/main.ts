@@ -181,6 +181,8 @@ let lettrageCompteId = "";
 let lettrageCompteProposition = "";
 let lettrageCompteGroupes: { ligneIds: string[]; code: string }[] = [];
 let clotureCache: Record<string, unknown> | null = null;
+let clotureEchec = false;
+let clotureEnCours = false;
 let assisteeCache: { brouillard?: unknown[]; modeles?: unknown[]; abonnements?: unknown[] } | null = null;
 let latestRemoteVersion: string | null = null;
 
@@ -1087,15 +1089,24 @@ function renderApp() {
 
 async function loadCloture(force: boolean) {
   if (!online) return;
-  if (clotureCache && !force) return;
-  const res = await api.request("/api/cloture-exercice");
-  if (!res.ok) {
-    error = (res.data && res.data.erreur) || "Impossible de lire la clôture.";
+  if (!force && (clotureCache || clotureEchec)) return;
+  if (clotureEnCours) return;
+  if (force) clotureEchec = false;
+  clotureEnCours = true;
+  try {
+    const res = await api.request("/api/cloture-exercice");
+    if (!res.ok) {
+      clotureEchec = true;
+      error = (res.data && res.data.erreur) || "Impossible de lire la clôture.";
+      render();
+      return;
+    }
+    clotureEchec = false;
+    clotureCache = (res.data || res || {}) as Record<string, unknown>;
     render();
-    return;
+  } finally {
+    clotureEnCours = false;
   }
-  clotureCache = (res.data || res || {}) as Record<string, unknown>;
-  render();
 }
 
 async function loadAssistee(force: boolean) {
@@ -1196,7 +1207,7 @@ function bindAlignementEvents() {
   document.getElementById("btn-load-cloture")?.addEventListener("click", () => {
     void loadCloture(true);
   });
-  if (moduleId === "cloture-exercice" && online && !clotureCache) void loadCloture(false);
+  if (moduleId === "cloture-exercice" && online && !clotureCache && !clotureEchec) void loadCloture(false);
   document.getElementById("f-cloture-journaux")?.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     if (!online) {

@@ -97,7 +97,12 @@ export function mouvementsDesTiers(snap: Snap): MouvementLocal[] {
       for (const l of e.lignes || []) {
         const tid = String(l.tiers_id || l.tiersId || "").trim();
         const compteId = String(l.compte_id || l.compteId || "").trim();
-        const lie = tid === t.id || (!tid && collectif && compteId === collectif);
+        const collectifExclusif =
+          !!collectif &&
+          (snap.tiers || []).filter(
+            (autre) => autre.actif !== false && String(autre.compte_id || "").trim() === collectif
+          ).length === 1;
+        const lie = tid === t.id || (!tid && collectifExclusif && compteId === collectif);
         if (!lie) continue;
         const compte = comptes.find((c) => c.id === compteId);
         out.push({
