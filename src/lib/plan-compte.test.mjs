@@ -7,6 +7,7 @@ import {
   reportCompte,
   trouverCompteAtteindre,
   typeListeCompte,
+  compteVoisinFiche,
 } from "./plan-compte.ts";
 
 test("nature SYCEBNL : banque, caisse, fournisseur, client", () => {
@@ -38,4 +39,12 @@ test("atteindre un compte par numéro exact ou début", () => {
   assert.equal(trouverCompteAtteindre(comptes, "521000")?.numero, "521000");
   assert.equal(trouverCompteAtteindre(comptes, "52")?.numero, "521000");
   assert.equal(trouverCompteAtteindre(comptes, "999"), null);
+});
+
+test("fiche Sage : compte précédent et suivant", () => {
+  const comptes = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  assert.equal(compteVoisinFiche(comptes, "b", "precedent")?.id, "a");
+  assert.equal(compteVoisinFiche(comptes, "b", "suivant")?.id, "c");
+  assert.equal(compteVoisinFiche(comptes, "a", "precedent"), null);
+  assert.equal(compteVoisinFiche(comptes, "c", "suivant"), null);
 });

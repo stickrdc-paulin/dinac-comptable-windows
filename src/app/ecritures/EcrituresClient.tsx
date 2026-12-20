@@ -1640,35 +1640,25 @@ export function EcrituresClient({
               <div className="saisie-grid saisie-grid-2">
                 <label>
                   Compte à débiter
-                  <select
+                  <CompteNumeroChamp
+                    testId="compte-debit"
+                    comptes={comptes}
                     value={compteDebitId}
-                    onChange={(e) => setCompteDebitId(e.target.value)}
+                    onChange={setCompteDebitId}
                     required={modeSaisie === "simple"}
                     disabled={modeSaisie !== "simple"}
-                  >
-                    <option value="">Choisir…</option>
-                    {comptes.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {libelleCompteChoix(c)}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </label>
                 <label>
                   Compte à créditer (contrepartie)
-                  <select
+                  <CompteNumeroChamp
+                    testId="compte-credit"
+                    comptes={comptes}
                     value={compteCreditId}
-                    onChange={(e) => setCompteCreditId(e.target.value)}
+                    onChange={setCompteCreditId}
                     required={modeSaisie === "simple"}
                     disabled={modeSaisie !== "simple"}
-                  >
-                    <option value="">Choisir…</option>
-                    {comptes.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {libelleCompteChoix(c)}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </label>
               </div>
               <div className="saisie-grid saisie-grid-4">
@@ -1811,19 +1801,14 @@ export function EcrituresClient({
               <div className="saisie-grid saisie-grid-3">
               <label>
                 Compte de trésorerie
-                <select
+                <CompteNumeroChamp
+                  testId="compte-change"
+                  comptes={comptesTreso}
                   value={compteChangeId}
-                  onChange={(e) => setCompteChangeId(e.target.value)}
+                  onChange={setCompteChangeId}
                   required={modeSaisie === "change"}
                   disabled={modeSaisie !== "change"}
-                >
-                  <option value="">Choisir…</option>
-                  {comptesTreso.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {libelleCompteChoix(c)}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
               <label>
                 Sens
@@ -1939,20 +1924,14 @@ export function EcrituresClient({
               {journalVirementInterne(journalCode) ? (
               <label>
                 Compte trésorerie d’origine
-                <select
-                  data-testid="compte-treso-origine"
+                <CompteNumeroChamp
+                  testId="compte-treso-origine"
+                  comptes={comptesTreso}
                   value={compteTresoReglementId}
-                  onChange={(e) => setCompteTresoReglementId(e.target.value)}
+                  onChange={setCompteTresoReglementId}
                   required={modeSaisie === "reglement"}
                   disabled={modeSaisie !== "reglement"}
-                >
-                  <option value="">Choisir…</option>
-                  {comptesTreso.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {libelleCompteChoix(c)}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
               ) : (
               <label>
@@ -1973,35 +1952,30 @@ export function EcrituresClient({
                 {journalVirementInterne(journalCode)
                   ? "Compte trésorerie de destination"
                   : "Compte trésorerie"}
-                <select
-                  data-testid={
+                <CompteNumeroChamp
+                  testId={
                     journalVirementInterne(journalCode)
                       ? "compte-treso-destination"
                       : "compte-tresorerie"
+                  }
+                  comptes={
+                    journalVirementInterne(journalCode)
+                      ? comptesTreso.filter((c) => c.id !== compteTresoReglementId)
+                      : comptesTreso
                   }
                   value={
                     journalVirementInterne(journalCode)
                       ? compteReglementId
                       : compteTresoReglementId
                   }
-                  onChange={(e) =>
+                  onChange={
                     journalVirementInterne(journalCode)
-                      ? setCompteReglementId(e.target.value)
-                      : setCompteTresoReglementId(e.target.value)
+                      ? setCompteReglementId
+                      : setCompteTresoReglementId
                   }
                   required={modeSaisie === "reglement"}
                   disabled={modeSaisie !== "reglement"}
-                >
-                  <option value="">Choisir…</option>
-                  {(journalVirementInterne(journalCode)
-                    ? comptesTreso.filter((c) => c.id !== compteTresoReglementId)
-                    : comptesTreso
-                  ).map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {libelleCompteChoix(c)}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
               </div>
               {reglementEtendu
@@ -2028,25 +2002,18 @@ export function EcrituresClient({
                       <div data-testid="ligne-beneficiaire-extra">
                         <label>
                           {libellesPiece.autreContrepartie}
-                          <select
+                          <CompteNumeroChamp
+                            testId={`compte-beneficiaire-extra-${idx}`}
+                            comptes={comptes.filter((c) =>
+                              compteContrepartiePorte(c, journalCode, sensPiece)
+                            )}
                             value={ben.compteId}
-                            onChange={(e) => {
+                            onChange={(id) => {
                               const next = [...beneficiairesExtra];
-                              next[idx] = { ...ben, compteId: e.target.value };
+                              next[idx] = { ...ben, compteId: id };
                               setBeneficiairesExtra(next);
                             }}
-                          >
-                            <option value="">Choisir…</option>
-                            {comptes
-                              .filter((c) =>
-                                compteContrepartiePorte(c, journalCode, sensPiece)
-                              )
-                              .map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  {libelleCompteChoix(c)}
-                                </option>
-                              ))}
-                          </select>
+                          />
                         </label>
                         <label>
                           Montant ({deviseBeneficiaire})
@@ -2066,32 +2033,23 @@ export function EcrituresClient({
                       <div data-testid="ligne-source-extra">
                         <label>
                           {libellesPiece.autreTreso}
-                          <select
-                            value={src.compteId}
-                            onChange={(e) => {
-                              const next = [...sourcesExtra];
-                              next[idx] = { ...src, compteId: e.target.value };
-                              setSourcesExtra(next);
-                            }}
-                          >
-                            <option value="">Choisir…</option>
-                            {comptesTreso.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {libelleCompteChoix(c)}
-                              </option>
-                            ))}
-                            {comptes
-                              .filter(
+                          <CompteNumeroChamp
+                            testId={`compte-source-extra-${idx}`}
+                            comptes={[
+                              ...comptesTreso,
+                              ...comptes.filter(
                                 (c) =>
                                   estCompteTreso(c) &&
                                   !comptesTreso.some((t) => t.id === c.id)
-                              )
-                              .map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  {libelleCompteChoix(c)}
-                                </option>
-                              ))}
-                          </select>
+                              ),
+                            ]}
+                            value={src.compteId}
+                            onChange={(id) => {
+                              const next = [...sourcesExtra];
+                              next[idx] = { ...src, compteId: id };
+                              setSourcesExtra(next);
+                            }}
+                          />
                         </label>
                         {modeReglementDevise === "mixte" ? (
                           <>
@@ -2406,26 +2364,21 @@ export function EcrituresClient({
                     return (
                       <tr key={idx}>
                         <td>
-                          <select
+                          <CompteNumeroChamp
+                            testId={`compte-ligne-${idx}`}
+                            comptes={comptes}
                             value={ligne.compteId}
-                            onChange={(e) => {
+                            onChange={(id) => {
                               const next = [...lignes];
                               next[idx] = {
                                 ...ligne,
-                                compteId: e.target.value,
+                                compteId: id,
                               };
                               setLignes(next);
                             }}
                             required={modeSaisie === "multi"}
                             disabled={modeSaisie !== "multi"}
-                          >
-                            <option value="">Choisir…</option>
-                            {comptes.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {libelleCompteChoix(c)}
-                              </option>
-                            ))}
-                          </select>
+                          />
                         </td>
                         <td>
                           <select

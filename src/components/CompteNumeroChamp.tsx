@@ -21,6 +21,7 @@ export function CompteNumeroChamp({
   testId,
   disabled,
   required,
+  placeholder,
 }: {
   comptes: CompteChoix[];
   value: string;
@@ -28,6 +29,7 @@ export function CompteNumeroChamp({
   testId: string;
   disabled?: boolean;
   required?: boolean;
+  placeholder?: string;
 }) {
   const choisi = comptes.find((c) => c.id === value) || null;
   const [saisie, setSaisie] = useState(choisi?.numero || "");
@@ -88,7 +90,7 @@ export function CompteNumeroChamp({
         onChange={(e) => appliquerSaisie(e.target.value)}
         onFocus={() => setListeOuverte(true)}
         onKeyDown={surTouche}
-        placeholder="Numéro de compte"
+        placeholder={placeholder || "Numéro de compte"}
         autoComplete="off"
         disabled={disabled}
         required={required && !value}

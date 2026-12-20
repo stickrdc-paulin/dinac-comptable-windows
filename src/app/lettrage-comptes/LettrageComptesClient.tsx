@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonCsv } from "@/components/BoutonCsv";
+import { CompteNumeroChamp } from "@/components/CompteNumeroChamp";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
@@ -376,14 +377,12 @@ export function LettrageComptesClient({
       <div className="panel">
         <label>
           Compte
-          <select value={compteId} onChange={(e) => choisirCompte(e.target.value)}>
-            <option value="">Choisir un compte…</option>
-            {comptes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.numero} — {c.libelle}
-              </option>
-            ))}
-          </select>
+          <CompteNumeroChamp
+            testId="lettrage-compte"
+            comptes={comptes}
+            value={compteId}
+            onChange={choisirCompte}
+          />
         </label>
       </div>
 

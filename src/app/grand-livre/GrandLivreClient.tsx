@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
+import { CompteNumeroChamp } from "@/components/CompteNumeroChamp";
 import { BoutonCsv } from "@/components/BoutonCsv";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
@@ -68,6 +70,7 @@ export function GrandLivreClient({
   recherche: string;
 }) {
   const router = useRouter();
+  const [compteFiltreId, setCompteFiltreId] = useState(compteId);
 
   const soldesParCompte = new Map<string, number>();
   for (const o of ouvertures) {
@@ -259,14 +262,14 @@ export function GrandLivreClient({
         >
           <label>
             Compte
-            <select name="compteId" defaultValue={compteId}>
-              <option value="">Tous les comptes</option>
-              {comptes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.numero} — {c.libelle}
-                </option>
-              ))}
-            </select>
+            <input type="hidden" name="compteId" value={compteFiltreId} />
+            <CompteNumeroChamp
+              testId="gl-compte"
+              comptes={comptes}
+              value={compteFiltreId}
+              onChange={setCompteFiltreId}
+              placeholder="Numéro, vide = tous les comptes"
+            />
           </label>
           <label>
             Date début

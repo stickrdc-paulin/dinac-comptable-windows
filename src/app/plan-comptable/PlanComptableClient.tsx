@@ -12,6 +12,7 @@ import {
   natureCompte,
   reportCompte,
   trouverCompteAtteindre,
+  compteVoisinFiche,
   typeListeCompte,
   type FiltreListePlan,
 } from "@/lib/plan-compte";
@@ -197,6 +198,14 @@ export function PlanComptableClient({
     },
     { classe: "nombre", soldeCdf: "nombre", soldeUsd: "nombre" }
   );
+  const fichesListe = triPlan.lignesTriees.map((row) => row.compte);
+  function ouvrirFicheVoisine(sens: "precedent" | "suivant") {
+    if (!ficheId) return;
+    const voisin = compteVoisinFiche(fichesListe, ficheId, sens);
+    if (!voisin) return;
+    setFicheId(voisin.id);
+    setAtteindreDraft(voisin.numero);
+  }
 
   function soldeAffiche(compteId: string, devise: "CDF" | "USD") {
     const s = soldes[compteId];
@@ -635,6 +644,24 @@ export function PlanComptableClient({
               Solde {soldeAffiche(fiche.id, "CDF")} · {soldeAffiche(fiche.id, "USD")}
             </p>
             <p className="actions">
+              <button
+                type="button"
+                className="btn secondary"
+                data-testid="fiche-precedent"
+                disabled={!compteVoisinFiche(fichesListe, fiche.id, "precedent")}
+                onClick={() => ouvrirFicheVoisine("precedent")}
+              >
+                Compte précédent
+              </button>
+              <button
+                type="button"
+                className="btn secondary"
+                data-testid="fiche-suivant"
+                disabled={!compteVoisinFiche(fichesListe, fiche.id, "suivant")}
+                onClick={() => ouvrirFicheVoisine("suivant")}
+              >
+                Compte suivant
+              </button>
               <Link
                 className="btn secondary"
                 href={`/grand-livre?compteId=${fiche.id}`}
