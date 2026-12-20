@@ -17,6 +17,7 @@ Aucune fusion vers `main` sans accord.
 - Les API métier reconnaissent la session Windows et Android (jeton Bearer), comme le navigateur.
 - Clôture : les journaux ne se ferment pas tant qu’une réévaluation due n’est pas enregistrée. Après réévaluation, plus de nouvelle pièce USD. Deux réévaluations simultanées sont sérialisées.
 - Lettrage : la date de l’écriture d’écart reste dans l’exercice ouvert.
+- Essai live : clôture des journaux 2026, ouverture de 2027 avec les reports, puis restauration de la sauvegarde. Pièce 290888 revenue à 1 000,00 USD. Exercice 2026 rouvert.
 
 ### 0.1.56 — 20 déc. 2026
 - Saisie par lot : les doublons sont contrôlés avant toute écriture au brouillard. Si le lot s’arrête en cours, les pièces déjà placées sont abandonnées.
