@@ -13,6 +13,10 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.70 — 20 déc. 2026
+- Lettrage des comptes : recherche par pièce, libellé, numéro ou code de lettrage, et export CSV des mouvements affichés. Changer le filtre vide la sélection.
+- Auxiliaire : colonne Pièce, recherche, export CSV. CDF et USD restent séparés dans les totaux.
+
 ### 0.1.69 — 20 déc. 2026
 - Grand livre : colonne Contrepartie, recherche pièce / libellé, totaux mensuels CDF et USD. L’export CSV place aussi le solde d’ouverture USD au débit ou au crédit.
 - Journaux : recherche par pièce, libellé ou numéro.
