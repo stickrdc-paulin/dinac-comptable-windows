@@ -1,4 +1,4 @@
-/** Alignement Android 0.1.71 : Saisie assistée seule porte, journaux réels. */
+/** Alignement Android 0.1.72 : plan, clôture et états, gestes Sage visibles. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   BQ: "Banque",

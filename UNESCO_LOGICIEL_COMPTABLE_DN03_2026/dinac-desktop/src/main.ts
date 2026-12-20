@@ -291,6 +291,55 @@ function moneyDev(n: number, devise: string = "CDF") {
   return `${money(n)} ${devise}`;
 }
 
+function natureCompte(numero: string, classe: number, typeCompte?: string) {
+  const n = String(numero || "").replace(/\D/g, "");
+  if (n.startsWith("40") || n.startsWith("481")) return "Fournisseur";
+  if (n.startsWith("41")) return "Client";
+  if (n.startsWith("42")) return "Personnel";
+  if (n.startsWith("52")) return "Banque";
+  if (n.startsWith("53") || n.startsWith("57")) return "Caisse";
+  if (classe === 6) return "Charge";
+  if (classe === 7) return "Produit";
+  if (classe === 1) return "Ressources";
+  if (classe === 2) return "Immobilisation";
+  if (classe === 4) return "Tiers";
+  if (classe === 5) return "Trésorerie";
+  const t = String(typeCompte || "").toLowerCase();
+  if (t === "charge") return "Charge";
+  if (t === "produit") return "Produit";
+  if (t === "actif") return "Actif";
+  if (t === "passif") return "Passif";
+  return "Général";
+}
+
+function soldesCompteLocal(
+  ecritures: { lignes?: { compte_id?: string; compteId?: string; debit?: number; credit?: number; devise?: string }[] }[],
+  comptes: { id: string; devise?: string; sens_solde?: string }[],
+  compteId: string
+) {
+  const compte = comptes.find((c) => c.id === compteId);
+  let cdf = 0;
+  let usd = 0;
+  for (const e of ecritures || []) {
+    for (const l of e.lignes || []) {
+      if ((l.compte_id || l.compteId) !== compteId) continue;
+      const montant = Number(l.debit || 0) - Number(l.credit || 0);
+      const devise = String(l.devise || compte?.devise || "CDF").toUpperCase();
+      if (devise === "USD") usd += montant;
+      else cdf += montant;
+    }
+  }
+  const crediteur = String(compte?.sens_solde || "").toLowerCase() === "crediteur";
+  return {
+    cdf: crediteur ? -cdf : cdf,
+    usd: crediteur ? -usd : usd,
+  };
+}
+
+function boutonInterroger(compteId: string, numero?: string) {
+  return `<button type="button" class="secondary btn-interroger-compte" data-id="${esc(compteId)}" data-numero="${esc(numero || "")}">Interroger</button>`;
+}
+
 function montantPieceLignes(
   lignes: { debit?: number; credit?: number; devise?: string; compte_id?: string; compteId?: string }[] | undefined,
   comptes?: { id: string; devise?: string }[]
@@ -850,16 +899,25 @@ function moduleBody(): string {
       <p class="hint">Sans mouvement → suppression ; avec mouvement → désactivation (archivage). Trésorerie : créer un compte CDF et un compte USD si besoin.</p>`
           : `<p class="hint">Lecture seule — votre rôle ne permet pas de modifier le plan comptable.</p>`
       }
-      <table><thead><tr><th>N°</th><th>Libellé</th><th>Cl.</th><th>Type</th><th>Devise</th><th>Réf.</th><th>Actif</th><th>Saisie</th>${canWrite ? "<th>Actions</th>" : ""}</tr></thead>
-      <tbody>${s.comptes.map((c: { id: string; numero: string; libelle: string; classe: number; type_compte: string; referentiel?: string; autorise_saisie?: boolean; actif?: boolean; devise?: string }) => `<tr data-compte-id="${esc(c.id)}">
+      <table><thead><tr><th>N°</th><th>Libellé</th><th>Cl.</th><th>Type</th><th>Nature</th><th>Devise</th><th>Report</th><th>Lettrable</th><th class="num">Solde CDF</th><th class="num">Solde USD</th><th>Interroger</th>${canWrite ? "<th>Actions</th>" : ""}</tr></thead>
+      <tbody>${s.comptes.map((c: { id: string; numero: string; libelle: string; classe: number; type_compte: string; referentiel?: string; autorise_saisie?: boolean; actif?: boolean; devise?: string; sens_solde?: string }) => {
+        const soldes = soldesCompteLocal(
+          (s.ecritures || []) as { lignes?: { compte_id?: string; compteId?: string; debit?: number; credit?: number; devise?: string }[] }[],
+          (s.comptes || []) as { id: string; devise?: string; sens_solde?: string }[],
+          c.id
+        );
+        return `<tr data-compte-id="${esc(c.id)}">
         <td class="num">${esc(c.numero)}</td>
         <td class="compte-libelle">${esc(c.libelle)}</td>
         <td>${c.classe}</td>
         <td>${esc(c.type_compte)}</td>
+        <td>${esc(natureCompte(c.numero, c.classe, c.type_compte))}</td>
         <td>${esc(c.devise || "CDF")}</td>
-        <td>${esc(c.referentiel || "SYCEBNL")}</td>
-        <td>${c.actif === false ? "non" : "oui"}</td>
-        <td>${c.autorise_saisie === false ? "non" : "oui"}</td>
+        <td>${c.classe >= 1 && c.classe <= 5 ? "Oui" : "Non"}</td>
+        <td>${c.classe === 4 ? "Oui" : "Non"}</td>
+        <td class="num">${moneyDev(soldes.cdf, "CDF")}</td>
+        <td class="num">${moneyDev(soldes.usd, "USD")}</td>
+        <td>${boutonInterroger(c.id, c.numero)}</td>
         ${
           canWrite
             ? `<td class="actions">
@@ -868,7 +926,8 @@ function moduleBody(): string {
         </td>`
             : ""
         }
-      </tr>`).join("")}</tbody></table>`;
+      </tr>`;
+      }).join("")}</tbody></table>`;
   }
 
   if (moduleId === "ecritures" || moduleId === "saisie-assistee") {
@@ -1344,8 +1403,8 @@ function moduleBody(): string {
       const lignes = (p.lignes || [])
         .map((l) =>
           cmp
-            ? `<tr class="bilan-ligne"><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td><td class="num">${money(l.montantN1 || 0)}</td><td class="num">${money(l.variation || 0)}</td></tr>`
-            : `<tr class="bilan-ligne"><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td></tr>`
+            ? `<tr class="bilan-ligne"><td class="num">${esc(l.numero)} ${boutonInterroger("", l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td><td class="num">${money(l.montantN1 || 0)}</td><td class="num">${money(l.variation || 0)}</td></tr>`
+            : `<tr class="bilan-ligne"><td class="num">${esc(l.numero)} ${boutonInterroger("", l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td></tr>`
         )
         .join("");
       return posteRow + lignes;
@@ -1764,6 +1823,31 @@ function moduleBody(): string {
       <p>Exercice : <strong>${esc(String(exercice.libelle || exercice.code || "—"))}</strong></p>
       <p>Journaux : <strong>${exercice.journauxClotures ? "clos" : "ouverts"}</strong></p>
       <button type="button" class="secondary" id="btn-load-cloture">Actualiser</button>
+      <h3>Contrôles avant clôture</h3>
+      ${(() => {
+        const controles = (etat.controles || {}) as {
+          brouillard?: number;
+          piecesNonEquilibrees?: { piece?: string; journal?: string; date?: string; ecartCdf?: number; ecartUsd?: number }[];
+        };
+        const pieces = controles.piecesNonEquilibrees || [];
+        return `<p>Brouillard : <strong>${
+          Number(controles.brouillard || 0) === 0
+            ? "aucune pièce en attente"
+            : `${Number(controles.brouillard || 0)} pièce(s) en attente`
+        }</strong></p>
+        ${
+          pieces.length === 0
+            ? `<p>Pièces : toutes équilibrées dans chaque devise.</p>`
+            : `<p>Pièces non équilibrées : <strong>${pieces.length}</strong></p>
+        <table><thead><tr><th>Pièce</th><th>Journal</th><th>Date</th><th>Écart CDF</th><th>Écart USD</th></tr></thead>
+        <tbody>${pieces
+          .map(
+            (p) =>
+              `<tr><td>${esc(p.piece || "")}</td><td>${esc(p.journal || "")}</td><td>${esc(p.date || "")}</td><td>${moneyDev(Number(p.ecartCdf || 0), "CDF")}</td><td>${moneyDev(Number(p.ecartUsd || 0), "USD")}</td></tr>`
+          )
+          .join("")}</tbody></table>`
+        }`;
+      })()}
       <h3>Réévaluation des devises</h3>
       <p class="hint">Les soldes USD restent en USD. Seule la contrevaleur CDF est comparée au taux d’achat de clôture.</p>
       <p>Taux d’achat au ${esc(String(reevaluation.dateTaux || "—"))} : <strong>${
@@ -1905,6 +1989,24 @@ async function syncCompteAfterLocal(okMessage: string) {
   }
 }
 
+function bindPlanGestes() {
+  document.querySelectorAll(".btn-interroger-compte").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const idAttr = (btn as HTMLElement).getAttribute("data-id") || "";
+      const numero = (btn as HTMLElement).getAttribute("data-numero") || "";
+      const compte =
+        (snap?.comptes || []).find((c: { id: string; numero?: string }) => c.id === idAttr) ||
+        (snap?.comptes || []).find((c: { id: string; numero?: string }) => c.numero === numero);
+      if (!compte) return;
+      glCompteId = compte.id;
+      glSortieHtml = "";
+      moduleId = "grand-livre";
+      render();
+      document.getElementById("btn-gl")?.dispatchEvent(new Event("click"));
+    });
+  });
+}
+
 function bindCompteRowActions() {
   document.querySelectorAll(".btn-edit-compte").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -1959,6 +2061,7 @@ function bindCompteRowActions() {
 }
 
 function bindModuleEvents() {
+  bindPlanGestes();
   const fCompte = document.getElementById("f-compte");
   if (fCompte) {
     bindCompteNumeroCheck();
