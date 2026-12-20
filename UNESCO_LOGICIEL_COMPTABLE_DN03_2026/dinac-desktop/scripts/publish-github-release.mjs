@@ -155,12 +155,9 @@ Sans certificat **EV Code Signing**, Windows affiche **éditeur inconnu** malgr�
 
 Aligné sur le web ${version} (https://dinac.stickrdc.cd).
 
-- Droits / utilisateurs : journaux ouverts au compte. La saisie locale n’offre que ces journaux, y compris hors ligne après la dernière lecture.
-- Rapprochement bancaire : choix du compte banque, proposition automatique, devise du relevé, rien n’est pointé tant que la proposition n’est pas validée
-- États de suivi : soldes par projet, par fonds et par bailleur
+- Droits de journal : tant que les droits n’ont pas été lus, la saisie locale reste fermée. Un compte restreint n’est plus traité comme non restreint.
+- Au démarrage Windows, les droits sont relus une fois la connexion connue.
 - CDF et USD restent séparés
-- Sync automatique, statut Connecté / Hors ligne
-- Version installée visible, vérification manuelle des mises à jour
 
 Éditeur : STICK RDC SARLU · https://stickrdc.cd
 Feed autoupdate : GitHub Releases (ce dépôt)

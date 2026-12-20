@@ -15,6 +15,7 @@ import {
   htmlAuxiliaireLettrage,
   journalLibelleAvecCode,
   journalPourEnregistrement,
+  droitsJournauxCharges,
   journalPorteOuvert,
   journauxAutorisesSaisie,
   journauxVisiblesSaisie,
@@ -228,6 +229,7 @@ async function refreshOnline() {
   if (user && !prev && online) {
     message = "Connexion rétablie — synchronisation automatique…";
     render();
+    await loadJournauxDroits(true);
     await doSync();
   } else if (user && prev !== online) {
     render();
@@ -397,9 +399,13 @@ function moduleBody(): string {
           `<option value="${esc(c.id)}">${esc(c.numero)} — ${esc(c.libelle)}</option>`
       )
       .join("");
+    const droitsPrets = droitsJournauxCharges(journauxDroitsCache, user?.role);
     const journauxOpts = journauxAutorisesSaisie(s.journaux || [], journauxDroitsCache, user?.role)
       .map((j) => `<option value="${esc(j.code)}">${esc(j.libelle)}</option>`)
       .join("");
+    const journauxSelect = !droitsPrets
+      ? `<option value="">Droits de journal non chargés</option>`
+      : journauxOpts || `<option value="">Aucun journal ouvert</option>`;
     const axeOpts = (type: string) =>
       (s.axes || [])
         .filter((a: any) => a.type_axe === type)
@@ -411,7 +417,7 @@ function moduleBody(): string {
     return `<h2>Saisie d'écritures · SYCEBNL</h2>
       <form id="f-ecriture">
         <label>Journal</label>
-        <select name="journalCode">${journauxOpts || "<option>OD</option>"}</select>
+        <select name="journalCode"${droitsPrets && journauxOpts ? "" : " disabled"}>${journauxSelect}</select>
         <label>Date</label>
         <input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}" />
         <label>Réf. pièce</label>
@@ -1041,7 +1047,7 @@ function renderLogin() {
     expireLe = res.expire_le || null;
     menuOpen = false;
     chargerDroitsLocaux();
-    void loadJournauxDroits(true);
+    await loadJournauxDroits(true);
     await doSync();
     startSyncLoop((await store.getConfig()).syncIntervalSec);
   });
@@ -1136,6 +1142,11 @@ function renderApp() {
       const numeroDebit = snap?.comptes.find((c: any) => c.id === compteDebitId)?.numero || "";
       const numeroCredit = snap?.comptes.find((c: any) => c.id === compteCreditId)?.numero || "";
       const porte = String(fd.get("journalCode") || "OD");
+      if (!droitsJournauxCharges(journauxDroitsCache, user?.role)) {
+        error = "Les droits de journal ne sont pas encore chargés.";
+        render();
+        return;
+      }
       if (!journalPorteOuvert(porte, journauxDroitsCache, user?.role)) {
         error = "Ce journal n’est pas ouvert à votre compte.";
         render();
@@ -2056,7 +2067,7 @@ async function boot() {
     user = session.utilisateur;
     expireLe = session.expire_le || null;
     chargerDroitsLocaux();
-    void loadJournauxDroits(true);
+    if (online) await loadJournauxDroits(true);
     await refreshSnap();
     startSyncLoop((await store.getConfig()).syncIntervalSec);
     if (online) await doSync();
