@@ -975,14 +975,19 @@ function moduleBody(): string {
             .join("")
         : `<p class="hint">Aucun journal ouvert.</p>`;
     const axes = ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string }[] }).axes || []);
-    const axeOpts = (type: string) =>
-      axes
-        .filter((a) => a.type_axe === type)
-        .map((a) => `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`)
+    const axeOpts = (type: string) => {
+      const liste = axes.filter((a) => a.type_axe === type);
+      const unique = liste.length === 1 ? liste[0].id : "";
+      return liste
+        .map(
+          (a) =>
+            `<option value="${esc(a.id)}"${a.id === unique ? " selected" : ""}>${esc(a.code)} — ${esc(a.libelle)}</option>`
+        )
         .join("");
+    };
     const peutSaisir = canSaisirEcritures(user?.role);
     return `<h2>Saisie assistée · SYCEBNL</h2>
-      <p class="page-sub">Seule porte de saisie. Le journal choisi ouvre la pièce. Banque, Caisse, Mobile Money, Opérations diverses et Reports à-nouveaux sont le départ. Un journal créé ensuite s’ajoute seul. La pièce reste au brouillard tant qu’elle n’est pas validée. Paiement, encaissement, change, OD, ligne unique et multi-lignes se saisissent dans le journal ouvert. Axes projet, fonds et bailleur. CDF et USD natifs. Taux admin en lecture seule.</p>
+      <p class="page-sub">Choisir le journal, saisir la pièce, placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation.</p>
       <div class="actions">${porteJournaux}</div>
       <p class="hint">${peutSaisir ? "Le journal choisi ouvre la pièce. Un journal créé ensuite apparaît ici." : "Consultation seule. La saisie assistée est réservée à l’Ordonnateur, au Validateur et au Préparateur."}</p>
       ${
@@ -996,10 +1001,15 @@ function moduleBody(): string {
           <div><label>Axe projet</label><select name="axeProjetId"><option value="">—</option>${axeOpts("projet")}</select></div>
           <div><label>Axe fonds</label><select name="axeFondsId"><option value="">—</option>${axeOpts("fonds")}</select></div>
           <div><label>Axe bailleur</label><select name="axeBailleurId"><option value="">—</option>${axeOpts("bailleur")}</select></div>
-          <div><label>Motif si pas de pièce</label><input name="motifAbsencePiece" placeholder="ex. reçu oral en attente"/></div>
-          <div><label>Fichier pièce</label><input name="pieceFichier" type="file" accept="image/*,.pdf"/></div>
         </div>
-        <p class="hint">Une somme, un débit, une contrepartie. La somme reste en CDF ou en USD, sans conversion. Le taux admin se lit dans Paramètres → Taux de change.</p>
+        <details>
+          <summary>Justificatif</summary>
+          <div class="grid-2">
+            <div><label>Motif si pas de pièce</label><input name="motifAbsencePiece" placeholder="ex. reçu oral en attente"/></div>
+            <div><label>Fichier pièce</label><input name="pieceFichier" type="file" accept="image/*,.pdf"/></div>
+          </div>
+        </details>
+        <p class="hint">Compte, contrepartie, somme, puis Placer au brouillard. CDF et USD restent séparés.</p>
         <div class="grid-2">
           <div><label>Compte à débiter</label><select id="c1" required>${comptesOpts}</select></div>
           <div><label>Compte à créditer (contrepartie)</label><select id="c2" required>${comptesOpts}</select></div>

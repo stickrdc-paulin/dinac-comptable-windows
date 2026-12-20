@@ -1,4 +1,4 @@
-/** Alignement Windows 0.1.73 : CDF et USD séparés sur le bilan et le plan. */
+/** Alignement Windows 0.1.74 : saisie plus directe, CDF et USD séparés. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   BQ: "Banque",

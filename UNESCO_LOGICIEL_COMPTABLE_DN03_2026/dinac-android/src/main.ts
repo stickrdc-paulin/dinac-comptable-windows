@@ -536,17 +536,19 @@ function moduleBody(): string {
             )
             .join("")
         : `<p class="hint">Aucun journal ouvert.</p>`;
-    const axeOpts = (type: string) =>
-      (s.axes || [])
-        .filter((a: any) => a.type_axe === type)
+    const axeOpts = (type: string) => {
+      const liste = (s.axes || []).filter((a: any) => a.type_axe === type);
+      const unique = liste.length === 1 ? liste[0].id : "";
+      return liste
         .map(
           (a: any) =>
-            `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`
+            `<option value="${esc(a.id)}"${a.id === unique ? " selected" : ""}>${esc(a.code)} — ${esc(a.libelle)}</option>`
         )
         .join("");
+    };
     const peutSaisir = canSaisirEcritures(user?.role);
     return `<h2>Saisie assistée · SYCEBNL</h2>
-      <p class="hint">Seule porte de saisie. Banque, Caisse, Mobile Money, Opérations diverses et Reports à-nouveaux sont le départ. Un journal créé ensuite s’ajoute seul. Le journal choisi ouvre la pièce. La pièce reste au brouillard.</p>
+      <p class="hint">Choisir le journal, saisir la pièce, placer au brouillard. CDF et USD restent séparés.</p>
       <div class="actions">${porteJournaux}</div>
       ${
         peutSaisir
@@ -563,19 +565,22 @@ function moduleBody(): string {
         <input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}" />
         <label>Réf. pièce</label>
         <input name="piece" placeholder="n° facture / reçu" />
-        <label>Photo / fichier pièce (optionnel)</label>
-        <input name="pieceFichier" type="file" accept="image/*,.pdf" />
-        <label>Motif si pas de pièce</label>
-        <input name="motifAbsencePiece" placeholder="ex. reçu oral en attente" />
+        <label>Libellé</label>
+        <input name="libelle" required />
+        <details>
+          <summary>Justificatif</summary>
+          <label>Photo / fichier pièce (optionnel)</label>
+          <input name="pieceFichier" type="file" accept="image/*,.pdf" />
+          <label>Motif si pas de pièce</label>
+          <input name="motifAbsencePiece" placeholder="ex. reçu oral en attente" />
+        </details>
         <label>Axe projet</label>
         <select name="axeProjetId"><option value="">—</option>${axeOpts("projet")}</select>
         <label>Axe fonds</label>
         <select name="axeFondsId"><option value="">—</option>${axeOpts("fonds")}</select>
         <label>Axe bailleur</label>
         <select name="axeBailleurId"><option value="">—</option>${axeOpts("bailleur")}</select>
-        <label>Libellé</label>
-        <input name="libelle" required />
-        <p class="hint">Deux lignes, débit = crédit. Axes projet / fonds / bailleur. Trésorerie / dépense : pièce ou motif.</p>
+        <p class="hint">Compte, contrepartie, somme, puis Placer au brouillard. CDF et USD restent séparés.</p>
         <label>Compte D</label>
         <select id="c1">${comptesOpts}</select>
         <label>Débit</label>
