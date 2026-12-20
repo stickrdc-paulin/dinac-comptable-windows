@@ -13,6 +13,14 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.55 — 20 déc. 2026
+- États de suivi : l’âge de la balance âgée et de l’échéancier part de la date d’échéance lorsqu’une échéance ouverte est liée à l’écriture, sinon de la date d’écriture.
+- L’échéancier et la balance âgée laissent de côté les remises à zéro de trésorerie. Le grand livre des tiers les garde.
+- Saisie assistée : au brouillard, une pièce jointe ou un motif d’absence. Une pièce identique déjà au brouillard ou dans les livres est signalée avant d’être placée une seconde fois.
+- Une extourne se prépare au brouillard. Elle n’entre dans les livres qu’après validation.
+- La lecture du brouillard et des échéances accepte la session Windows et Android, comme le navigateur.
+- Conservé : lettrage des comptes, clôture d’exercice, saisie assistée, codes journaux, reports à-nouveaux, SYCEBNL.
+
 ### 0.1.54 — 20 déc. 2026
 - Lettrage des comptes : **pré-lettrage** d’un compte du plan. Les codes provisoires restent en minuscules. Le passage en lettrage définitif est un geste séparé. CDF avec CDF, USD avec USD, sans conversion.
 - Un écart de règlement dans la même devise, sous le seuil, peut proposer une écriture d’écart sur le compte. Elle n’est enregistrée que si elle est validée.

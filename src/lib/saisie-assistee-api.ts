@@ -46,10 +46,16 @@ export function lirePiece(body: Record<string, unknown> | null) {
     axeFondsId: body?.axeFondsId ? String(body.axeFondsId) : undefined,
     axeBailleurId: body?.axeBailleurId ? String(body.axeBailleurId) : undefined,
     motifAbsence: body?.motifAbsence ? String(body.motifAbsence) : undefined,
+    pieceJointeNom: body?.pieceJointeNom ? String(body.pieceJointeNom) : undefined,
+    pieceJointeBase64: body?.pieceJointeBase64 ? String(body.pieceJointeBase64) : undefined,
+    confirmerDoublon: body?.confirmerDoublon === true,
   };
 }
 
 export function erreurJson(e: unknown) {
   const msg = e instanceof Error ? e.message : "Erreur";
+  if (e instanceof Error && "doublon" in e && (e as { doublon?: boolean }).doublon) {
+    return NextResponse.json({ erreur: msg, doublon: true }, { status: 409 });
+  }
   return NextResponse.json({ erreur: msg }, { status: 400 });
 }

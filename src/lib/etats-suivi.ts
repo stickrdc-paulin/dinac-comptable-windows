@@ -15,6 +15,14 @@ export type MouvementSuivi = {
   piece?: string | null;
   compte?: string | null;
   ligneId?: string | null;
+  ecritureId?: string | null;
+  dateEcheance?: string | null;
+};
+
+export type EcheanceSuivi = {
+  ecritureId?: string | null;
+  dateEcheance: string;
+  regle?: boolean;
 };
 
 export type BalanceTiersLigne = {
@@ -40,6 +48,9 @@ export type BalanceAgeeLigne = {
 export type EcheancierLigne = {
   tiersId: string;
   date: string;
+  dateEcheance: string;
+  dateAge: string;
+  origineAge: "échéance" | "écriture";
   jours: number;
   debit: number;
   credit: number;
@@ -93,6 +104,55 @@ export function trancheAge(jours: number): TrancheAge {
   if (jours <= 60) return "31-60";
   if (jours <= 90) return "61-90";
   return "90+";
+}
+
+function texteSuivi(m: MouvementSuivi): string {
+  return `${m.piece || ""} ${m.libelle || ""}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+/** Remise à zéro de trésorerie ou sa contrepassation : hors échéancier et hors balance âgée. */
+export function estRemiseAZeroSuivi(m: MouvementSuivi): boolean {
+  const t = texteSuivi(m);
+  return (
+    t.includes("reset-tresorerie") ||
+    t.includes("cp-reset") ||
+    t.includes("remise a zero tresorerie") ||
+    t.includes("contrepass reset")
+  );
+}
+
+/** Date qui sert à l’âge : l’échéance liée si elle existe, sinon la date d’écriture. */
+export function dateReferenceAge(m: MouvementSuivi): string {
+  const echeance = String(m.dateEcheance || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(echeance)) return echeance;
+  return m.date;
+}
+
+export function origineAge(m: MouvementSuivi): "échéance" | "écriture" {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(m.dateEcheance || "").trim()) ? "échéance" : "écriture";
+}
+
+/** Relie à chaque mouvement la plus proche échéance encore ouverte de la même écriture. */
+export function rattacherEcheances(
+  mouvements: MouvementSuivi[],
+  echeances: EcheanceSuivi[]
+): MouvementSuivi[] {
+  const parEcriture = new Map<string, string>();
+  for (const echeance of echeances) {
+    const id = String(echeance.ecritureId || "").trim();
+    const date = String(echeance.dateEcheance || "").trim();
+    if (!id || echeance.regle || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const actuelle = parEcriture.get(id);
+    if (!actuelle || date < actuelle) parEcriture.set(id, date);
+  }
+  return mouvements.map((m) => {
+    const id = String(m.ecritureId || "").trim();
+    const dateEcheance = id ? parEcriture.get(id) : undefined;
+    return dateEcheance ? { ...m, dateEcheance } : m;
+  });
 }
 
 function cleTiersDevise(tiersId: string, devise: DeviseCode): string {
@@ -149,7 +209,7 @@ export function grandLivreDesTiers(
   return out.sort((a, b) => a.tiersId.localeCompare(b.tiersId) || a.devise.localeCompare(b.devise));
 }
 
-/** Balance âgée des mouvements non lettrés. L’âge part de la date d’écriture. */
+/** Balance âgée des mouvements non lettrés. L’âge part de l’échéance liée, sinon de la date d’écriture. */
 export function balanceAgee(
   mouvements: MouvementSuivi[],
   aujourdhui: string
@@ -157,6 +217,7 @@ export function balanceAgee(
   const map = new Map<string, BalanceAgeeLigne>();
   for (const m of mouvements) {
     if (String(m.lettrage || "").trim()) continue;
+    if (estRemiseAZeroSuivi(m)) continue;
     const devise = normalizeDevise(m.devise);
     const montant = roundMoney(Number(m.debit || 0) - Number(m.credit || 0));
     if (Math.abs(montant) < 0.009) continue;
@@ -170,7 +231,7 @@ export function balanceAgee(
       "90+": 0,
       total: 0,
     };
-    const tranche = trancheAge(joursEntre(m.date, aujourdhui));
+    const tranche = trancheAge(joursEntre(dateReferenceAge(m), aujourdhui));
     actuel[tranche] = roundMoney(actuel[tranche] + montant);
     actuel.total = roundMoney(actuel.total + montant);
     map.set(cle, actuel);
@@ -186,14 +247,18 @@ export function echeancierDesTiers(
   aujourdhui: string
 ): EcheancierLigne[] {
   return mouvements
-    .filter((m) => !String(m.lettrage || "").trim())
+    .filter((m) => !String(m.lettrage || "").trim() && !estRemiseAZeroSuivi(m))
     .map((m) => {
       const debit = roundMoney(Number(m.debit || 0));
       const credit = roundMoney(Number(m.credit || 0));
+      const dateAge = dateReferenceAge(m);
       return {
         tiersId: m.tiersId,
         date: m.date,
-        jours: joursEntre(m.date, aujourdhui),
+        dateEcheance: String(m.dateEcheance || ""),
+        dateAge,
+        origineAge: origineAge(m),
+        jours: joursEntre(dateAge, aujourdhui),
         debit,
         credit,
         soldeLigne: roundMoney(debit - credit),
@@ -206,7 +271,13 @@ export function echeancierDesTiers(
       };
     })
     .filter((l) => Math.abs(l.soldeLigne) > 0.009)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.numero - b.numero || a.tiersId.localeCompare(b.tiersId));
+    .sort(
+      (a, b) =>
+        a.dateAge.localeCompare(b.dateAge) ||
+        a.date.localeCompare(b.date) ||
+        a.numero - b.numero ||
+        a.tiersId.localeCompare(b.tiersId)
+    );
 }
 
 /** Justificatif de solde : chaque mouvement d’un tiers, avec le solde progressif. */

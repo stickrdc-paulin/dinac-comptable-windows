@@ -10,6 +10,10 @@ import {
   lignesValides,
   parserLotCsv,
   prochaineDateAbonnement,
+  justificatifBrouillard,
+  lignesExtourne,
+  motifJustificatifRequis,
+  memeMontantsPiece,
 } from "./saisie-assistee.ts";
 
 test("les codes affichés ET ST OI redeviennent les journaux internes", () => {
@@ -91,4 +95,36 @@ test("un relevé positif entre en banque, un relevé négatif sort", () => {
   assert.equal(sortie[0].credit, 80);
   assert.equal(sortie[0].devise, "USD");
   assert.equal(sortie[1].debit, 80);
+});
+
+test("le justificatif du brouillard montre la pièce jointe ou le motif", () => {
+  assert.equal(justificatifBrouillard("facture.pdf", "Saisie assistée"), "facture.pdf");
+  assert.equal(justificatifBrouillard("", "Saisie assistée"), "Saisie assistée");
+  assert.match(motifJustificatifRequis({}) || "", /Joindre la pièce/);
+  assert.equal(motifJustificatifRequis({ motifAbsence: "Ticket perdu" }), null);
+  assert.equal(
+    motifJustificatifRequis({ pieceJointeNom: "a.pdf", pieceJointeBase64: "YQ==" }),
+    null
+  );
+});
+
+test("l’extourne inverse débit et crédit sans changer la devise", () => {
+  const inverse = lignesExtourne([
+    { compteId: "bq", debit: 20, credit: 0, devise: "USD" },
+    { compteId: "fd", debit: 0, credit: 20, devise: "USD" },
+  ]);
+  assert.equal(inverse[0].credit, 20);
+  assert.equal(inverse[0].debit, 0);
+  assert.equal(inverse[0].devise, "USD");
+  assert.equal(inverse[1].debit, 20);
+  assert.equal(
+    memeMontantsPiece(
+      [
+        { compteId: "bq", debit: 20, credit: 0, devise: "USD" },
+        { compteId: "fd", debit: 0, credit: 20, devise: "USD" },
+      ],
+      inverse
+    ),
+    true
+  );
 });

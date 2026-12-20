@@ -5,12 +5,13 @@ import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { insererBrouillard } from "@/lib/saisie-assistee-db";
 import { erreurJson, exigerSaisie, lirePiece } from "@/lib/saisie-assistee-api";
 
-export async function GET() {
-  const user = await getCurrentUser();
+export async function GET(req: Request) {
+  const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   await ensureSycebnlSchema();
   const res = await query(
-    `SELECT id, origine, journal_code, date_ecriture::text, piece, libelle, statut, lignes
+    `SELECT id, origine, journal_code, date_ecriture::text, piece, libelle, statut, lignes,
+            motif_absence, piece_jointe_nom
      FROM brouillard_ecritures
      WHERE statut = 'brouillon'
      ORDER BY date_ecriture, cree_le`

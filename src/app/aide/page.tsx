@@ -119,6 +119,11 @@ const FAQ = [
           une pièce directement au brouillard, reprendre un modèle, préparer
           les échéances dues, coller un lot, ou proposer une ligne de relevé.
           Une pièce reste au brouillard tant qu’elle n’est pas validée.
+          Au brouillard, une pièce jointe ou un motif d’absence est demandé.
+          Une pièce déjà présente, même date, même journal, même libellé et
+          même montant, est signalée avant d’être placée une seconde fois.
+          Une extourne se prépare au brouillard, sans toucher aux livres
+          tant qu’elle n’est pas validée.
           Chaque devise CDF ou USD s’équilibre seule, sans conversion.
           Les journaux s’affichent ET, ST, OI et OD.
         </p>
@@ -177,7 +182,9 @@ const FAQ = [
           n’est utilisé que par ce tiers. CDF et USD restent
           séparés. L’écran n’écrit aucune pièce et ne lettre rien. La
           balance âgée range les montants encore ouverts selon l’âge de la
-          date d’écriture.
+          date d’échéance, lorsqu’une échéance ouverte est liée à
+          l’écriture, sinon selon la date d’écriture. Les remises à zéro de
+          trésorerie restent hors de la balance âgée et de l’échéancier.
         </p>
       </>
     ),

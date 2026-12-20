@@ -9,6 +9,8 @@ import {
   soldesParProjet,
   compteCollectifExclusif,
   trancheAge,
+  rattacherEcheances,
+  dateReferenceAge,
 } from "./etats-suivi.ts";
 
 const mouvements = [
@@ -102,6 +104,56 @@ test("les soldes par projet restent dans leur devise", () => {
   assert.equal(soldes.length, 3);
   const sans = soldes.find((s) => s.projetId === "sans-projet" && s.devise === "CDF");
   assert.equal(sans?.solde, -30);
+});
+
+test("l’âge part de l’échéance liée, sinon de la date d’écriture", () => {
+  const lies = rattacherEcheances(
+    [
+      {
+        tiersId: "f",
+        date: "2026-11-20",
+        debit: 150,
+        credit: 0,
+        devise: "CDF",
+        journal: "AC",
+        numero: 3,
+        libelle: "Facture",
+        piece: "F1",
+        compte: "401000",
+        ecritureId: "e1",
+      },
+    ],
+    [{ ecritureId: "e1", dateEcheance: "2026-12-31", regle: false }]
+  );
+  assert.equal(dateReferenceAge(lies[0]), "2026-12-31");
+  const agee = balanceAgee(lies, "2026-12-20");
+  assert.equal(agee[0]["0-30"], 150);
+  const echeancier = echeancierDesTiers(lies, "2026-12-20");
+  assert.equal(echeancier[0].origineAge, "échéance");
+  assert.equal(echeancier[0].jours, 0);
+});
+
+test("la balance âgée et l’échéancier écartent la remise à zéro de trésorerie", () => {
+  const avecReset = [
+    ...mouvements,
+    {
+      tiersId: "a",
+      date: "2026-12-18",
+      debit: 688999750,
+      credit: 0,
+      devise: "CDF",
+      journal: "OD",
+      numero: 16,
+      libelle: "Remise à zéro trésorerie 521000 — Banque locale",
+      piece: "RESET-TRESORERIE-2026-12-18",
+      compte: "467000",
+    },
+  ];
+  const agee = balanceAgee(avecReset, "2026-12-20");
+  assert.equal(agee.find((l) => l.tiersId === "a" && l.devise === "CDF")?.total, 1000);
+  const lignes = echeancierDesTiers(avecReset, "2026-12-20");
+  assert.equal(lignes.some((l) => String(l.piece).includes("RESET-TRESORERIE")), false);
+  assert.equal(grandLivreDesTiers(avecReset).some((g) => g.lignes.some((l) => String(l.piece).includes("RESET"))), true);
 });
 
 test("une ligne collective sans tiers ne suit qu’un compte exclusif", () => {

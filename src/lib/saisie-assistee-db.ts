@@ -2,14 +2,18 @@ import { query } from "./db";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { createEcritureEquilibree } from "./accounting";
 import { CANAL_JOURNAL } from "./canal-journal";
+import { savePieceJointeLocale } from "./pieces";
 import { journalEnregistrementTreso } from "./saisie-journal";
 import {
   dateIsoValide,
   datesAbonnementDues,
   journalInterneDepuisSaisie,
   lignesDepuisReleve,
+  lignesExtourne,
   lignesValides,
   journalDepuisReleve,
+  memeMontantsPiece,
+  motifJustificatifRequis,
   prochaineDateAbonnement,
   type DeviseNative,
   type LigneAssistee,
@@ -27,7 +31,24 @@ export type PieceAssistee = {
   axeFondsId?: string;
   axeBailleurId?: string;
   motifAbsence?: string;
+  pieceJointeNom?: string;
+  pieceJointeBase64?: string;
+  confirmerDoublon?: boolean;
 };
+
+export class DoublonPieceError extends Error {
+  doublon = true;
+  constructor(message: string) {
+    super(message);
+    this.name = "DoublonPieceError";
+  }
+}
+
+function familleJournal(code: string): string {
+  const interne = journalInterneDepuisSaisie(code);
+  if (interne === "BQ" || interne === "CA" || interne === "MM" || interne === "TR") return "TR";
+  return interne;
+}
 
 function lireLignes(value: unknown): LigneAssistee[] {
   if (!Array.isArray(value)) return [];
@@ -54,7 +75,7 @@ export async function carteComptes(): Promise<Map<string, string>> {
 export async function insererBrouillard(
   piece: PieceAssistee,
   opts: {
-    origine: "manuel" | "modele" | "abonnement" | "lot" | "releve";
+    origine: "manuel" | "modele" | "abonnement" | "lot" | "releve" | "extourne";
     origineId?: string;
     releveId?: string;
     utilisateurId: string;
@@ -67,11 +88,23 @@ export async function insererBrouillard(
   if (!piece.libelle.trim()) throw new Error("Le libellé est obligatoire.");
   if (!dateIsoValide(piece.dateEcriture)) throw new Error("La date de la pièce est obligatoire.");
   if (!piece.axeProjetId) throw new Error("Axe projet obligatoire sur chaque écriture.");
+  const justificatif = motifJustificatifRequis(piece);
+  if (justificatif && opts.origine === "manuel") throw new Error(justificatif);
+  if (piece.pieceJointeBase64 && piece.pieceJointeBase64.length > 2_800_000) {
+    throw new Error("La pièce jointe dépasse la taille acceptée.");
+  }
+  if (!piece.confirmerDoublon && (opts.origine === "manuel" || opts.origine === "lot" || opts.origine === "modele" || opts.origine === "extourne")) {
+    const doublon = await trouverDoublon(piece, journal);
+    if (doublon) throw new DoublonPieceError(doublon);
+  }
+  const nomPiece = String(piece.pieceJointeNom || "").trim();
+  const fichier = String(piece.pieceJointeBase64 || "").trim();
   const res = await query<{ id: string }>(
     `INSERT INTO brouillard_ecritures (
        origine, origine_id, journal_code, date_ecriture, piece, libelle, lignes,
-       axe_projet_id, axe_fonds_id, axe_bailleur_id, motif_absence, releve_id, cree_par
-     ) VALUES ($1,$2,$3,$4::date,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13)
+       axe_projet_id, axe_fonds_id, axe_bailleur_id, motif_absence, releve_id, cree_par,
+       piece_jointe_nom
+     ) VALUES ($1,$2,$3,$4::date,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14)
      RETURNING id`,
     [
       opts.origine,
@@ -84,12 +117,67 @@ export async function insererBrouillard(
       piece.axeProjetId,
       piece.axeFondsId || null,
       piece.axeBailleurId || null,
-      piece.motifAbsence || "Brouillard de saisie",
+      nomPiece && fichier ? null : piece.motifAbsence || "Brouillard de saisie",
       opts.releveId || null,
       opts.utilisateurId,
+      nomPiece && fichier ? nomPiece : null,
     ]
   );
-  return res.rows[0].id;
+  const id = res.rows[0].id;
+  if (nomPiece && fichier) {
+    try {
+      const chemin = savePieceJointeLocale(id, nomPiece, fichier);
+      await query(`UPDATE brouillard_ecritures SET piece_jointe_chemin = $2 WHERE id = $1`, [id, chemin]);
+    } catch {
+      /* le nom reste : la validation pourra encore reprendre le fichier si le disque refuse */
+    }
+  }
+  return id;
+}
+
+async function trouverDoublon(piece: PieceAssistee, journal: string): Promise<string | null> {
+  const libelle = piece.libelle.trim().toLowerCase();
+  const famille = familleJournal(journal);
+  const brouillon = await query<{ journal_code: string; lignes: unknown }>(
+    `SELECT journal_code, lignes
+     FROM brouillard_ecritures
+     WHERE statut IN ('brouillon', 'en_cours')
+       AND date_ecriture = $1::date
+       AND lower(libelle) = $2`,
+    [piece.dateEcriture, libelle]
+  );
+  for (const row of brouillon.rows) {
+    if (familleJournal(row.journal_code) !== famille) continue;
+    if (memeMontantsPiece(piece.lignes, lireLignes(row.lignes))) {
+      return "Une pièce identique est déjà au brouillard : même date, même journal, même libellé et même montant. Confirmer pour la placer quand même.";
+    }
+  }
+  const livres = await query<{ id: string; journal_code: string }>(
+    `SELECT e.id::text, j.code AS journal_code
+     FROM ecritures e
+     JOIN journaux j ON j.id = e.journal_id
+     WHERE e.date_ecriture = $1::date
+       AND lower(e.libelle) = $2`,
+    [piece.dateEcriture, libelle]
+  );
+  for (const row of livres.rows) {
+    if (familleJournal(row.journal_code) !== famille) continue;
+    const lignes = await query<{ debit: string; credit: string; devise: string | null; compte_id: string }>(
+      `SELECT debit::text, credit::text, devise, compte_id::text
+       FROM lignes_ecriture WHERE ecriture_id = $1`,
+      [row.id]
+    );
+    const comparees = lignes.rows.map((l) => ({
+      compteId: l.compte_id,
+      debit: Number(l.debit || 0),
+      credit: Number(l.credit || 0),
+      devise: deviseNative(l.devise || "CDF"),
+    }));
+    if (memeMontantsPiece(piece.lignes, comparees)) {
+      return "Une pièce identique est déjà dans les livres : même date, même journal, même libellé et même montant. Confirmer pour la placer quand même au brouillard.";
+    }
+  }
+  return null;
 }
 
 export async function validerBrouillard(
@@ -108,10 +196,13 @@ export async function validerBrouillard(
     axe_fonds_id: string | null;
     axe_bailleur_id: string | null;
     motif_absence: string | null;
+    piece_jointe_nom: string | null;
+    piece_jointe_chemin: string | null;
     statut: string;
   }>(
     `SELECT id, journal_code, date_ecriture::text, piece, libelle, lignes,
-            axe_projet_id, axe_fonds_id, axe_bailleur_id, motif_absence, statut
+            axe_projet_id, axe_fonds_id, axe_bailleur_id, motif_absence,
+            piece_jointe_nom, piece_jointe_chemin, statut
      FROM brouillard_ecritures WHERE id = $1`,
     [id]
   );
@@ -146,8 +237,10 @@ export async function validerBrouillard(
       axeProjetId: row.axe_projet_id || undefined,
       axeFondsId: row.axe_fonds_id || undefined,
       axeBailleurId: row.axe_bailleur_id || undefined,
-      pieceJustifieeAbsence: true,
-      motifAbsencePiece: row.motif_absence || "Brouillard de saisie",
+      pieceJustifieeAbsence: !row.piece_jointe_nom,
+      motifAbsencePiece: row.piece_jointe_nom ? undefined : row.motif_absence || "Brouillard de saisie",
+      pieceJointeNom: row.piece_jointe_nom || undefined,
+      pieceJointeChemin: row.piece_jointe_chemin || undefined,
     });
     await query(
       `UPDATE brouillard_ecritures
@@ -306,5 +399,76 @@ export async function proposerReleve(opts: {
       releveId: row.id,
       utilisateurId: opts.utilisateurId,
     }
+  );
+}
+
+/** Prépare l’inverse d’une pièce déjà dans les livres. Rien n’est écrit tant que le brouillard n’est pas validé. */
+export async function preparerExtourne(
+  ecritureId: string,
+  dateEcriture: string,
+  utilisateurId: string
+): Promise<string> {
+  await ensureSycebnlSchema();
+  if (!dateIsoValide(dateEcriture)) throw new Error("La date de l’extourne est obligatoire.");
+  const piece = await query<{
+    id: string;
+    numero: number;
+    journal_code: string;
+    libelle: string;
+    piece: string | null;
+  }>(
+    `SELECT e.id::text, e.numero, j.code AS journal_code, e.libelle, e.piece
+     FROM ecritures e
+     JOIN journaux j ON j.id = e.journal_id
+     WHERE e.id = $1`,
+    [ecritureId]
+  );
+  const row = piece.rows[0];
+  if (!row) throw new Error("Pièce introuvable.");
+  const deja = await query<{ id: string }>(
+    `SELECT id FROM brouillard_ecritures
+     WHERE origine = 'extourne' AND origine_id = $1 AND statut IN ('brouillon', 'en_cours')`,
+    [row.id]
+  );
+  if (deja.rows[0]) throw new Error("L’extourne de cette pièce est déjà au brouillard.");
+  const lignes = await query<{
+    compte_id: string;
+    libelle: string | null;
+    debit: string;
+    credit: string;
+    devise: string | null;
+    axe_projet_id: string | null;
+    axe_fonds_id: string | null;
+    axe_bailleur_id: string | null;
+  }>(
+    `SELECT compte_id::text, libelle, debit::text, credit::text, devise,
+            axe_projet_id::text, axe_fonds_id::text, axe_bailleur_id::text
+     FROM lignes_ecriture WHERE ecriture_id = $1 ORDER BY id`,
+    [row.id]
+  );
+  if (lignes.rows.length < 2) throw new Error("Cette pièce n’a pas assez de lignes pour une extourne.");
+  const projet = lignes.rows.find((l) => l.axe_projet_id)?.axe_projet_id;
+  if (!projet) throw new Error("Axe projet obligatoire sur chaque écriture.");
+  return insererBrouillard(
+    {
+      journalCode: row.journal_code,
+      dateEcriture,
+      piece: row.piece || undefined,
+      libelle: `Extourne de la pièce n° ${row.numero}`,
+      lignes: lignesExtourne(
+        lignes.rows.map((l) => ({
+          compteId: l.compte_id,
+          libelle: l.libelle || undefined,
+          debit: Number(l.debit || 0),
+          credit: Number(l.credit || 0),
+          devise: deviseNative(l.devise || "CDF"),
+        }))
+      ),
+      axeProjetId: projet,
+      axeFondsId: lignes.rows.find((l) => l.axe_fonds_id)?.axe_fonds_id || undefined,
+      axeBailleurId: lignes.rows.find((l) => l.axe_bailleur_id)?.axe_bailleur_id || undefined,
+      motifAbsence: "Extourne préparée au brouillard",
+    },
+    { origine: "extourne", origineId: row.id, utilisateurId }
   );
 }
