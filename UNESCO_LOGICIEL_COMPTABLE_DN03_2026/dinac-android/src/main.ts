@@ -229,7 +229,7 @@ async function refreshSnap() {
 
 async function refreshOnline() {
   const prev = online;
-  online = await api.isOnline();
+  online = user ? await api.sessionLive() : await api.isOnline();
   if (user && !prev && online) {
     message = "Connexion rétablie — synchronisation automatique…";
     render();
@@ -242,7 +242,7 @@ async function refreshOnline() {
 
 async function doSync() {
   error = "";
-  online = await api.isOnline();
+  online = user ? await api.sessionLive() : await api.isOnline();
   if (!online) {
     message = "Hors ligne — vous travaillez sur le cache local.";
     await refreshSnap();
@@ -2108,7 +2108,7 @@ async function boot() {
   }
 
   const session = await store.getSession();
-  online = await api.isOnline();
+  online = session.ok && session.utilisateur ? await api.sessionLive() : await api.isOnline();
   if (session.ok && session.utilisateur) {
     user = session.utilisateur;
     expireLe = session.expire_le || null;

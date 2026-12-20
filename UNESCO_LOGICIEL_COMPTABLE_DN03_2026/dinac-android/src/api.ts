@@ -13,11 +13,41 @@ export async function request(path: string, init: RequestInit = {}) {
 }
 
 export async function isOnline(): Promise<boolean> {
+  let reseau = navigator.onLine;
   try {
     const st = await Network.getStatus();
-    return Boolean(st.connected);
+    reseau = Boolean(st.connected);
   } catch {
-    return navigator.onLine;
+    reseau = navigator.onLine;
+  }
+  if (!reseau) return false;
+  try {
+    const cfg = await getConfig();
+    const base = String(cfg.apiUrl || "").replace(/\/$/, "");
+    if (!base) return false;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const res = await fetch(`${base}/api/version`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function sessionLive(): Promise<boolean> {
+  if (!(await isOnline())) return false;
+  const session = await getSession();
+  if (!session.token) return false;
+  try {
+    const res = await apiFetch("/api/auth/me");
+    return res.ok;
+  } catch {
+    return false;
   }
 }
 
