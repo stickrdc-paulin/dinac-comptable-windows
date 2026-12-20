@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
 import type { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
@@ -144,17 +144,32 @@ async function userFromRawToken(token: string): Promise<SessionUser | null> {
   return sessionUserFromRow(user);
 }
 
-/** Extrait le jeton cookie ou Authorization: Bearer */
+function bearerFromAuthorization(auth: string | null): string | null {
+  if (!auth) return null;
+  if (!auth.toLowerCase().startsWith("bearer ")) return null;
+  const bearer = auth.slice(7).trim();
+  return bearer || null;
+}
+
+async function bearerFromIncomingRequest(req?: Request): Promise<string | null> {
+  if (req) {
+    const fromReq = bearerFromAuthorization(req.headers.get("authorization"));
+    if (fromReq) return fromReq;
+  }
+  try {
+    const incoming = await headers();
+    return bearerFromAuthorization(incoming.get("authorization"));
+  } catch {
+    return null;
+  }
+}
+
+/** Extrait le jeton cookie ou Authorization: Bearer (Windows / Android). */
 export async function extractSessionToken(
   req?: Request
 ): Promise<string | null> {
-  if (req) {
-    const auth = req.headers.get("authorization");
-    if (auth && auth.toLowerCase().startsWith("bearer ")) {
-      const bearer = auth.slice(7).trim();
-      if (bearer) return bearer;
-    }
-  }
+  const bearer = await bearerFromIncomingRequest(req);
+  if (bearer) return bearer;
   const jar = await cookies();
   return jar.get(COOKIE)?.value ?? null;
 }

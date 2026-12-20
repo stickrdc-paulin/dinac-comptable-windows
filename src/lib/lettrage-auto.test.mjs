@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   analyserSelectionLettrage,
+  dateEcartDansExercice,
   proposerLettrageAuto,
   proposerPreLettrage,
 } from "./lettrage-auto.ts";
@@ -230,4 +231,19 @@ test("la sélection manuelle montre l’écart sans le convertir", () => {
   assert.equal(g[0].devise, "USD");
   assert.equal(g[0].ecart, 0.3);
   assert.equal(g[0].ecritureEcart?.sens, "charge");
+});
+
+test("la date d’écart reste dans l’exercice ouvert", () => {
+  assert.equal(
+    dateEcartDansExercice(["2026-12-18", "2026-12-20"], "2026-01-01", "2026-12-31"),
+    "2026-12-20"
+  );
+  assert.equal(
+    dateEcartDansExercice(["2025-12-31"], "2026-01-01", "2026-12-31"),
+    "2026-01-01"
+  );
+  assert.equal(
+    dateEcartDansExercice(["2027-01-02"], "2026-01-01", "2026-12-31"),
+    "2026-12-31"
+  );
 });

@@ -30,6 +30,7 @@ import {
   isCompteTresoMultiDevise,
 } from "./compte-hierarchie";
 import { resolveComptePourDevise } from "./compte-hierarchie-db";
+import { pieceReevaluation } from "./cloture-exercice";
 import {
   COMPTE_FONDS_ADMIN,
   COMPTE_QUOTE_PART_ADMIN,
@@ -318,6 +319,21 @@ export async function createEcritureEquilibree(input: {
         devise_saisie: l.devise_saisie || devise,
       };
     });
+
+    if (!input.reevaluationDevises && !input.reportsAnouveau) {
+      const dejaReeval = await q<{ id: string }>(
+        `SELECT id FROM ecritures
+         WHERE exercice_id = $1 AND piece = $2
+         LIMIT 1`,
+        [ex.id, pieceReevaluation(ex.code)]
+      );
+      if (
+        dejaReeval.rows[0] &&
+        lignesEnrichies.some((l) => normalizeDevise(l.devise || "CDF") === "USD")
+      ) {
+        throw new Error("REEVAL_USD_APRES");
+      }
+    }
 
     if (input.ecritureChange) {
       const devises = new Set(

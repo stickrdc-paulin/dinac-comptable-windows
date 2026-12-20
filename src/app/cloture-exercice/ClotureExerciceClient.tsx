@@ -295,7 +295,19 @@ export function ClotureExerciceClient({
               ))}
           </tbody>
         </table>
-        {canClose && exercice && !exercice.journauxClotures ? (
+        {canClose &&
+        exercice &&
+        !exercice.journauxClotures &&
+        reevaluation?.aEnregistrer ? (
+          <p className="page-sub" style={{ marginTop: "1rem" }}>
+            Enregistrez d’abord la réévaluation des devises. Les journaux ne
+            peuvent pas être clos tant que cet écart reste dû.
+          </p>
+        ) : null}
+        {canClose &&
+        exercice &&
+        !exercice.journauxClotures &&
+        !reevaluation?.aEnregistrer ? (
           <form
             onSubmit={(e: FormEvent) => {
               e.preventDefault();

@@ -155,6 +155,8 @@ export async function POST(req: Request) {
       AUCUN_EXERCICE: "Aucun exercice ouvert.",
       JOURNAUX_CLOTURES:
         "Les journaux de l’exercice sont clos. Aucune nouvelle pièce n’est acceptée. Consultez Clôture d’exercice.",
+      REEVAL_USD_APRES:
+        "La réévaluation des devises est déjà enregistrée. Aucune nouvelle pièce USD n’est acceptée sur cet exercice.",
       DATE_INVALIDE:
         "Date d’écriture invalide (format attendu AAAA-MM-JJ).",
       JOURNAL_INCONNU: "Journal inconnu.",

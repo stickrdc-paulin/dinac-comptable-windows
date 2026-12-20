@@ -7,6 +7,8 @@ function messageErreur(code: string) {
   const map: Record<string, string> = {
     AUCUN_EXERCICE: "Aucun exercice ouvert.",
     JOURNAUX_DEJA_CLOTURES: "Les journaux de cet exercice sont déjà clos.",
+    REEVAL_DUE:
+      "La réévaluation des devises doit être enregistrée avant de clôturer les journaux.",
     CONFIRMATION_JOURNAUX:
       "Pour clôturer les journaux, recopiez exactement la phrase demandée.",
   };

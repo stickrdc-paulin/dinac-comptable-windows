@@ -1,4 +1,4 @@
-import { query, withTransaction } from "./db";
+import { query, withAdvisoryLock, withTransaction } from "./db";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { createEcritureEquilibree } from "./accounting";
 import { CANAL_JOURNAL } from "./canal-journal";
@@ -202,31 +202,36 @@ export async function cloturerJournauxExercice(opts: {
   confirmation: string;
 }): Promise<EtatClotureExercice> {
   await ensureSycebnlSchema();
-  const etat = await lireEtatClotureExercice();
-  if (!etat.exercice) throw new Error("AUCUN_EXERCICE");
-  if (etat.exercice.journauxClotures) throw new Error("JOURNAUX_DEJA_CLOTURES");
-  const attendu = `clôturer les journaux ${etat.exercice.code}`;
-  if (String(opts.confirmation || "").trim() !== attendu) {
-    throw new Error("CONFIRMATION_JOURNAUX");
-  }
-  await query(
-    `UPDATE exercices
-     SET journaux_clotures = TRUE,
-         journaux_clotures_le = NOW(),
-         journaux_clotures_par = $2
-     WHERE id = $1 AND cloture = FALSE`,
-    [etat.exercice.id, opts.utilisateurId]
-  );
-  await query(
-    `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
-     VALUES ($1, 'cloture_journaux', 'exercice', $2, $3::jsonb)`,
-    [
-      opts.utilisateurId,
-      etat.exercice.id,
-      JSON.stringify({ code: etat.exercice.code }),
-    ]
-  );
-  return lireEtatClotureExercice();
+  const apercu = await lireEtatClotureExercice();
+  if (!apercu.exercice) throw new Error("AUCUN_EXERCICE");
+  return withAdvisoryLock(`dinac-cloture:${apercu.exercice.id}`, async () => {
+    const etat = await lireEtatClotureExercice();
+    if (!etat.exercice) throw new Error("AUCUN_EXERCICE");
+    if (etat.exercice.journauxClotures) throw new Error("JOURNAUX_DEJA_CLOTURES");
+    if (etat.reevaluation?.aEnregistrer) throw new Error("REEVAL_DUE");
+    const attendu = `clôturer les journaux ${etat.exercice.code}`;
+    if (String(opts.confirmation || "").trim() !== attendu) {
+      throw new Error("CONFIRMATION_JOURNAUX");
+    }
+    await query(
+      `UPDATE exercices
+       SET journaux_clotures = TRUE,
+           journaux_clotures_le = NOW(),
+           journaux_clotures_par = $2
+       WHERE id = $1 AND cloture = FALSE`,
+      [etat.exercice.id, opts.utilisateurId]
+    );
+    await query(
+      `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
+       VALUES ($1, 'cloture_journaux', 'exercice', $2, $3::jsonb)`,
+      [
+        opts.utilisateurId,
+        etat.exercice.id,
+        JSON.stringify({ code: etat.exercice.code }),
+      ]
+    );
+    return lireEtatClotureExercice();
+  });
 }
 
 async function axeProjetDefaut(): Promise<string | undefined> {
@@ -377,58 +382,62 @@ export async function enregistrerReevaluationDevises(opts: {
   confirmation: string;
 }): Promise<EtatClotureExercice> {
   await ensureSycebnlSchema();
-  const etat = await lireEtatClotureExercice();
-  if (!etat.exercice) throw new Error("AUCUN_EXERCICE");
-  if (etat.exercice.journauxClotures) throw new Error("JOURNAUX_CLOTURES");
-  if (etat.reevaluation?.dejaEnregistree) throw new Error("REEVAL_DEJA_FAITE");
-  if (!etat.reevaluation?.aEnregistrer) throw new Error("AUCUN_ECART_REEVAL");
-  const attendu = messageConfirmationReevaluation(etat.exercice.code);
-  if (String(opts.confirmation || "").trim() !== attendu) {
-    throw new Error("CONFIRMATION_REEVAL");
-  }
+  const apercu = await lireEtatClotureExercice();
+  if (!apercu.exercice) throw new Error("AUCUN_EXERCICE");
+  return withAdvisoryLock(`dinac-cloture:${apercu.exercice.id}`, async () => {
+    const etat = await lireEtatClotureExercice();
+    if (!etat.exercice) throw new Error("AUCUN_EXERCICE");
+    if (etat.exercice.journauxClotures) throw new Error("JOURNAUX_CLOTURES");
+    if (etat.reevaluation?.dejaEnregistree) throw new Error("REEVAL_DEJA_FAITE");
+    if (!etat.reevaluation?.aEnregistrer) throw new Error("AUCUN_ECART_REEVAL");
+    const attendu = messageConfirmationReevaluation(etat.exercice.code);
+    if (String(opts.confirmation || "").trim() !== attendu) {
+      throw new Error("CONFIRMATION_REEVAL");
+    }
 
-  const comptes = await comptesReevaluation();
-  const lignes = lignesEcritureReevaluation({
-    lignes: etat.reevaluation.lignes,
-    comptePositionId: comptes.position,
-    comptePerteId: comptes.perte,
-    compteGainId: comptes.gain,
+    const comptes = await comptesReevaluation();
+    const lignes = lignesEcritureReevaluation({
+      lignes: etat.reevaluation.lignes,
+      comptePositionId: comptes.position,
+      comptePerteId: comptes.perte,
+      compteGainId: comptes.gain,
+    });
+    if (lignes.length < 2) throw new Error("AUCUN_ECART_REEVAL");
+    const axe =
+      lignes.find((l) => l.axeProjetId)?.axeProjetId || (await axeProjetDefaut());
+    if (!axe) throw new Error("AXE_PROJET_REQUIS");
+
+    const posted = await createEcritureEquilibree({
+      canal: CANAL_JOURNAL,
+      journalCode: JOURNAL_REEVALUATION,
+      dateEcriture: etat.exercice.dateFin,
+      piece: pieceReevaluation(etat.exercice.code),
+      libelle: `Réévaluation des devises ${etat.exercice.code} — contrevaleur CDF, soldes USD inchangés`,
+      utilisateurId: opts.utilisateurId,
+      axeProjetId: axe,
+      pieceJustifieeAbsence: true,
+      motifAbsencePiece:
+        "Réévaluation de clôture — contrevaleur CDF seulement, sans conversion des soldes USD",
+      skipAutoNeutralisation: true,
+      reevaluationDevises: true,
+      lignes,
+    });
+
+    await query(
+      `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
+       VALUES ($1, 'reevaluation_devises', 'exercice', $2, $3::jsonb)`,
+      [
+        opts.utilisateurId,
+        etat.exercice.id,
+        JSON.stringify({
+          code: etat.exercice.code,
+          ecritureId: posted.id,
+          numero: posted.numero,
+          totalEcartCdf: etat.reevaluation.totalEcartCdf,
+        }),
+      ]
+    );
+
+    return lireEtatClotureExercice();
   });
-  if (lignes.length < 2) throw new Error("AUCUN_ECART_REEVAL");
-  const axe =
-    lignes.find((l) => l.axeProjetId)?.axeProjetId || (await axeProjetDefaut());
-  if (!axe) throw new Error("AXE_PROJET_REQUIS");
-
-  const posted = await createEcritureEquilibree({
-    canal: CANAL_JOURNAL,
-    journalCode: JOURNAL_REEVALUATION,
-    dateEcriture: etat.exercice.dateFin,
-    piece: pieceReevaluation(etat.exercice.code),
-    libelle: `Réévaluation des devises ${etat.exercice.code} — contrevaleur CDF, soldes USD inchangés`,
-    utilisateurId: opts.utilisateurId,
-    axeProjetId: axe,
-    pieceJustifieeAbsence: true,
-    motifAbsencePiece:
-      "Réévaluation de clôture — contrevaleur CDF seulement, sans conversion des soldes USD",
-    skipAutoNeutralisation: true,
-    reevaluationDevises: true,
-    lignes,
-  });
-
-  await query(
-    `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
-     VALUES ($1, 'reevaluation_devises', 'exercice', $2, $3::jsonb)`,
-    [
-      opts.utilisateurId,
-      etat.exercice.id,
-      JSON.stringify({
-        code: etat.exercice.code,
-        ecritureId: posted.id,
-        numero: posted.numero,
-        totalEcartCdf: etat.reevaluation.totalEcartCdf,
-      }),
-    ]
-  );
-
-  return lireEtatClotureExercice();
 }
