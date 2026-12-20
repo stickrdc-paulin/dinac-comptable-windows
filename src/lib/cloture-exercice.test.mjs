@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   construireAssistantReports,
   datesExerciceSuivant,
+  journauxPourCloture,
   ligneDepuisSolde,
 } from "./cloture-exercice.ts";
 
@@ -154,4 +155,26 @@ test("exercice suivant : lendemain de la date de fin", () => {
   assert.equal(n.code, "2027");
   assert.equal(n.dateDebut, "2027-01-01");
   assert.equal(n.dateFin, "2027-12-31");
+});
+
+test("clôture : quatre journaux DINAC, opérations internes regroupées", () => {
+  const vus = journauxPourCloture([
+    { id: "1", code: "VE", libelle: "Ventes", pieces: 12 },
+    { id: "2", code: "AC", libelle: "Achats / dépenses", pieces: 8 },
+    { id: "3", code: "BQ", libelle: "Banque", pieces: 3 },
+    { id: "4", code: "CA", libelle: "Caisse", pieces: 4 },
+    { id: "5", code: "MM", libelle: "Mobile Money", pieces: 1 },
+    { id: "6", code: "OD", libelle: "Opérations diverses", pieces: 2 },
+    { id: "7", code: "AN", libelle: "Reports à-nouveaux", pieces: 0 },
+  ]);
+  assert.deepEqual(
+    vus.map((j) => [j.code, j.libelle, j.pieces]),
+    [
+      ["VE", "Entrées de trésorerie", 12],
+      ["AC", "Sorties de trésorerie", 8],
+      ["TR", "Opérations internes", 8],
+      ["OD", "Opérations diverses", 2],
+      ["AN", "Reports à-nouveaux", 0],
+    ]
+  );
 });

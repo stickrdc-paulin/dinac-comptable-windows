@@ -5,6 +5,11 @@
  */
 
 import { normalizeDevise, roundMoney, type DeviseCode } from "./currency";
+import {
+  codeJournal,
+  journalSaisieDepuisCode,
+  journauxVisiblesConsultation,
+} from "./saisie-journal";
 
 export const COMPTE_RESULTAT_PROJET = "165000";
 export const COMPTE_RESULTAT_REPLI = "101000";
@@ -264,6 +269,34 @@ export type JournalExercice = {
   libelle: string;
   pieces: number;
 };
+
+/** Journaux visibles à la clôture : quatre portes DINAC, plus Reports à-nouveaux. */
+export function journauxPourCloture(
+  journaux: JournalExercice[]
+): JournalExercice[] {
+  const visibles = journauxVisiblesConsultation(journaux);
+  return visibles.map((v) => {
+    const pieces = journaux.reduce((n, j) => {
+      const code = codeJournal(j.code);
+      if (v.code === "TR") {
+        return n + (journalSaisieDepuisCode(code) === "TR" ? j.pieces : 0);
+      }
+      if (v.code === "AN") {
+        return n + (code === "AN" ? j.pieces : 0);
+      }
+      return n + (code === v.code ? j.pieces : 0);
+    }, 0);
+    const source =
+      journaux.find((j) => codeJournal(j.code) === v.code) ||
+      journaux.find((j) => journalSaisieDepuisCode(j.code) === v.code);
+    return {
+      id: source?.id || v.code,
+      code: v.code,
+      libelle: v.libelle,
+      pieces,
+    };
+  });
+}
 
 export type EtatClotureExercice = {
   exercice: {

@@ -9,6 +9,7 @@ import {
   JOURNAL_REPORTS,
   construireAssistantReports,
   datesExerciceSuivant,
+  journauxPourCloture,
   type EtatClotureExercice,
   type SoldeCompteDevise,
 } from "./cloture-exercice";
@@ -143,12 +144,14 @@ export async function lireEtatClotureExercice(): Promise<EtatClotureExercice> {
       journauxClotures: row.journaux_clotures,
       journauxCloturesLe: row.journaux_clotures_le,
     },
-    journaux: journaux.rows.map((j) => ({
-      id: j.id,
-      code: j.code,
-      libelle: j.libelle,
-      pieces: Number(j.pieces || 0),
-    })),
+    journaux: journauxPourCloture(
+      journaux.rows.map((j) => ({
+        id: j.id,
+        code: j.code,
+        libelle: j.libelle,
+        pieces: Number(j.pieces || 0),
+      }))
+    ),
     assistant,
     exerciceSuivant: {
       ...suivant,

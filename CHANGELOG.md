@@ -14,7 +14,7 @@ Aucune fusion vers `main` sans accord.
 ## Web (https://dinac.stickrdc.cd)
 
 ### 0.1.45 — 20 déc. 2026
-- Menu **Clôture d’exercice** : clôture des journaux, assistant de reports à-nouveaux, ouverture de l’exercice suivant avec ces reports.
+- Menu **Clôture d’exercice** : clôture des journaux, assistant de reports à-nouveaux, ouverture de l’exercice suivant avec ces reports. Les journaux affichés sont les quatre portes DINAC, plus Reports à-nouveaux.
 - Les reports reprennent les soldes de bilan en CDF et en USD, sans conversion. Une pièce équilibre chaque devise.
 - Les charges et les produits ne sont pas reportés. Un résultat non nul est porté au compte SYCEBNL de fin d’exercice, dans la même devise.
 - Référentiel SYCEBNL : pas de FEC, pas de liasse française. Le volet Clôture de la saisie reste une pièce de fonds.
