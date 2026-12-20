@@ -2268,6 +2268,10 @@ function renderApp() {
     await window.dinac.logout();
     user = null;
     snap = null;
+    echeancesCache = null;
+    echeancesEchec = false;
+    echeancesEnCours = false;
+    assisteeCache = null;
     if (syncTimer) window.clearInterval(syncTimer);
     renderLogin();
   });

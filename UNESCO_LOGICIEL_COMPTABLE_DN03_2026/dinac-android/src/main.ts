@@ -1023,6 +1023,10 @@ function bindMenu() {
     await store.clearSession();
     user = null;
     snap = null;
+    echeancesCache = null;
+    echeancesEchec = false;
+    echeancesEnCours = false;
+    assisteeCache = null;
     menuOpen = false;
     if (syncTimer) window.clearInterval(syncTimer);
     renderLogin();
