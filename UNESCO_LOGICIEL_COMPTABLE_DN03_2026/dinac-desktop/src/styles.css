@@ -510,9 +510,9 @@ th.num {
 }
 .conn-banner span { opacity: 0.95; font-size: 0.85rem; }
 .conn-banner.online {
-  background: rgba(0, 186, 124, 0.18);
-  border-bottom-color: #00ba7c;
-  color: #b8ffe0;
+  background: #0f7a56;
+  border-bottom-color: #0b5c40;
+  color: #ffffff;
 }
 .conn-banner.offline {
   background: rgba(244, 162, 97, 0.2);

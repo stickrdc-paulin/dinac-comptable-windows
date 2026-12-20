@@ -270,9 +270,9 @@ label {
 }
 
 .conn-banner.online {
-  background: rgba(0, 186, 124, 0.18);
-  border-bottom-color: var(--ok);
-  color: #b8ffe0;
+  background: #0f7a56;
+  border-bottom-color: #0b5c40;
+  color: #ffffff;
 }
 
 .conn-banner.offline {
