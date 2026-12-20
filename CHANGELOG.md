@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.75 — 20 déc. 2026
+- Plan : nature du compte, soldes CDF et USD, filtre par classe, bouton Interroger vers le grand livre.
+- Clôture : contrôles avant clôture (brouillard et pièces non équilibrées), journal Reports à-nouveaux toujours visible, export CSV. L’exercice 2026 reste ouvert.
+- États : le numéro de compte ouvre le grand livre. Impression des cinq états. CDF et USD restent séparés.
+- Cette version ne clôture pas 2026 et ne change pas le plan SYCEBNL.
+
 ### 0.1.74 — 20 déc. 2026
 - Saisie assistée : seule porte de saisie. Saisie d’écritures n’est plus une seconde porte ; `/ecritures` ouvre la Saisie assistée.
 - Journaux de départ : Banque, Caisse, Mobile Money, Opérations diverses, Reports à-nouveaux. Un journal créé ensuite s’ajoute seul.

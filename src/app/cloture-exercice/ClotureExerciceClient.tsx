@@ -7,6 +7,7 @@ import { formatMontantDevise, type DeviseCode } from "@/lib/currency";
 import type { EtatClotureExercice } from "@/lib/cloture-exercice";
 import { codeJournalAffiche } from "@/lib/saisie-journal";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
+import { BoutonCsv } from "@/components/BoutonCsv";
 
 function fmt(n: number, devise: DeviseCode) {
   return formatMontantDevise(n, devise);
@@ -122,8 +123,21 @@ export function ClotureExerciceClient({
 
   return (
     <>
-      <p className="no-print">
+      <p className="no-print actions">
         <BoutonImprimer label="Imprimer la clôture" />
+        <BoutonCsv
+          label="Exporter la clôture CSV"
+          nomFichier="cloture-exercice.csv"
+          entetes={["compte", "libelle", "devise", "projet", "debit", "credit"]}
+          lignes={lignes.map((l) => [
+            l.numero,
+            l.libelle,
+            l.devise,
+            l.projetCode || "",
+            l.debit,
+            l.credit,
+          ])}
+        />
       </p>
       <div className="panel">
         <h2>Exercice en cours</h2>
@@ -146,6 +160,62 @@ export function ClotureExerciceClient({
           FEC ni de liasse française. Le volet Clôture de la saisie reste une
           pièce de fonds, distincte de cette clôture d’exercice.
         </p>
+      </div>
+
+      <div className="panel">
+        <h2>Contrôles avant clôture</h2>
+        <p className="page-sub">
+          Avant de clôturer les journaux, le brouillard et l’équilibre des
+          pièces sont vérifiés. Ces contrôles n’écrivent rien dans les livres.
+        </p>
+        {etat.controles ? (
+          <>
+            <p>
+              Brouillard :{" "}
+              <strong>
+                {etat.controles.brouillard === 0
+                  ? "aucune pièce en attente"
+                  : `${etat.controles.brouillard} pièce${
+                      etat.controles.brouillard > 1 ? "s" : ""
+                    } en attente`}
+              </strong>
+            </p>
+            {etat.controles.piecesNonEquilibrees.length === 0 ? (
+              <p>Pièces : toutes équilibrées dans chaque devise.</p>
+            ) : (
+              <>
+                <p>
+                  Pièces non équilibrées :{" "}
+                  <strong>{etat.controles.piecesNonEquilibrees.length}</strong>
+                </p>
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Pièce</th>
+                      <th>Journal</th>
+                      <th>Date</th>
+                      <th className="num">Écart CDF</th>
+                      <th className="num">Écart USD</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {etat.controles.piecesNonEquilibrees.map((p) => (
+                      <tr key={`${p.piece}-${p.journal}-${p.date}`}>
+                        <td>{p.piece}</td>
+                        <td>{codeJournalAffiche(p.journal)}</td>
+                        <td>{p.date}</td>
+                        <td className="num">{fmt(p.ecartCdf, "CDF")}</td>
+                        <td className="num">{fmt(p.ecartUsd, "USD")}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
+          </>
+        ) : (
+          <p>Aucun exercice ouvert.</p>
+        )}
       </div>
 
       <div className="panel">
@@ -285,9 +355,7 @@ export function ClotureExerciceClient({
             </tr>
           </thead>
           <tbody>
-            {etat.journaux
-              .filter((j) => j.code !== "AN" || j.pieces > 0)
-              .map((j) => (
+            {etat.journaux.map((j) => (
                 <tr key={j.id}>
                   <td>{codeJournalAffiche(j.code)}</td>
                   <td>{j.libelle}</td>
