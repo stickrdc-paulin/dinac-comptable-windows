@@ -155,6 +155,7 @@ Sans certificat **EV Code Signing**, Windows affiche **éditeur inconnu** malgr�
 
 Aligné sur le web ${version} (https://dinac.stickrdc.cd).
 
+- Grand livre, balance et états : filtres projet, fonds et bailleur. Les colonnes N−1 des états suivent le même filtre.
 - Droits de journal : tant que les droits n’ont pas été lus, la saisie locale reste fermée. Un compte restreint n’est plus traité comme non restreint.
 - Au démarrage Windows, les droits sont relus une fois la connexion connue.
 - CDF et USD restent séparés

@@ -1,4 +1,4 @@
-/** Alignement Windows 0.1.63 : droits de journal absents = saisie fermée jusqu’à lecture. */
+/** Alignement Windows 0.1.64 : filtres projet, fonds et bailleur sur grand livre, balance et états. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   AC: "Sorties de trésorerie",

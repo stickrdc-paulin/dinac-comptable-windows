@@ -33,6 +33,10 @@ const { computeEmploisRessources } = require(
   path.join(sycebnlDir, "emplois-ressources.cjs")
 );
 const {
+  filtrerEcrituresParAxes,
+  filtresActifs,
+} = require("./filtre-axes.cjs");
+const {
   computeBilanSycebnl,
   appliquerComparatifN1,
   bilanToCsv,
@@ -235,8 +239,8 @@ function createLocalStore(getRoot) {
     return Math.round(Number(n || 0) * 100) / 100;
   }
 
-  function computeBalance() {
-    const ecritures = loadEntity("ecritures");
+  function computeBalance(filtres) {
+    const ecritures = filtrerEcrituresParAxes(loadEntity("ecritures"), filtres);
     const comptes = loadEntity("comptes");
     const map = new Map();
     for (const c of comptes) {
@@ -265,8 +269,8 @@ function createLocalStore(getRoot) {
       .sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
   }
 
-  function computeGrandLivre(compteId) {
-    const ecritures = loadEntity("ecritures");
+  function computeGrandLivre(compteId, filtres) {
+    const ecritures = filtrerEcrituresParAxes(loadEntity("ecritures"), filtres);
     const mouvements = [];
     for (const e of ecritures) {
       for (const l of e.lignes || []) {
@@ -326,18 +330,19 @@ function createLocalStore(getRoot) {
     return { courant, n1, exercices };
   }
 
-  function computeEtats() {
+  function computeEtats(filtres) {
     const comptes = loadEntity("comptes");
     const profil = loadEntity("profil");
     const axes = loadEntity("axes");
-    const allEcritures = loadEntity("ecritures");
+    const allEcritures = filtrerEcrituresParAxes(loadEntity("ecritures"), filtres);
     const { courant, n1 } = pickExercicesCourantEtN1();
     let ecrituresN = filterEcrituresExercice(allEcritures, courant);
     if (
       courant &&
       ecrituresN.length === 0 &&
       (allEcritures || []).length > 0 &&
-      !n1
+      !n1 &&
+      !filtresActifs(filtres)
     ) {
       // Un seul exercice : conserver l’historique local même sans exercice_id
       ecrituresN = allEcritures;
@@ -346,7 +351,7 @@ function createLocalStore(getRoot) {
       ? filterEcrituresExercice(allEcritures, n1)
       : [];
 
-    const balance = computeBalance();
+    const balance = computeBalance(filtres);
     const byId = new Map(comptes.map((c) => [c.id, c]));
     let charges = 0;
     let produits = 0;
@@ -705,13 +710,13 @@ function createLocalStore(getRoot) {
     return { record, pending: readOutbox().length };
   }
 
-  function exportCsv(type) {
+  function exportCsv(type, filtres) {
     if (type === "bilan") {
-      const etats = computeEtats();
+      const etats = computeEtats(filtres);
       return bilanToCsv(etats.bilan);
     }
     if (type === "cdr" || type === "emplois-ressources") {
-      const etats = computeEtats();
+      const etats = computeEtats(filtres);
       const er = etats.emploisRessources || {};
       const labelEmplois =
         type === "emplois-ressources" ? "emplois" : "charges";
@@ -740,7 +745,7 @@ function createLocalStore(getRoot) {
       return lines.join("\n");
     }
     if (type === "compte-exploitation") {
-      const ce = computeEtats().compteExploitation || {};
+      const ce = computeEtats(filtres).compteExploitation || {};
       const lines = ["cote;numero;libelle;montant"];
       for (const l of ce.lignesCharges || []) {
         lines.push(`charges;${l.numero};${l.libelle};${roundMoney(l.montant)}`);
@@ -756,7 +761,7 @@ function createLocalStore(getRoot) {
       return lines.join("\n");
     }
     if (type === "reco-tresorerie") {
-      const rt = computeEtats().recoTresorerie || {};
+      const rt = computeEtats(filtres).recoTresorerie || {};
       const lines = [
         "numero;libelle;famille;ouverture;debits;credits;cloture",
       ];
@@ -768,7 +773,7 @@ function createLocalStore(getRoot) {
       return lines.join("\n");
     }
     if (type === "execution-budgetaire") {
-      const eb = computeEtats().executionBudgetaire || {};
+      const eb = computeEtats(filtres).executionBudgetaire || {};
       const lines = [
         "code;libelle;prefixe;previsionnel;realise;ecart;taux_pct",
       ];
@@ -780,7 +785,7 @@ function createLocalStore(getRoot) {
       return lines.join("\n");
     }
     if (type === "balance") {
-      const rows = computeBalance();
+      const rows = computeBalance(filtres);
       const lines = ["numero;libelle;debit;credit;solde"];
       for (const r of rows) {
         lines.push(

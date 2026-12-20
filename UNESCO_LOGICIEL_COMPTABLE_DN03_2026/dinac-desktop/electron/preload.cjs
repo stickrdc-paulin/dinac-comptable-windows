@@ -28,7 +28,10 @@ contextBridge.exposeInMainWorld("dinac", {
   exportDay: (jour) => ipcRenderer.invoke("day:export", { jour }),
   importDay: () => ipcRenderer.invoke("day:import"),
   snapshot: () => ipcRenderer.invoke("modules:snapshot"),
-  grandLivre: (compteId) => ipcRenderer.invoke("modules:grandLivre", compteId),
+  grandLivre: (compteId, filtres) =>
+    ipcRenderer.invoke("modules:grandLivre", { compteId, filtres }),
+  consultationAxes: (filtres) =>
+    ipcRenderer.invoke("modules:consultationAxes", filtres),
   createEcriture: (payload) =>
     ipcRenderer.invoke("modules:createEcriture", payload),
   createTiers: (payload) => ipcRenderer.invoke("modules:createTiers", payload),
@@ -38,7 +41,8 @@ contextBridge.exposeInMainWorld("dinac", {
     ipcRenderer.invoke("modules:setLignePointe", payload),
   openPieceJointe: (chemin) =>
     ipcRenderer.invoke("modules:openPieceJointe", chemin),
-  exportCsv: (type) => ipcRenderer.invoke("modules:exportCsv", type),
+  exportCsv: (type, filtres) =>
+    ipcRenderer.invoke("modules:exportCsv", type, filtres),
   apiRequest: (payload) => ipcRenderer.invoke("api:request", payload),
   saveTauxCache: (data) => ipcRenderer.invoke("cache:saveTaux", data),
   saveBudgetCache: (data) => ipcRenderer.invoke("cache:saveBudget", data),
