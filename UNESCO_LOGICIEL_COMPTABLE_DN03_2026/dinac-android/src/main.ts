@@ -748,7 +748,8 @@ function moduleBody(): string {
   }
 
   if (moduleId === "etats-suivi") {
-    return htmlEtatsSuivi(s, suiviVue, suiviTiersId, esc, moneyDev, journalLibelleAvecCode);
+    const echeances = ((echeancesCache || {}) as { echeances?: unknown[] }).echeances || [];
+    return htmlEtatsSuivi(s, suiviVue, suiviTiersId, esc, moneyDev, journalLibelleAvecCode, echeances as never);
   }
 
   if (moduleId === "lettrage-comptes") {
@@ -852,19 +853,19 @@ function moduleBody(): string {
   }
 
   if (moduleId === "saisie-assistee") {
-    const brouillard = (assisteeCache?.brouillard || []) as { libelle?: string; date_ecriture?: string; journal_code?: string }[];
+    const brouillard = (assisteeCache?.brouillard || []) as { libelle?: string; date_ecriture?: string; journal_code?: string; motif_absence?: string | null; piece_jointe_nom?: string | null }[];
     const modeles = (assisteeCache?.modeles || []) as { code?: string; libelle?: string; journal_code?: string }[];
     const abonnements = (assisteeCache?.abonnements || []) as { libelle?: string; periodicite?: string }[];
     return `<h2>Saisie assistée</h2>
-      <p class="hint">Brouillard, modèles et abonnements. Une pièce n’entre dans les livres qu’après validation. CDF et USD restent séparés.</p>
+      <p class="hint">Brouillard, modèles et abonnements. Une pièce n’entre dans les livres qu’après validation. CDF et USD restent séparés. Au brouillard, une pièce jointe ou un motif d’absence accompagne la pièce. Une extourne se prépare sur le web et n’entre dans les livres qu’après validation.</p>
       ${online ? "" : `<p class="hint">Internet requis pour charger le brouillard.</p>`}
       <button type="button" class="secondary" id="btn-load-assistee">Actualiser</button>
       <h3>Brouillard</h3>
-      <table><thead><tr><th>Date</th><th>Journal</th><th>Libellé</th></tr></thead>
+      <table><thead><tr><th>Date</th><th>Journal</th><th>Libellé</th><th>Justificatif</th></tr></thead>
       <tbody>${
         brouillard
-          .map((b) => `<tr><td>${esc(b.date_ecriture || "")}</td><td>${esc(journalLibelleAvecCode(b.journal_code || ""))}</td><td>${esc(b.libelle || "")}</td></tr>`)
-          .join("") || `<tr><td colspan="3">Aucune pièce au brouillard.</td></tr>`
+          .map((b) => `<tr><td>${esc(b.date_ecriture || "")}</td><td>${esc(journalLibelleAvecCode(b.journal_code || ""))}</td><td>${esc(b.libelle || "")}</td><td>${esc(b.piece_jointe_nom || b.motif_absence || "—")}</td></tr>`)
+          .join("") || `<tr><td colspan="4">Aucune pièce au brouillard.</td></tr>`
       }</tbody></table>
       <h3>Modèles</h3>
       <table><thead><tr><th>Code</th><th>Libellé</th><th>Journal</th></tr></thead>
@@ -1410,6 +1411,7 @@ function bindAlignementEvents() {
     void loadAssistee(true);
   });
   if (moduleId === "saisie-assistee" && online && !assisteeCache) void loadAssistee(false);
+  if (moduleId === "etats-suivi" && online && !echeancesCache) void loadEcheances(false);
   const jnlFilter = document.getElementById("jnl-filter") as HTMLSelectElement | null;
   jnlFilter?.addEventListener("change", () => {
     journalFilterPorte = jnlFilter.value || null;

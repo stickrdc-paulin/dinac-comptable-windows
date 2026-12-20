@@ -57,6 +57,16 @@ export type MouvementLocal = {
   piece: string;
   compte: string;
   ligneId: string;
+  ecritureId: string;
+  dateEcheance: string;
+};
+
+export type EcheanceLocale = {
+  ecriture_constatation_id?: string | null;
+  ecritureConstatationId?: string | null;
+  date_echeance?: string | null;
+  dateEcheance?: string | null;
+  regle?: boolean;
 };
 
 function deviseNative(value: string | undefined): "CDF" | "USD" {
@@ -72,6 +82,38 @@ function joursEntre(debut: string, fin: string): number {
   const b = Date.parse(`${fin}T00:00:00Z`);
   if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return 0;
   return Math.round((b - a) / 86400000);
+}
+
+function estRemiseAZero(m: MouvementLocal): boolean {
+  const t = `${m.piece || ""} ${m.libelle || ""}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  return (
+    t.includes("reset-tresorerie") ||
+    t.includes("cp-reset") ||
+    t.includes("remise a zero tresorerie") ||
+    t.includes("contrepass reset")
+  );
+}
+
+function dateAge(m: MouvementLocal): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(m.dateEcheance) ? m.dateEcheance : m.date;
+}
+
+function rattacherEcheances(mouvements: MouvementLocal[], echeances: EcheanceLocale[]): MouvementLocal[] {
+  const parEcriture = new Map<string, string>();
+  for (const echeance of echeances) {
+    const id = String(echeance.ecriture_constatation_id || echeance.ecritureConstatationId || "").trim();
+    const date = String(echeance.date_echeance || echeance.dateEcheance || "").trim();
+    if (!id || echeance.regle || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const actuelle = parEcriture.get(id);
+    if (!actuelle || date < actuelle) parEcriture.set(id, date);
+  }
+  return mouvements.map((m) => {
+    const dateEcheance = m.ecritureId ? parEcriture.get(m.ecritureId) || "" : "";
+    return dateEcheance ? { ...m, dateEcheance } : m;
+  });
 }
 
 export function dateDuJour(): string {
@@ -118,6 +160,8 @@ export function mouvementsDesTiers(snap: Snap): MouvementLocal[] {
           piece: String(e.piece || ""),
           compte: String(compte?.numero || ""),
           ligneId: String(l.id || ""),
+          ecritureId: String(e.id || ""),
+          dateEcheance: "",
         });
       }
     }
@@ -146,6 +190,8 @@ export function mouvementsDuCompte(snap: Snap, compteId: string): MouvementLocal
         piece: String(e.piece || ""),
         compte: String(compte?.numero || ""),
         ligneId: String(l.id || `${e.id || ""}:${out.length}`),
+        ecritureId: String(e.id || ""),
+        dateEcheance: "",
       });
     }
   }
@@ -239,10 +285,11 @@ export function htmlEtatsSuivi(
   tiersId: string,
   esc: (s: string) => string,
   moneyDev: (n: number, devise?: string) => string,
-  journalLabel: (code: string) => string
+  journalLabel: (code: string) => string,
+  echeances: EcheanceLocale[] = []
 ): string {
   const jour = dateDuJour();
-  const mouvements = mouvementsDesTiers(snap);
+  const mouvements = rattacherEcheances(mouvementsDesTiers(snap), echeances);
   const vues: { id: VueSuivi; label: string }[] = [
     { id: "balance-tiers", label: "Balance des tiers" },
     { id: "grand-livre-tiers", label: "Grand livre des tiers" },
@@ -276,10 +323,10 @@ export function htmlEtatsSuivi(
   } else if (vue === "balance-agee") {
     const map = new Map<string, { tiersId: string; devise: "CDF" | "USD"; a: number; b: number; c: number; d: number; total: number }>();
     for (const m of mouvements) {
-      if (m.lettrage.trim()) continue;
+      if (m.lettrage.trim() || estRemiseAZero(m)) continue;
       const montant = roundMoney(m.debit - m.credit);
       if (Math.abs(montant) < 0.009) continue;
-      const jours = joursEntre(m.date, jour);
+      const jours = joursEntre(dateAge(m), jour);
       const cle = `${m.tiersId}|${m.devise}`;
       const actuel = map.get(cle) || { tiersId: m.tiersId, devise: m.devise, a: 0, b: 0, c: 0, d: 0, total: 0 };
       if (jours <= 30) actuel.a = roundMoney(actuel.a + montant);
@@ -290,7 +337,7 @@ export function htmlEtatsSuivi(
       map.set(cle, actuel);
     }
     const lignes = [...map.values()].filter((l) => Math.abs(l.total) > 0.009);
-    corps = `<p class="page-sub">Montants encore ouverts, rangés selon l’âge de la date d’écriture.</p>
+    corps = `<p class="page-sub">Montants encore ouverts. L’âge part de la date d’échéance lorsqu’une échéance ouverte est liée à l’écriture, sinon de la date d’écriture. Les remises à zéro de trésorerie n’entrent pas dans ce classement.</p>
       <table><thead><tr><th>Tiers</th><th>Devise</th><th class="num">0 à 30</th><th class="num">31 à 60</th><th class="num">61 à 90</th><th class="num">Plus de 90</th><th class="num">Total</th></tr></thead><tbody>${
         lignes
           .map(
@@ -301,15 +348,16 @@ export function htmlEtatsSuivi(
       }</tbody></table>`;
   } else if (vue === "echeancier") {
     const lignes = mouvements
-      .filter((m) => !m.lettrage.trim() && Math.abs(m.debit - m.credit) > 0.009)
-      .sort((a, b) => a.date.localeCompare(b.date) || a.numero - b.numero);
-    corps = `<table><thead><tr><th>Date</th><th class="num">Jours</th><th>Tiers</th><th>Journal</th><th>Pièce</th><th>Libellé</th><th>Devise</th><th class="num">Montant ouvert</th></tr></thead><tbody>${
+      .filter((m) => !m.lettrage.trim() && !estRemiseAZero(m) && Math.abs(m.debit - m.credit) > 0.009)
+      .sort((a, b) => dateAge(a).localeCompare(dateAge(b)) || a.date.localeCompare(b.date) || a.numero - b.numero);
+    corps = `<p class="page-sub">L’âge suit la date d’échéance liée, sinon la date d’écriture. Les remises à zéro de trésorerie n’apparaissent pas ici.</p>
+      <table><thead><tr><th>Date d’écriture</th><th>Échéance</th><th>Âge depuis</th><th class="num">Jours</th><th>Tiers</th><th>Journal</th><th>Pièce</th><th>Libellé</th><th>Devise</th><th class="num">Montant ouvert</th></tr></thead><tbody>${
       lignes
         .map(
           (m) =>
-            `<tr><td>${esc(m.date)}</td><td class="num">${joursEntre(m.date, jour)}</td><td>${esc(nomTiers(snap, m.tiersId))}</td><td>${esc(journalLabel(m.journal))}</td><td>${esc(m.piece || "—")}</td><td>${esc(m.libelle)}</td><td>${esc(m.devise)}</td><td class="num">${esc(moneyDev(roundMoney(m.debit - m.credit), m.devise))}</td></tr>`
+            `<tr><td>${esc(m.date)}</td><td>${esc(m.dateEcheance || "—")}</td><td>${m.dateEcheance ? "échéance" : "date d’écriture"}</td><td class="num">${joursEntre(dateAge(m), jour)}</td><td>${esc(nomTiers(snap, m.tiersId))}</td><td>${esc(journalLabel(m.journal))}</td><td>${esc(m.piece || "—")}</td><td>${esc(m.libelle)}</td><td>${esc(m.devise)}</td><td class="num">${esc(moneyDev(roundMoney(m.debit - m.credit), m.devise))}</td></tr>`
         )
-        .join("") || `<tr><td colspan="8">Aucun mouvement de tiers encore ouvert.</td></tr>`
+        .join("") || `<tr><td colspan="10">Aucun mouvement de tiers encore ouvert.</td></tr>`
     }</tbody></table>`;
   } else if (vue === "grand-livre-tiers" || vue === "justificatif") {
     const tiers = (snap.tiers || []).filter((t) => t.actif !== false && t.id);
@@ -377,7 +425,7 @@ export function htmlEtatsSuivi(
     }</tbody></table>`;
   }
   return `<h2>États de suivi</h2>
-    <p class="page-sub">Grand livre et balance des tiers, balance âgée, échéancier, justificatif de solde et soldes par projet. CDF et USD restent séparés. Cet écran n’écrit aucune pièce. Au ${esc(jour)}.</p>
+    <p class="page-sub">Grand livre et balance des tiers, balance âgée, échéancier, justificatif de solde et soldes par projet. CDF et USD restent séparés. L’âge part de la date d’échéance lorsqu’une échéance ouverte est liée à l’écriture, sinon de la date d’écriture. Les remises à zéro de trésorerie restent hors de la balance âgée et de l’échéancier. Cet écran n’écrit aucune pièce. Au ${esc(jour)}.</p>
     <div class="actions">${nav}</div>
     ${corps}`;
 }

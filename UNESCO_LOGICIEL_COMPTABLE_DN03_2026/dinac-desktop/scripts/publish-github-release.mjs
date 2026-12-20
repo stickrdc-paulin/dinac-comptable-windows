@@ -153,14 +153,13 @@ Sans certificat **EV Code Signing**, Windows affiche **éditeur inconnu** malgr�
 
   const notes = `DINAC Comptable Windows ${version}
 
-Aligné sur le web 0.1.54 (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.55 (https://dinac.stickrdc.cd).
 
-- Menus du web : saisie assistée, clôture d’exercice, lettrage des comptes, relances, états de suivi
-- Lettrage des comptes : pré-lettrage d’un compte du plan, codes provisoires en minuscules
-- Un écart de règlement dans la même devise peut être proposé, sans conversion CDF/USD
-- Relances : texte de relance préparé. Rien n’est envoyé, rien n’est lettré
-- Clôture d’exercice : réévaluation des devises, soldes USD inchangés, écart seulement en CDF
-- Reports à-nouveaux : chaque ligne montre le projet d’origine
+- États de suivi : l’âge part de la date d’échéance lorsqu’une échéance ouverte est liée à l’écriture, sinon de la date d’écriture
+- L’échéancier et la balance âgée laissent de côté les remises à zéro de trésorerie
+- Saisie assistée : le brouillard montre la pièce jointe ou le motif d’absence
+- Une extourne se prépare sur le web et n’entre dans les livres qu’après validation
+- Lettrage des comptes, relances et clôture d’exercice restent disponibles
 - Le compte Lecteur ouvre l’écran sans s’arrêter sur le bouton Importer, réservé aux rôles qui écrivent
 - Journaux affichés avec les codes ET, ST, OI, OD et AN
 - CDF et USD restent séparés. L’écran de clôture n’écrit rien sans confirmation
