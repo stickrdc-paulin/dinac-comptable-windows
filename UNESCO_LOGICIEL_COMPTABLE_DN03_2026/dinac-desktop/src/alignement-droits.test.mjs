@@ -4,6 +4,7 @@ import {
   droitsJournauxCharges,
   journalPorteOuvert,
   journauxAutorisesSaisie,
+  journauxVisiblesConsultation,
   journauxVisiblesSaisie,
 } from "./alignement.ts";
 
@@ -29,6 +30,13 @@ describe("droits de journal locaux", () => {
     assert.deepEqual(
       journauxVisiblesSaisie(journaux).map((j) => j.code),
       ["BQ", "CA", "MM", "OD", "AN", "SA"]
+    );
+  });
+
+  it("garde en consultation les journaux historiques", () => {
+    assert.deepEqual(
+      journauxVisiblesConsultation(journaux).map((j) => j.code),
+      ["BQ", "CA", "MM", "OD", "AN", "AC", "SA", "VE"]
     );
   });
 

@@ -1,4 +1,4 @@
-/** Alignement Android 0.1.65 : grand livre en CDF ou USD, filtres projet, fonds et bailleur. */
+/** Alignement Android 0.1.71 : Saisie assistée seule porte, journaux réels. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   BQ: "Banque",
@@ -6,8 +6,8 @@ export const LIBELLES_JOURNAUX: Record<string, string> = {
   MM: "Mobile Money",
   OD: "Opérations diverses",
   AN: "Reports à-nouveaux",
-  AC: "Achats",
-  VE: "Ventes",
+  AC: "Sorties de trésorerie",
+  VE: "Entrées de trésorerie",
   TR: "Trésorerie",
 };
 
@@ -31,6 +31,9 @@ export function journalSaisieDepuisCode(code: string): string {
 export function libelleJournalAffiche(code: string, libelle?: string): string {
   const c = journalSaisieDepuisCode(code);
   const nom = String(libelle || "").trim();
+  if ((c === "VE" || c === "AC") && (!nom || /ventes|achats/i.test(nom))) {
+    return LIBELLES_JOURNAUX[c] || nom || c;
+  }
   if (nom && !/^(ventes|achats|ventes \(legacy\))$/i.test(nom)) return nom;
   return LIBELLES_JOURNAUX[c] || nom || c;
 }
@@ -51,6 +54,25 @@ export function journauxVisiblesSaisie(
   for (const journal of journaux) {
     const code = codeJournal(journal.code);
     if (!code || HORS_PORTE.has(code) || vus.has(code)) continue;
+    vus.add(code);
+    visibles.push({ code, libelle: libelleJournalAffiche(code, journal.libelle) });
+  }
+  const rang = (code: string) => {
+    const i = (ORDRE_JOURNAUX as readonly string[]).indexOf(code);
+    return i >= 0 ? i : 100;
+  };
+  return visibles.sort((a, b) => rang(a.code) - rang(b.code) || a.code.localeCompare(b.code));
+}
+
+/** Consultation : journaux déjà présents, y compris ceux qui portent des pièces historiques. */
+export function journauxVisiblesConsultation(
+  journaux: { code: string; libelle?: string }[]
+): { code: string; libelle: string }[] {
+  const vus = new Set<string>();
+  const visibles: { code: string; libelle: string }[] = [];
+  for (const journal of journaux) {
+    const code = codeJournal(journal.code);
+    if (!code || code === "TR" || vus.has(code)) continue;
     vus.add(code);
     visibles.push({ code, libelle: libelleJournalAffiche(code, journal.libelle) });
   }

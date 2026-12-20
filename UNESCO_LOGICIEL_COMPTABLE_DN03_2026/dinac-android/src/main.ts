@@ -18,6 +18,7 @@ import {
   droitsJournauxCharges,
   journalPorteOuvert,
   journauxAutorisesSaisie,
+  journauxVisiblesConsultation,
   journauxVisiblesSaisie,
   libelleJournalAffiche,
   mouvementsTiers,
@@ -575,7 +576,7 @@ function moduleBody(): string {
   }
 
   if (moduleId === "journaux") {
-    const portes = journauxVisiblesSaisie(s.journaux || []);
+    const portes = journauxVisiblesConsultation(s.journaux || []);
     const selectedPorte = journalFilterPorte || portes[0]?.code || "OD";
     const pieces = piecesDuPorte(s.ecritures || [], s.journaux || [], selectedPorte).slice(0, 80);
     return `<h2>Journaux</h2>
