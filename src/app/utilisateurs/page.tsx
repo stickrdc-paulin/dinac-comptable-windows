@@ -2,10 +2,12 @@ import { AppFrame } from "@/components/AppFrame";
 import { getCurrentUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { canManageUsers, type Role } from "@/lib/roles";
+import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { UtilisateursClient } from "./UtilisateursClient";
 
 export default async function UtilisateursPage() {
   const user = await getCurrentUser();
+  await ensureSycebnlSchema();
   const res = await query<{
     id: string;
     login: string;
@@ -37,6 +39,17 @@ export default async function UtilisateursPage() {
      ORDER BY cree_le ASC`
   );
 
+  const droits = await query<{ utilisateur_id: string; journal_code: string }>(
+    `SELECT utilisateur_id::text, journal_code FROM utilisateur_journaux`
+  );
+  const journauxParUser: Record<string, string[]> = {};
+  for (const row of droits.rows) {
+    journauxParUser[row.utilisateur_id] = [
+      ...(journauxParUser[row.utilisateur_id] || []),
+      row.journal_code,
+    ];
+  }
+
   return (
     <AppFrame>
       <h1>Droits / utilisateurs</h1>
@@ -57,6 +70,7 @@ export default async function UtilisateursPage() {
         }))}
         canManage={user ? canManageUsers(user.role) : false}
         currentUserId={user?.id || ""}
+        journauxParUser={journauxParUser}
       />
     </AppFrame>
   );

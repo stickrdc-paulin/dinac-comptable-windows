@@ -12,6 +12,7 @@ import {
   grandLivreDesTiers,
   justificatifDeSolde,
   rattacherEcheances,
+  soldesParAxe,
   soldesParProjet,
   type MouvementSuivi,
 } from "@/lib/etats-suivi";
@@ -24,7 +25,7 @@ const VUES = [
   { id: "balance-agee", label: "Balance âgée" },
   { id: "echeancier", label: "Échéancier" },
   { id: "justificatif", label: "Justificatif de solde" },
-  { id: "analytique", label: "Soldes par projet" },
+  { id: "analytique", label: "Soldes analytiques" },
 ] as const;
 
 type VueId = (typeof VUES)[number]["id"];
@@ -44,7 +45,7 @@ export default async function EtatsSuiviPage({
   const aujourdhui = dateDuJourLubumbashi();
   await ensureSycebnlSchema();
 
-  const [tiers, mouvementsBruts, projets, mouvementsProjet, echeances] = await Promise.all([
+  const [tiers, mouvementsBruts, projets, mouvementsProjet, axesFonds, mouvementsFonds, axesBailleur, mouvementsBailleur, echeances] = await Promise.all([
     query<{ id: string; code: string; nom: string; type_tiers: string }>(
       `SELECT id, code, nom, type_tiers FROM tiers WHERE actif = TRUE ORDER BY code`
     ),
@@ -105,6 +106,36 @@ export default async function EtatsSuiviPage({
               COALESCE(NULLIF(l.devise, ''), 'CDF') AS devise
        FROM lignes_ecriture l`
     ),
+    query<{ id: string; code: string; libelle: string }>(
+      `SELECT id, code, libelle FROM axes_analytiques
+       WHERE type_axe = 'fonds' AND actif = TRUE
+       ORDER BY code`
+    ),
+    query<{
+      axe_id: string | null;
+      debit: string;
+      credit: string;
+      devise: string;
+    }>(
+      `SELECT l.axe_fonds_id::text AS axe_id, l.debit::text, l.credit::text,
+              COALESCE(NULLIF(l.devise, ''), 'CDF') AS devise
+       FROM lignes_ecriture l`
+    ),
+    query<{ id: string; code: string; libelle: string }>(
+      `SELECT id, code, libelle FROM axes_analytiques
+       WHERE type_axe = 'bailleur' AND actif = TRUE
+       ORDER BY code`
+    ),
+    query<{
+      axe_id: string | null;
+      debit: string;
+      credit: string;
+      devise: string;
+    }>(
+      `SELECT l.axe_bailleur_id::text AS axe_id, l.debit::text, l.credit::text,
+              COALESCE(NULLIF(l.devise, ''), 'CDF') AS devise
+       FROM lignes_ecriture l`
+    ),
     query<{
       id: string;
       libelle: string;
@@ -149,13 +180,16 @@ export default async function EtatsSuiviPage({
     return t ? `${t.code} — ${t.nom}` : id;
   };
   const projetNom = new Map(projets.rows.map((p) => [p.id, `${p.code} — ${p.libelle}`]));
+  const fondsNom = new Map(axesFonds.rows.map((p) => [p.id, `${p.code} — ${p.libelle}`]));
+  const bailleurNom = new Map(axesBailleur.rows.map((p) => [p.id, `${p.code} — ${p.libelle}`]));
 
   return (
     <AppFrame>
       <h1>États de suivi</h1>
       <p className="page-sub">
         Grand livre et balance des tiers, balance âgée, échéancier,
-        justificatif de solde et soldes par projet. Les mouvements du tiers
+        justificatif de solde et soldes analytiques par projet, fonds et
+        bailleur. Les mouvements du tiers
         ou de son compte collectif sont repris, lorsque ce compte n’est
         utilisé que par ce tiers. CDF et USD restent séparés.
         Cet écran n’écrit aucune pièce. Au {aujourdhui}.
@@ -258,17 +292,50 @@ export default async function EtatsSuiviPage({
       ) : null}
 
       {vue === "analytique" ? (
-        <TableProjets
-          lignes={soldesParProjet(
-            mouvementsProjet.rows.map((m) => ({
-              projetId: m.projet_id || "",
-              debit: Number(m.debit || 0),
-              credit: Number(m.credit || 0),
-              devise: m.devise,
-            }))
-          )}
-          projetNom={projetNom}
-        />
+        <>
+          <h2>Soldes par projet</h2>
+          <TableProjets
+            lignes={soldesParProjet(
+              mouvementsProjet.rows.map((m) => ({
+                projetId: m.projet_id || "",
+                debit: Number(m.debit || 0),
+                credit: Number(m.credit || 0),
+                devise: m.devise,
+              }))
+            )}
+            projetNom={projetNom}
+            colonne="Projet"
+            sansLibelle="Sans projet"
+          />
+          <h2>Soldes par fonds</h2>
+          <TableProjets
+            lignes={soldesParAxe(
+              mouvementsFonds.rows.map((m) => ({
+                axeId: m.axe_id || "",
+                debit: Number(m.debit || 0),
+                credit: Number(m.credit || 0),
+                devise: m.devise,
+              }))
+            )}
+            projetNom={fondsNom}
+            colonne="Fonds"
+            sansLibelle="Sans fonds"
+          />
+          <h2>Soldes par bailleur</h2>
+          <TableProjets
+            lignes={soldesParAxe(
+              mouvementsBailleur.rows.map((m) => ({
+                axeId: m.axe_id || "",
+                debit: Number(m.debit || 0),
+                credit: Number(m.credit || 0),
+                devise: m.devise,
+              }))
+            )}
+            projetNom={bailleurNom}
+            colonne="Bailleur"
+            sansLibelle="Sans bailleur"
+          />
+        </>
       ) : null}
     </AppFrame>
   );
@@ -494,15 +561,19 @@ function Justificatif({
 function TableProjets({
   lignes,
   projetNom,
+  colonne = "Projet",
+  sansLibelle = "Sans projet",
 }: {
   lignes: ReturnType<typeof soldesParProjet>;
   projetNom: Map<string, string>;
+  colonne?: string;
+  sansLibelle?: string;
 }) {
   return (
     <table className="table">
       <thead>
         <tr>
-          <th>Projet</th>
+          <th>{colonne}</th>
           <th>Devise</th>
           <th>Débit</th>
           <th>Crédit</th>
@@ -517,7 +588,7 @@ function TableProjets({
         ) : (
           lignes.map((l) => (
             <tr key={`${l.projetId}-${l.devise}`}>
-              <td>{l.projetId === "sans-projet" ? "Sans projet" : projetNom.get(l.projetId) || l.projetId}</td>
+              <td>{l.projetId === "sans-projet" || l.projetId === "sans-axe" ? sansLibelle : projetNom.get(l.projetId) || l.projetId}</td>
               <td>{l.devise}</td>
               <td>{formatMontantDevise(l.debit, l.devise)}</td>
               <td>{formatMontantDevise(l.credit, l.devise)}</td>

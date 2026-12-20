@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.60 — 20 déc. 2026
+- Droits par journal : l’ordonnateur ouvre ou ferme Entrées, Sorties, Opérations internes et Opérations diverses pour chaque compte. Sans restriction, les quatre journaux restent ouverts.
+- Rapprochement bancaire : proposition automatique relevé / écriture, même montant, dates proches. Rien n’est pointé tant que la proposition n’est pas validée.
+- États de suivi : soldes analytiques par projet, par fonds et par bailleur. CDF et USD restent séparés.
+
 ### 0.1.59 — 20 déc. 2026
 - Le verrou d’exercice et l’écriture tiennent la même connexion. Une file d’écritures ne bloque plus le pool.
 - L’exercice suivant reste fermé tant que les reports ne sont pas tous écrits. Une pièce concurrente n’entre pas dans le nouvel exercice pendant l’ouverture.

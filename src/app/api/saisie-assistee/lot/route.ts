@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { abandonnerBrouillons, carteComptes, insererBrouillard, verifierLotSansDoublon } from "@/lib/saisie-assistee-db";
 import { parserLotCsv } from "@/lib/saisie-assistee";
-import { erreurJson, exigerSaisie } from "@/lib/saisie-assistee-api";
+import { erreurJson, exigerJournalSaisie, exigerSaisie } from "@/lib/saisie-assistee-api";
 
 export async function POST(req: Request) {
   const acces = await exigerSaisie();
@@ -32,6 +32,10 @@ export async function POST(req: Request) {
     }));
     if (body?.confirmerDoublon !== true) {
       await verifierLotSansDoublon(aPlacer);
+    }
+    for (const piece of aPlacer) {
+      const refusJournal = await exigerJournalSaisie(acces.user, piece.journalCode);
+      if (refusJournal) return refusJournal;
     }
     const ids: string[] = [];
     try {

@@ -1,6 +1,8 @@
 import { query } from "./db";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { createEcritureEquilibree } from "./accounting";
+import { assertJournalAutorise } from "./droits-journaux";
+import type { Role } from "./roles";
 import { CANAL_JOURNAL } from "./canal-journal";
 import { savePieceJointeLocale } from "./pieces";
 import { journalEnregistrementTreso } from "./saisie-journal";
@@ -84,6 +86,12 @@ export async function insererBrouillard(
 ): Promise<string> {
   await ensureSycebnlSchema();
   const journal = journalInterneDepuisSaisie(piece.journalCode);
+  const auteur = await query<{ role: Role }>(
+    `SELECT role FROM utilisateurs WHERE id = $1`,
+    [opts.utilisateurId]
+  );
+  if (!auteur.rows[0]) throw new Error("UTILISATEUR_INCONNU");
+  await assertJournalAutorise(opts.utilisateurId, auteur.rows[0].role, journal);
   const refus = lignesValides(piece.lignes);
   if (refus) throw new Error(refus);
   if (!piece.libelle.trim()) throw new Error("Le libellé est obligatoire.");
@@ -344,7 +352,17 @@ export async function genererAbonnementsDus(
     [aujourdhui]
   );
   let crees = 0;
+  const auteur = await query<{ role: Role }>(
+    `SELECT role FROM utilisateurs WHERE id = $1`,
+    [utilisateurId]
+  );
+  if (!auteur.rows[0]) throw new Error("UTILISATEUR_INCONNU");
   for (const abo of res.rows) {
+    try {
+      await assertJournalAutorise(utilisateurId, auteur.rows[0].role, abo.journal_code);
+    } catch {
+      continue;
+    }
     const dates = datesAbonnementDues({
       dateProchaine: abo.date_prochaine,
       dateFin: abo.date_fin,

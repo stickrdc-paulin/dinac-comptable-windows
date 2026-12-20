@@ -30,6 +30,7 @@ function totauxPiece(lignes: LigneAssistee[] | undefined): string {
 
 export function SaisieAssisteeClient({
   canWrite,
+  journauxAutorises,
   aujourdhui,
   comptes,
   projets,
@@ -40,6 +41,7 @@ export function SaisieAssisteeClient({
   recentes,
 }: {
   canWrite: boolean;
+  journauxAutorises?: string[];
   aujourdhui: string;
   comptes: Compte[];
   projets: Projet[];
@@ -232,7 +234,10 @@ export function SaisieAssisteeClient({
         <label>
           Journal
           <select value={journalCode} onChange={(e) => setJournalCode(e.target.value)}>
-            {JOURNAUX.map((j) => (
+            {(journauxAutorises && journauxAutorises.length > 0
+              ? JOURNAUX.filter((j) => journauxAutorises.includes(j))
+              : JOURNAUX
+            ).map((j) => (
               <option key={j} value={j}>
                 {journalLibelleAvecCode(j)}
               </option>

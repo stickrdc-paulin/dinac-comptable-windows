@@ -1,4 +1,6 @@
 import { query, withAdvisoryLock, withTransaction } from "./db";
+import { assertJournalAutorise } from "./droits-journaux";
+import type { Role } from "./roles";
 import { assertCanalJournal, type CanalEcriture } from "./canal-journal";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import {
@@ -121,6 +123,18 @@ export async function createEcritureEquilibree(input: {
 }) {
   assertCanalJournal(input.canal);
   await ensureSycebnlSchema();
+  if (!input.reportsAnouveau && !input.reevaluationDevises) {
+    const auteur = await query<{ role: Role }>(
+      `SELECT role FROM utilisateurs WHERE id = $1`,
+      [input.utilisateurId]
+    );
+    if (!auteur.rows[0]) throw new Error("UTILISATEUR_INCONNU");
+    await assertJournalAutorise(
+      input.utilisateurId,
+      auteur.rows[0].role,
+      input.journalCode
+    );
+  }
   const poster = () => withTransaction(async (q) => {
     const exercice = input.reportsAnouveau && input.exerciceId
       ? await q<{

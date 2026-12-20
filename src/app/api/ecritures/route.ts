@@ -160,6 +160,8 @@ export async function POST(req: Request) {
       DATE_INVALIDE:
         "Date d’écriture invalide (format attendu AAAA-MM-JJ).",
       JOURNAL_INCONNU: "Journal inconnu.",
+      JOURNAL_NON_AUTORISE:
+        "Ce journal n’est pas ouvert à votre compte. Demandez le droit à l’ordonnateur.",
       TAUX_MANQUANT:
         "Taux admin manquant. L’ordonnateur doit valider l’achat, la vente et le taux direction USD (FC pour 1 USD) dans Paramètres → Taux de change.",
       REGLEMENT_INCOMPLET:
@@ -196,6 +198,12 @@ export async function POST(req: Request) {
       PAS_OPERATION_DIVERSE:
         "Cette pièce n’est pas une opération diverse. Une opération diverse doit contenir au moins un virement interne (banque, caisse ou mobile money) et au moins une entrée ou une sortie de fonds. Une entrée seule se saisit dans Entrées de trésorerie. Une sortie seule se saisit dans Sorties de trésorerie. Un virement seul se saisit dans Opérations internes.",
     };
+    if (msg === "JOURNAL_NON_AUTORISE") {
+      return NextResponse.json(
+        { erreur: map.JOURNAL_NON_AUTORISE },
+        { status: 403 }
+      );
+    }
     let erreur = map[msg] || msg;
     if (msg.startsWith("COMPTE_INACTIF:")) {
       erreur = `Écriture refusée : le compte ${msg.slice("COMPTE_INACTIF:".length)} est inactif — le réactiver avant saisie (sinon le bilan se déséquilibre).`;
