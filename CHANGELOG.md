@@ -18,6 +18,7 @@ Aucune fusion vers `main` sans accord.
 - Les mouvements du tiers ou de son compte collectif sont repris. CDF et USD restent séparés. L’écran n’écrit aucune pièce et ne lettre rien.
 - La balance âgée range les montants encore ouverts selon l’âge de la date d’écriture : 0 à 30 jours, 31 à 60, 61 à 90, plus de 90.
 - L’échéancier montre les mouvements de tiers encore ouverts et les échéances déjà programmées.
+- La synchronisation vers Windows et Android emporte la devise de chaque ligne et le projet.
 - Conservé : lettrage des comptes, relances, saisie assistée, clôture d’exercice, codes journaux, reports à-nouveaux, SYCEBNL.
 
 ### 0.1.49 — 20 déc. 2026
