@@ -1,4 +1,4 @@
-/** Alignement Android sur le web 0.1.52 : journaux, tri, lettrage. */
+/** Alignement Android 0.1.54 sur le web 0.1.54 : journaux, tri, lettrage. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   AC: "Sorties de trésorerie",
@@ -313,9 +313,9 @@ export function estCodePreLettrage(code: string | null | undefined): boolean {
   return Boolean(c) && c === c.toLowerCase() && c !== c.toUpperCase();
 }
 
-function ouvert(m: MouvementLettrage): LigneOuverte | null {
+function ouvert(m: MouvementLettrage, compteGeneral = false): LigneOuverte | null {
   if (String(m.lettrage || "").trim()) return null;
-  if (!estMouvementTiersALettrer(m)) return null;
+  if (!compteGeneral && !estMouvementTiersALettrer(m)) return null;
   const debit = roundMoney(Number(m.debit || 0));
   const credit = roundMoney(Number(m.credit || 0));
   if (debit > 0.009 && credit > 0.009) return null;
@@ -489,7 +489,7 @@ function proposerDevise(
 
 function proposerGroupes(
   mouvements: MouvementLettrage[],
-  opts: { seuilEcart?: number; minuscules?: boolean }
+  opts: { seuilEcart?: number; minuscules?: boolean; compteGeneral?: boolean }
 ): ResultatLettrage {
   const seuil = roundMoney(opts.seuilEcart == null ? 1 : Number(opts.seuilEcart));
   const codes = new Set<string>();
@@ -497,7 +497,9 @@ function proposerGroupes(
     const code = String(m.lettrage || "").trim().toUpperCase();
     if (code) codes.add(code);
   }
-  const ouverts = mouvements.map(ouvert).filter((l): l is LigneOuverte => l != null);
+  const ouverts = mouvements
+    .map((m) => ouvert(m, Boolean(opts.compteGeneral)))
+    .filter((l): l is LigneOuverte => l != null);
   const groupes: GroupeLettrage[] = [];
   for (const devise of ["CDF", "USD"] as const) {
     groupes.push(
@@ -508,13 +510,15 @@ function proposerGroupes(
       )
     );
   }
-  const ecartes = mouvements
-    .filter((m) => !String(m.lettrage || "").trim())
-    .map((m) => {
-      const motif = motifEcartement(m);
-      return motif ? { ligneId: m.ligneId, motif } : null;
-    })
-    .filter((x): x is { ligneId: string; motif: string } => x != null);
+  const ecartes = opts.compteGeneral
+    ? []
+    : mouvements
+        .filter((m) => !String(m.lettrage || "").trim())
+        .map((m) => {
+          const motif = motifEcartement(m);
+          return motif ? { ligneId: m.ligneId, motif } : null;
+        })
+        .filter((x): x is { ligneId: string; motif: string } => x != null);
   return {
     groupes: opts.minuscules
       ? groupes.map((g) => ({ ...g, code: codePreLettrage(g.code) }))
@@ -523,12 +527,21 @@ function proposerGroupes(
   };
 }
 
-export function proposerLettrageAuto(mouvements: MouvementLettrage[]): ResultatLettrage {
-  return proposerGroupes(mouvements, {});
+export function proposerLettrageAuto(
+  mouvements: MouvementLettrage[],
+  opts?: { compteGeneral?: boolean }
+): ResultatLettrage {
+  return proposerGroupes(mouvements, { compteGeneral: Boolean(opts?.compteGeneral) });
 }
 
-export function proposerPreLettrage(mouvements: MouvementLettrage[]): ResultatLettrage {
-  return proposerGroupes(mouvements, { minuscules: true });
+export function proposerPreLettrage(
+  mouvements: MouvementLettrage[],
+  opts?: { compteGeneral?: boolean }
+): ResultatLettrage {
+  return proposerGroupes(mouvements, {
+    minuscules: true,
+    compteGeneral: Boolean(opts?.compteGeneral),
+  });
 }
 
 export function mouvementsTiers(snap: any, tiersId: string): MouvementLettrage[] {
