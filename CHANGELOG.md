@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.47 — 20 déc. 2026
+- Les journaux réaffichent un **code court** à côté du nom, comme dans Sage 100 : **ET** Entrées de trésorerie, **ST** Sorties de trésorerie, **OI** Opérations internes, **OD** Opérations diverses, **AN** Reports à-nouveaux.
+- Les anciens codes VE, AC et TR ne sont plus montrés. Les codes restent internes en base.
+- Conservé : clôture d’exercice, reports à-nouveaux, CDF et USD natifs, SYCEBNL.
+
 ### 0.1.46 — 20 déc. 2026
 - Sur **Clôture d’exercice**, les journaux s’affichent seulement par leur nom : Entrées de trésorerie, Sorties de trésorerie, Opérations internes, Opérations diverses. Les codes internes ne sont plus montrés.
 - Conservé : clôture des journaux, assistant de reports à-nouveaux, ouverture de l’exercice suivant, CDF et USD natifs, SYCEBNL.

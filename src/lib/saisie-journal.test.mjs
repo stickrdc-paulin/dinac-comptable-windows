@@ -22,6 +22,8 @@ import {
   journalEnregistrementTreso,
   journalSaisieDepuisCode,
   journauxVisiblesSaisie,
+  codeJournalAffiche,
+  journalLibelleAvecCode,
   libelleJournalAffiche,
   journalVirementInterne,
   journalOdMouvementsMixtes,
@@ -382,6 +384,19 @@ test("notes de rôle du journal", () => {
   assert.equal(libelleJournalAffiche("OD", "OD"), "Opérations diverses");
   assert.doesNotMatch(libelleJournalAffiche("VE", "Ventes"), /VE|Ventes/);
   assert.doesNotMatch(libelleJournalAffiche("AC", "Achats"), /AC|Achats/);
+  assert.equal(codeJournalAffiche("VE"), "ET");
+  assert.equal(codeJournalAffiche("AC"), "ST");
+  assert.equal(codeJournalAffiche("BQ"), "OI");
+  assert.equal(codeJournalAffiche("CA"), "OI");
+  assert.equal(codeJournalAffiche("MM"), "OI");
+  assert.equal(codeJournalAffiche("TR"), "OI");
+  assert.equal(codeJournalAffiche("OD"), "OD");
+  assert.equal(codeJournalAffiche("AN"), "AN");
+  assert.equal(
+    journalLibelleAvecCode("VE", "Ventes"),
+    "ET · Entrées de trésorerie"
+  );
+  assert.doesNotMatch(journalLibelleAvecCode("VE"), /\bVE\b|\bAC\b|\bTR\b/);
   assert.match(noteRoleJournal("OD"), /Opérations diverses/);
   assert.match(noteRoleJournal("OD"), /entrée/);
   assert.match(noteRoleJournal("OD"), /sortie/);

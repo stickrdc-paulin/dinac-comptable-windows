@@ -11,7 +11,7 @@ import {
 } from "@/lib/tiers";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
-import { libelleJournalAffiche } from "@/lib/saisie-journal";
+import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { montantDeviseTri } from "@/lib/tri-tableau";
 import {
@@ -122,7 +122,7 @@ export function AuxiliaireClient({
         case "date":
           return m.date_ecriture;
         case "journal":
-          return libelleJournalAffiche(m.journal_code);
+          return journalLibelleAvecCode(m.journal_code);
         case "numero":
           return m.numero_ecriture;
         case "compte":
@@ -967,7 +967,7 @@ export function AuxiliaireClient({
                     />
                   </td>
                   <td>{m.date_ecriture}</td>
-                  <td>{libelleJournalAffiche(m.journal_code)}</td>
+                  <td>{journalLibelleAvecCode(m.journal_code)}</td>
                   <td>
                     <Link href={`/ecritures/${m.ecriture_id}`}>
                       {m.numero_ecriture}

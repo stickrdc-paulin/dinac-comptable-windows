@@ -19,7 +19,7 @@ import {
 } from "@/lib/rh-smig";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
-import { libelleJournalAffiche } from "@/lib/saisie-journal";
+import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 
 type BaremeEchelon = {
@@ -1188,7 +1188,7 @@ export function RhClient({
                   </option>
                   {ecrituresJournal.map((e) => (
                     <option key={e.id} value={e.id}>
-                      {libelleJournalAffiche(e.journal)} n°{e.numero} · {e.date_ecriture} — {e.libelle}
+                      {journalLibelleAvecCode(e.journal)} n°{e.numero} · {e.date_ecriture} — {e.libelle}
                     </option>
                   ))}
                 </select>

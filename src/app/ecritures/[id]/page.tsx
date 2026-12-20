@@ -8,8 +8,8 @@ import {
   type DeviseCode,
 } from "@/lib/currency";
 import {
+  journalLibelleAvecCode,
   journalSaisieDepuisCode,
-  libelleJournalAffiche,
 } from "@/lib/saisie-journal";
 import { EcritureLignesTable } from "./EcritureLignesTable";
 
@@ -23,7 +23,7 @@ export default async function EcritureDetailPage({
   if (!detail) notFound();
 
   const { entete, lignes } = detail;
-  const nomJournal = libelleJournalAffiche(entete.journal, entete.journal_libelle);
+  const nomJournal = journalLibelleAvecCode(entete.journal, entete.journal_libelle);
   const codeJournalListe = journalSaisieDepuisCode(entete.journal);
   const totalDebit = lignes.reduce((s, l) => s + Number(l.debit), 0);
   const totalCredit = lignes.reduce((s, l) => s + Number(l.credit), 0);

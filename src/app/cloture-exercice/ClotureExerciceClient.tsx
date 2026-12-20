@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { formatMontantDevise, type DeviseCode } from "@/lib/currency";
 import type { EtatClotureExercice } from "@/lib/cloture-exercice";
+import { codeJournalAffiche } from "@/lib/saisie-journal";
 
 function fmt(n: number, devise: DeviseCode) {
   return formatMontantDevise(n, devise);
@@ -111,6 +112,7 @@ export function ClotureExerciceClient({
         <table className="table">
           <thead>
             <tr>
+              <th>Code</th>
               <th>Journal</th>
               <th className="num">Pièces</th>
               <th>État</th>
@@ -121,6 +123,7 @@ export function ClotureExerciceClient({
               .filter((j) => j.code !== "AN" || j.pieces > 0)
               .map((j) => (
                 <tr key={j.id}>
+                  <td>{codeJournalAffiche(j.code)}</td>
                   <td>{j.libelle}</td>
                   <td className="num">{j.pieces}</td>
                   <td>

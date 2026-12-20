@@ -120,8 +120,10 @@ const FAQ = [
           soldes USD restent en USD. Chaque pièce de reports équilibre sa
           devise. Référentiel SYCEBNL : pas de FEC ni de liasse française.
           Le volet Clôture de la saisie reste une pièce de fonds, distincte
-          de cette clôture d’exercice. Réservé à l’Ordonnateur et au
-          Validateur.
+          de cette clôture d’exercice. Les journaux portent un code court
+          et leur nom : ET Entrées de trésorerie, ST Sorties de trésorerie,
+          OI Opérations internes, OD Opérations diverses, AN Reports
+          à-nouveaux. Réservé à l’Ordonnateur et au Validateur.
         </p>
       </>
     ),

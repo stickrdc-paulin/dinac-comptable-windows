@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
-import { libelleJournalAffiche } from "@/lib/saisie-journal";
+import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import { montantDeviseTri } from "@/lib/tri-tableau";
 
 type Compte = { id: string; numero: string; libelle: string };
@@ -56,7 +56,7 @@ export function GrandLivreClient({
         case "compte":
           return `${m.numero} ${m.compte_libelle}`;
         case "journal":
-          return libelleJournalAffiche(m.journal_code);
+          return journalLibelleAvecCode(m.journal_code);
         case "numero":
           return m.numero_ecriture;
         case "libelle":
@@ -167,7 +167,7 @@ export function GrandLivreClient({
                 <td>
                   {m.numero} — {m.compte_libelle}
                 </td>
-                <td>{libelleJournalAffiche(m.journal_code)}</td>
+                <td>{journalLibelleAvecCode(m.journal_code)}</td>
                 <td>{m.numero_ecriture}</td>
                 <td>
                   <Link
