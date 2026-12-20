@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.67 — 20 déc. 2026
+- Grand livre : le solde cumulé se calcule avant le filtre lettrés / non lettrés.
+- Balance : les reports à-nouveaux entrent dans l’ouverture, pas dans les mouvements de la période.
+- Journaux : la liste et l’impression couvrent le même ensemble que les totaux.
+- Duplication : chaque ligne garde son projet.
+
 ### 0.1.66 — 20 déc. 2026
 - Journaux : le code affiché ET, ST ou OI ouvre le même journal que VE, AC ou OI. Totaux débit et crédit par devise, impression.
 - Grand livre : colonnes Pièce et Lettrage, solde cumulé par compte, filtre lettrés / non lettrés, impression.

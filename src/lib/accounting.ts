@@ -1116,8 +1116,15 @@ export async function getBalanceConsultation(opts?: {
               SUM(l.credit) AS credit
        FROM lignes_ecriture l
        JOIN ecritures e ON e.id = l.ecriture_id
+       JOIN journaux j ON j.id = e.journal_id
        WHERE ($3::uuid IS NULL OR e.exercice_id = $3)
-         AND ($1::date IS NOT NULL AND e.date_ecriture < $1::date)
+         AND (
+           ($1::date IS NOT NULL AND e.date_ecriture < $1::date)
+           OR (
+             j.code = 'AN'
+             AND ($1::date IS NULL OR e.date_ecriture <= $1::date)
+           )
+         )
          AND ($4::uuid IS NULL OR l.axe_projet_id = $4)
          AND ($5::uuid IS NULL OR l.axe_fonds_id = $5)
          AND ($6::uuid IS NULL OR l.axe_bailleur_id = $6)
@@ -1130,9 +1137,11 @@ export async function getBalanceConsultation(opts?: {
               SUM(l.credit) AS credit
        FROM lignes_ecriture l
        JOIN ecritures e ON e.id = l.ecriture_id
+       JOIN journaux j ON j.id = e.journal_id
        WHERE ($3::uuid IS NULL OR e.exercice_id = $3)
          AND ($1::date IS NULL OR e.date_ecriture >= $1::date)
          AND ($2::date IS NULL OR e.date_ecriture <= $2::date)
+         AND j.code <> 'AN'
          AND ($4::uuid IS NULL OR l.axe_projet_id = $4)
          AND ($5::uuid IS NULL OR l.axe_fonds_id = $5)
          AND ($6::uuid IS NULL OR l.axe_bailleur_id = $6)

@@ -74,6 +74,7 @@ export default async function EcritureDetailPage({
             credit: Number(l.credit),
             devise: l.devise,
             tiersId: l.tiers_id || undefined,
+            axeProjetId: l.axe_projet_id || undefined,
           }))}
         />
       ) : null}
