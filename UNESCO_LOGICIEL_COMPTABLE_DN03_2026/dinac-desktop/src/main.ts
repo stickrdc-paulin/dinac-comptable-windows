@@ -2252,7 +2252,7 @@ function renderApp() {
     error = res.ok ? "" : res.erreur || "Export KO";
     render();
   });
-  document.getElementById("btn-import")!.addEventListener("click", async () => {
+  document.getElementById("btn-import")?.addEventListener("click", async () => {
     const res = await window.dinac.importDay();
     if (res.annule) return;
     await refreshSnap();
