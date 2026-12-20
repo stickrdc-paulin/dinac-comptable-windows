@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import {
@@ -87,7 +87,21 @@ export function SaisieAssisteeClient({
   const [erreur, setErreur] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [journalCode, setJournalCode] = useState("OD");
+  const journauxOuverts = useMemo(
+    () =>
+      journauxAutorises && journauxAutorises.length > 0
+        ? JOURNAUX.filter((j) => journauxAutorises.includes(j))
+        : [...JOURNAUX],
+    [journauxAutorises]
+  );
+  const [journalCode, setJournalCode] = useState<string>(
+    journauxOuverts.includes("OD") ? "OD" : journauxOuverts[0] || "OD"
+  );
+  useEffect(() => {
+    if (!(journauxOuverts as readonly string[]).includes(journalCode)) {
+      setJournalCode(journauxOuverts[0] || "OD");
+    }
+  }, [journauxOuverts, journalCode]);
   const [dateEcriture, setDateEcriture] = useState(aujourdhui);
   const [piece, setPiece] = useState("");
   const [libelle, setLibelle] = useState("");
@@ -234,10 +248,7 @@ export function SaisieAssisteeClient({
         <label>
           Journal
           <select value={journalCode} onChange={(e) => setJournalCode(e.target.value)}>
-            {(journauxAutorises && journauxAutorises.length > 0
-              ? JOURNAUX.filter((j) => journauxAutorises.includes(j))
-              : JOURNAUX
-            ).map((j) => (
+            {journauxOuverts.map((j) => (
               <option key={j} value={j}>
                 {journalLibelleAvecCode(j)}
               </option>

@@ -1,4 +1,5 @@
 import { query } from "./db";
+import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import type { SessionUser } from "./auth";
 import {
   canSaisirEcritures,
@@ -205,6 +206,7 @@ export async function pullTiers() {
 }
 
 export async function pullBanque() {
+  await ensureSycebnlSchema();
   const comptes = (
     await query(
       `SELECT id, code, libelle, compte_id, iban FROM comptes_bancaires ORDER BY code`
@@ -213,7 +215,7 @@ export async function pullBanque() {
   const releves = (
     await query(
       `SELECT id, compte_bancaire_id, date_operation::text, libelle,
-              montant::float8 AS montant, pointe, ligne_ecriture_id, cree_le
+              montant::float8 AS montant, devise, pointe, ligne_ecriture_id, cree_le
        FROM releves_bancaires
        ORDER BY date_operation DESC
        LIMIT 2000`

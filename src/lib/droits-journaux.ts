@@ -1,4 +1,4 @@
-import { query } from "./db";
+import { query, withTransaction } from "./db";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { journalInterneDepuisSaisie } from "./saisie-assistee";
 import { journalSaisieDepuisCode } from "./saisie-journal";
@@ -64,14 +64,16 @@ export async function enregistrerPortesAutorisees(
         .filter((p): p is JournalDroit => p === "VE" || p === "AC" || p === "TR" || p === "OD")
     ),
   ];
-  await query(`DELETE FROM utilisateur_journaux WHERE utilisateur_id = $1`, [
-    utilisateurId,
-  ]);
-  for (const code of uniques) {
-    await query(
-      `INSERT INTO utilisateur_journaux (utilisateur_id, journal_code) VALUES ($1, $2)`,
-      [utilisateurId, code]
-    );
-  }
+  await withTransaction(async (q) => {
+    await q(`DELETE FROM utilisateur_journaux WHERE utilisateur_id = $1`, [
+      utilisateurId,
+    ]);
+    for (const code of uniques) {
+      await q(
+        `INSERT INTO utilisateur_journaux (utilisateur_id, journal_code) VALUES ($1, $2)`,
+        [utilisateurId, code]
+      );
+    }
+  });
   return uniques;
 }

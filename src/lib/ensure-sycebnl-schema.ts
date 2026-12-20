@@ -436,6 +436,8 @@ CREATE TABLE IF NOT EXISTS utilisateur_journaux (
   journal_code   TEXT NOT NULL,
   PRIMARY KEY (utilisateur_id, journal_code)
 );
+
+ALTER TABLE releves_bancaires ADD COLUMN IF NOT EXISTS devise TEXT;
 `;
 
 export async function ensureSycebnlSchema(): Promise<void> {
