@@ -20,6 +20,8 @@ import {
   modesPrincipauxJournal,
   modesSecondairesJournal,
   idAxeSiUnique,
+  comptesDontNumeroCommence,
+  resoudreCompteParNumero,
   montreSensReglementPiece,
   prefixeTresoJournal,
   journalEnregistrementTreso,
@@ -209,6 +211,16 @@ test("un axe unique s’ouvre déjà choisi", () => {
   assert.equal(idAxeSiUnique([{ id: "prj" }]), "prj");
   assert.equal(idAxeSiUnique([{ id: "a" }, { id: "b" }]), "");
   assert.equal(idAxeSiUnique([]), "");
+});
+
+test("le numéro de compte se tape, comme en saisie Sage", () => {
+  const comptes = [
+    { id: "f", numero: "401000", libelle: "Fournisseurs" },
+    { id: "b", numero: "521000", libelle: "Banque locale" },
+  ];
+  assert.equal(resoudreCompteParNumero(comptes, "401000")?.id, "f");
+  assert.equal(resoudreCompteParNumero(comptes, "401"), null);
+  assert.equal(comptesDontNumeroCommence(comptes, "52")[0]?.numero, "521000");
 });
 
 test("Paiement et Encaissement n’affichent plus le sens déjà choisi", () => {

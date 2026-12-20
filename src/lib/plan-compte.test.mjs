@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lettrableCompte, natureCompte, reportCompte } from "./plan-compte.ts";
+import {
+  comptePasseFiltreListe,
+  lettrableCompte,
+  natureCompte,
+  reportCompte,
+  trouverCompteAtteindre,
+  typeListeCompte,
+} from "./plan-compte.ts";
 
 test("nature SYCEBNL : banque, caisse, fournisseur, client", () => {
   assert.equal(natureCompte("521000", 5, "actif"), "Banque");
@@ -15,4 +22,20 @@ test("report classes 1 à 5, lettrable classe 4", () => {
   assert.equal(reportCompte(6), "Non");
   assert.equal(lettrableCompte(4), "Oui");
   assert.equal(lettrableCompte(5), "Non");
+});
+
+test("liste Sage : Détail ou Total, actifs ou sommeil", () => {
+  assert.equal(typeListeCompte(true), "Détail");
+  assert.equal(typeListeCompte(false), "Total");
+  assert.equal(comptePasseFiltreListe(true, "actifs"), true);
+  assert.equal(comptePasseFiltreListe(false, "actifs"), false);
+  assert.equal(comptePasseFiltreListe(false, "sommeil"), true);
+  assert.equal(comptePasseFiltreListe(false, "tous"), true);
+});
+
+test("atteindre un compte par numéro exact ou début", () => {
+  const comptes = [{ numero: "401000" }, { numero: "521000" }];
+  assert.equal(trouverCompteAtteindre(comptes, "521000")?.numero, "521000");
+  assert.equal(trouverCompteAtteindre(comptes, "52")?.numero, "521000");
+  assert.equal(trouverCompteAtteindre(comptes, "999"), null);
 });

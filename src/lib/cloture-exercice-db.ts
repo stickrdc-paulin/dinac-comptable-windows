@@ -169,7 +169,7 @@ export async function lireEtatClotureExercice(): Promise<EtatClotureExercice> {
     `SELECT id FROM exercices WHERE code = $1`,
     [suivant.code]
   );
-  const [brouillard, desequilibres] = await Promise.all([
+  const [brouillard, desequilibres, lettrageTiers] = await Promise.all([
     query<{ n: string }>(
       `SELECT COUNT(*)::text AS n
        FROM brouillard_ecritures
@@ -209,6 +209,23 @@ export async function lireEtatClotureExercice(): Promise<EtatClotureExercice> {
        ORDER BY e.date_ecriture, e.piece`,
       [row.id]
     ),
+    query<{
+      compte_id: string;
+      numero: string;
+      libelle: string;
+      n: string;
+    }>(
+      `SELECT c.id AS compte_id, c.numero, c.libelle, COUNT(*)::text AS n
+       FROM lignes_ecriture l
+       JOIN comptes c ON c.id = l.compte_id
+       JOIN ecritures e ON e.id = l.ecriture_id
+       WHERE e.exercice_id = $1
+         AND c.classe = 4
+         AND COALESCE(NULLIF(BTRIM(l.lettrage), ''), '') = ''
+       GROUP BY c.id, c.numero, c.libelle
+       ORDER BY c.numero`,
+      [row.id]
+    ),
   ]);
 
   return {
@@ -244,6 +261,12 @@ export async function lireEtatClotureExercice(): Promise<EtatClotureExercice> {
         date: p.date_ecriture,
         ecartCdf: Number(p.ecart_cdf || 0),
         ecartUsd: Number(p.ecart_usd || 0),
+      })),
+      lettrageTiers: lettrageTiers.rows.map((c) => ({
+        compteId: c.compte_id,
+        numero: c.numero,
+        libelle: c.libelle,
+        mouvements: Number(c.n || 0),
       })),
     },
   };

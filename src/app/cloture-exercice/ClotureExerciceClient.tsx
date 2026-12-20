@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { formatMontantDevise, type DeviseCode } from "@/lib/currency";
@@ -201,8 +202,24 @@ export function ClotureExerciceClient({
                   <tbody>
                     {etat.controles.piecesNonEquilibrees.map((p) => (
                       <tr key={`${p.piece}-${p.journal}-${p.date}`}>
-                        <td>{p.piece}</td>
-                        <td>{codeJournalAffiche(p.journal)}</td>
+                        <td>
+                          <Link
+                            href={`/journaux?code=${encodeURIComponent(
+                              p.journal
+                            )}&q=${encodeURIComponent(p.piece)}`}
+                          >
+                            {p.piece}
+                          </Link>
+                        </td>
+                        <td>
+                          <Link
+                            href={`/journaux?code=${encodeURIComponent(
+                              p.journal
+                            )}`}
+                          >
+                            {codeJournalAffiche(p.journal)}
+                          </Link>
+                        </td>
                         <td>{p.date}</td>
                         <td className="num">{fmt(p.ecartCdf, "CDF")}</td>
                         <td className="num">{fmt(p.ecartUsd, "USD")}</td>
@@ -212,6 +229,42 @@ export function ClotureExerciceClient({
                 </table>
               </>
             )}
+            <p>
+              Lettrage des tiers :{" "}
+              <strong>
+                {(etat.controles.lettrageTiers || []).length === 0
+                  ? "aucun mouvement de tiers non lettré"
+                  : `${(etat.controles.lettrageTiers || []).length} compte${
+                      (etat.controles.lettrageTiers || []).length > 1 ? "s" : ""
+                    } avec des mouvements non lettrés`}
+              </strong>
+            </p>
+            {(etat.controles.lettrageTiers || []).length > 0 ? (
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Compte</th>
+                    <th>Libellé</th>
+                    <th className="num">Mouvements non lettrés</th>
+                    <th>Lettrage</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(etat.controles.lettrageTiers || []).map((c) => (
+                    <tr key={c.compteId}>
+                      <td>{c.numero}</td>
+                      <td>{c.libelle}</td>
+                      <td className="num">{c.mouvements}</td>
+                      <td>
+                        <Link href={`/lettrage-comptes?compteId=${c.compteId}`}>
+                          Ouvrir le lettrage
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
           </>
         ) : (
           <p>Aucun exercice ouvert.</p>
@@ -357,11 +410,21 @@ export function ClotureExerciceClient({
           <tbody>
             {etat.journaux.map((j) => (
                 <tr key={j.id}>
-                  <td>{codeJournalAffiche(j.code)}</td>
+                  <td>
+                    <Link href={`/journaux?code=${encodeURIComponent(j.code)}`}>
+                      {codeJournalAffiche(j.code)}
+                    </Link>
+                  </td>
                   <td>{j.libelle}</td>
                   <td className="num">{j.pieces}</td>
                   <td>
                     {exercice?.journauxClotures ? "Clos" : "Ouvert"}
+                    {" · "}
+                    <Link
+                      href={`/journaux?code=${encodeURIComponent(j.code)}`}
+                    >
+                      Imprimer le journal
+                    </Link>
                   </td>
                 </tr>
               ))}
@@ -479,7 +542,11 @@ export function ClotureExerciceClient({
               <tbody>
                 {tri.lignesTriees.map((l, i) => (
                   <tr key={`${l.compteId}-${l.devise}-${l.projetCode || ""}-${l.tiersId || ""}-${i}`}>
-                    <td>{l.numero}</td>
+                    <td>
+                      <Link href={`/grand-livre?compteId=${l.compteId}`}>
+                        {l.numero}
+                      </Link>
+                    </td>
                     <td>{l.libelle}</td>
                     <td>{l.devise}</td>
                     <td>{l.projetCode || "—"}</td>

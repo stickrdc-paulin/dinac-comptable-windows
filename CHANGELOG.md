@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.79 — 21 déc. 2026
+- Plan : liste Type Détail ou Total, filtre Tous / Actifs / Mis en sommeil, Atteindre un compte, fiche du compte avec Interroger. Le plan reste SYCEBNL, CDF et USD.
+- Saisie : le compte à payer se tape par son numéro, comme en Sage. Tab retient le compte. La pièce passe encore par le brouillard.
+- Clôture : lettrage des tiers, ouverture du journal à imprimer, Interroger depuis les reports. L’exercice 2026 reste ouvert.
+- Cette version ne clôture pas 2026, ne touche pas la pièce 290888, ne supprime pas les comptes démo et ne fusionne pas `main`.
+
 ### 0.1.78 — 21 déc. 2026
 - Saisie assistée : le projet unique s’ouvre déjà choisi. Le justificatif reste sous Justificatif. Paiement et Encaissement n’affichent plus le sens déjà choisi. Le taux direction n’apparaît que pour un paiement dans l’autre devise ou mixte. CDF et USD restent séparés.
 - Cette version ne clôture pas 2026, ne touche pas la pièce 290888, ne supprime pas les comptes démo et ne fusionne pas `main`.

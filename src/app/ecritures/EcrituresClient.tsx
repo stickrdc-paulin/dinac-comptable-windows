@@ -33,6 +33,7 @@ import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonCsv } from "@/components/BoutonCsv";
+import { CompteNumeroChamp } from "@/components/CompteNumeroChamp";
 import { montantDeviseTri } from "@/lib/tri-tableau";
 import {
   afficherBadgeContrepassation,
@@ -1956,24 +1957,16 @@ export function EcrituresClient({
               ) : (
               <label>
                 {libellesPiece.compteContrepartie}
-                <select
-                  data-testid="compte-contrepartie"
+                <CompteNumeroChamp
+                  testId="compte-contrepartie"
+                  comptes={comptes.filter((c) =>
+                    compteContrepartiePorte(c, journalCode, sensPiece)
+                  )}
                   value={compteReglementId}
-                  onChange={(e) => setCompteReglementId(e.target.value)}
+                  onChange={setCompteReglementId}
                   required={modeSaisie === "reglement"}
                   disabled={modeSaisie !== "reglement"}
-                >
-                  <option value="">Choisir…</option>
-                  {comptes
-                    .filter((c) =>
-                      compteContrepartiePorte(c, journalCode, sensPiece)
-                    )
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {libelleCompteChoix(c)}
-                      </option>
-                    ))}
-                </select>
+                />
               </label>
               )}
               <label>
