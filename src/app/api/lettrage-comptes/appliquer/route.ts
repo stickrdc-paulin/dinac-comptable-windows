@@ -9,7 +9,7 @@ import {
 import { canWriteMetier } from "@/lib/roles";
 
 export async function POST(req: Request) {
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user) {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { soldesRelance } from "./relances-tiers.ts";
+import { soldesRelance, texteRelance } from "./relances-tiers.ts";
 
 test("un solde ouvert CDF reste en CDF, un solde USD reste en USD", () => {
   const soldes = soldesRelance(
@@ -53,6 +53,35 @@ test("un mouvement déjà lettré n’entre pas dans la relance", () => {
   );
   assert.equal(soldes.length, 1);
   assert.equal(soldes[0].solde, -40);
+});
+
+test("le texte de relance garde la devise et n’écrit rien", () => {
+  const texte = texteRelance({
+    code: "F001",
+    nom: "Fournisseur Demo",
+    devise: "CDF",
+    solde: 150,
+    plusAncienne: "2026-11-20",
+    jours: 30,
+    aujourdhui: "2026-12-20",
+  });
+  assert.match(texte, /150\.00 CDF débiteur/);
+  assert.match(texte, /n’envoie rien/);
+  assert.match(texte, /CDF et USD restent séparés/);
+});
+
+test("un solde créditeur garde le mot créditeur", () => {
+  const texte = texteRelance({
+    code: "C001",
+    nom: "Client Demo",
+    devise: "USD",
+    solde: -20,
+    plusAncienne: "2026-12-01",
+    jours: 19,
+    aujourdhui: "2026-12-20",
+  });
+  assert.match(texte, /20\.00 USD créditeur/);
+  assert.equal(texte.includes("CDF débiteur"), false);
 });
 
 test("un solde nul n’est pas relancé", () => {

@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.54 — 20 déc. 2026
+- Lettrage des comptes : **pré-lettrage** d’un compte du plan. Les codes provisoires restent en minuscules. Le passage en lettrage définitif est un geste séparé. CDF avec CDF, USD avec USD, sans conversion.
+- Un écart de règlement dans la même devise, sous le seuil, peut proposer une écriture d’écart sur le compte. Elle n’est enregistrée que si elle est validée.
+- Relances : un texte de relance est préparé pour chaque solde ouvert. Rien n’est envoyé, rien n’est lettré.
+- Les routes de lettrage des comptes acceptent la session Windows et Android, comme le navigateur.
+- Conservé : clôture d’exercice, états de suivi, saisie assistée, codes journaux, reports à-nouveaux, SYCEBNL.
+
 ### 0.1.52 — 20 déc. 2026
 - Clôture d’exercice : réévaluation des devises. Le solde USD reste en USD. La contrevaleur CDF est comparée au taux d’achat de clôture. L’écart, s’il existe, s’enregistre en CDF, sans conversion.
 - Les reports à-nouveaux montrent le projet d’origine et le reprennent à l’ouverture de l’exercice suivant.

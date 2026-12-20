@@ -47,6 +47,8 @@ describe("canal journal", () => {
       "app/api/ecritures/route.ts",
       "app/api/echeances/constater/route.ts",
       "app/api/tiers/lettrage/ecart/route.ts",
+      "app/api/lettrage-comptes/ecart/route.ts",
+      "lib/saisie-assistee-db.ts",
       "lib/sync.ts",
       "lib/cloture-exercice-db.ts",
     ]);

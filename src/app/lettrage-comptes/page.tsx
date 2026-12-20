@@ -28,8 +28,10 @@ export default async function LettrageComptesPage({
     <AppFrame>
       <h1>Lettrage des comptes</h1>
       <p className="page-sub">
-        Lettrage manuel et automatique d’un compte du plan. CDF avec CDF, USD
-        avec USD, sans conversion. Le lettrage des tiers reste dans Auxiliaire.
+        Lettrage manuel, pré-lettrage et lettrage automatique d’un compte du
+        plan. CDF avec CDF, USD avec USD, sans conversion. Un écart de
+        règlement dans la même devise peut être proposé. Le lettrage des tiers
+        reste dans Auxiliaire.
       </p>
       <LettrageComptesClient
         comptes={comptes.rows}

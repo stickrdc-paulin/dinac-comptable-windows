@@ -3,7 +3,7 @@ import { AppFrame } from "@/components/AppFrame";
 import { query } from "@/lib/db";
 import { dateDuJourLubumbashi } from "@/lib/saisie-assistee";
 import { formatMontantDevise } from "@/lib/currency";
-import { soldesRelance } from "@/lib/relances-tiers";
+import { soldesRelance, texteRelance } from "@/lib/relances-tiers";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +63,8 @@ export default async function RelancesPage() {
         Soldes encore ouverts des tiers, d’après les mouvements non lettrés
         du tiers ou de son compte collectif, lorsque ce compte n’est utilisé
         que par ce tiers. CDF et USD restent séparés. Cet
-        écran ne lettre rien et n’écrit aucune pièce. Au {aujourdhui}.
+        écran prépare un texte de relance. Il n’envoie rien, ne lettre rien
+        et n’écrit aucune pièce. Au {aujourdhui}.
       </p>
       <table className="table">
         <thead>
@@ -104,9 +105,29 @@ export default async function RelancesPage() {
                   <td>{s.plusAncienne}</td>
                   <td>{s.jours}</td>
                   <td>
-                    {s.jours >= 30
-                      ? "Relance à préparer"
-                      : "Suivi en cours"}
+                    <div>
+                      {s.jours >= 30 ? "Relance à préparer" : "Suivi en cours"}
+                    </div>
+                    {t ? (
+                      <pre
+                        className="muted"
+                        style={{
+                          whiteSpace: "pre-wrap",
+                          margin: "0.35rem 0 0",
+                          fontFamily: "inherit",
+                        }}
+                      >
+                        {texteRelance({
+                          code: t.code,
+                          nom: t.nom,
+                          devise: s.devise,
+                          solde: s.solde,
+                          plusAncienne: s.plusAncienne,
+                          jours: s.jours,
+                          aujourdhui,
+                        })}
+                      </pre>
+                    ) : null}
                   </td>
                 </tr>
               );
