@@ -28,7 +28,12 @@ type LigneEtat = {
   solde: string;
 };
 
-async function loadCdrN1(exerciceId?: string) {
+async function loadCdrN1(
+  exerciceId?: string,
+  axeProjetId?: string,
+  axeFondsId?: string,
+  axeBailleurId?: string
+) {
   const prev = await query<{
     id: string;
     date_debut: string;
@@ -49,6 +54,9 @@ async function loadCdrN1(exerciceId?: string) {
     dateDebut: p.date_debut,
     dateFin: p.date_fin,
     exerciceId: p.id,
+    axeProjetId: axeProjetId || undefined,
+    axeFondsId: axeFondsId || undefined,
+    axeBailleurId: axeBailleurId || undefined,
   });
   const totalChargesN1 = prevEtat.rows
     .filter((l) => l.classe === 6)
@@ -182,7 +190,7 @@ export default async function EtatsPage({
         axeFondsId,
         axeBailleurId
       ),
-      loadCdrN1(exercice?.id),
+      loadCdrN1(exercice?.id, axeProjetId, axeFondsId, axeBailleurId),
     ]);
     bilan = bilanRes;
     emploisRessources = er;
@@ -206,7 +214,12 @@ export default async function EtatsPage({
   } else if (type === "cdr") {
     const res = await getEtatParClasses({ classes: [6, 7], ...period });
     lignes = res.rows;
-    const n1 = await loadCdrN1(exercice?.id);
+    const n1 = await loadCdrN1(
+      exercice?.id,
+      axeProjetId,
+      axeFondsId,
+      axeBailleurId
+    );
     totalChargesN1 = n1.totalChargesN1;
     totalProduitsN1 = n1.totalProduitsN1;
     resultatN1 = n1.resultatN1;

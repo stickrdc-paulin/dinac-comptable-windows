@@ -172,11 +172,13 @@ export async function pullEcritures(sinceIso: string | null) {
       pointe: boolean;
       devise: string;
       axe_projet_id: string | null;
+      axe_fonds_id: string | null;
+      axe_bailleur_id: string | null;
     }>(
       `SELECT id, ecriture_id, compte_id, libelle, debit::float8 AS debit,
               credit::float8 AS credit, tiers_id, lettrage, pointe,
               COALESCE(NULLIF(devise, ''), 'CDF') AS devise,
-              axe_projet_id
+              axe_projet_id, axe_fonds_id, axe_bailleur_id
        FROM lignes_ecriture
        WHERE ecriture_id = ANY($1::uuid[])
        ORDER BY id`,
