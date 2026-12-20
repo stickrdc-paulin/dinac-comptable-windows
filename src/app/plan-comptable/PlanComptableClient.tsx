@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { libelleDevisesCompte } from "@/lib/compte-hierarchie";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
 
 type Compte = {
   id: string;
@@ -53,6 +54,7 @@ export function PlanComptableClient({
   const editLock = useRef(false);
   const [delBusyId, setDelBusyId] = useState<string | null>(null);
   const delLock = useRef(false);
+  const [filtrePlan, setFiltrePlan] = useState("");
 
   useEffect(() => {
     setComptes(initial);
@@ -86,8 +88,17 @@ export function PlanComptableClient({
     }
     return out;
   }, [comptes]);
+  const comptesFiltres = useMemo(() => {
+    const q = filtrePlan.trim().toLowerCase();
+    if (!q) return comptesAffiches;
+    return comptesAffiches.filter(
+      (row) =>
+        row.compte.numero.toLowerCase().includes(q) ||
+        row.compte.libelle.toLowerCase().includes(q)
+    );
+  }, [comptesAffiches, filtrePlan]);
   const triPlan = useTriTableau(
-    comptesAffiches,
+    comptesFiltres,
     (row, cle) => {
       const c = row.compte;
       switch (cle) {
@@ -422,6 +433,18 @@ export function PlanComptableClient({
       )}
 
       <div className="panel">
+        <div className="actions no-print" style={{ marginBottom: "0.75rem" }}>
+          <label>
+            Filtrer
+            <input
+              type="search"
+              value={filtrePlan}
+              onChange={(e) => setFiltrePlan(e.target.value)}
+              placeholder="Numéro ou libellé"
+            />
+          </label>
+          <BoutonImprimer label="Imprimer le plan" />
+        </div>
         <table className="table">
           <thead>
             <tr>

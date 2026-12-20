@@ -1004,6 +1004,53 @@ export async function getGrandLivre(opts?: {
   );
 }
 
+/** Soldes d’ouverture du grand livre : mouvements avant la date de début. */
+export async function getGrandLivreOuverture(opts?: {
+  compteId?: string;
+  dateDebut?: string;
+  exerciceId?: string;
+  axeProjetId?: string;
+  axeFondsId?: string;
+  axeBailleurId?: string;
+}) {
+  const compteId = opts?.compteId || null;
+  const dateDebut = opts?.dateDebut || null;
+  const exerciceId = opts?.exerciceId || null;
+  const axeProjetId = opts?.axeProjetId || null;
+  const axeFondsId = opts?.axeFondsId || null;
+  const axeBailleurId = opts?.axeBailleurId || null;
+  if (!dateDebut) return { rows: [] as { compte_id: string; numero: string; compte_libelle: string; devise: string; debit: string; credit: string }[] };
+  return query<{
+    compte_id: string;
+    numero: string;
+    compte_libelle: string;
+    devise: string;
+    debit: string;
+    credit: string;
+  }>(
+    `SELECT
+       c.id AS compte_id,
+       c.numero,
+       c.libelle AS compte_libelle,
+       COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF') AS devise,
+       COALESCE(SUM(l.debit), 0)::text AS debit,
+       COALESCE(SUM(l.credit), 0)::text AS credit
+     FROM lignes_ecriture l
+     JOIN ecritures e ON e.id = l.ecriture_id
+     JOIN comptes c ON c.id = l.compte_id
+     WHERE ($1::uuid IS NULL OR c.id = $1)
+       AND e.date_ecriture < $2::date
+       AND ($3::uuid IS NULL OR e.exercice_id = $3)
+       AND ($4::uuid IS NULL OR l.axe_projet_id = $4)
+       AND ($5::uuid IS NULL OR l.axe_fonds_id = $5)
+       AND ($6::uuid IS NULL OR l.axe_bailleur_id = $6)
+     GROUP BY c.id, c.numero, c.libelle,
+              COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')
+     ORDER BY c.numero`,
+    [compteId, dateDebut, exerciceId, axeProjetId, axeFondsId, axeBailleurId]
+  );
+}
+
 export async function getBalance(opts?: {
   dateDebut?: string;
   dateFin?: string;
@@ -1299,12 +1346,40 @@ export async function listEcrituresJournal(opts: {
     saisi_par: string;
     total_debit: string;
     total_credit: string;
+    debit_cdf: string;
+    credit_cdf: string;
+    debit_usd: string;
+    credit_usd: string;
     devise: string;
   }>(
     `SELECT e.id, e.numero, e.date_ecriture::text, e.piece, e.libelle,
             j.code AS journal, j.libelle AS journal_libelle, u.login AS saisi_par,
             COALESCE(SUM(l.debit),0)::text AS total_debit,
             COALESCE(SUM(l.credit),0)::text AS total_credit,
+            COALESCE(SUM(
+              CASE
+                WHEN UPPER(COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')) = 'USD'
+                THEN 0 ELSE l.debit
+              END
+            ),0)::text AS debit_cdf,
+            COALESCE(SUM(
+              CASE
+                WHEN UPPER(COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')) = 'USD'
+                THEN 0 ELSE l.credit
+              END
+            ),0)::text AS credit_cdf,
+            COALESCE(SUM(
+              CASE
+                WHEN UPPER(COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')) = 'USD'
+                THEN l.debit ELSE 0
+              END
+            ),0)::text AS debit_usd,
+            COALESCE(SUM(
+              CASE
+                WHEN UPPER(COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')) = 'USD'
+                THEN l.credit ELSE 0
+              END
+            ),0)::text AS credit_usd,
             COALESCE(
               NULLIF(
                 CASE
@@ -1314,7 +1389,7 @@ export async function listEcrituresJournal(opts: {
                 END,
                 ''
               ),
-              'CDF'
+              'MIXTE'
             ) AS devise
      FROM ecritures e
      JOIN journaux j ON j.id = e.journal_id

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getBalance, getEtatParClasses, toCsv } from "@/lib/accounting";
+import { getBalanceConsultation, getEtatParClasses, toCsv } from "@/lib/accounting";
 import { exportBilanCsv, getBilanSycebnl } from "@/lib/bilan";
 import { ensureBudgetSeed } from "@/lib/budget";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
@@ -305,24 +305,83 @@ export async function GET(
     csv = lines.join("\n");
     filename = "cdr-compte-de-resultat.csv";
   } else if (type === "balance") {
-    const bal = await getBalance({
+    const bal = await getBalanceConsultation({
       dateDebut: debut || exercice?.dateDebut,
       dateFin: fin || exercice?.dateFin,
       exerciceId: exercice?.id,
       axeProjetId: projet,
       axeFondsId: fonds,
       axeBailleurId: bailleur,
-      strictDates: true,
     });
+    const parCompte = new Map<
+      string,
+      {
+        numero: string;
+        libelle: string;
+        ouvCdf: number;
+        debitCdf: number;
+        creditCdf: number;
+        clotureCdf: number;
+        ouvUsd: number;
+        debitUsd: number;
+        creditUsd: number;
+        clotureUsd: number;
+      }
+    >();
+    for (const r of bal.rows) {
+      const actuel = parCompte.get(r.compte_id) || {
+        numero: r.numero,
+        libelle: r.libelle,
+        ouvCdf: 0,
+        debitCdf: 0,
+        creditCdf: 0,
+        clotureCdf: 0,
+        ouvUsd: 0,
+        debitUsd: 0,
+        creditUsd: 0,
+        clotureUsd: 0,
+      };
+      const ouv = Number(r.ouv_debit || 0) - Number(r.ouv_credit || 0);
+      const debit = Number(r.mvt_debit || 0);
+      const credit = Number(r.mvt_credit || 0);
+      const cloture = ouv + debit - credit;
+      if (String(r.devise || "CDF").toUpperCase() === "USD") {
+        actuel.ouvUsd += ouv;
+        actuel.debitUsd += debit;
+        actuel.creditUsd += credit;
+        actuel.clotureUsd += cloture;
+      } else {
+        actuel.ouvCdf += ouv;
+        actuel.debitCdf += debit;
+        actuel.creditCdf += credit;
+        actuel.clotureCdf += cloture;
+      }
+      parCompte.set(r.compte_id, actuel);
+    }
     csv = toCsv(
-      ["compte", "libelle", "devise", "debit", "credit", "solde"],
-      bal.rows.map((r) => [
+      [
+        "compte",
+        "libelle",
+        "ouverture_cdf",
+        "debit_cdf",
+        "credit_cdf",
+        "cloture_cdf",
+        "ouverture_usd",
+        "debit_usd",
+        "credit_usd",
+        "cloture_usd",
+      ],
+      [...parCompte.values()].map((r) => [
         r.numero,
         r.libelle,
-        r.devise || "CDF",
-        r.total_debit,
-        r.total_credit,
-        r.solde,
+        r.ouvCdf,
+        r.debitCdf,
+        r.creditCdf,
+        r.clotureCdf,
+        r.ouvUsd,
+        r.debitUsd,
+        r.creditUsd,
+        r.clotureUsd,
       ])
     );
     filename = "balance.csv";

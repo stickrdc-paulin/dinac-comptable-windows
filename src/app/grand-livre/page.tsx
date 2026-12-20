@@ -1,6 +1,6 @@
 import { AppFrame } from "@/components/AppFrame";
 import { query } from "@/lib/db";
-import { getGrandLivre } from "@/lib/accounting";
+import { getGrandLivre, getGrandLivreOuverture } from "@/lib/accounting";
 import { listAxes } from "@/lib/axes";
 import { getExerciceCourant } from "@/lib/exercice";
 import { GrandLivreClient } from "./GrandLivreClient";
@@ -28,23 +28,32 @@ export default async function GrandLivrePage({
   const axeFondsId = sp.fonds || "";
   const axeBailleurId = sp.bailleur || "";
 
-  const [comptes, mouvements, projets, fonds, bailleurs] = await Promise.all([
-    query<{ id: string; numero: string; libelle: string }>(
-      `SELECT id, numero, libelle FROM comptes WHERE actif = TRUE ORDER BY numero`
-    ),
-    getGrandLivre({
-      compteId: compteId || undefined,
-      dateDebut: dateDebut || undefined,
-      dateFin: dateFin || undefined,
-      exerciceId: exercice?.id,
-      axeProjetId: axeProjetId || undefined,
-      axeFondsId: axeFondsId || undefined,
-      axeBailleurId: axeBailleurId || undefined,
-    }),
-    listAxes({ typeAxe: "projet", actifsSeuls: true }),
-    listAxes({ typeAxe: "fonds", actifsSeuls: true }),
-    listAxes({ typeAxe: "bailleur", actifsSeuls: true }),
-  ]);
+  const [comptes, mouvements, ouvertures, projets, fonds, bailleurs] =
+    await Promise.all([
+      query<{ id: string; numero: string; libelle: string }>(
+        `SELECT id, numero, libelle FROM comptes WHERE actif = TRUE ORDER BY numero`
+      ),
+      getGrandLivre({
+        compteId: compteId || undefined,
+        dateDebut: dateDebut || undefined,
+        dateFin: dateFin || undefined,
+        exerciceId: exercice?.id,
+        axeProjetId: axeProjetId || undefined,
+        axeFondsId: axeFondsId || undefined,
+        axeBailleurId: axeBailleurId || undefined,
+      }),
+      getGrandLivreOuverture({
+        compteId: compteId || undefined,
+        dateDebut: dateDebut || undefined,
+        exerciceId: exercice?.id,
+        axeProjetId: axeProjetId || undefined,
+        axeFondsId: axeFondsId || undefined,
+        axeBailleurId: axeBailleurId || undefined,
+      }),
+      listAxes({ typeAxe: "projet", actifsSeuls: true }),
+      listAxes({ typeAxe: "fonds", actifsSeuls: true }),
+      listAxes({ typeAxe: "bailleur", actifsSeuls: true }),
+    ]);
 
   return (
     <AppFrame>
@@ -66,6 +75,7 @@ export default async function GrandLivrePage({
         fonds={fonds}
         bailleurs={bailleurs}
         mouvements={mouvements.rows}
+        ouvertures={ouvertures.rows}
         filtreLettrage={filtreLettrage}
       />
     </AppFrame>

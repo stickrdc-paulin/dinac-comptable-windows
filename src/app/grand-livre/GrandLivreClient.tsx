@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
+import { BoutonCsv } from "@/components/BoutonCsv";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
@@ -25,6 +26,14 @@ type Mouvement = {
   numero_ecriture: number;
   ecriture_id: string;
 };
+type Ouverture = {
+  compte_id: string;
+  numero: string;
+  compte_libelle: string;
+  devise: string;
+  debit: string;
+  credit: string;
+};
 
 export function GrandLivreClient({
   comptes,
@@ -38,6 +47,7 @@ export function GrandLivreClient({
   fonds,
   bailleurs,
   mouvements,
+  ouvertures,
   filtreLettrage,
 }: {
   comptes: Compte[];
@@ -51,11 +61,49 @@ export function GrandLivreClient({
   fonds: AxeOpt[];
   bailleurs: AxeOpt[];
   mouvements: Mouvement[];
+  ouvertures: Ouverture[];
   filtreLettrage: string;
 }) {
   const router = useRouter();
 
   const soldesParCompte = new Map<string, number>();
+  for (const o of ouvertures) {
+    const devise = normalizeDevise(o.devise);
+    const cle = `${o.compte_id}|${devise}`;
+    const solde =
+      Math.round((Number(o.debit) - Number(o.credit)) * 100) / 100;
+    soldesParCompte.set(cle, solde);
+  }
+  const ouverturesAffichees = ouvertures
+    .map((o) => {
+      const devise = normalizeDevise(o.devise);
+      const solde =
+        Math.round((Number(o.debit) - Number(o.credit)) * 100) / 100;
+      return { ...o, devise, solde };
+    })
+    .filter((o) => compteId || Math.abs(o.solde) >= 0.005);
+  if (compteId) {
+    const compte = comptes.find((c) => c.id === compteId);
+    if (compte) {
+      for (const devise of ["CDF", "USD"] as const) {
+        const aMouvement = mouvements.some(
+          (m) => normalizeDevise(m.devise) === devise
+        );
+        const aOuverture = ouverturesAffichees.some((o) => o.devise === devise);
+        if (aMouvement && !aOuverture) {
+          ouverturesAffichees.push({
+            compte_id: compte.id,
+            numero: compte.numero,
+            compte_libelle: compte.libelle,
+            devise,
+            debit: "0",
+            credit: "0",
+            solde: 0,
+          });
+        }
+      }
+    }
+  }
   const rowsAvecSolde = mouvements.map((m) => {
     const devise = normalizeDevise(m.devise);
     const cle = `${m.compte_id}|${devise}`;
@@ -65,6 +113,49 @@ export function GrandLivreClient({
     soldesParCompte.set(cle, solde);
     return { ...m, devise, solde };
   });
+  const totauxPeriode = new Map<
+    string,
+    { devise: "CDF" | "USD"; debit: number; credit: number; cloture: number }
+  >();
+  for (const o of ouverturesAffichees) {
+    totauxPeriode.set(`${o.compte_id}|${o.devise}`, {
+      devise: o.devise,
+      debit: 0,
+      credit: 0,
+      cloture: o.solde,
+    });
+  }
+  for (const m of rowsAvecSolde) {
+    const cle = `${m.compte_id}|${m.devise}`;
+    const prev = totauxPeriode.get(cle) || {
+      devise: m.devise,
+      debit: 0,
+      credit: 0,
+      cloture: 0,
+    };
+    prev.debit = Math.round((prev.debit + Number(m.debit)) * 100) / 100;
+    prev.credit = Math.round((prev.credit + Number(m.credit)) * 100) / 100;
+    prev.cloture = m.solde;
+    totauxPeriode.set(cle, prev);
+  }
+  const totauxCdf = [...totauxPeriode.values()]
+    .filter((t) => t.devise === "CDF")
+    .reduce(
+      (s, t) => ({
+        debit: s.debit + t.debit,
+        credit: s.credit + t.credit,
+      }),
+      { debit: 0, credit: 0 }
+    );
+  const totauxUsd = [...totauxPeriode.values()]
+    .filter((t) => t.devise === "USD")
+    .reduce(
+      (s, t) => ({
+        debit: s.debit + t.debit,
+        credit: s.credit + t.credit,
+      }),
+      { debit: 0, credit: 0 }
+    );
   const rows = rowsAvecSolde.filter((m) => {
     const code = String(m.lettrage || "").trim();
     if (filtreLettrage === "ouvert") return !code;
@@ -202,6 +293,51 @@ export function GrandLivreClient({
             Afficher
           </button>
           <BoutonImprimer label="Imprimer le grand livre" />
+          <BoutonCsv
+            label="Exporter le grand livre CSV"
+            nomFichier="grand-livre.csv"
+            entetes={[
+              "date",
+              "compte",
+              "journal",
+              "numero",
+              "piece",
+              "libelle",
+              "lettrage",
+              "debit",
+              "credit",
+              "solde",
+              "devise",
+            ]}
+            lignes={[
+              ...ouverturesAffichees.map((o) => [
+                dateDebut,
+                `${o.numero} — ${o.compte_libelle}`,
+                "",
+                "",
+                "",
+                "Solde d’ouverture",
+                "",
+                o.devise === "USD" ? "" : o.solde >= 0 ? o.solde : 0,
+                o.devise === "USD" ? "" : o.solde < 0 ? Math.abs(o.solde) : 0,
+                o.solde,
+                o.devise,
+              ]),
+              ...rows.map((m) => [
+                m.date_ecriture,
+                `${m.numero} — ${m.compte_libelle}`,
+                journalLibelleAvecCode(m.journal_code),
+                m.numero_ecriture,
+                m.piece || "",
+                m.ecriture_libelle,
+                m.lettrage || "",
+                m.debit,
+                m.credit,
+                m.solde,
+                m.devise,
+              ]),
+            ]}
+          />
           {compteId ? (
             <Link className="btn secondary" href={`/lettrage-comptes?compteId=${compteId}`}>
               Lettrer ce compte
@@ -246,6 +382,26 @@ export function GrandLivreClient({
             </tr>
           </thead>
           <tbody>
+            {ouverturesAffichees.map((o) => (
+              <tr key={`ouv-${o.compte_id}-${o.devise}`}>
+                <td>{dateDebut}</td>
+                <td>
+                  {o.numero} — {o.compte_libelle}
+                </td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td>Solde d’ouverture</td>
+                <td>—</td>
+                <td className="num">
+                  {formatMontantDevise(o.solde >= 0 ? o.solde : 0, o.devise)}
+                </td>
+                <td className="num">
+                  {formatMontantDevise(o.solde < 0 ? Math.abs(o.solde) : 0, o.devise)}
+                </td>
+                <td className="num">{formatMontantDevise(o.solde, o.devise)}</td>
+              </tr>
+            ))}
             {tri.lignesTriees.map((m, i) => (
               <tr
                 key={`${m.ecriture_id}-${i}`}
@@ -279,7 +435,7 @@ export function GrandLivreClient({
                 </td>
               </tr>
             ))}
-            {rows.length === 0 ? (
+            {rows.length === 0 && ouverturesAffichees.length === 0 ? (
               <tr>
                 <td colSpan={10} className="muted">
                   Aucun mouvement sur la période.
@@ -287,6 +443,20 @@ export function GrandLivreClient({
               </tr>
             ) : null}
           </tbody>
+          <tfoot>
+            <tr>
+              <th colSpan={7}>Total période CDF</th>
+              <th className="num">{formatMontantDevise(totauxCdf.debit, "CDF")}</th>
+              <th className="num">{formatMontantDevise(totauxCdf.credit, "CDF")}</th>
+              <th></th>
+            </tr>
+            <tr>
+              <th colSpan={7}>Total période USD</th>
+              <th className="num">{formatMontantDevise(totauxUsd.debit, "USD")}</th>
+              <th className="num">{formatMontantDevise(totauxUsd.credit, "USD")}</th>
+              <th></th>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </>

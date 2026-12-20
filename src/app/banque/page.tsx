@@ -4,6 +4,7 @@ import { canWriteBanque } from "@/lib/roles";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { BanqueClient } from "./BanqueClient";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
 
 export default async function BanquePage({
   searchParams,
@@ -119,6 +120,9 @@ export default async function BanquePage({
       <p className="page-sub">
         Pointage des écritures banque, import de relevé CSV et rapprochement
         automatique. Une proposition n’est pointée qu’après validation.
+      </p>
+      <p className="no-print">
+        <BoutonImprimer label="Imprimer le rapprochement" />
       </p>
       <BanqueClient
         comptesBanque={comptesBanque.rows}

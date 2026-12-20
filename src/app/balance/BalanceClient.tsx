@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
+import { BoutonCsv } from "@/components/BoutonCsv";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import {
   formatMontantDevise,
@@ -260,6 +261,34 @@ export function BalanceClient({
             Afficher
           </button>
           <BoutonImprimer label="Imprimer la balance" />
+          <BoutonCsv
+            label="Exporter la balance CSV"
+            nomFichier="balance.csv"
+            entetes={[
+              "compte",
+              "libelle",
+              "ouverture_cdf",
+              "debit_cdf",
+              "credit_cdf",
+              "cloture_cdf",
+              "ouverture_usd",
+              "debit_usd",
+              "credit_usd",
+              "cloture_usd",
+            ]}
+            lignes={unites.map((u) => [
+              u.numero,
+              u.libelle,
+              u.ouvCdf,
+              u.debitCdf,
+              u.creditCdf,
+              u.clotureCdf,
+              u.ouvUsd,
+              u.debitUsd,
+              u.creditUsd,
+              u.clotureUsd,
+            ])}
+          />
         </form>
         <p className="page-sub" style={{ marginBottom: 0 }}>
           Une ligne = un compte. Ouverture, mouvements et clôture en CDF et en

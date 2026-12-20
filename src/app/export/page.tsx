@@ -24,7 +24,7 @@ const EXPORTS = [
   {
     type: "balance",
     titre: "Balance",
-    desc: "Soldes débit / crédit / solde par compte.",
+    desc: "Ouverture, débit, crédit et clôture par compte, CDF et USD séparés.",
   },
   {
     type: "tiers",
