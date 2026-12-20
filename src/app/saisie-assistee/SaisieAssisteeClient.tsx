@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
 import {
   ORIGINES_BROUILLARD,
   equilibreNatif,
@@ -420,6 +421,9 @@ export function SaisieAssisteeClient({
       {onglet === "brouillard" ? (
         <section className="panel">
           <h2>Brouillard</h2>
+          <p className="no-print">
+            <BoutonImprimer label="Imprimer le brouillard" />
+          </p>
           <p className="muted">
             Les pièces ci-dessous ne sont pas encore dans les journaux, le grand
             livre ni la balance. Valider les fait entrer dans les livres, avec les
