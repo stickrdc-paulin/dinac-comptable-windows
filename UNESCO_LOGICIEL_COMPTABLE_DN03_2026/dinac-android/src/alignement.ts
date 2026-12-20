@@ -1,4 +1,4 @@
-/** Alignement Android 0.1.55 sur le web 0.1.55 : états, saisie, journaux, tri, lettrage. */
+/** Alignement Android 0.1.56 sur le web 0.1.55 : états, saisie, journaux, tri, lettrage. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   AC: "Sorties de trésorerie",
