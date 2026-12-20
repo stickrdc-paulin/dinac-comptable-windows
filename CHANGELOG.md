@@ -16,6 +16,7 @@ Aucune fusion vers `main` sans accord.
 ### 0.1.52 — 20 déc. 2026
 - Clôture d’exercice : réévaluation des devises. Le solde USD reste en USD. La contrevaleur CDF est comparée au taux d’achat de clôture. L’écart, s’il existe, s’enregistre en CDF, sans conversion.
 - Les reports à-nouveaux montrent le projet d’origine et le reprennent à l’ouverture de l’exercice suivant.
+- La lecture de clôture accepte la session Windows et Android, comme le navigateur.
 - Conservé : états de suivi, lettrage des comptes, relances, saisie assistée, codes journaux, reports à-nouveaux, SYCEBNL.
 
 ### 0.1.51 — 20 déc. 2026
