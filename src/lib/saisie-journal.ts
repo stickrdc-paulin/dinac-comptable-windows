@@ -356,6 +356,28 @@ export function idAxeSiUnique<T extends { id: string }>(axes: T[]): string {
   return axes.length === 1 ? String(axes[0]?.id || "") : "";
 }
 
+/** Sage 100 : le numéro de compte se tape, puis le programme vérifie. */
+export function resoudreCompteParNumero<T extends { id: string; numero: string }>(
+  comptes: T[],
+  saisie: string
+): T | null {
+  const q = saisie.trim();
+  if (!q) return null;
+  return comptes.find((c) => c.numero === q) || null;
+}
+
+export function comptesDontNumeroCommence<
+  T extends { numero: string; libelle: string },
+>(comptes: T[], saisie: string): T[] {
+  const q = saisie.trim().toLowerCase();
+  if (!q) return comptes;
+  return comptes.filter(
+    (c) =>
+      c.numero.toLowerCase().startsWith(q) ||
+      c.libelle.toLowerCase().includes(q)
+  );
+}
+
 /** Le sens est déjà choisi en ouvrant Paiement ou Encaissement. */
 export function montreSensReglementPiece(
   journalCode: string,

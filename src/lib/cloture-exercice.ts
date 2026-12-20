@@ -553,7 +553,15 @@ export type PieceNonEquilibree = {
   ecartUsd: number;
 };
 
+export type CompteALettrer = {
+  compteId: string;
+  numero: string;
+  libelle: string;
+  mouvements: number;
+};
+
 export type ControlesCloture = {
   brouillard: number;
   piecesNonEquilibrees: PieceNonEquilibree[];
+  lettrageTiers: CompteALettrer[];
 };

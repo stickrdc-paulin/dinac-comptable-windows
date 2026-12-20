@@ -1,11 +1,51 @@
 /** Gestes du plan comptable : nature, report, lettrage. Référentiel SYCEBNL. */
 
+export type FiltreListePlan = "tous" | "actifs" | "sommeil";
+
 export function reportCompte(classe: number) {
   return classe >= 1 && classe <= 5 ? "Oui" : "Non";
 }
 
 export function lettrableCompte(classe: number) {
   return classe === 4 ? "Oui" : "Non";
+}
+
+/** Sage 100 : Détail si le compte se saisit, Total s’il regroupe. */
+export function typeListeCompte(autoriseSaisie?: boolean) {
+  return autoriseSaisie === false ? "Total" : "Détail";
+}
+
+export function compteEstActif(actif?: boolean) {
+  return actif !== false;
+}
+
+export function comptePasseFiltreListe(
+  actif: boolean | undefined,
+  filtre: FiltreListePlan
+) {
+  switch (filtre) {
+    case "tous":
+      return true;
+    case "actifs":
+      return compteEstActif(actif);
+    case "sommeil":
+      return !compteEstActif(actif);
+    default: {
+      const _never: never = filtre;
+      return _never;
+    }
+  }
+}
+
+export function trouverCompteAtteindre<T extends { numero: string }>(
+  comptes: T[],
+  saisie: string
+): T | null {
+  const q = saisie.trim();
+  if (!q) return null;
+  const exact = comptes.find((c) => c.numero === q);
+  if (exact) return exact;
+  return comptes.find((c) => c.numero.startsWith(q)) || null;
 }
 
 export function natureCompte(numero: string, classe: number, typeCompte?: string) {

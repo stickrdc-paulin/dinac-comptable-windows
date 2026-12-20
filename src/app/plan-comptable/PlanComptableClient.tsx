@@ -7,9 +7,13 @@ import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { libelleDevisesCompte } from "@/lib/compte-hierarchie";
 import { formatMontantDevise } from "@/lib/currency";
 import {
+  comptePasseFiltreListe,
   lettrableCompte,
   natureCompte,
   reportCompte,
+  trouverCompteAtteindre,
+  typeListeCompte,
+  type FiltreListePlan,
 } from "@/lib/plan-compte";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
@@ -70,6 +74,9 @@ export function PlanComptableClient({
   const delLock = useRef(false);
   const [filtrePlan, setFiltrePlan] = useState("");
   const [filtreClasse, setFiltreClasse] = useState("");
+  const [filtreListe, setFiltreListe] = useState<FiltreListePlan>("tous");
+  const [atteindreDraft, setAtteindreDraft] = useState("");
+  const [ficheId, setFicheId] = useState<string | null>(null);
   const [soldes, setSoldes] = useState<Record<string, SoldeCompte>>({});
 
   useEffect(() => {
@@ -130,13 +137,25 @@ export function PlanComptableClient({
     const classe = filtreClasse.trim();
     return comptesAffiches.filter((row) => {
       if (classe && String(row.compte.classe) !== classe) return false;
+      if (!comptePasseFiltreListe(row.compte.actif, filtreListe)) return false;
       if (!q) return true;
       return (
         row.compte.numero.toLowerCase().includes(q) ||
         row.compte.libelle.toLowerCase().includes(q)
       );
     });
-  }, [comptesAffiches, filtrePlan, filtreClasse]);
+  }, [comptesAffiches, filtrePlan, filtreClasse, filtreListe]);
+  const fiche = comptes.find((c) => c.id === ficheId) || null;
+  function atteindreCompte() {
+    const trouve = trouverCompteAtteindre(comptes, atteindreDraft);
+    if (!trouve) {
+      setErreur("Aucun compte de ce numéro.");
+      setFicheId(null);
+      return;
+    }
+    setErreur("");
+    setFicheId(trouve.id);
+  }
   const triPlan = useTriTableau(
     comptesFiltres,
     (row, cle) => {
@@ -148,6 +167,8 @@ export function PlanComptableClient({
           return c.libelle;
         case "classe":
           return c.classe;
+        case "liste":
+          return typeListeCompte(c.autorise_saisie);
         case "type":
           return c.type_compte;
         case "ref":
@@ -513,6 +534,47 @@ export function PlanComptableClient({
               ))}
             </select>
           </label>
+          <label>
+            Liste
+            <select
+              data-testid="filtre-liste-plan"
+              value={filtreListe}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === "actifs" || v === "sommeil" || v === "tous") {
+                  setFiltreListe(v);
+                }
+              }}
+            >
+              <option value="tous">Tous les comptes</option>
+              <option value="actifs">Comptes actifs</option>
+              <option value="sommeil">Comptes mis en sommeil</option>
+            </select>
+          </label>
+          <label>
+            Atteindre un compte
+            <input
+              data-testid="atteindre-compte"
+              value={atteindreDraft}
+              onChange={(e) => setAtteindreDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  atteindreCompte();
+                }
+              }}
+              placeholder="521000"
+              autoComplete="off"
+            />
+          </label>
+          <button
+            type="button"
+            className="btn secondary"
+            data-testid="btn-atteindre-compte"
+            onClick={() => atteindreCompte()}
+          >
+            Atteindre
+          </button>
           <BoutonImprimer label="Imprimer le plan" />
           <BoutonCsv
             label="Exporter le plan CSV"
@@ -520,6 +582,7 @@ export function PlanComptableClient({
             entetes={[
               "numero",
               "libelle",
+              "liste",
               "classe",
               "type",
               "nature",
@@ -535,6 +598,7 @@ export function PlanComptableClient({
             lignes={triPlan.lignesTriees.map((row) => [
               row.compte.numero,
               row.compte.libelle,
+              typeListeCompte(row.compte.autorise_saisie),
               row.compte.classe,
               row.compte.type_compte,
               natureCompte(
@@ -553,9 +617,46 @@ export function PlanComptableClient({
             ])}
           />
         </div>
+        {fiche ? (
+          <div className="panel fiche-compte" data-testid="fiche-compte">
+            <h2>Fiche du compte</h2>
+            <p>
+              <strong>
+                {fiche.numero} — {fiche.libelle}
+              </strong>
+            </p>
+            <p>
+              {typeListeCompte(fiche.autorise_saisie)} · Nature{" "}
+              {natureCompte(fiche.numero, fiche.classe, fiche.type_compte)} ·
+              Classe {fiche.classe} ·{" "}
+              {fiche.actif ? "Compte actif" : "Compte mis en sommeil"}
+            </p>
+            <p>
+              Solde {soldeAffiche(fiche.id, "CDF")} · {soldeAffiche(fiche.id, "USD")}
+            </p>
+            <p className="actions">
+              <Link
+                className="btn secondary"
+                href={`/grand-livre?compteId=${fiche.id}`}
+              >
+                Interroger
+              </Link>
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={() => setFicheId(null)}
+              >
+                Fermer la fiche
+              </button>
+            </p>
+          </div>
+        ) : null}
         <table className="table">
           <thead>
             <tr>
+              <ThTri cle="liste" tri={triPlan.tri} onTri={triPlan.changerTri}>
+                Type
+              </ThTri>
               <ThTri cle="numero" tri={triPlan.tri} onTri={triPlan.changerTri}>
                 Numéro
               </ThTri>
@@ -566,7 +667,7 @@ export function PlanComptableClient({
                 Classe
               </ThTri>
               <ThTri cle="type" tri={triPlan.tri} onTri={triPlan.changerTri}>
-                Type
+                Catégorie
               </ThTri>
               <ThTri cle="nature" tri={triPlan.tri} onTri={triPlan.changerTri}>
                 Nature
@@ -617,6 +718,7 @@ export function PlanComptableClient({
               <tr key={c.id}>
                 {editId === c.id && editDraft ? (
                   <>
+                    <td>{typeListeCompte(c.autorise_saisie)}</td>
                     <td>
                       <input
                         value={editDraft.numero}
@@ -738,6 +840,7 @@ export function PlanComptableClient({
                   </>
                 ) : (
                   <>
+                    <td>{typeListeCompte(c.autorise_saisie)}</td>
                     <td
                       style={
                         niveau > 0
@@ -745,8 +848,15 @@ export function PlanComptableClient({
                           : undefined
                       }
                     >
-                      {niveau > 0 ? "↳ " : ""}
-                      {c.numero}
+                      <button
+                        type="button"
+                        className="btn secondary"
+                        data-testid={`ouvrir-fiche-${c.numero}`}
+                        onClick={() => setFicheId(c.id)}
+                      >
+                        {niveau > 0 ? "↳ " : ""}
+                        {c.numero}
+                      </button>
                     </td>
                     <td>{c.libelle}</td>
                     <td>{c.classe}</td>
