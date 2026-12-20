@@ -4,6 +4,7 @@ import {
   htmlAuxiliaireLettrage,
   journalLibelleAvecCode,
   journalPourEnregistrement,
+  droitsJournauxCharges,
   journalPorteOuvert,
   journauxAutorisesSaisie,
   journauxVisiblesSaisie,
@@ -290,6 +291,7 @@ async function refreshConnectivity() {
   if (user && !prev && online) {
     message = "Connexion rétablie — synchronisation automatique…";
     render();
+    await loadJournauxDroits(true);
     await doSync(true, false);
   }
   wasOnline = online;
@@ -491,7 +493,7 @@ function renderLogin() {
       }
       user = res.utilisateur;
       chargerDroitsLocaux();
-      void loadJournauxDroits(true);
+      await loadJournauxDroits(true);
       await doSync(true);
       startSyncLoop((await window.dinac.getConfig()).syncIntervalSec);
       render();
@@ -796,6 +798,7 @@ function moduleBody(): string {
       .filter((c: { id: string; numero: string; libelle: string; actif?: boolean; autorise_saisie?: boolean; devise?: string }) => c.actif !== false && c.autorise_saisie !== false)
       .map((c) => `<option value="${esc(c.id)}" data-devise="${esc(c.devise || "CDF")}">${esc(c.numero)} — ${esc(c.libelle)} (${esc(c.devise || "CDF")})</option>`)
       .join("");
+    const droitsPrets = droitsJournauxCharges(journauxDroitsCache, user?.role);
     const journauxOpts = journauxAutorisesSaisie(
       (s.journaux || []) as { code: string; libelle?: string }[],
       journauxDroitsCache,
@@ -803,6 +806,9 @@ function moduleBody(): string {
     )
       .map((j) => `<option value="${esc(j.code)}">${esc(j.libelle)}</option>`)
       .join("");
+    const journauxSelect = !droitsPrets
+      ? `<option value="">Droits de journal non chargés</option>`
+      : journauxOpts || `<option value="">Aucun journal ouvert</option>`;
     const axes = ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string }[] }).axes || []);
     const axeOpts = (type: string) =>
       axes
@@ -812,7 +818,7 @@ function moduleBody(): string {
     return `<h2>Saisie d'écritures · SYCEBNL</h2>
       <form id="f-ecriture">
         <div class="grid-2">
-          <div><label>Journal</label><select name="journalCode">${journauxOpts || "<option>OD</option>"}</select></div>
+          <div><label>Journal</label><select name="journalCode"${droitsPrets && journauxOpts ? "" : " disabled"}>${journauxSelect}</select></div>
           <div><label>Date</label><input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}"/></div>
           <div><label>Réf. pièce</label><input name="piece" placeholder="n° facture / reçu"/></div>
           <div><label>Libellé</label><input name="libelle" required/></div>
@@ -2028,6 +2034,11 @@ function bindModuleEvents() {
           pieceJointeBase64 = btoa(binary);
         }
         const porte = String(fd.get("journalCode") || "OD");
+        if (!droitsJournauxCharges(journauxDroitsCache, user?.role)) {
+          error = "Les droits de journal ne sont pas encore chargés.";
+          render();
+          return;
+        }
         if (!journalPorteOuvert(porte, journauxDroitsCache, user?.role)) {
           error = "Ce journal n’est pas ouvert à votre compte.";
           render();
@@ -3360,8 +3371,8 @@ async function boot() {
     user = session.utilisateur;
     expireLe = session.expire_le || null;
     chargerDroitsLocaux();
-    void loadJournauxDroits(true);
     await refreshConnectivity();
+    if (online) await loadJournauxDroits(true);
     await refreshSnap();
     startSyncLoop((await window.dinac.getConfig()).syncIntervalSec);
     if (online) await doSync(true);

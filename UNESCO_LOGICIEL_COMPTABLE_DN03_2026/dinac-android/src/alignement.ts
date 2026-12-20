@@ -1,4 +1,4 @@
-/** Alignement Android 0.1.62 sur le web 0.1.62 : droits de journal à la saisie locale, compte banque choisi, devise du relevé. */
+/** Alignement Android 0.1.63 : droits de journal absents = saisie fermée jusqu’à lecture. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   AC: "Sorties de trésorerie",
@@ -70,6 +70,14 @@ export type DroitsJournauxLocaux = {
   journaux?: string[];
 } | null;
 
+/** Droits connus : ordonnateur, ou dernière lecture locale / serveur. */
+export function droitsJournauxCharges(
+  droits: DroitsJournauxLocaux,
+  role?: string
+): boolean {
+  return role === "administrateur" || Boolean(droits);
+}
+
 /** Journaux encore ouverts au compte. L’ordonnateur n’est pas restreint. */
 export function journauxAutorisesSaisie(
   journaux: { code: string; libelle?: string }[],
@@ -78,7 +86,8 @@ export function journauxAutorisesSaisie(
 ): { code: string; libelle: string }[] {
   const visibles = journauxVisiblesSaisie(journaux);
   if (role === "administrateur") return visibles;
-  if (!droits || !droits.restreint) return visibles;
+  if (!droits) return [];
+  if (!droits.restreint) return visibles;
   const ouverts = new Set((droits.journaux || []).map((j) => codeJournal(j)));
   return visibles.filter((j) => ouverts.has(codeJournal(j.code)));
 }
@@ -89,7 +98,8 @@ export function journalPorteOuvert(
   role?: string
 ): boolean {
   if (role === "administrateur") return true;
-  if (!droits || !droits.restreint) return true;
+  if (!droits) return false;
+  if (!droits.restreint) return true;
   const ouverte = journalSaisieDepuisCode(porte);
   return (droits.journaux || []).map((j) => codeJournal(j)).includes(ouverte);
 }
