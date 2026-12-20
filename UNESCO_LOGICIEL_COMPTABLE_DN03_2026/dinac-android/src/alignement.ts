@@ -1,4 +1,4 @@
-/** Alignement Android 0.1.72 : plan, clôture et états, gestes Sage visibles. */
+/** Alignement Android 0.1.73 : CDF et USD séparés sur le bilan. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   BQ: "Banque",

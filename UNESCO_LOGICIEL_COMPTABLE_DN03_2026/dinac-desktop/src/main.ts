@@ -222,7 +222,7 @@ function canOpenModule(role: string | undefined, id: ModuleId) {
   switch (id) {
     case "ecritures":
     case "saisie-assistee":
-      return canSaisirEcritures(role);
+      return true;
     case "utilisateurs":
       return canManageUsers(role);
     default:
@@ -289,6 +289,15 @@ function money(n: number) {
 
 function moneyDev(n: number, devise: string = "CDF") {
   return `${money(n)} ${devise}`;
+}
+
+function moneyCdfUsd(cdf: number, usd: number) {
+  return `${moneyDev(cdf, "CDF")} · ${moneyDev(usd, "USD")}`;
+}
+
+function libelleDevisesCompte(c: { autorise_saisie?: boolean | null }) {
+  if (c.autorise_saisie === false) return "Regroupement";
+  return "CDF + USD";
 }
 
 function natureCompte(numero: string, classe: number, typeCompte?: string) {
@@ -645,10 +654,19 @@ function moduleBody(): string {
       .join("");
     const profil = (s as { profil?: { regime?: string; type_entite?: string; libelle?: string } }).profil;
     const et = (s.etats || {}) as {
-      bilan?: { equilibre?: boolean; actif?: { total?: number }; passif?: { total?: number }; resultat?: number };
+      bilan?: {
+        equilibre?: boolean;
+        actif?: { total?: number; totalCdf?: number; totalUsd?: number };
+        passif?: { total?: number; totalCdf?: number; totalUsd?: number };
+        resultat?: number;
+        resultatCdf?: number;
+        resultatUsd?: number;
+      };
       charges?: number;
       produits?: number;
       resultat?: number;
+      resultatCdf?: number;
+      resultatUsd?: number;
     };
     const b = et.bilan;
     const ex = exerciceCourant();
@@ -660,8 +678,8 @@ function moduleBody(): string {
       <p class="page-sub">Référentiel <strong>OHADA SYCEBNL</strong>${profil?.regime ? ` · régime ${esc(profil.regime.toUpperCase())}` : ""}${profil?.type_entite ? ` · ${esc(profil.type_entite.replace(/_/g, " "))}` : ""} · ${esc(profil?.libelle || "DINAC")}.</p>
       <div class="dash-kpis">
         <div class="dash-kpi"><span>Exercice</span><strong>${esc(ex?.libelle || ex?.code || "—")}</strong></div>
-        <div class="dash-kpi"><span>Bilan</span><strong class="${b?.equilibre ? "ok-text" : "err"}">${b?.equilibre ? "Équilibré" : "Écart"}</strong><small>Actif ${money(b?.actif?.total || 0)} · Passif ${money(b?.passif?.total || 0)}</small></div>
-        <div class="dash-kpi"><span>Résultat (CDR)</span><strong>${money(et.resultat || b?.resultat || 0)}</strong><small>Charges ${money(et.charges || 0)} · Produits ${money(et.produits || 0)}</small></div>
+        <div class="dash-kpi"><span>Bilan</span><strong class="${b?.equilibre ? "ok-text" : "err"}">${b?.equilibre ? "Équilibré" : "Écart"}</strong><small>Actif ${moneyCdfUsd(b?.actif?.totalCdf || 0, b?.actif?.totalUsd || 0)} · Passif ${moneyCdfUsd(b?.passif?.totalCdf || 0, b?.passif?.totalUsd || 0)}</small></div>
+        <div class="dash-kpi"><span>Résultat (CDR)</span><strong>${moneyCdfUsd(et.resultatCdf || b?.resultatCdf || 0, et.resultatUsd || b?.resultatUsd || 0)}</strong><small>CDF et USD séparés</small></div>
         <div class="dash-kpi"><span>Pièces</span><strong>${pjOk}/${s.ecritures?.length || 0}</strong><small>écritures avec pièce / motif</small></div>
         <div class="dash-kpi"><span>Sync</span><strong>${pending}</strong><small>${online ? "Connecté au live" : "Hors ligne"} · NAS ${nasOk ? "OK" : "KO"}</small></div>
       </div>
@@ -912,7 +930,7 @@ function moduleBody(): string {
         <td>${c.classe}</td>
         <td>${esc(c.type_compte)}</td>
         <td>${esc(natureCompte(c.numero, c.classe, c.type_compte))}</td>
-        <td>${esc(c.devise || "CDF")}</td>
+        <td>${esc(libelleDevisesCompte(c))}</td>
         <td>${c.classe >= 1 && c.classe <= 5 ? "Oui" : "Non"}</td>
         <td>${c.classe === 4 ? "Oui" : "Non"}</td>
         <td class="num">${moneyDev(soldes.cdf, "CDF")}</td>
@@ -933,7 +951,7 @@ function moduleBody(): string {
   if (moduleId === "ecritures" || moduleId === "saisie-assistee") {
     const comptesOpts = s.comptes
       .filter((c: { id: string; numero: string; libelle: string; actif?: boolean; autorise_saisie?: boolean; devise?: string }) => c.actif !== false && c.autorise_saisie !== false)
-      .map((c) => `<option value="${esc(c.id)}" data-devise="${esc(c.devise || "CDF")}">${esc(c.numero)} — ${esc(c.libelle)} (${esc(c.devise || "CDF")})</option>`)
+      .map((c) => `<option value="${esc(c.id)}" data-devise="${esc(c.devise || "CDF")}">${esc(c.numero)} — ${esc(c.libelle)}</option>`)
       .join("");
     const droitsPrets = droitsJournauxCharges(journauxDroitsCache, user?.role);
     const journauxOuverts = droitsPrets
@@ -962,12 +980,13 @@ function moduleBody(): string {
         .filter((a) => a.type_axe === type)
         .map((a) => `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`)
         .join("");
+    const peutSaisir = canSaisirEcritures(user?.role);
     return `<h2>Saisie assistée · SYCEBNL</h2>
       <p class="page-sub">Seule porte de saisie. Le journal choisi ouvre la pièce. Banque, Caisse, Mobile Money, Opérations diverses et Reports à-nouveaux sont le départ. Un journal créé ensuite s’ajoute seul. La pièce reste au brouillard tant qu’elle n’est pas validée. Paiement, encaissement, change, OD, ligne unique et multi-lignes se saisissent dans le journal ouvert. Axes projet, fonds et bailleur. CDF et USD natifs. Taux admin en lecture seule.</p>
       <div class="actions">${porteJournaux}</div>
-      <p class="hint">Le journal choisi ouvre la pièce. Un journal créé ensuite apparaît ici.</p>
+      <p class="hint">${peutSaisir ? "Le journal choisi ouvre la pièce. Un journal créé ensuite apparaît ici." : "Consultation seule. La saisie assistée est réservée à l’Ordonnateur, au Validateur et au Préparateur."}</p>
       ${
-        journalPorteSaisie
+        journalPorteSaisie && peutSaisir
           ? `<form id="f-ecriture">
         <div class="grid-2">
           <div><label>Journal</label><input name="journalCode" type="hidden" value="${esc(journalPorteSaisie)}"/><strong>${esc(journalLibelleAvecCode(journalPorteSaisie))}</strong></div>
@@ -980,23 +999,14 @@ function moduleBody(): string {
           <div><label>Motif si pas de pièce</label><input name="motifAbsencePiece" placeholder="ex. reçu oral en attente"/></div>
           <div><label>Fichier pièce</label><input name="pieceFichier" type="file" accept="image/*,.pdf"/></div>
         </div>
-        <p class="hint">Une seule somme : débit + contrepartie. Conversion au <strong>taux d’achat USD</strong> admin (Paramètres → Taux de change) — non éditable ici.</p>
+        <p class="hint">Une somme, un débit, une contrepartie. La somme reste en CDF ou en USD, sans conversion. Le taux admin se lit dans Paramètres → Taux de change.</p>
         <div class="grid-2">
           <div><label>Compte à débiter</label><select id="c1" required>${comptesOpts}</select></div>
           <div><label>Compte à créditer (contrepartie)</label><select id="c2" required>${comptesOpts}</select></div>
           <div><label>Devise de la somme</label><select id="devise-saisie"><option value="CDF">CDF</option><option value="USD">USD</option></select></div>
           <div><label>Somme</label><input id="montant" type="number" step="0.01" min="0.01" required placeholder="0,00"/></div>
-          <div><label>Achat USD (FC / 1 USD)</label><input id="taux-achat-usd" type="number" step="0.01" min="0.01" readonly value="${
-            ((s as { taux?: { tauxAchatUsd?: number | null } }).taux?.tauxAchatUsd != null
-              ? String((s as { taux?: { tauxAchatUsd?: number | null } }).taux!.tauxAchatUsd)
-              : "")
-          }" placeholder="charger taux"/><span class="hint">lecture seule</span></div>
-          <div><label>Vente USD (FC / 1 USD)</label><input id="taux-vente-usd" type="number" step="0.01" min="0.01" readonly value="${
-            ((s as { taux?: { tauxVenteUsd?: number | null } }).taux?.tauxVenteUsd != null
-              ? String((s as { taux?: { tauxVenteUsd?: number | null } }).taux!.tauxVenteUsd)
-              : "")
-          }" placeholder="info"/><span id="eq-hint" class="hint">Conversion = taux d’achat</span></div>
         </div>
+        <p id="eq-hint" class="hint">Débit = crédit dans la devise choisie.</p>
         <input type="hidden" id="taux-usd-cdf" value="${
           ((s as { taux?: { tauxAchatUsd?: number | null } }).taux?.tauxAchatUsd != null
             ? String((s as { taux?: { tauxAchatUsd?: number | null } }).taux!.tauxAchatUsd)
@@ -1338,7 +1348,13 @@ function moduleBody(): string {
     const e = etatsFiltres || s.etats || {
       charges: 0,
       produits: 0,
+      chargesCdf: 0,
+      chargesUsd: 0,
+      produitsCdf: 0,
+      produitsUsd: 0,
       resultat: 0,
+      resultatCdf: 0,
+      resultatUsd: 0,
       actifs: 0,
       passifs: 0,
       emploisRessources: { emplois: 0, ressources: 0, solde: 0, lignesEmplois: [], lignesRessources: [] },
@@ -1351,6 +1367,12 @@ function moduleBody(): string {
       emplois: 0,
       ressources: 0,
       solde: 0,
+      emploisCdf: 0,
+      emploisUsd: 0,
+      ressourcesCdf: 0,
+      ressourcesUsd: 0,
+      soldeCdf: 0,
+      soldeUsd: 0,
       lignesEmplois: [],
       lignesRessources: [],
     };
@@ -1358,6 +1380,8 @@ function moduleBody(): string {
       numero: string;
       libelle: string;
       montant: number;
+      montantCdf?: number;
+      montantUsd?: number;
       montantN1?: number | null;
       variation?: number | null;
     };
@@ -1365,6 +1389,8 @@ function moduleBody(): string {
       code: string;
       libelle: string;
       montant: number;
+      montantCdf?: number;
+      montantUsd?: number;
       montantN1?: number | null;
       variation?: number | null;
       lignes: LigneBilan[];
@@ -1382,49 +1408,61 @@ function moduleBody(): string {
         equilibre?: boolean;
         ecart?: number;
         resultat?: number;
+        resultatCdf?: number;
+        resultatUsd?: number;
+        totalChargesCdf?: number;
+        totalChargesUsd?: number;
+        totalProduitsCdf?: number;
+        totalProduitsUsd?: number;
         resultatN1?: number | null;
         variationResultat?: number | null;
-        actif?: { total: number; totalN1?: number | null; variation?: number | null; postes: PosteBilan[] };
-        passif?: { total: number; totalN1?: number | null; variation?: number | null; postes: PosteBilan[] };
+        actif?: { total: number; totalCdf?: number; totalUsd?: number; totalN1?: number | null; variation?: number | null; postes: PosteBilan[] };
+        passif?: { total: number; totalCdf?: number; totalUsd?: number; totalN1?: number | null; variation?: number | null; postes: PosteBilan[] };
       };
       annexes?: { titre?: string; items?: { code: string; libelle: string; texte: string }[] };
       cdrN1?: { charges: number; produits: number; resultat: number } | null;
     }).bilan;
     const annexes = (e as { annexes?: { titre?: string; items?: { code: string; libelle: string; texte: string }[] } }).annexes;
     const cmp = !!b?.comparatif;
-    const colSpan = cmp ? 5 : 3;
+    const colSpan = cmp ? 6 : 4;
     const headCols = cmp
-      ? `<th>N°</th><th>Poste / compte</th><th class="num">N</th><th class="num">N−1</th><th class="num">Var.</th>`
-      : `<th>N°</th><th>Poste / compte</th><th class="num">Montant</th>`;
+      ? `<th>N°</th><th>Poste / compte</th><th class="num">CDF</th><th class="num">USD</th><th class="num">N−1</th><th class="num">Var.</th>`
+      : `<th>N°</th><th>Poste / compte</th><th class="num">CDF</th><th class="num">USD</th>`;
     const renderPoste = (p: PosteBilan) => {
       const posteRow = cmp
-        ? `<tr class="bilan-poste"><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${money(p.montant)}</strong></td><td class="num"><strong>${money(p.montantN1 || 0)}</strong></td><td class="num"><strong>${money(p.variation || 0)}</strong></td></tr>`
-        : `<tr class="bilan-poste"><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${money(p.montant)}</strong></td></tr>`;
+        ? `<tr class="bilan-poste"><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${moneyDev(p.montantCdf || 0, "CDF")}</strong></td><td class="num"><strong>${moneyDev(p.montantUsd || 0, "USD")}</strong></td><td class="num"><strong>${money(p.montantN1 || 0)}</strong></td><td class="num"><strong>${money(p.variation || 0)}</strong></td></tr>`
+        : `<tr class="bilan-poste"><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${moneyDev(p.montantCdf || 0, "CDF")}</strong></td><td class="num"><strong>${moneyDev(p.montantUsd || 0, "USD")}</strong></td></tr>`;
       const lignes = (p.lignes || [])
         .map((l) =>
           cmp
-            ? `<tr class="bilan-ligne"><td class="num">${esc(l.numero)} ${boutonInterroger("", l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td><td class="num">${money(l.montantN1 || 0)}</td><td class="num">${money(l.variation || 0)}</td></tr>`
-            : `<tr class="bilan-ligne"><td class="num">${esc(l.numero)} ${boutonInterroger("", l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td></tr>`
+            ? `<tr class="bilan-ligne"><td class="num">${esc(l.numero)} ${boutonInterroger("", l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${moneyDev(l.montantCdf || 0, "CDF")}</td><td class="num">${moneyDev(l.montantUsd || 0, "USD")}</td><td class="num">${money(l.montantN1 || 0)}</td><td class="num">${money(l.variation || 0)}</td></tr>`
+            : `<tr class="bilan-ligne"><td class="num">${esc(l.numero)} ${boutonInterroger("", l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${moneyDev(l.montantCdf || 0, "CDF")}</td><td class="num">${moneyDev(l.montantUsd || 0, "USD")}</td></tr>`
         )
         .join("");
       return posteRow + lignes;
     };
-    const totalRow = (label: string, total: number, totalN1?: number | null, variation?: number | null) =>
+    const totalRow = (
+      label: string,
+      totalCdf: number,
+      totalUsd: number,
+      totalN1?: number | null,
+      variation?: number | null
+    ) =>
       cmp
-        ? `<tr class="bilan-total"><td colspan="2"><strong>${esc(label)}</strong></td><td class="num"><strong>${money(total)}</strong></td><td class="num"><strong>${money(totalN1 || 0)}</strong></td><td class="num"><strong>${money(variation || 0)}</strong></td></tr>`
-        : `<tr class="bilan-total"><td colspan="2"><strong>${esc(label)}</strong></td><td class="num"><strong>${money(total)}</strong></td></tr>`;
+        ? `<tr class="bilan-total"><td colspan="2"><strong>${esc(label)}</strong></td><td class="num"><strong>${moneyDev(totalCdf, "CDF")}</strong></td><td class="num"><strong>${moneyDev(totalUsd, "USD")}</strong></td><td class="num"><strong>${money(totalN1 || 0)}</strong></td><td class="num"><strong>${money(variation || 0)}</strong></td></tr>`
+        : `<tr class="bilan-total"><td colspan="2"><strong>${esc(label)}</strong></td><td class="num"><strong>${moneyDev(totalCdf, "CDF")}</strong></td><td class="num"><strong>${moneyDev(totalUsd, "USD")}</strong></td></tr>`;
     const actifHtml = (b?.actif?.postes || []).map(renderPoste).join("");
     const passifHtml = (b?.passif?.postes || []).map(renderPoste).join("");
     const lignesEmplois = (er.lignesEmplois || [])
       .map(
-        (l: { numero?: string; libelle?: string; montant?: number }) =>
-          `<tr><td class="num">${esc(l.numero || "")}</td><td>${esc(l.libelle || "")}</td><td class="num">${money(l.montant || 0)}</td></tr>`
+        (l: { numero?: string; libelle?: string; montant?: number; montantCdf?: number; montantUsd?: number }) =>
+          `<tr><td class="num">${esc(l.numero || "")}</td><td>${esc(l.libelle || "")}</td><td class="num">${moneyDev(l.montantCdf ?? l.montant ?? 0, "CDF")}</td><td class="num">${moneyDev(l.montantUsd || 0, "USD")}</td></tr>`
       )
       .join("");
     const lignesRessources = (er.lignesRessources || [])
       .map(
-        (l: { numero?: string; libelle?: string; montant?: number }) =>
-          `<tr><td class="num">${esc(l.numero || "")}</td><td>${esc(l.libelle || "")}</td><td class="num">${money(l.montant || 0)}</td></tr>`
+        (l: { numero?: string; libelle?: string; montant?: number; montantCdf?: number; montantUsd?: number }) =>
+          `<tr><td class="num">${esc(l.numero || "")}</td><td>${esc(l.libelle || "")}</td><td class="num">${moneyDev(l.montantCdf ?? l.montant ?? 0, "CDF")}</td><td class="num">${moneyDev(l.montantUsd || 0, "USD")}</td></tr>`
       )
       .join("");
     const cdrN1 = (e as { cdrN1?: { charges: number; produits: number; resultat: number } | null }).cdrN1;
@@ -1455,10 +1493,16 @@ function moduleBody(): string {
         totalCharges?: number;
         totalRessources?: number;
         soldeOperations?: number;
+        totalChargesCdf?: number;
+        totalChargesUsd?: number;
+        totalRessourcesCdf?: number;
+        totalRessourcesUsd?: number;
+        soldeOperationsCdf?: number;
+        soldeOperationsUsd?: number;
         equilibre?: boolean;
         totalChargesExclues?: number;
-        lignesCharges?: { numero: string; libelle: string; montant: number }[];
-        lignesRessources?: { numero: string; libelle: string; montant: number }[];
+        lignesCharges?: { numero: string; libelle: string; montant: number; montantCdf?: number; montantUsd?: number }[];
+        lignesRessources?: { numero: string; libelle: string; montant: number; montantCdf?: number; montantUsd?: number }[];
       };
     }).compteExploitation || {};
     const rt = (e as {
@@ -1471,15 +1515,31 @@ function moduleBody(): string {
           debits: number;
           credits: number;
           cloture: number;
+          ouvertureCdf?: number;
+          debitsCdf?: number;
+          creditsCdf?: number;
+          clotureCdf?: number;
+          ouvertureUsd?: number;
+          debitsUsd?: number;
+          creditsUsd?: number;
+          clotureUsd?: number;
         }[];
         totalOuverture?: number;
         totalDebits?: number;
         totalCredits?: number;
         totalCloture?: number;
+        totalOuvertureCdf?: number;
+        totalDebitsCdf?: number;
+        totalCreditsCdf?: number;
+        totalClotureCdf?: number;
+        totalOuvertureUsd?: number;
+        totalDebitsUsd?: number;
+        totalCreditsUsd?: number;
+        totalClotureUsd?: number;
         equilibreMouvements?: boolean;
-        banques?: { cloture: number };
-        caisse?: { cloture: number };
-        mobile?: { cloture: number };
+        banques?: { cloture: number; clotureCdf?: number; clotureUsd?: number };
+        caisse?: { cloture: number; clotureCdf?: number; clotureUsd?: number };
+        mobile?: { cloture: number; clotureCdf?: number; clotureUsd?: number };
       };
     }).recoTresorerie || {};
     const eb = (e as {
@@ -1490,11 +1550,13 @@ function moduleBody(): string {
           compte_prefixe: string;
           previsionnel: number;
           realise: number;
+          realiseUsd?: number;
           ecart: number;
           tauxExecution: number | null;
         }[];
         totalPrevisionnel?: number;
         totalRealise?: number;
+        totalRealiseUsd?: number;
         totalEcart?: number;
         tauxGlobal?: number | null;
       };
@@ -1502,25 +1564,25 @@ function moduleBody(): string {
     const ceCharges = (ce.lignesCharges || [])
       .map(
         (l) =>
-          `<tr><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td></tr>`
+          `<tr><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${moneyDev(l.montantCdf ?? l.montant, "CDF")}</td><td class="num">${moneyDev(l.montantUsd || 0, "USD")}</td></tr>`
       )
       .join("");
     const ceRess = (ce.lignesRessources || [])
       .map(
         (l) =>
-          `<tr><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td></tr>`
+          `<tr><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${moneyDev(l.montantCdf ?? l.montant, "CDF")}</td><td class="num">${moneyDev(l.montantUsd || 0, "USD")}</td></tr>`
       )
       .join("");
     const rtRows = (rt.lignes || [])
       .map(
         (l) =>
-          `<tr><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td>${esc(l.famille)}</td><td class="num">${money(l.ouverture)}</td><td class="num">${money(l.debits)}</td><td class="num">${money(l.credits)}</td><td class="num">${money(l.cloture)}</td></tr>`
+          `<tr><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td>${esc(l.famille)}</td><td class="num">${moneyCdfUsd(l.ouvertureCdf ?? l.ouverture, l.ouvertureUsd || 0)}</td><td class="num">${moneyCdfUsd(l.debitsCdf ?? l.debits, l.debitsUsd || 0)}</td><td class="num">${moneyCdfUsd(l.creditsCdf ?? l.credits, l.creditsUsd || 0)}</td><td class="num">${moneyCdfUsd(l.clotureCdf ?? l.cloture, l.clotureUsd || 0)}</td></tr>`
       )
       .join("");
     const ebRows = (eb.lignes || [])
       .map(
         (l) =>
-          `<tr><td>${esc(l.code)}</td><td>${esc(l.libelle)}</td><td class="num">${esc(l.compte_prefixe)}</td><td class="num">${money(l.previsionnel)}</td><td class="num">${money(l.realise)}</td><td class="num">${money(l.ecart)}</td><td class="num">${l.tauxExecution != null ? `${l.tauxExecution} %` : "—"}</td></tr>`
+          `<tr><td>${esc(l.code)}</td><td>${esc(l.libelle)}</td><td class="num">${esc(l.compte_prefixe)}</td><td class="num">${moneyDev(l.previsionnel, "CDF")}</td><td class="num">${moneyDev(l.realise, "CDF")}</td><td class="num">${moneyDev(l.realiseUsd || 0, "USD")}</td><td class="num">${money(l.ecart)}</td><td class="num">${l.tauxExecution != null ? `${l.tauxExecution} %` : "—"}</td></tr>`
       )
       .join("");
     return `<h2 class="no-print">États financiers · OHADA SYCEBNL</h2>
@@ -1540,42 +1602,43 @@ function moduleBody(): string {
       </div>
       ${htmlFiltresAxes(s, "eta")}
       <section id="print-er" class="bilan-doc etat-print-block" data-print-doc="er">
-        ${formalHead("1. Tableau emplois–ressources", "Emplois (cl. 6 + immo. cl. 2) / ressources (cl. 7).")}
+        ${formalHead("1. Tableau emplois–ressources", "Emplois (cl. 6 + immo. cl. 2) / ressources. CDF et USD restent séparés.")}
         <div class="bilan-grid">
           <div>
             <h4>Emplois</h4>
-            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th class="num">Montant</th></tr></thead>
-            <tbody>${lignesEmplois || `<tr><td colspan="3">Aucun emploi</td></tr>`}
-            <tr class="bilan-total"><td colspan="2"><strong>Total emplois</strong></td><td class="num"><strong>${money(er.emplois)}</strong></td></tr>
+            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th class="num">CDF</th><th class="num">USD</th></tr></thead>
+            <tbody>${lignesEmplois || `<tr><td colspan="4">Aucun emploi</td></tr>`}
+            <tr class="bilan-total"><td colspan="2"><strong>Total emplois</strong></td><td class="num"><strong>${moneyDev(er.emploisCdf ?? er.emplois, "CDF")}</strong></td><td class="num"><strong>${moneyDev(er.emploisUsd || 0, "USD")}</strong></td></tr>
             </tbody></table>
           </div>
           <div>
             <h4>Ressources</h4>
-            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th class="num">Montant</th></tr></thead>
-            <tbody>${lignesRessources || `<tr><td colspan="3">Aucune ressource</td></tr>`}
-            <tr class="bilan-total"><td colspan="2"><strong>Total ressources</strong></td><td class="num"><strong>${money(er.ressources)}</strong></td></tr>
+            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th class="num">CDF</th><th class="num">USD</th></tr></thead>
+            <tbody>${lignesRessources || `<tr><td colspan="4">Aucune ressource</td></tr>`}
+            <tr class="bilan-total"><td colspan="2"><strong>Total ressources</strong></td><td class="num"><strong>${moneyDev(er.ressourcesCdf ?? er.ressources, "CDF")}</strong></td><td class="num"><strong>${moneyDev(er.ressourcesUsd || 0, "USD")}</strong></td></tr>
             </tbody></table>
           </div>
         </div>
-        <p style="margin-top:.5rem"><strong>Solde (ressources − emplois)</strong> : <span class="num">${money(er.solde)}</span></p>
+        <p style="margin-top:.5rem"><strong>Solde (ressources − emplois)</strong> : <span class="num">${moneyCdfUsd(er.soldeCdf ?? er.solde, er.soldeUsd || 0)}</span></p>
         ${formalFoot}
       </section>
       <section id="print-budget" class="bilan-doc etat-print-block" data-print-doc="budget">
         ${formalHead("2. Tableau d’exécution budgétaire", "Prévisionnel (Paramètres → Budget) vs réalisé.")}
         <p class="page-sub no-print">Sans lignes budget en cache : <button type="button" class="secondary nav-mod" data-mod="parametres-budget">charger le budget</button>.</p>
-        <table class="bilan-table"><thead><tr><th>Code</th><th>Libellé</th><th>Préfixe</th><th class="num">Prév.</th><th class="num">Réalisé</th><th class="num">Écart</th><th class="num">Taux</th></tr></thead>
-        <tbody>${ebRows || `<tr><td colspan="7">Aucune ligne budgétaire</td></tr>`}
-        <tr class="bilan-total"><td colspan="3"><strong>Totaux</strong></td><td class="num"><strong>${money(eb.totalPrevisionnel || 0)}</strong></td><td class="num"><strong>${money(eb.totalRealise || 0)}</strong></td><td class="num"><strong>${money(eb.totalEcart || 0)}</strong></td><td class="num"><strong>${eb.tauxGlobal != null ? `${eb.tauxGlobal} %` : "—"}</strong></td></tr>
+        <p class="page-sub">Budget saisi en CDF. Réalisé : CDF et USD natifs.</p>
+        <table class="bilan-table"><thead><tr><th>Code</th><th>Libellé</th><th>Préfixe</th><th class="num">Prév. CDF</th><th class="num">Réalisé CDF</th><th class="num">Réalisé USD</th><th class="num">Écart CDF</th><th class="num">Taux</th></tr></thead>
+        <tbody>${ebRows || `<tr><td colspan="8">Aucune ligne budgétaire</td></tr>`}
+        <tr class="bilan-total"><td colspan="3"><strong>Totaux</strong></td><td class="num"><strong>${moneyDev(eb.totalPrevisionnel || 0, "CDF")}</strong></td><td class="num"><strong>${moneyDev(eb.totalRealise || 0, "CDF")}</strong></td><td class="num"><strong>${moneyDev(eb.totalRealiseUsd || 0, "USD")}</strong></td><td class="num"><strong>${money(eb.totalEcart || 0)}</strong></td><td class="num"><strong>${eb.tauxGlobal != null ? `${eb.tauxGlobal} %` : "—"}</strong></td></tr>
         </tbody></table>
         ${formalFoot}
       </section>
       <section id="print-reco" class="bilan-doc etat-print-block" data-print-doc="reco">
         ${formalHead("3. Réconciliation de trésorerie", "Classe 5 — banques (52) / caisse (53) / mobile (57).")}
         <p class="${rt.equilibreMouvements ? "ok-text" : "err"}">${rt.equilibreMouvements ? "Contrôle mouvements OK (ouverture + débits − crédits = clôture)" : "Écart sur le contrôle des mouvements"}</p>
-        <p class="page-sub">Clôture banques ${money(rt.banques?.cloture || 0)} · caisse ${money(rt.caisse?.cloture || 0)} · mobile ${money(rt.mobile?.cloture || 0)}</p>
+        <p class="page-sub">Clôture banques ${moneyCdfUsd(rt.banques?.clotureCdf ?? rt.banques?.cloture ?? 0, rt.banques?.clotureUsd || 0)} · caisse ${moneyCdfUsd(rt.caisse?.clotureCdf ?? rt.caisse?.cloture ?? 0, rt.caisse?.clotureUsd || 0)} · mobile ${moneyCdfUsd(rt.mobile?.clotureCdf ?? rt.mobile?.cloture ?? 0, rt.mobile?.clotureUsd || 0)}</p>
         <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th>Famille</th><th class="num">Ouverture</th><th class="num">Débits</th><th class="num">Crédits</th><th class="num">Clôture</th></tr></thead>
         <tbody>${rtRows || `<tr><td colspan="7">Aucun mouvement classe 5</td></tr>`}
-        <tr class="bilan-total"><td colspan="3"><strong>Totaux</strong></td><td class="num"><strong>${money(rt.totalOuverture || 0)}</strong></td><td class="num"><strong>${money(rt.totalDebits || 0)}</strong></td><td class="num"><strong>${money(rt.totalCredits || 0)}</strong></td><td class="num"><strong>${money(rt.totalCloture || 0)}</strong></td></tr>
+        <tr class="bilan-total"><td colspan="3"><strong>Totaux</strong></td><td class="num"><strong>${moneyCdfUsd(rt.totalOuvertureCdf ?? rt.totalOuverture ?? 0, rt.totalOuvertureUsd || 0)}</strong></td><td class="num"><strong>${moneyCdfUsd(rt.totalDebitsCdf ?? rt.totalDebits ?? 0, rt.totalDebitsUsd || 0)}</strong></td><td class="num"><strong>${moneyCdfUsd(rt.totalCreditsCdf ?? rt.totalCredits ?? 0, rt.totalCreditsUsd || 0)}</strong></td><td class="num"><strong>${moneyCdfUsd(rt.totalClotureCdf ?? rt.totalCloture ?? 0, rt.totalClotureUsd || 0)}</strong></td></tr>
         </tbody></table>
         ${formalFoot}
       </section>
@@ -1587,14 +1650,14 @@ function moduleBody(): string {
             <h4>ACTIF</h4>
             <table class="bilan-table"><thead><tr>${headCols}</tr></thead>
             <tbody>${actifHtml || `<tr><td colspan="${colSpan}">Aucun solde actif</td></tr>`}
-            ${totalRow("Total actif", b?.actif?.total || 0, b?.actif?.totalN1, b?.actif?.variation)}
+            ${totalRow("Total actif", b?.actif?.totalCdf || 0, b?.actif?.totalUsd || 0, b?.actif?.totalN1, b?.actif?.variation)}
             </tbody></table>
           </div>
           <div>
             <h4>PASSIF</h4>
             <table class="bilan-table"><thead><tr>${headCols}</tr></thead>
             <tbody>${passifHtml || `<tr><td colspan="${colSpan}">Aucun solde passif</td></tr>`}
-            ${totalRow("Total passif", b?.passif?.total || 0, b?.passif?.totalN1, b?.passif?.variation)}
+            ${totalRow("Total passif", b?.passif?.totalCdf || 0, b?.passif?.totalUsd || 0, b?.passif?.totalN1, b?.passif?.variation)}
             </tbody></table>
           </div>
         </div>
@@ -1602,32 +1665,32 @@ function moduleBody(): string {
       </section>
       <section id="print-cexpl" class="bilan-doc etat-print-block" data-print-doc="cexpl">
         ${formalHead("5. Compte d’exploitation", "Charges hors amort. / dépréc. (68x–69x) + ressources — solde opérations attendu = 0.")}
-        <p class="${ce.equilibre ? "ok-text" : "err"}">${ce.equilibre ? "Solde des opérations = 0" : `Solde opérations : ${money(ce.soldeOperations || 0)}`}${ce.totalChargesExclues ? ` · exclus amort./dépréc. ${money(ce.totalChargesExclues)}` : ""}</p>
+        <p class="${ce.equilibre ? "ok-text" : "err"}">${ce.equilibre ? "Solde des opérations = 0 en CDF et en USD" : `Solde opérations : ${moneyCdfUsd(ce.soldeOperationsCdf ?? ce.soldeOperations ?? 0, ce.soldeOperationsUsd || 0)}`}${ce.totalChargesExclues ? ` · exclus amort./dépréc. ${moneyDev(ce.totalChargesExclues, "CDF")}` : ""}</p>
         <div class="bilan-grid">
           <div>
             <h4>Charges (hors amort.)</h4>
-            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th class="num">Montant</th></tr></thead>
-            <tbody>${ceCharges || `<tr><td colspan="3">Aucune charge</td></tr>`}
-            <tr class="bilan-total"><td colspan="2"><strong>Total</strong></td><td class="num"><strong>${money(ce.totalCharges || 0)}</strong></td></tr>
+            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th class="num">CDF</th><th class="num">USD</th></tr></thead>
+            <tbody>${ceCharges || `<tr><td colspan="4">Aucune charge</td></tr>`}
+            <tr class="bilan-total"><td colspan="2"><strong>Total</strong></td><td class="num"><strong>${moneyDev(ce.totalChargesCdf ?? ce.totalCharges ?? 0, "CDF")}</strong></td><td class="num"><strong>${moneyDev(ce.totalChargesUsd || 0, "USD")}</strong></td></tr>
             </tbody></table>
           </div>
           <div>
             <h4>Ressources</h4>
-            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th class="num">Montant</th></tr></thead>
-            <tbody>${ceRess || `<tr><td colspan="3">Aucune ressource</td></tr>`}
-            <tr class="bilan-total"><td colspan="2"><strong>Total</strong></td><td class="num"><strong>${money(ce.totalRessources || 0)}</strong></td></tr>
+            <table class="bilan-table"><thead><tr><th>N°</th><th>Compte</th><th class="num">CDF</th><th class="num">USD</th></tr></thead>
+            <tbody>${ceRess || `<tr><td colspan="4">Aucune ressource</td></tr>`}
+            <tr class="bilan-total"><td colspan="2"><strong>Total</strong></td><td class="num"><strong>${moneyDev(ce.totalRessourcesCdf ?? ce.totalRessources ?? 0, "CDF")}</strong></td><td class="num"><strong>${moneyDev(ce.totalRessourcesUsd || 0, "USD")}</strong></td></tr>
             </tbody></table>
           </div>
         </div>
         ${formalFoot}
       </section>
       <section id="print-cdr" class="bilan-doc etat-print-block" data-print-doc="cdr">
-        ${formalHead("Compte de résultat (CDR) — complémentaire", "Charges (classe 6) et produits (classe 7).")}
-        <table class="bilan-table"><thead><tr><th>Libellé</th><th class="num">N</th>${cmp ? `<th class="num">N−1</th><th class="num">Var.</th>` : ""}</tr></thead>
+        ${formalHead("Compte de résultat (CDR) — complémentaire", "Charges (classe 6) et produits (classe 7). CDF et USD restent séparés.")}
+        <table class="bilan-table"><thead><tr><th>Libellé</th><th class="num">CDF</th><th class="num">USD</th>${cmp ? `<th class="num">N−1</th><th class="num">Var.</th>` : ""}</tr></thead>
         <tbody>
-          <tr><td>Total charges (cl. 6)</td><td class="num">${money(e.charges)}</td>${cmp ? `<td class="num">${money(cdrN1?.charges || 0)}</td><td class="num">${money(e.charges - (cdrN1?.charges || 0))}</td>` : ""}</tr>
-          <tr><td>Total produits (cl. 7)</td><td class="num">${money(e.produits)}</td>${cmp ? `<td class="num">${money(cdrN1?.produits || 0)}</td><td class="num">${money(e.produits - (cdrN1?.produits || 0))}</td>` : ""}</tr>
-          <tr class="bilan-total"><td><strong>Résultat net (CDR)</strong></td><td class="num"><strong>${money(e.resultat)}</strong></td>${cmp ? `<td class="num"><strong>${money(cdrN1?.resultat || 0)}</strong></td><td class="num"><strong>${money(e.resultat - (cdrN1?.resultat || 0))}</strong></td>` : ""}</tr>
+          <tr><td>Total charges (cl. 6)</td><td class="num">${moneyDev((e as { chargesCdf?: number }).chargesCdf ?? b?.totalChargesCdf ?? e.charges, "CDF")}</td><td class="num">${moneyDev((e as { chargesUsd?: number }).chargesUsd ?? b?.totalChargesUsd ?? 0, "USD")}</td>${cmp ? `<td class="num">${money(cdrN1?.charges || 0)}</td><td class="num">${money(e.charges - (cdrN1?.charges || 0))}</td>` : ""}</tr>
+          <tr><td>Total produits (cl. 7)</td><td class="num">${moneyDev((e as { produitsCdf?: number }).produitsCdf ?? b?.totalProduitsCdf ?? e.produits, "CDF")}</td><td class="num">${moneyDev((e as { produitsUsd?: number }).produitsUsd ?? b?.totalProduitsUsd ?? 0, "USD")}</td>${cmp ? `<td class="num">${money(cdrN1?.produits || 0)}</td><td class="num">${money(e.produits - (cdrN1?.produits || 0))}</td>` : ""}</tr>
+          <tr class="bilan-total"><td><strong>Résultat net (CDR)</strong></td><td class="num"><strong>${moneyDev((e as { resultatCdf?: number }).resultatCdf ?? b?.resultatCdf ?? e.resultat, "CDF")}</strong></td><td class="num"><strong>${moneyDev((e as { resultatUsd?: number }).resultatUsd ?? b?.resultatUsd ?? 0, "USD")}</strong></td>${cmp ? `<td class="num"><strong>${money(cdrN1?.resultat || 0)}</strong></td><td class="num"><strong>${money(e.resultat - (cdrN1?.resultat || 0))}</strong></td>` : ""}</tr>
         </tbody></table>
         ${formalFoot}
       </section>
@@ -2131,55 +2194,20 @@ function bindModuleEvents() {
   const fEcr = document.getElementById("f-ecriture");
   if (fEcr) {
     const round2 = (n: number) => Math.round(Number(n || 0) * 100) / 100;
-    const deviseOf = (sel: HTMLSelectElement) => {
-      const opt = sel.selectedOptions[0];
-      return String(opt?.getAttribute("data-devise") || "CDF").toUpperCase();
-    };
-    const convertVers = (
-      montant: number,
-      from: string,
-      to: string,
-      tauxUsdCdf: number
-    ) => {
-      if (from === to) return { montant: round2(montant), converti: false };
-      if (!(tauxUsdCdf > 0)) throw new Error("TAUX_MANQUANT");
-      if (from === "USD" && to === "CDF") {
-        return { montant: round2(montant * tauxUsdCdf), converti: true };
-      }
-      if (from === "CDF" && to === "USD") {
-        return { montant: round2(montant / tauxUsdCdf), converti: true };
-      }
-      return { montant: round2(montant), converti: false };
-    };
     const montantInput = document.getElementById("montant") as HTMLInputElement | null;
     const eqHint = document.getElementById("eq-hint");
-    const c1 = document.getElementById("c1") as HTMLSelectElement | null;
-    const c2 = document.getElementById("c2") as HTMLSelectElement | null;
     const deviseSel = document.getElementById("devise-saisie") as HTMLSelectElement | null;
-    const tauxInput = document.getElementById("taux-usd-cdf") as HTMLInputElement | null;
     const refreshEq = () => {
-      if (!eqHint || !montantInput || !c1 || !c2) return;
+      if (!eqHint || !montantInput) return;
       const m = round2(Number(montantInput.value || 0));
+      const ds = String(deviseSel?.value || "CDF").toUpperCase() === "USD" ? "USD" : "CDF";
       if (!(m > 0)) {
-        eqHint.textContent = "Équilibrée automatiquement dès la saisie";
+        eqHint.textContent = "Débit = crédit dans la devise choisie.";
         return;
       }
-      const d1 = deviseOf(c1);
-      const d2 = deviseOf(c2);
-      const ds = String(deviseSel?.value || d1).toUpperCase();
-      const taux = Number(tauxInput?.value || 0);
-      try {
-        const md = convertVers(m, ds, d1, taux).montant;
-        const mc = convertVers(m, ds, d2, taux).montant;
-        eqHint.textContent =
-          d1 === d2
-            ? `Même devise (${d1}) — pas de conversion · ${md.toFixed(2)}`
-            : `Mixte ${d1}/${d2} — conversion · D ${md.toFixed(2)} ${d1} / C ${mc.toFixed(2)} ${d2}`;
-      } catch {
-        eqHint.textContent = "Taux USD→CDF requis pour conversion";
-      }
+      eqHint.textContent = `Débit ${m.toFixed(2)} ${ds} · crédit ${m.toFixed(2)} ${ds} · sans conversion`;
     };
-    [montantInput, c1, c2, deviseSel, tauxInput].forEach((el) => {
+    [montantInput, deviseSel].forEach((el) => {
       el?.addEventListener("input", refreshEq);
       el?.addEventListener("change", refreshEq);
     });
@@ -2193,15 +2221,12 @@ function bindModuleEvents() {
       const montant = round2(
         Number((document.getElementById("montant") as HTMLInputElement).value || 0)
       );
-      const sel1 = document.getElementById("c1") as HTMLSelectElement;
-      const sel2 = document.getElementById("c2") as HTMLSelectElement;
-      const deviseDebit = deviseOf(sel1);
-      const deviseCredit = deviseOf(sel2);
-      const deviseSaisie = String(
-        (document.getElementById("devise-saisie") as HTMLSelectElement).value || deviseDebit
-      ).toUpperCase();
+      const deviseSaisie =
+        String((document.getElementById("devise-saisie") as HTMLSelectElement).value || "CDF").toUpperCase() === "USD"
+          ? "USD"
+          : "CDF";
       const tauxUsdCdf = Number(
-        (document.getElementById("taux-usd-cdf") as HTMLInputElement).value || 0
+        (document.getElementById("taux-usd-cdf") as HTMLInputElement | null)?.value || 0
       );
       if (!compteDebit || !compteCredit) {
         error = "Choisir le compte à débiter et le compte à créditer.";
@@ -2218,21 +2243,12 @@ function bindModuleEvents() {
         render();
         return;
       }
-      let montantDebit = montant;
-      let montantCredit = montant;
-      let tauxCdfDebit = deviseDebit === "USD" ? tauxUsdCdf : 1;
-      let tauxCdfCredit = deviseCredit === "USD" ? tauxUsdCdf : 1;
-      try {
-        montantDebit = convertVers(montant, deviseSaisie, deviseDebit, tauxUsdCdf).montant;
-        montantCredit = convertVers(montant, deviseSaisie, deviseCredit, tauxUsdCdf).montant;
-        if (deviseDebit === "USD" || deviseCredit === "USD") {
-          if (!(tauxUsdCdf > 0)) throw new Error("TAUX_MANQUANT");
-        }
-      } catch {
-        error = "Taux du jour requis pour convertir USD ↔ CDF.";
-        render();
-        return;
-      }
+      const montantDebit = montant;
+      const montantCredit = montant;
+      const deviseDebit = deviseSaisie;
+      const deviseCredit = deviseSaisie;
+      const tauxCdfDebit = deviseSaisie === "USD" && tauxUsdCdf > 0 ? tauxUsdCdf : 1;
+      const tauxCdfCredit = tauxCdfDebit;
       actionBusy = true;
       const saveBtn = document.getElementById("btn-save-ecriture") as HTMLButtonElement | null;
       if (saveBtn) {

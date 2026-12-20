@@ -26,45 +26,84 @@ function soldeComptable(compte, debit, credit) {
   return roundMoney(brut);
 }
 
+function deviseLigne(l, compte) {
+  const raw = String((l && l.devise) || (compte && compte.devise) || "CDF")
+    .trim()
+    .toUpperCase();
+  if (raw === "USD" || raw === "US$" || raw === "$") return "USD";
+  return "CDF";
+}
+
 function computeSoldes(ecritures, comptes) {
-  const byId = new Map((comptes || []).map((c) => [c.id, { ...c, debit: 0, credit: 0 }]));
+  const byId = new Map(
+    (comptes || []).map((c) => [
+      c.id,
+      { ...c, debit: 0, credit: 0, debit_cdf: 0, credit_cdf: 0, debit_usd: 0, credit_usd: 0 },
+    ])
+  );
   for (const e of ecritures || []) {
     for (const l of e.lignes || []) {
       const id = l.compte_id || l.compteId;
       const row = byId.get(id);
       if (!row) continue;
-      row.debit = roundMoney(row.debit + Number(l.debit || 0));
-      row.credit = roundMoney(row.credit + Number(l.credit || 0));
+      const d = Number(l.debit || 0);
+      const c = Number(l.credit || 0);
+      row.debit = roundMoney(row.debit + d);
+      row.credit = roundMoney(row.credit + c);
+      if (deviseLigne(l, row) === "USD") {
+        row.debit_usd = roundMoney(row.debit_usd + d);
+        row.credit_usd = roundMoney(row.credit_usd + c);
+      } else {
+        row.debit_cdf = roundMoney(row.debit_cdf + d);
+        row.credit_cdf = roundMoney(row.credit_cdf + c);
+      }
     }
   }
   return [...byId.values()].map((c) => ({
     ...c,
     solde_brut: roundMoney(c.debit - c.credit),
     montant: soldeComptable(c, c.debit, c.credit),
+    montant_cdf: soldeComptable(c, c.debit_cdf, c.credit_cdf),
+    montant_usd: soldeComptable(c, c.debit_usd, c.credit_usd),
   }));
 }
 
-function lignePoste(c, montant, libelleSuffix) {
+function lignePoste(c, montant, libelleSuffix, extras) {
   return {
     numero: c.numero,
     libelle: libelleSuffix ? `${c.libelle}${libelleSuffix}` : c.libelle,
     montant: roundMoney(montant),
+    montantCdf: roundMoney(
+      extras && extras.montantCdf != null ? extras.montantCdf : c.montant_cdf || 0
+    ),
+    montantUsd: roundMoney(
+      extras && extras.montantUsd != null ? extras.montantUsd : c.montant_usd || 0
+    ),
   };
 }
 
 function poste(code, libelle, lignes) {
   const detail = (lignes || [])
-    .filter((l) => Math.abs(Number(l.montant || 0)) > 0.0001)
+    .filter(
+      (l) =>
+        Math.abs(Number(l.montant || 0)) > 0.0001 ||
+        Math.abs(Number(l.montantCdf || 0)) > 0.0001 ||
+        Math.abs(Number(l.montantUsd || 0)) > 0.0001
+    )
     .map((l) => ({
       numero: l.numero,
       libelle: l.libelle,
       montant: roundMoney(l.montant),
+      montantCdf: roundMoney(l.montantCdf || 0),
+      montantUsd: roundMoney(l.montantUsd || 0),
     }))
     .sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
   return {
     code,
     libelle,
     montant: roundMoney(detail.reduce((s, l) => s + l.montant, 0)),
+    montantCdf: roundMoney(detail.reduce((s, l) => s + Number(l.montantCdf || 0), 0)),
+    montantUsd: roundMoney(detail.reduce((s, l) => s + Number(l.montantUsd || 0), 0)),
     lignes: detail,
   };
 }
@@ -72,13 +111,32 @@ function poste(code, libelle, lignes) {
 /**
  * Répartit un compte selon le signe du montant de présentation.
  * montant > 0 → côté naturel ; montant < 0 → reclassé (absolu) côté opposé.
+ * CDF et USD restent séparés.
  */
 function repartir(soldes, versPositif, versNegatif, suffixNegatif) {
   for (const c of soldes || []) {
     const m = Number(c.montant || 0);
-    if (Math.abs(m) < 0.0001) continue;
-    if (m > 0) versPositif.push(lignePoste(c, m));
-    else versNegatif.push(lignePoste(c, -m, suffixNegatif || " (solde contraire)"));
+    const mc = Number(c.montant_cdf || 0);
+    const mu = Number(c.montant_usd || 0);
+    if (Math.abs(m) < 0.0001 && Math.abs(mc) < 0.0001 && Math.abs(mu) < 0.0001) continue;
+    if (m < 0 || (Math.abs(m) < 0.0001 && (mc < 0 || mu < 0))) {
+      versNegatif.push(
+        lignePoste(c, Math.abs(m) || Math.abs(mc) + Math.abs(mu), suffixNegatif || " (solde contraire)", {
+          montantCdf: mc < 0 ? -mc : 0,
+          montantUsd: mu < 0 ? -mu : 0,
+        })
+      );
+      if (mc > 0 || mu > 0) {
+        versPositif.push(
+          lignePoste(c, Math.max(0, m), null, {
+            montantCdf: Math.max(0, mc),
+            montantUsd: Math.max(0, mu),
+          })
+        );
+      }
+      continue;
+    }
+    versPositif.push(lignePoste(c, m, null, { montantCdf: mc, montantUsd: mu }));
   }
 }
 
@@ -94,6 +152,12 @@ function computeBilanSycebnl(ecritures, comptes, meta) {
   const totalCharges = roundMoney(charges.reduce((s, c) => s + soldeComptable(c, c.debit, c.credit), 0));
   const totalProduits = roundMoney(produits.reduce((s, c) => s + soldeComptable(c, c.debit, c.credit), 0));
   const resultat = roundMoney(totalProduits - totalCharges);
+  const totalChargesCdf = roundMoney(charges.reduce((s, c) => s + soldeComptable(c, c.debit_cdf, c.credit_cdf), 0));
+  const totalProduitsCdf = roundMoney(produits.reduce((s, c) => s + soldeComptable(c, c.debit_cdf, c.credit_cdf), 0));
+  const totalChargesUsd = roundMoney(charges.reduce((s, c) => s + soldeComptable(c, c.debit_usd, c.credit_usd), 0));
+  const totalProduitsUsd = roundMoney(produits.reduce((s, c) => s + soldeComptable(c, c.debit_usd, c.credit_usd), 0));
+  const resultatCdf = roundMoney(totalProduitsCdf - totalChargesCdf);
+  const resultatUsd = roundMoney(totalProduitsUsd - totalChargesUsd);
 
   const immoPos = [];
   const immoNeg = [];
@@ -134,9 +198,27 @@ function computeBilanSycebnl(ecritures, comptes, meta) {
 
   for (const c of soldes.filter((c) => Number(c.classe) === 5)) {
     const m = Number(c.montant || 0);
-    if (Math.abs(m) < 0.0001) continue;
-    if (m > 0) tresorerie.push(lignePoste(c, m));
-    else decouverts.push(lignePoste(c, -m, " — découvert bancaire"));
+    const mc = Number(c.montant_cdf || 0);
+    const mu = Number(c.montant_usd || 0);
+    if (Math.abs(m) < 0.0001 && Math.abs(mc) < 0.0001 && Math.abs(mu) < 0.0001) continue;
+    if (m < 0 || (Math.abs(m) < 0.0001 && (mc < 0 || mu < 0))) {
+      decouverts.push(
+        lignePoste(c, Math.abs(m) || Math.abs(mc) + Math.abs(mu), " — découvert bancaire", {
+          montantCdf: mc < 0 ? -mc : 0,
+          montantUsd: mu < 0 ? -mu : 0,
+        })
+      );
+      if (mc > 0 || mu > 0) {
+        tresorerie.push(
+          lignePoste(c, Math.max(0, m), null, {
+            montantCdf: Math.max(0, mc),
+            montantUsd: Math.max(0, mu),
+          })
+        );
+      }
+      continue;
+    }
+    tresorerie.push(lignePoste(c, m, null, { montantCdf: mc, montantUsd: mu }));
   }
 
   repartir(
@@ -147,7 +229,12 @@ function computeBilanSycebnl(ecritures, comptes, meta) {
   );
   // Fonds propres négatifs restent au passif (déficit de ressources)
   for (const l of fondsNeg) {
-    fondsPos.push({ ...l, montant: roundMoney(-l.montant) });
+    fondsPos.push({
+      ...l,
+      montant: roundMoney(-l.montant),
+      montantCdf: roundMoney(-Number(l.montantCdf || 0)),
+      montantUsd: roundMoney(-Number(l.montantUsd || 0)),
+    });
   }
 
   // Soldes contraires d'immo/stocks → assimilés aux dettes
@@ -170,11 +257,15 @@ function computeBilanSycebnl(ecritures, comptes, meta) {
           ? "Résultat net de l'exercice (excédent)"
           : "Résultat net de l'exercice (déficit)",
       montant: roundMoney(resultat),
+      montantCdf: roundMoney(resultatCdf),
+      montantUsd: roundMoney(resultatUsd),
       lignes: [
         {
           numero: "RN",
           libelle: "Produits − charges (classes 6 et 7)",
           montant: roundMoney(resultat),
+          montantCdf: roundMoney(resultatCdf),
+          montantUsd: roundMoney(resultatUsd),
         },
       ],
     },
@@ -183,6 +274,10 @@ function computeBilanSycebnl(ecritures, comptes, meta) {
 
   const totalActif = roundMoney(actifPostes.reduce((s, p) => s + p.montant, 0));
   const totalPassif = roundMoney(passifPostes.reduce((s, p) => s + p.montant, 0));
+  const totalActifCdf = roundMoney(actifPostes.reduce((s, p) => s + Number(p.montantCdf || 0), 0));
+  const totalActifUsd = roundMoney(actifPostes.reduce((s, p) => s + Number(p.montantUsd || 0), 0));
+  const totalPassifCdf = roundMoney(passifPostes.reduce((s, p) => s + Number(p.montantCdf || 0), 0));
+  const totalPassifUsd = roundMoney(passifPostes.reduce((s, p) => s + Number(p.montantUsd || 0), 0));
 
   return {
     referentiel: "SYCEBNL",
@@ -197,14 +292,26 @@ function computeBilanSycebnl(ecritures, comptes, meta) {
     actif: {
       postes: actifPostes,
       total: totalActif,
+      totalCdf: totalActifCdf,
+      totalUsd: totalActifUsd,
       totalN1: null,
     },
     passif: {
       postes: passifPostes,
       total: totalPassif,
+      totalCdf: totalPassifCdf,
+      totalUsd: totalPassifUsd,
       totalN1: null,
     },
     resultat,
+    resultatCdf,
+    resultatUsd,
+    totalCharges,
+    totalProduits,
+    totalChargesCdf,
+    totalProduitsCdf,
+    totalChargesUsd,
+    totalProduitsUsd,
     resultatN1: null,
     equilibre: Math.abs(totalActif - totalPassif) < 0.02,
     ecart: roundMoney(totalActif - totalPassif),
@@ -252,6 +359,7 @@ function appliquerComparatifN1(bilanN, bilanN1) {
     });
     const totalN1 = roundMoney((coteN1 && coteN1.total) || 0);
     return {
+      ...coteN,
       postes,
       total: coteN.total,
       totalN1,
@@ -275,41 +383,41 @@ function bilanToCsv(bilan) {
   const withN1 = !!(bilan && bilan.comparatif);
   const lines = [
     withN1
-      ? "cote;poste;numero;libelle;montant_n;montant_n1;variation"
-      : "cote;poste;numero;libelle;montant",
+      ? "cote;poste;numero;libelle;montant_cdf;montant_usd;montant_n1;variation"
+      : "cote;poste;numero;libelle;montant_cdf;montant_usd",
   ];
   const pushPoste = (cote, p) => {
     if (withN1) {
       lines.push(
-        `${cote};${p.code};;${p.libelle};${p.montant};${p.montantN1 ?? ""};${p.variation ?? ""}`
+        `${cote};${p.code};;${p.libelle};${p.montantCdf ?? 0};${p.montantUsd ?? 0};${p.montantN1 ?? ""};${p.variation ?? ""}`
       );
       for (const l of p.lignes || []) {
         lines.push(
-          `${cote};${p.code};${l.numero};${l.libelle};${l.montant};${l.montantN1 ?? ""};${l.variation ?? ""}`
+          `${cote};${p.code};${l.numero};${l.libelle};${l.montantCdf ?? 0};${l.montantUsd ?? 0};${l.montantN1 ?? ""};${l.variation ?? ""}`
         );
       }
     } else {
-      lines.push(`${cote};${p.code};;${p.libelle};${p.montant}`);
+      lines.push(`${cote};${p.code};;${p.libelle};${p.montantCdf ?? 0};${p.montantUsd ?? 0}`);
       for (const l of p.lignes || []) {
-        lines.push(`${cote};${p.code};${l.numero};${l.libelle};${l.montant}`);
+        lines.push(`${cote};${p.code};${l.numero};${l.libelle};${l.montantCdf ?? 0};${l.montantUsd ?? 0}`);
       }
     }
   };
   for (const p of bilan.actif.postes) pushPoste("ACTIF", p);
   if (withN1) {
     lines.push(
-      `ACTIF;TOTAL;;Total actif;${bilan.actif.total};${bilan.actif.totalN1 ?? ""};${bilan.actif.variation ?? ""}`
+      `ACTIF;TOTAL;;Total actif;${bilan.actif.totalCdf ?? 0};${bilan.actif.totalUsd ?? 0};${bilan.actif.totalN1 ?? ""};${bilan.actif.variation ?? ""}`
     );
   } else {
-    lines.push(`ACTIF;TOTAL;;Total actif;${bilan.actif.total}`);
+    lines.push(`ACTIF;TOTAL;;Total actif;${bilan.actif.totalCdf ?? 0};${bilan.actif.totalUsd ?? 0}`);
   }
   for (const p of bilan.passif.postes) pushPoste("PASSIF", p);
   if (withN1) {
     lines.push(
-      `PASSIF;TOTAL;;Total passif;${bilan.passif.total};${bilan.passif.totalN1 ?? ""};${bilan.passif.variation ?? ""}`
+      `PASSIF;TOTAL;;Total passif;${bilan.passif.totalCdf ?? 0};${bilan.passif.totalUsd ?? 0};${bilan.passif.totalN1 ?? ""};${bilan.passif.variation ?? ""}`
     );
   } else {
-    lines.push(`PASSIF;TOTAL;;Total passif;${bilan.passif.total}`);
+    lines.push(`PASSIF;TOTAL;;Total passif;${bilan.passif.totalCdf ?? 0};${bilan.passif.totalUsd ?? 0}`);
   }
   return lines.join("\n");
 }

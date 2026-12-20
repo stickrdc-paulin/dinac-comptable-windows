@@ -452,8 +452,14 @@ function createLocalStore(getRoot) {
 
     return {
       resultat: roundMoney(produits - charges),
+      resultatCdf: roundMoney(bilan.resultatCdf || 0),
+      resultatUsd: roundMoney(bilan.resultatUsd || 0),
       charges,
       produits,
+      chargesCdf: roundMoney(bilan.totalChargesCdf || 0),
+      chargesUsd: roundMoney(bilan.totalChargesUsd || 0),
+      produitsCdf: roundMoney(bilan.totalProduitsCdf || 0),
+      produitsUsd: roundMoney(bilan.totalProduitsUsd || 0),
       actifs,
       passifs,
       emploisRessources,
@@ -751,47 +757,49 @@ function createLocalStore(getRoot) {
           ? "solde_ressources_moins_emplois"
           : "resultat_produits_moins_charges";
       const lines = [
-        "etat;cote;numero;libelle;montant",
-        `${type};${labelEmplois};;;${etats.charges}`,
-        `${type};${labelRessources};;;${etats.produits}`,
-        `${type};${labelSolde};;;${etats.resultat}`,
+        "etat;cote;numero;libelle;montant_cdf;montant_usd",
+        `${type};${labelEmplois};;;${er.emploisCdf ?? etats.charges};${er.emploisUsd ?? 0}`,
+        `${type};${labelRessources};;;${er.ressourcesCdf ?? etats.produits};${er.ressourcesUsd ?? 0}`,
+        `${type};${labelSolde};;;${er.soldeCdf ?? etats.resultat};${er.soldeUsd ?? 0}`,
       ];
       for (const l of er.lignesEmplois || []) {
         lines.push(
-          `${type};${labelEmplois};${l.numero || ""};${l.libelle || ""};${roundMoney(l.montant || 0)}`
+          `${type};${labelEmplois};${l.numero || ""};${l.libelle || ""};${roundMoney(l.montantCdf ?? l.montant ?? 0)};${roundMoney(l.montantUsd || 0)}`
         );
       }
       for (const l of er.lignesRessources || []) {
         lines.push(
-          `${type};${labelRessources};${l.numero || ""};${l.libelle || ""};${roundMoney(l.montant || 0)}`
+          `${type};${labelRessources};${l.numero || ""};${l.libelle || ""};${roundMoney(l.montantCdf ?? l.montant ?? 0)};${roundMoney(l.montantUsd || 0)}`
         );
       }
       return lines.join("\n");
     }
     if (type === "compte-exploitation") {
       const ce = computeEtats(filtres).compteExploitation || {};
-      const lines = ["cote;numero;libelle;montant"];
+      const lines = ["cote;numero;libelle;montant_cdf;montant_usd"];
       for (const l of ce.lignesCharges || []) {
-        lines.push(`charges;${l.numero};${l.libelle};${roundMoney(l.montant)}`);
+        lines.push(
+          `charges;${l.numero};${l.libelle};${roundMoney(l.montantCdf ?? l.montant)};${roundMoney(l.montantUsd || 0)}`
+        );
       }
       for (const l of ce.lignesRessources || []) {
         lines.push(
-          `ressources;${l.numero};${l.libelle};${roundMoney(l.montant)}`
+          `ressources;${l.numero};${l.libelle};${roundMoney(l.montantCdf ?? l.montant)};${roundMoney(l.montantUsd || 0)}`
         );
       }
-      lines.push(`total_charges;;;${roundMoney(ce.totalCharges || 0)}`);
-      lines.push(`total_ressources;;;${roundMoney(ce.totalRessources || 0)}`);
-      lines.push(`solde_operations;;;${roundMoney(ce.soldeOperations || 0)}`);
+      lines.push(`total_charges;;;${roundMoney(ce.totalChargesCdf ?? ce.totalCharges ?? 0)};${roundMoney(ce.totalChargesUsd || 0)}`);
+      lines.push(`total_ressources;;;${roundMoney(ce.totalRessourcesCdf ?? ce.totalRessources ?? 0)};${roundMoney(ce.totalRessourcesUsd || 0)}`);
+      lines.push(`solde_operations;;;${roundMoney(ce.soldeOperationsCdf ?? ce.soldeOperations ?? 0)};${roundMoney(ce.soldeOperationsUsd || 0)}`);
       return lines.join("\n");
     }
     if (type === "reco-tresorerie") {
       const rt = computeEtats(filtres).recoTresorerie || {};
       const lines = [
-        "numero;libelle;famille;ouverture;debits;credits;cloture",
+        "numero;libelle;famille;ouverture_cdf;ouverture_usd;debits_cdf;debits_usd;credits_cdf;credits_usd;cloture_cdf;cloture_usd",
       ];
       for (const l of rt.lignes || []) {
         lines.push(
-          `${l.numero};${l.libelle};${l.famille};${l.ouverture};${l.debits};${l.credits};${l.cloture}`
+          `${l.numero};${l.libelle};${l.famille};${l.ouvertureCdf ?? l.ouverture};${l.ouvertureUsd ?? 0};${l.debitsCdf ?? l.debits};${l.debitsUsd ?? 0};${l.creditsCdf ?? l.credits};${l.creditsUsd ?? 0};${l.clotureCdf ?? l.cloture};${l.clotureUsd ?? 0}`
         );
       }
       return lines.join("\n");
