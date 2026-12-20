@@ -187,6 +187,12 @@ let clotureCache: Record<string, unknown> | null = null;
 let clotureEchec = false;
 let clotureEnCours = false;
 let assisteeCache: { brouillard?: unknown[]; modeles?: unknown[]; abonnements?: unknown[] } | null = null;
+let journauxDroitsCache: { restreint?: boolean; journaux?: string[] } | null = null;
+let rapprochementCache: {
+  compteId?: string;
+  propositions?: { releveId?: string; ligneId?: string; montant?: number; devise?: string }[];
+  message?: string;
+} | null = null;
 let latestRemoteVersion: string | null = null;
 
 function esc(s: string) {
@@ -638,7 +644,18 @@ function moduleBody(): string {
   if (moduleId === "utilisateurs") {
     return `<h2>Droits / utilisateurs</h2>
       <p>Session : <strong>${esc(user?.nomComplet || "")}</strong> · rôle <strong>${esc(user?.role || "")}</strong></p>
-      <p class="hint">Gestion des 5 comptes nominatifs : web (admin). L’app respecte le rôle de la session locale.</p>`;
+      <p class="hint">Gestion des 5 comptes nominatifs : web (admin). L’app respecte le rôle de la session locale.</p>
+      <h3>Droits par journal</h3>
+      <p>Journaux ouverts à votre compte. Sans restriction, les quatre journaux de saisie restent ouverts. L’ordonnateur pose les droits sur le web.</p>
+      <p>${
+        journauxDroitsCache
+          ? journauxDroitsCache.restreint
+            ? (journauxDroitsCache.journaux || []).map((j) => esc(journalLibelleAvecCode(j))).join(" · ") || "Aucun journal de saisie ouvert."
+            : "Aucune restriction de journal n’est posée."
+          : online
+            ? "Lecture des droits en cours."
+            : "Hors ligne — droits de journal non chargés."
+      }</p>`;
   }
 
   if (moduleId === "tracabilite") {
@@ -658,7 +675,30 @@ function moduleBody(): string {
   if (moduleId === "banque") {
     const comptes = s.banque?.comptes_bancaires || [];
     const releves = s.banque?.releves || [];
+    const canWriteBanque =
+      user?.role === "administrateur" || user?.role === "validateur" || user?.role === "tresorerie";
+    const propositions = rapprochementCache?.propositions || [];
     return `<h2>Rapprochement bancaire</h2>
+      <p>Une proposition automatique n’est pointée qu’après validation. Un relevé CDF ne se rapproche pas d’une écriture USD.</p>
+      <div class="actions">
+        <button type="button" class="secondary" id="btn-rapprochement-auto">Proposer le rapprochement automatique</button>
+        ${
+          canWriteBanque && propositions.length > 0
+            ? `<button type="button" id="btn-pointer-rapprochement">Pointer les rapprochements proposés</button>`
+            : ""
+        }
+      </div>
+      ${rapprochementCache?.message ? `<p class="okmsg">${esc(rapprochementCache.message)}</p>` : ""}
+      ${
+        propositions.length
+          ? `<table><thead><tr><th>Montant</th><th>Devise</th></tr></thead><tbody>${propositions
+              .map(
+                (p) =>
+                  `<tr><td class="num">${money(Number(p.montant || 0))}</td><td>${esc(p.devise || "—")}</td></tr>`
+              )
+              .join("")}</tbody></table>`
+          : ""
+      }
       <h3 class="subh">Comptes</h3>
       <table><thead><tr><th>Libellé</th><th>N°</th></tr></thead>
       <tbody>${
@@ -670,15 +710,15 @@ function moduleBody(): string {
           .join("") || "<tr><td colspan=2>Aucun compte bancaire.</td></tr>"
       }</tbody></table>
       <h3 class="subh">Relevés (cache)</h3>
-      <table><thead><tr><th>Date</th><th>Libellé</th></tr></thead>
+      <table><thead><tr><th>Date</th><th>Libellé</th><th>Devise</th></tr></thead>
       <tbody>${
         releves
           .slice(0, 40)
           .map(
             (r: any) =>
-              `<tr><td>${esc(r.date || r.date_operation || "")}</td><td>${esc(r.libelle || "")}</td></tr>`
+              `<tr><td>${esc(r.date || r.date_operation || "")}</td><td>${esc(r.libelle || "")}</td><td>${esc(r.devise || "—")}</td></tr>`
           )
-          .join("") || "<tr><td colspan=2>Aucun relevé.</td></tr>"
+          .join("") || "<tr><td colspan=3>Aucun relevé.</td></tr>"
       }</tbody></table>`;
   }
 
@@ -1027,6 +1067,8 @@ function bindMenu() {
     echeancesEchec = false;
     echeancesEnCours = false;
     assisteeCache = null;
+    journauxDroitsCache = null;
+    rapprochementCache = null;
     menuOpen = false;
     if (syncTimer) window.clearInterval(syncTimer);
     renderLogin();
@@ -1181,6 +1223,76 @@ async function loadCloture(force: boolean) {
   } finally {
     clotureEnCours = false;
   }
+}
+
+async function loadJournauxDroits(force: boolean) {
+  if (!online) return;
+  if (journauxDroitsCache && !force) return;
+  const res = await api.request("/api/utilisateurs/journaux");
+  if (!res.ok) {
+    error = (res.data && res.data.erreur) || "Impossible de lire les droits par journal.";
+    render();
+    return;
+  }
+  journauxDroitsCache = {
+    restreint: Boolean(res.data && res.data.restreint),
+    journaux: Array.isArray(res.data && res.data.journaux) ? res.data.journaux : [],
+  };
+  render();
+}
+
+function premierCompteBanque(): string {
+  const comptes = (snap?.banque?.comptes_bancaires || []) as { id?: string }[];
+  return String(comptes[0]?.id || "");
+}
+
+async function proposerRapprochementAuto() {
+  if (!online) {
+    error = "Internet requis pour proposer le rapprochement automatique.";
+    render();
+    return;
+  }
+  const compteId = premierCompteBanque();
+  if (!compteId) {
+    error = "Aucun compte bancaire.";
+    render();
+    return;
+  }
+  const res = await api.request(`/api/banque/rapprochement-auto?compte=${encodeURIComponent(compteId)}`);
+  if (!res.ok) {
+    error = (res.data && res.data.erreur) || "Proposition impossible.";
+    render();
+    return;
+  }
+  const propositions = Array.isArray(res.data && res.data.propositions) ? res.data.propositions : [];
+  rapprochementCache = {
+    compteId,
+    propositions,
+    message:
+      propositions.length === 0
+        ? "Aucun rapprochement automatique proposé. Rien n’est pointé."
+        : `${propositions.length} rapprochement(s) proposé(s). Rien n’est pointé tant que vous ne validez pas.`,
+  };
+  render();
+}
+
+async function pointerRapprochementAuto() {
+  const role = user?.role;
+  if (!(role === "administrateur" || role === "validateur" || role === "tresorerie")) return;
+  const compteId = rapprochementCache?.compteId || premierCompteBanque();
+  const propositions = rapprochementCache?.propositions || [];
+  if (!compteId || propositions.length === 0) return;
+  const res = await api.request("/api/banque/rapprochement-auto", {
+    method: "POST",
+    body: JSON.stringify({ compte: compteId, propositions }),
+  });
+  if (!res.ok) {
+    error = (res.data && res.data.erreur) || "Pointage automatique impossible.";
+    render();
+    return;
+  }
+  rapprochementCache = { compteId, propositions: [], message: "Rapprochements pointés." };
+  render();
 }
 
 async function loadAssistee(force: boolean) {
@@ -1417,6 +1529,13 @@ function bindAlignementEvents() {
     void loadAssistee(true);
   });
   if (moduleId === "saisie-assistee" && online && !assisteeCache) void loadAssistee(false);
+  if (moduleId === "utilisateurs" && online && !journauxDroitsCache) void loadJournauxDroits(false);
+  document.getElementById("btn-rapprochement-auto")?.addEventListener("click", () => {
+    void proposerRapprochementAuto();
+  });
+  document.getElementById("btn-pointer-rapprochement")?.addEventListener("click", () => {
+    void pointerRapprochementAuto();
+  });
   if (moduleId === "etats-suivi" && online && !echeancesCache && !echeancesEchec) void loadEcheances(false);
   const jnlFilter = document.getElementById("jnl-filter") as HTMLSelectElement | null;
   jnlFilter?.addEventListener("change", () => {

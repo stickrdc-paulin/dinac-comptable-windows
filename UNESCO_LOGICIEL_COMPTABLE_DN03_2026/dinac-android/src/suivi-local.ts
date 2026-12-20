@@ -21,6 +21,10 @@ type LigneSnap = {
   libelle?: string | null;
   axe_projet_id?: string | null;
   axeProjetId?: string | null;
+  axe_fonds_id?: string | null;
+  axeFondsId?: string | null;
+  axe_bailleur_id?: string | null;
+  axeBailleurId?: string | null;
 };
 
 type EcritureSnap = {
@@ -296,7 +300,7 @@ export function htmlEtatsSuivi(
     { id: "balance-agee", label: "Balance âgée" },
     { id: "echeancier", label: "Échéancier" },
     { id: "justificatif", label: "Justificatif de solde" },
-    { id: "analytique", label: "Soldes par projet" },
+    { id: "analytique", label: "Soldes analytiques" },
   ];
   const nav = vues
     .map((v) => `<button type="button" class="secondary btn-suivi-vue" data-vue="${v.id}">${esc(v.label)}</button>`)
@@ -400,32 +404,54 @@ export function htmlEtatsSuivi(
           .join("");
     }
   } else {
-    const projets = new Map((snap.axes || []).filter((a) => a.type_axe === "projet").map((a) => [a.id, `${a.code} — ${a.libelle}`]));
-    const map = new Map<string, { projetId: string; devise: "CDF" | "USD"; debit: number; credit: number }>();
-    for (const e of snap.ecritures || []) {
-      for (const l of e.lignes || []) {
-        const compte = (snap.comptes || []).find((c) => c.id === (l.compte_id || l.compteId));
-        const devise = deviseNative(l.devise || compte?.devise);
-        const projetId = String(l.axe_projet_id || l.axeProjetId || "").trim() || "sans-projet";
-        const cle = `${projetId}|${devise}`;
-        const actuel = map.get(cle) || { projetId, devise, debit: 0, credit: 0 };
-        actuel.debit = roundMoney(actuel.debit + Number(l.debit || 0));
-        actuel.credit = roundMoney(actuel.credit + Number(l.credit || 0));
-        map.set(cle, actuel);
+    const tableauAxe = (
+      typeAxe: string,
+      titre: string,
+      colonne: string,
+      sans: string,
+      lire: (l: LigneSnap) => string
+    ) => {
+      const noms = new Map(
+        (snap.axes || [])
+          .filter((a) => a.type_axe === typeAxe)
+          .map((a) => [a.id, `${a.code} — ${a.libelle}`])
+      );
+      const map = new Map<string, { axeId: string; devise: "CDF" | "USD"; debit: number; credit: number }>();
+      for (const e of snap.ecritures || []) {
+        for (const l of e.lignes || []) {
+          const compte = (snap.comptes || []).find((c) => c.id === (l.compte_id || l.compteId));
+          const devise = deviseNative(l.devise || compte?.devise);
+          const axeId = lire(l) || "sans-axe";
+          const cle = `${axeId}|${devise}`;
+          const actuel = map.get(cle) || { axeId, devise, debit: 0, credit: 0 };
+          actuel.debit = roundMoney(actuel.debit + Number(l.debit || 0));
+          actuel.credit = roundMoney(actuel.credit + Number(l.credit || 0));
+          map.set(cle, actuel);
+        }
       }
-    }
-    const lignes = [...map.values()];
-    corps = `<table><thead><tr><th>Projet</th><th>Devise</th><th class="num">Débit</th><th class="num">Crédit</th><th class="num">Solde</th></tr></thead><tbody>${
-      lignes
-        .map((l) => {
-          const nom = l.projetId === "sans-projet" ? "Sans projet" : projets.get(l.projetId) || l.projetId;
-          return `<tr><td>${esc(nom)}</td><td>${esc(l.devise)}</td><td class="num">${esc(moneyDev(l.debit, l.devise))}</td><td class="num">${esc(moneyDev(l.credit, l.devise))}</td><td class="num">${esc(moneyDev(roundMoney(l.debit - l.credit), l.devise))}</td></tr>`;
-        })
-        .join("") || `<tr><td colspan="5">Aucun mouvement.</td></tr>`
-    }</tbody></table>`;
+      const lignes = [...map.values()];
+      return `<h3>${esc(titre)}</h3><table><thead><tr><th>${esc(colonne)}</th><th>Devise</th><th class="num">Débit</th><th class="num">Crédit</th><th class="num">Solde</th></tr></thead><tbody>${
+        lignes
+          .map((l) => {
+            const nom = l.axeId === "sans-axe" ? sans : noms.get(l.axeId) || l.axeId;
+            return `<tr><td>${esc(nom)}</td><td>${esc(l.devise)}</td><td class="num">${esc(moneyDev(l.debit, l.devise))}</td><td class="num">${esc(moneyDev(l.credit, l.devise))}</td><td class="num">${esc(moneyDev(roundMoney(l.debit - l.credit), l.devise))}</td></tr>`;
+          })
+          .join("") || `<tr><td colspan="5">Aucun mouvement.</td></tr>`
+      }</tbody></table>`;
+    };
+    corps =
+      tableauAxe("projet", "Soldes par projet", "Projet", "Sans projet", (l) =>
+        String(l.axe_projet_id || l.axeProjetId || "").trim()
+      ) +
+      tableauAxe("fonds", "Soldes par fonds", "Fonds", "Sans fonds", (l) =>
+        String(l.axe_fonds_id || l.axeFondsId || "").trim()
+      ) +
+      tableauAxe("bailleur", "Soldes par bailleur", "Bailleur", "Sans bailleur", (l) =>
+        String(l.axe_bailleur_id || l.axeBailleurId || "").trim()
+      );
   }
   return `<h2>États de suivi</h2>
-    <p class="page-sub">Grand livre et balance des tiers, balance âgée, échéancier, justificatif de solde et soldes par projet. CDF et USD restent séparés. L’âge part de la date d’échéance lorsqu’une échéance ouverte est liée à l’écriture, sinon de la date d’écriture. Les remises à zéro de trésorerie restent hors de la balance âgée et de l’échéancier. Cet écran n’écrit aucune pièce. Au ${esc(jour)}.</p>
+    <p class="page-sub">Grand livre et balance des tiers, balance âgée, échéancier, justificatif de solde et soldes par projet, fonds et bailleur. CDF et USD restent séparés. L’âge part de la date d’échéance lorsqu’une échéance ouverte est liée à l’écriture, sinon de la date d’écriture. Les remises à zéro de trésorerie restent hors de la balance âgée et de l’échéancier. Cet écran n’écrit aucune pièce. Au ${esc(jour)}.</p>
     <div class="actions">${nav}</div>
     ${corps}`;
 }

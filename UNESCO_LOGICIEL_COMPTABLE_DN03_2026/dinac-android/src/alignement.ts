@@ -1,4 +1,4 @@
-/** Alignement Android 0.1.57 sur le web 0.1.57 : session Bearer, caches à la déconnexion, clôture. */
+/** Alignement Android 0.1.61 sur le web 0.1.61 : droits par journal, rapprochement par devise, soldes fonds et bailleur. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   AC: "Sorties de trésorerie",

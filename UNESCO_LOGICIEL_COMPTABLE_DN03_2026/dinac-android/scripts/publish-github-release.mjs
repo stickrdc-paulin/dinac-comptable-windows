@@ -101,16 +101,12 @@ fs.writeFileSync(
   notesFile,
   `DINAC Comptable Android ${version}
 
-Aligné sur le web 0.1.55 (https://dinac.stickrdc.cd).
+Aligné sur le web ${version} (https://dinac.stickrdc.cd).
 
-- Si le chargement des échéances échoue, l’écran d’états ne relance plus la même demande en boucle
-- États de suivi : l’âge part de la date d’échéance lorsqu’une échéance ouverte est liée à l’écriture, sinon de la date d’écriture
-- L’échéancier et la balance âgée laissent de côté les remises à zéro de trésorerie
-- Saisie assistée : le brouillard montre la pièce jointe ou le motif d’absence
-- Une extourne se prépare sur le web et n’entre dans les livres qu’après validation
-- Lettrage des comptes, relances et clôture d’exercice restent disponibles
-- Journaux affichés avec les codes ET, ST, OI, OD et AN
-- CDF et USD restent séparés. L’écran de clôture n’écrit rien sans confirmation
+- Droits / utilisateurs : journaux ouverts au compte
+- Rapprochement bancaire : proposition automatique, devise du relevé, rien n’est pointé tant que la proposition n’est pas validée
+- États de suivi : soldes par projet, par fonds et par bailleur
+- CDF et USD restent séparés
 - Sync automatique, statut Connecté / Hors ligne
 - Version installée visible, vérification manuelle des mises à jour
 - APK de mise à jour retiré après installation

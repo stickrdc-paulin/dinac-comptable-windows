@@ -91,6 +91,12 @@ let clotureCache: Record<string, unknown> | null = null;
 let clotureEchec = false;
 let clotureEnCours = false;
 let assisteeCache: { brouillard?: unknown[]; modeles?: unknown[]; abonnements?: unknown[] } | null = null;
+let journauxDroitsCache: { restreint?: boolean; journaux?: string[] } | null = null;
+let rapprochementCache: {
+  compteId?: string;
+  propositions?: { releveId?: string; ligneId?: string; montant?: number; devise?: string }[];
+  message?: string;
+} | null = null;
 let snap: Awaited<ReturnType<typeof window.dinac.snapshot>> | null = null;
 /** Anti double-clic / double-submit (login, sync, Plan, écriture). */
 let actionBusy = false;
@@ -1086,15 +1092,36 @@ function moduleBody(): string {
       ligne_id: string; date: string; journal: string; compte: string; libelle: string;
       debit: number; credit: number; pointe: boolean;
     }> }).mouvementsBanque || []).slice(0, 80);
+    const propositions = rapprochementCache?.propositions || [];
     return `<h2>Rapprochement bancaire · local</h2>
-      <p class="page-sub">Pointage local des relevés et des écritures classe 5 (indépendant du NAS). Import CSV avancé = web.</p>
+      <p class="page-sub">Pointage local des relevés et des écritures classe 5. Une proposition automatique n’est pointée qu’après validation. Un relevé CDF ne se rapproche pas d’une écriture USD.</p>
       <p class="hint">Comptes banque : ${(b.comptes_bancaires || []).length} · Relevés : ${(b.releves || []).length}${canWrite ? "" : " · lecture seule (pas de pointage)"}</p>
+      <div class="actions">
+        <button type="button" class="secondary" id="btn-rapprochement-auto">Proposer le rapprochement automatique</button>
+        ${
+          canWrite && propositions.length > 0
+            ? `<button type="button" id="btn-pointer-rapprochement">Pointer les rapprochements proposés</button>`
+            : ""
+        }
+      </div>
+      ${rapprochementCache?.message ? `<p class="okmsg">${esc(rapprochementCache.message)}</p>` : ""}
+      ${
+        propositions.length
+          ? `<table><thead><tr><th>Montant</th><th>Devise</th></tr></thead><tbody>${propositions
+              .map(
+                (p) =>
+                  `<tr><td class="num">${money(Number(p.montant || 0))}</td><td>${esc(p.devise || "—")}</td></tr>`
+              )
+              .join("")}</tbody></table>`
+          : ""
+      }
       <h3>Relevés</h3>
-      <table><thead><tr><th>Date</th><th>Libellé</th><th class="num">Montant</th><th>Pointé</th>${canWrite ? `<th class="no-print"></th>` : ""}</tr></thead>
-      <tbody>${(b.releves || []).slice(0, 50).map((r: { id?: string; date_operation: string; libelle: string; montant: number; pointe: boolean }) =>
-        `<tr><td>${esc(r.date_operation)}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.montant)}</td><td>${r.pointe ? "oui" : "non"}</td>
-        ${canWrite ? `<td class="no-print">${r.id ? `<button type="button" class="secondary btn-pointe-releve" data-id="${esc(r.id)}" data-pointe="${r.pointe ? "0" : "1"}">${r.pointe ? "Dépointer" : "Pointer"}</button>` : ""}</td>` : ""}</tr>`
-      ).join("") || `<tr><td colspan="${canWrite ? 5 : 4}">Aucun relevé en cache — sync ou web.</td></tr>`}</tbody></table>
+      <table><thead><tr><th>Date</th><th>Libellé</th><th class="num">Montant</th><th>Devise</th><th>Pointé</th>${canWrite ? `<th class="no-print"></th>` : ""}</tr></thead>
+      <tbody>${(b.releves || []).slice(0, 50).map((raw) => {
+        const r = raw as { id?: string; date_operation: string; libelle: string; montant: number; devise?: string | null; pointe: boolean };
+        return `<tr><td>${esc(r.date_operation)}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.montant)}</td><td>${esc(r.devise || "—")}</td><td>${r.pointe ? "oui" : "non"}</td>
+        ${canWrite ? `<td class="no-print">${r.id ? `<button type="button" class="secondary btn-pointe-releve" data-id="${esc(r.id)}" data-pointe="${r.pointe ? "0" : "1"}">${r.pointe ? "Dépointer" : "Pointer"}</button>` : ""}</td>` : ""}</tr>`;
+      }).join("") || `<tr><td colspan="${canWrite ? 6 : 5}">Aucun relevé en cache — sync ou web.</td></tr>`}</tbody></table>
       <h3 style="margin-top:1rem">Écritures trésorerie (cl. 5)</h3>
       <table><thead><tr><th>Date</th><th>Journal</th><th>Compte</th><th>Libellé</th><th class="num">D</th><th class="num">C</th><th>Pointé</th>${canWrite ? `<th class="no-print"></th>` : ""}</tr></thead>
       <tbody>${mvt.map((r) =>
@@ -1421,7 +1448,18 @@ function moduleBody(): string {
       <tbody>${roles.map(([k, l, p]) =>
         `<tr${k === user?.role ? ' class="bilan-poste"' : ""}><td>${esc(k)}</td><td>${esc(l)}</td><td>${esc(p)}</td></tr>`
       ).join("")}</tbody></table>
-      <p class="hint">Création / changement de rôle des 5 comptes nominatifs : <a href="https://dinac.stickrdc.cd/utilisateurs" target="_blank" rel="noreferrer">dinac.stickrdc.cd/utilisateurs</a> (Ordonnateur). Le desktop applique le rôle de la session.</p>`;
+      <p class="hint">Création / changement de rôle des 5 comptes nominatifs : <a href="https://dinac.stickrdc.cd/utilisateurs" target="_blank" rel="noreferrer">dinac.stickrdc.cd/utilisateurs</a> (Ordonnateur). Le desktop applique le rôle de la session.</p>
+      <h3>Droits par journal</h3>
+      <p class="page-sub">Journaux ouverts à votre compte. Sans restriction, Entrées, Sorties, Opérations internes et Opérations diverses restent ouverts. L’ordonnateur pose les droits sur le web.</p>
+      <p>${
+        journauxDroitsCache
+          ? journauxDroitsCache.restreint
+            ? (journauxDroitsCache.journaux || []).map((j) => esc(journalLibelleAvecCode(j))).join(" · ") || "Aucun journal de saisie ouvert."
+            : "Aucune restriction de journal n’est posée."
+          : online
+            ? "Lecture des droits en cours."
+            : "Hors ligne — droits de journal non chargés."
+      }</p>`;
   }
 
   if (moduleId === "tracabilite") {
@@ -2272,6 +2310,8 @@ function renderApp() {
     echeancesEchec = false;
     echeancesEnCours = false;
     assisteeCache = null;
+    journauxDroitsCache = null;
+    rapprochementCache = null;
     if (syncTimer) window.clearInterval(syncTimer);
     renderLogin();
   });
@@ -2353,6 +2393,82 @@ async function loadCloture(force: boolean) {
   } finally {
     clotureEnCours = false;
   }
+}
+
+async function loadJournauxDroits(force: boolean) {
+  if (!online || !window.dinac.apiRequest) return;
+  if (journauxDroitsCache && !force) return;
+  const res = await window.dinac.apiRequest({ method: "GET", path: "/api/utilisateurs/journaux" });
+  if (!res.ok) {
+    error = res.erreur || "Impossible de lire les droits par journal.";
+    render();
+    return;
+  }
+  journauxDroitsCache = {
+    restreint: Boolean((res.data || {}).restreint),
+    journaux: Array.isArray((res.data || {}).journaux) ? ((res.data || {}).journaux as string[]) : [],
+  };
+  render();
+}
+
+function premierCompteBanque(): string {
+  const comptes = (snap?.banque?.comptes_bancaires || []) as { id?: string }[];
+  return String(comptes[0]?.id || "");
+}
+
+async function proposerRapprochementAuto() {
+  if (!online || !window.dinac.apiRequest) {
+    error = "Internet requis pour proposer le rapprochement automatique.";
+    render();
+    return;
+  }
+  const compteId = premierCompteBanque();
+  if (!compteId) {
+    error = "Aucun compte bancaire.";
+    render();
+    return;
+  }
+  const res = await window.dinac.apiRequest({
+    method: "GET",
+    path: `/api/banque/rapprochement-auto?compte=${encodeURIComponent(compteId)}`,
+  });
+  if (!res.ok) {
+    error = res.erreur || "Proposition impossible.";
+    render();
+    return;
+  }
+  const propositions = Array.isArray((res.data || {}).propositions)
+    ? ((res.data || {}).propositions as { releveId?: string; ligneId?: string; montant?: number; devise?: string }[])
+    : [];
+  rapprochementCache = {
+    compteId,
+    propositions,
+    message:
+      propositions.length === 0
+        ? "Aucun rapprochement automatique proposé. Rien n’est pointé."
+        : `${propositions.length} rapprochement(s) proposé(s). Rien n’est pointé tant que vous ne validez pas.`,
+  };
+  render();
+}
+
+async function pointerRapprochementAuto() {
+  if (!canWriteBanque(user?.role) || !window.dinac.apiRequest) return;
+  const compteId = rapprochementCache?.compteId || premierCompteBanque();
+  const propositions = rapprochementCache?.propositions || [];
+  if (!compteId || propositions.length === 0) return;
+  const res = await window.dinac.apiRequest({
+    method: "POST",
+    path: "/api/banque/rapprochement-auto",
+    body: { compte: compteId, propositions },
+  });
+  if (!res.ok) {
+    error = res.erreur || "Pointage automatique impossible.";
+    render();
+    return;
+  }
+  rapprochementCache = { compteId, propositions: [], message: "Rapprochements pointés." };
+  await refreshSnap();
+  render();
 }
 
 async function loadAssistee(force: boolean) {
@@ -2593,6 +2709,13 @@ function bindAlignementEvents() {
     void loadAssistee(true);
   });
   if (moduleId === "saisie-assistee" && online && !assisteeCache) void loadAssistee(false);
+  if (moduleId === "utilisateurs" && online && !journauxDroitsCache) void loadJournauxDroits(false);
+  document.getElementById("btn-rapprochement-auto")?.addEventListener("click", () => {
+    void proposerRapprochementAuto();
+  });
+  document.getElementById("btn-pointer-rapprochement")?.addEventListener("click", () => {
+    void pointerRapprochementAuto();
+  });
   if (moduleId === "etats-suivi" && online && !echeancesCache && !echeancesEchec) void loadEcheances(false);
   document.getElementById("btn-load-echeances")?.addEventListener("click", () => {
     void loadEcheances(true);
