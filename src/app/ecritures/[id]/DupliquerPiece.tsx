@@ -10,6 +10,7 @@ type LigneDup = {
   credit: number;
   devise: string;
   tiersId?: string;
+  axeProjetId?: string;
 };
 
 export function DupliquerPiece({

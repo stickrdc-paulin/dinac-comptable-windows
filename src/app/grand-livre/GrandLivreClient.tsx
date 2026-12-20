@@ -56,22 +56,21 @@ export function GrandLivreClient({
   const router = useRouter();
 
   const soldesParCompte = new Map<string, number>();
-  const rows = mouvements
-    .filter((m) => {
-      const code = String(m.lettrage || "").trim();
-      if (filtreLettrage === "ouvert") return !code;
-      if (filtreLettrage === "lettre") return Boolean(code);
-      return true;
-    })
-    .map((m) => {
-      const devise = normalizeDevise(m.devise);
-      const cle = `${m.compte_id}|${devise}`;
-      const prev = soldesParCompte.get(cle) || 0;
-      const solde =
-        Math.round((prev + Number(m.debit) - Number(m.credit)) * 100) / 100;
-      soldesParCompte.set(cle, solde);
-      return { ...m, devise, solde };
-    });
+  const rowsAvecSolde = mouvements.map((m) => {
+    const devise = normalizeDevise(m.devise);
+    const cle = `${m.compte_id}|${devise}`;
+    const prev = soldesParCompte.get(cle) || 0;
+    const solde =
+      Math.round((prev + Number(m.debit) - Number(m.credit)) * 100) / 100;
+    soldesParCompte.set(cle, solde);
+    return { ...m, devise, solde };
+  });
+  const rows = rowsAvecSolde.filter((m) => {
+    const code = String(m.lettrage || "").trim();
+    if (filtreLettrage === "ouvert") return !code;
+    if (filtreLettrage === "lettre") return Boolean(code);
+    return true;
+  });
   const tri = useTriTableau(
     rows,
     (m, cle) => {

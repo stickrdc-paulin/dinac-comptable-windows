@@ -29,7 +29,7 @@ export default async function JournauxPage({
       dateDebut: dateDebut || undefined,
       dateFin: dateFin || undefined,
       exerciceId: exercice?.id,
-      limit: 150,
+      limit: 5000,
     }),
     getTotauxJournal({
       journalCode: code || undefined,

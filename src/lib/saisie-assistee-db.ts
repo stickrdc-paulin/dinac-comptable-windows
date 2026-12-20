@@ -65,6 +65,7 @@ function lireLignes(value: unknown): LigneAssistee[] {
       credit: Number(l.credit || 0),
       devise: deviseNative(l.devise),
       tiersId: l.tiersId ? String(l.tiersId) : undefined,
+      axeProjetId: l.axeProjetId ? String(l.axeProjetId) : undefined,
     };
   });
 }
@@ -278,6 +279,7 @@ export async function validerBrouillard(
         credit: l.credit,
         devise: l.devise,
         tiersId: l.tiersId,
+        axeProjetId: l.axeProjetId,
       })),
       utilisateurId,
       axeProjetId: row.axe_projet_id || undefined,

@@ -54,6 +54,7 @@ export function lirePiece(body: Record<string, unknown> | null) {
       credit: Number(l.credit || 0),
       devise: deviseNative(String(l.devise || "CDF")),
       tiersId: l.tiersId ? String(l.tiersId) : undefined,
+      axeProjetId: l.axeProjetId ? String(l.axeProjetId) : undefined,
     };
   });
   return {

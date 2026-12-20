@@ -16,6 +16,7 @@ export type LigneAssistee = {
   credit: number;
   devise: DeviseNative;
   tiersId?: string;
+  axeProjetId?: string;
 };
 
 export type PeriodiciteAbonnement = "mensuel" | "trimestriel" | "annuel";
