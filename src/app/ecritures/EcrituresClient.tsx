@@ -207,6 +207,8 @@ export function EcrituresClient({
   tauxAchatUsdInitial,
   tauxVenteUsdInitial,
   tauxDirectionUsdInitial,
+  versBrouillard = false,
+  masquerListe = false,
 }: {
   comptes: Compte[];
   journaux: Journal[];
@@ -218,11 +220,23 @@ export function EcrituresClient({
   tauxAchatUsdInitial?: number | null;
   tauxVenteUsdInitial?: number | null;
   tauxDirectionUsdInitial?: number | null;
+  versBrouillard?: boolean;
+  masquerListe?: boolean;
 }) {
   const router = useRouter();
-  const journauxSaisie = journauxVisiblesSaisie(journaux).filter(
-    (j) => !journauxAutorises || journauxAutorises.length === 0 || journauxAutorises.includes(j.code)
-  );
+  const journauxSaisie = journauxVisiblesSaisie(journaux).filter((j) => {
+    if (!journauxAutorises || journauxAutorises.length === 0) return true;
+    const ouverts = new Set(
+      journauxAutorises.flatMap((code) => {
+        const c = String(code || "").toUpperCase();
+        if (c === "TR" || c === "OI" || c === "VE" || c === "ET" || c === "AC" || c === "ST") {
+          return ["BQ", "CA", "MM"];
+        }
+        return [c];
+      })
+    );
+    return ouverts.has(j.code);
+  });
   const journalInitialSaisie = journalInitial
     ? journalSaisieDepuisCode(journalInitial)
     : "";
@@ -1083,7 +1097,7 @@ export function EcrituresClient({
         return;
       }
       let journalPoster = journalCode;
-      if (estJournalTresorerie(journalCode)) {
+      if (journalCode === "TR") {
         const compteTresoId =
           modeSaisie === "change"
             ? compteChangeId
@@ -1308,10 +1322,7 @@ export function EcrituresClient({
         return;
       }
 
-      const res = await fetch("/api/ecritures", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const corps = {
           journalCode: journalPoster,
           dateEcriture,
           piece,
@@ -1322,6 +1333,7 @@ export function EcrituresClient({
           pieceJointeNom: pieceJointeNom || undefined,
           pieceJointeBase64: pieceJointeBase64 || undefined,
           motifAbsencePiece: motifAbsencePiece || undefined,
+          motifAbsence: motifAbsencePiece || undefined,
           pieceJustifieeAbsence:
             !piece && !pieceJointeNom && !!motifAbsencePiece,
           lignes: payloadLignes,
@@ -1340,15 +1352,45 @@ export function EcrituresClient({
                   montantUsd: montantsReglementEffectifs.usd,
                 }
               : undefined,
-        }),
-      });
+        };
+      const res = await fetch(
+        versBrouillard ? "/api/saisie-assistee/brouillard" : "/api/ecritures",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(corps),
+        }
+      );
       const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data.doublon && versBrouillard) {
+        const suite = window.confirm(data.erreur || "Pièce déjà présente. La placer quand même ?");
+        if (!suite) {
+          setErreur(data.erreur || "Pièce déjà présente.");
+          return;
+        }
+        const retry = await fetch("/api/saisie-assistee/brouillard", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...corps, confirmerDoublon: true }),
+        });
+        const encore = await retry.json().catch(() => ({}));
+        if (!retry.ok) {
+          setErreur(encore.erreur || "Saisie refusée.");
+          return;
+        }
+        setOk("Pièce placée au brouillard. Les livres ne sont pas modifiés.");
+        resetApresOk();
+        router.refresh();
+        return;
+      }
       if (!res.ok) {
         setErreur(data.erreur || "Saisie refusée.");
         return;
       }
       setOk(
-        `Écriture n° ${data.ecriture.numero} enregistrée — ${journalLibelleAvecCode(journalPoster)} conservé.`
+        versBrouillard
+          ? "Pièce placée au brouillard. Les livres ne sont pas modifiés."
+          : `Écriture n° ${data.ecriture.numero} enregistrée — ${journalLibelleAvecCode(journalPoster)} conservé.`
       );
       resetApresOk();
       router.refresh();
@@ -1364,21 +1406,14 @@ export function EcrituresClient({
           <h2>Nouvelle écriture · SYCEBNL</h2>
           <div className="saisie-aide">
             <p>
-              Quatre portes ouvrent la saisie : Entrées de trésorerie, Sorties de trésorerie,
-              Opérations internes, Opérations diverses. Le journal choisi ouvre la pièce.
-              Entrées de trésorerie : fonds qui entrent. Sorties de trésorerie : fonds qui sortent.
-              Opérations internes : virements banque, caisse ou mobile money dans la même organisation.
-              Opérations diverses doit contenir au moins un virement interne et au moins une
-              entrée ou une sortie de fonds. Sinon, la pièce n’est pas une opération diverse.
-              Sens du règlement reste seulement sur Opérations diverses.
-              Sous le formulaire, Change USD↔CDF et Clôture restent repliés.
-              Choix des comptes suit la porte : réception de fonds sur Entrées de trésorerie,
-              sortie de fonds sur Sorties de trésorerie.
-              Ajouter une ligne conserve la saisie et ajoute une autre contrepartie
-              et un autre compte de trésorerie.
-              Les lignes ajoutées suivent la devise de la pièce
-              et le mode de règlement en devises. Un numéro de compte porte CDF et USD.
-              Taux en lecture seule.
+              Le journal choisi ouvre la pièce. Banque, Caisse, Mobile Money,
+              Opérations diverses et Reports à-nouveaux sont le départ.
+              Un journal créé ensuite s’ajoute seul. Paiement, encaissement,
+              change, OD, ligne unique et multi-lignes se saisissent dans ce journal.
+              Axes projet, fonds et bailleur. CDF et USD restent natifs.
+              Le taux direction est celui de l’administration, en lecture seule.
+              La pièce passe au brouillard. Les livres ne changent qu’après validation.
+              Ajouter une ligne conserve la saisie. Un numéro de compte porte CDF et USD.
             </p>
             <details>
               <summary>Rappel SYCEBNL</summary>
@@ -1395,11 +1430,12 @@ export function EcrituresClient({
             </details>
           </div>
 
+          {versBrouillard ? null : (
           <fieldset
             className="saisie-groupe mode-saisie-toggle"
             data-testid="journal-porte"
           >
-            <legend>Portes de saisie</legend>
+            <legend>Journaux</legend>
             <div className="saisie-journaux">
               {journauxOrdonnes.map((j) => (
                 <label
@@ -1419,12 +1455,13 @@ export function EcrituresClient({
                     onChange={() => choisirJournal(j.code)}
                     onClick={() => choisirJournal(j.code)}
                   />
-                  {codeJournalAffiche(j.code)} · {j.libelle}
+                  {journalLibelleAvecCode(j.code, j.libelle)}
                 </label>
               ))}
             </div>
             <p className="saisie-porte-note muted">{noteRoleJournal(journalCode)}</p>
           </fieldset>
+          )}
 
           <fieldset className="saisie-groupe">
             <legend>Pièce</legend>
@@ -1554,9 +1591,12 @@ export function EcrituresClient({
           >
             {ordreModesJournal(journalCode).map((modeOp) => {
               const actif = modeJournal === modeOp;
-              const montrerSimple = actif && modeOp === "cloture";
+              const montrerSimple =
+                actif && (modeOp === "cloture" || modeOp === "od" || modeOp === "simple");
               const montrerChange = actif && modeOp === "change";
-              const montrerReglement = actif && modeOp === "reglement";
+              const montrerReglement =
+                actif &&
+                (modeOp === "reglement" || modeOp === "paiement" || modeOp === "encaissement");
               const montrerMulti = actif && modeOp === "multi";
               return (
                 <details
@@ -1569,6 +1609,8 @@ export function EcrituresClient({
                     onClick={(e) => {
                       e.preventDefault();
                       setModeJournal(modeOp);
+                      if (modeOp === "paiement") setSensReglement("PAIEMENT");
+                      if (modeOp === "encaissement") setSensReglement("ENCAISSEMENT");
                     }}
                   >
                     {libelleModeJournal(modeOp)}
@@ -2547,7 +2589,13 @@ export function EcrituresClient({
               type="submit"
               disabled={busy || !!alerteRessourceAuDebit}
             >
-              {busy ? "Enregistrement…" : "Enregistrer"}
+              {busy
+                ? versBrouillard
+                  ? "Placement…"
+                  : "Enregistrement…"
+                : versBrouillard
+                  ? "Placer au brouillard"
+                  : "Enregistrer"}
             </button>
           </div>
         </form>
@@ -2560,6 +2608,7 @@ export function EcrituresClient({
       {erreur ? <p className="error">{erreur}</p> : null}
       {ok ? <p className="muted">{ok}</p> : null}
 
+      {masquerListe ? null : (
       <div className="panel">
         <h2>Dernières écritures</h2>
         <p className="page-sub" style={{ marginTop: 0 }}>
@@ -2686,6 +2735,7 @@ export function EcrituresClient({
           </tbody>
         </table>
       </div>
+      )}
     </>
   );
 }

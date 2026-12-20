@@ -55,8 +55,19 @@ export function lirePiece(body: Record<string, unknown> | null) {
       devise: deviseNative(String(l.devise || "CDF")),
       tiersId: l.tiersId ? String(l.tiersId) : undefined,
       axeProjetId: l.axeProjetId ? String(l.axeProjetId) : undefined,
+      taux_cdf:
+        l.taux_cdf != null && Number(l.taux_cdf) > 0 ? Number(l.taux_cdf) : undefined,
+      montant_saisi: l.montant_saisi != null ? Number(l.montant_saisi) : undefined,
+      devise_saisie: l.devise_saisie ? String(l.devise_saisie) : undefined,
     };
   });
+  const motif =
+    (body?.motifAbsence ? String(body.motifAbsence) : "") ||
+    (body?.motifAbsencePiece ? String(body.motifAbsencePiece) : "");
+  const reglementBrut =
+    body?.reglement && typeof body.reglement === "object"
+      ? (body.reglement as Record<string, unknown>)
+      : null;
   return {
     journalCode: journalInterneDepuisSaisie(String(body?.journalCode || "OD")),
     dateEcriture: String(body?.dateEcriture || ""),
@@ -66,7 +77,26 @@ export function lirePiece(body: Record<string, unknown> | null) {
     axeProjetId: body?.axeProjetId ? String(body.axeProjetId) : undefined,
     axeFondsId: body?.axeFondsId ? String(body.axeFondsId) : undefined,
     axeBailleurId: body?.axeBailleurId ? String(body.axeBailleurId) : undefined,
-    motifAbsence: body?.motifAbsence ? String(body.motifAbsence) : undefined,
+    motifAbsence: motif || undefined,
+    ecritureChange: body?.ecritureChange === true,
+    ecritureReglement: body?.ecritureReglement === true,
+    reglement: reglementBrut
+      ? {
+          sens:
+            String(reglementBrut.sens || "PAIEMENT") === "ENCAISSEMENT"
+              ? ("ENCAISSEMENT" as const)
+              : ("PAIEMENT" as const),
+          compteContrepartieId: String(reglementBrut.compteContrepartieId || ""),
+          compteTresoId: String(reglementBrut.compteTresoId || ""),
+          montantObligation: Number(reglementBrut.montantObligation || 0),
+          deviseObligation:
+            String(reglementBrut.deviseObligation || "CDF") === "USD"
+              ? ("USD" as const)
+              : ("CDF" as const),
+          montantCdf: Number(reglementBrut.montantCdf || 0),
+          montantUsd: Number(reglementBrut.montantUsd || 0),
+        }
+      : undefined,
     pieceJointeNom: body?.pieceJointeNom ? String(body.pieceJointeNom) : undefined,
     pieceJointeBase64: body?.pieceJointeBase64 ? String(body.pieceJointeBase64) : undefined,
     confirmerDoublon: body?.confirmerDoublon === true,

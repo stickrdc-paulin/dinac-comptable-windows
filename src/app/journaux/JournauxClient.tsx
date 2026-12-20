@@ -191,14 +191,14 @@ export function JournauxClient({
             })}
           />
           {codeFiltre ? (
-            <Link className="btn secondary" href={`/ecritures?journal=${codeFiltre}`}>
+            <Link className="btn secondary" href={`/saisie-assistee?journal=${codeFiltre}`}>
               Saisir dans{" "}
               {journalFiltre
                 ? journalLibelleAvecCode(journalFiltre.code, journalFiltre.libelle)
                 : journalLibelleAvecCode(codeFiltre)}
             </Link>
           ) : (
-            <Link className="btn secondary" href="/ecritures">
+            <Link className="btn secondary" href="/saisie-assistee">
               Nouvelle écriture
             </Link>
           )}
@@ -236,7 +236,7 @@ export function JournauxClient({
                   </Link>
                 </td>
                 <td>
-                  <Link href={`/ecritures?journal=${j.code}`}>Saisir</Link>
+                  <Link href={`/saisie-assistee?journal=${j.code}`}>Saisir</Link>
                 </td>
               </tr>
             ))}

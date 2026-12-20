@@ -57,7 +57,7 @@ export default async function HomePage() {
         <p>
           Ce n’est pas un site vitrine : c’est un <strong>outil de travail</strong>{" "}
           pour les agents autorisés. Le cycle courant est{" "}
-          <Link href="/ecritures">saisie</Link> →{" "}
+          <Link href="/saisie-assistee">saisie</Link> →{" "}
           <Link href="/journaux">journaux</Link> →{" "}
           <Link href="/grand-livre">grand livre</Link> →{" "}
           <Link href="/balance">balance</Link>.

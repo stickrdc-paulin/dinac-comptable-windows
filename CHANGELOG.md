@@ -13,6 +13,14 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.73 — 20 déc. 2026
+- Saisie assistée : seule porte de saisie. Saisie d’écritures n’est plus une seconde porte ; `/ecritures` ouvre la Saisie assistée.
+- Journaux réels : Banque, Caisse, Mobile Money, Opérations diverses, Reports à-nouveaux. Un journal créé ensuite s’ajoute seul.
+- Le journal choisi ouvre la pièce. Paiement, encaissement, change, OD, ligne unique et multi-lignes s’y saisissent.
+- Axes projet, fonds et bailleur. Plan SYCEBNL. CDF et USD natifs. Taux admin. Fonds projet contrôlés à la validation.
+- Brouillard, modèles, abonnements, lot, relevé et extourne restent. La pièce entre dans les livres seulement après validation.
+- Impression et export CSV du brouillard restent. Cette version ne clôture pas 2026 et ne touche pas la pièce 290888.
+
 ### 0.1.72 — 20 déc. 2026
 - États de suivi : recherche et export CSV sur chaque vue. CDF et USD restent séparés.
 - Relances : recherche par tiers, type, devise ou relance. L’export CSV suit la recherche.
