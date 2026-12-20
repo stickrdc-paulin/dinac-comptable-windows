@@ -351,9 +351,26 @@ export function libellesChoixComptes(
   };
 }
 
+/** Opérations montrées tout de suite : le journal ouvre déjà la pièce utile. */
+export function modesPrincipauxJournal(code: string): ModeJournal[] {
+  const c = codeJournal(code);
+  if (c === "BQ" || c === "CA" || c === "MM" || c === "TR") {
+    return ["paiement", "encaissement"];
+  }
+  if (c === "OD") return ["od", "multi"];
+  if (c === "AN") return ["multi"];
+  return ["simple", "multi"];
+}
+
+/** Opérations encore disponibles, repliées sous Autres opérations. */
+export function modesSecondairesJournal(code: string): ModeJournal[] {
+  const principaux = new Set(modesPrincipauxJournal(code));
+  return MODES_JOURNAL_VISIBLES.filter((mode) => !principaux.has(mode));
+}
+
 /** Ordre des opérations sous le journal. Le journal ouvre déjà le choix des comptes. */
 export function ordreModesJournal(code: string): ModeJournal[] {
-  return codeJournal(code) ? [...MODES_JOURNAL_VISIBLES] : [...MODES_JOURNAL_VISIBLES];
+  return [...modesPrincipauxJournal(code), ...modesSecondairesJournal(code)];
 }
 
 export function libelleModeJournal(mode: ModeJournal): string {
@@ -365,10 +382,10 @@ export function noteRoleJournal(code: string): string {
   const c = codeJournal(code);
   const nom = libelleJournalAffiche(c);
   if (c === "BQ" || c === "CA" || c === "MM") {
-    return `${nom} ouvre la pièce. Paiement, encaissement, change, OD, ligne unique et multi-lignes se saisissent dans ce journal.`;
+    return `${nom} ouvre la pièce. Paiement ou encaissement d’abord. Change, OD et lignes restent sous Autres opérations.`;
   }
   if (c === "OD") {
-    return "Opérations diverses ouvre la pièce. Paiement, encaissement, change, OD, ligne unique et multi-lignes se saisissent dans ce journal.";
+    return "Opérations diverses ouvre la pièce. OD ou multi-lignes d’abord. Les autres opérations restent repliées.";
   }
   if (c === "AN") {
     return "Reports à-nouveaux ouvre la pièce. La saisie reste au brouillard tant qu’elle n’est pas validée.";

@@ -19,12 +19,37 @@ const EXPORTS = [
   {
     type: "ecritures",
     titre: "Écritures (lignes)",
-    desc: "Journal, pièce, compte, débit, crédit — période exercice.",
+    desc: "Journal, pièce, compte, débit, crédit et devise CDF ou USD.",
   },
   {
     type: "balance",
     titre: "Balance",
     desc: "Ouverture, débit, crédit et clôture par compte, CDF et USD séparés.",
+  },
+  {
+    type: "cdr",
+    titre: "Compte de résultat",
+    desc: "Charges, produits et résultat, CDF et USD séparés.",
+  },
+  {
+    type: "emplois-ressources",
+    titre: "Emplois et ressources",
+    desc: "Emplois et ressources SYCEBNL, CDF et USD séparés.",
+  },
+  {
+    type: "compte-exploitation",
+    titre: "Compte d’exploitation",
+    desc: "Charges et ressources d’exploitation, CDF et USD séparés.",
+  },
+  {
+    type: "reco-tresorerie",
+    titre: "Réconciliation de trésorerie",
+    desc: "Banque, caisse et mobile money, CDF et USD séparés.",
+  },
+  {
+    type: "execution-budgetaire",
+    titre: "Exécution budgétaire",
+    desc: "Budget et réalisé, CDF et USD séparés.",
   },
   {
     type: "tiers",

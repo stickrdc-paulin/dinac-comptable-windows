@@ -17,6 +17,8 @@ import {
   lignesAvecSourcesSupplementaires,
   lignesMultiDepuisReglement,
   ordreModesJournal,
+  modesPrincipauxJournal,
+  modesSecondairesJournal,
   prefixeTresoJournal,
   journalEnregistrementTreso,
   journalSaisieDepuisCode,
@@ -184,17 +186,20 @@ test("la consultation garde les journaux historiques qui portent déjà des piè
   );
 });
 
-test("le journal ouvre la pièce, avec paiement, encaissement, change, OD et lignes", () => {
+test("le journal ouvre d’abord l’opération utile, les autres restent disponibles", () => {
+  assert.deepEqual(modesPrincipauxJournal("BQ"), ["paiement", "encaissement"]);
+  assert.deepEqual(modesPrincipauxJournal("CA"), ["paiement", "encaissement"]);
+  assert.deepEqual(modesPrincipauxJournal("MM"), ["paiement", "encaissement"]);
+  assert.deepEqual(modesPrincipauxJournal("OD"), ["od", "multi"]);
+  assert.deepEqual(modesPrincipauxJournal("AN"), ["multi"]);
   for (const code of ["BQ", "CA", "MM", "OD", "AN"]) {
-    assert.deepEqual(ordreModesJournal(code), [
-      "paiement",
-      "encaissement",
-      "change",
-      "od",
-      "simple",
-      "multi",
-      "cloture",
-    ]);
+    const ordre = ordreModesJournal(code);
+    assert.deepEqual([...ordre].sort(), [...MODES_JOURNAL_VISIBLES].sort());
+    assert.equal(ordre[0], modesPrincipauxJournal(code)[0]);
+    assert.deepEqual(
+      ordre.slice(modesPrincipauxJournal(code).length),
+      modesSecondairesJournal(code)
+    );
   }
 });
 

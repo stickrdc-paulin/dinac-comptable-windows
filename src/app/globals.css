@@ -1102,6 +1102,25 @@ textarea:focus {
   padding: 0;
 }
 
+.saisie-autres {
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 0.35rem 0.7rem 0.55rem;
+  background: #fff;
+}
+
+.saisie-autres > summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 0.35rem 0;
+}
+
+.saisie-autres[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
