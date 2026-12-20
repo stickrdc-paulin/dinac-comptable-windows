@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
@@ -45,6 +46,7 @@ export function JournauxClient({
   code,
   dateDebut,
   dateFin,
+  recherche,
 }: {
   journaux: Journal[];
   ecritures: Ecriture[];
@@ -52,6 +54,7 @@ export function JournauxClient({
   code: string;
   dateDebut: string;
   dateFin: string;
+  recherche: string;
 }) {
   const router = useRouter();
   const codeFiltre = code ? journalSaisieDepuisCode(code) : "";
@@ -59,6 +62,16 @@ export function JournauxClient({
   const titreEcritures = journalFiltre
     ? `Écritures — ${journalLibelleAvecCode(journalFiltre.code, journalFiltre.libelle)}`
     : "Écritures — tous les journaux";
+  const ecrituresFiltrees = useMemo(() => {
+    const q = recherche.trim().toLowerCase();
+    if (!q) return ecritures;
+    return ecritures.filter((e) =>
+      [e.piece || "", e.libelle, String(e.numero), e.saisi_par]
+        .join(" ")
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [ecritures, recherche]);
 
   const triJournaux = useTriTableau(
     journaux,
@@ -66,7 +79,7 @@ export function JournauxClient({
     { journal: "texte" }
   );
   const triEcritures = useTriTableau(
-    ecritures,
+    ecrituresFiltrees,
     (e, cle) => {
       switch (cle) {
         case "date":
@@ -109,9 +122,11 @@ export function JournauxClient({
     const c = String(fd.get("code") || "");
     const d = String(fd.get("dateDebut") || "");
     const f = String(fd.get("dateFin") || "");
+    const qte = String(fd.get("q") || "").trim();
     if (c) q.set("code", c);
     if (d) q.set("debut", d);
     if (f) q.set("fin", f);
+    if (qte) q.set("q", qte);
     router.push(`/journaux?${q.toString()}`);
   }
 
@@ -144,6 +159,15 @@ export function JournauxClient({
             Date fin
             <input type="date" name="dateFin" defaultValue={dateFin} />
           </label>
+          <label>
+            Rechercher
+            <input
+              type="search"
+              name="q"
+              defaultValue={recherche}
+              placeholder="Pièce, libellé ou n°"
+            />
+          </label>
           <button className="btn" type="submit">
             Filtrer
           </button>
@@ -152,7 +176,7 @@ export function JournauxClient({
             label="Exporter le journal CSV"
             nomFichier="journal.csv"
             entetes={["date", "journal", "numero", "piece", "libelle", "montant", "statut", "saisi_par"]}
-            lignes={ecritures.map((e) => {
+            lignes={ecrituresFiltrees.map((e) => {
               const totauxPiece = totauxPieceDepuisRow(e);
               return [
                 e.date_ecriture,
@@ -329,7 +353,7 @@ export function JournauxClient({
                 </tr>
               );
             })}
-            {ecritures.length === 0 ? (
+            {ecrituresFiltrees.length === 0 ? (
               <tr>
                 <td colSpan={9} className="muted">
                   Aucune écriture pour ce filtre.

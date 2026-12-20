@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
@@ -121,9 +121,18 @@ export function BalanceClient({
   comparatifN1: boolean;
 }) {
   const router = useRouter();
+  const [recherche, setRecherche] = useState("");
   const unites = useMemo(() => pivotParCompte(lignes), [lignes]);
+  const unitesFiltrees = useMemo(() => {
+    const q = recherche.trim().toLowerCase();
+    if (!q) return unites;
+    return unites.filter(
+      (u) =>
+        u.numero.toLowerCase().includes(q) || u.libelle.toLowerCase().includes(q)
+    );
+  }, [unites, recherche]);
   const tri = useTriTableau(
-    unites,
+    unitesFiltrees,
     (u, cle) => {
       switch (cle) {
         case "compte":
@@ -260,6 +269,15 @@ export function BalanceClient({
           <button className="btn" type="submit">
             Afficher
           </button>
+          <label>
+            Rechercher
+            <input
+              type="search"
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              placeholder="Compte ou libellé"
+            />
+          </label>
           <BoutonImprimer label="Imprimer la balance" />
           <BoutonCsv
             label="Exporter la balance CSV"
@@ -276,7 +294,7 @@ export function BalanceClient({
               "credit_usd",
               "cloture_usd",
             ]}
-            lignes={unites.map((u) => [
+            lignes={unitesFiltrees.map((u) => [
               u.numero,
               u.libelle,
               u.ouvCdf,

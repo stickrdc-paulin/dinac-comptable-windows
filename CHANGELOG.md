@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.69 — 20 déc. 2026
+- Grand livre : colonne Contrepartie, recherche pièce / libellé, totaux mensuels CDF et USD. L’export CSV place aussi le solde d’ouverture USD au débit ou au crédit.
+- Journaux : recherche par pièce, libellé ou numéro.
+- Balance : recherche par compte ou libellé.
+- Plan : export CSV. Le plan SYCEBNL reste inchangé.
+- Auxiliaire : changer le filtre des mouvements vide la sélection en cours.
+
 ### 0.1.68 — 20 déc. 2026
 - Journaux et détail de pièce : une pièce CDF et USD affiche chaque devise, sans additionner les montants. L’équilibre se lit dans chaque devise.
 - Grand livre : solde d’ouverture, totaux débit et crédit par devise, export CSV.

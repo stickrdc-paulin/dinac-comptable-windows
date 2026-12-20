@@ -11,7 +11,7 @@ import { JournauxClient } from "./JournauxClient";
 export default async function JournauxPage({
   searchParams,
 }: {
-  searchParams: Promise<{ code?: string; debut?: string; fin?: string }>;
+  searchParams: Promise<{ code?: string; debut?: string; fin?: string; q?: string }>;
 }) {
   const sp = await searchParams;
   const exercice = await getExerciceCourant();
@@ -53,6 +53,7 @@ export default async function JournauxPage({
         code={code}
         dateDebut={dateDebut}
         dateFin={dateFin}
+        recherche={sp.q || ""}
       />
     </AppFrame>
   );
