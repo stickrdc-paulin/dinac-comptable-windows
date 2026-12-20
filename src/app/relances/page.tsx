@@ -26,7 +26,17 @@ export default async function RelancesPage() {
        FROM tiers t
        JOIN lignes_ecriture l
          ON l.tiers_id = t.id
-         OR (t.compte_id IS NOT NULL AND l.compte_id = t.compte_id AND l.tiers_id IS NULL)
+         OR (
+              t.compte_id IS NOT NULL
+              AND l.compte_id = t.compte_id
+              AND l.tiers_id IS NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM tiers autre
+                WHERE autre.actif = TRUE
+                  AND autre.compte_id = t.compte_id
+                  AND autre.id <> t.id
+              )
+            )
        JOIN ecritures e ON e.id = l.ecriture_id
        WHERE t.actif = TRUE
          AND COALESCE(l.lettrage, '') = ''`
@@ -51,7 +61,8 @@ export default async function RelancesPage() {
       <h1>Relances</h1>
       <p className="page-sub">
         Soldes encore ouverts des tiers, d’après les mouvements non lettrés
-        du tiers ou de son compte collectif. CDF et USD restent séparés. Cet
+        du tiers ou de son compte collectif, lorsque ce compte n’est utilisé
+        que par ce tiers. CDF et USD restent séparés. Cet
         écran ne lettre rien et n’écrit aucune pièce. Au {aujourdhui}.
       </p>
       <table className="table">

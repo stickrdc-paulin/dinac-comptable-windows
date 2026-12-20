@@ -1119,7 +1119,20 @@ export async function getMouvementsTiers(opts: {
      JOIN ecritures e ON e.id = l.ecriture_id
      JOIN journaux j ON j.id = e.journal_id
      JOIN comptes c ON c.id = l.compte_id
-     WHERE (l.tiers_id = $1 OR ($2::uuid IS NOT NULL AND l.compte_id = $2 AND l.tiers_id IS NULL))
+     WHERE (
+            l.tiers_id = $1
+            OR (
+              $2::uuid IS NOT NULL
+              AND l.compte_id = $2
+              AND l.tiers_id IS NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM tiers autre
+                WHERE autre.actif = TRUE
+                  AND autre.compte_id = $2
+                  AND autre.id <> $1
+              )
+            )
+          )
        AND ($3::date IS NULL OR e.date_ecriture >= $3::date)
        AND ($4::date IS NULL OR e.date_ecriture <= $4::date)
      ORDER BY e.date_ecriture, e.numero, l.id`,

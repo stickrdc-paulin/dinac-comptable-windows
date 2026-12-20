@@ -119,6 +119,13 @@ export const MODULES = [
     statut: "actif" as const,
   },
   {
+    id: 23,
+    slug: "etats-suivi",
+    titre: "États de suivi",
+    groupe: "consultation" as const,
+    statut: "actif" as const,
+  },
+  {
     id: 12,
     slug: "rh",
     titre: "RH — paiements salaires",
