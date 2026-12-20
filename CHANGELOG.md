@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.56 — 20 déc. 2026
+- Saisie par lot : les doublons sont contrôlés avant toute écriture au brouillard. Si le lot s’arrête en cours, les pièces déjà placées sont abandonnées.
+- Une extourne reprend le tiers de chaque ligne. Une pièce déjà extournée ne peut pas l’être une seconde fois.
+- Si la pièce jointe ne peut pas être enregistrée, le brouillard n’est pas accepté.
+
 ### 0.1.55 — 20 déc. 2026
 - États de suivi : l’âge de la balance âgée et de l’échéancier part de la date d’échéance lorsqu’une échéance ouverte est liée à l’écriture, sinon de la date d’écriture.
 - L’échéancier et la balance âgée laissent de côté les remises à zéro de trésorerie. Le grand livre des tiers les garde.

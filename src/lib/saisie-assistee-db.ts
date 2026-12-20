@@ -61,6 +61,7 @@ function lireLignes(value: unknown): LigneAssistee[] {
       debit: Number(l.debit || 0),
       credit: Number(l.credit || 0),
       devise: deviseNative(l.devise),
+      tiersId: l.tiersId ? String(l.tiersId) : undefined,
     };
   });
 }
@@ -129,7 +130,8 @@ export async function insererBrouillard(
       const chemin = savePieceJointeLocale(id, nomPiece, fichier);
       await query(`UPDATE brouillard_ecritures SET piece_jointe_chemin = $2 WHERE id = $1`, [id, chemin]);
     } catch {
-      /* le nom reste : la validation pourra encore reprendre le fichier si le disque refuse */
+      await query(`UPDATE brouillard_ecritures SET statut = 'abandonne' WHERE id = $1 AND statut = 'brouillon'`, [id]);
+      throw new Error("La pièce jointe n’a pas pu être enregistrée.");
     }
   }
   return id;
@@ -178,6 +180,40 @@ async function trouverDoublon(piece: PieceAssistee, journal: string): Promise<st
     }
   }
   return null;
+}
+
+export async function verifierLotSansDoublon(pieces: PieceAssistee[]): Promise<void> {
+  const vus: { dateEcriture: string; journal: string; libelle: string; lignes: LigneAssistee[] }[] = [];
+  for (const piece of pieces) {
+    const journal = journalInterneDepuisSaisie(piece.journalCode);
+    const doublon = await trouverDoublon(piece, journal);
+    if (doublon) throw new DoublonPieceError(doublon);
+    const libelle = piece.libelle.trim().toLowerCase();
+    const famille = familleJournal(journal);
+    const dansLeLot = vus.some(
+      (deja) =>
+        deja.dateEcriture === piece.dateEcriture &&
+        familleJournal(deja.journal) === famille &&
+        deja.libelle === libelle &&
+        memeMontantsPiece(piece.lignes, deja.lignes)
+    );
+    if (dansLeLot) {
+      throw new DoublonPieceError(
+        "Le lot contient deux pièces identiques : même date, même journal, même libellé et même montant. Confirmer pour les placer quand même."
+      );
+    }
+    vus.push({ dateEcriture: piece.dateEcriture, journal, libelle, lignes: piece.lignes });
+  }
+}
+
+export async function abandonnerBrouillons(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await query(
+    `UPDATE brouillard_ecritures
+     SET statut = 'abandonne'
+     WHERE id = ANY($1::uuid[]) AND statut = 'brouillon'`,
+    [ids]
+  );
 }
 
 export async function validerBrouillard(
@@ -232,6 +268,7 @@ export async function validerBrouillard(
         debit: l.debit,
         credit: l.credit,
         devise: l.devise,
+        tiersId: l.tiersId,
       })),
       utilisateurId,
       axeProjetId: row.axe_projet_id || undefined,
@@ -427,21 +464,22 @@ export async function preparerExtourne(
   if (!row) throw new Error("Pièce introuvable.");
   const deja = await query<{ id: string }>(
     `SELECT id FROM brouillard_ecritures
-     WHERE origine = 'extourne' AND origine_id = $1 AND statut IN ('brouillon', 'en_cours')`,
+     WHERE origine = 'extourne' AND origine_id = $1 AND statut IN ('brouillon', 'en_cours', 'valide')`,
     [row.id]
   );
-  if (deja.rows[0]) throw new Error("L’extourne de cette pièce est déjà au brouillard.");
+  if (deja.rows[0]) throw new Error("Cette pièce a déjà une extourne.");
   const lignes = await query<{
     compte_id: string;
     libelle: string | null;
     debit: string;
     credit: string;
     devise: string | null;
+    tiers_id: string | null;
     axe_projet_id: string | null;
     axe_fonds_id: string | null;
     axe_bailleur_id: string | null;
   }>(
-    `SELECT compte_id::text, libelle, debit::text, credit::text, devise,
+    `SELECT compte_id::text, libelle, debit::text, credit::text, devise, tiers_id::text,
             axe_projet_id::text, axe_fonds_id::text, axe_bailleur_id::text
      FROM lignes_ecriture WHERE ecriture_id = $1 ORDER BY id`,
     [row.id]
@@ -462,6 +500,7 @@ export async function preparerExtourne(
           debit: Number(l.debit || 0),
           credit: Number(l.credit || 0),
           devise: deviseNative(l.devise || "CDF"),
+          tiersId: l.tiers_id || undefined,
         }))
       ),
       axeProjetId: projet,

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { carteComptes, insererBrouillard } from "@/lib/saisie-assistee-db";
+import { abandonnerBrouillons, carteComptes, insererBrouillard, verifierLotSansDoublon } from "@/lib/saisie-assistee-db";
 import { parserLotCsv } from "@/lib/saisie-assistee";
 import { erreurJson, exigerSaisie } from "@/lib/saisie-assistee-api";
 
@@ -20,23 +20,27 @@ export async function POST(req: Request) {
     if (lu.erreurs.length > 0) {
       return NextResponse.json({ erreur: lu.erreurs.join(" ") }, { status: 400 });
     }
+    const aPlacer = lu.pieces.map((piece) => ({
+      journalCode: piece.journalCode,
+      dateEcriture: piece.dateEcriture,
+      piece: piece.piece,
+      libelle: piece.libelle,
+      lignes: piece.lignes,
+      axeProjetId: body?.axeProjetId,
+      motifAbsence: "Saisie par lot",
+      confirmerDoublon: body?.confirmerDoublon === true,
+    }));
+    if (body?.confirmerDoublon !== true) {
+      await verifierLotSansDoublon(aPlacer);
+    }
     const ids: string[] = [];
-    for (const piece of lu.pieces) {
-      ids.push(
-        await insererBrouillard(
-          {
-            journalCode: piece.journalCode,
-            dateEcriture: piece.dateEcriture,
-            piece: piece.piece,
-            libelle: piece.libelle,
-            lignes: piece.lignes,
-            axeProjetId: body?.axeProjetId,
-            motifAbsence: "Saisie par lot",
-            confirmerDoublon: body?.confirmerDoublon === true,
-          },
-          { origine: "lot", utilisateurId: acces.user.id }
-        )
-      );
+    try {
+      for (const piece of aPlacer) {
+        ids.push(await insererBrouillard(piece, { origine: "lot", utilisateurId: acces.user.id }));
+      }
+    } catch (e) {
+      await abandonnerBrouillons(ids);
+      throw e;
     }
     return NextResponse.json({ pieces: ids.length, livres: false }, { status: 201 });
   } catch (e) {

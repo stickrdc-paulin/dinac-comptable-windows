@@ -110,12 +110,13 @@ test("le justificatif du brouillard montre la pièce jointe ou le motif", () => 
 
 test("l’extourne inverse débit et crédit sans changer la devise", () => {
   const inverse = lignesExtourne([
-    { compteId: "bq", debit: 20, credit: 0, devise: "USD" },
+    { compteId: "bq", debit: 20, credit: 0, devise: "USD", tiersId: "f001" },
     { compteId: "fd", debit: 0, credit: 20, devise: "USD" },
   ]);
   assert.equal(inverse[0].credit, 20);
   assert.equal(inverse[0].debit, 0);
   assert.equal(inverse[0].devise, "USD");
+  assert.equal(inverse[0].tiersId, "f001");
   assert.equal(inverse[1].debit, 20);
   assert.equal(
     memeMontantsPiece(
