@@ -17,6 +17,9 @@ export type LigneAssistee = {
   devise: DeviseNative;
   tiersId?: string;
   axeProjetId?: string;
+  taux_cdf?: number;
+  montant_saisi?: number;
+  devise_saisie?: string;
 };
 
 export type PeriodiciteAbonnement = "mensuel" | "trimestriel" | "annuel";
@@ -101,7 +104,7 @@ export function motifJustificatifRequis(piece: {
   return "Joindre la pièce, ou indiquer pourquoi elle manque.";
 }
 
-/** Code interne du journal. ET, ST et OI sont les codes affichés. */
+/** Code interne du journal. Les alias ET, ST et OI restent lisibles. */
 export function journalInterneDepuisSaisie(code: string): string {
   const c = codeJournal(code);
   if (c === "ET") return "VE";
@@ -289,5 +292,6 @@ export function lignesDepuisReleve(opts: {
 }
 
 export function journalDepuisReleve(montant: number): string {
-  return montant >= 0 ? "VE" : "AC";
+  void montant;
+  return "BQ";
 }

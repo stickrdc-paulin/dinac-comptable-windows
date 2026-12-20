@@ -11,7 +11,7 @@ export async function reponseHorsCanalJournal() {
     {
       erreur: MESSAGE_HORS_CANAL,
       canal: "journal",
-      saisie: "/ecritures",
+      saisie: "/saisie-assistee",
     },
     { status: 410 }
   );

@@ -148,7 +148,7 @@ export async function POST(req: Request) {
         "Comptes de change manquants (478100, 478200, 676000, 776000). Rechargez la page après mise à jour du plan.",
       SENS_CHANGE_INVALIDE: "Sens de change invalide (USD → CDF ou CDF → USD).",
       CANAL_JOURNAL_REQUIS:
-        "Écriture refusée : toutes les pièces passent par Saisie d’écritures (journal unique).",
+        "Écriture refusée : toutes les pièces passent par la Saisie assistée (journal unique).",
       BILAN_DESEQUILIBRE:
         "Écriture refusée : elle déséquilibrerait le bilan (actif ≠ passif). Vérifiez les comptes et les montants.",
       LIGNE_INVALIDE: "Chaque ligne doit avoir soit un débit, soit un crédit.",
@@ -196,7 +196,7 @@ export async function POST(req: Request) {
       RESSOURCE_AU_DEBIT:
         "Compte ressource (classe 7, ex. 702000) : saisir au crédit. Encaissement bailleur : D 52 · C 162/462 ; à l’emploi D 462 · C 702.",
       PAS_OPERATION_DIVERSE:
-        "Cette pièce n’est pas une opération diverse. Une opération diverse doit contenir au moins un virement interne (banque, caisse ou mobile money) et au moins une entrée ou une sortie de fonds. Une entrée seule se saisit dans Entrées de trésorerie. Une sortie seule se saisit dans Sorties de trésorerie. Un virement seul se saisit dans Opérations internes.",
+        "Cette pièce n’est pas une opération diverse. Une opération diverse doit contenir au moins un virement interne (banque, caisse ou mobile money) et au moins une entrée ou une sortie de fonds. Une entrée ou une sortie seule se saisit dans Banque, Caisse ou Mobile Money. Un virement seul se saisit aussi dans ces journaux.",
     };
     if (msg === "JOURNAL_NON_AUTORISE") {
       return NextResponse.json(

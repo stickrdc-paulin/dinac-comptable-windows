@@ -1,19 +1,30 @@
 import { query, withTransaction } from "./db";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { journalInterneDepuisSaisie } from "./saisie-assistee";
-import { journalSaisieDepuisCode } from "./saisie-journal";
+import { codeJournal } from "./saisie-journal";
 import type { Role } from "./roles";
 
-export const JOURNAUX_DROITS = ["VE", "AC", "TR", "OD"] as const;
-export type JournalDroit = (typeof JOURNAUX_DROITS)[number];
+export const JOURNAUX_DROITS = ["BQ", "CA", "MM", "OD", "AN"] as const;
+export type JournalDroit = string;
 
-export function porteJournalDroit(code: string): JournalDroit | "AN" | "" {
-  const porte = journalSaisieDepuisCode(journalInterneDepuisSaisie(code));
-  if (porte === "VE" || porte === "AC" || porte === "TR" || porte === "OD") {
-    return porte;
+/** Anciennes portes : elles ouvrent les journaux réels correspondants. */
+export function journauxDepuisDroit(code: string): string[] {
+  const porte = journalInterneDepuisSaisie(code);
+  if (porte === "TR" || porte === "VE" || porte === "AC") return ["BQ", "CA", "MM"];
+  if (!porte) return [];
+  return [porte];
+}
+
+export function porteJournalDroit(code: string): string {
+  return journalInterneDepuisSaisie(code);
+}
+
+function droitsEtendus(portesAutorisees: string[]): Set<string> {
+  const ouverts = new Set<string>();
+  for (const porte of portesAutorisees) {
+    for (const code of journauxDepuisDroit(porte)) ouverts.add(code);
   }
-  if (String(code || "").trim().toUpperCase() === "AN") return "AN";
-  return "";
+  return ouverts;
 }
 
 export function journalAutorise(
@@ -22,11 +33,11 @@ export function journalAutorise(
   journalCode: string
 ): boolean {
   if (role === "administrateur") return true;
-  const porte = porteJournalDroit(journalCode);
-  if (porte === "AN") return role === "validateur";
-  if (!porte) return false;
-  if (!portesAutorisees || portesAutorisees.length === 0) return true;
-  return portesAutorisees.includes(porte);
+  const journal = codeJournal(journalInterneDepuisSaisie(journalCode));
+  if (!journal || journal === "TR") return false;
+  if (journal === "AN" && role !== "validateur") return false;
+  if (!portesAutorisees || portesAutorisees.length === 0) return journal !== "VE" && journal !== "AC";
+  return droitsEtendus(portesAutorisees).has(journal);
 }
 
 export async function lirePortesAutorisees(
@@ -60,8 +71,9 @@ export async function enregistrerPortesAutorisees(
   const uniques = [
     ...new Set(
       portes
-        .map((p) => porteJournalDroit(p))
-        .filter((p): p is JournalDroit => p === "VE" || p === "AC" || p === "TR" || p === "OD")
+        .flatMap((p) => journauxDepuisDroit(p))
+        .map((p) => codeJournal(p))
+        .filter((p) => p && p !== "VE" && p !== "AC" && p !== "TR")
     ),
   ];
   await withTransaction(async (q) => {

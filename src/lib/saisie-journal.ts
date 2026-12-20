@@ -1,31 +1,28 @@
 /**
  * Parcours Sage : le journal ouvre la pièce.
- * Portes de saisie : Entrées de trésorerie (VE), Sorties de trésorerie (AC), Opérations internes (BQ+CA+MM), Opérations diverses (OD).
- * Les codes AC, VE et OD restent en base ; l’affichage utilisateur utilise ces quatre noms.
- * Le journal choisi ouvre la pièce. Pas de second choix de porte ensuite.
- * Dans Opérations internes, seulement le virement interne : compte d’origine et compte de destination.
- * Opérations diverses doit contenir au moins une opération interne et une opération externe.
- * Entrées de trésorerie fixe la réception de fonds. Sorties de trésorerie fixe le paiement.
- * Sens du règlement reste seulement sur Opérations diverses.
- * Choix des comptes suit la porte : réception sur Entrées, sortie sur Sorties.
- * Change et clôture restent des gestes de la pièce ouverte, pas des portes.
- * Paiement et encaissement partagent le même volet Choix des comptes.
- * OD, ligne unique et multi-lignes restent le moteur interne.
+ * La porte unique est la Saisie assistée. Elle liste les journaux réels.
+ * Départ : Banque, Caisse, Mobile Money, Opérations diverses, Reports à-nouveaux.
+ * Tout journal créé ensuite s’ajoute seul. VE, AC et TR ne sont plus des portes.
+ * Paiement, encaissement, change, OD, ligne unique et multi-lignes se saisissent
+ * dans le journal choisi.
  */
 
 export const CODE_JOURNAL_TRESORERIE_SAISIE = "TR";
 
-export const ORDRE_JOURNAUX_SAISIE = ["VE", "AC", "TR", "OD"] as const;
+export const ORDRE_JOURNAUX_SAISIE = ["BQ", "CA", "MM", "OD", "AN"] as const;
 
-export const LIBELLES_JOURNAUX_SAISIE: Record<
-  (typeof ORDRE_JOURNAUX_SAISIE)[number],
-  string
-> = {
+export const LIBELLES_JOURNAUX_SAISIE: Record<string, string> = {
+  BQ: "Banque",
+  CA: "Caisse",
+  MM: "Mobile Money",
+  OD: "Opérations diverses",
+  AN: "Reports à-nouveaux",
   AC: "Sorties de trésorerie",
   VE: "Entrées de trésorerie",
-  TR: "Opérations internes",
-  OD: "Opérations diverses",
+  TR: "Trésorerie",
 };
+
+const JOURNAUX_HORS_PORTE = new Set(["VE", "AC", "TR"]);
 
 export type ModeJournal =
   | "reglement"
@@ -49,8 +46,12 @@ export const MODES_JOURNAL: { id: ModeJournal; label: string }[] = [
 ];
 
 export const MODES_JOURNAL_VISIBLES: ModeJournal[] = [
-  "reglement",
+  "paiement",
+  "encaissement",
   "change",
+  "od",
+  "simple",
+  "multi",
   "cloture",
 ];
 
@@ -65,22 +66,18 @@ export function estJournalTresorerie(code: string): boolean {
   return c === "CA" || c === "BQ" || c === "MM" || c === "TR";
 }
 
-/** Journal affiché à la saisie : BQ, CA et MM deviennent Opérations internes. */
+/** Journal de saisie : le code réel, sans regrouper banque, caisse et mobile money. */
 export function journalSaisieDepuisCode(code: string): string {
   const c = codeJournal(code);
-  if (c === "CA" || c === "BQ" || c === "MM" || c === "TR") {
-    return CODE_JOURNAL_TRESORERIE_SAISIE;
-  }
-  return c;
-}
-
-/** Code de consultation : ET, ST et OI retrouvent le journal enregistré. */
-export function journalConsultationDepuisCode(code: string): string {
-  const c = journalSaisieDepuisCode(code);
   if (c === "ET") return "VE";
   if (c === "ST") return "AC";
   if (c === "OI") return "TR";
   return c;
+}
+
+/** Code de consultation : le journal enregistré, ou l’alias historique. */
+export function journalConsultationDepuisCode(code: string): string {
+  return journalSaisieDepuisCode(code);
 }
 
 export function prefixeTresoJournal(code: string): string | null {
@@ -110,17 +107,21 @@ export function journalEnregistrementTreso(
 }
 
 export function operationDefautJournal(code: string): ModeJournal {
-  return codeJournal(code) ? "reglement" : "reglement";
+  const c = codeJournal(code);
+  if (c === "OD") return "od";
+  if (c === "AN") return "multi";
+  if (c === "BQ" || c === "CA" || c === "MM" || c === "TR") return "paiement";
+  return "simple";
 }
 
-/** Sens par défaut du règlement : entrées de trésorerie = encaissement, sinon paiement. */
+/** Sens par défaut : le paiement, sauf si le geste choisi est l’encaissement. */
 export function sensDefautJournal(code: string): "PAIEMENT" | "ENCAISSEMENT" {
-  return codeJournal(code) === "VE" ? "ENCAISSEMENT" : "PAIEMENT";
+  return codeJournal(code) ? "PAIEMENT" : "PAIEMENT";
 }
 
-/** Journal Opérations internes : virement interne seulement. */
+/** L’ancien journal TR reste un virement. Banque, caisse et mobile money ne le sont plus. */
 export function journalVirementInterne(code: string): boolean {
-  return estJournalTresorerie(code);
+  return codeJournal(code) === "TR";
 }
 
 /** OD peut choisir une contrepartie hors trésorerie ou un autre compte de trésorerie. */
@@ -129,7 +130,7 @@ export function journalOdMouvementsMixtes(code: string): boolean {
 }
 
 export const MSG_PAS_OPERATION_DIVERSE =
-  "Cette pièce n’est pas une opération diverse. Une opération diverse doit contenir au moins un virement interne (banque, caisse ou mobile money) et au moins une entrée ou une sortie de fonds. Une entrée seule se saisit dans Entrées de trésorerie. Une sortie seule se saisit dans Sorties de trésorerie. Un virement seul se saisit dans Opérations internes.";
+  "Cette pièce n’est pas une opération diverse. Une opération diverse doit contenir au moins un virement interne (banque, caisse ou mobile money) et au moins une entrée ou une sortie de fonds. Une entrée ou une sortie seule se saisit dans Banque, Caisse ou Mobile Money. Un virement seul se saisit aussi dans ces journaux.";
 
 const COMPTES_TECHNIQUES_CHANGE = new Set([
   "478100",
@@ -202,18 +203,17 @@ export function pieceEstOperationDiverse(
   );
 }
 
-/** Sur le journal OD, une pièce de trésorerie qui n’est pas mixte est refusée. */
+/**
+ * OD est un journal réel. Une entrée, une sortie ou un virement s’y saisit
+ * comme dans les autres journaux. La règle des quatre portes ne s’applique plus.
+ */
 export function refusOperationDiverse(
   journalCode: string,
   lignes: LigneAnalyseDiverse[]
 ): string | null {
-  if (codeJournal(journalCode) !== "OD") return null;
-  const toucheTreso = lignes.some(
-    (l) => montantLigneDiverse(l) > 0.009 && estCompteTresorerieDiverse(l)
-  );
-  if (!toucheTreso) return null;
-  if (pieceEstOperationDiverse(lignes)) return null;
-  return MSG_PAS_OPERATION_DIVERSE;
+  void journalCode;
+  void lignes;
+  return null;
 }
 
 function numeroCompte(compte: { numero?: string | null }): string {
@@ -253,6 +253,7 @@ export function compteContrepartiePorte(
   if (n === "676000" || n === "776000") return false;
   if (journalOdMouvementsMixtes(journalCode)) return true;
   if (journalVirementInterne(journalCode)) return classe === 5;
+  if (codeJournal(journalCode) === "AN") return true;
   if (classe === 5) return false;
   if (compteTechniqueHorsPorte(compte)) return false;
   if (sens === "ENCAISSEMENT") {
@@ -265,22 +266,18 @@ export function compteContrepartiePorte(
   return _jamais;
 }
 
-/** Le champ Sens du règlement n’apparaît que sur Opérations diverses. */
+/** Paiement et encaissement sont des gestes du journal ouvert. */
 export function journalMontreSensReglement(code: string): boolean {
-  return journalOdMouvementsMixtes(code);
+  return Boolean(codeJournal(code));
 }
 
-/**
- * Sens appliqué à la pièce.
- * Entrées = réception. Sorties et Opérations internes = paiement.
- * Opérations diverses garde le choix de l’écran.
- */
+/** Le sens choisi sur la pièce s’applique, quel que soit le journal. */
 export function sensReglementEffectif(
   code: string,
   sensOd: "PAIEMENT" | "ENCAISSEMENT"
 ): "PAIEMENT" | "ENCAISSEMENT" {
-  if (journalMontreSensReglement(code)) return sensOd;
-  return sensDefautJournal(code);
+  if (!codeJournal(code)) return sensDefautJournal(code);
+  return sensOd;
 }
 
 export type LibellesChoixComptes = {
@@ -322,7 +319,7 @@ export function libellesChoixComptes(
     return {
       legend: "Choix des comptes — réception de fonds",
       aide: journalOdMouvementsMixtes(code)
-        ? "Réception de fonds. Une opération diverse doit aussi contenir un virement interne, banque, caisse ou mobile money. Sinon, utilisez Entrées de trésorerie. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour le virement interne."
+        ? "Réception de fonds. Une opération diverse doit aussi contenir un virement interne, banque, caisse ou mobile money. Sinon, utilisez Banque, Caisse ou Mobile Money. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour le virement interne."
         : "Réception de fonds : compte de contrepartie et compte trésorerie qui reçoit. CDF, USD ou mixte, au taux direction. Comptes du plan uniquement. Pas de 776. Bilan équilibré dans chaque devise. Ajouter une ligne pour une autre contrepartie et un autre compte trésorerie.",
       compteContrepartie: "Compte de contrepartie",
       montant: "Montant reçu",
@@ -366,19 +363,17 @@ export function libelleModeJournal(mode: ModeJournal): string {
 
 export function noteRoleJournal(code: string): string {
   const c = codeJournal(code);
-  if (c === "CA" || c === "BQ" || c === "MM" || c === "TR") {
-    return "Porte Opérations internes : virements internes seulement, banque, caisse ou mobile money. Les fonds tournent dans la même organisation. Compte trésorerie d’origine et compte trésorerie de destination. Ce journal ouvre la pièce et ne sert pas aux entrées ni aux sorties externes.";
-  }
-  if (c === "AC") {
-    return "Porte Sorties de trésorerie : fonds qui sortent de l’organisation. Cette porte fixe le paiement. Ce journal ouvre la pièce.";
-  }
-  if (c === "VE") {
-    return "Porte Entrées de trésorerie : fonds qui entrent dans l’organisation. Cette porte fixe la réception de fonds. Ce journal ouvre la pièce.";
+  const nom = libelleJournalAffiche(c);
+  if (c === "BQ" || c === "CA" || c === "MM") {
+    return `${nom} ouvre la pièce. Paiement, encaissement, change, OD, ligne unique et multi-lignes se saisissent dans ce journal.`;
   }
   if (c === "OD") {
-    return "Porte Opérations diverses : la pièce doit contenir au moins un virement interne, banque, caisse ou mobile money, et au moins une entrée ou une sortie de fonds. Sinon, ce n’est pas une opération diverse. Sens du règlement reste sur cette porte. Ce journal ouvre la pièce.";
+    return "Opérations diverses ouvre la pièce. Paiement, encaissement, change, OD, ligne unique et multi-lignes se saisissent dans ce journal.";
   }
-  return "Le journal choisi ouvre la pièce.";
+  if (c === "AN") {
+    return "Reports à-nouveaux ouvre la pièce. La saisie reste au brouillard tant qu’elle n’est pas validée.";
+  }
+  return `${nom} ouvre la pièce. Tout journal créé s’ajoute à cette porte.`;
 }
 
 export function compteEstTresoJournal(
@@ -403,20 +398,9 @@ export function filtrerTresoJournal<T extends { numero: string }>(
   return filtres.length > 0 ? filtres : comptes;
 }
 
-/**
- * Code visible d’un journal, pour un comptable habitué à Sage 100.
- * Les codes internes VE, AC, BQ, CA, MM et TR restent en base.
- * À l’écran : ET, ST, OI, OD, AN — jamais VE ni AC.
- */
+/** Code visible : le code réel du journal. */
 export function codeJournalAffiche(code: string): string {
-  const c = codeJournal(code);
-  const porte = journalSaisieDepuisCode(c);
-  if (porte === "VE") return "ET";
-  if (porte === "AC") return "ST";
-  if (porte === "TR") return "OI";
-  if (porte === "OD") return "OD";
-  if (c === "AN") return "AN";
-  return c;
+  return journalSaisieDepuisCode(code);
 }
 
 /** Code court et nom complet, comme le code journal Sage à côté de l’intitulé. */
@@ -424,77 +408,86 @@ export function journalLibelleAvecCode(code: string, libelle?: string): string {
   return `${codeJournalAffiche(code)} · ${libelleJournalAffiche(code, libelle)}`;
 }
 
-/**
- * Nom visible d’un journal. Les codes VE, AC, BQ, CA, MM et OD restent en base.
- * L’utilisateur voit Entrées de trésorerie, Sorties de trésorerie,
- * Opérations internes ou Opérations diverses.
- */
+/** Nom visible : le libellé du journal, sinon le nom de départ. */
 export function libelleJournalAffiche(code: string, libelle?: string): string {
-  const c = codeJournal(code);
-  const porte = journalSaisieDepuisCode(c);
-  if (porte === "AC" || porte === "VE" || porte === "TR" || porte === "OD") {
-    return LIBELLES_JOURNAUX_SAISIE[porte];
-  }
+  const c = journalSaisieDepuisCode(code);
   const nom = String(libelle || "").trim();
-  if (/^(ventes|achats)$/i.test(nom)) {
-    if (c === "VE") return LIBELLES_JOURNAUX_SAISIE.VE;
-    if (c === "AC") return LIBELLES_JOURNAUX_SAISIE.AC;
+  if (
+    (c === "VE" || c === "AC") &&
+    (!nom || /ventes|achats/i.test(nom))
+  ) {
+    return LIBELLES_JOURNAUX_SAISIE[c] || nom || c;
   }
-  if (c === "VE") return LIBELLES_JOURNAUX_SAISIE.VE;
-  if (c === "AC") return LIBELLES_JOURNAUX_SAISIE.AC;
-  return nom || c;
+  if (nom && !/^(ventes|achats|ventes \(legacy\))$/i.test(nom)) return nom;
+  return LIBELLES_JOURNAUX_SAISIE[c] || nom || c;
 }
 
-/** Quatre portes de saisie : Entrées de trésorerie, Sorties de trésorerie, Opérations internes, Opérations diverses. */
+function rangJournal(code: string): number {
+  const i = (ORDRE_JOURNAUX_SAISIE as readonly string[]).indexOf(code);
+  return i >= 0 ? i : 100;
+}
+
+/**
+ * Porte de saisie : journaux réels présents en base.
+ * Banque, Caisse, Mobile Money, OD et Reports à-nouveaux d’abord.
+ * Un journal créé ensuite s’ajoute seul. VE, AC et TR restent hors porte.
+ */
 export function journauxVisiblesSaisie<
   T extends { code: string; libelle?: string },
 >(journaux: T[]): { code: string; libelle: string }[] {
-  const presents = new Set(journaux.map((j) => codeJournal(j.code)));
+  const vus = new Set<string>();
   const visibles: { code: string; libelle: string }[] = [];
-  for (const code of ORDRE_JOURNAUX_SAISIE) {
-    if (code === "TR") {
-      if (presents.has("BQ") || presents.has("CA") || presents.has("MM")) {
-        visibles.push({ code: "TR", libelle: LIBELLES_JOURNAUX_SAISIE.TR });
-      }
-      continue;
-    }
-    if (presents.has(code)) {
-      visibles.push({ code, libelle: LIBELLES_JOURNAUX_SAISIE[code] });
-    }
+  for (const journal of journaux) {
+    const code = codeJournal(journal.code);
+    if (!code || JOURNAUX_HORS_PORTE.has(code) || vus.has(code)) continue;
+    vus.add(code);
+    visibles.push({
+      code,
+      libelle: libelleJournalAffiche(code, journal.libelle),
+    });
   }
-  return visibles;
+  return visibles.sort((a, b) => {
+    const ia = rangJournal(a.code);
+    const ib = rangJournal(b.code);
+    if (ia !== ib) return ia - ib;
+    return a.code.localeCompare(b.code);
+  });
 }
 
-/** Consultation : les quatre journaux de saisie, plus Reports à-nouveaux s’il existe. */
+/**
+ * Consultation : journaux déjà présents, y compris ceux qui portent
+ * des pièces historiques. VE, AC et TR restent hors porte de saisie.
+ */
 export function journauxVisiblesConsultation<
   T extends { code: string; libelle?: string },
 >(journaux: T[]): { code: string; libelle: string }[] {
-  const visibles = journauxVisiblesSaisie(journaux);
-  const an = journaux.find((j) => codeJournal(j.code) === "AN");
-  if (an) {
+  const vus = new Set<string>();
+  const visibles: { code: string; libelle: string }[] = [];
+  for (const journal of journaux) {
+    const code = codeJournal(journal.code);
+    if (!code || code === "TR" || vus.has(code)) continue;
+    vus.add(code);
     visibles.push({
-      code: "AN",
-      libelle: an.libelle || "Reports à-nouveaux",
+      code,
+      libelle: libelleJournalAffiche(code, journal.libelle),
     });
   }
-  return visibles;
+  return visibles.sort((a, b) => {
+    const ia = rangJournal(a.code);
+    const ib = rangJournal(b.code);
+    if (ia !== ib) return ia - ib;
+    return a.code.localeCompare(b.code);
+  });
 }
 
 export function ordonnerJournauxSaisie<T extends { code: string }>(
   journaux: T[]
 ): T[] {
-  const rang = new Map(
-    ORDRE_JOURNAUX_SAISIE.map((code, i) => [code, i] as const)
-  );
   return [...journaux].sort((a, b) => {
-    const ca = journalSaisieDepuisCode(a.code);
-    const cb = journalSaisieDepuisCode(b.code);
-    const ia = rang.has(ca as (typeof ORDRE_JOURNAUX_SAISIE)[number])
-      ? (rang.get(ca as (typeof ORDRE_JOURNAUX_SAISIE)[number]) as number)
-      : 100;
-    const ib = rang.has(cb as (typeof ORDRE_JOURNAUX_SAISIE)[number])
-      ? (rang.get(cb as (typeof ORDRE_JOURNAUX_SAISIE)[number]) as number)
-      : 100;
+    const ca = codeJournal(a.code);
+    const cb = codeJournal(b.code);
+    const ia = rangJournal(ca);
+    const ib = rangJournal(cb);
     if (ia !== ib) return ia - ib;
     return ca.localeCompare(cb);
   });
