@@ -1,4 +1,4 @@
-import { query, withTransaction } from "./db";
+import { query, withAdvisoryLock, withTransaction } from "./db";
 import { assertCanalJournal, type CanalEcriture } from "./canal-journal";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import {
@@ -116,7 +116,7 @@ export async function createEcritureEquilibree(input: {
 }) {
   assertCanalJournal(input.canal);
   await ensureSycebnlSchema();
-  return withTransaction(async (q) => {
+  const poster = () => withTransaction(async (q) => {
     const exercice = await q<{
       id: string;
       date_debut: string;
@@ -795,6 +795,15 @@ export async function createEcritureEquilibree(input: {
 
     return ecriture.rows[0];
   });
+  // Réévaluation et reports tiennent déjà le verrou de clôture.
+  if (input.reevaluationDevises || input.reportsAnouveau) {
+    return poster();
+  }
+  const ouvert = await query<{ id: string }>(
+    `SELECT id FROM exercices WHERE cloture = FALSE ORDER BY date_debut DESC LIMIT 1`
+  );
+  if (!ouvert.rows[0]) throw new Error("AUCUN_EXERCICE");
+  return withAdvisoryLock(`dinac-cloture:${ouvert.rows[0].id}`, poster);
 }
 
 async function insererOdQuotePart(

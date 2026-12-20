@@ -13,6 +13,9 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.58 — 20 déc. 2026
+- Saisie, réévaluation, clôture des journaux et ouverture des reports passent par le même verrou d’exercice. Une pièce USD ne peut plus s’enregistrer pendant que la réévaluation s’écrit.
+
 ### 0.1.57 — 20 déc. 2026
 - Les API métier reconnaissent la session Windows et Android (jeton Bearer), comme le navigateur.
 - Clôture : les journaux ne se ferment pas tant qu’une réévaluation due n’est pas enregistrée. Après réévaluation, plus de nouvelle pièce USD. Deux réévaluations simultanées sont sérialisées.
