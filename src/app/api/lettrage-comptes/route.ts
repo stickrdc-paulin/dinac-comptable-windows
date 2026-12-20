@@ -5,7 +5,7 @@ import { query } from "@/lib/db";
 import { normalizeDevise } from "@/lib/currency";
 
 export async function POST(req: Request) {
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user) {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }

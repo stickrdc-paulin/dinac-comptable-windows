@@ -132,10 +132,13 @@ const FAQ = [
       <>
         <p>
           Menu <Link href="/lettrage-comptes">Lettrage des comptes</Link> :
-          choisir un compte, puis lettrer ses mouvements à la main ou
-          proposer les rapprochements. CDF avec CDF, USD avec USD, sans
-          conversion. Rien n’est lettré tant que les rapprochements cochés
-          ne sont pas validés. Le lettrage des tiers reste dans{" "}
+          choisir un compte, puis lettrer ses mouvements à la main, proposer
+          un pré-lettrage, ou proposer les rapprochements. CDF avec CDF, USD
+          avec USD, sans conversion. Le pré-lettrage reste provisoire tant
+          qu’il n’est pas passé en lettrage définitif. Un écart de règlement
+          dans la même devise, sous le seuil, peut proposer une écriture
+          d’écart. Rien n’est lettré tant que les rapprochements cochés ne
+          sont pas validés. Le lettrage des tiers reste dans{" "}
           <Link href="/auxiliaire">Auxiliaire</Link>. Depuis le{" "}
           <Link href="/grand-livre">grand livre</Link>, un compte ouvert
           peut aussi ouvrir ce lettrage.
@@ -153,7 +156,8 @@ const FAQ = [
           ouverts des tiers, d’après les mouvements non lettrés du tiers
           ou de son compte collectif, lorsque ce compte n’est utilisé que
           par ce tiers. CDF et USD restent séparés. L’écran
-          n’écrit aucune pièce et ne lettre rien.
+          prépare un texte de relance. Il n’envoie rien, n’écrit aucune
+          pièce et ne lettre rien.
           Un solde ancien de 30 jours ou plus est signalé pour préparer une
           relance.
         </p>

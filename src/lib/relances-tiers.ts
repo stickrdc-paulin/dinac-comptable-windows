@@ -28,6 +28,30 @@ function joursEntre(debut: string, fin: string): number {
   return Math.round((b - a) / 86400000);
 }
 
+export function texteRelance(opts: {
+  code: string;
+  nom: string;
+  devise: DeviseCode;
+  solde: number;
+  plusAncienne: string;
+  jours: number;
+  aujourdhui: string;
+}): string {
+  const montant = Math.abs(roundMoney(opts.solde)).toFixed(2);
+  const sens = opts.solde >= 0 ? "débiteur" : "créditeur";
+  return [
+    "DINAC — texte de relance",
+    `Au ${opts.aujourdhui}`,
+    "",
+    `${opts.code} — ${opts.nom}`,
+    `Solde encore ouvert : ${montant} ${opts.devise} ${sens}`,
+    `Plus ancienne écriture non lettrée : ${opts.plusAncienne} (${opts.jours} jours)`,
+    "",
+    "Ce texte prépare la relance. Il n’envoie rien et ne lettre aucun mouvement.",
+    "Les montants CDF et USD restent séparés.",
+  ].join("\n");
+}
+
 export function soldesRelance(
   mouvements: MouvementRelance[],
   aujourdhui: string

@@ -414,10 +414,13 @@ export function proposerLettrageAuto(
 
 export function proposerPreLettrage(
   mouvements: MouvementLettrage[],
-  opts?: { seuilEcart?: number; codesUtilises?: string[] }
+  opts?: { seuilEcart?: number; codesUtilises?: string[]; compteGeneral?: boolean }
 ): ResultatPreLettrage {
   const r = proposerGroupes(mouvements, { ...(opts || {}), minuscules: true });
-  return { ...r, ecartes: mouvementsEcartes(mouvements) };
+  return {
+    ...r,
+    ecartes: mouvementsEcartes(mouvements, Boolean(opts?.compteGeneral)),
+  };
 }
 
 export function analyserSelectionLettrage(

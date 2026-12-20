@@ -6,6 +6,8 @@ import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import {
+  analyserSelectionLettrage,
+  estCodePreLettrage,
   SEUIL_ECART_DEFAUT,
   type GroupeLettrage,
 } from "@/lib/lettrage-auto";
@@ -45,10 +47,39 @@ export function LettrageComptesClient({
   const [seuilEcart, setSeuilEcart] = useState(String(SEUIL_ECART_DEFAUT));
   const [groupes, setGroupes] = useState<GroupeLettrage[] | null>(null);
   const [coches, setCoches] = useState<string[]>([]);
+  const [prePropositions, setPrePropositions] = useState<GroupeLettrage[] | null>(
+    null
+  );
+  const [preCoches, setPreCoches] = useState<string[]>([]);
   const compte = comptes.find((c) => c.id === compteId);
   const ouverts = useMemo(
     () => mouvements.filter((m) => !String(m.lettrage || "").trim()).length,
     [mouvements]
+  );
+  const mouvementsLettrage = useMemo(
+    () =>
+      mouvements.map((m) => ({
+        ligneId: m.ligne_id,
+        date: m.date_ecriture,
+        debit: m.debit,
+        credit: m.credit,
+        devise: m.devise,
+        lettrage: m.lettrage,
+        libelle: m.libelle,
+        piece: m.piece,
+        numero: m.numero_ecriture,
+      })),
+    [mouvements]
+  );
+  const selectionEcart = useMemo(
+    () =>
+      analyserSelectionLettrage(
+        mouvementsLettrage,
+        selected,
+        Number(String(seuilEcart).replace(",", ".")) || 0,
+        true
+      ),
+    [mouvementsLettrage, selected, seuilEcart]
   );
 
   function libelleLigne(id: string) {
@@ -59,6 +90,12 @@ export function LettrageComptesClient({
         ? formatMontantDevise(m.debit, m.devise)
         : formatMontantDevise(m.credit, m.devise);
     return `${m.date_ecriture} · n° ${m.numero_ecriture} · ${m.libelle} · ${montant}`;
+  }
+
+  function afficherLettrage(valeur: string | null) {
+    if (!valeur) return "—";
+    if (estCodePreLettrage(valeur)) return `pré-lettrage ${valeur}`;
+    return valeur;
   }
 
   function choisirCompte(id: string) {
@@ -158,6 +195,159 @@ export function LettrageComptesClient({
     }
   }
 
+  async function proposerPre() {
+    if (!beginSubmit(submitLock)) return;
+    setBusy(true);
+    setErreur("");
+    setMessage("");
+    try {
+      const res = await fetch("/api/lettrage-comptes/prelettrage/proposer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          compteId,
+          seuilEcart: Number(String(seuilEcart).replace(",", ".")) || 0,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(data.erreur || "Pré-lettrage impossible.");
+        return;
+      }
+      const liste = Array.isArray(data.groupes) ? data.groupes : [];
+      setPrePropositions(liste);
+      setPreCoches(
+        liste
+          .filter((g: GroupeLettrage) => g.equilibre)
+          .map((g: GroupeLettrage) => g.code)
+      );
+      setMessage(
+        liste.length === 0
+          ? "Aucun pré-lettrage proposé. Rien n’a été pré-lettré ni lettré."
+          : `${liste.length} pré-lettrage(s) proposé(s). Ce n’est pas un lettrage définitif. Rien n’est écrit tant que vous ne retenez pas.`
+      );
+    } finally {
+      endSubmit(submitLock);
+      setBusy(false);
+    }
+  }
+
+  async function retenirPre() {
+    if (!prePropositions) return;
+    const choisis = prePropositions.filter(
+      (g) => preCoches.includes(g.code) && g.equilibre
+    );
+    if (choisis.length === 0) {
+      setErreur("Cochez au moins un pré-lettrage équilibré à retenir.");
+      return;
+    }
+    if (!beginSubmit(submitLock)) return;
+    setBusy(true);
+    setErreur("");
+    try {
+      const res = await fetch("/api/lettrage-comptes/prelettrage/retenir", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          compteId,
+          seuilEcart: Number(String(seuilEcart).replace(",", ".")) || 0,
+          groupes: choisis.map((g) => ({ code: g.code, ligneIds: g.ligneIds })),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(data.erreur || "Pré-lettrage impossible.");
+        return;
+      }
+      setPrePropositions(null);
+      setPreCoches([]);
+      setMessage(
+        `Pré-lettrage retenu : ${(data.codes || []).join(", ")}. Ce n’est pas encore un lettrage définitif.`
+      );
+      router.refresh();
+    } finally {
+      endSubmit(submitLock);
+      setBusy(false);
+    }
+  }
+
+  async function confirmerPre() {
+    const codes = [
+      ...new Set(
+        mouvements
+          .map((m) => String(m.lettrage || "").trim())
+          .filter((c) => estCodePreLettrage(c))
+      ),
+    ];
+    if (codes.length === 0) {
+      setErreur("Aucun pré-lettrage à passer en lettrage définitif.");
+      return;
+    }
+    if (!beginSubmit(submitLock)) return;
+    setBusy(true);
+    setErreur("");
+    try {
+      const res = await fetch("/api/lettrage-comptes/prelettrage/confirmer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ compteId, codes }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(data.erreur || "Confirmation impossible.");
+        return;
+      }
+      setMessage(`Lettrage définitif : ${(data.codes || []).join(", ")}`);
+      router.refresh();
+    } finally {
+      endSubmit(submitLock);
+      setBusy(false);
+    }
+  }
+
+  async function enregistrerEcart(groupe: GroupeLettrage) {
+    if (!groupe.ecritureEcart) return;
+    if (
+      !confirm(
+        `Enregistrer l’écriture d’écart de ${formatMontantDevise(
+          groupe.ecritureEcart.montant,
+          groupe.devise
+        )} et lettrer ces mouvements ?`
+      )
+    ) {
+      return;
+    }
+    if (!beginSubmit(submitLock)) return;
+    setBusy(true);
+    setErreur("");
+    try {
+      const res = await fetch("/api/lettrage-comptes/ecart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          compteId,
+          ligneIds: groupe.ligneIds,
+          code: groupe.code === "SEL" ? code : groupe.code,
+          seuilEcart: Number(String(seuilEcart).replace(",", ".")) || 0,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(data.erreur || "Écriture d’écart impossible.");
+        return;
+      }
+      setGroupes(null);
+      setSelected([]);
+      setMessage(
+        `Écriture d’écart n° ${data.numero} enregistrée. Lettrage ${data.code}.`
+      );
+      router.refresh();
+    } finally {
+      endSubmit(submitLock);
+      setBusy(false);
+    }
+  }
+
   return (
     <div>
       <div className="panel">
@@ -217,9 +407,120 @@ export function LettrageComptesClient({
             <p className="muted">
               Consultation seule. Le lettrage est réservé à l’Ordonnateur, au
               Validateur et au Préparateur. Vous pouvez encore proposer des
-              rapprochements, sans rien enregistrer.
+              rapprochements et un pré-lettrage, sans rien enregistrer.
             </p>
           )}
+
+          <div
+            className="panel"
+            style={{ marginBottom: "0.75rem", padding: "0.75rem" }}
+            data-testid="lettrage-comptes-pre"
+          >
+            <h3 style={{ marginTop: 0 }}>Pré-lettrage</h3>
+            <p className="muted" style={{ marginTop: 0 }}>
+              Propose un rapprochement provisoire des mouvements ouverts de ce
+              compte, en CDF ou en USD, sans convertir une devise dans l’autre.
+              Le pré-lettrage reste distinct du lettrage définitif. Rien n’est
+              pré-lettré ni lettré tant que vous n’agissez pas.
+            </p>
+            <div className="actions" style={{ marginBottom: "0.5rem" }}>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => proposerPre()}
+              >
+                Proposer le pré-lettrage
+              </button>
+              {canWrite ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    disabled={
+                      busy ||
+                      !prePropositions ||
+                      prePropositions.filter(
+                        (g) => g.equilibre && preCoches.includes(g.code)
+                      ).length === 0
+                    }
+                    onClick={() => retenirPre()}
+                  >
+                    Retenir le pré-lettrage coché
+                  </button>
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    disabled={
+                      busy ||
+                      !mouvements.some((m) => estCodePreLettrage(m.lettrage))
+                    }
+                    onClick={() => confirmerPre()}
+                  >
+                    Passer en lettrage définitif
+                  </button>
+                </>
+              ) : null}
+            </div>
+            {prePropositions ? (
+              prePropositions.length === 0 ? (
+                <p className="muted">Aucun pré-lettrage à proposer.</p>
+              ) : (
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th></th>
+                      <th>Code provisoire</th>
+                      <th>Devise</th>
+                      <th>Mouvements</th>
+                      <th className="num">Débit</th>
+                      <th className="num">Crédit</th>
+                      <th>Écart</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {prePropositions.map((g) => (
+                      <tr key={`pre-${g.code}`}>
+                        <td>
+                          {canWrite && g.equilibre ? (
+                            <input
+                              type="checkbox"
+                              checked={preCoches.includes(g.code)}
+                              onChange={() =>
+                                setPreCoches((prev) =>
+                                  prev.includes(g.code)
+                                    ? prev.filter((c) => c !== g.code)
+                                    : [...prev, g.code]
+                                )
+                              }
+                            />
+                          ) : null}
+                        </td>
+                        <td>{g.code}</td>
+                        <td>{g.devise}</td>
+                        <td>
+                          {g.ligneIds.map((id) => (
+                            <div key={id}>{libelleLigne(id)}</div>
+                          ))}
+                        </td>
+                        <td className="num">
+                          {formatMontantDevise(g.debit, g.devise)}
+                        </td>
+                        <td className="num">
+                          {formatMontantDevise(g.credit, g.devise)}
+                        </td>
+                        <td>
+                          {g.equilibre
+                            ? formatMontantDevise(0, g.devise)
+                            : formatMontantDevise(Math.abs(g.ecart), g.devise)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )
+            ) : null}
+          </div>
 
           <div
             className="panel"
@@ -230,8 +531,9 @@ export function LettrageComptesClient({
             <p className="muted" style={{ marginTop: 0 }}>
               Propose le rapprochement des mouvements ouverts de ce compte
               quand les montants se compensent, en CDF ou en USD, sans
-              convertir une devise dans l’autre. Rien n’est lettré tant que
-              vous ne validez pas.
+              convertir une devise dans l’autre. Un écart dans la même devise,
+              sous le seuil, peut proposer une écriture d’écart. Rien n’est
+              lettré tant que vous ne validez pas.
             </p>
             <div className="actions" style={{ marginBottom: "0.5rem" }}>
               <label
@@ -292,7 +594,7 @@ export function LettrageComptesClient({
                   {groupes.map((g) => (
                     <tr key={g.code}>
                       <td>
-                        {canWrite ? (
+                        {canWrite && g.equilibre ? (
                           <input
                             type="checkbox"
                             checked={coches.includes(g.code)}
@@ -312,6 +614,30 @@ export function LettrageComptesClient({
                         {g.ligneIds.map((id) => (
                           <div key={id}>{libelleLigne(id)}</div>
                         ))}
+                        {g.ecritureEcart ? (
+                          <p className="muted" style={{ margin: "0.35rem 0 0" }}>
+                            Écriture d’écart proposée :{" "}
+                            {g.ecritureEcart.sens === "charge"
+                              ? "charge"
+                              : "produit"}{" "}
+                            {g.ecritureEcart.compteEcart} pour{" "}
+                            {formatMontantDevise(
+                              g.ecritureEcart.montant,
+                              g.devise
+                            )}
+                            . Elle ne sera enregistrée que si vous la validez.
+                          </p>
+                        ) : null}
+                        {canWrite && g.ecritureEcart ? (
+                          <button
+                            type="button"
+                            className="btn secondary"
+                            disabled={busy}
+                            onClick={() => enregistrerEcart(g)}
+                          >
+                            Enregistrer l’écriture d’écart
+                          </button>
+                        ) : null}
                       </td>
                       <td className="num">
                         {formatMontantDevise(g.debit, g.devise)}
@@ -330,6 +656,38 @@ export function LettrageComptesClient({
               </table>
             ) : null}
           </div>
+
+          {canWrite && selectionEcart.some((g) => Math.abs(g.ecart) >= 0.005) ? (
+            <div className="panel" style={{ marginBottom: "0.75rem" }}>
+              <p style={{ marginTop: 0 }}>
+                La sélection manuelle ne se compense pas entièrement.
+              </p>
+              {selectionEcart.map((g) => (
+                <div key={`sel-${g.devise}`}>
+                  <p>
+                    {g.devise} : débit {formatMontantDevise(g.debit, g.devise)},
+                    crédit {formatMontantDevise(g.credit, g.devise)}, écart{" "}
+                    {formatMontantDevise(Math.abs(g.ecart), g.devise)}.
+                  </p>
+                  {g.ecritureEcart ? (
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      disabled={busy}
+                      onClick={() => enregistrerEcart(g)}
+                    >
+                      Enregistrer l’écriture d’écart {g.devise}
+                    </button>
+                  ) : (
+                    <p className="muted">
+                      Écart trop grand pour une écriture d’écart automatique.
+                      Le lettrage manuel reste disponible.
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : null}
 
           <div className="panel">
             <table className="table">
@@ -386,7 +744,7 @@ export function LettrageComptesClient({
                           {formatMontantDevise(m.credit, devise)}
                         </td>
                         <td>{devise}</td>
-                        <td>{m.lettrage || "—"}</td>
+                        <td>{afficherLettrage(m.lettrage)}</td>
                       </tr>
                     );
                   })
