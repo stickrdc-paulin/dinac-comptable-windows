@@ -273,33 +273,52 @@ export async function GET(
       strictDates: true,
     });
     const lignes = etat.rows;
-    const charges = lignes
-      .filter((r) => Number(r.classe) === 6)
+    const estUsd = (r: { devise?: string }) =>
+      String(r.devise || "CDF").toUpperCase() === "USD";
+    const chargesCdf = lignes
+      .filter((r) => Number(r.classe) === 6 && !estUsd(r))
       .reduce(
         (s, r) => s + (Number(r.total_debit) - Number(r.total_credit)),
         0
       );
-    const produits = lignes
-      .filter((r) => Number(r.classe) === 7)
+    const chargesUsd = lignes
+      .filter((r) => Number(r.classe) === 6 && estUsd(r))
+      .reduce(
+        (s, r) => s + (Number(r.total_debit) - Number(r.total_credit)),
+        0
+      );
+    const produitsCdf = lignes
+      .filter((r) => Number(r.classe) === 7 && !estUsd(r))
       .reduce(
         (s, r) => s + (Number(r.total_credit) - Number(r.total_debit)),
         0
       );
-    const resultat = Math.round((produits - charges) * 100) / 100;
+    const produitsUsd = lignes
+      .filter((r) => Number(r.classe) === 7 && estUsd(r))
+      .reduce(
+        (s, r) => s + (Number(r.total_credit) - Number(r.total_debit)),
+        0
+      );
+    const resultatCdf = Math.round((produitsCdf - chargesCdf) * 100) / 100;
+    const resultatUsd = Math.round((produitsUsd - chargesUsd) * 100) / 100;
     const lines = [
-      "etat;cote;numero;libelle;montant",
-      `cdr;charges;;;${Math.round(charges * 100) / 100}`,
-      `cdr;produits;;;${Math.round(produits * 100) / 100}`,
-      `cdr;resultat_produits_moins_charges;;;${resultat}`,
+      "etat;cote;numero;libelle;devise;montant",
+      `cdr;charges;;;CDF;${Math.round(chargesCdf * 100) / 100}`,
+      `cdr;charges;;;USD;${Math.round(chargesUsd * 100) / 100}`,
+      `cdr;produits;;;CDF;${Math.round(produitsCdf * 100) / 100}`,
+      `cdr;produits;;;USD;${Math.round(produitsUsd * 100) / 100}`,
+      `cdr;resultat_produits_moins_charges;;;CDF;${resultatCdf}`,
+      `cdr;resultat_produits_moins_charges;;;USD;${resultatUsd}`,
     ];
     for (const r of lignes) {
       const cote = Number(r.classe) === 6 ? "charges" : "produits";
+      const devise = estUsd(r) ? "USD" : "CDF";
       const montant =
         Number(r.classe) === 6
           ? Number(r.total_debit) - Number(r.total_credit)
           : Number(r.total_credit) - Number(r.total_debit);
       lines.push(
-        `cdr;${cote};${r.numero};${r.libelle};${Math.round(montant * 100) / 100}`
+        `cdr;${cote};${r.numero};${r.libelle};${devise};${Math.round(montant * 100) / 100}`
       );
     }
     csv = lines.join("\n");

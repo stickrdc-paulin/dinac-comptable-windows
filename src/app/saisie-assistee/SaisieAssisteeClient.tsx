@@ -143,6 +143,12 @@ export function SaisieAssisteeClient({
       setJournalCode(journauxOuverts[0] || "OD");
     }
   }, [journauxOuverts, journalCode]);
+  useEffect(() => {
+    if (journalDemande && journauxOuverts.includes(journalDemande)) {
+      setJournalChoisi(journalDemande);
+      setJournalCode(journalDemande);
+    }
+  }, [journalDemande, journauxOuverts]);
   const [dateEcriture, setDateEcriture] = useState(aujourdhui);
   const [piece, setPiece] = useState("");
   const [libelle, setLibelle] = useState("");
@@ -432,17 +438,13 @@ export function SaisieAssisteeClient({
         <legend>Journaux</legend>
         <div className="saisie-journaux">
           {journaux.map((j) => (
-            <button
+            <a
               key={j.code}
-              type="button"
+              href={`/saisie-assistee?journal=${encodeURIComponent(j.code)}`}
               className={journalChoisi === j.code ? "btn" : "btn secondary"}
-              onClick={() => {
-                setJournalChoisi(j.code);
-                setJournalCode(j.code);
-              }}
             >
               {journalLibelleAvecCode(j.code, j.libelle)}
-            </button>
+            </a>
           ))}
         </div>
         <p className="muted">
@@ -591,56 +593,6 @@ export function SaisieAssisteeClient({
                             Abandonner
                           </button>
                         </>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-          <h3>Extourne</h3>
-          <p className="muted">
-            L’extourne inverse une pièce déjà dans les livres. Elle reste au
-            brouillard tant qu’elle n’est pas validée.
-          </p>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Journal</th>
-                <th>N°</th>
-                <th>Libellé</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {recentes.length === 0 ? (
-                <tr>
-                  <td colSpan={5}>Aucune pièce récente.</td>
-                </tr>
-              ) : (
-                recentes.map((e) => (
-                  <tr key={e.id}>
-                    <td>{e.date_ecriture}</td>
-                    <td>{journalLibelleAvecCode(e.journal_code)}</td>
-                    <td>{e.numero}</td>
-                    <td>{e.libelle}</td>
-                    <td>
-                      {canWrite ? (
-                        <button
-                          type="button"
-                          className="btn secondary"
-                          disabled={busy}
-                          onClick={async () => {
-                            const ok = await poster("/api/saisie-assistee/extourne", {
-                              ecritureId: e.id,
-                              dateEcriture: aujourdhui,
-                            });
-                            if (ok) setMessage("Extourne placée au brouillard. Les livres ne sont pas modifiés.");
-                          }}
-                        >
-                          Préparer l’extourne
-                        </button>
                       ) : null}
                     </td>
                   </tr>
@@ -920,15 +872,68 @@ export function SaisieAssisteeClient({
         </section>
       ) : null}
 
-      <EcrituresClient
-        comptes={comptesPiece}
-        journaux={journaux}
-        axes={axes}
-        ecritures={ecritures}
-        canWrite={false}
-        journauxAutorises={journaux.map((j) => j.code)}
-        listeSeule
-      />
+      <details className="panel">
+        <summary>Pièces déjà dans les livres et extourne</summary>
+        <EcrituresClient
+          comptes={comptesPiece}
+          journaux={journaux}
+          axes={axes}
+          ecritures={ecritures}
+          canWrite={false}
+          journauxAutorises={journaux.map((j) => j.code)}
+          listeSeule
+        />
+        <h3>Extourne</h3>
+        <p className="muted">
+          L’extourne inverse une pièce déjà dans les livres. Elle reste au
+          brouillard tant qu’elle n’est pas validée.
+        </p>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Journal</th>
+              <th>N°</th>
+              <th>Libellé</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {recentes.length === 0 ? (
+              <tr>
+                <td colSpan={5}>Aucune pièce récente.</td>
+              </tr>
+            ) : (
+              recentes.map((e) => (
+                <tr key={e.id}>
+                  <td>{e.date_ecriture}</td>
+                  <td>{journalLibelleAvecCode(e.journal_code)}</td>
+                  <td>{e.numero}</td>
+                  <td>{e.libelle}</td>
+                  <td>
+                    {canWrite ? (
+                      <button
+                        type="button"
+                        className="btn secondary"
+                        disabled={busy}
+                        onClick={async () => {
+                          const ok = await poster("/api/saisie-assistee/extourne", {
+                            ecritureId: e.id,
+                            dateEcriture: aujourdhui,
+                          });
+                          if (ok) setMessage("Extourne placée au brouillard. Les livres ne sont pas modifiés.");
+                        }}
+                      >
+                        Préparer l’extourne
+                      </button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </details>
     </div>
   );
 }
