@@ -203,10 +203,8 @@ export default async function SaisieAssisteePage({
     <AppFrame>
       <h1>Saisie assistée</h1>
       <p className="page-sub">
-        Seule porte de saisie. Choisir le journal, saisir la pièce, placer au
-        brouillard. Banque, Caisse, Mobile Money, Opérations diverses et Reports
-        à-nouveaux sont le départ. CDF et USD restent séparés. Les livres ne
-        changent qu’après validation.
+        Choisir le journal, saisir la pièce, placer au brouillard. CDF et USD
+        restent séparés. Les livres ne changent qu’après validation.
       </p>
       <p className="page-sub">
         Journaux ouverts :{" "}

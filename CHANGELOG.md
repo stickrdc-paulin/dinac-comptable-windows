@@ -13,6 +13,10 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.78 — 21 déc. 2026
+- Saisie assistée : le projet unique s’ouvre déjà choisi. Le justificatif reste sous Justificatif. Paiement et Encaissement n’affichent plus le sens déjà choisi. Le taux direction n’apparaît que pour un paiement dans l’autre devise ou mixte. CDF et USD restent séparés.
+- Cette version ne clôture pas 2026, ne touche pas la pièce 290888, ne supprime pas les comptes démo et ne fusionne pas `main`.
+
 ### 0.1.77 — 21 déc. 2026
 - Saisie assistée : Banque, Caisse et Mobile Money ouvrent Paiement ou Encaissement. Change, OD et lignes restent sous Autres opérations. OD ouvre OD ou multi-lignes. Reports à-nouveaux ouvre multi-lignes.
 - Export : le fichier des écritures porte la devise de chaque ligne. La page Export propose aussi le compte de résultat, les emplois et ressources, l’exploitation, la trésorerie et le budget. CDF et USD restent séparés.

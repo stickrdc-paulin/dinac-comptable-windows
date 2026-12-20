@@ -58,7 +58,8 @@ import {
   devisesSourceLigneAjoutee,
   ecartsEquilibreParDevise,
   journalEnregistrementTreso,
-  journalMontreSensReglement,
+  idAxeSiUnique,
+  montreSensReglementPiece,
   journalSaisieDepuisCode,
   journalVirementInterne,
   journauxVisiblesSaisie,
@@ -479,6 +480,12 @@ export function EcrituresClient({
     setCompteTresoReglementId((prev) => (ids.has(prev) ? prev : ""));
     setCompteChangeId((prev) => (ids.has(prev) ? prev : ""));
   }, [journalCode, comptesTreso]);
+
+  useEffect(() => {
+    setAxeProjetId((prev) => prev || idAxeSiUnique(axesProjet));
+    setAxeFondsId((prev) => prev || idAxeSiUnique(axesFonds));
+    setAxeBailleurId((prev) => prev || idAxeSiUnique(axesBailleur));
+  }, [axesProjet, axesFonds, axesBailleur]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1410,14 +1417,8 @@ export function EcrituresClient({
           <h2>Nouvelle écriture · SYCEBNL</h2>
           <div className="saisie-aide">
             <p>
-              Le journal choisi ouvre la pièce. Banque, Caisse, Mobile Money,
-              Opérations diverses et Reports à-nouveaux sont le départ.
-              Un journal créé ensuite s’ajoute seul. Le journal ouvre l’opération
-              utile. Les autres opérations restent sous Autres opérations.
-              Axes projet, fonds et bailleur. CDF et USD restent natifs.
-              Le taux direction est celui de l’administration, en lecture seule.
-              La pièce passe au brouillard. Les livres ne changent qu’après validation.
-              Ajouter une ligne conserve la saisie. Un numéro de compte porte CDF et USD.
+              Date, pièce, libellé, montant, puis Placer au brouillard.
+              CDF et USD restent séparés. Les livres ne changent qu’après validation.
             </p>
             <details>
               <summary>Rappel SYCEBNL</summary>
@@ -1498,38 +1499,46 @@ export function EcrituresClient({
                   onChange={(e) => setLibelle(e.target.value)}
                 />
               </label>
-              <label>
-                Fichier pièce (stocké en local)
-                <input
-                  type="file"
-                  accept="image/*,.pdf"
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    if (!f) {
-                      setPieceJointeNom("");
-                      setPieceJointeBase64("");
-                      return;
-                    }
-                    setPieceJointeNom(f.name);
-                    const buf = await f.arrayBuffer();
-                    const bytes = new Uint8Array(buf);
-                    let binary = "";
-                    for (let i = 0; i < bytes.length; i += 1) {
-                      binary += String.fromCharCode(bytes[i]);
-                    }
-                    setPieceJointeBase64(btoa(binary));
-                  }}
-                />
-              </label>
-              <label className="saisie-span-2">
-                Motif si pas de pièce
-                <input
-                  placeholder="ex. reçu oral en attente"
-                  value={motifAbsencePiece}
-                  onChange={(e) => setMotifAbsencePiece(e.target.value)}
-                />
-              </label>
             </div>
+            <details
+              className="saisie-justificatif"
+              open={!!pieceJointeNom || !!motifAbsencePiece}
+            >
+              <summary>Justificatif</summary>
+              <div className="saisie-grid saisie-grid-3">
+                <label>
+                  Fichier pièce (stocké en local)
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) {
+                        setPieceJointeNom("");
+                        setPieceJointeBase64("");
+                        return;
+                      }
+                      setPieceJointeNom(f.name);
+                      const buf = await f.arrayBuffer();
+                      const bytes = new Uint8Array(buf);
+                      let binary = "";
+                      for (let i = 0; i < bytes.length; i += 1) {
+                        binary += String.fromCharCode(bytes[i]);
+                      }
+                      setPieceJointeBase64(btoa(binary));
+                    }}
+                  />
+                </label>
+                <label className="saisie-span-2">
+                  Motif si pas de pièce
+                  <input
+                    placeholder="ex. reçu oral en attente"
+                    value={motifAbsencePiece}
+                    onChange={(e) => setMotifAbsencePiece(e.target.value)}
+                  />
+                </label>
+              </div>
+            </details>
           </fieldset>
 
           <fieldset className="saisie-groupe">
@@ -1903,7 +1912,7 @@ export function EcrituresClient({
             >
               <legend>{libellesPiece.legend}</legend>
               <p className="saisie-aide">{libellesPiece.aide}</p>
-              {journalMontreSensReglement(journalCode) ? (
+              {montreSensReglementPiece(journalCode, modeJournal) ? (
               <div className="saisie-grid saisie-grid-2">
               <label>
                 Sens du règlement
@@ -2215,6 +2224,7 @@ export function EcrituresClient({
                   </label>
                 </>
               ) : null}
+              {modeReglementDevise === "meme" ? null : (
               <label>
                 Taux direction (admin)
                 <input
@@ -2229,6 +2239,7 @@ export function EcrituresClient({
                   <Link href="/parametres-change">Paramètres → Taux de change</Link>
                 </span>
               </label>
+              )}
               {compteTresoReglementId ? (
                 (() => {
                   const actuel = soldesCompteTreso(compteTresoReglementId);
