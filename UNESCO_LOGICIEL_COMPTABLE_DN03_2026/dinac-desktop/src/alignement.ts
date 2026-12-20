@@ -1,4 +1,4 @@
-/** Alignement Windows 0.1.56 sur le web 0.1.55 : états, saisie, journaux, tri, lettrage. */
+/** Alignement Windows 0.1.57 sur le web 0.1.57 : session Bearer, caches à la déconnexion, clôture. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   AC: "Sorties de trésorerie",
