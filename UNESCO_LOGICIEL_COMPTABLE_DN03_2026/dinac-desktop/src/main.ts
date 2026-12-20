@@ -1534,12 +1534,78 @@ function moduleBody(): string {
   if (moduleId === "cloture-exercice") {
     const etat = clotureCache || {};
     const exercice = (etat.exercice || {}) as { libelle?: string; code?: string; journauxClotures?: boolean };
+    const reevaluation = (etat.reevaluation || {}) as {
+      dateTaux?: string;
+      tauxAchatUsd?: number | null;
+      totalEcartCdf?: number;
+      alertes?: string[];
+      lignes?: {
+        numero?: string;
+        libelle?: string;
+        projetCode?: string | null;
+        soldeUsd?: number;
+        contrevaleurEnregistree?: number;
+        contrevaleurCloture?: number;
+        ecartCdf?: number;
+      }[];
+    };
+    const assistant = (etat.assistant || {}) as {
+      resultatCdf?: number;
+      resultatUsd?: number;
+      pret?: boolean;
+      lignesBilan?: {
+        numero?: string;
+        libelle?: string;
+        devise?: string;
+        projetCode?: string | null;
+        debit?: number;
+        credit?: number;
+      }[];
+    };
+    const soldeUsd = (n: number) => {
+      const montant = moneyDev(Math.abs(n), "USD");
+      if (Math.abs(n) < 0.005) return montant;
+      return `${montant} ${n > 0 ? "débiteur" : "créditeur"}`;
+    };
     return `<h2>Clôture d’exercice</h2>
-      <p class="page-sub">Clôturer les journaux, préparer les reports à-nouveaux, puis ouvrir l’exercice suivant. CDF et USD restent séparés. Rien n’est enregistré tant que la phrase demandée n’est pas recopiée.</p>
+      <p class="page-sub">Réévaluer les devises, clôturer les journaux, préparer les reports à-nouveaux, puis ouvrir l’exercice suivant. Chaque report garde le projet d’origine. CDF et USD restent séparés. Rien n’est enregistré tant que la phrase demandée n’est pas recopiée.</p>
       ${online ? "" : `<p class="hint">Internet requis pour lire l’état de clôture.</p>`}
       <p>Exercice : <strong>${esc(String(exercice.libelle || exercice.code || "—"))}</strong></p>
       <p>Journaux : <strong>${exercice.journauxClotures ? "clos" : "ouverts"}</strong></p>
       <button type="button" class="secondary" id="btn-load-cloture">Actualiser</button>
+      <h3>Réévaluation des devises</h3>
+      <p class="hint">Les soldes USD restent en USD. Seule la contrevaleur CDF est comparée au taux d’achat de clôture.</p>
+      <p>Taux d’achat au ${esc(String(reevaluation.dateTaux || "—"))} : <strong>${
+        reevaluation.tauxAchatUsd
+          ? `${esc(String(reevaluation.tauxAchatUsd))} CDF pour 1 USD`
+          : "absent"
+      }</strong> · Écart total : <strong>${moneyDev(Number(reevaluation.totalEcartCdf || 0), "CDF")}</strong></p>
+      ${
+        (reevaluation.alertes || []).length
+          ? `<ul>${(reevaluation.alertes || []).map((a) => `<li>${esc(a)}</li>`).join("")}</ul>`
+          : ""
+      }
+      <table><thead><tr><th>Compte</th><th>Libellé</th><th>Projet</th><th>Solde USD</th><th>Contrevaleur enregistrée</th><th>Contrevaleur de clôture</th><th>Écart CDF</th></tr></thead>
+      <tbody>${
+        (reevaluation.lignes || [])
+          .map(
+            (l) =>
+              `<tr><td>${esc(l.numero || "")}</td><td>${esc(l.libelle || "")}</td><td>${esc(l.projetCode || "—")}</td><td>${esc(soldeUsd(Number(l.soldeUsd || 0)))}</td><td>${moneyDev(Number(l.contrevaleurEnregistree || 0), "CDF")}</td><td>${moneyDev(Number(l.contrevaleurCloture || 0), "CDF")}</td><td>${moneyDev(Number(l.ecartCdf || 0), "CDF")}</td></tr>`
+          )
+          .join("") || `<tr><td colspan="7">Aucun solde USD de bilan.</td></tr>`
+      }</tbody></table>
+      <h3>Reports à-nouveaux</h3>
+      <p>Résultat : <strong>${moneyDev(Number(assistant.resultatCdf || 0), "CDF")}</strong> · <strong>${moneyDev(Number(assistant.resultatUsd || 0), "USD")}</strong></p>
+      <p>${assistant.pret ? "Reports prêts. Rien n’est encore écrit dans les livres." : "Reports à relire."}</p>
+      <table><thead><tr><th>Compte</th><th>Libellé</th><th>Devise</th><th>Projet</th><th>Débit</th><th>Crédit</th></tr></thead>
+      <tbody>${
+        (assistant.lignesBilan || [])
+          .map(
+            (l) =>
+              `<tr><td>${esc(l.numero || "")}</td><td>${esc(l.libelle || "")}</td><td>${esc(l.devise || "")}</td><td>${esc(l.projetCode || "—")}</td><td>${moneyDev(Number(l.debit || 0), l.devise || "CDF")}</td><td>${moneyDev(Number(l.credit || 0), l.devise || "CDF")}</td></tr>`
+          )
+          .join("") || `<tr><td colspan="6">Aucun report à préparer.</td></tr>`
+      }</tbody></table>
       ${
         canWriteComptes(user?.role)
           ? `<form id="f-cloture-journaux" class="grid-2">
@@ -2186,7 +2252,7 @@ function renderApp() {
     error = res.ok ? "" : res.erreur || "Export KO";
     render();
   });
-  document.getElementById("btn-import")!.addEventListener("click", async () => {
+  document.getElementById("btn-import")?.addEventListener("click", async () => {
     const res = await window.dinac.importDay();
     if (res.annule) return;
     await refreshSnap();

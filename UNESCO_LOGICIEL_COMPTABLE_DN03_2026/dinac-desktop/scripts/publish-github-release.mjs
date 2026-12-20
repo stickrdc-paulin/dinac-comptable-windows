@@ -153,15 +153,16 @@ Sans certificat **EV Code Signing**, Windows affiche **éditeur inconnu** malgr�
 
   const notes = `DINAC Comptable Windows ${version}
 
-Aligné sur le web ${version} (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.52 (https://dinac.stickrdc.cd).
 
 - Menus du web : saisie assistée, clôture d’exercice, lettrage des comptes, relances, états de suivi
-- États de suivi : grand livre et balance des tiers, balance âgée, échéancier, justificatif de solde, soldes par projet
+- Clôture d’exercice : réévaluation des devises, soldes USD inchangés, écart seulement en CDF
+- Reports à-nouveaux : chaque ligne montre le projet d’origine
+- Le compte Lecteur ouvre l’écran sans s’arrêter sur le bouton Importer, réservé aux rôles qui écrivent
 - Journaux affichés avec les codes ET, ST, OI, OD et AN
-- CDF et USD restent séparés. Les écrans de suivi n’écrivent aucune pièce
-- Une ligne sans tiers n’est reprise que si un seul tiers utilise le compte collectif
+- CDF et USD restent séparés. L’écran de clôture n’écrit rien sans confirmation
+- États de suivi, lettrage des comptes et relances restent disponibles
 - L’écran de clôture ne relance pas sans fin une lecture refusée
-- Clôture et lettrage n’enregistrent rien sans la confirmation demandée
 - Sync automatique, statut Connecté / Hors ligne
 - Version installée visible, vérification manuelle des mises à jour
 
