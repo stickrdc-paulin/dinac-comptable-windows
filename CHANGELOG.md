@@ -13,6 +13,10 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.59 — 20 déc. 2026
+- Le verrou d’exercice et l’écriture tiennent la même connexion. Une file d’écritures ne bloque plus le pool.
+- L’exercice suivant reste fermé tant que les reports ne sont pas tous écrits. Une pièce concurrente n’entre pas dans le nouvel exercice pendant l’ouverture.
+
 ### 0.1.58 — 20 déc. 2026
 - Saisie, réévaluation, clôture des journaux et ouverture des reports passent par le même verrou d’exercice. Une pièce USD ne peut plus s’enregistrer pendant que la réévaluation s’écrit.
 
