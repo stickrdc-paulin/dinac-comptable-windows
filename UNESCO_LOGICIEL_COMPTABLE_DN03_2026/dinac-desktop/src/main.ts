@@ -388,8 +388,8 @@ function startSyncLoop(sec: number) {
 function connectivityBanner(): string {
   if (online) {
     return `<div class="conn-banner online" role="status">
-      <strong>Connecté</strong>
-      <span>Sync automatique active · file ${pending}</span>
+      <strong>Connecté au live</strong>
+      <span>Session ouverte sur le serveur · sync automatique · file ${pending}</span>
     </div>`;
   }
   return `<div class="conn-banner offline" role="status">
@@ -400,6 +400,7 @@ function connectivityBanner(): string {
 
 function chips() {
   return `<div class="status-row">
+    <span class="chip conn ${online ? "ok" : "warn"}"><span class="dot"></span>${online ? "Connecté au live" : "Hors ligne"}</span>
     <span class="chip ${nasOk ? "ok" : "bad"}"><span class="dot"></span>NAS ${nasOk ? "OK" : "KO"}</span>
     <span class="chip"><span class="dot"></span>File ${pending}</span>
     ${user ? `<span class="chip">Session · ${esc(user.nomComplet)}</span>` : ""}
@@ -584,7 +585,7 @@ function moduleBody(): string {
         <div class="dash-kpi"><span>Bilan</span><strong class="${b?.equilibre ? "ok-text" : "err"}">${b?.equilibre ? "Équilibré" : "Écart"}</strong><small>Actif ${money(b?.actif?.total || 0)} · Passif ${money(b?.passif?.total || 0)}</small></div>
         <div class="dash-kpi"><span>Résultat (CDR)</span><strong>${money(et.resultat || b?.resultat || 0)}</strong><small>Charges ${money(et.charges || 0)} · Produits ${money(et.produits || 0)}</small></div>
         <div class="dash-kpi"><span>Pièces</span><strong>${pjOk}/${s.ecritures?.length || 0}</strong><small>écritures avec pièce / motif</small></div>
-        <div class="dash-kpi"><span>Sync</span><strong>${pending}</strong><small>${online ? "en ligne" : "hors ligne"} · NAS ${nasOk ? "OK" : "KO"}</small></div>
+        <div class="dash-kpi"><span>Sync</span><strong>${pending}</strong><small>${online ? "Connecté au live" : "Hors ligne"} · NAS ${nasOk ? "OK" : "KO"}</small></div>
       </div>
       <p class="page-sub">Cycle pro : saisie → journaux → grand livre → balance → états (bilan / CDR / emplois–ressources).</p>
       <div class="func-grid">${tiles}</div>
@@ -2193,11 +2194,11 @@ function bindModuleEvents() {
       glCompteId = id;
       const filtres = lireFiltresAxes("gl");
       const rows = await window.dinac.grandLivre(id || null, filtres);
-      glSortieHtml = `<table class="bilan-table"><thead><tr><th>Date</th><th>Jnl</th><th>Libellé</th><th class="num">D</th><th class="num">C</th><th class="num">Cumul</th></tr></thead><tbody>
-        ${rows.map((r: { date: string; journal: string; libelle: string; debit: number; credit: number; cumul: number; devise?: string }) => {
+      glSortieHtml = `<table class="bilan-table"><thead><tr><th>Date</th><th>Jnl</th><th>Pièce</th><th>Libellé</th><th>Lettrage</th><th class="num">D</th><th class="num">C</th><th class="num">Cumul</th></tr></thead><tbody>
+        ${rows.map((r: { date: string; journal: string; piece?: string; libelle: string; lettrage?: string; debit: number; credit: number; cumul: number; devise?: string }) => {
           const devise = String(r.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF";
-          return `<tr><td>${esc(r.date)}</td><td>${esc(journalLibelleAvecCode(r.journal))}</td><td>${esc(r.libelle)}</td><td class="num">${moneyDev(r.debit, devise)}</td><td class="num">${moneyDev(r.credit, devise)}</td><td class="num">${moneyDev(r.cumul, devise)}</td></tr>`;
-        }).join("") || `<tr><td colspan="6">Aucun mouvement</td></tr>`}</tbody></table>`;
+          return `<tr><td>${esc(r.date)}</td><td>${esc(journalLibelleAvecCode(r.journal))}</td><td>${esc(r.piece || "—")}</td><td>${esc(r.libelle)}</td><td>${esc(r.lettrage || "—")}</td><td class="num">${moneyDev(r.debit, devise)}</td><td class="num">${moneyDev(r.credit, devise)}</td><td class="num">${moneyDev(r.cumul, devise)}</td></tr>`;
+        }).join("") || `<tr><td colspan="8">Aucun mouvement</td></tr>`}</tbody></table>`;
       const out = document.getElementById("gl-out")!;
       out.innerHTML = glSortieHtml;
     });

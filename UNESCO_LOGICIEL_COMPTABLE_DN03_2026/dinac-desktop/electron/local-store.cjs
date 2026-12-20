@@ -284,18 +284,23 @@ function createLocalStore(getRoot) {
           debit: Number(l.debit || 0),
           credit: Number(l.credit || 0),
           devise: deviseBrute === "USD" ? "USD" : "CDF",
+          lettrage: l.lettrage || "",
           ecriture_id: e.id,
           compte_id: l.compte_id,
         });
       }
     }
-    mouvements.sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    const cumulParDevise = { CDF: 0, USD: 0 };
+    mouvements.sort((a, b) => {
+      const compte = String(a.compte_id || "").localeCompare(String(b.compte_id || ""));
+      if (compte) return compte;
+      return String(a.date).localeCompare(String(b.date));
+    });
+    const cumulParCompte = new Map();
     return mouvements.map((m) => {
-      cumulParDevise[m.devise] = roundMoney(
-        cumulParDevise[m.devise] + m.debit - m.credit
-      );
-      return { ...m, cumul: cumulParDevise[m.devise] };
+      const cle = `${m.compte_id || ""}|${m.devise}`;
+      const cumul = roundMoney((cumulParCompte.get(cle) || 0) + m.debit - m.credit);
+      cumulParCompte.set(cle, cumul);
+      return { ...m, cumul };
     });
   }
 

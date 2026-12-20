@@ -284,8 +284,8 @@ function exerciceLabel() {
 function connectivityBanner(): string {
   if (online) {
     return `<div class="conn-banner online" role="status">
-      <strong>Connecté</strong>
-      <span>Sync automatique active · file ${pending}</span>
+      <strong>Connecté au live</strong>
+      <span>Session ouverte sur le serveur · sync automatique · file ${pending}</span>
     </div>`;
   }
   return `<div class="conn-banner offline" role="status">
@@ -550,7 +550,7 @@ function moduleBody(): string {
         const compte = s.comptes.find((c: any) => c.id === id);
         const devise = String(l.devise || compte?.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF";
         rows.push(
-          `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(compte?.numero || id)}</td><td class="num">${moneyDev(l.debit || 0, devise)}</td><td class="num">${moneyDev(l.credit || 0, devise)}</td></tr>`
+          `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(compte?.numero || id)}</td><td>${esc(e.piece || "—")}</td><td>${esc(l.lettrage || "—")}</td><td class="num">${moneyDev(l.debit || 0, devise)}</td><td class="num">${moneyDev(l.credit || 0, devise)}</td></tr>`
         );
         if (rows.length >= 80) break;
       }
@@ -559,8 +559,8 @@ function moduleBody(): string {
     return `<h2>Grand livre (extrait)</h2>
       <p class="hint">Filtres projet, fonds et bailleur. Chaque montant porte CDF ou USD.</p>
       ${htmlFiltresAxes(s, "gl")}
-      <table><thead><tr><th>Date</th><th>Compte</th><th>D</th><th>C</th></tr></thead>
-      <tbody>${rows.join("") || "<tr><td colspan=4>Pas de mouvements.</td></tr>"}</tbody></table>`;
+      <table><thead><tr><th>Date</th><th>Compte</th><th>Pièce</th><th>Lettrage</th><th>D</th><th>C</th></tr></thead>
+      <tbody>${rows.join("") || "<tr><td colspan=6>Pas de mouvements.</td></tr>"}</tbody></table>`;
   }
 
   if (moduleId === "balance") {

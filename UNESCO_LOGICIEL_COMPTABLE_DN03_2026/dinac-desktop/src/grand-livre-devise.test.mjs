@@ -57,4 +57,32 @@ describe("grand livre et devises", () => {
     assert.equal(rows[2].devise, "CDF");
     assert.equal(rows[2].cumul, 800);
   });
+
+  it("reprend la pièce et le lettrage, et recommence le cumul à chaque compte", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "dinac-gl-piece-"));
+    writeRecords(path.join(root, "snapshot-comptes.json"), [
+      { id: "c-banque", numero: "521000", libelle: "Banque" },
+      { id: "c-caisse", numero: "531000", libelle: "Caisse" },
+    ]);
+    writeRecords(path.join(root, "snapshot-ecritures.json"), [
+      {
+        id: "e-1",
+        date_ecriture: "2026-01-01",
+        journal_code: "OI",
+        piece: "P1",
+        libelle: "Dépôt",
+        lignes: [
+          { compte_id: "c-banque", debit: 1000, credit: 0, devise: "CDF", lettrage: "A" },
+          { compte_id: "c-caisse", debit: 0, credit: 1000, devise: "CDF" },
+        ],
+      },
+    ]);
+    const store = createLocalStore(() => root);
+    const tous = store.computeGrandLivre(null);
+    assert.equal(tous.length, 2);
+    assert.equal(tous[0].piece, "P1");
+    assert.equal(tous[0].lettrage, "A");
+    assert.equal(tous[0].cumul, 1000);
+    assert.equal(tous[1].cumul, -1000);
+  });
 });
