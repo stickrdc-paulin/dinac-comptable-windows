@@ -7,6 +7,7 @@ import {
   grandLivreDesTiers,
   justificatifDeSolde,
   soldesParProjet,
+  compteCollectifExclusif,
   trancheAge,
 } from "./etats-suivi.ts";
 
@@ -101,4 +102,17 @@ test("les soldes par projet restent dans leur devise", () => {
   assert.equal(soldes.length, 3);
   const sans = soldes.find((s) => s.projetId === "sans-projet" && s.devise === "CDF");
   assert.equal(sans?.solde, -30);
+});
+
+test("une ligne collective sans tiers ne suit qu’un compte exclusif", () => {
+  const tiers = [
+    { compteId: "c401", actif: true },
+    { compteId: "c401b", actif: true },
+  ];
+  assert.equal(compteCollectifExclusif("c401", tiers), true);
+  assert.equal(
+    compteCollectifExclusif("c401", [...tiers, { compteId: "c401", actif: true }]),
+    false
+  );
+  assert.equal(compteCollectifExclusif("c401", [{ compteId: "c401", actif: false }]), false);
 });

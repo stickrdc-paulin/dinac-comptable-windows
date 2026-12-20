@@ -70,7 +70,17 @@ export default async function EtatsSuiviPage({
        FROM tiers t
        JOIN lignes_ecriture l
          ON l.tiers_id = t.id
-         OR (t.compte_id IS NOT NULL AND l.compte_id = t.compte_id AND l.tiers_id IS NULL)
+         OR (
+              t.compte_id IS NOT NULL
+              AND l.compte_id = t.compte_id
+              AND l.tiers_id IS NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM tiers autre
+                WHERE autre.actif = TRUE
+                  AND autre.compte_id = t.compte_id
+                  AND autre.id <> t.id
+              )
+            )
        JOIN ecritures e ON e.id = l.ecriture_id
        JOIN journaux j ON j.id = e.journal_id
        JOIN comptes c ON c.id = l.compte_id

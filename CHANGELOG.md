@@ -13,6 +13,10 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.51 — 20 déc. 2026
+- Une ligne sans tiers n’est reprise sur un compte collectif que si un seul tiers actif utilise ce compte. Sinon elle reste hors des soldes de chaque tiers.
+- Conservé : états de suivi, lettrage des comptes, relances, saisie assistée, clôture d’exercice, codes journaux, reports à-nouveaux, SYCEBNL.
+
 ### 0.1.50 — 20 déc. 2026
 - Menu **États de suivi** : grand livre des tiers, balance des tiers, balance âgée, échéancier, justificatif de solde et soldes par projet.
 - Les mouvements du tiers ou de son compte collectif sont repris. CDF et USD restent séparés. L’écran n’écrit aucune pièce et ne lettre rien.

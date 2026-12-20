@@ -151,7 +151,8 @@ const FAQ = [
         <p>
           Menu <Link href="/relances">Relances</Link> : soldes encore
           ouverts des tiers, d’après les mouvements non lettrés du tiers
-          ou de son compte collectif. CDF et USD restent séparés. L’écran
+          ou de son compte collectif, lorsque ce compte n’est utilisé que
+          par ce tiers. CDF et USD restent séparés. L’écran
           n’écrit aucune pièce et ne lettre rien.
           Un solde ancien de 30 jours ou plus est signalé pour préparer une
           relance.
@@ -168,7 +169,8 @@ const FAQ = [
           Menu <Link href="/etats-suivi">États de suivi</Link> : grand livre
           des tiers, balance des tiers, balance âgée, échéancier,
           justificatif de solde et soldes par projet. Les mouvements du
-          tiers ou de son compte collectif sont repris. CDF et USD restent
+          tiers ou de son compte collectif sont repris, lorsque ce compte
+          n’est utilisé que par ce tiers. CDF et USD restent
           séparés. L’écran n’écrit aucune pièce et ne lettre rien. La
           balance âgée range les montants encore ouverts selon l’âge de la
           date d’écriture.

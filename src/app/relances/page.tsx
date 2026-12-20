@@ -26,7 +26,17 @@ export default async function RelancesPage() {
        FROM tiers t
        JOIN lignes_ecriture l
          ON l.tiers_id = t.id
-         OR (t.compte_id IS NOT NULL AND l.compte_id = t.compte_id AND l.tiers_id IS NULL)
+         OR (
+              t.compte_id IS NOT NULL
+              AND l.compte_id = t.compte_id
+              AND l.tiers_id IS NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM tiers autre
+                WHERE autre.actif = TRUE
+                  AND autre.compte_id = t.compte_id
+                  AND autre.id <> t.id
+              )
+            )
        JOIN ecritures e ON e.id = l.ecriture_id
        WHERE t.actif = TRUE
          AND COALESCE(l.lettrage, '') = ''`

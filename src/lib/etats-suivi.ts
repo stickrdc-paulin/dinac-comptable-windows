@@ -241,6 +241,18 @@ export function justificatifDeSolde(
   });
 }
 
+/** Une ligne sans tiers n’entre dans le suivi que si un seul tiers actif utilise ce compte. */
+export function compteCollectifExclusif(
+  compteId: string,
+  tiers: { compteId?: string | null; actif?: boolean }[]
+): boolean {
+  const id = String(compteId || "").trim();
+  if (!id) return false;
+  return (
+    tiers.filter((t) => t.actif !== false && String(t.compteId || "").trim() === id).length === 1
+  );
+}
+
 /** Soldes par projet. Une ligne sans projet est rangée sous « sans-projet ». */
 export function soldesParProjet(mouvements: MouvementAnalytique[]): SoldeAnalytique[] {
   const map = new Map<string, SoldeAnalytique>();
