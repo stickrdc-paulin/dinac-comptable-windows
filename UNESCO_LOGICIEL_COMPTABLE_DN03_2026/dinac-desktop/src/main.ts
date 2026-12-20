@@ -102,6 +102,12 @@ let rapprochementCache: {
   message?: string;
 } | null = null;
 let snap: Awaited<ReturnType<typeof window.dinac.snapshot>> | null = null;
+let filtreAxeProjet = "";
+let filtreAxeFonds = "";
+let filtreAxeBailleur = "";
+let balanceFiltree: unknown[] | null = null;
+let etatsFiltres: Awaited<ReturnType<typeof window.dinac.snapshot>>["etats"] | null = null;
+let glSortieHtml = "";
 /** Anti double-clic / double-submit (login, sync, Plan, écriture). */
 let actionBusy = false;
 let syncBusy = false;
@@ -300,6 +306,18 @@ async function refreshConnectivity() {
 async function refreshSnap() {
   snap = await window.dinac.snapshot();
   pending = snap.pending || 0;
+  if (filtreAxeProjet || filtreAxeFonds || filtreAxeBailleur) {
+    const res = await window.dinac.consultationAxes({
+      projet: filtreAxeProjet,
+      fonds: filtreAxeFonds,
+      bailleur: filtreAxeBailleur,
+    });
+    balanceFiltree = res.balance || [];
+    etatsFiltres = res.etats;
+  } else {
+    balanceFiltree = null;
+    etatsFiltres = null;
+  }
 }
 
 async function doSync(full = true, rerender = true) {
@@ -501,6 +519,35 @@ function renderLogin() {
       actionBusy = false;
     }
   });
+}
+
+function htmlFiltresAxes(s: NonNullable<typeof snap>, prefix: string) {
+  const axes = ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string }[] }).axes || []);
+  const opts = (type: string, selected: string, tous: string) =>
+    `<option value="">${tous}</option>` +
+    axes
+      .filter((a) => a.type_axe === type)
+      .map(
+        (a) =>
+          `<option value="${esc(a.id)}"${a.id === selected ? " selected" : ""}>${esc(a.code)} — ${esc(a.libelle)}</option>`
+      )
+      .join("");
+  return `<div class="actions no-print">
+        <label>Projet <select id="${prefix}-projet">${opts("projet", filtreAxeProjet, "Tous les projets")}</select></label>
+        <label>Fonds <select id="${prefix}-fonds">${opts("fonds", filtreAxeFonds, "Tous les fonds")}</select></label>
+        <label>Bailleur <select id="${prefix}-bailleur">${opts("bailleur", filtreAxeBailleur, "Tous les bailleurs")}</select></label>
+      </div>`;
+}
+
+function lireFiltresAxes(prefix: string) {
+  filtreAxeProjet = (document.getElementById(`${prefix}-projet`) as HTMLSelectElement | null)?.value || "";
+  filtreAxeFonds = (document.getElementById(`${prefix}-fonds`) as HTMLSelectElement | null)?.value || "";
+  filtreAxeBailleur = (document.getElementById(`${prefix}-bailleur`) as HTMLSelectElement | null)?.value || "";
+  return {
+    projet: filtreAxeProjet,
+    fonds: filtreAxeFonds,
+    bailleur: filtreAxeBailleur,
+  };
 }
 
 function moduleBody(): string {
@@ -960,25 +1007,26 @@ function moduleBody(): string {
 
   if (moduleId === "grand-livre") {
     return `<h2>Grand livre · OHADA SYCEBNL</h2>
-      <p class="page-sub">Mouvements par compte avec cumul — document imprimable.</p>
+      <p class="page-sub">Mouvements par compte avec cumul — document imprimable. Filtres projet, fonds et bailleur.</p>
       <div class="actions no-print">
         <label>Compte <select id="gl-compte"><option value="">— tous —</option>${s.comptes.map((c) => `<option value="${esc(c.id)}">${esc(c.numero)} ${esc(c.libelle)}</option>`).join("")}</select></label>
         <button type="button" id="btn-gl" class="secondary">Afficher</button>
         <button type="button" class="secondary" data-print-doc="gl">Imprimer / PDF</button>
       </div>
+      ${htmlFiltresAxes(s, "gl")}
       <section id="print-gl" class="bilan-doc etat-print-block" data-print-doc="gl">
         <header class="etat-formel-head">
           <div class="etat-formel-brand">DINAC · Grand livre</div>
           <h3>Grand livre</h3>
           <p class="page-sub">OHADA SYCEBNL — consultation des mouvements</p>
         </header>
-        <div id="gl-out"><p class="hint">Choisissez un compte puis Afficher.</p></div>
+        <div id="gl-out">${glSortieHtml || `<p class="hint">Choisissez un compte puis Afficher.</p>`}</div>
         <footer class="etat-formel-foot">DINAC Comptable — grand livre SYCEBNL</footer>
       </section>`;
   }
 
   if (moduleId === "balance") {
-    const rows = (s.balance || []) as {
+    const rows = ((balanceFiltree || s.balance) || []) as {
       numero: string;
       libelle: string;
       debit: number;
@@ -995,11 +1043,13 @@ function moduleBody(): string {
     const devises = [...byDevise.keys()].sort();
     if (devises.length > 1) {
       return `<h2>Balance</h2>
-      <p class="page-sub">Soldes natifs par devise (CDF / USD) — sans contrevaleur fictive croisée.</p>
+      <p class="page-sub">Soldes natifs par devise (CDF / USD) — sans contrevaleur fictive croisée. Filtres projet, fonds et bailleur.</p>
       <div class="actions">
+        <button type="button" id="btn-balance-axes" class="secondary">Afficher</button>
         <button type="button" data-print-doc="balance">Imprimer Balance / PDF</button>
         <button type="button" class="secondary" data-exp="balance">Export Balance CSV</button>
       </div>
+      ${htmlFiltresAxes(s, "bal")}
       <section id="print-balance" class="bilan-doc etat-print-block" data-print-doc="balance">
       ${devises
         .map((dev) => {
@@ -1024,11 +1074,13 @@ function moduleBody(): string {
     const totD = rows.reduce((a: number, b: { debit: number }) => a + Number(b.debit || 0), 0);
     const totC = rows.reduce((a: number, b: { credit: number }) => a + Number(b.credit || 0), 0);
     return `<h2>Balance · OHADA SYCEBNL</h2>
-      <p class="page-sub">Balance générale locale — imprimable / PDF.</p>
+      <p class="page-sub">Balance générale locale — imprimable / PDF. Filtres projet, fonds et bailleur.</p>
       <div class="actions no-print">
+        <button type="button" id="btn-balance-axes" class="secondary">Afficher</button>
         <button type="button" data-print-doc="balance">Imprimer Balance / PDF</button>
         <button type="button" class="secondary" data-exp="balance">Export Balance CSV</button>
       </div>
+      ${htmlFiltresAxes(s, "bal")}
       <section id="print-balance" class="bilan-doc etat-print-block" data-print-doc="balance">
         <header class="etat-formel-head">
           <div class="etat-formel-brand">DINAC · Balance générale</div>
@@ -1161,7 +1213,7 @@ function moduleBody(): string {
   }
 
   if (moduleId === "etats") {
-    const e = s.etats || {
+    const e = etatsFiltres || s.etats || {
       charges: 0,
       produits: 0,
       resultat: 0,
@@ -1350,8 +1402,9 @@ function moduleBody(): string {
       )
       .join("");
     return `<h2 class="no-print">États financiers · OHADA SYCEBNL</h2>
-      <p class="page-sub no-print"><strong>Cinq états</strong> — emplois–ressources · exécution budgétaire · réconciliation trésorerie · bilan · compte d’exploitation${cmp ? " · comparatif N−1" : ""}.</p>
+      <p class="page-sub no-print"><strong>Cinq états</strong> — emplois–ressources · exécution budgétaire · réconciliation trésorerie · bilan · compte d’exploitation${cmp ? " · comparatif N−1" : ""}. Filtres projet, fonds et bailleur, y compris N−1.</p>
       <div class="actions no-print">
+        <button type="button" id="btn-etats-axes" class="secondary">Afficher</button>
         <button type="button" data-print="er">1. Emplois–ressources</button>
         <button type="button" class="secondary" data-print="budget">2. Exécution budgétaire</button>
         <button type="button" class="secondary" data-print="reco">3. Réco. trésorerie</button>
@@ -1363,6 +1416,7 @@ function moduleBody(): string {
         <button type="button" class="secondary" data-exp="bilan">CSV Bilan</button>
         <button type="button" class="secondary" data-exp="compte-exploitation">CSV Exploitation</button>` : ""}
       </div>
+      ${htmlFiltresAxes(s, "eta")}
       <section id="print-er" class="bilan-doc etat-print-block" data-print-doc="er">
         ${formalHead("1. Tableau emplois–ressources", "Emplois (cl. 6 + immo. cl. 2) / ressources (cl. 7).")}
         <div class="bilan-grid">
@@ -2133,12 +2187,34 @@ function bindModuleEvents() {
   if (btnGl) {
     btnGl.addEventListener("click", async () => {
       const id = (document.getElementById("gl-compte") as HTMLSelectElement).value;
-      const rows = await window.dinac.grandLivre(id || null);
-      const out = document.getElementById("gl-out")!;
-      out.innerHTML = `<table class="bilan-table"><thead><tr><th>Date</th><th>Jnl</th><th>Libellé</th><th class="num">D</th><th class="num">C</th><th class="num">Cumul</th></tr></thead><tbody>
+      const filtres = lireFiltresAxes("gl");
+      const rows = await window.dinac.grandLivre(id || null, filtres);
+      glSortieHtml = `<table class="bilan-table"><thead><tr><th>Date</th><th>Jnl</th><th>Libellé</th><th class="num">D</th><th class="num">C</th><th class="num">Cumul</th></tr></thead><tbody>
         ${rows.map((r: { date: string; journal: string; libelle: string; debit: number; credit: number; cumul: number }) =>
           `<tr><td>${esc(r.date)}</td><td>${esc(journalLibelleAvecCode(r.journal))}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.debit)}</td><td class="num">${money(r.credit)}</td><td class="num">${money(r.cumul)}</td></tr>`
         ).join("") || `<tr><td colspan="6">Aucun mouvement</td></tr>`}</tbody></table>`;
+      const out = document.getElementById("gl-out")!;
+      out.innerHTML = glSortieHtml;
+    });
+  }
+
+  const btnBalanceAxes = document.getElementById("btn-balance-axes");
+  if (btnBalanceAxes) {
+    btnBalanceAxes.addEventListener("click", async () => {
+      const filtres = lireFiltresAxes("bal");
+      const res = await window.dinac.consultationAxes(filtres);
+      balanceFiltree = res.balance || [];
+      render();
+    });
+  }
+
+  const btnEtatsAxes = document.getElementById("btn-etats-axes");
+  if (btnEtatsAxes) {
+    btnEtatsAxes.addEventListener("click", async () => {
+      const filtres = lireFiltresAxes("eta");
+      const res = await window.dinac.consultationAxes(filtres);
+      etatsFiltres = res.etats;
+      render();
     });
   }
 

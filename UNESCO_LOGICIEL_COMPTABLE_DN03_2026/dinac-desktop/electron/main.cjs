@@ -1418,9 +1418,17 @@ ipcMain.handle("modules:setLignePointe", (_e, payload) => {
   }
 });
 
-ipcMain.handle("modules:grandLivre", (_e, compteId) =>
-  store.computeGrandLivre(compteId || null)
-);
+ipcMain.handle("modules:grandLivre", (_e, payload) => {
+  const compteId =
+    payload && typeof payload === "object" ? payload.compteId || null : payload || null;
+  const filtres = payload && typeof payload === "object" ? payload.filtres || null : null;
+  return store.computeGrandLivre(compteId, filtres);
+});
+
+ipcMain.handle("modules:consultationAxes", (_e, filtres) => ({
+  balance: store.computeBalance(filtres || null),
+  etats: store.computeEtats(filtres || null),
+}));
 
 ipcMain.handle("modules:createEcriture", (_e, payload) => {
   const meta = readJson(userDataPaths().meta, {});

@@ -33,6 +33,7 @@ import {
   mouvementsDuCompte,
   type VueSuivi,
 } from "./suivi-local";
+import { filtrerEcrituresParAxes } from "./filtre-axes";
 
 /** Parité web / Windows — mêmes groupes et libellés métier FR (réf. Sage). */
 const NAV_GROUPS = [
@@ -171,6 +172,9 @@ let syncTimer: number | undefined;
 let menuOpen = false;
 let appVersion = "";
 let journalFilterPorte: string | null = null;
+let filtreAxeProjet = "";
+let filtreAxeFonds = "";
+let filtreAxeBailleur = "";
 let auxiliaireTiersId: string | null = null;
 let auxiliaireMode: "pre" | "auto" | null = null;
 let auxiliaireGroupes: GroupeLettrage[] | null = null;
@@ -314,6 +318,36 @@ function menuDrawer(): string {
     </div>
   </aside>
   <div class="drawer-backdrop${menuOpen ? " show" : ""}" id="drawer-backdrop"></div>`;
+}
+
+function htmlFiltresAxes(s: Snapshot, prefix: string) {
+  const opts = (type: string, selected: string, tous: string) =>
+    `<option value="">${tous}</option>` +
+    (s.axes || [])
+      .filter((a: any) => a.type_axe === type)
+      .map(
+        (a: any) =>
+          `<option value="${esc(a.id)}"${a.id === selected ? " selected" : ""}>${esc(a.code)} — ${esc(a.libelle)}</option>`
+      )
+      .join("");
+  return `<label>Projet <select id="${prefix}-projet">${opts("projet", filtreAxeProjet, "Tous les projets")}</select></label>
+    <label>Fonds <select id="${prefix}-fonds">${opts("fonds", filtreAxeFonds, "Tous les fonds")}</select></label>
+    <label>Bailleur <select id="${prefix}-bailleur">${opts("bailleur", filtreAxeBailleur, "Tous les bailleurs")}</select></label>
+    <button type="button" class="secondary" id="${prefix}-axes">Afficher</button>`;
+}
+
+function lireFiltresAxes(prefix: string) {
+  filtreAxeProjet = (document.getElementById(`${prefix}-projet`) as HTMLSelectElement | null)?.value || "";
+  filtreAxeFonds = (document.getElementById(`${prefix}-fonds`) as HTMLSelectElement | null)?.value || "";
+  filtreAxeBailleur = (document.getElementById(`${prefix}-bailleur`) as HTMLSelectElement | null)?.value || "";
+}
+
+function ecrituresFiltrees(s: Snapshot) {
+  return filtrerEcrituresParAxes(s.ecritures, {
+    projet: filtreAxeProjet,
+    fonds: filtreAxeFonds,
+    bailleur: filtreAxeBailleur,
+  });
 }
 
 function moduleBody(): string {
@@ -510,7 +544,7 @@ function moduleBody(): string {
 
   if (moduleId === "grand-livre") {
     const rows: string[] = [];
-    for (const e of s.ecritures.slice(0, 40)) {
+    for (const e of ecrituresFiltrees(s).slice(0, 40)) {
       for (const l of e.lignes || []) {
         const id = l.compte_id || l.compteId || "";
         const compte = s.comptes.find((c: any) => c.id === id);
@@ -522,6 +556,8 @@ function moduleBody(): string {
       if (rows.length >= 80) break;
     }
     return `<h2>Grand livre (extrait)</h2>
+      <p class="hint">Filtres projet, fonds et bailleur.</p>
+      ${htmlFiltresAxes(s, "gl")}
       <table><thead><tr><th>Date</th><th>Compte</th><th>D</th><th>C</th></tr></thead>
       <tbody>${rows.join("") || "<tr><td colspan=4>Pas de mouvements.</td></tr>"}</tbody></table>`;
   }
@@ -529,7 +565,7 @@ function moduleBody(): string {
   if (moduleId === "balance") {
     type Row = { libelle: string; d: number; c: number; devise: string };
     const map = new Map<string, Row>();
-    for (const e of s.ecritures) {
+    for (const e of ecrituresFiltrees(s)) {
       for (const l of e.lignes || []) {
         const id = l.compte_id || l.compteId || "";
         const compte = s.comptes.find((c: any) => c.id === id);
@@ -570,7 +606,8 @@ function moduleBody(): string {
       })
       .join("");
     return `<h2>Balance</h2>
-      <p class="hint">Soldes natifs par devise (CDF / USD).</p>
+      <p class="hint">Soldes natifs par devise (CDF / USD). Filtres projet, fonds et bailleur.</p>
+      ${htmlFiltresAxes(s, "bal")}
       ${blocks || "<p>Pas de mouvements.</p>"}`;
   }
 
@@ -743,9 +780,10 @@ function moduleBody(): string {
   }
 
   if (moduleId === "etats") {
-    const er = computeEmploisRessources(s.ecritures, s.comptes);
+    const ecritures = ecrituresFiltrees(s);
+    const er = computeEmploisRessources(ecritures, s.comptes);
     const profil = s.profil;
-    const bilan = computeBilanSycebnl(s.ecritures, s.comptes, {
+    const bilan = computeBilanSycebnl(ecritures, s.comptes, {
       date: new Date().toISOString().slice(0, 10),
       libelleEntite: profil?.libelle || "DINAC",
       exercice:
@@ -771,7 +809,8 @@ function moduleBody(): string {
         )
         .join("");
     return `<h2>États · OHADA SYCEBNL</h2>
-      <p class="hint">Bilan professionnel + CDR / Emplois–ressources (aligné Windows).</p>
+      <p class="hint">Bilan professionnel + CDR / Emplois–ressources (aligné Windows). Filtres projet, fonds et bailleur.</p>
+      ${htmlFiltresAxes(s, "eta")}
       <h3 class="subh">Bilan</h3>
       <p class="${bilan.equilibre ? "okmsg" : "err"}">${bilan.equilibre ? "Bilan équilibré" : `Écart ${money(bilan.ecart)}`}</p>
       <h4>ACTIF · ${money(bilan.actif.total)}</h4>
@@ -1619,6 +1658,12 @@ function bindAlignementEvents() {
     journalFilterPorte = jnlFilter.value || null;
     render();
   });
+  for (const prefix of ["gl", "bal", "eta"]) {
+    document.getElementById(`${prefix}-axes`)?.addEventListener("click", () => {
+      lireFiltresAxes(prefix);
+      render();
+    });
+  }
   document.getElementById("btn-load-echeances")?.addEventListener("click", () => {
     void loadEcheances(true);
   });

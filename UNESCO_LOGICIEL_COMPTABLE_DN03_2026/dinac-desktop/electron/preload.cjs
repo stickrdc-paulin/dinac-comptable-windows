@@ -28,7 +28,10 @@ contextBridge.exposeInMainWorld("dinac", {
   exportDay: (jour) => ipcRenderer.invoke("day:export", { jour }),
   importDay: () => ipcRenderer.invoke("day:import"),
   snapshot: () => ipcRenderer.invoke("modules:snapshot"),
-  grandLivre: (compteId) => ipcRenderer.invoke("modules:grandLivre", compteId),
+  grandLivre: (compteId, filtres) =>
+    ipcRenderer.invoke("modules:grandLivre", { compteId, filtres }),
+  consultationAxes: (filtres) =>
+    ipcRenderer.invoke("modules:consultationAxes", filtres),
   createEcriture: (payload) =>
     ipcRenderer.invoke("modules:createEcriture", payload),
   createTiers: (payload) => ipcRenderer.invoke("modules:createTiers", payload),

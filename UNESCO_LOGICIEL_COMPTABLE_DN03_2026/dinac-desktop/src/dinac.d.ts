@@ -165,7 +165,10 @@ export type DinacApi = {
       cdrN1?: unknown;
     };
   }>;
-  grandLivre: (compteId: string | null) => Promise<
+  grandLivre: (
+    compteId: string | null,
+    filtres?: { projet?: string; fonds?: string; bailleur?: string } | null
+  ) => Promise<
     {
       date: string;
       journal: string;
@@ -175,6 +178,27 @@ export type DinacApi = {
       cumul: number;
     }[]
   >;
+  consultationAxes: (filtres?: {
+    projet?: string;
+    fonds?: string;
+    bailleur?: string;
+  } | null) => Promise<{
+    balance: unknown[];
+    etats: {
+      charges: number;
+      produits: number;
+      resultat: number;
+      actifs: number;
+      passifs: number;
+      emploisRessources?: unknown;
+      compteExploitation?: unknown;
+      recoTresorerie?: unknown;
+      executionBudgetaire?: unknown;
+      bilan?: unknown;
+      annexes?: unknown;
+      cdrN1?: unknown;
+    };
+  }>;
   createEcriture: (payload: Record<string, unknown>) => Promise<{
     ok: boolean;
     erreur?: string;

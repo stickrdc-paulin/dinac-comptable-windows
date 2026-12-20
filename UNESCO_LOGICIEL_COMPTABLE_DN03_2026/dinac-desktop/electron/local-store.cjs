@@ -33,6 +33,10 @@ const { computeEmploisRessources } = require(
   path.join(sycebnlDir, "emplois-ressources.cjs")
 );
 const {
+  filtrerEcrituresParAxes,
+  filtresActifs,
+} = require("./filtre-axes.cjs");
+const {
   computeBilanSycebnl,
   appliquerComparatifN1,
   bilanToCsv,
@@ -235,8 +239,8 @@ function createLocalStore(getRoot) {
     return Math.round(Number(n || 0) * 100) / 100;
   }
 
-  function computeBalance() {
-    const ecritures = loadEntity("ecritures");
+  function computeBalance(filtres) {
+    const ecritures = filtrerEcrituresParAxes(loadEntity("ecritures"), filtres);
     const comptes = loadEntity("comptes");
     const map = new Map();
     for (const c of comptes) {
@@ -265,8 +269,8 @@ function createLocalStore(getRoot) {
       .sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
   }
 
-  function computeGrandLivre(compteId) {
-    const ecritures = loadEntity("ecritures");
+  function computeGrandLivre(compteId, filtres) {
+    const ecritures = filtrerEcrituresParAxes(loadEntity("ecritures"), filtres);
     const mouvements = [];
     for (const e of ecritures) {
       for (const l of e.lignes || []) {
@@ -326,18 +330,19 @@ function createLocalStore(getRoot) {
     return { courant, n1, exercices };
   }
 
-  function computeEtats() {
+  function computeEtats(filtres) {
     const comptes = loadEntity("comptes");
     const profil = loadEntity("profil");
     const axes = loadEntity("axes");
-    const allEcritures = loadEntity("ecritures");
+    const allEcritures = filtrerEcrituresParAxes(loadEntity("ecritures"), filtres);
     const { courant, n1 } = pickExercicesCourantEtN1();
     let ecrituresN = filterEcrituresExercice(allEcritures, courant);
     if (
       courant &&
       ecrituresN.length === 0 &&
       (allEcritures || []).length > 0 &&
-      !n1
+      !n1 &&
+      !filtresActifs(filtres)
     ) {
       // Un seul exercice : conserver l’historique local même sans exercice_id
       ecrituresN = allEcritures;
@@ -346,7 +351,7 @@ function createLocalStore(getRoot) {
       ? filterEcrituresExercice(allEcritures, n1)
       : [];
 
-    const balance = computeBalance();
+    const balance = computeBalance(filtres);
     const byId = new Map(comptes.map((c) => [c.id, c]));
     let charges = 0;
     let produits = 0;
