@@ -14,6 +14,10 @@ import {
 export const COMPTE_RESULTAT_PROJET = "165000";
 export const COMPTE_RESULTAT_REPLI = "101000";
 export const JOURNAL_REPORTS = "AN";
+export const JOURNAL_REEVALUATION = "OD";
+export const COMPTE_POSITION_CDF = "478200";
+export const COMPTE_PERTE_CHANGE = "676000";
+export const COMPTE_GAIN_CHANGE = "776000";
 export const SEUIL_SOLDE = 0.005;
 
 export type SoldeCompteDevise = {
@@ -27,6 +31,10 @@ export type SoldeCompteDevise = {
   credit: number;
   tiersId?: string | null;
   axeProjetId?: string | null;
+  projetCode?: string | null;
+  projetLibelle?: string | null;
+  /** Contrevaleur CDF déjà enregistrée (USD × taux de chaque ligne). */
+  contrevaleurCdf?: number;
 };
 
 export type LigneReport = {
@@ -40,6 +48,8 @@ export type LigneReport = {
   solde: number;
   tiersId?: string | null;
   axeProjetId?: string | null;
+  projetCode?: string | null;
+  projetLibelle?: string | null;
   resultat?: boolean;
 };
 
@@ -152,6 +162,8 @@ export function construireAssistantReports(opts: {
       solde,
       tiersId: s.tiersId || null,
       axeProjetId: s.axeProjetId || null,
+      projetCode: s.projetCode || null,
+      projetLibelle: s.projetLibelle || null,
     });
   }
 
@@ -159,6 +171,8 @@ export function construireAssistantReports(opts: {
     const n = a.numero.localeCompare(b.numero, "fr");
     if (n !== 0) return n;
     if (a.devise !== b.devise) return a.devise === "CDF" ? -1 : 1;
+    const p = String(a.projetCode || "").localeCompare(String(b.projetCode || ""), "fr");
+    if (p !== 0) return p;
     return String(a.tiersId || "").localeCompare(String(b.tiersId || ""));
   });
 
@@ -180,6 +194,7 @@ export function construireAssistantReports(opts: {
           resultat > 0
             ? { debit: 0, credit: resultat }
             : { debit: roundMoney(-resultat), credit: 0 };
+        const projetResultat = projetUnique(opts.soldes, devise);
         lignes.push({
           compteId: opts.compteResultat.id,
           numero: opts.compteResultat.numero,
@@ -189,6 +204,9 @@ export function construireAssistantReports(opts: {
           debit: dc.debit,
           credit: dc.credit,
           solde: roundMoney(dc.debit - dc.credit),
+          axeProjetId: projetResultat?.id || null,
+          projetCode: projetResultat?.code || null,
+          projetLibelle: projetResultat?.libelle || null,
           resultat: true,
         });
       }
@@ -237,6 +255,211 @@ export function construireAssistantReports(opts: {
     pret,
     alertes,
   };
+}
+
+function projetUnique(
+  soldes: SoldeCompteDevise[],
+  devise: DeviseCode
+): { id: string; code: string | null; libelle: string | null } | null {
+  const ids = new Set<string>();
+  let code: string | null = null;
+  let libelle: string | null = null;
+  for (const s of soldes) {
+    if (normalizeDevise(s.devise) !== devise) continue;
+    if (!s.axeProjetId) continue;
+    ids.add(s.axeProjetId);
+    code = s.projetCode || code;
+    libelle = s.projetLibelle || libelle;
+  }
+  if (ids.size !== 1) return null;
+  const id = [...ids][0];
+  return { id, code, libelle };
+}
+
+export type LigneReevaluation = {
+  compteId: string;
+  numero: string;
+  libelle: string;
+  devise: "USD";
+  soldeUsd: number;
+  contrevaleurEnregistree: number;
+  contrevaleurCloture: number;
+  ecartCdf: number;
+  tiersId?: string | null;
+  axeProjetId?: string | null;
+  projetCode?: string | null;
+  projetLibelle?: string | null;
+};
+
+export type ReevaluationDevises = {
+  dateTaux: string;
+  tauxAchatUsd: number | null;
+  lignes: LigneReevaluation[];
+  totalEcartCdf: number;
+  aEnregistrer: boolean;
+  dejaEnregistree: boolean;
+  alertes: string[];
+};
+
+/**
+ * Réévaluation de clôture : le solde USD reste en USD.
+ * Seule la contrevaleur CDF est comparée au taux d’achat de clôture.
+ * Aucune conversion du solde natif.
+ */
+export function construireReevaluationDevises(opts: {
+  soldes: SoldeCompteDevise[];
+  dateTaux: string;
+  tauxAchatUsd: number | null;
+  dejaEnregistree?: boolean;
+}): ReevaluationDevises {
+  const alertes: string[] = [];
+  const taux = opts.tauxAchatUsd && opts.tauxAchatUsd > 0 ? opts.tauxAchatUsd : null;
+  if (!taux) {
+    alertes.push(
+      "Taux d’achat USD de clôture absent. La réévaluation reste en lecture, sans conversion."
+    );
+  }
+
+  const lignes: LigneReevaluation[] = [];
+  for (const s of opts.soldes) {
+    if (normalizeDevise(s.devise) !== "USD") continue;
+    if (!estCompteBilan(s.classe, s.typeCompte)) continue;
+    const soldeUsd = soldeDebitMoinsCredit(s.debit, s.credit);
+    if (Math.abs(soldeUsd) < SEUIL_SOLDE) continue;
+    const contrevaleurEnregistree = roundMoney(Number(s.contrevaleurCdf || 0));
+    const contrevaleurCloture = taux
+      ? roundMoney(soldeUsd * taux)
+      : contrevaleurEnregistree;
+    const ecartCdf = roundMoney(contrevaleurCloture - contrevaleurEnregistree);
+    lignes.push({
+      compteId: s.compteId,
+      numero: s.numero,
+      libelle: s.libelle,
+      devise: "USD",
+      soldeUsd,
+      contrevaleurEnregistree,
+      contrevaleurCloture,
+      ecartCdf,
+      tiersId: s.tiersId || null,
+      axeProjetId: s.axeProjetId || null,
+      projetCode: s.projetCode || null,
+      projetLibelle: s.projetLibelle || null,
+    });
+  }
+
+  lignes.sort((a, b) => {
+    const n = a.numero.localeCompare(b.numero, "fr");
+    if (n !== 0) return n;
+    return String(a.projetCode || "").localeCompare(String(b.projetCode || ""), "fr");
+  });
+
+  const totalEcartCdf = lignes.reduce(
+    (n, l) => roundMoney(n + l.ecartCdf),
+    0
+  );
+  const dejaEnregistree = Boolean(opts.dejaEnregistree);
+  const aEnregistrer =
+    Boolean(taux) &&
+    !dejaEnregistree &&
+    lignes.some((l) => Math.abs(l.ecartCdf) >= SEUIL_SOLDE);
+
+  if (lignes.length === 0) {
+    alertes.push("Aucun solde USD de bilan à réévaluer.");
+  } else if (!aEnregistrer && !dejaEnregistree && taux) {
+    alertes.push(
+      "Aucun écart. Les soldes USD sont déjà à la contrevaleur du taux de clôture. Les montants USD restent en USD."
+    );
+  }
+  if (dejaEnregistree) {
+    alertes.push(
+      "Réévaluation déjà enregistrée. Les soldes USD n’ont pas été convertis."
+    );
+  }
+
+  return {
+    dateTaux: opts.dateTaux,
+    tauxAchatUsd: taux,
+    lignes,
+    totalEcartCdf,
+    aEnregistrer,
+    dejaEnregistree,
+    alertes,
+  };
+}
+
+export function pieceReevaluation(code: string): string {
+  return `REEVAL-${code}`;
+}
+
+export function messageConfirmationReevaluation(code: string): string {
+  return `réévaluer les devises ${code}`;
+}
+
+/** Lignes CDF de la pièce de réévaluation. Le solde USD n’est pas touché. */
+export function lignesEcritureReevaluation(opts: {
+  lignes: LigneReevaluation[];
+  comptePositionId: string;
+  comptePerteId: string;
+  compteGainId: string;
+}): {
+  compteId: string;
+  libelle: string;
+  debit: number;
+  credit: number;
+  devise: "CDF";
+  axeProjetId?: string;
+}[] {
+  const out: {
+    compteId: string;
+    libelle: string;
+    debit: number;
+    credit: number;
+    devise: "CDF";
+    axeProjetId?: string;
+  }[] = [];
+  for (const l of opts.lignes) {
+    const ecart = roundMoney(l.ecartCdf);
+    if (Math.abs(ecart) < SEUIL_SOLDE) continue;
+    const projet = l.axeProjetId || undefined;
+    const nom = `${l.numero} ${l.libelle}`;
+    if (ecart > 0) {
+      out.push({
+        compteId: opts.comptePositionId,
+        libelle: `Réévaluation ${nom} — position CDF`,
+        debit: ecart,
+        credit: 0,
+        devise: "CDF",
+        axeProjetId: projet,
+      });
+      out.push({
+        compteId: opts.compteGainId,
+        libelle: `Gain de change — ${nom}`,
+        debit: 0,
+        credit: ecart,
+        devise: "CDF",
+        axeProjetId: projet,
+      });
+    } else {
+      const perte = roundMoney(-ecart);
+      out.push({
+        compteId: opts.comptePerteId,
+        libelle: `Perte de change — ${nom}`,
+        debit: perte,
+        credit: 0,
+        devise: "CDF",
+        axeProjetId: projet,
+      });
+      out.push({
+        compteId: opts.comptePositionId,
+        libelle: `Réévaluation ${nom} — position CDF`,
+        debit: 0,
+        credit: perte,
+        devise: "CDF",
+        axeProjetId: projet,
+      });
+    }
+  }
+  return out;
 }
 
 export function datesExerciceSuivant(dateFin: string): {
@@ -311,6 +534,7 @@ export type EtatClotureExercice = {
   } | null;
   journaux: JournalExercice[];
   assistant: AssistantReports | null;
+  reevaluation: ReevaluationDevises | null;
   exerciceSuivant: {
     code: string;
     dateDebut: string;

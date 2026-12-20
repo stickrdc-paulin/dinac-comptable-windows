@@ -2,9 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   construireAssistantReports,
+  construireReevaluationDevises,
   datesExerciceSuivant,
   journauxPourCloture,
   ligneDepuisSolde,
+  lignesEcritureReevaluation,
 } from "./cloture-exercice.ts";
 
 const banque = {
@@ -176,5 +178,92 @@ test("clôture : quatre journaux DINAC, opérations internes regroupées", () =>
       ["OD", "Opérations diverses", 2],
       ["AN", "Reports à-nouveaux", 0],
     ]
+  );
+});
+
+test("chaque report garde le projet d’origine", () => {
+  const assistant = construireAssistantReports({
+    soldes: [
+      { ...banque, axeProjetId: "p1", projetCode: "PRJ-A" },
+      { ...fonds, axeProjetId: "p1", projetCode: "PRJ-A" },
+      {
+        ...caisseCdf,
+        compteId: "ca2",
+        axeProjetId: "p2",
+        projetCode: "PRJ-B",
+      },
+      { ...fondsCdf, axeProjetId: "p2", projetCode: "PRJ-B" },
+    ],
+    compteResultat: { id: "r", numero: "165000", libelle: "Fonds non consommés" },
+  });
+  assert.equal(assistant.pret, true);
+  const usd = assistant.pieces.find((p) => p.devise === "USD");
+  const cdf = assistant.pieces.find((p) => p.devise === "CDF");
+  assert.ok(usd);
+  assert.ok(cdf);
+  assert.equal(
+    usd.lignes.every((l) => l.projetCode === "PRJ-A" && l.axeProjetId === "p1"),
+    true
+  );
+  assert.equal(
+    cdf.lignes.every((l) => l.projetCode === "PRJ-B" && l.axeProjetId === "p2"),
+    true
+  );
+});
+
+test("réévaluation : solde USD inchangé, écart seulement en CDF", () => {
+  const reeval = construireReevaluationDevises({
+    soldes: [
+      {
+        ...banque,
+        contrevaleurCdf: 2300000,
+        axeProjetId: "p1",
+        projetCode: "PRJ-DN03",
+      },
+      caisseCdf,
+    ],
+    dateTaux: "2026-12-31",
+    tauxAchatUsd: 2400,
+  });
+  assert.equal(reeval.lignes.length, 1);
+  assert.equal(reeval.lignes[0].soldeUsd, 1000);
+  assert.equal(reeval.lignes[0].devise, "USD");
+  assert.equal(reeval.lignes[0].contrevaleurEnregistree, 2300000);
+  assert.equal(reeval.lignes[0].contrevaleurCloture, 2400000);
+  assert.equal(reeval.lignes[0].ecartCdf, 100000);
+  assert.equal(reeval.aEnregistrer, true);
+  const piece = lignesEcritureReevaluation({
+    lignes: reeval.lignes,
+    comptePositionId: "pos",
+    comptePerteId: "perte",
+    compteGainId: "gain",
+  });
+  assert.equal(piece.every((l) => l.devise === "CDF"), true);
+  assert.equal(
+    piece.some((l) => l.devise === "USD"),
+    false
+  );
+  const debit = piece.reduce((n, l) => n + l.debit, 0);
+  const credit = piece.reduce((n, l) => n + l.credit, 0);
+  assert.equal(debit, 100000);
+  assert.equal(credit, 100000);
+});
+
+test("réévaluation au même taux : aucun écart, CDF hors tableau", () => {
+  const reeval = construireReevaluationDevises({
+    soldes: [
+      { ...banque, contrevaleurCdf: 2300000 },
+      { ...fonds, debit: 0, credit: 1000, contrevaleurCdf: -2300000 },
+      caisseCdf,
+    ],
+    dateTaux: "2026-12-31",
+    tauxAchatUsd: 2300,
+  });
+  assert.equal(reeval.lignes.length, 2);
+  assert.equal(reeval.totalEcartCdf, 0);
+  assert.equal(reeval.aEnregistrer, false);
+  assert.equal(
+    reeval.lignes.every((l) => l.devise === "USD" && l.ecartCdf === 0),
+    true
   );
 });

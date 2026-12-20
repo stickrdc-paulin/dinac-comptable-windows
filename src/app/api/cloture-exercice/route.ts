@@ -4,8 +4,8 @@ import { lireEtatClotureExercice } from "@/lib/cloture-exercice-db";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const user = await getCurrentUser();
+export async function GET(req: Request) {
+  const user = await getCurrentUser(req);
   if (!user) {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }

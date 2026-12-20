@@ -11,6 +11,12 @@ function fmt(n: number, devise: DeviseCode) {
   return formatMontantDevise(n, devise);
 }
 
+function fmtSoldeUsd(n: number) {
+  const montant = formatMontantDevise(Math.abs(n), "USD");
+  if (Math.abs(n) < 0.005) return montant;
+  return `${montant} ${n > 0 ? "débiteur" : "créditeur"}`;
+}
+
 export function ClotureExerciceClient({
   initial,
   canClose,
@@ -20,6 +26,7 @@ export function ClotureExerciceClient({
 }) {
   const router = useRouter();
   const [etat, setEtat] = useState(initial);
+  const [confirmReeval, setConfirmReeval] = useState("");
   const [confirmJournaux, setConfirmJournaux] = useState("");
   const [confirmOuverture, setConfirmOuverture] = useState("");
   const [message, setMessage] = useState("");
@@ -37,6 +44,8 @@ export function ClotureExerciceClient({
           return l.libelle;
         case "devise":
           return l.devise;
+        case "projet":
+          return l.projetCode || "";
         case "debit":
           return l.debit;
         case "credit":
@@ -46,6 +55,37 @@ export function ClotureExerciceClient({
       }
     },
     { debit: "nombre", credit: "nombre" }
+  );
+
+  const lignesReeval = etat.reevaluation?.lignes || [];
+  const triReeval = useTriTableau(
+    lignesReeval,
+    (l, cle) => {
+      switch (cle) {
+        case "numero":
+          return l.numero;
+        case "libelle":
+          return l.libelle;
+        case "projet":
+          return l.projetCode || "";
+        case "soldeUsd":
+          return l.soldeUsd;
+        case "enregistree":
+          return l.contrevaleurEnregistree;
+        case "cloture":
+          return l.contrevaleurCloture;
+        case "ecart":
+          return l.ecartCdf;
+        default:
+          return "";
+      }
+    },
+    {
+      soldeUsd: "nombre",
+      enregistree: "nombre",
+      cloture: "nombre",
+      ecart: "nombre",
+    }
   );
 
   async function poster(url: string, confirmation: string) {
@@ -76,6 +116,7 @@ export function ClotureExerciceClient({
 
   const exercice = etat.exercice;
   const assistant = etat.assistant;
+  const reevaluation = etat.reevaluation;
   const suivant = etat.exerciceSuivant;
 
   return (
@@ -104,7 +145,128 @@ export function ClotureExerciceClient({
       </div>
 
       <div className="panel">
-        <h2>1. Clôture des journaux</h2>
+        <h2>1. Réévaluation des devises</h2>
+        <p className="page-sub">
+          Les soldes USD restent en USD. La contrevaleur CDF déjà enregistrée
+          est comparée au taux d’achat de clôture. L’écart, s’il existe, est
+          une pièce CDF sur la position de change. Aucune conversion du solde
+          natif.
+        </p>
+        {reevaluation ? (
+          <>
+            <p>
+              Taux d’achat de clôture au {reevaluation.dateTaux} :{" "}
+              <strong>
+                {reevaluation.tauxAchatUsd
+                  ? `${reevaluation.tauxAchatUsd.toLocaleString("fr-FR")} CDF pour 1 USD`
+                  : "absent"}
+              </strong>
+              {" · "}
+              Écart total : <strong>{fmt(reevaluation.totalEcartCdf, "CDF")}</strong>
+            </p>
+            {reevaluation.alertes.length > 0 ? (
+              <ul>
+                {reevaluation.alertes.map((a) => (
+                  <li key={a}>{a}</li>
+                ))}
+              </ul>
+            ) : (
+              <p>Écart à enregistrer. Rien n’est encore écrit dans les livres.</p>
+            )}
+            <table className="table">
+              <thead>
+                <tr>
+                  <ThTri cle="numero" tri={triReeval.tri} onTri={triReeval.changerTri}>
+                    Compte
+                  </ThTri>
+                  <ThTri cle="libelle" tri={triReeval.tri} onTri={triReeval.changerTri}>
+                    Libellé
+                  </ThTri>
+                  <ThTri cle="projet" tri={triReeval.tri} onTri={triReeval.changerTri}>
+                    Projet
+                  </ThTri>
+                  <ThTri
+                    cle="soldeUsd"
+                    tri={triReeval.tri}
+                    onTri={triReeval.changerTri}
+                    className="num"
+                  >
+                    Solde USD
+                  </ThTri>
+                  <ThTri
+                    cle="enregistree"
+                    tri={triReeval.tri}
+                    onTri={triReeval.changerTri}
+                    className="num"
+                  >
+                    Contrevaleur enregistrée
+                  </ThTri>
+                  <ThTri
+                    cle="cloture"
+                    tri={triReeval.tri}
+                    onTri={triReeval.changerTri}
+                    className="num"
+                  >
+                    Contrevaleur de clôture
+                  </ThTri>
+                  <ThTri
+                    cle="ecart"
+                    tri={triReeval.tri}
+                    onTri={triReeval.changerTri}
+                    className="num"
+                  >
+                    Écart CDF
+                  </ThTri>
+                </tr>
+              </thead>
+              <tbody>
+                {triReeval.lignesTriees.map((l, i) => (
+                  <tr key={`${l.compteId}-${l.projetCode || ""}-${l.tiersId || ""}-${i}`}>
+                    <td>{l.numero}</td>
+                    <td>{l.libelle}</td>
+                    <td>{l.projetCode || "—"}</td>
+                    <td className="num">{fmtSoldeUsd(l.soldeUsd)}</td>
+                    <td className="num">{fmt(l.contrevaleurEnregistree, "CDF")}</td>
+                    <td className="num">{fmt(l.contrevaleurCloture, "CDF")}</td>
+                    <td className="num">{fmt(l.ecartCdf, "CDF")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {canClose &&
+            exercice &&
+            !exercice.journauxClotures &&
+            reevaluation.aEnregistrer ? (
+              <form
+                onSubmit={(e: FormEvent) => {
+                  e.preventDefault();
+                  void poster("/api/cloture-exercice/reevaluer", confirmReeval);
+                }}
+                style={{ marginTop: "1rem" }}
+              >
+                <label>
+                  Pour confirmer, saisir : réévaluer les devises {exercice.code}
+                  <input
+                    value={confirmReeval}
+                    onChange={(e) => setConfirmReeval(e.target.value)}
+                    autoComplete="off"
+                  />
+                </label>
+                <div style={{ marginTop: "0.75rem" }}>
+                  <button className="btn" type="submit" disabled={busy}>
+                    Enregistrer la réévaluation
+                  </button>
+                </div>
+              </form>
+            ) : null}
+          </>
+        ) : (
+          <p>Aucune réévaluation à préparer.</p>
+        )}
+      </div>
+
+      <div className="panel">
+        <h2>2. Clôture des journaux</h2>
         <p className="page-sub">
           Une fois les journaux clos, plus aucune pièce n’est acceptée sur cet
           exercice. Les livres déjà enregistrés restent consultables.
@@ -162,12 +324,13 @@ export function ClotureExerciceClient({
       </div>
 
       <div className="panel">
-        <h2>2. Assistant de reports à-nouveaux</h2>
+        <h2>3. Assistant de reports à-nouveaux</h2>
         <p className="page-sub">
           Les comptes de bilan (classes 1 à 5) sont reportés dans leur devise
-          native. Les charges et les produits ne sont pas reportés. Un résultat
-          non nul est porté au compte SYCEBNL de fin d’exercice, dans la même
-          devise. Une pièce CDF et une pièce USD, chacune équilibrée.
+          native. Chaque ligne garde le projet d’origine. Les charges et les
+          produits ne sont pas reportés. Un résultat non nul est porté au
+          compte SYCEBNL de fin d’exercice, dans la même devise. Une pièce CDF
+          et une pièce USD, chacune équilibrée.
         </p>
         {assistant ? (
           <>
@@ -208,6 +371,9 @@ export function ClotureExerciceClient({
                   <ThTri cle="devise" tri={tri.tri} onTri={tri.changerTri}>
                     Devise
                   </ThTri>
+                  <ThTri cle="projet" tri={tri.tri} onTri={tri.changerTri}>
+                    Projet
+                  </ThTri>
                   <ThTri
                     cle="debit"
                     tri={tri.tri}
@@ -228,10 +394,11 @@ export function ClotureExerciceClient({
               </thead>
               <tbody>
                 {tri.lignesTriees.map((l, i) => (
-                  <tr key={`${l.compteId}-${l.devise}-${l.tiersId || ""}-${i}`}>
+                  <tr key={`${l.compteId}-${l.devise}-${l.projetCode || ""}-${l.tiersId || ""}-${i}`}>
                     <td>{l.numero}</td>
                     <td>{l.libelle}</td>
                     <td>{l.devise}</td>
+                    <td>{l.projetCode || "—"}</td>
                     <td className="num">{fmt(l.debit, l.devise)}</td>
                     <td className="num">{fmt(l.credit, l.devise)}</td>
                   </tr>
@@ -245,7 +412,7 @@ export function ClotureExerciceClient({
       </div>
 
       <div className="panel">
-        <h2>3. Ouverture de l’exercice suivant</h2>
+        <h2>4. Ouverture de l’exercice suivant</h2>
         {suivant ? (
           <p>
             Exercice suivant proposé : <strong>{suivant.code}</strong> (
@@ -258,8 +425,8 @@ export function ClotureExerciceClient({
         <p className="muted">
           L’ouverture clôt l’exercice en cours et enregistre les reports
           à-nouveaux au premier jour du nouvel exercice, journal Reports
-          à-nouveaux. Les soldes CDF restent en CDF, les soldes USD restent en
-          USD.
+          à-nouveaux. Chaque ligne reprend le projet d’origine. Les soldes CDF
+          restent en CDF, les soldes USD restent en USD.
         </p>
         {canClose &&
         exercice?.journauxClotures &&
@@ -299,8 +466,9 @@ export function ClotureExerciceClient({
       {message ? <p>{message}</p> : null}
       {!canClose ? (
         <p className="muted">
-          Consultation seule. La clôture des journaux et l’ouverture de
-          l’exercice suivant sont réservées à l’Ordonnateur et au Validateur.
+          Consultation seule. La réévaluation, la clôture des journaux et
+          l’ouverture de l’exercice suivant sont réservées à l’Ordonnateur et
+          au Validateur.
         </p>
       ) : null}
     </>

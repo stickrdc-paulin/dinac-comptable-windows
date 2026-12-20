@@ -55,6 +55,8 @@ export type LigneSaisie = {
   taux_cdf?: number;
   montant_saisi?: number;
   devise_saisie?: string;
+  /** Projet d’origine de la ligne. Sinon, le projet de la pièce. */
+  axeProjetId?: string;
 };
 
 export function roundMoney(n: number) {
@@ -105,6 +107,11 @@ export async function createEcritureEquilibree(input: {
    * sans garde de fonds ni neutralisation 462→702.
    */
   reportsAnouveau?: boolean;
+  /**
+   * Réévaluation des devises : contrevaleur CDF seulement.
+   * Le solde USD reste en USD. Journaux encore ouverts.
+   */
+  reevaluationDevises?: boolean;
 }) {
   assertCanalJournal(input.canal);
   await ensureSycebnlSchema();
@@ -432,7 +439,7 @@ export async function createEcritureEquilibree(input: {
       const d = normalizeDevise(row.devise);
       soldesAvant.set(`${row.compte_id}:${d}`, Number(row.solde || 0));
     }
-    const fondsCheck = input.reportsAnouveau
+    const fondsCheck = input.reportsAnouveau || input.reevaluationDevises
       ? { ok: true as const, detail: "" }
       : controlerFondsPrealables({
       lignes: lignesEnrichies.map((l) => ({
@@ -477,6 +484,7 @@ export async function createEcritureEquilibree(input: {
     if (
       !input.ecritureChange &&
       !input.reportsAnouveau &&
+      !input.reevaluationDevises &&
       Object.keys(impactProjet).length > 0
     ) {
       const soldesProjet = await getSoldesFondsParProjets(exercice.rows[0].id);
@@ -550,7 +558,7 @@ export async function createEcritureEquilibree(input: {
           roundMoney(l.debit),
           roundMoney(l.credit),
           l.tiersId || null,
-          input.axeProjetId || null,
+          l.axeProjetId || input.axeProjetId || null,
           input.axeFondsId || null,
           input.axeBailleurId || null,
           l.devise || "CDF",
@@ -761,7 +769,11 @@ export async function createEcritureEquilibree(input: {
     );
     const chargesEx = roundMoney(Number(qpCtrl.rows[0]?.charges || 0));
     const quoteEx = roundMoney(Number(qpCtrl.rows[0]?.quote || 0));
-    if (!input.reportsAnouveau && quoteEx - Math.max(0, chargesEx) > 0.009) {
+    if (
+      !input.reportsAnouveau &&
+      !input.reevaluationDevises &&
+      quoteEx - Math.max(0, chargesEx) > 0.009
+    ) {
       throw new Error("QUOTE_PART_SANS_EMPLOI");
     }
 
