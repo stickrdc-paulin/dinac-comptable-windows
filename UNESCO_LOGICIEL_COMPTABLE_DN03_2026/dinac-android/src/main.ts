@@ -13,6 +13,7 @@ import {
 import {
   bindTableSort,
   htmlAuxiliaireLettrage,
+  journalLibelleAvecCode,
   journalPourEnregistrement,
   journauxVisiblesSaisie,
   libelleJournalAffiche,
@@ -22,6 +23,13 @@ import {
   proposerPreLettrage,
   type GroupeLettrage,
 } from "./alignement";
+import {
+  htmlEtatsSuivi,
+  htmlLettrageComptes,
+  htmlRelances,
+  mouvementsDuCompte,
+  type VueSuivi,
+} from "./suivi-local";
 
 /** Parité web / Windows — mêmes groupes et libellés métier FR (réf. Sage). */
 const NAV_GROUPS = [
@@ -35,7 +43,9 @@ const NAV_GROUPS = [
     label: "Saisie",
     items: [
       { id: "ecritures", label: "Saisie d'écritures" },
+      { id: "saisie-assistee", label: "Saisie assistée" },
       { id: "echeances", label: "Échéances et retards" },
+      { id: "cloture-exercice", label: "Clôture d’exercice" },
     ],
   },
   {
@@ -46,8 +56,11 @@ const NAV_GROUPS = [
       { id: "grand-livre", label: "Grand livre" },
       { id: "balance", label: "Balance" },
       { id: "tiers", label: "Auxiliaire (tiers)" },
+      { id: "lettrage-comptes", label: "Lettrage des comptes" },
+      { id: "relances", label: "Relances" },
       { id: "banque", label: "Rapprochement bancaire" },
       { id: "etats", label: "États financiers" },
+      { id: "etats-suivi", label: "États de suivi" },
     ],
   },
   {
@@ -92,13 +105,18 @@ type ModuleId =
   | "parametres-projets"
   | "a-propos"
   | "ecritures"
+  | "saisie-assistee"
   | "echeances"
+  | "cloture-exercice"
   | "journaux"
   | "grand-livre"
   | "balance"
   | "tiers"
+  | "lettrage-comptes"
+  | "relances"
   | "banque"
   | "etats"
+  | "etats-suivi"
   | "rh"
   | "utilisateurs"
   | "tracabilite"
@@ -114,13 +132,18 @@ const MODULE_LABEL: Record<ModuleId, string> = {
   "parametres-projets": "Projets (fonds)",
   "a-propos": "À propos",
   ecritures: "Saisie d'écritures",
+  "saisie-assistee": "Saisie assistée",
   echeances: "Échéances et retards",
+  "cloture-exercice": "Clôture d’exercice",
   journaux: "Journaux",
   "grand-livre": "Grand livre",
   balance: "Balance",
   tiers: "Auxiliaire (tiers)",
+  "lettrage-comptes": "Lettrage des comptes",
+  relances: "Relances",
   banque: "Rapprochement bancaire",
   etats: "États financiers",
+  "etats-suivi": "États de suivi",
   rh: "RH — paiements agents",
   utilisateurs: "Droits / utilisateurs",
   tracabilite: "Traçabilité",
@@ -152,6 +175,15 @@ let auxiliaireEcartes: { ligneId: string; motif: string }[] = [];
 let echeancesCache: Record<string, unknown> | null = null;
 let tauxCache: Record<string, unknown> | null = null;
 let budgetCache: Record<string, unknown> | null = null;
+let suiviVue: VueSuivi = "balance-tiers";
+let suiviTiersId = "";
+let lettrageCompteId = "";
+let lettrageCompteProposition = "";
+let lettrageCompteGroupes: { ligneIds: string[]; code: string }[] = [];
+let clotureCache: Record<string, unknown> | null = null;
+let clotureEchec = false;
+let clotureEnCours = false;
+let assisteeCache: { brouillard?: unknown[]; modeles?: unknown[]; abonnements?: unknown[] } | null = null;
 let latestRemoteVersion: string | null = null;
 
 function esc(s: string) {
@@ -403,7 +435,7 @@ function moduleBody(): string {
           .slice(0, 40)
           .map(
             (e: any) =>
-              `<tr><td>${esc(e.date_ecriture || e.date || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(libelleJournalAffiche(e.journal_code || e.journal || ""))}</td></tr>`
+              `<tr><td>${esc(e.date_ecriture || e.date || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(journalLibelleAvecCode(e.journal_code || e.journal || ""))}</td></tr>`
           )
           .join("") || "<tr><td colspan=3>Aucune écriture en cache.</td></tr>"
       }</tbody></table>`;
@@ -453,7 +485,7 @@ function moduleBody(): string {
         .map((e: any) => {
           const debit = (e.lignes || []).reduce((acc: number, l: any) => acc + Number(l.debit || 0), 0);
           const devise = String((e.lignes || []).find((l: any) => l.devise)?.devise || "CDF").toUpperCase();
-          return `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(libelleJournalAffiche(e.journal_code || selectedPorte))}</td><td class="num">${esc(String(e.numero || ""))}</td><td>${esc(e.libelle || "")}</td><td class="num">${moneyDev(debit, devise)}</td></tr>`;
+          return `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(journalLibelleAvecCode(e.journal_code || selectedPorte))}</td><td class="num">${esc(String(e.numero || ""))}</td><td>${esc(e.libelle || "")}</td><td class="num">${moneyDev(debit, devise)}</td></tr>`;
         })
         .join("") || `<tr><td colspan="5">Aucune pièce</td></tr>`}</tbody></table>`;
   }
@@ -708,6 +740,80 @@ function moduleBody(): string {
       <button type="button" id="btn-day">Exporter le jour</button>
     </div>
     <p class="hint">Fichier JSON dans Documents, partageable (WhatsApp, Drive…).</p>`;
+  }
+
+  if (moduleId === "relances") {
+    return htmlRelances(s, esc, moneyDev);
+  }
+
+  if (moduleId === "etats-suivi") {
+    return htmlEtatsSuivi(s, suiviVue, suiviTiersId, esc, moneyDev, journalLibelleAvecCode);
+  }
+
+  if (moduleId === "lettrage-comptes") {
+    const canWrite = ["administrateur", "validateur", "saisie"].includes(user?.role || "");
+    return htmlLettrageComptes(
+      s,
+      lettrageCompteId,
+      lettrageCompteProposition,
+      canWrite,
+      esc,
+      moneyDev,
+      journalLibelleAvecCode
+    );
+  }
+
+  if (moduleId === "cloture-exercice") {
+    const etat = clotureCache || {};
+    const exercice = (etat.exercice || {}) as { libelle?: string; code?: string; journauxClotures?: boolean };
+    const canClose = ["administrateur", "validateur"].includes(user?.role || "");
+    return `<h2>Clôture d’exercice</h2>
+      <p class="hint">Clôturer les journaux, préparer les reports à-nouveaux, puis ouvrir l’exercice suivant. CDF et USD restent séparés.</p>
+      ${online ? "" : `<p class="hint">Internet requis pour lire l’état de clôture.</p>`}
+      <p>Exercice : <strong>${esc(String(exercice.libelle || exercice.code || "—"))}</strong></p>
+      <p>Journaux : <strong>${exercice.journauxClotures ? "clos" : "ouverts"}</strong></p>
+      <button type="button" class="secondary" id="btn-load-cloture">Actualiser</button>
+      ${
+        canClose
+          ? `<form id="f-cloture-journaux">
+              <label>Phrase de confirmation</label>
+              <input name="confirmation" autocomplete="off"/>
+              <button type="submit">Clôturer les journaux</button>
+            </form>`
+          : `<p class="hint">Consultation seule.</p>`
+      }`;
+  }
+
+  if (moduleId === "saisie-assistee") {
+    const brouillard = (assisteeCache?.brouillard || []) as { libelle?: string; date_ecriture?: string; journal_code?: string }[];
+    const modeles = (assisteeCache?.modeles || []) as { code?: string; libelle?: string; journal_code?: string }[];
+    const abonnements = (assisteeCache?.abonnements || []) as { libelle?: string; periodicite?: string }[];
+    return `<h2>Saisie assistée</h2>
+      <p class="hint">Brouillard, modèles et abonnements. Une pièce n’entre dans les livres qu’après validation. CDF et USD restent séparés.</p>
+      ${online ? "" : `<p class="hint">Internet requis pour charger le brouillard.</p>`}
+      <button type="button" class="secondary" id="btn-load-assistee">Actualiser</button>
+      <h3>Brouillard</h3>
+      <table><thead><tr><th>Date</th><th>Journal</th><th>Libellé</th></tr></thead>
+      <tbody>${
+        brouillard
+          .map((b) => `<tr><td>${esc(b.date_ecriture || "")}</td><td>${esc(journalLibelleAvecCode(b.journal_code || ""))}</td><td>${esc(b.libelle || "")}</td></tr>`)
+          .join("") || `<tr><td colspan="3">Aucune pièce au brouillard.</td></tr>`
+      }</tbody></table>
+      <h3>Modèles</h3>
+      <table><thead><tr><th>Code</th><th>Libellé</th><th>Journal</th></tr></thead>
+      <tbody>${
+        modeles
+          .map((m) => `<tr><td>${esc(m.code || "")}</td><td>${esc(m.libelle || "")}</td><td>${esc(journalLibelleAvecCode(m.journal_code || ""))}</td></tr>`)
+          .join("") || `<tr><td colspan="3">Aucun modèle.</td></tr>`
+      }</tbody></table>
+      <h3>Abonnements</h3>
+      <table><thead><tr><th>Libellé</th><th>Périodicité</th></tr></thead>
+      <tbody>${
+        abonnements
+          .map((a) => `<tr><td>${esc(a.libelle || "")}</td><td>${esc(a.periodicite || "")}</td></tr>`)
+          .join("") || `<tr><td colspan="2">Aucun abonnement.</td></tr>`
+      }</tbody></table>
+      <p class="hint">La validation d’une pièce se fait sur le web. Cet écran ne l’enregistre pas tout seul.</p>`;
   }
 
   return `<p class="hint">Module indisponible.</p>`;
@@ -981,7 +1087,152 @@ function renderApp() {
   bindTableSort(document.querySelector(".panel"), moduleId);
 }
 
+async function loadCloture(force: boolean) {
+  if (!online) return;
+  if (!force && (clotureCache || clotureEchec)) return;
+  if (clotureEnCours) return;
+  if (force) clotureEchec = false;
+  clotureEnCours = true;
+  try {
+    const res = await api.request("/api/cloture-exercice");
+    if (!res.ok) {
+      clotureEchec = true;
+      error = (res.data && res.data.erreur) || "Impossible de lire la clôture.";
+      render();
+      return;
+    }
+    clotureEchec = false;
+    clotureCache = (res.data || res || {}) as Record<string, unknown>;
+    render();
+  } finally {
+    clotureEnCours = false;
+  }
+}
+
+async function loadAssistee(force: boolean) {
+  if (!online) return;
+  if (assisteeCache && !force) return;
+  const [brouillard, modeles, abonnements] = await Promise.all([
+    api.request("/api/saisie-assistee/brouillard"),
+    api.request("/api/saisie-assistee/modeles"),
+    api.request("/api/saisie-assistee/abonnements"),
+  ]);
+  assisteeCache = {
+    brouillard: (brouillard.data || brouillard).brouillard || [],
+    modeles: (modeles.data || modeles).modeles || [],
+    abonnements: (abonnements.data || abonnements).abonnements || [],
+  };
+  render();
+}
+
 function bindAlignementEvents() {
+  document.querySelectorAll(".btn-suivi-vue").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      suiviVue = ((btn as HTMLElement).getAttribute("data-vue") || "balance-tiers") as VueSuivi;
+      render();
+    });
+  });
+  const suiviTiers = document.getElementById("suivi-tiers") as HTMLSelectElement | null;
+  suiviTiers?.addEventListener("change", () => {
+    suiviTiersId = suiviTiers.value || "";
+    render();
+  });
+  const lettrageCompte = document.getElementById("lettrage-compte") as HTMLSelectElement | null;
+  lettrageCompte?.addEventListener("change", () => {
+    lettrageCompteId = lettrageCompte.value || "";
+    lettrageCompteProposition = "";
+    lettrageCompteGroupes = [];
+    render();
+  });
+  document.getElementById("btn-proposer-compte")?.addEventListener("click", () => {
+    if (!snap || !lettrageCompteId) {
+      error = "Choisissez un compte.";
+      render();
+      return;
+    }
+    const mouvements = mouvementsDuCompte(snap, lettrageCompteId).map((m) => ({
+      ligneId: m.ligneId,
+      date: m.date,
+      debit: m.debit,
+      credit: m.credit,
+      devise: m.devise,
+      lettrage: m.lettrage || null,
+      libelle: m.libelle,
+      libellePiece: m.libelle,
+      piece: m.piece || null,
+      numero: m.numero,
+      tiersId: m.tiersId,
+      journal: m.journal,
+    }));
+    const propose = proposerLettrageAuto(mouvements);
+    lettrageCompteGroupes = (propose.groupes || []).map((g) => ({
+      ligneIds: g.ligneIds,
+      code: g.code,
+    }));
+    lettrageCompteProposition =
+      lettrageCompteGroupes.length > 0
+        ? `${lettrageCompteGroupes.length} rapprochement(s) proposé(s). Rien n’a été écrit.`
+        : "Aucun rapprochement proposé. Rien n’a été écrit.";
+    error = "";
+    render();
+  });
+  document.getElementById("btn-lettrer-compte")?.addEventListener("click", async () => {
+    if (!online) {
+      error = "Internet requis pour lettrer.";
+      render();
+      return;
+    }
+    if (!lettrageCompteId || lettrageCompteGroupes.length === 0) {
+      error = "Proposez d’abord les rapprochements.";
+      render();
+      return;
+    }
+    for (const g of lettrageCompteGroupes) {
+      const res = await api.request("/api/lettrage-comptes", {
+        method: "POST",
+        body: JSON.stringify({ compteId: lettrageCompteId, ligneIds: g.ligneIds, code: g.code }),
+      });
+      if (!res.ok) {
+        error = (res.data && res.data.erreur) || "Lettrage refusé.";
+        render();
+        return;
+      }
+    }
+    message = "Rapprochements lettrés.";
+    lettrageCompteProposition = "";
+    lettrageCompteGroupes = [];
+    await doSync();
+    render();
+  });
+  document.getElementById("btn-load-cloture")?.addEventListener("click", () => {
+    void loadCloture(true);
+  });
+  if (moduleId === "cloture-exercice" && online && !clotureCache && !clotureEchec) void loadCloture(false);
+  document.getElementById("f-cloture-journaux")?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!online) {
+      error = "Internet requis pour clôturer les journaux.";
+      render();
+      return;
+    }
+    const confirmation = String(new FormData(ev.target as HTMLFormElement).get("confirmation") || "");
+    const res = await api.request("/api/cloture-exercice/journaux", {
+      method: "POST",
+      body: JSON.stringify({ confirmation }),
+    });
+    if (!res.ok) {
+      error = (res.data && res.data.erreur) || "Clôture refusée.";
+      render();
+      return;
+    }
+    message = "Journaux clos.";
+    clotureCache = null;
+    await loadCloture(true);
+  });
+  document.getElementById("btn-load-assistee")?.addEventListener("click", () => {
+    void loadAssistee(true);
+  });
+  if (moduleId === "saisie-assistee" && online && !assisteeCache) void loadAssistee(false);
   const jnlFilter = document.getElementById("jnl-filter") as HTMLSelectElement | null;
   jnlFilter?.addEventListener("change", () => {
     journalFilterPorte = jnlFilter.value || null;

@@ -2,6 +2,7 @@ import { getSoldesFondsParProjetsLocal } from "./projet-fonds";
 import {
   bindTableSort,
   htmlAuxiliaireLettrage,
+  journalLibelleAvecCode,
   journalPourEnregistrement,
   journauxVisiblesSaisie,
   libelleJournalAffiche,
@@ -11,6 +12,13 @@ import {
   proposerPreLettrage,
   type GroupeLettrage,
 } from "./alignement";
+import {
+  htmlEtatsSuivi,
+  htmlLettrageComptes,
+  htmlRelances,
+  mouvementsDuCompte,
+  type VueSuivi,
+} from "./suivi-local";
 
 type User = { id: string; login: string; nomComplet: string; role: string };
 
@@ -18,13 +26,18 @@ type User = { id: string; login: string; nomComplet: string; role: string };
 const MODULES = [
   { id: "accueil", label: "Accueil", groupe: "accueil" },
   { id: "ecritures", label: "Saisie d'écritures", groupe: "saisie" },
+  { id: "saisie-assistee", label: "Saisie assistée", groupe: "saisie" },
   { id: "echeances", label: "Échéances et retards", groupe: "saisie" },
+  { id: "cloture-exercice", label: "Clôture d’exercice", groupe: "saisie" },
   { id: "journaux", label: "Journaux", groupe: "consultation" },
   { id: "grand-livre", label: "Grand livre", groupe: "consultation" },
   { id: "balance", label: "Balance", groupe: "consultation" },
   { id: "auxiliaire", label: "Auxiliaire (tiers)", groupe: "consultation" },
+  { id: "lettrage-comptes", label: "Lettrage des comptes", groupe: "consultation" },
+  { id: "relances", label: "Relances", groupe: "consultation" },
   { id: "banque", label: "Rapprochement bancaire", groupe: "consultation" },
   { id: "etats", label: "États financiers", groupe: "consultation" },
+  { id: "etats-suivi", label: "États de suivi", groupe: "consultation" },
   { id: "plan", label: "Plan SYCEBNL", groupe: "parametres" },
   { id: "parametres-rh", label: "Paramètres RH", groupe: "parametres" },
   { id: "parametres-change", label: "Taux de change", groupe: "parametres" },
@@ -66,6 +79,15 @@ let auxiliaireMode: "pre" | "auto" | null = null;
 let auxiliaireGroupes: GroupeLettrage[] | null = null;
 let auxiliaireEcartes: { ligneId: string; motif: string }[] = [];
 let echeancesCache: Record<string, unknown> | null = null;
+let suiviVue: VueSuivi = "balance-tiers";
+let suiviTiersId = "";
+let lettrageCompteId = "";
+let lettrageCompteProposition = "";
+let lettrageCompteGroupes: { ligneIds: string[]; code: string }[] = [];
+let clotureCache: Record<string, unknown> | null = null;
+let clotureEchec = false;
+let clotureEnCours = false;
+let assisteeCache: { brouillard?: unknown[]; modeles?: unknown[]; abonnements?: unknown[] } | null = null;
 let snap: Awaited<ReturnType<typeof window.dinac.snapshot>> | null = null;
 /** Anti double-clic / double-submit (login, sync, Plan, écriture). */
 let actionBusy = false;
@@ -178,6 +200,7 @@ function canWriteBudget(role: string | undefined) {
 function canOpenModule(role: string | undefined, id: ModuleId) {
   switch (id) {
     case "ecritures":
+    case "saisie-assistee":
       return canSaisirEcritures(role);
     case "utilisateurs":
       return canManageUsers(role);
@@ -807,7 +830,7 @@ function moduleBody(): string {
       </form>
       <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Journal</th><th>N°</th><th>Libellé</th><th>Pièce</th></tr></thead>
       <tbody>${(s.ecritures || []).slice().reverse().slice(0, 40).map((e: { date_ecriture: string; journal_code: string; numero: number; libelle: string; piece?: string; piece_jointe_nom?: string }) =>
-        `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(libelleJournalAffiche(e.journal_code))}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(e.piece_jointe_nom || e.piece || "—")}</td></tr>`
+        `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(journalLibelleAvecCode(e.journal_code))}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(e.piece_jointe_nom || e.piece || "—")}</td></tr>`
       ).join("")}</tbody></table>`;
   }
 
@@ -884,8 +907,8 @@ function moduleBody(): string {
       </div>
       <section id="print-journaux" class="bilan-doc etat-print-block" data-print-doc="journaux">
         <header class="etat-formel-head">
-          <div class="etat-formel-brand">DINAC · ${esc(libelleJournalAffiche(selectedPorte))}</div>
-          <h3>${esc(libelleJournalAffiche(selectedPorte))}</h3>
+          <div class="etat-formel-brand">DINAC · ${esc(journalLibelleAvecCode(selectedPorte))}</div>
+          <h3>${esc(journalLibelleAvecCode(selectedPorte))}</h3>
           <p class="page-sub">OHADA SYCEBNL — consultation des pièces</p>
         </header>
         <table class="bilan-table"><thead><tr><th>Journal</th><th class="num">Nb</th></tr></thead><tbody>
@@ -904,7 +927,7 @@ function moduleBody(): string {
               e.journal_code || journaux.find((j) => j.id === e.journal_id)?.code || selectedPorte;
             const debit = (e.lignes || []).reduce((acc, l) => acc + Number(l.debit || 0), 0);
             const devise = String((e.lignes || []).find((l) => l.devise)?.devise || "CDF").toUpperCase();
-            return `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(libelleJournalAffiche(journalCode))}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(e.piece_jointe_nom || e.piece || "—")}</td><td class="num">${moneyDev(debit, devise)}</td></tr>`;
+            return `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(journalLibelleAvecCode(journalCode))}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(e.piece_jointe_nom || e.piece || "—")}</td><td class="num">${moneyDev(debit, devise)}</td></tr>`;
           })
           .join("") || `<tr><td colspan="6">Aucune pièce</td></tr>`}</tbody></table>
         <footer class="etat-formel-foot">DINAC Comptable — journal SYCEBNL</footer>
@@ -1072,7 +1095,7 @@ function moduleBody(): string {
       <h3 style="margin-top:1rem">Écritures trésorerie (cl. 5)</h3>
       <table><thead><tr><th>Date</th><th>Journal</th><th>Compte</th><th>Libellé</th><th class="num">D</th><th class="num">C</th><th>Pointé</th>${canWrite ? `<th class="no-print"></th>` : ""}</tr></thead>
       <tbody>${mvt.map((r) =>
-        `<tr><td>${esc(r.date)}</td><td>${esc(libelleJournalAffiche(r.journal))}</td><td class="num">${esc(r.compte)}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.debit)}</td><td class="num">${money(r.credit)}</td><td>${r.pointe ? "oui" : "non"}</td>
+        `<tr><td>${esc(r.date)}</td><td>${esc(journalLibelleAvecCode(r.journal))}</td><td class="num">${esc(r.compte)}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.debit)}</td><td class="num">${money(r.credit)}</td><td>${r.pointe ? "oui" : "non"}</td>
         ${canWrite ? `<td class="no-print"><button type="button" class="secondary btn-pointe-ligne" data-id="${esc(r.ligne_id)}" data-pointe="${r.pointe ? "0" : "1"}">${r.pointe ? "Dépointer" : "Pointer"}</button></td>` : ""}</tr>`
       ).join("") || `<tr><td colspan="${canWrite ? 8 : 7}">Aucun mouvement classe 5 local.</td></tr>`}</tbody></table>`;
   }
@@ -1488,6 +1511,77 @@ function moduleBody(): string {
       <p class="hint">Guide web : <a href="https://dinac.stickrdc.cd/aide" target="_blank" rel="noreferrer">dinac.stickrdc.cd/aide</a></p>`;
   }
 
+  if (moduleId === "relances") {
+    return htmlRelances(s, esc, moneyDev);
+  }
+
+  if (moduleId === "etats-suivi") {
+    return htmlEtatsSuivi(s, suiviVue, suiviTiersId, esc, moneyDev, journalLibelleAvecCode);
+  }
+
+  if (moduleId === "lettrage-comptes") {
+    return htmlLettrageComptes(
+      s,
+      lettrageCompteId,
+      lettrageCompteProposition,
+      canWriteMetier(user?.role),
+      esc,
+      moneyDev,
+      journalLibelleAvecCode
+    );
+  }
+
+  if (moduleId === "cloture-exercice") {
+    const etat = clotureCache || {};
+    const exercice = (etat.exercice || {}) as { libelle?: string; code?: string; journauxClotures?: boolean };
+    return `<h2>Clôture d’exercice</h2>
+      <p class="page-sub">Clôturer les journaux, préparer les reports à-nouveaux, puis ouvrir l’exercice suivant. CDF et USD restent séparés. Rien n’est enregistré tant que la phrase demandée n’est pas recopiée.</p>
+      ${online ? "" : `<p class="hint">Internet requis pour lire l’état de clôture.</p>`}
+      <p>Exercice : <strong>${esc(String(exercice.libelle || exercice.code || "—"))}</strong></p>
+      <p>Journaux : <strong>${exercice.journauxClotures ? "clos" : "ouverts"}</strong></p>
+      <button type="button" class="secondary" id="btn-load-cloture">Actualiser</button>
+      ${
+        canWriteComptes(user?.role)
+          ? `<form id="f-cloture-journaux" class="grid-2">
+              <div><label>Phrase de confirmation</label><input name="confirmation" autocomplete="off"/></div>
+              <div style="display:flex;align-items:flex-end"><button type="submit">Clôturer les journaux</button></div>
+            </form>`
+          : `<p class="hint">Consultation seule.</p>`
+      }`;
+  }
+
+  if (moduleId === "saisie-assistee") {
+    const brouillard = (assisteeCache?.brouillard || []) as { id?: string; libelle?: string; date_ecriture?: string; journal_code?: string }[];
+    const modeles = (assisteeCache?.modeles || []) as { code?: string; libelle?: string; journal_code?: string }[];
+    const abonnements = (assisteeCache?.abonnements || []) as { libelle?: string; periodicite?: string }[];
+    return `<h2>Saisie assistée</h2>
+      <p class="page-sub">Brouillard, modèles et abonnements. Une pièce n’entre dans les livres qu’après validation. CDF et USD s’équilibrent chacun, sans conversion.</p>
+      ${online ? "" : `<p class="hint">Internet requis pour charger le brouillard.</p>`}
+      <button type="button" class="secondary" id="btn-load-assistee">Actualiser</button>
+      <h3>Brouillard</h3>
+      <table><thead><tr><th>Date</th><th>Journal</th><th>Libellé</th></tr></thead>
+      <tbody>${
+        brouillard
+          .map((b) => `<tr><td>${esc(b.date_ecriture || "")}</td><td>${esc(journalLibelleAvecCode(b.journal_code || ""))}</td><td>${esc(b.libelle || "")}</td></tr>`)
+          .join("") || `<tr><td colspan="3">Aucune pièce au brouillard.</td></tr>`
+      }</tbody></table>
+      <h3>Modèles</h3>
+      <table><thead><tr><th>Code</th><th>Libellé</th><th>Journal</th></tr></thead>
+      <tbody>${
+        modeles
+          .map((m) => `<tr><td>${esc(m.code || "")}</td><td>${esc(m.libelle || "")}</td><td>${esc(journalLibelleAvecCode(m.journal_code || ""))}</td></tr>`)
+          .join("") || `<tr><td colspan="3">Aucun modèle.</td></tr>`
+      }</tbody></table>
+      <h3>Abonnements</h3>
+      <table><thead><tr><th>Libellé</th><th>Périodicité</th></tr></thead>
+      <tbody>${
+        abonnements
+          .map((a) => `<tr><td>${esc(a.libelle || "")}</td><td>${esc(a.periodicite || "")}</td></tr>`)
+          .join("") || `<tr><td colspan="2">Aucun abonnement.</td></tr>`
+      }</tbody></table>
+      <p class="hint">La validation d’une pièce se fait sur le web, pièce par pièce. Cet écran ne l’enregistre pas tout seul.</p>`;
+  }
+
   return "";
 }
 
@@ -1895,7 +1989,7 @@ function bindModuleEvents() {
       const out = document.getElementById("gl-out")!;
       out.innerHTML = `<table class="bilan-table"><thead><tr><th>Date</th><th>Jnl</th><th>Libellé</th><th class="num">D</th><th class="num">C</th><th class="num">Cumul</th></tr></thead><tbody>
         ${rows.map((r: { date: string; journal: string; libelle: string; debit: number; credit: number; cumul: number }) =>
-          `<tr><td>${esc(r.date)}</td><td>${esc(libelleJournalAffiche(r.journal))}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.debit)}</td><td class="num">${money(r.credit)}</td><td class="num">${money(r.cumul)}</td></tr>`
+          `<tr><td>${esc(r.date)}</td><td>${esc(journalLibelleAvecCode(r.journal))}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.debit)}</td><td class="num">${money(r.credit)}</td><td class="num">${money(r.cumul)}</td></tr>`
         ).join("") || `<tr><td colspan="6">Aucun mouvement</td></tr>`}</tbody></table>`;
     });
   }
@@ -2165,7 +2259,154 @@ async function refreshBudgetFromApi() {
   return true;
 }
 
+async function loadCloture(force: boolean) {
+  if (!online || !window.dinac.apiRequest) return;
+  if (!force && (clotureCache || clotureEchec)) return;
+  if (clotureEnCours) return;
+  if (force) clotureEchec = false;
+  clotureEnCours = true;
+  try {
+    const res = await window.dinac.apiRequest({ method: "GET", path: "/api/cloture-exercice" });
+    if (!res.ok) {
+      clotureEchec = true;
+      error = res.erreur || "Impossible de lire la clôture.";
+      render();
+      return;
+    }
+    clotureEchec = false;
+    clotureCache = (res.data || {}) as Record<string, unknown>;
+    render();
+  } finally {
+    clotureEnCours = false;
+  }
+}
+
+async function loadAssistee(force: boolean) {
+  if (!online || !window.dinac.apiRequest) return;
+  if (assisteeCache && !force) return;
+  const [brouillard, modeles, abonnements] = await Promise.all([
+    window.dinac.apiRequest({ method: "GET", path: "/api/saisie-assistee/brouillard" }),
+    window.dinac.apiRequest({ method: "GET", path: "/api/saisie-assistee/modeles" }),
+    window.dinac.apiRequest({ method: "GET", path: "/api/saisie-assistee/abonnements" }),
+  ]);
+  assisteeCache = {
+    brouillard: ((brouillard.data || {}) as { brouillard?: unknown[] }).brouillard || [],
+    modeles: ((modeles.data || {}) as { modeles?: unknown[] }).modeles || [],
+    abonnements: ((abonnements.data || {}) as { abonnements?: unknown[] }).abonnements || [],
+  };
+  render();
+}
+
 function bindAlignementEvents() {
+  document.querySelectorAll(".btn-suivi-vue").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      suiviVue = ((btn as HTMLElement).getAttribute("data-vue") || "balance-tiers") as VueSuivi;
+      render();
+    });
+  });
+  const suiviTiers = document.getElementById("suivi-tiers") as HTMLSelectElement | null;
+  suiviTiers?.addEventListener("change", () => {
+    suiviTiersId = suiviTiers.value || "";
+    render();
+  });
+  const lettrageCompte = document.getElementById("lettrage-compte") as HTMLSelectElement | null;
+  lettrageCompte?.addEventListener("change", () => {
+    lettrageCompteId = lettrageCompte.value || "";
+    lettrageCompteProposition = "";
+    lettrageCompteGroupes = [];
+    render();
+  });
+  document.getElementById("btn-proposer-compte")?.addEventListener("click", () => {
+    if (!snap || !lettrageCompteId) {
+      error = "Choisissez un compte.";
+      render();
+      return;
+    }
+    const mouvements = mouvementsDuCompte(snap, lettrageCompteId).map((m) => ({
+      ligneId: m.ligneId,
+      date: m.date,
+      debit: m.debit,
+      credit: m.credit,
+      devise: m.devise,
+      lettrage: m.lettrage || null,
+      libelle: m.libelle,
+      libellePiece: m.libelle,
+      piece: m.piece || null,
+      numero: m.numero,
+      tiersId: m.tiersId,
+      journal: m.journal,
+    }));
+    const propose = proposerLettrageAuto(mouvements);
+    lettrageCompteGroupes = (propose.groupes || []).map((g) => ({
+      ligneIds: g.ligneIds,
+      code: g.code,
+    }));
+    lettrageCompteProposition =
+      lettrageCompteGroupes.length > 0
+        ? `${lettrageCompteGroupes.length} rapprochement(s) proposé(s). Rien n’a été écrit.`
+        : "Aucun rapprochement proposé. Rien n’a été écrit.";
+    error = "";
+    render();
+  });
+  document.getElementById("btn-lettrer-compte")?.addEventListener("click", async () => {
+    if (!online || !window.dinac.apiRequest) {
+      error = "Internet requis pour lettrer.";
+      render();
+      return;
+    }
+    if (!lettrageCompteId || lettrageCompteGroupes.length === 0) {
+      error = "Proposez d’abord les rapprochements.";
+      render();
+      return;
+    }
+    for (const g of lettrageCompteGroupes) {
+      const res = await window.dinac.apiRequest({
+        method: "POST",
+        path: "/api/lettrage-comptes",
+        body: { compteId: lettrageCompteId, ligneIds: g.ligneIds, code: g.code },
+      });
+      if (!res.ok) {
+        error = res.erreur || "Lettrage refusé.";
+        render();
+        return;
+      }
+    }
+    message = "Rapprochements lettrés.";
+    lettrageCompteProposition = "";
+    lettrageCompteGroupes = [];
+    await refreshSnap();
+    render();
+  });
+  document.getElementById("btn-load-cloture")?.addEventListener("click", () => {
+    void loadCloture(true);
+  });
+  if (moduleId === "cloture-exercice" && online && !clotureCache && !clotureEchec) void loadCloture(false);
+  document.getElementById("f-cloture-journaux")?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!online || !window.dinac.apiRequest) {
+      error = "Internet requis pour clôturer les journaux.";
+      render();
+      return;
+    }
+    const confirmation = String(new FormData(ev.target as HTMLFormElement).get("confirmation") || "");
+    const res = await window.dinac.apiRequest({
+      method: "POST",
+      path: "/api/cloture-exercice/journaux",
+      body: { confirmation },
+    });
+    if (!res.ok) {
+      error = res.erreur || "Clôture refusée.";
+      render();
+      return;
+    }
+    message = "Journaux clos.";
+    clotureCache = null;
+    await loadCloture(true);
+  });
+  document.getElementById("btn-load-assistee")?.addEventListener("click", () => {
+    void loadAssistee(true);
+  });
+  if (moduleId === "saisie-assistee" && online && !assisteeCache) void loadAssistee(false);
   document.getElementById("btn-load-echeances")?.addEventListener("click", () => {
     void loadEcheances(true);
   });

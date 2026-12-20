@@ -1,10 +1,11 @@
-/** Alignement Windows sur le web 0.1.44 : journaux, tri, lettrage. */
+/** Alignement Windows sur le web 0.1.51 : journaux, tri, lettrage. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   AC: "Sorties de trésorerie",
   VE: "Entrées de trésorerie",
   TR: "Opérations internes",
   OD: "Opérations diverses",
+  AN: "Reports à-nouveaux",
 };
 
 const ORDRE_PORTES = ["VE", "AC", "TR", "OD"] as const;
@@ -26,8 +27,23 @@ export function libelleJournalAffiche(code: string, libelle?: string): string {
   if (porte === "AC" || porte === "VE" || porte === "TR" || porte === "OD") {
     return LIBELLES_JOURNAUX[porte];
   }
+  if (codeJournal(code) === "AN") return LIBELLES_JOURNAUX.AN;
   const nom = String(libelle || "").trim();
   return nom || codeJournal(code);
+}
+
+export function codeJournalAffiche(code: string): string {
+  const porte = journalSaisieDepuisCode(code);
+  if (porte === "VE") return "ET";
+  if (porte === "AC") return "ST";
+  if (porte === "TR") return "OI";
+  if (porte === "OD") return "OD";
+  if (codeJournal(code) === "AN") return "AN";
+  return codeJournal(code);
+}
+
+export function journalLibelleAvecCode(code: string, libelle?: string): string {
+  return `${codeJournalAffiche(code)} · ${libelleJournalAffiche(code, libelle)}`;
 }
 
 export function journauxVisiblesSaisie(
@@ -38,12 +54,12 @@ export function journauxVisiblesSaisie(
   for (const code of ORDRE_PORTES) {
     if (code === "TR") {
       if (presents.has("BQ") || presents.has("CA") || presents.has("MM") || presents.has("TR")) {
-        visibles.push({ code: "TR", libelle: LIBELLES_JOURNAUX.TR });
+        visibles.push({ code: "TR", libelle: journalLibelleAvecCode("TR") });
       }
       continue;
     }
     if (presents.has(code)) {
-      visibles.push({ code, libelle: LIBELLES_JOURNAUX[code] });
+      visibles.push({ code, libelle: journalLibelleAvecCode(code) });
     }
   }
   return visibles;
