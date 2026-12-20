@@ -254,6 +254,9 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
   reports: { devise: string; ecritureId: string; numero: number }[];
 }> {
   await ensureSycebnlSchema();
+  const apercu = await lireEtatClotureExercice();
+  if (!apercu.exercice) throw new Error("AUCUN_EXERCICE");
+  return withAdvisoryLock(`dinac-cloture:${apercu.exercice.id}`, async () => {
   const etat = await lireEtatClotureExercice();
   if (!etat.exercice) throw new Error("AUCUN_EXERCICE");
   if (!etat.exercice.journauxClotures) throw new Error("JOURNAUX_ENCORE_OUVERTS");
@@ -357,6 +360,7 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
     exerciceSuivant: { id: created.id, code: suivant.code },
     reports,
   };
+  });
 }
 
 async function comptesReevaluation() {
