@@ -55,6 +55,8 @@ export async function getControlesEtats(
       dateFin: opts.dateFin || undefined,
       exerciceId: opts.exerciceId || undefined,
       axeProjetId: opts.axeProjetId,
+      axeFondsId: opts.axeFondsId,
+      axeBailleurId: opts.axeBailleurId,
       strictDates: true,
     }),
     getCompteExploitation(opts),
@@ -63,6 +65,8 @@ export async function getControlesEtats(
     getSoldesFondsParProjets(opts.exerciceId || null, {
       dateDebut: opts.dateDebut,
       dateFin: opts.dateFin,
+      axeFondsId: opts.axeFondsId,
+      axeBailleurId: opts.axeBailleurId,
     }),
     listerLignesSansAxe(opts),
     listerLignesHorsPlan(opts),

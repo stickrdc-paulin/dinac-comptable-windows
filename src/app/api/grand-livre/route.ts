@@ -17,6 +17,9 @@ export async function GET(req: Request) {
     dateDebut,
     dateFin,
     exerciceId,
+    axeProjetId: searchParams.get("projet") || undefined,
+    axeFondsId: searchParams.get("fonds") || undefined,
+    axeBailleurId: searchParams.get("bailleur") || undefined,
   });
   return NextResponse.json({ mouvements: res.rows });
 }

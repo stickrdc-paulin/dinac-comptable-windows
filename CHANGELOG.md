@@ -13,6 +13,9 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.63 — 20 déc. 2026
+- Grand livre, balance et états financiers : filtres projet, fonds et bailleur. CDF et USD restent séparés. Les recoupements d’états suivent le même filtre.
+
 ### 0.1.62 — 20 déc. 2026
 - Saisie assistée : une proposition depuis le relevé reprend la devise CDF ou USD déjà enregistrée. Le sélecteur ne sert que si le relevé n’a pas de devise.
 

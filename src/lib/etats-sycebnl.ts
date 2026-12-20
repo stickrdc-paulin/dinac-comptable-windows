@@ -581,6 +581,8 @@ export async function getRecoTresorerie(opts: PeriodeOpts) {
       avant: p.dateDebut || null,
       exerciceId: p.exerciceId,
       axeProjetId: p.axeProjetId,
+      axeFondsId: p.axeFondsId,
+      axeBailleurId: p.axeBailleurId,
     }),
     mouvementsNatifPivot({ ...p, classes: [5] }),
   ]);

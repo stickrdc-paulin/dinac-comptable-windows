@@ -1822,7 +1822,11 @@ export function EtatsClient({
   dateDebut,
   dateFin,
   axeProjetId,
+  axeFondsId,
+  axeBailleurId,
   axesProjet,
+  axesFonds,
+  axesBailleur,
   lignes,
   lignesBalance = [],
   totalCharges,
@@ -1842,7 +1846,11 @@ export function EtatsClient({
   dateDebut: string;
   dateFin: string;
   axeProjetId: string;
+  axeFondsId: string;
+  axeBailleurId: string;
   axesProjet: AxeProjet[];
+  axesFonds: AxeProjet[];
+  axesBailleur: AxeProjet[];
   lignes: Ligne[];
   lignesBalance?: Ligne[];
   totalCharges: number;
@@ -1869,9 +1877,13 @@ export function EtatsClient({
     const d = String(fd.get("dateDebut") || "");
     const f = String(fd.get("dateFin") || "");
     const projet = String(fd.get("axeProjetId") || "");
+    const fonds = String(fd.get("axeFondsId") || "");
+    const bailleur = String(fd.get("axeBailleurId") || "");
     if (d) q.set("debut", d);
     if (f) q.set("fin", f);
     if (projet) q.set("projet", projet);
+    if (fonds) q.set("fonds", fonds);
+    if (bailleur) q.set("bailleur", bailleur);
     router.push(`/etats?${q.toString()}`);
   }
 
@@ -1880,6 +1892,8 @@ export function EtatsClient({
     if (dateDebut) q.set("debut", dateDebut);
     if (dateFin) q.set("fin", dateFin);
     if (axeProjetId) q.set("projet", axeProjetId);
+    if (axeFondsId) q.set("fonds", axeFondsId);
+    if (axeBailleurId) q.set("bailleur", axeBailleurId);
     const s = q.toString();
     return s ? `?${s}` : "";
   })();
@@ -1994,6 +2008,28 @@ export function EtatsClient({
                 <Link href="/parametres-projets">Paramètres → Projets</Link>
               </span>
             )}
+          </label>
+          <label>
+            Fonds
+            <select name="axeFondsId" defaultValue={axeFondsId}>
+              <option value="">Tous les fonds</option>
+              {axesFonds.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} — {a.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Bailleur
+            <select name="axeBailleurId" defaultValue={axeBailleurId}>
+              <option value="">Tous les bailleurs</option>
+              {axesBailleur.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} — {a.libelle}
+                </option>
+              ))}
+            </select>
           </label>
           <button className="btn" type="submit">
             Afficher

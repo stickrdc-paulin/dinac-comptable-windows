@@ -12,6 +12,7 @@ import {
   listAxesProjet,
 } from "@/lib/etats-sycebnl";
 import { getExerciceCourant } from "@/lib/exercice";
+import { listAxes } from "@/lib/axes";
 import { query } from "@/lib/db";
 import { EtatsClient } from "./EtatsClient";
 
@@ -66,7 +67,9 @@ async function loadBalanceLignes(
   dateDebut: string,
   dateFin: string,
   exerciceId?: string,
-  axeProjetId?: string
+  axeProjetId?: string,
+  axeFondsId?: string,
+  axeBailleurId?: string
 ): Promise<LigneEtat[]> {
   const [bal, classesMap] = await Promise.all([
     getBalance({
@@ -74,6 +77,8 @@ async function loadBalanceLignes(
       dateFin: dateFin || undefined,
       exerciceId,
       axeProjetId: axeProjetId || undefined,
+      axeFondsId: axeFondsId || undefined,
+      axeBailleurId: axeBailleurId || undefined,
       strictDates: true,
     }),
     query<{ numero: string; classe: number }>(
@@ -109,6 +114,8 @@ export default async function EtatsPage({
     debut?: string;
     fin?: string;
     projet?: string;
+    fonds?: string;
+    bailleur?: string;
   }>;
 }) {
   await ensureSycebnlSchema();
@@ -121,11 +128,15 @@ export default async function EtatsPage({
   const dateDebut = sp.debut || exercice?.dateDebut || "";
   const dateFin = sp.fin || exercice?.dateFin || "";
   const axeProjetId = sp.projet || "";
+  const axeFondsId = sp.fonds || "";
+  const axeBailleurId = sp.bailleur || "";
   const period = {
     dateDebut: dateDebut || undefined,
     dateFin: dateFin || undefined,
     exerciceId: exercice?.id,
     axeProjetId: axeProjetId || undefined,
+    axeFondsId: axeFondsId || undefined,
+    axeBailleurId: axeBailleurId || undefined,
     strictDates: true as const,
   };
 
@@ -149,7 +160,11 @@ export default async function EtatsPage({
   let totalProduitsN1: number | undefined;
   let resultatN1: number | undefined;
 
-  const axes = await listAxesProjet();
+  const [axes, axesFonds, axesBailleur] = await Promise.all([
+    listAxesProjet(),
+    listAxes({ typeAxe: "fonds", actifsSeuls: true }),
+    listAxes({ typeAxe: "bailleur", actifsSeuls: true }),
+  ]);
   controles = await getControlesEtats(period);
 
   if (type === "tout") {
@@ -159,7 +174,14 @@ export default async function EtatsPage({
       getCompteExploitation(period),
       getRecoTresorerie(period),
       getExecutionBudgetaire(period),
-      loadBalanceLignes(dateDebut, dateFin, exercice?.id, axeProjetId),
+      loadBalanceLignes(
+        dateDebut,
+        dateFin,
+        exercice?.id,
+        axeProjetId,
+        axeFondsId,
+        axeBailleurId
+      ),
       loadCdrN1(exercice?.id),
     ]);
     bilan = bilanRes;
@@ -199,7 +221,9 @@ export default async function EtatsPage({
       dateDebut,
       dateFin,
       exercice?.id,
-      axeProjetId
+      axeProjetId,
+      axeFondsId,
+      axeBailleurId
     );
   }
 
@@ -227,7 +251,11 @@ export default async function EtatsPage({
         dateDebut={dateDebut}
         dateFin={dateFin}
         axeProjetId={axeProjetId}
+        axeFondsId={axeFondsId}
+        axeBailleurId={axeBailleurId}
         axesProjet={axes.rows}
+        axesFonds={axesFonds}
+        axesBailleur={axesBailleur}
         lignes={lignes}
         lignesBalance={lignesBalance}
         totalCharges={totalCharges}

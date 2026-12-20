@@ -10,6 +10,8 @@ export type PeriodeOpts = {
   dateFin?: string | null;
   exerciceId?: string | null;
   axeProjetId?: string | null;
+  axeFondsId?: string | null;
+  axeBailleurId?: string | null;
   strictDates?: boolean;
   /** Filtrer une devise native ; défaut = toutes (agrégat natif, pas de CV). */
   devise?: "CDF" | "USD" | null;
@@ -32,7 +34,7 @@ export async function soldesCrediteursParPrefixe(
   const dateOp = opts.mode === "avant" ? "<" : "<=";
   const dateParam =
     opts.mode === "avant" ? opts.dateDebut || null : opts.dateFin || null;
-  const likeSql = patterns.map((_, i) => `c.numero LIKE $${i + 6}`).join(" OR ");
+  const likeSql = patterns.map((_, i) => `c.numero LIKE $${i + 8}`).join(" OR ");
   const applyDates = !opts.exerciceId || opts.strictDates !== false;
 
   const res = await query<{ numero: string; solde: string }>(
@@ -50,6 +52,8 @@ export async function soldesCrediteursParPrefixe(
          )
          AND ($2::uuid IS NULL OR e.exercice_id = $2)
          AND ($3::uuid IS NULL OR l.axe_projet_id = $3)
+         AND ($6::uuid IS NULL OR l.axe_fonds_id = $6)
+         AND ($7::uuid IS NULL OR l.axe_bailleur_id = $7)
          AND (
            $4::text IS NULL
            OR COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(cx.devise), ''), 'CDF'), 'CDF') = $4
@@ -64,6 +68,8 @@ export async function soldesCrediteursParPrefixe(
       opts.axeProjetId || null,
       opts.devise || null,
       applyDates,
+      opts.axeFondsId || null,
+      opts.axeBailleurId || null,
       ...patterns.map((p) => `${p}%`),
     ]
   );
@@ -124,7 +130,7 @@ export async function mouvementCreditNet(
      JOIN lignes_ecriture l ON l.compte_id = c.id
      JOIN ecritures e ON e.id = l.ecriture_id
      WHERE c.actif = TRUE
-       AND (${patterns.map((_, i) => `c.numero LIKE $${i + 7}`).join(" OR ")})
+       AND (${patterns.map((_, i) => `c.numero LIKE $${i + 9}`).join(" OR ")})
        AND ($3::uuid IS NULL OR e.exercice_id = $3)
        AND (
          $5::boolean = FALSE
@@ -134,6 +140,8 @@ export async function mouvementCreditNet(
          )
        )
        AND ($4::uuid IS NULL OR l.axe_projet_id = $4)
+       AND ($7::uuid IS NULL OR l.axe_fonds_id = $7)
+       AND ($8::uuid IS NULL OR l.axe_bailleur_id = $8)
        AND (
          $6::text IS NULL
          OR COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF') = $6
@@ -145,6 +153,8 @@ export async function mouvementCreditNet(
       opts.axeProjetId || null,
       applyDates,
       opts.devise || null,
+      opts.axeFondsId || null,
+      opts.axeBailleurId || null,
       ...patterns.map((p) => `${p}%`),
     ]
   );

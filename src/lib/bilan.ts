@@ -30,6 +30,8 @@ async function loadEcrituresBundle(opts: {
   dateFin?: string | null;
   exerciceId?: string | null;
   axeProjetId?: string | null;
+  axeFondsId?: string | null;
+  axeBailleurId?: string | null;
   /**
    * Si true avec exerciceId : restreint aussi aux dates.
    * Défaut false — aligné Balance : toutes les écritures de l’exercice
@@ -42,6 +44,8 @@ async function loadEcrituresBundle(opts: {
   const exerciceId = opts.exerciceId || null;
   const applyDates = !exerciceId || opts.strictDates === true;
   const axeProjetId = opts.axeProjetId || null;
+  const axeFondsId = opts.axeFondsId || null;
+  const axeBailleurId = opts.axeBailleurId || null;
 
   const ecrituresRes = await query<EcritureRow>(
     `SELECT e.id, e.date_ecriture::text, e.libelle, j.code AS journal_code, e.numero
@@ -71,8 +75,10 @@ async function loadEcrituresBundle(opts: {
               axe_projet_id::text AS axe_projet_id
        FROM lignes_ecriture
        WHERE ecriture_id = ANY($1::uuid[])
-         AND ($2::uuid IS NULL OR axe_projet_id = $2)`,
-      [ids, axeProjetId]
+         AND ($2::uuid IS NULL OR axe_projet_id = $2)
+         AND ($3::uuid IS NULL OR axe_fonds_id = $3)
+         AND ($4::uuid IS NULL OR axe_bailleur_id = $4)`,
+      [ids, axeProjetId, axeFondsId, axeBailleurId]
     );
     lignes = lr.rows;
   }
@@ -102,12 +108,16 @@ export async function getBilanSycebnl(opts?: {
   dateFin?: string;
   exerciceId?: string;
   axeProjetId?: string | null;
+  axeFondsId?: string | null;
+  axeBailleurId?: string | null;
   strictDates?: boolean;
 }) {
   const dateDebut = opts?.dateDebut || null;
   const dateFin = opts?.dateFin || null;
   const exerciceId = opts?.exerciceId || null;
   const axeProjetId = opts?.axeProjetId || null;
+  const axeFondsId = opts?.axeFondsId || null;
+  const axeBailleurId = opts?.axeBailleurId || null;
   const strictDates = opts?.strictDates;
 
   const [comptes, profil, exercices, axes, pjStats] = await Promise.all([
@@ -180,6 +190,8 @@ export async function getBilanSycebnl(opts?: {
     dateFin: dateFin || courant?.date_fin || null,
     exerciceId: courant?.id || exerciceId || null,
     axeProjetId,
+    axeFondsId,
+    axeBailleurId,
     strictDates,
   });
   const bilanBrut = computeBilanSycebnl(ecrituresN, comptes.rows, {
