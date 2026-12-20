@@ -11,6 +11,7 @@ import {
   echeancierDesTiers,
   grandLivreDesTiers,
   justificatifDeSolde,
+  rattacherEcheances,
   soldesParProjet,
   type MouvementSuivi,
 } from "@/lib/etats-suivi";
@@ -60,13 +61,15 @@ export default async function EtatsSuiviPage({
       piece: string | null;
       compte_numero: string;
       ligne_id: string;
+      ecriture_id: string;
     }>(
       `SELECT t.id::text AS tiers_id, e.date_ecriture::text,
               l.debit::text, l.credit::text,
               COALESCE(NULLIF(l.devise, ''), 'CDF') AS devise, l.lettrage,
               j.code AS journal_code, e.numero,
               COALESCE(l.libelle, e.libelle) AS libelle, e.piece,
-              c.numero AS compte_numero, l.id::text AS ligne_id
+              c.numero AS compte_numero, l.id::text AS ligne_id,
+              e.id::text AS ecriture_id
        FROM tiers t
        JOIN lignes_ecriture l
          ON l.tiers_id = t.id
@@ -109,27 +112,37 @@ export default async function EtatsSuiviPage({
       montant_principal: string;
       date_echeance: string;
       regle: boolean;
+      ecriture_constatation_id: string | null;
     }>(
-      `SELECT id, libelle, devise, montant_principal::text, date_echeance::text, regle
+      `SELECT id, libelle, devise, montant_principal::text, date_echeance::text, regle,
+              ecriture_constatation_id::text
        FROM echeances
        ORDER BY date_echeance, cree_le`
     ),
   ]);
 
-  const mouvements: MouvementSuivi[] = mouvementsBruts.rows.map((m) => ({
-    tiersId: m.tiers_id,
-    date: m.date_ecriture,
-    debit: Number(m.debit || 0),
-    credit: Number(m.credit || 0),
-    devise: m.devise,
-    lettrage: m.lettrage,
-    journal: m.journal_code,
-    numero: Number(m.numero || 0),
-    libelle: m.libelle,
-    piece: m.piece,
-    compte: m.compte_numero,
-    ligneId: m.ligne_id,
-  }));
+  const mouvements: MouvementSuivi[] = rattacherEcheances(
+    mouvementsBruts.rows.map((m) => ({
+      tiersId: m.tiers_id,
+      date: m.date_ecriture,
+      debit: Number(m.debit || 0),
+      credit: Number(m.credit || 0),
+      devise: m.devise,
+      lettrage: m.lettrage,
+      journal: m.journal_code,
+      numero: Number(m.numero || 0),
+      libelle: m.libelle,
+      piece: m.piece,
+      compte: m.compte_numero,
+      ligneId: m.ligne_id,
+      ecritureId: m.ecriture_id,
+    })),
+    echeances.rows.map((e) => ({
+      ecritureId: e.ecriture_constatation_id,
+      dateEcheance: e.date_echeance,
+      regle: e.regle,
+    }))
+  );
   const parId = new Map(tiers.rows.map((t) => [t.id, t]));
   const nomTiers = (id: string) => {
     const t = parId.get(id);
@@ -146,6 +159,9 @@ export default async function EtatsSuiviPage({
         ou de son compte collectif sont repris, lorsque ce compte n’est
         utilisé que par ce tiers. CDF et USD restent séparés.
         Cet écran n’écrit aucune pièce. Au {aujourdhui}.
+        L’âge part de la date d’échéance lorsqu’une échéance ouverte est liée
+        à l’écriture, sinon de la date d’écriture. Les remises à zéro de
+        trésorerie restent hors de la balance âgée et de l’échéancier.
       </p>
       <p className="page-sub">
         {VUES.map((v, i) => (
@@ -172,6 +188,10 @@ export default async function EtatsSuiviPage({
       {vue === "echeancier" ? (
         <>
           <h2>Mouvements de tiers encore ouverts</h2>
+          <p className="page-sub">
+            L’âge suit la date d’échéance liée, sinon la date d’écriture.
+            Les remises à zéro de trésorerie n’apparaissent pas ici.
+          </p>
           <TableEcheancier lignes={echeancierDesTiers(mouvements, aujourdhui)} nomTiers={nomTiers} />
           <h2>Échéances programmées</h2>
           <table className="table">
@@ -305,8 +325,10 @@ function TableAgee({
   return (
     <>
       <p className="page-sub">
-        Montants encore ouverts, rangés selon l’âge de la date d’écriture.
-        Une ligne déjà lettrée n’apparaît pas.
+        Montants encore ouverts, rangés selon l’âge de la date d’échéance
+        lorsqu’une échéance ouverte est liée à l’écriture, sinon selon la
+        date d’écriture. Une ligne déjà lettrée n’apparaît pas. Les remises
+        à zéro de trésorerie n’entrent pas dans ce classement.
       </p>
       <table className="table">
         <thead>
@@ -355,25 +377,29 @@ function TableEcheancier({
     <table className="table">
       <thead>
         <tr>
-          <th>Date</th>
-          <th>Jours</th>
-          <th>Tiers</th>
-          <th>Journal</th>
-          <th>Pièce</th>
-          <th>Libellé</th>
-          <th>Devise</th>
-          <th>Montant ouvert</th>
+                <th>Date d’écriture</th>
+                <th>Échéance</th>
+                <th>Âge depuis</th>
+                <th>Jours</th>
+                <th>Tiers</th>
+                <th>Journal</th>
+                <th>Pièce</th>
+                <th>Libellé</th>
+                <th>Devise</th>
+                <th>Montant ouvert</th>
         </tr>
       </thead>
       <tbody>
         {lignes.length === 0 ? (
           <tr>
-            <td colSpan={8}>Aucun mouvement de tiers encore ouvert.</td>
+                  <td colSpan={10}>Aucun mouvement de tiers encore ouvert.</td>
           </tr>
         ) : (
           lignes.map((l, i) => (
             <tr key={`${l.tiersId}-${l.date}-${l.numero}-${i}`}>
               <td>{l.date}</td>
+              <td>{l.dateEcheance || "—"}</td>
+              <td>{l.origineAge === "échéance" ? "échéance" : "date d’écriture"}</td>
               <td>{l.jours}</td>
               <td>{nomTiers(l.tiersId)}</td>
               <td>{journalLibelleAvecCode(l.journal)}</td>

@@ -38,7 +38,47 @@ export const ORIGINES_BROUILLARD: Record<string, string> = {
   abonnement: "Abonnement",
   lot: "Lot",
   releve: "Relevé",
+  extourne: "Extourne",
 };
+
+export function justificatifBrouillard(pieceJointeNom?: string | null, motifAbsence?: string | null): string {
+  const nom = String(pieceJointeNom || "").trim();
+  if (nom) return nom;
+  const motif = String(motifAbsence || "").trim();
+  return motif || "Justificatif non indiqué";
+}
+
+export function totauxDebitPiece(lignes: LigneAssistee[]): { cdf: number; usd: number } {
+  const eq = equilibreNatif(lignes);
+  return { cdf: eq.cdf.debit, usd: eq.usd.debit };
+}
+
+export function memeMontantsPiece(a: LigneAssistee[], b: LigneAssistee[]): boolean {
+  const gauche = totauxDebitPiece(a);
+  const droite = totauxDebitPiece(b);
+  return gauche.cdf === droite.cdf && gauche.usd === droite.usd;
+}
+
+export function lignesExtourne(lignes: LigneAssistee[]): LigneAssistee[] {
+  return lignes.map((ligne) => ({
+    ...ligne,
+    debit: roundMontant(ligne.credit),
+    credit: roundMontant(ligne.debit),
+  }));
+}
+
+export function motifJustificatifRequis(piece: {
+  pieceJointeNom?: string;
+  pieceJointeBase64?: string;
+  motifAbsence?: string;
+}): string | null {
+  const nom = String(piece.pieceJointeNom || "").trim();
+  const fichier = String(piece.pieceJointeBase64 || "").trim();
+  const motif = String(piece.motifAbsence || "").trim();
+  if (nom && fichier) return null;
+  if (motif) return null;
+  return "Joindre la pièce, ou indiquer pourquoi elle manque.";
+}
 
 /** Code interne du journal. ET, ST et OI sont les codes affichés. */
 export function journalInterneDepuisSaisie(code: string): string {

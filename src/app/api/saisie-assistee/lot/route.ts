@@ -9,6 +9,7 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as {
     texte?: string;
     axeProjetId?: string;
+    confirmerDoublon?: boolean;
   } | null;
   try {
     if (!body?.axeProjetId) {
@@ -31,6 +32,7 @@ export async function POST(req: Request) {
             lignes: piece.lignes,
             axeProjetId: body?.axeProjetId,
             motifAbsence: "Saisie par lot",
+            confirmerDoublon: body?.confirmerDoublon === true,
           },
           { origine: "lot", utilisateurId: acces.user.id }
         )

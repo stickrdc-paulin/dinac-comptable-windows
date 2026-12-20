@@ -15,7 +15,7 @@ export default async function SaisieAssisteePage() {
   const exercice = await getExerciceCourant();
   const journauxClotures = Boolean(exercice?.journauxClotures);
 
-  const [comptes, axes, modeles, abonnements, brouillard, releves] = await Promise.all([
+  const [comptes, axes, modeles, abonnements, brouillard, releves, recentes] = await Promise.all([
     query<{ id: string; numero: string; libelle: string }>(
       `SELECT id, numero, libelle FROM comptes
        WHERE actif = TRUE AND COALESCE(autorise_saisie, TRUE) = TRUE
@@ -50,8 +50,11 @@ export default async function SaisieAssisteePage() {
       libelle: string;
       piece: string | null;
       lignes: LigneAssistee[];
+      motif_absence: string | null;
+      piece_jointe_nom: string | null;
     }>(
-      `SELECT id, origine, journal_code, date_ecriture::text, libelle, piece, lignes
+      `SELECT id, origine, journal_code, date_ecriture::text, libelle, piece, lignes,
+              motif_absence, piece_jointe_nom
        FROM brouillard_ecritures
        WHERE statut = 'brouillon'
        ORDER BY date_ecriture, cree_le`
@@ -73,6 +76,19 @@ export default async function SaisieAssisteePage() {
        ORDER BY r.date_operation DESC
        LIMIT 100`
     ),
+    query<{
+      id: string;
+      numero: number;
+      date_ecriture: string;
+      libelle: string;
+      journal_code: string;
+    }>(
+      `SELECT e.id::text, e.numero, e.date_ecriture::text, e.libelle, j.code AS journal_code
+       FROM ecritures e
+       JOIN journaux j ON j.id = e.journal_id
+       ORDER BY e.date_ecriture DESC, e.numero DESC
+       LIMIT 20`
+    ),
   ]);
 
   return (
@@ -82,7 +98,10 @@ export default async function SaisieAssisteePage() {
         Modèles, abonnements, lot, brouillard et propositions depuis le relevé.
         Une pièce reste au brouillard tant qu’elle n’est pas validée. Chaque
         devise CDF ou USD s’équilibre seule, sans conversion. Les journaux
-        s’affichent ET, ST, OI et OD.
+        s’affichent ET, ST, OI et OD. Au brouillard, une pièce jointe ou un
+        motif d’absence accompagne la pièce. Une pièce déjà présente est
+        signalée. Une extourne se prépare ici et n’entre dans les livres
+        qu’après validation.
       </p>
       <SaisieAssisteeClient
         canWrite={Boolean(user && canSaisirEcritures(user.role) && !journauxClotures)}
@@ -93,6 +112,7 @@ export default async function SaisieAssisteePage() {
         abonnements={abonnements.rows}
         brouillard={brouillard.rows}
         releves={releves.rows}
+        recentes={recentes.rows}
       />
     </AppFrame>
   );

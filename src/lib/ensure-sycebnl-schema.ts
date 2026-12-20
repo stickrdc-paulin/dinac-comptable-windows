@@ -395,7 +395,7 @@ CREATE TABLE IF NOT EXISTS abonnements_ecriture (
 
 CREATE TABLE IF NOT EXISTS brouillard_ecritures (
   id               UUID PRIMARY KEY DEFAULT dinac_uuid(),
-  origine          TEXT NOT NULL CHECK (origine IN ('manuel', 'modele', 'abonnement', 'lot', 'releve')),
+  origine          TEXT NOT NULL CHECK (origine IN ('manuel', 'modele', 'abonnement', 'lot', 'releve', 'extourne')),
   origine_id       UUID,
   journal_code     TEXT NOT NULL,
   date_ecriture    DATE NOT NULL,
@@ -423,6 +423,13 @@ ALTER TABLE brouillard_ecritures DROP CONSTRAINT IF EXISTS brouillard_ecritures_
 ALTER TABLE brouillard_ecritures
   ADD CONSTRAINT brouillard_ecritures_statut_check
   CHECK (statut IN ('brouillon', 'en_cours', 'valide', 'abandonne'));
+
+ALTER TABLE brouillard_ecritures ADD COLUMN IF NOT EXISTS piece_jointe_nom TEXT;
+ALTER TABLE brouillard_ecritures ADD COLUMN IF NOT EXISTS piece_jointe_chemin TEXT;
+ALTER TABLE brouillard_ecritures DROP CONSTRAINT IF EXISTS brouillard_ecritures_origine_check;
+ALTER TABLE brouillard_ecritures
+  ADD CONSTRAINT brouillard_ecritures_origine_check
+  CHECK (origine IN ('manuel', 'modele', 'abonnement', 'lot', 'releve', 'extourne'));
 `;
 
 export async function ensureSycebnlSchema(): Promise<void> {

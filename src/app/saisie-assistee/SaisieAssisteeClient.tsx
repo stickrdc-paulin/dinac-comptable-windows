@@ -6,6 +6,7 @@ import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import {
   ORIGINES_BROUILLARD,
   equilibreNatif,
+  justificatifBrouillard,
   type DeviseNative,
   type LigneAssistee,
 } from "@/lib/saisie-assistee";
@@ -36,6 +37,7 @@ export function SaisieAssisteeClient({
   abonnements,
   brouillard,
   releves,
+  recentes,
 }: {
   canWrite: boolean;
   aujourdhui: string;
@@ -58,6 +60,8 @@ export function SaisieAssisteeClient({
     libelle: string;
     piece: string | null;
     lignes: LigneAssistee[];
+    motif_absence: string | null;
+    piece_jointe_nom: string | null;
   }[];
   releves: {
     id: string;
@@ -65,6 +69,13 @@ export function SaisieAssisteeClient({
     libelle: string;
     montant: string;
     banque: string;
+  }[];
+  recentes: {
+    id: string;
+    numero: number;
+    date_ecriture: string;
+    libelle: string;
+    journal_code: string;
   }[];
 }) {
   const router = useRouter();
@@ -87,6 +98,9 @@ export function SaisieAssisteeClient({
   );
   const [contrepartie, setContrepartie] = useState("");
   const [deviseReleve, setDeviseReleve] = useState<DeviseNative>("CDF");
+  const [motifAbsence, setMotifAbsence] = useState("");
+  const [pieceJointeNom, setPieceJointeNom] = useState("");
+  const [pieceJointeBase64, setPieceJointeBase64] = useState("");
 
   const projetDefaut = useMemo(() => axeProjetId || projets[0]?.id || "", [axeProjetId, projets]);
   const equilibre = equilibreNatif(lignes.filter((l) => l.compteId));
@@ -103,6 +117,25 @@ export function SaisieAssisteeClient({
         body: body ? JSON.stringify(body) : undefined,
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data.doublon) {
+        const suite = window.confirm(data.erreur || "Pièce déjà présente. La placer quand même ?");
+        if (!suite) {
+          setErreur(data.erreur || "Pièce déjà présente.");
+          return false;
+        }
+        const retry = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...(body as Record<string, unknown>), confirmerDoublon: true }),
+        });
+        const encore = await retry.json().catch(() => ({}));
+        if (!retry.ok) {
+          setErreur(encore.erreur || "Action impossible.");
+          return false;
+        }
+        router.refresh();
+        return encore;
+      }
       if (!res.ok) {
         setErreur(data.erreur || "Action impossible.");
         return false;
@@ -122,7 +155,9 @@ export function SaisieAssisteeClient({
       libelle,
       lignes: lignes.filter((l) => l.compteId),
       axeProjetId: projetDefaut,
-      motifAbsence: "Saisie assistée",
+      motifAbsence: motifAbsence || undefined,
+      pieceJointeNom: pieceJointeNom || undefined,
+      pieceJointeBase64: pieceJointeBase64 || undefined,
     };
   }
 
@@ -130,6 +165,22 @@ export function SaisieAssisteeClient({
     e.preventDefault();
     const ok = await poster("/api/saisie-assistee/brouillard", pieceCommune());
     if (ok) setMessage("Pièce placée au brouillard. Les livres ne sont pas modifiés.");
+  }
+
+  function choisirPieceJointe(file: File | undefined) {
+    if (!file) {
+      setPieceJointeNom("");
+      setPieceJointeBase64("");
+      return;
+    }
+    const lecteur = new FileReader();
+    lecteur.onload = () => {
+      const texte = String(lecteur.result || "");
+      const base64 = texte.includes(",") ? texte.slice(texte.indexOf(",") + 1) : texte;
+      setPieceJointeNom(file.name);
+      setPieceJointeBase64(base64);
+    };
+    lecteur.readAsDataURL(file);
   }
 
   async function enregistrerModele(e: FormEvent) {
@@ -201,6 +252,25 @@ export function SaisieAssisteeClient({
           <label>
             Pièce
             <input value={piece} onChange={(e) => setPiece(e.target.value)} />
+          </label>
+        ) : null}
+        {onglet === "brouillard" ? (
+          <label>
+            Pièce jointe
+            <input
+              type="file"
+              onChange={(e) => choisirPieceJointe(e.target.files?.[0])}
+            />
+          </label>
+        ) : null}
+        {onglet === "brouillard" ? (
+          <label>
+            Motif si la pièce manque
+            <input
+              value={motifAbsence}
+              onChange={(e) => setMotifAbsence(e.target.value)}
+              placeholder="Obligatoire sans pièce jointe"
+            />
           </label>
         ) : null}
         <label>
@@ -360,6 +430,7 @@ export function SaisieAssisteeClient({
                 <th>Pièce</th>
                 <th>Libellé</th>
                 <th>Montant</th>
+                <th>Justificatif</th>
                 <th>Origine</th>
                 <th></th>
               </tr>
@@ -367,7 +438,7 @@ export function SaisieAssisteeClient({
             <tbody>
               {brouillard.length === 0 ? (
                 <tr>
-                  <td colSpan={7}>Aucune pièce au brouillard.</td>
+                  <td colSpan={8}>Aucune pièce au brouillard.</td>
                 </tr>
               ) : (
                 brouillard.map((p) => (
@@ -377,6 +448,7 @@ export function SaisieAssisteeClient({
                     <td>{p.piece || "—"}</td>
                     <td>{p.libelle}</td>
                     <td>{totauxPiece(p.lignes)}</td>
+                    <td>{justificatifBrouillard(p.piece_jointe_nom, p.motif_absence)}</td>
                     <td>{ORIGINES_BROUILLARD[p.origine] || p.origine}</td>
                     <td>
                       {canWrite ? (
@@ -404,6 +476,56 @@ export function SaisieAssisteeClient({
                             Abandonner
                           </button>
                         </>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+          <h3>Extourne</h3>
+          <p className="muted">
+            L’extourne inverse une pièce déjà dans les livres. Elle reste au
+            brouillard tant qu’elle n’est pas validée.
+          </p>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Journal</th>
+                <th>N°</th>
+                <th>Libellé</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {recentes.length === 0 ? (
+                <tr>
+                  <td colSpan={5}>Aucune pièce récente.</td>
+                </tr>
+              ) : (
+                recentes.map((e) => (
+                  <tr key={e.id}>
+                    <td>{e.date_ecriture}</td>
+                    <td>{journalLibelleAvecCode(e.journal_code)}</td>
+                    <td>{e.numero}</td>
+                    <td>{e.libelle}</td>
+                    <td>
+                      {canWrite ? (
+                        <button
+                          type="button"
+                          className="btn secondary"
+                          disabled={busy}
+                          onClick={async () => {
+                            const ok = await poster("/api/saisie-assistee/extourne", {
+                              ecritureId: e.id,
+                              dateEcriture: aujourdhui,
+                            });
+                            if (ok) setMessage("Extourne placée au brouillard. Les livres ne sont pas modifiés.");
+                          }}
+                        >
+                          Préparer l’extourne
+                        </button>
                       ) : null}
                     </td>
                   </tr>
