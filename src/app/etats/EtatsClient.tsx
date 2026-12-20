@@ -3,6 +3,19 @@
 import { Fragment } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+
+function NumeroCompte({ numero }: { numero: string }) {
+  const n = String(numero || "").trim();
+  if (!/^\d/.test(n)) return <>{n}</>;
+  return (
+    <Link
+      href={`/grand-livre?numero=${encodeURIComponent(n)}`}
+      title="Interroger le compte"
+    >
+      {n}
+    </Link>
+  );
+}
 import {
   formatMoneyNumber,
   formatMontantDevise,
@@ -482,7 +495,9 @@ function BilanTable({
                   l.montantUsd != null ? l.montantUsd : 0;
                 return (
                   <tr key={`${p.code}-${l.numero}`}>
-                    <td>{l.numero}</td>
+                    <td>
+                      <NumeroCompte numero={l.numero} />
+                    </td>
                     <td>{l.libelle}</td>
                     {comparatif ? (
                       <>
@@ -777,7 +792,9 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
             <tr key={`${l.cote}-${l.numero}`}>
               <td>{l.cote}</td>
               <td>{l.code || ""}</td>
-              <td>{l.numero}</td>
+              <td>
+                <NumeroCompte numero={l.numero} />
+              </td>
               <td>{l.libelle}</td>
               <td>{l.nature}</td>
               <td className="num">{money(cdfOf(l), "CDF")}</td>
@@ -965,7 +982,9 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
           {triExpl.lignesTriees.map((l) => (
             <tr key={`${l.cote}-${l.numero}`}>
               <td>{l.cote}</td>
-              <td>{l.numero}</td>
+              <td>
+                <NumeroCompte numero={l.numero} />
+              </td>
               <td>{l.libelle}</td>
               <td className="num">{money(cdfOf(l), "CDF")}</td>
               <td className="num">{money(usdOf(l), "USD")}</td>
@@ -1187,7 +1206,9 @@ function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
         <tbody>
           {triReco.lignesTriees.map((l) => (
             <tr key={l.numero}>
-              <td>{l.numero}</td>
+              <td>
+                <NumeroCompte numero={l.numero} />
+              </td>
               <td>{l.libelle}</td>
               <td>{l.famille}</td>
               <td className="num">{money(l.ouvertureCdf ?? l.ouverture, "CDF")}</td>
@@ -1652,7 +1673,9 @@ function LignesConsultationBlock({
             const devise = (l.devise || "CDF").toUpperCase();
             return (
               <tr key={`${titre}-${l.numero}`}>
-                <td>{l.numero}</td>
+                <td>
+                  <NumeroCompte numero={l.numero} />
+                </td>
                 <td>{l.libelle}</td>
                 <td>{l.classe}</td>
                 <td>{devise}</td>
@@ -1778,7 +1801,9 @@ function CdrBlock({
         <tbody>
           {tri.lignesTriees.map((l) => (
             <tr key={`cdr-${l.numero}`}>
-              <td>{l.numero}</td>
+              <td>
+                <NumeroCompte numero={l.numero} />
+              </td>
               <td>{l.libelle}</td>
               <td>{l.classe}</td>
               <td className="num">{money(Number(l.total_debit), "CDF")}</td>
@@ -2051,6 +2076,22 @@ export function EtatsClient({
           <button className="btn secondary" type="button" onClick={printDoc}>
             Imprimer / PDF
           </button>
+          {type !== "tout" ? (
+            <Link
+              className="btn secondary"
+              href={`/etats?type=tout${dateDebut ? `&debut=${dateDebut}` : ""}${
+                dateFin ? `&fin=${dateFin}` : ""
+              }${axeProjetId ? `&projet=${axeProjetId}` : ""}${
+                axeFondsId ? `&fonds=${axeFondsId}` : ""
+              }${axeBailleurId ? `&bailleur=${axeBailleurId}` : ""}`}
+            >
+              Voir les cinq états
+            </Link>
+          ) : (
+            <button className="btn secondary" type="button" onClick={printDoc}>
+              Imprimer les cinq états
+            </button>
+          )}
           <Link className="btn secondary" href="/parametres-budget">
             Budget
           </Link>

@@ -542,4 +542,18 @@ export type EtatClotureExercice = {
     libelle: string;
     existe: boolean;
   } | null;
+  controles: ControlesCloture | null;
+};
+
+export type PieceNonEquilibree = {
+  piece: string;
+  journal: string;
+  date: string;
+  ecartCdf: number;
+  ecartUsd: number;
+};
+
+export type ControlesCloture = {
+  brouillard: number;
+  piecesNonEquilibrees: PieceNonEquilibree[];
 };

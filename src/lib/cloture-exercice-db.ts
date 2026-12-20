@@ -125,6 +125,7 @@ export async function lireEtatClotureExercice(): Promise<EtatClotureExercice> {
       assistant: null,
       reevaluation: null,
       exerciceSuivant: null,
+      controles: null,
     };
   }
 
@@ -168,6 +169,47 @@ export async function lireEtatClotureExercice(): Promise<EtatClotureExercice> {
     `SELECT id FROM exercices WHERE code = $1`,
     [suivant.code]
   );
+  const [brouillard, desequilibres] = await Promise.all([
+    query<{ n: string }>(
+      `SELECT COUNT(*)::text AS n
+       FROM brouillard_ecritures
+       WHERE statut IN ('brouillon', 'en_cours')`
+    ),
+    query<{
+      piece: string;
+      journal: string;
+      date_ecriture: string;
+      ecart_cdf: string;
+      ecart_usd: string;
+    }>(
+      `SELECT COALESCE(NULLIF(e.piece, ''), e.numero::text) AS piece,
+              j.code AS journal,
+              e.date_ecriture::text,
+              (
+                COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) <> 'USD' THEN l.debit ELSE 0 END), 0)
+                - COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) <> 'USD' THEN l.credit ELSE 0 END), 0)
+              )::text AS ecart_cdf,
+              (
+                COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) = 'USD' THEN l.debit ELSE 0 END), 0)
+                - COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) = 'USD' THEN l.credit ELSE 0 END), 0)
+              )::text AS ecart_usd
+       FROM ecritures e
+       JOIN journaux j ON j.id = e.journal_id
+       JOIN lignes_ecriture l ON l.ecriture_id = e.id
+       WHERE e.exercice_id = $1
+       GROUP BY e.id, e.piece, e.numero, j.code, e.date_ecriture
+       HAVING ABS(
+                COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) <> 'USD' THEN l.debit ELSE 0 END), 0)
+                - COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) <> 'USD' THEN l.credit ELSE 0 END), 0)
+              ) >= 0.005
+           OR ABS(
+                COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) = 'USD' THEN l.debit ELSE 0 END), 0)
+                - COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) = 'USD' THEN l.credit ELSE 0 END), 0)
+              ) >= 0.005
+       ORDER BY e.date_ecriture, e.piece`,
+      [row.id]
+    ),
+  ]);
 
   return {
     exercice: {
@@ -193,6 +235,16 @@ export async function lireEtatClotureExercice(): Promise<EtatClotureExercice> {
     exerciceSuivant: {
       ...suivant,
       existe: Boolean(deja.rows[0]),
+    },
+    controles: {
+      brouillard: Number(brouillard.rows[0]?.n || 0),
+      piecesNonEquilibrees: desequilibres.rows.map((p) => ({
+        piece: p.piece,
+        journal: p.journal,
+        date: p.date_ecriture,
+        ecartCdf: Number(p.ecart_cdf || 0),
+        ecartUsd: Number(p.ecart_usd || 0),
+      })),
     },
   };
 }

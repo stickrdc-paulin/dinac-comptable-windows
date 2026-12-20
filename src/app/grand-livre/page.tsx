@@ -10,6 +10,7 @@ export default async function GrandLivrePage({
 }: {
   searchParams: Promise<{
     compteId?: string;
+    numero?: string;
     debut?: string;
     fin?: string;
     projet?: string;
@@ -21,7 +22,14 @@ export default async function GrandLivrePage({
 }) {
   const sp = await searchParams;
   const exercice = await getExerciceCourant();
-  const compteId = sp.compteId || "";
+  const comptesListe = await query<{ id: string; numero: string; libelle: string }>(
+    `SELECT id, numero, libelle FROM comptes WHERE actif = TRUE ORDER BY numero`
+  );
+  const numeroDemande = String(sp.numero || "").trim();
+  const compteId =
+    sp.compteId ||
+    comptesListe.rows.find((c) => c.numero === numeroDemande)?.id ||
+    "";
   const filtreLettrage = sp.lettrage || "";
   const recherche = sp.q || "";
   const dateDebut = sp.debut || exercice?.dateDebut || "";
@@ -30,11 +38,8 @@ export default async function GrandLivrePage({
   const axeFondsId = sp.fonds || "";
   const axeBailleurId = sp.bailleur || "";
 
-  const [comptes, mouvements, ouvertures, projets, fonds, bailleurs] =
+  const [mouvements, ouvertures, projets, fonds, bailleurs] =
     await Promise.all([
-      query<{ id: string; numero: string; libelle: string }>(
-        `SELECT id, numero, libelle FROM comptes WHERE actif = TRUE ORDER BY numero`
-      ),
       getGrandLivre({
         compteId: compteId || undefined,
         dateDebut: dateDebut || undefined,
@@ -66,7 +71,7 @@ export default async function GrandLivrePage({
         . Filtres projet, fonds et bailleur : CDF et USD restent séparés.
       </p>
       <GrandLivreClient
-        comptes={comptes.rows}
+        comptes={comptesListe.rows}
         compteId={compteId}
         dateDebut={dateDebut}
         dateFin={dateFin}

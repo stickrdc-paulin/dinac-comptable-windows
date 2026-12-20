@@ -159,7 +159,7 @@ test("exercice suivant : lendemain de la date de fin", () => {
   assert.equal(n.dateFin, "2027-12-31");
 });
 
-test("clôture : quatre journaux DINAC, opérations internes regroupées", () => {
+test("clôture : journaux de consultation, Reports à-nouveaux compris", () => {
   const vus = journauxPourCloture([
     { id: "1", code: "VE", libelle: "Ventes", pieces: 12 },
     { id: "2", code: "AC", libelle: "Achats / dépenses", pieces: 8 },
@@ -172,11 +172,13 @@ test("clôture : quatre journaux DINAC, opérations internes regroupées", () =>
   assert.deepEqual(
     vus.map((j) => [j.code, j.libelle, j.pieces]),
     [
-      ["VE", "Entrées de trésorerie", 12],
-      ["AC", "Sorties de trésorerie", 8],
-      ["TR", "Opérations internes", 8],
+      ["BQ", "Banque", 3],
+      ["CA", "Caisse", 4],
+      ["MM", "Mobile Money", 1],
       ["OD", "Opérations diverses", 2],
       ["AN", "Reports à-nouveaux", 0],
+      ["AC", "Sorties de trésorerie", 8],
+      ["VE", "Entrées de trésorerie", 12],
     ]
   );
 });

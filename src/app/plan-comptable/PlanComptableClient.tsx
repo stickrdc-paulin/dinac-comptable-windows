@@ -1,9 +1,16 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { libelleDevisesCompte } from "@/lib/compte-hierarchie";
+import { formatMontantDevise } from "@/lib/currency";
+import {
+  lettrableCompte,
+  natureCompte,
+  reportCompte,
+} from "@/lib/plan-compte";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonCsv } from "@/components/BoutonCsv";
@@ -22,13 +29,11 @@ type Compte = {
   parent_id?: string | null;
 };
 
-function reportCompte(classe: number) {
-  return classe >= 1 && classe <= 5 ? "Oui" : "Non";
-}
-
-function lettrableCompte(classe: number) {
-  return classe === 4 ? "Oui" : "Non";
-}
+type SoldeCompte = {
+  compteId: string;
+  soldeCdf: number;
+  soldeUsd: number;
+};
 
 type EditDraft = {
   numero: string;
@@ -64,10 +69,33 @@ export function PlanComptableClient({
   const [delBusyId, setDelBusyId] = useState<string | null>(null);
   const delLock = useRef(false);
   const [filtrePlan, setFiltrePlan] = useState("");
+  const [filtreClasse, setFiltreClasse] = useState("");
+  const [soldes, setSoldes] = useState<Record<string, SoldeCompte>>({});
 
   useEffect(() => {
     setComptes(initial);
   }, [initial]);
+
+  useEffect(() => {
+    let actif = true;
+    void fetch("/api/comptes/soldes", {
+      credentials: "include",
+      headers: { Accept: "application/json" },
+    })
+      .then((res) => (res.ok ? res.json() : { soldes: [] }))
+      .then((data: { soldes?: SoldeCompte[] }) => {
+        if (!actif) return;
+        const next: Record<string, SoldeCompte> = {};
+        for (const s of data.soldes || []) next[s.compteId] = s;
+        setSoldes(next);
+      })
+      .catch(() => {
+        if (actif) setSoldes({});
+      });
+    return () => {
+      actif = false;
+    };
+  }, []);
 
   const comptesAffiches = useMemo(() => {
     const byParent = new Map<string, Compte[]>();
@@ -99,13 +127,16 @@ export function PlanComptableClient({
   }, [comptes]);
   const comptesFiltres = useMemo(() => {
     const q = filtrePlan.trim().toLowerCase();
-    if (!q) return comptesAffiches;
-    return comptesAffiches.filter(
-      (row) =>
+    const classe = filtreClasse.trim();
+    return comptesAffiches.filter((row) => {
+      if (classe && String(row.compte.classe) !== classe) return false;
+      if (!q) return true;
+      return (
         row.compte.numero.toLowerCase().includes(q) ||
         row.compte.libelle.toLowerCase().includes(q)
-    );
-  }, [comptesAffiches, filtrePlan]);
+      );
+    });
+  }, [comptesAffiches, filtrePlan, filtreClasse]);
   const triPlan = useTriTableau(
     comptesFiltres,
     (row, cle) => {
@@ -133,12 +164,24 @@ export function PlanComptableClient({
           return reportCompte(c.classe);
         case "lettrable":
           return lettrableCompte(c.classe);
+        case "nature":
+          return natureCompte(c.numero, c.classe, c.type_compte);
+        case "soldeCdf":
+          return soldes[c.id]?.soldeCdf || 0;
+        case "soldeUsd":
+          return soldes[c.id]?.soldeUsd || 0;
         default:
           return "";
       }
     },
-    { classe: "nombre" }
+    { classe: "nombre", soldeCdf: "nombre", soldeUsd: "nombre" }
   );
+
+  function soldeAffiche(compteId: string, devise: "CDF" | "USD") {
+    const s = soldes[compteId];
+    if (!s) return "—";
+    return formatMontantDevise(devise === "USD" ? s.soldeUsd : s.soldeCdf, devise);
+  }
 
   function findDoublon(numero: string, exceptId?: string | null) {
     const n = numero.trim();
@@ -456,22 +499,57 @@ export function PlanComptableClient({
               placeholder="Numéro ou libellé"
             />
           </label>
+          <label>
+            Classe
+            <select
+              value={filtreClasse}
+              onChange={(e) => setFiltreClasse(e.target.value)}
+            >
+              <option value="">Toutes</option>
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                <option key={n} value={String(n)}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
           <BoutonImprimer label="Imprimer le plan" />
           <BoutonCsv
             label="Exporter le plan CSV"
             nomFichier="plan-comptable.csv"
-            entetes={["numero", "libelle", "classe", "type", "sens", "devise", "saisie", "actif", "report", "lettrable"]}
+            entetes={[
+              "numero",
+              "libelle",
+              "classe",
+              "type",
+              "nature",
+              "sens",
+              "devise",
+              "saisie",
+              "actif",
+              "report",
+              "lettrable",
+              "solde_cdf",
+              "solde_usd",
+            ]}
             lignes={triPlan.lignesTriees.map((row) => [
               row.compte.numero,
               row.compte.libelle,
               row.compte.classe,
               row.compte.type_compte,
+              natureCompte(
+                row.compte.numero,
+                row.compte.classe,
+                row.compte.type_compte
+              ),
               row.compte.sens_solde,
               libelleDevisesCompte(row.compte),
               row.compte.autorise_saisie === false ? "Non" : "Oui",
               row.compte.actif ? "Oui" : "Non",
               reportCompte(row.compte.classe),
               lettrableCompte(row.compte.classe),
+              soldes[row.compte.id]?.soldeCdf ?? "",
+              soldes[row.compte.id]?.soldeUsd ?? "",
             ])}
           />
         </div>
@@ -489,6 +567,9 @@ export function PlanComptableClient({
               </ThTri>
               <ThTri cle="type" tri={triPlan.tri} onTri={triPlan.changerTri}>
                 Type
+              </ThTri>
+              <ThTri cle="nature" tri={triPlan.tri} onTri={triPlan.changerTri}>
+                Nature
               </ThTri>
               <ThTri cle="ref" tri={triPlan.tri} onTri={triPlan.changerTri}>
                 Réf.
@@ -511,6 +592,23 @@ export function PlanComptableClient({
               <ThTri cle="lettrable" tri={triPlan.tri} onTri={triPlan.changerTri}>
                 Lettrable
               </ThTri>
+              <ThTri
+                cle="soldeCdf"
+                tri={triPlan.tri}
+                onTri={triPlan.changerTri}
+                className="num"
+              >
+                Solde CDF
+              </ThTri>
+              <ThTri
+                cle="soldeUsd"
+                tri={triPlan.tri}
+                onTri={triPlan.changerTri}
+                className="num"
+              >
+                Solde USD
+              </ThTri>
+              <th>Interroger</th>
               {canWrite ? <th>Actions</th> : null}
             </tr>
           </thead>
@@ -576,6 +674,9 @@ export function PlanComptableClient({
                         <option value="hors_bilan">Hors bilan</option>
                       </select>
                     </td>
+                    <td>
+                      {natureCompte(c.numero, c.classe, c.type_compte)}
+                    </td>
                     <td>{c.referentiel || "SYCEBNL"}</td>
                     <td>
                       <select
@@ -601,6 +702,16 @@ export function PlanComptableClient({
                     <td>{c.actif ? "Oui" : "Non"}</td>
                     <td>{reportCompte(c.classe)}</td>
                     <td>{lettrableCompte(c.classe)}</td>
+                    <td className="num">{soldeAffiche(c.id, "CDF")}</td>
+                    <td className="num">{soldeAffiche(c.id, "USD")}</td>
+                    <td>
+                      <Link
+                        className="btn secondary"
+                        href={`/grand-livre?compteId=${c.id}`}
+                      >
+                        Interroger
+                      </Link>
+                    </td>
                     <td>
                       <div className="actions">
                         <button
@@ -640,6 +751,7 @@ export function PlanComptableClient({
                     <td>{c.libelle}</td>
                     <td>{c.classe}</td>
                     <td>{c.type_compte}</td>
+                    <td>{natureCompte(c.numero, c.classe, c.type_compte)}</td>
                     <td>{c.referentiel || "SYCEBNL"}</td>
                     <td>{c.sens_solde}</td>
                     <td>{libelleDevisesCompte(c)}</td>
@@ -647,6 +759,16 @@ export function PlanComptableClient({
                     <td>{c.actif ? "Oui" : "Non"}</td>
                     <td>{reportCompte(c.classe)}</td>
                     <td>{lettrableCompte(c.classe)}</td>
+                    <td className="num">{soldeAffiche(c.id, "CDF")}</td>
+                    <td className="num">{soldeAffiche(c.id, "USD")}</td>
+                    <td>
+                      <Link
+                        className="btn secondary"
+                        href={`/grand-livre?compteId=${c.id}`}
+                      >
+                        Interroger
+                      </Link>
+                    </td>
                     {canWrite ? (
                       <td>
                         <div className="actions">
