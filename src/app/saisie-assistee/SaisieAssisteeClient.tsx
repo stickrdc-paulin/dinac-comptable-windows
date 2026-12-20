@@ -582,6 +582,35 @@ export function SaisieAssisteeClient({
               ? "Un modèle reprend une pièce habituelle. Le reprendre la place au brouillard."
               : "Un abonnement prépare la même pièce à chaque échéance. La génération la place au brouillard, sans écrire dans les livres."}
           </p>
+          <p className="no-print">
+            <BoutonImprimer
+              label={onglet === "modeles" ? "Imprimer les modèles" : "Imprimer les abonnements"}
+            />{" "}
+            {onglet === "modeles" ? (
+              <BoutonCsv
+                label="Exporter les modèles CSV"
+                nomFichier="modeles.csv"
+                entetes={["code", "libelle", "journal"]}
+                lignes={modeles.map((m) => [
+                  m.code,
+                  m.libelle,
+                  journalLibelleAvecCode(m.journal_code),
+                ])}
+              />
+            ) : (
+              <BoutonCsv
+                label="Exporter les abonnements CSV"
+                nomFichier="abonnements.csv"
+                entetes={["libelle", "journal", "periodicite", "prochaine"]}
+                lignes={abonnements.map((a) => [
+                  a.libelle,
+                  journalLibelleAvecCode(a.journal_code),
+                  a.periodicite,
+                  a.date_prochaine,
+                ])}
+              />
+            )}
+          </p>
           {formulairePiece}
 
           {onglet === "modeles" ? (

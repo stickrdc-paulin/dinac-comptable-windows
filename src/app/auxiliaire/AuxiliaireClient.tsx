@@ -87,6 +87,7 @@ export function AuxiliaireClient({
   const [ecartes, setEcartes] = useState<MouvementEcarte[]>([]);
   const [filtreMouvements, setFiltreMouvements] = useState("tous");
   const [recherche, setRecherche] = useState("");
+  const [rechercheTiers, setRechercheTiers] = useState("");
 
   const selected = useMemo(
     () => tiers.find((t) => t.id === selectedId) || null,
@@ -131,8 +132,24 @@ export function AuxiliaireClient({
     }
     return t;
   }, [mouvementsAffiches]);
+  const tiersFiltres = useMemo(() => {
+    const q = rechercheTiers.trim().toLowerCase();
+    if (!q) return tiers;
+    return tiers.filter((t) =>
+      [
+        t.code,
+        t.nom,
+        TIERS_TYPE_LABELS[t.type_tiers as TiersType] || t.type_tiers,
+        t.compte_numero || "",
+        t.actif ? "oui" : "non",
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [tiers, rechercheTiers]);
   const triTiers = useTriTableau(
-    tiers,
+    tiersFiltres,
     (t, cle) => {
       switch (cle) {
         case "code":
@@ -545,6 +562,29 @@ export function AuxiliaireClient({
 
       <div className="panel">
         <h2>Liste des tiers</h2>
+        <p className="no-print">
+          <BoutonImprimer label="Imprimer la liste des tiers" />{" "}
+          <label>
+            Rechercher{" "}
+            <input
+              value={rechercheTiers}
+              onChange={(e) => setRechercheTiers(e.target.value)}
+              placeholder="Code, nom, type ou compte"
+            />
+          </label>{" "}
+          <BoutonCsv
+            label="Exporter la liste des tiers CSV"
+            nomFichier="liste-tiers.csv"
+            entetes={["code", "nom", "type", "compte", "actif"]}
+            lignes={triTiers.lignesTriees.map((t) => [
+              t.code,
+              t.nom,
+              TIERS_TYPE_LABELS[t.type_tiers as TiersType] || t.type_tiers,
+              t.compte_numero || "",
+              t.actif ? "Oui" : "Non",
+            ])}
+          />
+        </p>
         <table className="table">
           <thead>
             <tr>
@@ -607,10 +647,10 @@ export function AuxiliaireClient({
                 </td>
               </tr>
             ))}
-            {tiers.length === 0 ? (
+            {triTiers.lignesTriees.length === 0 ? (
               <tr>
                 <td colSpan={6} className="muted">
-                  Aucun tiers.
+                  {tiers.length === 0 ? "Aucun tiers." : "Aucun tiers pour cette recherche."}
                 </td>
               </tr>
             ) : null}

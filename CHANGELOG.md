@@ -13,6 +13,14 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.73 — 20 déc. 2026
+- Saisie : recherche, impression et export CSV des dernières écritures. CDF et USD restent séparés.
+- Auxiliaire : recherche, impression et export CSV de la liste des tiers.
+- Traçabilité : impression et recherche. L’export CSV reste disponible.
+- Budget et projets : impression, recherche et export CSV. CDF et USD restent séparés.
+- Saisie assistée : impression et export CSV des modèles et des abonnements.
+- Échéances : la recherche porte aussi sur les salaires et les lignes budgétisées.
+
 ### 0.1.72 — 20 déc. 2026
 - États de suivi : recherche et export CSV sur chaque vue. CDF et USD restent séparés.
 - Relances : recherche par tiers, type, devise ou relance. L’export CSV suit la recherche.
