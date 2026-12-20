@@ -13,6 +13,9 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.62 — 20 déc. 2026
+- Saisie assistée : une proposition depuis le relevé reprend la devise CDF ou USD déjà enregistrée. Le sélecteur ne sert que si le relevé n’a pas de devise.
+
 ### 0.1.61 — 20 déc. 2026
 - Saisie assistée : le journal proposé est le premier journal encore ouvert au compte, pas OD si OD est fermé.
 - Droits par journal : le remplacement des journaux ouverts se fait d’un seul geste. Une lecture pendant ce geste ne rouvre pas les journaux fermés.

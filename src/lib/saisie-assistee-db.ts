@@ -21,6 +21,7 @@ import {
   type LigneAssistee,
   type PeriodiciteAbonnement,
   deviseNative,
+  devisePropositionReleve,
 } from "./saisie-assistee";
 
 export type PieceAssistee = {
@@ -419,9 +420,10 @@ export async function proposerReleve(opts: {
     date_operation: string;
     libelle: string;
     montant: string;
+    devise: string | null;
     compte_id: string | null;
   }>(
-    `SELECT r.id, r.date_operation::text, r.libelle, r.montant::text, b.compte_id
+    `SELECT r.id, r.date_operation::text, r.libelle, r.montant::text, r.devise, b.compte_id
      FROM releves_bancaires r
      JOIN comptes_bancaires b ON b.id = r.compte_bancaire_id
      WHERE r.id = $1`,
@@ -433,9 +435,10 @@ export async function proposerReleve(opts: {
   if (!opts.compteContrepartieId) throw new Error("Choisir le compte de contrepartie.");
   if (!opts.axeProjetId) throw new Error("Axe projet obligatoire sur chaque écriture.");
   const montant = Number(row.montant || 0);
+  const devise = devisePropositionReleve(row.devise, opts.devise);
   const lignes = lignesDepuisReleve({
     montant,
-    devise: opts.devise,
+    devise,
     compteBanqueId: row.compte_id,
     compteContrepartieId: opts.compteContrepartieId,
     libelle: row.libelle,

@@ -7,6 +7,8 @@ import {
   ORIGINES_BROUILLARD,
   equilibreNatif,
   justificatifBrouillard,
+  devisePropositionReleve,
+  deviseReleveEnregistree,
   type DeviseNative,
   type LigneAssistee,
 } from "@/lib/saisie-assistee";
@@ -70,6 +72,7 @@ export function SaisieAssisteeClient({
     date_operation: string;
     libelle: string;
     montant: string;
+    devise: string | null;
     banque: string;
   }[];
   recentes: {
@@ -698,7 +701,9 @@ export function SaisieAssisteeClient({
           <p className="muted">
             Montant positif = crédit banque = entrée : la banque est débitée.
             Montant négatif = sortie : la banque est créditée. La proposition
-            reste au brouillard. La devise se choisit, sans conversion.
+            reste au brouillard. La devise du relevé est reprise telle quelle,
+            sans conversion. Le sélecteur ne sert que si le relevé n’a pas de
+            devise.
           </p>
           {canWrite ? (
             <div className="saisie-grid saisie-grid-3">
@@ -714,7 +719,7 @@ export function SaisieAssisteeClient({
                 </select>
               </label>
               <label>
-                Devise
+                Devise si le relevé n’en a pas
                 <select
                   value={deviseReleve}
                   onChange={(e) => setDeviseReleve(e.target.value === "USD" ? "USD" : "CDF")}
@@ -742,23 +747,25 @@ export function SaisieAssisteeClient({
                 <th>Banque</th>
                 <th>Libellé</th>
                 <th>Montant</th>
+                <th>Devise</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
               {releves.length === 0 ? (
                 <tr>
-                  <td colSpan={5}>Aucun relevé à proposer. Importez d’abord un relevé dans Rapprochement bancaire.</td>
+                  <td colSpan={6}>Aucun relevé à proposer. Importez d’abord un relevé dans Rapprochement bancaire.</td>
                 </tr>
               ) : (
-                releves.map((r) => (
+                releves.map((r) => {
+                  const deviseLigne = devisePropositionReleve(r.devise, deviseReleve);
+                  return (
                   <tr key={r.id}>
                     <td>{r.date_operation}</td>
                     <td>{r.banque}</td>
                     <td>{r.libelle}</td>
-                    <td>
-                      {r.montant} {deviseReleve}
-                    </td>
+                    <td>{r.montant}</td>
+                    <td>{deviseReleveEnregistree(r.devise) || `${deviseLigne} (à choisir)`}</td>
                     <td>
                       {canWrite ? (
                         <button
@@ -769,7 +776,7 @@ export function SaisieAssisteeClient({
                             const ok = await poster("/api/saisie-assistee/releves/proposer", {
                               releveId: r.id,
                               compteContrepartieId: contrepartie,
-                              devise: deviseReleve,
+                              devise: deviseLigne,
                               axeProjetId: projetDefaut,
                             });
                             if (ok) setMessage("Proposition placée au brouillard. Les livres sont inchangés.");
@@ -780,7 +787,8 @@ export function SaisieAssisteeClient({
                       ) : null}
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

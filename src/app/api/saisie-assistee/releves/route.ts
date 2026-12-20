@@ -8,7 +8,7 @@ export async function GET() {
   if (!user) return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   await ensureSycebnlSchema();
   const res = await query(
-    `SELECT r.id, r.date_operation::text, r.libelle, r.montant::text, b.code AS banque
+    `SELECT r.id, r.date_operation::text, r.libelle, r.montant::text, r.devise, b.code AS banque
      FROM releves_bancaires r
      JOIN comptes_bancaires b ON b.id = r.compte_bancaire_id
      WHERE NOT EXISTS (
