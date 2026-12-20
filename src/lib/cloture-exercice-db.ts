@@ -3,13 +3,22 @@ import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { createEcritureEquilibree } from "./accounting";
 import { CANAL_JOURNAL } from "./canal-journal";
 import { AXE_PROJET_SEED_CODE } from "./axes-constants";
+import { getTauxAchatUsd } from "./taux-change";
 import {
+  COMPTE_GAIN_CHANGE,
+  COMPTE_PERTE_CHANGE,
+  COMPTE_POSITION_CDF,
   COMPTE_RESULTAT_PROJET,
   COMPTE_RESULTAT_REPLI,
+  JOURNAL_REEVALUATION,
   JOURNAL_REPORTS,
   construireAssistantReports,
+  construireReevaluationDevises,
   datesExerciceSuivant,
   journauxPourCloture,
+  lignesEcritureReevaluation,
+  messageConfirmationReevaluation,
+  pieceReevaluation,
   type EtatClotureExercice,
   type SoldeCompteDevise,
 } from "./cloture-exercice";
@@ -28,6 +37,9 @@ async function soldesExercice(exerciceId: string): Promise<SoldeCompteDevise[]> 
     credit: string;
     tiers_id: string | null;
     axe_projet_id: string | null;
+    projet_code: string | null;
+    projet_libelle: string | null;
+    contrevaleur_cdf: string;
   }>(
     `SELECT
        c.id AS compte_id,
@@ -38,16 +50,22 @@ async function soldesExercice(exerciceId: string): Promise<SoldeCompteDevise[]> 
        COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF') AS devise,
        COALESCE(SUM(l.debit), 0)::text AS debit,
        COALESCE(SUM(l.credit), 0)::text AS credit,
+       COALESCE(SUM(
+         (l.debit - l.credit) * COALESCE(NULLIF(l.taux_cdf, 0), 1)
+       ), 0)::text AS contrevaleur_cdf,
        l.tiers_id,
-       l.axe_projet_id
+       l.axe_projet_id,
+       a.code AS projet_code,
+       a.libelle AS projet_libelle
      FROM lignes_ecriture l
      JOIN ecritures e ON e.id = l.ecriture_id
      JOIN comptes c ON c.id = l.compte_id
+     LEFT JOIN axes_analytiques a ON a.id = l.axe_projet_id
      WHERE e.exercice_id = $1
        AND c.actif = TRUE
      GROUP BY c.id, c.numero, c.libelle, c.classe, c.type_compte,
               COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF'),
-              l.tiers_id, l.axe_projet_id
+              l.tiers_id, l.axe_projet_id, a.code, a.libelle
      ORDER BY c.numero`,
     [exerciceId]
   );
@@ -62,6 +80,9 @@ async function soldesExercice(exerciceId: string): Promise<SoldeCompteDevise[]> 
     credit: Number(r.credit || 0),
     tiersId: r.tiers_id,
     axeProjetId: r.axe_projet_id,
+    projetCode: r.projet_code,
+    projetLibelle: r.projet_libelle,
+    contrevaleurCdf: Number(r.contrevaleur_cdf || 0),
   }));
 }
 
@@ -102,6 +123,7 @@ export async function lireEtatClotureExercice(): Promise<EtatClotureExercice> {
       exercice: null,
       journaux: [],
       assistant: null,
+      reevaluation: null,
       exerciceSuivant: null,
     };
   }
@@ -122,11 +144,25 @@ export async function lireEtatClotureExercice(): Promise<EtatClotureExercice> {
     [row.id]
   );
 
-  const [soldes, compteResultat] = await Promise.all([
+  const [soldes, compteResultat, tauxAchatUsd, dejaReeval] = await Promise.all([
     soldesExercice(row.id),
     compteResultatPlan(),
+    getTauxAchatUsd(row.date_fin),
+    query<{ id: string }>(
+      `SELECT e.id
+       FROM ecritures e
+       WHERE e.exercice_id = $1 AND e.piece = $2
+       LIMIT 1`,
+      [row.id, pieceReevaluation(row.code)]
+    ),
   ]);
   const assistant = construireAssistantReports({ soldes, compteResultat });
+  const reevaluation = construireReevaluationDevises({
+    soldes,
+    dateTaux: row.date_fin,
+    tauxAchatUsd,
+    dejaEnregistree: Boolean(dejaReeval.rows[0]),
+  });
   const suivant = datesExerciceSuivant(row.date_fin);
   const deja = await query<{ id: string }>(
     `SELECT id FROM exercices WHERE code = $1`,
@@ -153,6 +189,7 @@ export async function lireEtatClotureExercice(): Promise<EtatClotureExercice> {
       }))
     ),
     assistant,
+    reevaluation,
     exerciceSuivant: {
       ...suivant,
       existe: Boolean(deja.rows[0]),
@@ -255,7 +292,8 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
         piece: `AN-${source.code}-${piece.devise}`,
         libelle: `Reports à-nouveaux ${source.code} → ${suivant.code} (${piece.devise})`,
         utilisateurId: opts.utilisateurId,
-        axeProjetId: axe,
+        axeProjetId:
+          piece.lignes.find((l) => l.axeProjetId)?.axeProjetId || axe,
         pieceJustifieeAbsence: true,
         motifAbsencePiece:
           "Reports à-nouveaux de clôture d’exercice — soldes natifs, sans conversion",
@@ -268,6 +306,7 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
           credit: l.credit,
           devise: l.devise,
           tiersId: l.tiersId || undefined,
+          axeProjetId: l.axeProjetId || undefined,
         })),
       });
       reports.push({
@@ -313,4 +352,83 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
     exerciceSuivant: { id: created.id, code: suivant.code },
     reports,
   };
+}
+
+async function comptesReevaluation() {
+  const res = await query<{ id: string; numero: string }>(
+    `SELECT id, numero FROM comptes
+     WHERE numero IN ($1, $2, $3) AND actif = TRUE`,
+    [COMPTE_POSITION_CDF, COMPTE_PERTE_CHANGE, COMPTE_GAIN_CHANGE]
+  );
+  const byNum = new Map(res.rows.map((c) => [c.numero, c.id]));
+  const position = byNum.get(COMPTE_POSITION_CDF);
+  const perte = byNum.get(COMPTE_PERTE_CHANGE);
+  const gain = byNum.get(COMPTE_GAIN_CHANGE);
+  if (!position || !perte || !gain) throw new Error("COMPTES_REEVAL_MANQUANTS");
+  return { position, perte, gain };
+}
+
+/**
+ * Enregistre l’écart de contrevaleur en CDF.
+ * Les soldes USD restent en USD. Aucune conversion.
+ */
+export async function enregistrerReevaluationDevises(opts: {
+  utilisateurId: string;
+  confirmation: string;
+}): Promise<EtatClotureExercice> {
+  await ensureSycebnlSchema();
+  const etat = await lireEtatClotureExercice();
+  if (!etat.exercice) throw new Error("AUCUN_EXERCICE");
+  if (etat.exercice.journauxClotures) throw new Error("JOURNAUX_CLOTURES");
+  if (etat.reevaluation?.dejaEnregistree) throw new Error("REEVAL_DEJA_FAITE");
+  if (!etat.reevaluation?.aEnregistrer) throw new Error("AUCUN_ECART_REEVAL");
+  const attendu = messageConfirmationReevaluation(etat.exercice.code);
+  if (String(opts.confirmation || "").trim() !== attendu) {
+    throw new Error("CONFIRMATION_REEVAL");
+  }
+
+  const comptes = await comptesReevaluation();
+  const lignes = lignesEcritureReevaluation({
+    lignes: etat.reevaluation.lignes,
+    comptePositionId: comptes.position,
+    comptePerteId: comptes.perte,
+    compteGainId: comptes.gain,
+  });
+  if (lignes.length < 2) throw new Error("AUCUN_ECART_REEVAL");
+  const axe =
+    lignes.find((l) => l.axeProjetId)?.axeProjetId || (await axeProjetDefaut());
+  if (!axe) throw new Error("AXE_PROJET_REQUIS");
+
+  const posted = await createEcritureEquilibree({
+    canal: CANAL_JOURNAL,
+    journalCode: JOURNAL_REEVALUATION,
+    dateEcriture: etat.exercice.dateFin,
+    piece: pieceReevaluation(etat.exercice.code),
+    libelle: `Réévaluation des devises ${etat.exercice.code} — contrevaleur CDF, soldes USD inchangés`,
+    utilisateurId: opts.utilisateurId,
+    axeProjetId: axe,
+    pieceJustifieeAbsence: true,
+    motifAbsencePiece:
+      "Réévaluation de clôture — contrevaleur CDF seulement, sans conversion des soldes USD",
+    skipAutoNeutralisation: true,
+    reevaluationDevises: true,
+    lignes,
+  });
+
+  await query(
+    `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
+     VALUES ($1, 'reevaluation_devises', 'exercice', $2, $3::jsonb)`,
+    [
+      opts.utilisateurId,
+      etat.exercice.id,
+      JSON.stringify({
+        code: etat.exercice.code,
+        ecritureId: posted.id,
+        numero: posted.numero,
+        totalEcartCdf: etat.reevaluation.totalEcartCdf,
+      }),
+    ]
+  );
+
+  return lireEtatClotureExercice();
 }

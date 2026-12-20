@@ -185,11 +185,14 @@ const FAQ = [
       <>
         <p>
           Menu <Link href="/cloture-exercice">Clôture d’exercice</Link> :
-          d’abord clôturer les journaux (plus aucune pièce ensuite), puis
+          d’abord lire la réévaluation des devises (le solde USD reste en
+          USD, seule la contrevaleur CDF est comparée au taux de clôture),
+          puis clôturer les journaux (plus aucune pièce ensuite), puis
           lire l’assistant de reports à-nouveaux, puis ouvrir l’exercice
-          suivant avec ces reports. Les soldes CDF restent en CDF, les
-          soldes USD restent en USD. Chaque pièce de reports équilibre sa
-          devise. Référentiel SYCEBNL : pas de FEC ni de liasse française.
+          suivant avec ces reports. Chaque report garde le projet d’origine.
+          Les soldes CDF restent en CDF, les soldes USD restent en USD.
+          Chaque pièce de reports équilibre sa devise. Référentiel SYCEBNL :
+          pas de FEC ni de liasse française.
           Le volet Clôture de la saisie reste une pièce de fonds, distincte
           de cette clôture d’exercice. Les journaux portent un code court
           et leur nom : ET Entrées de trésorerie, ST Sorties de trésorerie,

@@ -13,8 +13,9 @@ export default async function ClotureExercicePage() {
     <AppFrame>
       <h1>Clôture d’exercice</h1>
       <p className="page-sub">
-        Clôturer les journaux de l’exercice, préparer les reports à-nouveaux,
-        puis ouvrir l’exercice suivant avec ces reports. Soldes CDF et USD
+        Réévaluer les devises, clôturer les journaux de l’exercice, préparer
+        les reports à-nouveaux, puis ouvrir l’exercice suivant avec ces
+        reports. Chaque report garde le projet d’origine. Soldes CDF et USD
         natifs, sans conversion. Référentiel SYCEBNL.
       </p>
       <ClotureExerciceClient
