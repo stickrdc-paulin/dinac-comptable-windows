@@ -176,6 +176,7 @@ let journalFilterPorte: string | null = null;
 let filtreAxeProjet = "";
 let filtreAxeFonds = "";
 let filtreAxeBailleur = "";
+let glCompteId = "";
 let auxiliaireTiersId: string | null = null;
 let auxiliaireMode: "pre" | "auto" | null = null;
 let auxiliaireGroupes: GroupeLettrage[] | null = null;
@@ -249,6 +250,55 @@ function montantPieceLignes(
 
 function moneyDev(n: number, devise: string = "CDF") {
   return `${money(n)} ${devise}`;
+}
+
+function natureCompte(numero: string, classe: number, typeCompte?: string) {
+  const n = String(numero || "").replace(/\D/g, "");
+  if (n.startsWith("40") || n.startsWith("481")) return "Fournisseur";
+  if (n.startsWith("41")) return "Client";
+  if (n.startsWith("42")) return "Personnel";
+  if (n.startsWith("52")) return "Banque";
+  if (n.startsWith("53") || n.startsWith("57")) return "Caisse";
+  if (classe === 6) return "Charge";
+  if (classe === 7) return "Produit";
+  if (classe === 1) return "Ressources";
+  if (classe === 2) return "Immobilisation";
+  if (classe === 4) return "Tiers";
+  if (classe === 5) return "Trésorerie";
+  const t = String(typeCompte || "").toLowerCase();
+  if (t === "charge") return "Charge";
+  if (t === "produit") return "Produit";
+  if (t === "actif") return "Actif";
+  if (t === "passif") return "Passif";
+  return "Général";
+}
+
+function soldesCompteLocal(
+  ecritures: { lignes?: { compte_id?: string; compteId?: string; debit?: number; credit?: number; devise?: string }[] }[],
+  comptes: { id: string; devise?: string; sens_solde?: string }[],
+  compteId: string
+) {
+  const compte = comptes.find((c) => c.id === compteId);
+  let cdf = 0;
+  let usd = 0;
+  for (const e of ecritures || []) {
+    for (const l of e.lignes || []) {
+      if ((l.compte_id || l.compteId) !== compteId) continue;
+      const montant = Number(l.debit || 0) - Number(l.credit || 0);
+      const devise = String(l.devise || compte?.devise || "CDF").toUpperCase();
+      if (devise === "USD") usd += montant;
+      else cdf += montant;
+    }
+  }
+  const crediteur = String(compte?.sens_solde || "").toLowerCase() === "crediteur";
+  return {
+    cdf: crediteur ? -cdf : cdf,
+    usd: crediteur ? -usd : usd,
+  };
+}
+
+function boutonInterroger(compteId: string, numero?: string) {
+  return `<button type="button" class="secondary btn-interroger-compte" data-id="${esc(compteId)}" data-numero="${esc(numero || "")}">Interroger</button>`;
 }
 
 async function refreshSnap() {
@@ -405,14 +455,13 @@ function moduleBody(): string {
 
   if (moduleId === "plan") {
     return `<h2>Plan SYCEBNL</h2>
-      <p class="hint">Comptes autorisés à la saisie (pilote SMT).</p>
-      <table><thead><tr><th>N°</th><th>Libellé</th><th>Saisie</th></tr></thead>
+      <p class="hint">Plan OHADA SYCEBNL. Un numéro porte CDF et USD. Interroger ouvre le grand livre du compte.</p>
+      <table><thead><tr><th>N°</th><th>Libellé</th><th>Nature</th><th>Report</th><th>Lettrable</th><th>Solde CDF</th><th>Solde USD</th><th></th></tr></thead>
       <tbody>${s.comptes
-        .slice(0, 120)
-        .map(
-          (c: any) =>
-            `<tr><td class="num">${esc(c.numero)}</td><td>${esc(c.libelle)}</td><td>${c.autorise_saisie === false ? "non" : "oui"}</td></tr>`
-        )
+        .map((c: any) => {
+          const soldes = soldesCompteLocal(s.ecritures || [], s.comptes || [], c.id);
+          return `<tr><td class="num">${esc(c.numero)}</td><td>${esc(c.libelle)}</td><td>${esc(natureCompte(c.numero, Number(c.classe || 0), c.type_compte))}</td><td>${Number(c.classe) >= 1 && Number(c.classe) <= 5 ? "Oui" : "Non"}</td><td>${Number(c.classe) === 4 ? "Oui" : "Non"}</td><td class="num">${moneyDev(soldes.cdf, "CDF")}</td><td class="num">${moneyDev(soldes.usd, "USD")}</td><td>${boutonInterroger(c.id, c.numero)}</td></tr>`;
+        })
         .join("")}</tbody></table>`;
   }
 
@@ -599,9 +648,10 @@ function moduleBody(): string {
   if (moduleId === "grand-livre") {
     const rows: string[] = [];
     const moisMap = new Map<string, { debitCdf: number; creditCdf: number; debitUsd: number; creditUsd: number }>();
-    for (const e of ecrituresFiltrees(s).slice(0, 40)) {
+    for (const e of ecrituresFiltrees(s)) {
       for (const l of e.lignes || []) {
         const id = l.compte_id || l.compteId || "";
+        if (glCompteId && id !== glCompteId) continue;
         const compte = s.comptes.find((c: any) => c.id === id);
         const devise = String(l.devise || compte?.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF";
         const autres = [
@@ -643,8 +693,18 @@ function moduleBody(): string {
           `<tr><td>${esc(mois)}</td><td class="num">${moneyDev(t.debitCdf, "CDF")}</td><td class="num">${moneyDev(t.creditCdf, "CDF")}</td><td class="num">${moneyDev(t.debitUsd, "USD")}</td><td class="num">${moneyDev(t.creditUsd, "USD")}</td></tr>`
       )
       .join("");
-    return `<h2>Grand livre (extrait)</h2>
-      <p class="hint">Filtres projet, fonds et bailleur. Chaque montant porte CDF ou USD.</p>
+    const compteGl = (s.comptes || []).find((c: any) => c.id === glCompteId);
+    return `<h2>Grand livre</h2>
+      <p class="hint">Filtres projet, fonds et bailleur. Chaque montant porte CDF ou USD.${
+        compteGl ? ` Compte ${esc(compteGl.numero)} ${esc(compteGl.libelle)}.` : ""
+      }</p>
+      <label>Compte <select id="gl-compte"><option value="">Tous les comptes</option>${(s.comptes || [])
+        .map(
+          (c: any) =>
+            `<option value="${esc(c.id)}"${c.id === glCompteId ? " selected" : ""}>${esc(c.numero)} ${esc(c.libelle)}</option>`
+        )
+        .join("")}</select></label>
+      <button type="button" class="secondary" id="btn-gl">Afficher</button>
       ${htmlFiltresAxes(s, "gl")}
       <table><thead><tr><th>Date</th><th>Compte</th><th>Pièce</th><th>Contrepartie</th><th>Lettrage</th><th>D</th><th>C</th></tr></thead>
       <tbody>${rows.join("") || "<tr><td colspan=7>Pas de mouvements.</td></tr>"}</tbody></table>
@@ -894,7 +954,7 @@ function moduleBody(): string {
             (p.lignes || [])
               .map(
                 (l: any) =>
-                  `<tr><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td></tr>`
+                  `<tr><td class="num">${esc(l.numero)} ${boutonInterroger("", l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${money(l.montant)}</td></tr>`
               )
               .join("")
         )
@@ -1000,6 +1060,23 @@ function moduleBody(): string {
       <p>Exercice : <strong>${esc(String(exercice.libelle || exercice.code || "—"))}</strong></p>
       <p>Journaux : <strong>${exercice.journauxClotures ? "clos" : "ouverts"}</strong></p>
       <button type="button" class="secondary" id="btn-load-cloture">Actualiser</button>
+      <h3>Contrôles avant clôture</h3>
+      ${(() => {
+        const controles = (etat.controles || {}) as {
+          brouillard?: number;
+          piecesNonEquilibrees?: { piece?: string; journal?: string; date?: string; ecartCdf?: number; ecartUsd?: number }[];
+        };
+        const pieces = controles.piecesNonEquilibrees || [];
+        return `<p>Brouillard : <strong>${
+          Number(controles.brouillard || 0) === 0
+            ? "aucune pièce en attente"
+            : `${Number(controles.brouillard || 0)} pièce(s) en attente`
+        }</strong></p>${
+          pieces.length === 0
+            ? `<p>Pièces : toutes équilibrées dans chaque devise.</p>`
+            : `<p>Pièces non équilibrées : <strong>${pieces.length}</strong></p>`
+        }`;
+      })()}
       <h3>Réévaluation des devises</h3>
       <p class="hint">Les soldes USD restent en USD. Seule la contrevaleur CDF est comparée au taux d’achat de clôture.</p>
       <p>Taux d’achat au ${esc(String(reevaluation.dateTaux || "—"))} : <strong>${
@@ -1372,6 +1449,24 @@ function renderApp() {
   });
   bindAlignementEvents();
   bindTableSort(document.querySelector(".panel"), moduleId);
+  document.querySelectorAll(".btn-interroger-compte").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idAttr = (btn as HTMLElement).getAttribute("data-id") || "";
+      const numero = (btn as HTMLElement).getAttribute("data-numero") || "";
+      const compte =
+        (snap?.comptes || []).find((c: any) => c.id === idAttr) ||
+        (snap?.comptes || []).find((c: any) => c.numero === numero);
+      if (!compte) return;
+      glCompteId = compte.id;
+      moduleId = "grand-livre";
+      menuOpen = false;
+      render();
+    });
+  });
+  document.getElementById("btn-gl")?.addEventListener("click", () => {
+    glCompteId = (document.getElementById("gl-compte") as HTMLSelectElement | null)?.value || "";
+    render();
+  });
 }
 
 async function loadCloture(force: boolean) {
