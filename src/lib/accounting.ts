@@ -946,11 +946,17 @@ export async function getGrandLivre(opts?: {
   dateDebut?: string;
   dateFin?: string;
   exerciceId?: string;
+  axeProjetId?: string;
+  axeFondsId?: string;
+  axeBailleurId?: string;
 }) {
   const compteId = opts?.compteId || null;
   const dateDebut = opts?.dateDebut || null;
   const dateFin = opts?.dateFin || null;
   const exerciceId = opts?.exerciceId || null;
+  const axeProjetId = opts?.axeProjetId || null;
+  const axeFondsId = opts?.axeFondsId || null;
+  const axeBailleurId = opts?.axeBailleurId || null;
   return query<{
     compte_id: string;
     numero: string;
@@ -988,8 +994,11 @@ export async function getGrandLivre(opts?: {
        AND ($2::date IS NULL OR e.date_ecriture >= $2::date)
        AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
        AND ($4::uuid IS NULL OR e.exercice_id = $4)
+       AND ($5::uuid IS NULL OR l.axe_projet_id = $5)
+       AND ($6::uuid IS NULL OR l.axe_fonds_id = $6)
+       AND ($7::uuid IS NULL OR l.axe_bailleur_id = $7)
      ORDER BY c.numero, e.date_ecriture, e.numero, l.id`,
-    [compteId, dateDebut, dateFin, exerciceId]
+    [compteId, dateDebut, dateFin, exerciceId, axeProjetId, axeFondsId, axeBailleurId]
   );
 }
 
@@ -998,6 +1007,8 @@ export async function getBalance(opts?: {
   dateFin?: string;
   exerciceId?: string;
   axeProjetId?: string;
+  axeFondsId?: string;
+  axeBailleurId?: string;
   /**
    * Si true avec exerciceId : restreint aussi aux dates.
    * Défaut false — la balance d’un exercice inclut toutes ses écritures
@@ -1009,6 +1020,8 @@ export async function getBalance(opts?: {
   const dateFin = opts?.dateFin || null;
   const exerciceId = opts?.exerciceId || null;
   const axeProjetId = opts?.axeProjetId || null;
+  const axeFondsId = opts?.axeFondsId || null;
+  const axeBailleurId = opts?.axeBailleurId || null;
   // Exercice ouvert : ne pas exclure les écritures datées hors bornes calendaires.
   const applyDates = !exerciceId || opts?.strictDates === true;
   // Soldes par compte × devise de ligne (trésorerie MULTI = 2 soldes, même numéro).
@@ -1045,6 +1058,8 @@ export async function getBalance(opts?: {
            )
          )
          AND ($5::uuid IS NULL OR l.axe_projet_id = $5)
+         AND ($6::uuid IS NULL OR l.axe_fonds_id = $6)
+         AND ($7::uuid IS NULL OR l.axe_bailleur_id = $7)
      ) m ON m.compte_id = c.id
      WHERE c.actif = TRUE
        AND COALESCE(c.autorise_saisie, TRUE) = TRUE
@@ -1052,7 +1067,7 @@ export async function getBalance(opts?: {
               COALESCE(NULLIF(m.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')
      ORDER BY c.numero,
               COALESCE(NULLIF(m.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')`,
-    [dateDebut, dateFin, exerciceId, applyDates, axeProjetId]
+    [dateDebut, dateFin, exerciceId, applyDates, axeProjetId, axeFondsId, axeBailleurId]
   );
 }
 
@@ -1275,6 +1290,8 @@ export async function getEtatParClasses(opts: {
   dateFin?: string;
   exerciceId?: string;
   axeProjetId?: string;
+  axeFondsId?: string;
+  axeBailleurId?: string;
   strictDates?: boolean;
 }) {
   const applyDates = !opts.exerciceId || opts.strictDates !== false;
@@ -1306,6 +1323,8 @@ export async function getEtatParClasses(opts: {
            )
          )
          AND ($6::uuid IS NULL OR l.axe_projet_id = $6)
+         AND ($7::uuid IS NULL OR l.axe_fonds_id = $7)
+         AND ($8::uuid IS NULL OR l.axe_bailleur_id = $8)
      ) m ON m.compte_id = c.id
      WHERE c.actif = TRUE
        AND c.classe = ANY($1::int[])
@@ -1319,6 +1338,8 @@ export async function getEtatParClasses(opts: {
       opts.exerciceId || null,
       applyDates,
       opts.axeProjetId || null,
+      opts.axeFondsId || null,
+      opts.axeBailleurId || null,
     ]
   );
 }

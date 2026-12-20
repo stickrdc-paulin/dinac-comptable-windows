@@ -12,6 +12,8 @@ export type PeriodeEtats = {
   dateFin?: string | null;
   exerciceId?: string | null;
   axeProjetId?: string | null;
+  axeFondsId?: string | null;
+  axeBailleurId?: string | null;
   /**
    * true : appliquer les dates même avec un exercice (défaut états).
    * false : tout l’exercice, comme l’ancienne Balance hors calendrier.
@@ -76,6 +78,8 @@ export function periodeEtats(opts: PeriodeEtats): Required<
     dateFin: opts.dateFin || null,
     exerciceId: opts.exerciceId || null,
     axeProjetId: opts.axeProjetId || null,
+    axeFondsId: opts.axeFondsId || null,
+    axeBailleurId: opts.axeBailleurId || null,
     strictDates: opts.strictDates !== false,
   };
 }
@@ -122,6 +126,8 @@ export async function mouvementsNatifParCompte(
          )
        )
        AND ($6::uuid IS NULL OR l.axe_projet_id = $6)
+       AND ($7::uuid IS NULL OR l.axe_fonds_id = $7)
+       AND ($8::uuid IS NULL OR l.axe_bailleur_id = $8)
      GROUP BY c.id, c.numero, c.libelle, c.classe,
               COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF')
      HAVING COALESCE(SUM(l.debit), 0) <> 0 OR COALESCE(SUM(l.credit), 0) <> 0
@@ -133,6 +139,8 @@ export async function mouvementsNatifParCompte(
       p.dateDebut,
       p.dateFin,
       p.axeProjetId,
+      p.axeFondsId,
+      p.axeBailleurId,
     ]
   );
   return res.rows.map((r) => ({
@@ -187,6 +195,8 @@ export async function soldesTresoNatifAvant(opts: {
   avant: string | null;
   exerciceId?: string | null;
   axeProjetId?: string | null;
+  axeFondsId?: string | null;
+  axeBailleurId?: string | null;
 }) {
   return query<{
     numero: string;
@@ -205,12 +215,20 @@ export async function soldesTresoNatifAvant(opts: {
        WHERE ($1::date IS NULL OR e.date_ecriture < $1::date)
          AND ($2::uuid IS NULL OR e.exercice_id = $2)
          AND ($3::uuid IS NULL OR l.axe_projet_id = $3)
+         AND ($4::uuid IS NULL OR l.axe_fonds_id = $4)
+         AND ($5::uuid IS NULL OR l.axe_bailleur_id = $5)
      ) l ON l.compte_id = c.id
      WHERE c.actif = TRUE AND c.classe = 5
      GROUP BY c.id, c.numero, c.libelle,
               COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF')
      ORDER BY c.numero`,
-    [opts.avant || null, opts.exerciceId || null, opts.axeProjetId || null]
+    [
+      opts.avant || null,
+      opts.exerciceId || null,
+      opts.axeProjetId || null,
+      opts.axeFondsId || null,
+      opts.axeBailleurId || null,
+    ]
   );
 }
 

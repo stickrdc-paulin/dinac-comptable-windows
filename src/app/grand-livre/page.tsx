@@ -1,6 +1,7 @@
 import { AppFrame } from "@/components/AppFrame";
 import { query } from "@/lib/db";
 import { getGrandLivre } from "@/lib/accounting";
+import { listAxes } from "@/lib/axes";
 import { getExerciceCourant } from "@/lib/exercice";
 import { GrandLivreClient } from "./GrandLivreClient";
 
@@ -11,6 +12,9 @@ export default async function GrandLivrePage({
     compteId?: string;
     debut?: string;
     fin?: string;
+    projet?: string;
+    fonds?: string;
+    bailleur?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -18,8 +22,11 @@ export default async function GrandLivrePage({
   const compteId = sp.compteId || "";
   const dateDebut = sp.debut || exercice?.dateDebut || "";
   const dateFin = sp.fin || exercice?.dateFin || "";
+  const axeProjetId = sp.projet || "";
+  const axeFondsId = sp.fonds || "";
+  const axeBailleurId = sp.bailleur || "";
 
-  const [comptes, mouvements] = await Promise.all([
+  const [comptes, mouvements, projets, fonds, bailleurs] = await Promise.all([
     query<{ id: string; numero: string; libelle: string }>(
       `SELECT id, numero, libelle FROM comptes WHERE actif = TRUE ORDER BY numero`
     ),
@@ -28,7 +35,13 @@ export default async function GrandLivrePage({
       dateDebut: dateDebut || undefined,
       dateFin: dateFin || undefined,
       exerciceId: exercice?.id,
+      axeProjetId: axeProjetId || undefined,
+      axeFondsId: axeFondsId || undefined,
+      axeBailleurId: axeBailleurId || undefined,
     }),
+    listAxes({ typeAxe: "projet", actifsSeuls: true }),
+    listAxes({ typeAxe: "fonds", actifsSeuls: true }),
+    listAxes({ typeAxe: "bailleur", actifsSeuls: true }),
   ]);
 
   return (
@@ -37,12 +50,19 @@ export default async function GrandLivrePage({
       <p className="page-sub">
         Mouvements par compte avec solde cumulé
         {exercice ? ` — exercice ${exercice.code}` : ""}
+        . Filtres projet, fonds et bailleur : CDF et USD restent séparés.
       </p>
       <GrandLivreClient
         comptes={comptes.rows}
         compteId={compteId}
         dateDebut={dateDebut}
         dateFin={dateFin}
+        axeProjetId={axeProjetId}
+        axeFondsId={axeFondsId}
+        axeBailleurId={axeBailleurId}
+        projets={projets}
+        fonds={fonds}
+        bailleurs={bailleurs}
         mouvements={mouvements.rows}
       />
     </AppFrame>

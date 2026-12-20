@@ -13,6 +13,8 @@ export async function GET(req: Request) {
     dateFin: searchParams.get("fin") || undefined,
     exerciceId: searchParams.get("exerciceId") || undefined,
     axeProjetId: searchParams.get("projet") || undefined,
+    axeFondsId: searchParams.get("fonds") || undefined,
+    axeBailleurId: searchParams.get("bailleur") || undefined,
     strictDates: true,
   });
   return NextResponse.json({ balance: res.rows });

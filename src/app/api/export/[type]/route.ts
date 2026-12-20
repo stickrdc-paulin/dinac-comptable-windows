@@ -38,6 +38,8 @@ export async function GET(
   const debut = sp.get("debut") || undefined;
   const fin = sp.get("fin") || undefined;
   const projet = sp.get("projet") || undefined;
+  const fonds = sp.get("fonds") || undefined;
+  const bailleur = sp.get("bailleur") || undefined;
   await ensureSycebnlSchema();
   const exercice = await getExerciceCourant();
   if (exercice?.id) await ensureBudgetSeed(exercice.id);
@@ -46,6 +48,8 @@ export async function GET(
     dateFin: fin || exercice?.dateFin,
     exerciceId: exercice?.id,
     axeProjetId: projet,
+    axeFondsId: fonds,
+    axeBailleurId: bailleur,
     strictDates: true as const,
   };
 
@@ -130,6 +134,8 @@ export async function GET(
       dateFin: fin || exercice?.dateFin,
       exerciceId: exercice?.id,
       axeProjetId: projet,
+      axeFondsId: fonds,
+      axeBailleurId: bailleur,
       strictDates: true,
     });
     csv = exportBilanCsv(bilan);
@@ -262,6 +268,8 @@ export async function GET(
       dateFin: fin || exercice?.dateFin,
       exerciceId: exercice?.id,
       axeProjetId: projet,
+      axeFondsId: fonds,
+      axeBailleurId: bailleur,
       strictDates: true,
     });
     const lignes = etat.rows;
@@ -302,6 +310,8 @@ export async function GET(
       dateFin: fin || exercice?.dateFin,
       exerciceId: exercice?.id,
       axeProjetId: projet,
+      axeFondsId: fonds,
+      axeBailleurId: bailleur,
       strictDates: true,
     });
     csv = toCsv(

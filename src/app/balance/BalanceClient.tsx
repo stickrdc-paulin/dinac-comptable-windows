@@ -10,6 +10,8 @@ import {
   type DeviseCode,
 } from "@/lib/currency";
 
+type AxeOpt = { id: string; code: string; libelle: string };
+
 type Ligne = {
   compte_id: string;
   numero: string;
@@ -80,10 +82,22 @@ export function BalanceClient({
   lignes,
   dateDebut,
   dateFin,
+  axeProjetId,
+  axeFondsId,
+  axeBailleurId,
+  projets,
+  fonds,
+  bailleurs,
 }: {
   lignes: Ligne[];
   dateDebut: string;
   dateFin: string;
+  axeProjetId: string;
+  axeFondsId: string;
+  axeBailleurId: string;
+  projets: AxeOpt[];
+  fonds: AxeOpt[];
+  bailleurs: AxeOpt[];
 }) {
   const router = useRouter();
   const unites = useMemo(() => pivotParCompte(lignes), [lignes]);
@@ -143,9 +157,15 @@ export function BalanceClient({
     const fd = new FormData(form);
     const d = String(fd.get("dateDebut") || "");
     const f = String(fd.get("dateFin") || "");
+    const projet = String(fd.get("projet") || "");
+    const fondsId = String(fd.get("fonds") || "");
+    const bailleur = String(fd.get("bailleur") || "");
     const q = new URLSearchParams();
     if (d) q.set("debut", d);
     if (f) q.set("fin", f);
+    if (projet) q.set("projet", projet);
+    if (fondsId) q.set("fonds", fondsId);
+    if (bailleur) q.set("bailleur", bailleur);
     router.push(`/balance?${q.toString()}`);
   }
 
@@ -166,6 +186,39 @@ export function BalanceClient({
           <label>
             Date fin
             <input type="date" name="dateFin" defaultValue={dateFin} />
+          </label>
+          <label>
+            Projet
+            <select name="projet" defaultValue={axeProjetId}>
+              <option value="">Tous les projets</option>
+              {projets.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} — {a.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Fonds
+            <select name="fonds" defaultValue={axeFondsId}>
+              <option value="">Tous les fonds</option>
+              {fonds.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} — {a.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Bailleur
+            <select name="bailleur" defaultValue={axeBailleurId}>
+              <option value="">Tous les bailleurs</option>
+              {bailleurs.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} — {a.libelle}
+                </option>
+              ))}
+            </select>
           </label>
           <button className="btn" type="submit">
             Afficher

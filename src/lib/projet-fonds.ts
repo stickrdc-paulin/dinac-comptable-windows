@@ -71,7 +71,12 @@ export type FondsProjetInsuffisantDetail = {
  */
 export async function getSoldesFondsParProjets(
   exerciceId: string | null,
-  opts?: { dateDebut?: string | null; dateFin?: string | null }
+  opts?: {
+    dateDebut?: string | null;
+    dateFin?: string | null;
+    axeFondsId?: string | null;
+    axeBailleurId?: string | null;
+  }
 ): Promise<Record<string, SoldesFondsProjet>> {
   const mvt = await query<{
     axe_projet_id: string;
@@ -104,9 +109,17 @@ export async function getSoldesFondsParProjets(
        AND ($1::uuid IS NULL OR e.exercice_id = $1)
        AND ($2::date IS NULL OR e.date_ecriture >= $2::date)
        AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
+       AND ($4::uuid IS NULL OR l.axe_fonds_id = $4)
+       AND ($5::uuid IS NULL OR l.axe_bailleur_id = $5)
      GROUP BY l.axe_projet_id, c.numero, c.classe,
               COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF')`,
-    [exerciceId, opts?.dateDebut || null, opts?.dateFin || null]
+    [
+      exerciceId,
+      opts?.dateDebut || null,
+      opts?.dateFin || null,
+      opts?.axeFondsId || null,
+      opts?.axeBailleurId || null,
+    ]
   );
 
   const byId: Record<string, SoldesFondsProjet> = {};

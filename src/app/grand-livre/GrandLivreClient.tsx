@@ -8,6 +8,7 @@ import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import { montantDeviseTri } from "@/lib/tri-tableau";
 
 type Compte = { id: string; numero: string; libelle: string };
+type AxeOpt = { id: string; code: string; libelle: string };
 type Mouvement = {
   compte_id: string;
   numero: string;
@@ -28,12 +29,24 @@ export function GrandLivreClient({
   compteId,
   dateDebut,
   dateFin,
+  axeProjetId,
+  axeFondsId,
+  axeBailleurId,
+  projets,
+  fonds,
+  bailleurs,
   mouvements,
 }: {
   comptes: Compte[];
   compteId: string;
   dateDebut: string;
   dateFin: string;
+  axeProjetId: string;
+  axeFondsId: string;
+  axeBailleurId: string;
+  projets: AxeOpt[];
+  fonds: AxeOpt[];
+  bailleurs: AxeOpt[];
   mouvements: Mouvement[];
 }) {
   const router = useRouter();
@@ -86,9 +99,15 @@ export function GrandLivreClient({
     const c = String(fd.get("compteId") || "");
     const d = String(fd.get("dateDebut") || "");
     const f = String(fd.get("dateFin") || "");
+    const projet = String(fd.get("projet") || "");
+    const fondsId = String(fd.get("fonds") || "");
+    const bailleur = String(fd.get("bailleur") || "");
     if (c) q.set("compteId", c);
     if (d) q.set("debut", d);
     if (f) q.set("fin", f);
+    if (projet) q.set("projet", projet);
+    if (fondsId) q.set("fonds", fondsId);
+    if (bailleur) q.set("bailleur", bailleur);
     router.push(`/grand-livre?${q.toString()}`);
   }
 
@@ -120,6 +139,39 @@ export function GrandLivreClient({
           <label>
             Date fin
             <input type="date" name="dateFin" defaultValue={dateFin} />
+          </label>
+          <label>
+            Projet
+            <select name="projet" defaultValue={axeProjetId}>
+              <option value="">Tous les projets</option>
+              {projets.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} — {a.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Fonds
+            <select name="fonds" defaultValue={axeFondsId}>
+              <option value="">Tous les fonds</option>
+              {fonds.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} — {a.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Bailleur
+            <select name="bailleur" defaultValue={axeBailleurId}>
+              <option value="">Tous les bailleurs</option>
+              {bailleurs.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} — {a.libelle}
+                </option>
+              ))}
+            </select>
           </label>
           <button className="btn" type="submit">
             Afficher
