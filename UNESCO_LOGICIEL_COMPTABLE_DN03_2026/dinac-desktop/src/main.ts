@@ -1008,7 +1008,7 @@ function moduleBody(): string {
 
   if (moduleId === "grand-livre") {
     return `<h2>Grand livre · OHADA SYCEBNL</h2>
-      <p class="page-sub">Mouvements par compte avec cumul — document imprimable. Filtres projet, fonds et bailleur.</p>
+      <p class="page-sub">Mouvements par compte avec cumul — document imprimable. Filtres projet, fonds et bailleur. Chaque montant porte CDF ou USD. Le cumul suit la devise de la ligne.</p>
       <div class="actions no-print">
         <label>Compte <select id="gl-compte"><option value="">— tous —</option>${s.comptes.map((c) => `<option value="${esc(c.id)}"${c.id === glCompteId ? " selected" : ""}>${esc(c.numero)} ${esc(c.libelle)}</option>`).join("")}</select></label>
         <button type="button" id="btn-gl" class="secondary">Afficher</button>
@@ -2194,9 +2194,10 @@ function bindModuleEvents() {
       const filtres = lireFiltresAxes("gl");
       const rows = await window.dinac.grandLivre(id || null, filtres);
       glSortieHtml = `<table class="bilan-table"><thead><tr><th>Date</th><th>Jnl</th><th>Libellé</th><th class="num">D</th><th class="num">C</th><th class="num">Cumul</th></tr></thead><tbody>
-        ${rows.map((r: { date: string; journal: string; libelle: string; debit: number; credit: number; cumul: number }) =>
-          `<tr><td>${esc(r.date)}</td><td>${esc(journalLibelleAvecCode(r.journal))}</td><td>${esc(r.libelle)}</td><td class="num">${money(r.debit)}</td><td class="num">${money(r.credit)}</td><td class="num">${money(r.cumul)}</td></tr>`
-        ).join("") || `<tr><td colspan="6">Aucun mouvement</td></tr>`}</tbody></table>`;
+        ${rows.map((r: { date: string; journal: string; libelle: string; debit: number; credit: number; cumul: number; devise?: string }) => {
+          const devise = String(r.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF";
+          return `<tr><td>${esc(r.date)}</td><td>${esc(journalLibelleAvecCode(r.journal))}</td><td>${esc(r.libelle)}</td><td class="num">${moneyDev(r.debit, devise)}</td><td class="num">${moneyDev(r.credit, devise)}</td><td class="num">${moneyDev(r.cumul, devise)}</td></tr>`;
+        }).join("") || `<tr><td colspan="6">Aucun mouvement</td></tr>`}</tbody></table>`;
       const out = document.getElementById("gl-out")!;
       out.innerHTML = glSortieHtml;
     });

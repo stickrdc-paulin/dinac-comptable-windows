@@ -275,6 +275,7 @@ function createLocalStore(getRoot) {
     for (const e of ecritures) {
       for (const l of e.lignes || []) {
         if (compteId && l.compte_id !== compteId) continue;
+        const deviseBrute = String(l.devise || "CDF").toUpperCase();
         mouvements.push({
           date: e.date_ecriture,
           piece: e.piece,
@@ -282,16 +283,19 @@ function createLocalStore(getRoot) {
           journal: e.journal_code,
           debit: Number(l.debit || 0),
           credit: Number(l.credit || 0),
+          devise: deviseBrute === "USD" ? "USD" : "CDF",
           ecriture_id: e.id,
           compte_id: l.compte_id,
         });
       }
     }
     mouvements.sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    let cumul = 0;
+    const cumulParDevise = { CDF: 0, USD: 0 };
     return mouvements.map((m) => {
-      cumul = roundMoney(cumul + m.debit - m.credit);
-      return { ...m, cumul };
+      cumulParDevise[m.devise] = roundMoney(
+        cumulParDevise[m.devise] + m.debit - m.credit
+      );
+      return { ...m, cumul: cumulParDevise[m.devise] };
     });
   }
 
