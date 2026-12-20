@@ -108,8 +108,26 @@ const FAQ = [
     ),
   },
   {
+    id: "saisie-assistee",
+    titre: "Comment utiliser la saisie assistée ?",
+    corps: (
+      <>
+        <p>
+          Menu <Link href="/saisie-assistee">Saisie assistée</Link> :
+          brouillard, modèles d’écritures, abonnements comptables, saisie
+          par lot et propositions depuis le relevé bancaire. On peut saisir
+          une pièce directement au brouillard, reprendre un modèle, préparer
+          les échéances dues, coller un lot, ou proposer une ligne de relevé.
+          Une pièce reste au brouillard tant qu’elle n’est pas validée.
+          Chaque devise CDF ou USD s’équilibre seule, sans conversion.
+          Les journaux s’affichent ET, ST, OI et OD.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "cloture-exercice",
-    titre: "Comment clôturer un exercice ?",
+    titre: "Comment clôturer l’exercice ?",
     corps: (
       <>
         <p>

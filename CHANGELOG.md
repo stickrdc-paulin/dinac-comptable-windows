@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.48 — 20 déc. 2026
+- Menu **Saisie assistée** : brouillard, modèles d’écritures, abonnements comptables, saisie par lot, propositions depuis le relevé bancaire.
+- Une pièce peut être saisie au brouillard, reprise d’un modèle, générée par un abonnement, importée par lot ou proposée depuis un relevé. Elle n’entre dans les livres qu’après validation, pièce par pièce ou tout le brouillard.
+- La validation applique les mêmes contrôles que la saisie. Opérations internes s’enregistre en banque, caisse ou mobile money selon le compte.
+- Chaque devise CDF ou USD s’équilibre seule, sans conversion. Les journaux s’affichent ET, ST, OI et OD.
+- Conservé : clôture d’exercice, codes journaux, reports à-nouveaux, SYCEBNL.
+
 ### 0.1.47 — 20 déc. 2026
 - Les journaux réaffichent un **code court** à côté du nom, comme dans Sage 100 : **ET** Entrées de trésorerie, **ST** Sorties de trésorerie, **OI** Opérations internes, **OD** Opérations diverses, **AN** Reports à-nouveaux.
 - Les anciens codes VE, AC et TR ne sont plus montrés. Les codes restent internes en base.

@@ -5,6 +5,7 @@ import { canSaisirEcritures } from "@/lib/roles";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { getTauxPairJour } from "@/lib/taux-change";
 import { getExerciceCourant } from "@/lib/exercice";
+import Link from "next/link";
 import { EcrituresClient } from "./EcrituresClient";
 
 export default async function EcrituresPage({
@@ -126,6 +127,10 @@ export default async function EcrituresPage({
   return (
     <AppFrame>
       <h1>Saisie d&apos;écritures</h1>
+      <p className="page-sub">
+        Modèles, abonnements, lot, brouillard et relevé :{" "}
+        <Link href="/saisie-assistee">Saisie assistée</Link>.
+      </p>
       <p className="page-sub">
         Quatre portes ouvrent la saisie : Entrées de trésorerie, Sorties de trésorerie,
         Opérations internes, Opérations diverses. Le journal choisi ouvre la pièce.

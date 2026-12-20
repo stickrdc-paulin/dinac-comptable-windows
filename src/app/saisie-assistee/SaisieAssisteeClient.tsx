@@ -1,0 +1,653 @@
+"use client";
+
+import { FormEvent, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { journalLibelleAvecCode } from "@/lib/saisie-journal";
+import {
+  ORIGINES_BROUILLARD,
+  equilibreNatif,
+  type DeviseNative,
+  type LigneAssistee,
+} from "@/lib/saisie-assistee";
+
+type Compte = { id: string; numero: string; libelle: string };
+type Projet = { id: string; code: string; libelle: string };
+
+const JOURNAUX = ["VE", "AC", "TR", "OD"] as const;
+
+function ligneVide(): LigneAssistee {
+  return { compteId: "", debit: 0, credit: 0, devise: "CDF" };
+}
+
+function totauxPiece(lignes: LigneAssistee[] | undefined): string {
+  const eq = equilibreNatif(Array.isArray(lignes) ? lignes : []);
+  const parts: string[] = [];
+  if (eq.cdf.debit > 0) parts.push(`${eq.cdf.debit.toFixed(2)} CDF`);
+  if (eq.usd.debit > 0) parts.push(`${eq.usd.debit.toFixed(2)} USD`);
+  return parts.join(" · ") || "—";
+}
+
+export function SaisieAssisteeClient({
+  canWrite,
+  aujourdhui,
+  comptes,
+  projets,
+  modeles,
+  abonnements,
+  brouillard,
+  releves,
+}: {
+  canWrite: boolean;
+  aujourdhui: string;
+  comptes: Compte[];
+  projets: Projet[];
+  modeles: { id: string; code: string; libelle: string; journal_code: string }[];
+  abonnements: {
+    id: string;
+    libelle: string;
+    journal_code: string;
+    periodicite: string;
+    date_prochaine: string;
+    actif: boolean;
+  }[];
+  brouillard: {
+    id: string;
+    origine: string;
+    journal_code: string;
+    date_ecriture: string;
+    libelle: string;
+    piece: string | null;
+    lignes: LigneAssistee[];
+  }[];
+  releves: {
+    id: string;
+    date_operation: string;
+    libelle: string;
+    montant: string;
+    banque: string;
+  }[];
+}) {
+  const router = useRouter();
+  const [onglet, setOnglet] = useState<"modeles" | "abonnements" | "lot" | "brouillard" | "releves">(
+    "brouillard"
+  );
+  const [erreur, setErreur] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [journalCode, setJournalCode] = useState("OD");
+  const [dateEcriture, setDateEcriture] = useState(aujourdhui);
+  const [piece, setPiece] = useState("");
+  const [libelle, setLibelle] = useState("");
+  const [codeModele, setCodeModele] = useState("");
+  const [periodicite, setPeriodicite] = useState("mensuel");
+  const [axeProjetId, setAxeProjetId] = useState(projets[0]?.id || "");
+  const [lignes, setLignes] = useState<LigneAssistee[]>([ligneVide(), ligneVide()]);
+  const [lot, setLot] = useState(
+    "date;journal;piece;libelle;compte;debit;credit;devise\n"
+  );
+  const [contrepartie, setContrepartie] = useState("");
+  const [deviseReleve, setDeviseReleve] = useState<DeviseNative>("CDF");
+
+  const projetDefaut = useMemo(() => axeProjetId || projets[0]?.id || "", [axeProjetId, projets]);
+  const equilibre = equilibreNatif(lignes.filter((l) => l.compteId));
+
+  async function poster(url: string, body?: unknown) {
+    if (busy) return false;
+    setBusy(true);
+    setErreur("");
+    setMessage("");
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(data.erreur || "Action impossible.");
+        return false;
+      }
+      router.refresh();
+      return data;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function pieceCommune() {
+    return {
+      journalCode,
+      dateEcriture,
+      piece: piece || undefined,
+      libelle,
+      lignes: lignes.filter((l) => l.compteId),
+      axeProjetId: projetDefaut,
+      motifAbsence: "Saisie assistée",
+    };
+  }
+
+  async function placerBrouillard(e: FormEvent) {
+    e.preventDefault();
+    const ok = await poster("/api/saisie-assistee/brouillard", pieceCommune());
+    if (ok) setMessage("Pièce placée au brouillard. Les livres ne sont pas modifiés.");
+  }
+
+  async function enregistrerModele(e: FormEvent) {
+    e.preventDefault();
+    const ok = await poster("/api/saisie-assistee/modeles", {
+      ...pieceCommune(),
+      code: codeModele,
+    });
+    if (ok) setMessage("Modèle enregistré. Les livres ne sont pas modifiés.");
+  }
+
+  async function enregistrerAbonnement(e: FormEvent) {
+    e.preventDefault();
+    const ok = await poster("/api/saisie-assistee/abonnements", {
+      ...pieceCommune(),
+      periodicite,
+      dateProchaine: dateEcriture,
+    });
+    if (ok) setMessage("Abonnement enregistré. Rien n’est encore dans les livres.");
+  }
+
+  const formulairePiece = canWrite ? (
+    <form
+      onSubmit={
+        onglet === "brouillard"
+          ? placerBrouillard
+          : onglet === "modeles"
+            ? enregistrerModele
+            : enregistrerAbonnement
+      }
+    >
+      <div className="saisie-grid saisie-grid-3">
+        {onglet === "modeles" ? (
+          <label>
+            Code
+            <input value={codeModele} onChange={(e) => setCodeModele(e.target.value)} required />
+          </label>
+        ) : null}
+        {onglet === "abonnements" ? (
+          <label>
+            Périodicité
+            <select value={periodicite} onChange={(e) => setPeriodicite(e.target.value)}>
+              <option value="mensuel">Mensuel</option>
+              <option value="trimestriel">Trimestriel</option>
+              <option value="annuel">Annuel</option>
+            </select>
+          </label>
+        ) : null}
+        <label>
+          Journal
+          <select value={journalCode} onChange={(e) => setJournalCode(e.target.value)}>
+            {JOURNAUX.map((j) => (
+              <option key={j} value={j}>
+                {journalLibelleAvecCode(j)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {onglet === "modeles" ? "Date de reprise" : onglet === "abonnements" ? "Première échéance" : "Date"}
+          <input
+            type="date"
+            value={dateEcriture}
+            onChange={(e) => setDateEcriture(e.target.value)}
+            required
+          />
+        </label>
+        {onglet === "brouillard" ? (
+          <label>
+            Pièce
+            <input value={piece} onChange={(e) => setPiece(e.target.value)} />
+          </label>
+        ) : null}
+        <label>
+          Libellé
+          <input value={libelle} onChange={(e) => setLibelle(e.target.value)} required />
+        </label>
+        <label>
+          Projet
+          <select value={projetDefaut} onChange={(e) => setAxeProjetId(e.target.value)}>
+            {projets.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.code} — {p.libelle}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {lignes.map((ligne, index) => (
+        <div className="saisie-grid saisie-grid-3" key={index}>
+          <label>
+            Compte
+            <select
+              value={ligne.compteId}
+              onChange={(e) => {
+                const next = [...lignes];
+                next[index] = { ...ligne, compteId: e.target.value };
+                setLignes(next);
+              }}
+            >
+              <option value="">Choisir…</option>
+              {comptes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.numero} — {c.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Débit
+            <input
+              type="number"
+              step="0.01"
+              value={ligne.debit || ""}
+              onChange={(e) => {
+                const next = [...lignes];
+                next[index] = { ...ligne, debit: Number(e.target.value || 0), credit: 0 };
+                setLignes(next);
+              }}
+            />
+          </label>
+          <label>
+            Crédit
+            <input
+              type="number"
+              step="0.01"
+              value={ligne.credit || ""}
+              onChange={(e) => {
+                const next = [...lignes];
+                next[index] = { ...ligne, credit: Number(e.target.value || 0), debit: 0 };
+                setLignes(next);
+              }}
+            />
+          </label>
+          <label>
+            Devise
+            <select
+              value={ligne.devise}
+              onChange={(e) => {
+                const next = [...lignes];
+                next[index] = { ...ligne, devise: e.target.value === "USD" ? "USD" : "CDF" };
+                setLignes(next);
+              }}
+            >
+              <option value="CDF">CDF</option>
+              <option value="USD">USD</option>
+            </select>
+          </label>
+        </div>
+      ))}
+      <p className="muted">
+        CDF {equilibre.cdf.debit.toFixed(2)} / {equilibre.cdf.credit.toFixed(2)}
+        {" · "}
+        USD {equilibre.usd.debit.toFixed(2)} / {equilibre.usd.credit.toFixed(2)}
+        {equilibre.ok ? " · pièce équilibrée" : " · chaque devise doit s’équilibrer"}
+      </p>
+      <button type="button" className="btn secondary" onClick={() => setLignes([...lignes, ligneVide()])}>
+        Ajouter une ligne
+      </button>{" "}
+      <button type="submit" className="btn" disabled={busy}>
+        {onglet === "brouillard"
+          ? "Placer au brouillard"
+          : onglet === "modeles"
+            ? "Enregistrer le modèle"
+            : "Enregistrer l’abonnement"}
+      </button>
+    </form>
+  ) : null;
+
+  return (
+    <div>
+      <div className="saisie-journaux" style={{ marginBottom: "1rem" }}>
+        {(
+          [
+            ["brouillard", "Brouillard"],
+            ["modeles", "Modèles"],
+            ["abonnements", "Abonnements"],
+            ["lot", "Saisie par lot"],
+            ["releves", "Relevé bancaire"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className={onglet === id ? "btn" : "btn secondary"}
+            onClick={() => setOnglet(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {erreur ? <p className="error">{erreur}</p> : null}
+      {message ? <p className="muted">{message}</p> : null}
+      {!canWrite ? (
+        <p className="muted">Consultation seule. La saisie assistée est réservée à l’Ordonnateur, au Validateur et au Préparateur.</p>
+      ) : null}
+
+      {onglet === "brouillard" ? (
+        <section className="panel">
+          <h2>Brouillard</h2>
+          <p className="muted">
+            Les pièces ci-dessous ne sont pas encore dans les journaux, le grand
+            livre ni la balance. Valider les fait entrer dans les livres, avec les
+            mêmes contrôles que la saisie.
+          </p>
+          {formulairePiece}
+          {canWrite && brouillard.length > 0 ? (
+            <p>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={async () => {
+                  const data = await poster("/api/saisie-assistee/brouillard/valider", { tous: true });
+                  if (data) setMessage(`${data.pieces} pièce(s) validée(s) dans les livres.`);
+                }}
+              >
+                Valider tout le brouillard
+              </button>
+            </p>
+          ) : null}
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Journal</th>
+                <th>Pièce</th>
+                <th>Libellé</th>
+                <th>Montant</th>
+                <th>Origine</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {brouillard.length === 0 ? (
+                <tr>
+                  <td colSpan={7}>Aucune pièce au brouillard.</td>
+                </tr>
+              ) : (
+                brouillard.map((p) => (
+                  <tr key={p.id}>
+                    <td>{p.date_ecriture}</td>
+                    <td>{journalLibelleAvecCode(p.journal_code)}</td>
+                    <td>{p.piece || "—"}</td>
+                    <td>{p.libelle}</td>
+                    <td>{totauxPiece(p.lignes)}</td>
+                    <td>{ORIGINES_BROUILLARD[p.origine] || p.origine}</td>
+                    <td>
+                      {canWrite ? (
+                        <>
+                          <button
+                            type="button"
+                            className="btn"
+                            disabled={busy}
+                            onClick={async () => {
+                              const ok = await poster("/api/saisie-assistee/brouillard/valider", { id: p.id });
+                              if (ok) setMessage("Pièce validée dans les livres.");
+                            }}
+                          >
+                            Valider
+                          </button>{" "}
+                          <button
+                            type="button"
+                            className="btn secondary"
+                            disabled={busy}
+                            onClick={async () => {
+                              const ok = await poster("/api/saisie-assistee/brouillard/abandonner", { id: p.id });
+                              if (ok) setMessage("Pièce retirée du brouillard. Les livres sont inchangés.");
+                            }}
+                          >
+                            Abandonner
+                          </button>
+                        </>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
+
+      {onglet === "modeles" || onglet === "abonnements" ? (
+        <section className="panel">
+          <h2>{onglet === "modeles" ? "Modèles d’écritures" : "Abonnements comptables"}</h2>
+          <p className="muted">
+            {onglet === "modeles"
+              ? "Un modèle reprend une pièce habituelle. Le reprendre la place au brouillard."
+              : "Un abonnement prépare la même pièce à chaque échéance. La génération la place au brouillard, sans écrire dans les livres."}
+          </p>
+          {formulairePiece}
+
+          {onglet === "modeles" ? (
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Libellé</th>
+                  <th>Journal</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {modeles.length === 0 ? (
+                  <tr>
+                    <td colSpan={4}>Aucun modèle.</td>
+                  </tr>
+                ) : (
+                  modeles.map((m) => (
+                    <tr key={m.id}>
+                      <td>{m.code}</td>
+                      <td>{m.libelle}</td>
+                      <td>{journalLibelleAvecCode(m.journal_code)}</td>
+                      <td>
+                        {canWrite ? (
+                          <button
+                            type="button"
+                            className="btn"
+                            disabled={busy}
+                            onClick={async () => {
+                              const ok = await poster("/api/saisie-assistee/modeles/brouillard", {
+                                id: m.id,
+                                dateEcriture,
+                              });
+                              if (ok) setMessage("Modèle placé au brouillard. Les livres sont inchangés.");
+                            }}
+                          >
+                            Mettre au brouillard
+                          </button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          ) : (
+            <>
+              {canWrite ? (
+                <p>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy}
+                    onClick={async () => {
+                      const data = await poster("/api/saisie-assistee/abonnements/generer");
+                      if (data) setMessage(`${data.crees} pièce(s) d’abonnement placée(s) au brouillard.`);
+                    }}
+                  >
+                    Préparer les échéances dues
+                  </button>
+                </p>
+              ) : null}
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Libellé</th>
+                    <th>Journal</th>
+                    <th>Périodicité</th>
+                    <th>Prochaine</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {abonnements.length === 0 ? (
+                    <tr>
+                      <td colSpan={4}>Aucun abonnement.</td>
+                    </tr>
+                  ) : (
+                    abonnements.map((a) => (
+                      <tr key={a.id}>
+                        <td>{a.libelle}</td>
+                        <td>{journalLibelleAvecCode(a.journal_code)}</td>
+                        <td>{a.periodicite}</td>
+                        <td>{a.date_prochaine}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </>
+          )}
+        </section>
+      ) : null}
+
+      {onglet === "lot" ? (
+        <section className="panel">
+          <h2>Saisie par lot</h2>
+          <p className="muted">
+            Une ligne = date;journal;pièce;libellé;compte;débit;crédit;devise.
+            Les lignes d’une même pièce vont ensemble au brouillard. Les journaux
+            s’écrivent ET, ST, OI ou OD.
+          </p>
+          {canWrite ? (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const data = await poster("/api/saisie-assistee/lot", {
+                  texte: lot,
+                  axeProjetId: projetDefaut,
+                });
+                if (data) setMessage(`${data.pieces} pièce(s) placée(s) au brouillard.`);
+              }}
+            >
+              <label>
+                Projet
+                <select value={projetDefaut} onChange={(e) => setAxeProjetId(e.target.value)}>
+                  {projets.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} — {p.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <textarea rows={8} value={lot} onChange={(e) => setLot(e.target.value)} style={{ width: "100%" }} />
+              <button type="submit" className="btn" disabled={busy}>
+                Placer le lot au brouillard
+              </button>
+            </form>
+          ) : null}
+        </section>
+      ) : null}
+
+      {onglet === "releves" ? (
+        <section className="panel">
+          <h2>Écritures depuis le relevé</h2>
+          <p className="muted">
+            Montant positif = crédit banque = entrée : la banque est débitée.
+            Montant négatif = sortie : la banque est créditée. La proposition
+            reste au brouillard. La devise se choisit, sans conversion.
+          </p>
+          {canWrite ? (
+            <div className="saisie-grid saisie-grid-3">
+              <label>
+                Contrepartie
+                <select value={contrepartie} onChange={(e) => setContrepartie(e.target.value)}>
+                  <option value="">Choisir…</option>
+                  {comptes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.numero} — {c.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Devise
+                <select
+                  value={deviseReleve}
+                  onChange={(e) => setDeviseReleve(e.target.value === "USD" ? "USD" : "CDF")}
+                >
+                  <option value="CDF">CDF</option>
+                  <option value="USD">USD</option>
+                </select>
+              </label>
+              <label>
+                Projet
+                <select value={projetDefaut} onChange={(e) => setAxeProjetId(e.target.value)}>
+                  {projets.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} — {p.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          ) : null}
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Banque</th>
+                <th>Libellé</th>
+                <th>Montant</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {releves.length === 0 ? (
+                <tr>
+                  <td colSpan={5}>Aucun relevé à proposer. Importez d’abord un relevé dans Rapprochement bancaire.</td>
+                </tr>
+              ) : (
+                releves.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.date_operation}</td>
+                    <td>{r.banque}</td>
+                    <td>{r.libelle}</td>
+                    <td>
+                      {r.montant} {deviseReleve}
+                    </td>
+                    <td>
+                      {canWrite ? (
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={busy}
+                          onClick={async () => {
+                            const ok = await poster("/api/saisie-assistee/releves/proposer", {
+                              releveId: r.id,
+                              compteContrepartieId: contrepartie,
+                              devise: deviseReleve,
+                              axeProjetId: projetDefaut,
+                            });
+                            if (ok) setMessage("Proposition placée au brouillard. Les livres sont inchangés.");
+                          }}
+                        >
+                          Proposer
+                        </button>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
+    </div>
+  );
+}

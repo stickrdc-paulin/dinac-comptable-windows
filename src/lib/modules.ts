@@ -42,6 +42,13 @@ export const MODULES = [
     statut: "actif" as const,
   },
   {
+    id: 20,
+    slug: "saisie-assistee",
+    titre: "Saisie assistée",
+    groupe: "saisie" as const,
+    statut: "actif" as const,
+  },
+  {
     id: 18,
     slug: "echeances",
     titre: "Échéances et retards",
