@@ -112,7 +112,6 @@ export function ClotureExerciceClient({
           <thead>
             <tr>
               <th>Journal</th>
-              <th>Code</th>
               <th className="num">Pièces</th>
               <th>État</th>
             </tr>
@@ -123,7 +122,6 @@ export function ClotureExerciceClient({
               .map((j) => (
                 <tr key={j.id}>
                   <td>{j.libelle}</td>
-                  <td>{j.code}</td>
                   <td className="num">{j.pieces}</td>
                   <td>
                     {exercice?.journauxClotures ? "Clos" : "Ouvert"}

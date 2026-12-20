@@ -13,6 +13,10 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.46 — 20 déc. 2026
+- Sur **Clôture d’exercice**, les journaux s’affichent seulement par leur nom : Entrées de trésorerie, Sorties de trésorerie, Opérations internes, Opérations diverses. Les codes internes ne sont plus montrés.
+- Conservé : clôture des journaux, assistant de reports à-nouveaux, ouverture de l’exercice suivant, CDF et USD natifs, SYCEBNL.
+
 ### 0.1.45 — 20 déc. 2026
 - Menu **Clôture d’exercice** : clôture des journaux, assistant de reports à-nouveaux, ouverture de l’exercice suivant avec ces reports. Les journaux affichés sont les quatre portes DINAC, plus Reports à-nouveaux.
 - Les reports reprennent les soldes de bilan en CDF et en USD, sans conversion. Une pièce équilibre chaque devise.
