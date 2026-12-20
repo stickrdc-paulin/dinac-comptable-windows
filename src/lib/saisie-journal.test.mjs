@@ -21,6 +21,7 @@ import {
   prefixeTresoJournal,
   journalEnregistrementTreso,
   journalSaisieDepuisCode,
+  journalConsultationDepuisCode,
   journauxVisiblesSaisie,
   codeJournalAffiche,
   journalLibelleAvecCode,
@@ -49,6 +50,10 @@ test("le journal caisse, banque ou MM est une trésorerie", () => {
   assert.equal(journalSaisieDepuisCode("CA"), "TR");
   assert.equal(journalSaisieDepuisCode("MM"), "TR");
   assert.equal(journalSaisieDepuisCode("VE"), "VE");
+  assert.equal(journalConsultationDepuisCode("ET"), "VE");
+  assert.equal(journalConsultationDepuisCode("ST"), "AC");
+  assert.equal(journalConsultationDepuisCode("OI"), "TR");
+  assert.equal(journalConsultationDepuisCode("VE"), "VE");
 });
 
 test("préfixe trésorerie du journal", () => {

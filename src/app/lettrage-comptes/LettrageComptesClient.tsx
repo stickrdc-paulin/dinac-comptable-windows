@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
@@ -51,11 +52,21 @@ export function LettrageComptesClient({
     null
   );
   const [preCoches, setPreCoches] = useState<string[]>([]);
+  const [filtreMouvements, setFiltreMouvements] = useState("tous");
   const compte = comptes.find((c) => c.id === compteId);
   const ouverts = useMemo(
     () => mouvements.filter((m) => !String(m.lettrage || "").trim()).length,
     [mouvements]
   );
+  const mouvementsVisibles = useMemo(() => {
+    if (filtreMouvements === "ouvert") {
+      return mouvements.filter((m) => !String(m.lettrage || "").trim());
+    }
+    if (filtreMouvements === "lettre") {
+      return mouvements.filter((m) => String(m.lettrage || "").trim());
+    }
+    return mouvements;
+  }, [mouvements, filtreMouvements]);
   const mouvementsLettrage = useMemo(
     () =>
       mouvements.map((m) => ({
@@ -690,6 +701,20 @@ export function LettrageComptesClient({
           ) : null}
 
           <div className="panel">
+            <div className="actions no-print" style={{ marginBottom: "0.75rem" }}>
+              <label>
+                Mouvements
+                <select
+                  value={filtreMouvements}
+                  onChange={(e) => setFiltreMouvements(e.target.value)}
+                >
+                  <option value="tous">Tous</option>
+                  <option value="ouvert">Non lettrés</option>
+                  <option value="lettre">Lettrés</option>
+                </select>
+              </label>
+              <BoutonImprimer label="Imprimer les mouvements" />
+            </div>
             <table className="table">
               <thead>
                 <tr>
@@ -706,14 +731,14 @@ export function LettrageComptesClient({
                 </tr>
               </thead>
               <tbody>
-                {mouvements.length === 0 ? (
+                {mouvementsVisibles.length === 0 ? (
                   <tr>
                     <td colSpan={10} className="muted">
                       Aucun mouvement sur ce compte.
                     </td>
                   </tr>
                 ) : (
-                  mouvements.map((m) => {
+                  mouvementsVisibles.map((m) => {
                     const devise = normalizeDevise(m.devise);
                     return (
                       <tr key={m.ligne_id}>

@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import {
   formatMontantDevise,
@@ -17,10 +18,11 @@ type Ligne = {
   numero: string;
   libelle: string;
   devise?: string;
-  parent_id?: string | null;
-  total_debit: string;
-  total_credit: string;
-  solde: string;
+  ouv_debit: string;
+  ouv_credit: string;
+  mvt_debit: string;
+  mvt_credit: string;
+  solde_n1: string;
 };
 
 type LigneUnite = {
@@ -28,12 +30,16 @@ type LigneUnite = {
   numero: string;
   libelle: string;
   compteId: string;
+  ouvCdf: number;
   debitCdf: number;
   creditCdf: number;
-  soldeCdf: number;
+  clotureCdf: number;
+  n1Cdf: number;
+  ouvUsd: number;
   debitUsd: number;
   creditUsd: number;
-  soldeUsd: number;
+  clotureUsd: number;
+  n1Usd: number;
 };
 
 /** Style Sage : zéro affiché « 0,00 DEVISE », jamais « — ». */
@@ -53,24 +59,36 @@ function pivotParCompte(lignes: Ligne[]): LigneUnite[] {
         numero: l.numero,
         libelle: l.libelle,
         compteId: id,
+        ouvCdf: 0,
         debitCdf: 0,
         creditCdf: 0,
-        soldeCdf: 0,
+        clotureCdf: 0,
+        n1Cdf: 0,
+        ouvUsd: 0,
         debitUsd: 0,
         creditUsd: 0,
-        soldeUsd: 0,
+        clotureUsd: 0,
+        n1Usd: 0,
       };
       map.set(id, u);
     }
     const d = normalizeDevise(l.devise);
+    const ouv = Number(l.ouv_debit || 0) - Number(l.ouv_credit || 0);
+    const debit = Number(l.mvt_debit || 0);
+    const credit = Number(l.mvt_credit || 0);
+    const cloture = ouv + debit - credit;
     if (d === "USD") {
-      u.debitUsd += Number(l.total_debit || 0);
-      u.creditUsd += Number(l.total_credit || 0);
-      u.soldeUsd += Number(l.solde || 0);
+      u.ouvUsd += ouv;
+      u.debitUsd += debit;
+      u.creditUsd += credit;
+      u.clotureUsd += cloture;
+      u.n1Usd += Number(l.solde_n1 || 0);
     } else {
-      u.debitCdf += Number(l.total_debit || 0);
-      u.creditCdf += Number(l.total_credit || 0);
-      u.soldeCdf += Number(l.solde || 0);
+      u.ouvCdf += ouv;
+      u.debitCdf += debit;
+      u.creditCdf += credit;
+      u.clotureCdf += cloture;
+      u.n1Cdf += Number(l.solde_n1 || 0);
     }
   }
   return [...map.values()].sort((a, b) =>
@@ -88,6 +106,7 @@ export function BalanceClient({
   projets,
   fonds,
   bailleurs,
+  comparatifN1,
 }: {
   lignes: Ligne[];
   dateDebut: string;
@@ -98,6 +117,7 @@ export function BalanceClient({
   projets: AxeOpt[];
   fonds: AxeOpt[];
   bailleurs: AxeOpt[];
+  comparatifN1: boolean;
 }) {
   const router = useRouter();
   const unites = useMemo(() => pivotParCompte(lignes), [lignes]);
@@ -109,48 +129,64 @@ export function BalanceClient({
           return u.numero;
         case "libelle":
           return u.libelle;
+        case "ouvCdf":
+          return u.ouvCdf;
         case "debitCdf":
           return u.debitCdf;
         case "creditCdf":
           return u.creditCdf;
-        case "soldeCdf":
-          return u.soldeCdf;
+        case "clotureCdf":
+          return u.clotureCdf;
+        case "n1Cdf":
+          return u.n1Cdf;
+        case "ouvUsd":
+          return u.ouvUsd;
         case "debitUsd":
           return u.debitUsd;
         case "creditUsd":
           return u.creditUsd;
-        case "soldeUsd":
-          return u.soldeUsd;
+        case "clotureUsd":
+          return u.clotureUsd;
+        case "n1Usd":
+          return u.n1Usd;
         default:
           return "";
       }
     },
     {
       compte: "texte",
+      ouvCdf: "nombre",
       debitCdf: "nombre",
       creditCdf: "nombre",
-      soldeCdf: "nombre",
+      clotureCdf: "nombre",
+      n1Cdf: "nombre",
+      ouvUsd: "nombre",
       debitUsd: "nombre",
       creditUsd: "nombre",
-      soldeUsd: "nombre",
+      clotureUsd: "nombre",
+      n1Usd: "nombre",
     }
   );
 
   const totCdf = unites.reduce(
     (s, u) => ({
+      o: s.o + u.ouvCdf,
       d: s.d + u.debitCdf,
       c: s.c + u.creditCdf,
-      solde: s.solde + u.soldeCdf,
+      cloture: s.cloture + u.clotureCdf,
+      n1: s.n1 + u.n1Cdf,
     }),
-    { d: 0, c: 0, solde: 0 }
+    { o: 0, d: 0, c: 0, cloture: 0, n1: 0 }
   );
   const totUsd = unites.reduce(
     (s, u) => ({
+      o: s.o + u.ouvUsd,
       d: s.d + u.debitUsd,
       c: s.c + u.creditUsd,
-      solde: s.solde + u.soldeUsd,
+      cloture: s.cloture + u.clotureUsd,
+      n1: s.n1 + u.n1Usd,
     }),
-    { d: 0, c: 0, solde: 0 }
+    { o: 0, d: 0, c: 0, cloture: 0, n1: 0 }
   );
 
   function applyFilters(form: HTMLFormElement) {
@@ -223,11 +259,13 @@ export function BalanceClient({
           <button className="btn" type="submit">
             Afficher
           </button>
+          <BoutonImprimer label="Imprimer la balance" />
         </form>
         <p className="page-sub" style={{ marginBottom: 0 }}>
-          Une ligne = un compte. Colonnes CDF et USD = soldes natifs (pas de
-          contrevaleur). Une caisse / banque / mobile money peut porter les deux
-          devises sur le même numéro.
+          Une ligne = un compte. Ouverture, mouvements et clôture en CDF et en
+          USD, sans contrevaleur. Une caisse / banque / mobile money peut porter
+          les deux devises sur le même numéro.
+          {comparatifN1 ? " Le solde N−1 est celui de l’exercice précédent." : ""}
         </p>
       </div>
 
@@ -252,62 +290,48 @@ export function BalanceClient({
               >
                 Libellé
               </ThTri>
-              <th colSpan={3} style={{ textAlign: "center" }}>
+              <th colSpan={comparatifN1 ? 5 : 4} style={{ textAlign: "center" }}>
                 CDF
               </th>
-              <th colSpan={3} style={{ textAlign: "center" }}>
+              <th colSpan={comparatifN1 ? 5 : 4} style={{ textAlign: "center" }}>
                 USD
               </th>
             </tr>
             <tr>
-              <ThTri
-                cle="debitCdf"
-                tri={tri.tri}
-                onTri={tri.changerTri}
-                className="num"
-              >
+              <ThTri cle="ouvCdf" tri={tri.tri} onTri={tri.changerTri} className="num">
+                Ouverture
+              </ThTri>
+              <ThTri cle="debitCdf" tri={tri.tri} onTri={tri.changerTri} className="num">
                 Débit
               </ThTri>
-              <ThTri
-                cle="creditCdf"
-                tri={tri.tri}
-                onTri={tri.changerTri}
-                className="num"
-              >
+              <ThTri cle="creditCdf" tri={tri.tri} onTri={tri.changerTri} className="num">
                 Crédit
               </ThTri>
-              <ThTri
-                cle="soldeCdf"
-                tri={tri.tri}
-                onTri={tri.changerTri}
-                className="num"
-              >
-                Solde
+              <ThTri cle="clotureCdf" tri={tri.tri} onTri={tri.changerTri} className="num">
+                Clôture
               </ThTri>
-              <ThTri
-                cle="debitUsd"
-                tri={tri.tri}
-                onTri={tri.changerTri}
-                className="num"
-              >
+              {comparatifN1 ? (
+                <ThTri cle="n1Cdf" tri={tri.tri} onTri={tri.changerTri} className="num">
+                  N−1
+                </ThTri>
+              ) : null}
+              <ThTri cle="ouvUsd" tri={tri.tri} onTri={tri.changerTri} className="num">
+                Ouverture
+              </ThTri>
+              <ThTri cle="debitUsd" tri={tri.tri} onTri={tri.changerTri} className="num">
                 Débit
               </ThTri>
-              <ThTri
-                cle="creditUsd"
-                tri={tri.tri}
-                onTri={tri.changerTri}
-                className="num"
-              >
+              <ThTri cle="creditUsd" tri={tri.tri} onTri={tri.changerTri} className="num">
                 Crédit
               </ThTri>
-              <ThTri
-                cle="soldeUsd"
-                tri={tri.tri}
-                onTri={tri.changerTri}
-                className="num"
-              >
-                Solde
+              <ThTri cle="clotureUsd" tri={tri.tri} onTri={tri.changerTri} className="num">
+                Clôture
               </ThTri>
+              {comparatifN1 ? (
+                <ThTri cle="n1Usd" tri={tri.tri} onTri={tri.changerTri} className="num">
+                  N−1
+                </ThTri>
+              ) : null}
             </tr>
           </thead>
           <tbody>
@@ -321,17 +345,25 @@ export function BalanceClient({
                   </Link>
                 </td>
                 <td>{u.libelle}</td>
+                <td className="num">{fmt(u.ouvCdf, "CDF")}</td>
                 <td className="num">{fmt(u.debitCdf, "CDF")}</td>
                 <td className="num">{fmt(u.creditCdf, "CDF")}</td>
-                <td className="num">{fmt(u.soldeCdf, "CDF")}</td>
+                <td className="num">{fmt(u.clotureCdf, "CDF")}</td>
+                {comparatifN1 ? (
+                  <td className="num">{fmt(u.n1Cdf, "CDF")}</td>
+                ) : null}
+                <td className="num">{fmt(u.ouvUsd, "USD")}</td>
                 <td className="num">{fmt(u.debitUsd, "USD")}</td>
                 <td className="num">{fmt(u.creditUsd, "USD")}</td>
-                <td className="num">{fmt(u.soldeUsd, "USD")}</td>
+                <td className="num">{fmt(u.clotureUsd, "USD")}</td>
+                {comparatifN1 ? (
+                  <td className="num">{fmt(u.n1Usd, "USD")}</td>
+                ) : null}
               </tr>
             ))}
             {unites.length === 0 ? (
               <tr>
-                <td colSpan={8} className="muted">
+                <td colSpan={comparatifN1 ? 12 : 10} className="muted">
                   Aucun compte sur l&apos;exercice.
                 </td>
               </tr>
@@ -340,12 +372,20 @@ export function BalanceClient({
           <tfoot>
             <tr>
               <th colSpan={2}>Totaux</th>
+              <th className="num">{fmt(totCdf.o, "CDF")}</th>
               <th className="num">{fmt(totCdf.d, "CDF")}</th>
               <th className="num">{fmt(totCdf.c, "CDF")}</th>
-              <th className="num">{fmt(totCdf.solde, "CDF")}</th>
+              <th className="num">{fmt(totCdf.cloture, "CDF")}</th>
+              {comparatifN1 ? (
+                <th className="num">{fmt(totCdf.n1, "CDF")}</th>
+              ) : null}
+              <th className="num">{fmt(totUsd.o, "USD")}</th>
               <th className="num">{fmt(totUsd.d, "USD")}</th>
               <th className="num">{fmt(totUsd.c, "USD")}</th>
-              <th className="num">{fmt(totUsd.solde, "USD")}</th>
+              <th className="num">{fmt(totUsd.cloture, "USD")}</th>
+              {comparatifN1 ? (
+                <th className="num">{fmt(totUsd.n1, "USD")}</th>
+              ) : null}
             </tr>
           </tfoot>
         </table>

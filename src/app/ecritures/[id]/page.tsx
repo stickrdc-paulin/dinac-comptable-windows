@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppFrame } from "@/components/AppFrame";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
+import { getCurrentUser } from "@/lib/auth";
+import { canSaisirEcritures } from "@/lib/roles";
 import { getEcritureDetail } from "@/lib/accounting";
+import { DupliquerPiece } from "./DupliquerPiece";
 import {
   formatMontantDevise,
   normalizeDevise,
@@ -19,8 +23,13 @@ export default async function EcritureDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const detail = await getEcritureDetail(id);
+  const [detail, user] = await Promise.all([
+    getEcritureDetail(id),
+    getCurrentUser(),
+  ]);
   if (!detail) notFound();
+  const peutDupliquer = Boolean(user && canSaisirEcritures(user.role));
+  const premiere = detail.lignes[0];
 
   const { entete, lignes } = detail;
   const nomJournal = journalLibelleAvecCode(entete.journal, entete.journal_libelle);
@@ -46,6 +55,28 @@ export default async function EcritureDetailPage({
         {" · "}
         <Link href="/ecritures">Nouvelle saisie</Link>
       </p>
+      <p className="no-print">
+        <BoutonImprimer label="Imprimer la pièce" />
+      </p>
+      {peutDupliquer && premiere?.axe_projet_id ? (
+        <DupliquerPiece
+          journalCode={entete.journal}
+          dateEcriture={entete.date_ecriture}
+          piece={entete.piece || ""}
+          libelle={entete.libelle}
+          axeProjetId={premiere.axe_projet_id}
+          axeFondsId={premiere.axe_fonds_id || ""}
+          axeBailleurId={premiere.axe_bailleur_id || ""}
+          lignes={lignes.map((l) => ({
+            compteId: l.compte_id,
+            libelle: l.libelle || undefined,
+            debit: Number(l.debit),
+            credit: Number(l.credit),
+            devise: l.devise,
+            tiersId: l.tiers_id || undefined,
+          }))}
+        />
+      ) : null}
 
       <div className="panel detail-drawer">
         <div className="grid-form">

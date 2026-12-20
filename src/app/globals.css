@@ -1408,6 +1408,17 @@ a.func-card:hover,
 }
 
 @media print {
+  .no-print,
+  aside,
+  .sidebar,
+  nav,
+  .topbar,
+  .mobile-bar {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+  }
   body.print-etats .no-print,
   body.print-etats aside,
   body.print-etats .sidebar,

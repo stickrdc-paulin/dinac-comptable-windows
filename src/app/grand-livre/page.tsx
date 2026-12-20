@@ -15,11 +15,13 @@ export default async function GrandLivrePage({
     projet?: string;
     fonds?: string;
     bailleur?: string;
+    lettrage?: string;
   }>;
 }) {
   const sp = await searchParams;
   const exercice = await getExerciceCourant();
   const compteId = sp.compteId || "";
+  const filtreLettrage = sp.lettrage || "";
   const dateDebut = sp.debut || exercice?.dateDebut || "";
   const dateFin = sp.fin || exercice?.dateFin || "";
   const axeProjetId = sp.projet || "";
@@ -64,6 +66,7 @@ export default async function GrandLivrePage({
         fonds={fonds}
         bailleurs={bailleurs}
         mouvements={mouvements.rows}
+        filtreLettrage={filtreLettrage}
       />
     </AppFrame>
   );
