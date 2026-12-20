@@ -143,7 +143,8 @@ export default async function EtatsSuiviPage({
       <p className="page-sub">
         Grand livre et balance des tiers, balance âgée, échéancier,
         justificatif de solde et soldes par projet. Les mouvements du tiers
-        ou de son compte collectif sont repris. CDF et USD restent séparés.
+        ou de son compte collectif sont repris, lorsque ce compte n’est
+        utilisé que par ce tiers. CDF et USD restent séparés.
         Cet écran n’écrit aucune pièce. Au {aujourdhui}.
       </p>
       <p className="page-sub">

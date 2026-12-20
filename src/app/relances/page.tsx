@@ -61,7 +61,8 @@ export default async function RelancesPage() {
       <h1>Relances</h1>
       <p className="page-sub">
         Soldes encore ouverts des tiers, d’après les mouvements non lettrés
-        du tiers ou de son compte collectif. CDF et USD restent séparés. Cet
+        du tiers ou de son compte collectif, lorsque ce compte n’est utilisé
+        que par ce tiers. CDF et USD restent séparés. Cet
         écran ne lettre rien et n’écrit aucune pièce. Au {aujourdhui}.
       </p>
       <table className="table">
