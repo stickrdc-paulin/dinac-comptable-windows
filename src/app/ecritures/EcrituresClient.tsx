@@ -69,9 +69,10 @@ import {
   libellesChoixComptes,
   lignesAvecSourcesSupplementaires,
   modeSaisieDepuisJournal,
+  modesPrincipauxJournal,
+  modesSecondairesJournal,
   noteRoleJournal,
   operationDefautJournal,
-  ordreModesJournal,
   refusOperationDiverse,
   sensDefautJournal,
   sensReglementEffectif,
@@ -1411,8 +1412,8 @@ export function EcrituresClient({
             <p>
               Le journal choisi ouvre la pièce. Banque, Caisse, Mobile Money,
               Opérations diverses et Reports à-nouveaux sont le départ.
-              Un journal créé ensuite s’ajoute seul. Paiement, encaissement,
-              change, OD, ligne unique et multi-lignes se saisissent dans ce journal.
+              Un journal créé ensuite s’ajoute seul. Le journal ouvre l’opération
+              utile. Les autres opérations restent sous Autres opérations.
               Axes projet, fonds et bailleur. CDF et USD restent natifs.
               Le taux direction est celui de l’administration, en lecture seule.
               La pièce passe au brouillard. Les livres ne changent qu’après validation.
@@ -1592,7 +1593,8 @@ export function EcrituresClient({
             data-journal={journalCode}
             data-mode={modeSaisie}
           >
-            {ordreModesJournal(journalCode).map((modeOp) => {
+            {(() => {
+              const rendreOperation = (modeOp: ModeJournal) => {
               const actif = modeJournal === modeOp;
               const montrerSimple =
                 actif && (modeOp === "cloture" || modeOp === "od" || modeOp === "simple");
@@ -2583,7 +2585,21 @@ export function EcrituresClient({
                   ) : null}
                 </details>
               );
-            })}
+              };
+              const secondaires = modesSecondairesJournal(journalCode);
+              return (
+                <>
+                  {modesPrincipauxJournal(journalCode).map(rendreOperation)}
+                  <details
+                    className="saisie-autres"
+                    open={secondaires.includes(modeJournal)}
+                  >
+                    <summary>Autres opérations</summary>
+                    {secondaires.map(rendreOperation)}
+                  </details>
+                </>
+              );
+            })()}
           </div>
 
           <div className="actions" style={{ marginTop: "0.75rem" }}>

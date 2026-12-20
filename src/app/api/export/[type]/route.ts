@@ -101,9 +101,11 @@ export async function GET(
       compte: string;
       debit: string;
       credit: string;
+      devise: string | null;
     }>(
       `SELECT e.date_ecriture::text, j.code AS journal, e.numero, e.piece, e.libelle,
-              c.numero AS compte, l.debit::text, l.credit::text
+              c.numero AS compte, l.debit::text, l.credit::text,
+              COALESCE(NULLIF(l.devise, ''), c.devise, 'CDF') AS devise
        FROM lignes_ecriture l
        JOIN ecritures e ON e.id = l.ecriture_id
        JOIN journaux j ON j.id = e.journal_id
@@ -115,7 +117,7 @@ export async function GET(
       [debut || null, fin || null, exercice?.id || null]
     );
     csv = toCsv(
-      ["date", "journal", "numero", "piece", "libelle", "compte", "debit", "credit"],
+      ["date", "journal", "numero", "piece", "libelle", "compte", "debit", "credit", "devise"],
       res.rows.map((r) => [
         r.date_ecriture,
         journalLibelleAvecCode(r.journal),
@@ -125,6 +127,7 @@ export async function GET(
         r.compte,
         r.debit,
         r.credit,
+        String(r.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF",
       ])
     );
     filename = "ecritures.csv";
