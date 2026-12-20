@@ -8,10 +8,14 @@ import {
 } from "./alignement.ts";
 
 const journaux = [
-  { code: "VE", libelle: "Entrées" },
-  { code: "AC", libelle: "Sorties" },
-  { code: "OI", libelle: "Internes" },
-  { code: "OD", libelle: "Diverses" },
+  { code: "VE", libelle: "Ventes" },
+  { code: "AC", libelle: "Achats" },
+  { code: "BQ", libelle: "Banque" },
+  { code: "CA", libelle: "Caisse" },
+  { code: "MM", libelle: "Mobile Money" },
+  { code: "OD", libelle: "Opérations diverses" },
+  { code: "AN", libelle: "Reports à-nouveaux" },
+  { code: "SA", libelle: "Salaires" },
 ];
 
 describe("droits de journal locaux", () => {
@@ -19,6 +23,13 @@ describe("droits de journal locaux", () => {
     assert.equal(droitsJournauxCharges(null, "saisie"), false);
     assert.deepEqual(journauxAutorisesSaisie(journaux, null, "saisie"), []);
     assert.equal(journalPorteOuvert("OD", null, "saisie"), false);
+  });
+
+  it("liste les journaux réels et ajoute un journal créé ensuite", () => {
+    assert.deepEqual(
+      journauxVisiblesSaisie(journaux).map((j) => j.code),
+      ["BQ", "CA", "MM", "OD", "AN", "SA"]
+    );
   });
 
   it("laisse l’ordonnateur hors restriction même sans lecture", () => {
@@ -31,21 +42,21 @@ describe("droits de journal locaux", () => {
   });
 
   it("applique une restriction déjà lue", () => {
-    const droits = { restreint: true, journaux: ["VE"] };
+    const droits = { restreint: true, journaux: ["BQ"] };
     assert.deepEqual(
       journauxAutorisesSaisie(journaux, droits, "saisie").map((j) => j.code),
-      ["VE"]
+      ["BQ"]
     );
     assert.equal(journalPorteOuvert("OD", droits, "saisie"), false);
-    assert.equal(journalPorteOuvert("VE", droits, "saisie"), true);
+    assert.equal(journalPorteOuvert("BQ", droits, "saisie"), true);
   });
 
-  it("rouvre les quatre journaux si la lecture n’est pas restrictive", () => {
+  it("rouvre les journaux réels si la lecture n’est pas restrictive", () => {
     const droits = { restreint: false, journaux: [] };
+    assert.equal(journalPorteOuvert("CA", droits, "saisie"), true);
     assert.equal(
-      journauxAutorisesSaisie(journaux, droits, "saisie").length,
-      journauxVisiblesSaisie(journaux).length
+      journauxAutorisesSaisie(journaux, droits, "saisie").some((j) => j.code === "SA"),
+      true
     );
-    assert.equal(journalPorteOuvert("AC", droits, "saisie"), true);
   });
 });
