@@ -1132,6 +1132,49 @@ export async function getMouvementsTiers(opts: {
   );
 }
 
+export async function getMouvementsCompte(opts: {
+  compteId: string;
+  dateDebut?: string;
+  dateFin?: string;
+}) {
+  return query<{
+    ligne_id: string;
+    ecriture_id: string;
+    date_ecriture: string;
+    journal_code: string;
+    numero_ecriture: number;
+    libelle: string;
+    libelle_piece: string;
+    piece: string | null;
+    debit: string;
+    credit: string;
+    devise: string;
+    lettrage: string | null;
+    compte_numero: string;
+    tiers_id: string | null;
+  }>(
+    `SELECT l.id AS ligne_id, e.id AS ecriture_id, e.date_ecriture::text,
+            j.code AS journal_code, e.numero AS numero_ecriture,
+            COALESCE(l.libelle, e.libelle) AS libelle,
+            e.libelle AS libelle_piece,
+            e.piece,
+            l.debit::text, l.credit::text,
+            COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF') AS devise,
+            l.lettrage,
+            c.numero AS compte_numero,
+            l.tiers_id::text AS tiers_id
+     FROM lignes_ecriture l
+     JOIN ecritures e ON e.id = l.ecriture_id
+     JOIN journaux j ON j.id = e.journal_id
+     JOIN comptes c ON c.id = l.compte_id
+     WHERE l.compte_id = $1
+       AND ($2::date IS NULL OR e.date_ecriture >= $2::date)
+       AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
+     ORDER BY e.date_ecriture, e.numero, l.id`,
+    [opts.compteId, opts.dateDebut || null, opts.dateFin || null]
+  );
+}
+
 export async function getEtatParClasses(opts: {
   classes: number[];
   dateDebut?: string;

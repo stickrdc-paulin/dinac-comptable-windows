@@ -1,4 +1,6 @@
-/** Lettrage automatique des tiers : compensation dans la même devise native. */
+/** Lettrage automatique : compensation dans la même devise native.
+ *  Sur un compte général, les remises à zéro de trésorerie restent lettrables.
+ *  Sur un tiers, elles restent écartées si elles n’ont pas de lien de tiers. */
 
 import { normalizeDevise, roundMoney, type DeviseCode } from "./currency";
 
@@ -137,9 +139,9 @@ export function mouvementLettrageDepuisLigne(m: {
   };
 }
 
-function ouvert(m: MouvementLettrage): LigneOuverte | null {
+function ouvert(m: MouvementLettrage, compteGeneral = false): LigneOuverte | null {
   if (String(m.lettrage || "").trim()) return null;
-  if (!estMouvementTiersALettrer(m)) return null;
+  if (!compteGeneral && !estMouvementTiersALettrer(m)) return null;
   const debit = roundMoney(Number(m.debit || 0));
   const credit = roundMoney(Number(m.credit || 0));
   if (debit > 0.009 && credit > 0.009) return null;
@@ -345,7 +347,11 @@ function proposerDevise(
   return groupes;
 }
 
-function mouvementsEcartes(mouvements: MouvementLettrage[]): MouvementEcarte[] {
+function mouvementsEcartes(
+  mouvements: MouvementLettrage[],
+  compteGeneral = false
+): MouvementEcarte[] {
+  if (compteGeneral) return [];
   return mouvements
     .filter((m) => !String(m.lettrage || "").trim())
     .map((m) => {
@@ -357,7 +363,12 @@ function mouvementsEcartes(mouvements: MouvementLettrage[]): MouvementEcarte[] {
 
 function proposerGroupes(
   mouvements: MouvementLettrage[],
-  opts: { seuilEcart?: number; codesUtilises?: string[]; minuscules?: boolean }
+  opts: {
+    seuilEcart?: number;
+    codesUtilises?: string[];
+    minuscules?: boolean;
+    compteGeneral?: boolean;
+  }
 ): { groupes: GroupeLettrage[]; seuilEcart: number } {
   const seuil = roundMoney(
     opts?.seuilEcart == null ? SEUIL_ECART_DEFAUT : Number(opts.seuilEcart)
@@ -372,7 +383,7 @@ function proposerGroupes(
     if (code) codes.add(code);
   }
   const ouverts = mouvements
-    .map(ouvert)
+    .map((m) => ouvert(m, Boolean(opts.compteGeneral)))
     .filter((l): l is LigneOuverte => l != null);
   const groupes: GroupeLettrage[] = [];
   for (const devise of ["CDF", "USD"] as DeviseCode[]) {
@@ -395,10 +406,10 @@ function proposerGroupes(
 
 export function proposerLettrageAuto(
   mouvements: MouvementLettrage[],
-  opts?: { seuilEcart?: number; codesUtilises?: string[] }
+  opts?: { seuilEcart?: number; codesUtilises?: string[]; compteGeneral?: boolean }
 ): ResultatLettrageAuto {
   const r = proposerGroupes(mouvements, opts || {});
-  return { ...r, ecartes: mouvementsEcartes(mouvements) };
+  return { ...r, ecartes: mouvementsEcartes(mouvements, Boolean(opts?.compteGeneral)) };
 }
 
 export function proposerPreLettrage(
@@ -412,14 +423,15 @@ export function proposerPreLettrage(
 export function analyserSelectionLettrage(
   mouvements: MouvementLettrage[],
   ligneIds: string[],
-  seuilEcart = SEUIL_ECART_DEFAUT
+  seuilEcart = SEUIL_ECART_DEFAUT,
+  compteGeneral = false
 ): GroupeLettrage[] {
   const ids = new Set(ligneIds);
   const choisis = mouvements.filter((m) => ids.has(m.ligneId));
   const groupes: GroupeLettrage[] = [];
   for (const devise of ["CDF", "USD"] as DeviseCode[]) {
     const lignes = choisis
-      .map(ouvert)
+      .map((m) => ouvert(m, compteGeneral))
       .filter((l): l is LigneOuverte => l != null && l.devise === devise);
     const g = groupeDepuis(lignes, "SEL", seuilEcart);
     if (g) groupes.push(g);

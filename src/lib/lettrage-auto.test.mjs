@@ -147,6 +147,47 @@ test("le pré-lettrage ne convertit pas USD en CDF", () => {
   assert.equal(r.groupes.length, 0);
 });
 
+test("sur un compte général, la remise à zéro de trésorerie peut se lettrer", () => {
+  const mouvements = [
+    {
+      ligneId: "r1",
+      date: "2026-12-18",
+      debit: 688999750,
+      credit: 0,
+      devise: "CDF",
+      piece: "RESET-TRESORERIE-2026-12-18",
+      libelle: "Remise à zéro trésorerie 521000 — Banque locale",
+    },
+    {
+      ligneId: "c1",
+      date: "2026-12-18",
+      debit: 0,
+      credit: 688999750,
+      devise: "CDF",
+      piece: "CP-RESET-TRESORERIE-2026-12-18",
+      libelle: "Contrepass RESET 467000",
+    },
+  ];
+  const tiers = proposerLettrageAuto(mouvements);
+  assert.equal(tiers.groupes.length, 0);
+  const compte = proposerLettrageAuto(mouvements, { compteGeneral: true });
+  assert.equal(compte.groupes.length, 1);
+  assert.equal(compte.groupes[0].equilibre, true);
+  assert.deepEqual(compte.groupes[0].ligneIds.sort(), ["c1", "r1"]);
+  assert.equal(compte.ecartes.length, 0);
+});
+
+test("sur un compte général, 1 000 USD ne se lettre pas avec 1 000 CDF", () => {
+  const r = proposerLettrageAuto(
+    [
+      { ligneId: "cdf", date: "2026-12-01", debit: 1000, credit: 0, devise: "CDF" },
+      { ligneId: "usd", date: "2026-12-02", debit: 0, credit: 1000, devise: "USD" },
+    ],
+    { compteGeneral: true }
+  );
+  assert.equal(r.groupes.length, 0);
+});
+
 test("la sélection manuelle montre l’écart sans le convertir", () => {
   const g = analyserSelectionLettrage(
     [

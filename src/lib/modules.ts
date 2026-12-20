@@ -91,6 +91,20 @@ export const MODULES = [
     statut: "actif" as const,
   },
   {
+    id: 21,
+    slug: "lettrage-comptes",
+    titre: "Lettrage des comptes",
+    groupe: "consultation" as const,
+    statut: "actif" as const,
+  },
+  {
+    id: 22,
+    slug: "relances",
+    titre: "Relances",
+    groupe: "consultation" as const,
+    statut: "actif" as const,
+  },
+  {
     id: 7,
     slug: "banque",
     titre: "Rapprochement bancaire",

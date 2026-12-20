@@ -126,6 +126,40 @@ const FAQ = [
     ),
   },
   {
+    id: "lettrage-comptes",
+    titre: "Comment lettrer un compte du plan ?",
+    corps: (
+      <>
+        <p>
+          Menu <Link href="/lettrage-comptes">Lettrage des comptes</Link> :
+          choisir un compte, puis lettrer ses mouvements à la main ou
+          proposer les rapprochements. CDF avec CDF, USD avec USD, sans
+          conversion. Rien n’est lettré tant que les rapprochements cochés
+          ne sont pas validés. Le lettrage des tiers reste dans{" "}
+          <Link href="/auxiliaire">Auxiliaire</Link>. Depuis le{" "}
+          <Link href="/grand-livre">grand livre</Link>, un compte ouvert
+          peut aussi ouvrir ce lettrage.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "relances",
+    titre: "Comment suivre les relances des tiers ?",
+    corps: (
+      <>
+        <p>
+          Menu <Link href="/relances">Relances</Link> : soldes encore
+          ouverts des tiers, d’après les mouvements non lettrés du tiers
+          ou de son compte collectif. CDF et USD restent séparés. L’écran
+          n’écrit aucune pièce et ne lettre rien.
+          Un solde ancien de 30 jours ou plus est signalé pour préparer une
+          relance.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "cloture-exercice",
     titre: "Comment clôturer l’exercice ?",
     corps: (
