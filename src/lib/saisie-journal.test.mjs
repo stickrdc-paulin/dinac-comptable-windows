@@ -17,7 +17,6 @@ import {
   lignesAvecSourcesSupplementaires,
   lignesMultiDepuisReglement,
   ordreModesJournal,
-  ordonnerJournauxSaisie,
   prefixeTresoJournal,
   journalEnregistrementTreso,
   journalSaisieDepuisCode,

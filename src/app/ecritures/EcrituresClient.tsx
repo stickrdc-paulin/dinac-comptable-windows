@@ -64,7 +64,6 @@ import {
   journauxVisiblesSaisie,
   legendLigneUnique,
   libelleEcartEquilibre,
-  codeJournalAffiche,
   journalLibelleAvecCode,
   libelleModeJournal,
   libellesChoixComptes,
