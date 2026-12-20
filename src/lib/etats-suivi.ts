@@ -324,12 +324,14 @@ export function compteCollectifExclusif(
   );
 }
 
-/** Soldes par projet. Une ligne sans projet est rangée sous « sans-projet ». */
-export function soldesParProjet(mouvements: MouvementAnalytique[]): SoldeAnalytique[] {
+/** Soldes par axe. Une ligne sans axe est rangée sous « sans-axe ». */
+export function soldesParAxe(
+  mouvements: { axeId: string; debit: number; credit: number; devise?: string | null }[]
+): SoldeAnalytique[] {
   const map = new Map<string, SoldeAnalytique>();
   for (const m of mouvements) {
     const devise = normalizeDevise(m.devise);
-    const projetId = String(m.projetId || "").trim() || "sans-projet";
+    const projetId = String(m.axeId || "").trim() || "sans-axe";
     const cle = `${projetId}|${devise}`;
     const actuel = map.get(cle) || {
       projetId,
@@ -346,4 +348,19 @@ export function soldesParProjet(mouvements: MouvementAnalytique[]): SoldeAnalyti
   return [...map.values()]
     .filter((l) => Math.abs(l.debit) > 0.009 || Math.abs(l.credit) > 0.009)
     .sort((a, b) => a.projetId.localeCompare(b.projetId) || a.devise.localeCompare(b.devise));
+}
+
+/** Soldes par projet. Une ligne sans projet est rangée sous « sans-projet ». */
+export function soldesParProjet(mouvements: MouvementAnalytique[]): SoldeAnalytique[] {
+  return soldesParAxe(
+    mouvements.map((m) => ({
+      axeId: String(m.projetId || "").trim() || "sans-projet",
+      debit: m.debit,
+      credit: m.credit,
+      devise: m.devise,
+    }))
+  ).map((l) => ({
+    ...l,
+    projetId: l.projetId === "sans-axe" ? "sans-projet" : l.projetId,
+  }));
 }

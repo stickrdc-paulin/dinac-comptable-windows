@@ -3,7 +3,7 @@ import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { insererBrouillard } from "@/lib/saisie-assistee-db";
 import { dateDuJourLubumbashi, dateIsoValide, deviseNative, type LigneAssistee } from "@/lib/saisie-assistee";
-import { erreurJson, exigerSaisie } from "@/lib/saisie-assistee-api";
+import { erreurJson, exigerJournalSaisie, exigerSaisie } from "@/lib/saisie-assistee-api";
 
 export async function POST(req: Request) {
   const acces = await exigerSaisie();
@@ -27,6 +27,8 @@ export async function POST(req: Request) {
     );
     const modele = res.rows[0];
     if (!modele) return NextResponse.json({ erreur: "Modèle introuvable." }, { status: 404 });
+    const refusJournal = await exigerJournalSaisie(acces.user, modele.journal_code);
+    if (refusJournal) return refusJournal;
     const lignes = (Array.isArray(modele.lignes) ? modele.lignes : []).map((l) => ({
       ...l,
       devise: deviseNative(l.devise),

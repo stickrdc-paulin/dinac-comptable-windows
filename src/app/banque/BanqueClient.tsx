@@ -58,6 +58,9 @@ export function BanqueClient({
   const [csvText, setCsvText] = useState("");
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
+  const [propositions, setPropositions] = useState<
+    { releveId: string; ligneId: string; montant: number; jours: number; devise: string }[]
+  >([]);
 
   const nonPointees = lignes.filter((l) => !l.pointe);
   const pointees = lignes.filter((l) => l.pointe);
@@ -162,6 +165,47 @@ export function BanqueClient({
     }
     setSelected([]);
     setMsg(pointe ? "Lignes pointées." : "Pointage retiré.");
+    router.refresh();
+  }
+
+  async function proposerAuto() {
+    setErreur("");
+    setMsg("");
+    if (!selectedBanqueId) {
+      setErreur("Choisissez un compte bancaire.");
+      return;
+    }
+    const res = await fetch(
+      `/api/banque/rapprochement-auto?compte=${encodeURIComponent(selectedBanqueId)}`
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErreur(data.erreur || "Proposition impossible.");
+      return;
+    }
+    const liste = Array.isArray(data.propositions) ? data.propositions : [];
+    setPropositions(liste);
+    setMsg(
+      liste.length === 0
+        ? "Aucun rapprochement automatique proposé. Rien n’est pointé."
+        : `${liste.length} rapprochement(s) proposé(s). Rien n’est pointé tant que vous ne validez pas.`
+    );
+  }
+
+  async function pointerPropositions() {
+    setErreur("");
+    const res = await fetch("/api/banque/rapprochement-auto", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ compte: selectedBanqueId, propositions }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErreur(data.erreur || "Pointage automatique impossible.");
+      return;
+    }
+    setPropositions([]);
+    setMsg(`${data.pointees || 0} rapprochement(s) pointé(s).`);
     router.refresh();
   }
 
@@ -314,6 +358,28 @@ export function BanqueClient({
               Mouvements du compte comptable lié — cochez puis pointez (comme un
               rapprochement manuel).
             </p>
+            <div className="actions" style={{ marginBottom: "0.5rem" }}>
+              <button type="button" className="btn secondary" onClick={() => void proposerAuto()}>
+                Proposer le rapprochement automatique
+              </button>
+              {canWrite ? (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={propositions.length === 0}
+                  onClick={() => void pointerPropositions()}
+                >
+                  Pointer les rapprochements proposés ({propositions.length})
+                </button>
+              ) : null}
+            </div>
+            {propositions.length > 0 ? (
+              <p className="muted">
+                {propositions.length} paire(s) relevé / écriture, même montant,
+                dates à {Math.max(...propositions.map((p) => p.jours))} jour(s)
+                près. CDF et USD restent séparés.
+              </p>
+            ) : null}
             {canWrite ? (
               <div className="actions" style={{ marginBottom: "0.5rem" }}>
                 <button

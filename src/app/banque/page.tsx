@@ -114,7 +114,8 @@ export default async function BanquePage({
     <AppFrame>
       <h1>Rapprochement bancaire</h1>
       <p className="page-sub">
-        Pointage des écritures banque + import de relevé CSV
+        Pointage des écritures banque, import de relevé CSV et rapprochement
+        automatique. Une proposition n’est pointée qu’après validation.
       </p>
       <BanqueClient
         comptesBanque={comptesBanque.rows}

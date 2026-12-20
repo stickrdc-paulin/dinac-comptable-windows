@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { dateIsoValide, lignesValides, type PeriodiciteAbonnement } from "@/lib/saisie-assistee";
-import { erreurJson, exigerSaisie, lirePiece } from "@/lib/saisie-assistee-api";
+import { erreurJson, exigerJournalSaisie, exigerSaisie, lirePiece } from "@/lib/saisie-assistee-api";
 
 const PERIODES: PeriodiciteAbonnement[] = ["mensuel", "trimestriel", "annuel"];
 
@@ -23,6 +23,8 @@ export async function POST(req: Request) {
   if (acces.erreur) return acces.erreur;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const piece = lirePiece(body);
+  const refusJournal = await exigerJournalSaisie(acces.user, piece.journalCode);
+  if (refusJournal) return refusJournal;
   const periodicite = String(body?.periodicite || "") as PeriodiciteAbonnement;
   if (!PERIODES.includes(periodicite)) {
     return NextResponse.json({ erreur: "Périodicité : mensuel, trimestriel ou annuel." }, { status: 400 });

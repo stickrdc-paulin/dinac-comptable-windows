@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getExerciceCourant } from "@/lib/exercice";
-import { canSaisirEcritures } from "@/lib/roles";
+import { canSaisirEcritures, type Role } from "@/lib/roles";
+import { assertJournalAutorise } from "@/lib/droits-journaux";
 import {
   deviseNative,
   journalInterneDepuisSaisie,
@@ -21,6 +22,24 @@ export async function exigerSaisie() {
     return { erreur: NextResponse.json({ erreur: "Les journaux sont clos." }, { status: 409 }) };
   }
   return { user };
+}
+
+export async function exigerJournalSaisie(
+  user: { id: string; role: Role },
+  journalCode: string
+) {
+  try {
+    await assertJournalAutorise(user.id, user.role, journalCode);
+    return null;
+  } catch {
+    return NextResponse.json(
+      {
+        erreur:
+          "Ce journal n’est pas ouvert à votre compte. Demandez le droit à l’ordonnateur.",
+      },
+      { status: 403 }
+    );
+  }
 }
 
 export function lirePiece(body: Record<string, unknown> | null) {
@@ -61,6 +80,15 @@ export function erreurJson(e: unknown) {
       : brut;
   if (e instanceof Error && "doublon" in e && (e as { doublon?: boolean }).doublon) {
     return NextResponse.json({ erreur: msg, doublon: true }, { status: 409 });
+  }
+  if (brut === "JOURNAL_NON_AUTORISE") {
+    return NextResponse.json(
+      {
+        erreur:
+          "Ce journal n’est pas ouvert à votre compte. Demandez le droit à l’ordonnateur.",
+      },
+      { status: 403 }
+    );
   }
   return NextResponse.json({ erreur: msg }, { status: 400 });
 }

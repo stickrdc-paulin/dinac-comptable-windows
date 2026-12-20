@@ -203,6 +203,7 @@ export function EcrituresClient({
   ecritures,
   canWrite,
   journalInitial,
+  journauxAutorises,
   tauxAchatUsdInitial,
   tauxVenteUsdInitial,
   tauxDirectionUsdInitial,
@@ -213,12 +214,15 @@ export function EcrituresClient({
   ecritures: Ecriture[];
   canWrite: boolean;
   journalInitial?: string;
+  journauxAutorises?: string[] | null;
   tauxAchatUsdInitial?: number | null;
   tauxVenteUsdInitial?: number | null;
   tauxDirectionUsdInitial?: number | null;
 }) {
   const router = useRouter();
-  const journauxSaisie = journauxVisiblesSaisie(journaux);
+  const journauxSaisie = journauxVisiblesSaisie(journaux).filter(
+    (j) => !journauxAutorises || journauxAutorises.length === 0 || journauxAutorises.includes(j.code)
+  );
   const journalInitialSaisie = journalInitial
     ? journalSaisieDepuisCode(journalInitial)
     : "";
@@ -347,8 +351,14 @@ export function EcrituresClient({
   const deviseCredit = deviseSaisie;
   const mixte = !!compteDebit && !!compteCredit && deviseDebit !== deviseCredit;
   const journauxOrdonnes = useMemo(
-    () => journauxVisiblesSaisie(journaux),
-    [journaux]
+    () =>
+      journauxVisiblesSaisie(journaux).filter(
+        (j) =>
+          !journauxAutorises ||
+          journauxAutorises.length === 0 ||
+          journauxAutorises.includes(j.code)
+      ),
+    [journaux, journauxAutorises]
   );
   const comptesTreso = useMemo(() => {
     const classe5 = comptes.filter((c) => Number(c.classe) === 5);

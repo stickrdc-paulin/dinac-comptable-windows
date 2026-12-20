@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { insererBrouillard } from "@/lib/saisie-assistee-db";
-import { erreurJson, exigerSaisie, lirePiece } from "@/lib/saisie-assistee-api";
+import { erreurJson, exigerJournalSaisie, exigerSaisie, lirePiece } from "@/lib/saisie-assistee-api";
 
 export async function GET(req: Request) {
   const user = await getCurrentUser(req);
@@ -23,8 +23,11 @@ export async function POST(req: Request) {
   const acces = await exigerSaisie();
   if (acces.erreur) return acces.erreur;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const piece = lirePiece(body);
+  const refusJournal = await exigerJournalSaisie(acces.user, piece.journalCode);
+  if (refusJournal) return refusJournal;
   try {
-    const id = await insererBrouillard(lirePiece(body), {
+    const id = await insererBrouillard(piece, {
       origine: "manuel",
       utilisateurId: acces.user.id,
     });

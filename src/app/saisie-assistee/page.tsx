@@ -1,6 +1,8 @@
 import { AppFrame } from "@/components/AppFrame";
 import { getCurrentUser } from "@/lib/auth";
 import { canSaisirEcritures } from "@/lib/roles";
+import { lirePortesAutorisees } from "@/lib/droits-journaux";
+import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { getExerciceCourant } from "@/lib/exercice";
@@ -14,6 +16,11 @@ export default async function SaisieAssisteePage() {
   await ensureSycebnlSchema();
   const exercice = await getExerciceCourant();
   const journauxClotures = Boolean(exercice?.journauxClotures);
+  const journauxAutorises = user ? await lirePortesAutorisees(user.id) : null;
+  const journauxVisibles =
+    journauxAutorises && journauxAutorises.length > 0
+      ? journauxAutorises
+      : ["VE", "AC", "TR", "OD"];
 
   const [comptes, axes, modeles, abonnements, brouillard, releves, recentes] = await Promise.all([
     query<{ id: string; numero: string; libelle: string }>(
@@ -103,8 +110,16 @@ export default async function SaisieAssisteePage() {
         signalée. Une extourne se prépare ici et n’entre dans les livres
         qu’après validation.
       </p>
+      <p className="page-sub">
+        Journaux ouverts à votre compte :{" "}
+        {journauxVisibles.map((j) => journalLibelleAvecCode(j)).join(" · ")}.
+        {journauxAutorises && journauxAutorises.length > 0
+          ? " Les autres journaux sont fermés par l’ordonnateur."
+          : " Aucune restriction de journal n’est posée."}
+      </p>
       <SaisieAssisteeClient
         canWrite={Boolean(user && canSaisirEcritures(user.role) && !journauxClotures)}
+        journauxAutorises={journauxVisibles}
         aujourdhui={dateDuJourLubumbashi()}
         comptes={comptes.rows}
         projets={axes.rows}

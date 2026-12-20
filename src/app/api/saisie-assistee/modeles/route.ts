@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { lignesValides } from "@/lib/saisie-assistee";
-import { erreurJson, exigerSaisie, lirePiece } from "@/lib/saisie-assistee-api";
+import { erreurJson, exigerJournalSaisie, exigerSaisie, lirePiece } from "@/lib/saisie-assistee-api";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -21,6 +21,8 @@ export async function POST(req: Request) {
   if (acces.erreur) return acces.erreur;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const piece = lirePiece(body);
+  const refusJournal = await exigerJournalSaisie(acces.user, piece.journalCode);
+  if (refusJournal) return refusJournal;
   const code = String(body?.code || "").trim().toUpperCase();
   if (!code) return NextResponse.json({ erreur: "Le code du modèle est obligatoire." }, { status: 400 });
   const refus = lignesValides(piece.lignes);

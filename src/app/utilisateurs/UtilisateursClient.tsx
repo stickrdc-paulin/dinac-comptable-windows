@@ -10,6 +10,9 @@ import {
   type Role,
 } from "@/lib/roles";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { journalLibelleAvecCode } from "@/lib/saisie-journal";
+
+const PORTES_JOURNAL = ["VE", "AC", "TR", "OD"] as const;
 
 type UserRow = {
   id: string;
@@ -37,17 +40,22 @@ export function UtilisateursClient({
   demandes,
   canManage,
   currentUserId,
+  journauxParUser,
 }: {
   users: UserRow[];
   demandes: DemandeRow[];
   canManage: boolean;
   currentUserId: string;
+  journauxParUser: Record<string, string[]>;
 }) {
   const router = useRouter();
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [erreur, setErreur] = useState("");
   const [ok, setOk] = useState("");
   const [rolesChoisis, setRolesChoisis] = useState<Record<string, Role>>({});
+  const [journauxChoisis, setJournauxChoisis] = useState<Record<string, string[]>>(
+    journauxParUser
+  );
 
   async function changerRole(userId: string, role: Role) {
     setErreur("");
@@ -68,6 +76,32 @@ export function UtilisateursClient({
       data.inchange
         ? "Rôle déjà en place."
         : `Rôle de ${data.utilisateur.login} → ${data.utilisateur.label}.`
+    );
+    router.refresh();
+  }
+
+  async function enregistrerJournaux(userId: string) {
+    setErreur("");
+    setOk("");
+    setPendingId(userId);
+    const res = await fetch("/api/utilisateurs/journaux", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId,
+        journaux: journauxChoisis[userId] || [],
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setPendingId(null);
+    if (!res.ok) {
+      setErreur(data.erreur || "Droits de journal impossibles à enregistrer.");
+      return;
+    }
+    setOk(
+      data.restreint
+        ? "Journaux enregistrés pour ce compte."
+        : "Aucune restriction : tous les journaux restent ouverts."
     );
     router.refresh();
   }
@@ -425,6 +459,72 @@ export function UtilisateursClient({
             valider les inscriptions.
           </p>
         ) : null}
+      </div>
+
+      <div className="panel">
+        <h2>Droits par journal</h2>
+        <p className="page-sub" style={{ marginTop: 0 }}>
+          Cochez les journaux ouverts à chaque compte. Aucune case cochée :
+          tous les journaux de saisie restent ouverts. L’ordonnateur n’est pas
+          limité.
+        </p>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Compte</th>
+              {PORTES_JOURNAL.map((code) => (
+                <th key={code}>{journalLibelleAvecCode(code)}</th>
+              ))}
+              {canManage ? <th></th> : null}
+            </tr>
+          </thead>
+          <tbody>
+            {users
+              .filter((u) => u.actif)
+              .map((u) => {
+                const choisis = journauxChoisis[u.id] || [];
+                return (
+                  <tr key={`j-${u.id}`}>
+                    <td>
+                      {u.login}
+                      <div className="muted">{ROLE_LABELS[u.role]}</div>
+                    </td>
+                    {PORTES_JOURNAL.map((code) => (
+                      <td key={code}>
+                        <input
+                          type="checkbox"
+                          aria-label={`${journalLibelleAvecCode(code)} pour ${u.login}`}
+                          checked={choisis.includes(code)}
+                          disabled={!canManage || u.role === "administrateur"}
+                          onChange={(e) => {
+                            const suivant = e.target.checked
+                              ? [...choisis, code]
+                              : choisis.filter((c) => c !== code);
+                            setJournauxChoisis((prev) => ({
+                              ...prev,
+                              [u.id]: suivant,
+                            }));
+                          }}
+                        />
+                      </td>
+                    ))}
+                    {canManage ? (
+                      <td>
+                        <button
+                          type="button"
+                          className="btn secondary"
+                          disabled={pendingId === u.id || u.role === "administrateur"}
+                          onClick={() => void enregistrerJournaux(u.id)}
+                        >
+                          Enregistrer
+                        </button>
+                      </td>
+                    ) : null}
+                  </tr>
+                );
+              })}
+          </tbody>
+        </table>
       </div>
     </>
   );
