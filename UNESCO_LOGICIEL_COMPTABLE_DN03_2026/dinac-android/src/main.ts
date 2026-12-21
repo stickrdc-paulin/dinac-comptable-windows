@@ -32,6 +32,9 @@ import {
   proposerLettrageAuto,
   proposerPreLettrage,
   prochainCodeTiers,
+  estCompteFondsOuSubvention,
+  estLigneRessourceBudget,
+  axeProjetLigneBudget,
   type GroupeLettrage,
 } from "./alignement";
 import {
@@ -691,11 +694,12 @@ function moduleBody(): string {
         <label>Ligne budgétaire</label>
         <select name="budgetLigneId" id="saisie-budget" required>
           <option value="">— choisir une ligne du projet —</option>
-          ${(((budgetCache as { lignes?: { id?: string; code?: string; libelle?: string; axe_projet_id?: string | null; actif?: boolean }[] } | null)?.lignes || [])
-            .filter((l) => l.actif !== false && l.axe_projet_id && l.id)
-            .map((l) => `<option value="${esc(l.id || "")}" data-projet="${esc(l.axe_projet_id || "")}">${esc(l.code || "")} — ${esc(l.libelle || "")}</option>`)
+          ${(((budgetCache as { lignes?: { id?: string; code?: string; libelle?: string; axe_projet_id?: string | null; axeProjetId?: string | null; compte_prefixe?: string | null; comptePrefixe?: string | null; actif?: boolean }[] } | null)?.lignes || [])
+            .filter((l) => l.actif !== false && axeProjetLigneBudget(l) && l.id)
+            .map((l) => `<option value="${esc(l.id || "")}" data-projet="${esc(axeProjetLigneBudget(l))}" data-code="${esc(l.code || "")}" data-prefixe="${esc(l.compte_prefixe || l.comptePrefixe || "")}">${esc(l.code || "")} — ${esc(l.libelle || "")}</option>`)
             .join(""))}
         </select>
+        <p class="hint" id="saisie-budget-hint"></p>
         <label>Axe fonds</label>
         <select name="axeFondsId"><option value="">—</option>${axeOpts("fonds")}</select>
         <label>Axe bailleur</label>
@@ -1619,6 +1623,7 @@ function renderApp() {
           libelle: libellePiece,
           axeProjetId: String(fd.get("axeProjetId") || "") || undefined,
           budgetLigneId: String(fd.get("budgetLigneId") || "") || undefined,
+          porteSaisie: journalPorteSaisie || undefined,
           axeFondsId: String(fd.get("axeFondsId") || "") || undefined,
           axeBailleurId: String(fd.get("axeBailleurId") || "") || undefined,
           motifAbsence: motif || undefined,
@@ -2204,17 +2209,56 @@ function bindAlignementEvents() {
   }
   const saisieProjet = document.getElementById("saisie-projet") as HTMLSelectElement | null;
   const saisieBudget = document.getElementById("saisie-budget") as HTMLSelectElement | null;
+  const saisieContrepartie = document.getElementById("c2") as HTMLInputElement | null;
+  const optionsBudgetSource = saisieBudget
+    ? Array.from(saisieBudget.options)
+        .filter((opt) => opt.value)
+        .map((opt) => ({
+          value: opt.value,
+          text: opt.textContent || "",
+          projet: opt.getAttribute("data-projet") || "",
+          code: opt.getAttribute("data-code") || "",
+          prefixe: opt.getAttribute("data-prefixe") || "",
+        }))
+    : [];
   const filtrerLignesBudget = () => {
     if (!saisieProjet || !saisieBudget) return;
     const projet = saisieProjet.value;
-    for (const opt of Array.from(saisieBudget.options)) {
-      if (!opt.value) continue;
-      const ok = !projet || opt.getAttribute("data-projet") === projet;
-      opt.hidden = !ok;
-      if (!ok && opt.selected) saisieBudget.value = "";
+    const contrepartie = String(saisieContrepartie?.value || "").trim();
+    const ressourcesSeulement =
+      journalPorteSaisie === "ENTREE" && estCompteFondsOuSubvention(contrepartie);
+    const choisi = saisieBudget.value;
+    const proposees = optionsBudgetSource.filter((opt) => {
+      if (!projet || opt.projet !== projet) return false;
+      if (
+        ressourcesSeulement &&
+        !estLigneRessourceBudget({ code: opt.code, compte_prefixe: opt.prefixe })
+      ) {
+        return false;
+      }
+      return true;
+    });
+    saisieBudget.innerHTML =
+      `<option value="">— choisir une ligne du projet —</option>` +
+      proposees
+        .map(
+          (opt) =>
+            `<option value="${esc(opt.value)}" data-projet="${esc(opt.projet)}" data-code="${esc(opt.code)}" data-prefixe="${esc(opt.prefixe)}">${esc(opt.text)}</option>`
+        )
+        .join("");
+    if (proposees.some((opt) => opt.value === choisi)) saisieBudget.value = choisi;
+    const hint = document.getElementById("saisie-budget-hint");
+    if (hint) {
+      hint.textContent = !projet
+        ? ""
+        : ressourcesSeulement
+          ? `${proposees.length} ligne${proposees.length > 1 ? "s" : ""} de ressources de ce projet`
+          : `${proposees.length} ligne${proposees.length > 1 ? "s" : ""} de ce projet`;
     }
   };
   saisieProjet?.addEventListener("change", filtrerLignesBudget);
+  saisieContrepartie?.addEventListener("input", filtrerLignesBudget);
+  saisieContrepartie?.addEventListener("change", filtrerLignesBudget);
   filtrerLignesBudget();
   document.getElementById("btn-rh-smig")?.addEventListener("click", () => {
     void loadSmig();

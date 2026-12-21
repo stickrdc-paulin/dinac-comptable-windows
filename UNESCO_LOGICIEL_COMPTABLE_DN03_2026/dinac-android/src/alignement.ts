@@ -853,3 +853,42 @@ export function prochainCodeTiers(
   }
   return code;
 }
+
+const CODES_LIGNE_RESSOURCE = new Set([
+  "FINV",
+  "FADM",
+  "SUB",
+  "701",
+  "16500",
+  "164",
+  "ARES",
+  "RES",
+  "751",
+]);
+
+export function estCompteFondsOuSubvention(numero: string): boolean {
+  const n = String(numero || "").trim();
+  if (!n || /^702/.test(n)) return false;
+  return /^(101|161|162|163|164|165|462|463|464|701|707|751)/.test(n);
+}
+
+export function estLigneRessourceBudget(ligne: {
+  code?: string | null;
+  compte_prefixe?: string | null;
+  comptePrefixe?: string | null;
+}): boolean {
+  const code = String(ligne.code || "")
+    .trim()
+    .toUpperCase();
+  const prefixe = String(ligne.compte_prefixe || ligne.comptePrefixe || "").trim();
+  if (code === "QPAD" || /^702/.test(prefixe)) return false;
+  if (CODES_LIGNE_RESSOURCE.has(code)) return true;
+  return /^(101|161|162|163|164|165|462|463|464|701|707|751)/.test(prefixe);
+}
+
+export function axeProjetLigneBudget(ligne: {
+  axe_projet_id?: string | null;
+  axeProjetId?: string | null;
+}): string {
+  return String(ligne.axe_projet_id || ligne.axeProjetId || "").trim();
+}
