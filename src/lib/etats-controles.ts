@@ -10,6 +10,7 @@ import {
   getRecoTresorerie,
 } from "./etats-sycebnl";
 import {
+  listerComptesHorsBilan,
   listerLignesHorsPlan,
   listerLignesSansAxe,
   type PeriodeEtats,
@@ -49,7 +50,7 @@ function ecart(a: number, b: number) {
 export async function getControlesEtats(
   opts: PeriodeEtats
 ): Promise<ControlesEtats> {
-  const [bilan, expl, er, reco, fonds, sansAxe, horsPlan] = await Promise.all([
+  const [bilan, expl, er, reco, fonds, sansAxe, horsPlan, horsBilan] = await Promise.all([
     getBilanSycebnl({
       dateDebut: opts.dateDebut || undefined,
       dateFin: opts.dateFin || undefined,
@@ -70,6 +71,7 @@ export async function getControlesEtats(
     }),
     listerLignesSansAxe(opts),
     listerLignesHorsPlan(opts),
+    listerComptesHorsBilan(opts),
   ]);
 
   const amortCdf = roundMoney(Number(expl.totalChargesExcluesCdf || 0));
@@ -182,6 +184,17 @@ export async function getControlesEtats(
       titre: `${horsPlan.length} ligne(s) hors plan comptable`,
       detail:
         "Des soldes pointent vers un compte absent du plan. Aucun état n’est validable tant que ces lignes existent.",
+    });
+  }
+
+  if (horsBilan.length) {
+    alertes.push({
+      ok: false,
+      code: "COMPTES_HORS_BILAN",
+      titre: `${horsBilan.length} compte(s) hors bilan`,
+      detail: horsBilan
+        .map((c) => `${c.numero} ${c.libelle}`)
+        .join(" · "),
     });
   }
 

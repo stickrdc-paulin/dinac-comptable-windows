@@ -311,6 +311,56 @@ export type LigneHorsPlan = {
   credit: number;
 };
 
+export type CompteHorsBilan = {
+  numero: string;
+  libelle: string;
+  classe: number;
+  typeCompte: string;
+};
+
+/** Comptes mouvementés dont le solde ne peut pas arriver au bilan (hors classes 1–7). */
+export async function listerComptesHorsBilan(
+  opts: PeriodeEtats
+): Promise<CompteHorsBilan[]> {
+  const p = periodeEtats(opts);
+  const applyDates = applyDatesFlag(p);
+  const projetsAutorises = await idsProjetsRestriction();
+  const res = await query<{
+    numero: string;
+    libelle: string;
+    classe: number;
+    type_compte: string;
+  }>(
+    `SELECT DISTINCT c.numero, c.libelle, c.classe, c.type_compte
+     FROM lignes_ecriture l
+     JOIN ecritures e ON e.id = l.ecriture_id
+     JOIN comptes c ON c.id = l.compte_id
+     WHERE (
+         c.type_compte = 'hors_bilan'
+         OR c.classe IS NULL
+         OR c.classe < 1
+         OR c.classe > 7
+       )
+       AND ($1::uuid IS NULL OR e.exercice_id = $1)
+       AND (
+         $2::boolean = FALSE
+         OR (
+           ($3::date IS NULL OR e.date_ecriture >= $3::date)
+           AND ($4::date IS NULL OR e.date_ecriture <= $4::date)
+         )
+       )
+       AND ${sqlLigneProjetAutorise("l", 5)}
+     ORDER BY c.numero`,
+    [p.exerciceId, applyDates, p.dateDebut, p.dateFin, projetsAutorises]
+  );
+  return res.rows.map((r) => ({
+    numero: r.numero,
+    libelle: r.libelle,
+    classe: Number(r.classe || 0),
+    typeCompte: r.type_compte,
+  }));
+}
+
 /** Lignes dont le compte n’existe plus dans le plan (ne devrait jamais arriver). */
 export async function listerLignesHorsPlan(
   opts: PeriodeEtats

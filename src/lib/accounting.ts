@@ -329,6 +329,16 @@ export async function createEcritureEquilibree(input: {
     for (const l of lignesResolues) {
       if (!comptesById.get(l.compteId)) throw new Error("COMPTE_HORS_PLAN");
     }
+    for (const c of comptesRes.rows) {
+      if (!c.actif) throw new Error(`COMPTE_INACTIF:${c.numero}`);
+      if (
+        c.type_compte === "hors_bilan" ||
+        Number(c.classe) < 1 ||
+        Number(c.classe) > 7
+      ) {
+        throw new Error(`COMPTE_HORS_BILAN:${c.numero}`);
+      }
+    }
     // Taux admin uniquement : jamais le taux libre saisi côté client.
     const needsUsdTaux = lignesResolues.some((l) => {
       const c = comptesById.get(l.compteId);
@@ -963,12 +973,29 @@ async function insererOdQuotePart(
   const deviseOd = normalizeDevise(opts.devise || "CDF");
   const tauxOd =
     deviseOd === "USD" ? Number(opts.tauxCdf || 0) || 1 : 1;
-  const plan = await q<{ id: string }>(
-    `SELECT id FROM comptes WHERE id = ANY($1::uuid[]) AND actif = TRUE`,
+  const plan = await q<{
+    id: string;
+    numero: string;
+    actif: boolean;
+    classe: number;
+    type_compte: string;
+  }>(
+    `SELECT id, numero, actif, classe, type_compte
+     FROM comptes WHERE id = ANY($1::uuid[])`,
     [[opts.compteDebitId, opts.compteCreditId]]
   );
   if ((plan.rows || []).length !== 2) {
     throw new Error("COMPTE_HORS_PLAN");
+  }
+  for (const c of plan.rows) {
+    if (!c.actif) throw new Error(`COMPTE_INACTIF:${c.numero}`);
+    if (
+      c.type_compte === "hors_bilan" ||
+      Number(c.classe) < 1 ||
+      Number(c.classe) > 7
+    ) {
+      throw new Error(`COMPTE_HORS_BILAN:${c.numero}`);
+    }
   }
   if (!opts.axeProjetId) {
     throw new Error("AXE_PROJET_REQUIS");

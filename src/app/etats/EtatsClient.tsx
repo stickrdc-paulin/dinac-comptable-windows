@@ -43,6 +43,8 @@ type BilanLigne = {
   montantCdf?: number | null;
   montantUsd?: number | null;
   montantN1?: number | null;
+  montantCdfN1?: number | null;
+  montantUsdN1?: number | null;
   variation?: number | null;
 };
 
@@ -53,6 +55,8 @@ type BilanPoste = {
   montantCdf?: number | null;
   montantUsd?: number | null;
   montantN1?: number | null;
+  montantCdfN1?: number | null;
+  montantUsdN1?: number | null;
   variation?: number | null;
   lignes: BilanLigne[];
 };
@@ -88,6 +92,8 @@ type Bilan = {
     totalCdf?: number | null;
     totalUsd?: number | null;
     totalN1?: number | null;
+    totalCdfN1?: number | null;
+    totalUsdN1?: number | null;
     variation?: number | null;
     postes: BilanPoste[];
   };
@@ -96,6 +102,8 @@ type Bilan = {
     totalCdf?: number | null;
     totalUsd?: number | null;
     totalN1?: number | null;
+    totalCdfN1?: number | null;
+    totalUsdN1?: number | null;
     variation?: number | null;
     postes: BilanPoste[];
   };
@@ -331,6 +339,8 @@ function BilanTable({
   totalCdf,
   totalUsd,
   totalN1,
+  totalCdfN1,
+  totalUsdN1,
   variation,
   comparatif,
 }: {
@@ -340,6 +350,8 @@ function BilanTable({
   totalCdf?: number | null;
   totalUsd?: number | null;
   totalN1?: number | null;
+  totalCdfN1?: number | null;
+  totalUsdN1?: number | null;
   variation?: number | null;
   comparatif?: boolean;
 }) {
@@ -362,6 +374,10 @@ function BilanTable({
           return p.montantCdf != null ? p.montantCdf : 0;
         case "usd":
           return p.montantUsd != null ? p.montantUsd : 0;
+        case "cdfN1":
+          return p.montantCdfN1 != null ? p.montantCdfN1 : 0;
+        case "usdN1":
+          return p.montantUsdN1 != null ? p.montantUsdN1 : 0;
         default:
           return "";
       }
@@ -372,6 +388,8 @@ function BilanTable({
       variation: "nombre",
       cdf: "nombre",
       usd: "nombre",
+      cdfN1: "nombre",
+      usdN1: "nombre",
     }
   );
 
@@ -393,6 +411,10 @@ function BilanTable({
           return l.montantCdf != null ? l.montantCdf : 0;
         case "usd":
           return l.montantUsd != null ? l.montantUsd : 0;
+        case "cdfN1":
+          return l.montantCdfN1 != null ? l.montantCdfN1 : 0;
+        case "usdN1":
+          return l.montantUsdN1 != null ? l.montantUsdN1 : 0;
         default:
           return "";
       }
@@ -404,40 +426,6 @@ function BilanTable({
       <h2>{titre}</h2>
       <table className="table">
         <thead>
-          {comparatif ? (
-            <tr>
-              <ThTri cle="numero" tri={tri.tri} onTri={tri.changerTri}>
-                N°
-              </ThTri>
-              <ThTri cle="libelle" tri={tri.tri} onTri={tri.changerTri}>
-                Poste / compte
-              </ThTri>
-              <ThTri
-                cle="n"
-                tri={tri.tri}
-                onTri={tri.changerTri}
-                className="num"
-              >
-                N
-              </ThTri>
-              <ThTri
-                cle="n1"
-                tri={tri.tri}
-                onTri={tri.changerTri}
-                className="num"
-              >
-                N−1
-              </ThTri>
-              <ThTri
-                cle="variation"
-                tri={tri.tri}
-                onTri={tri.changerTri}
-                className="num"
-              >
-                Var.
-              </ThTri>
-            </tr>
-          ) : (
             <tr>
               <ThTri cle="numero" tri={tri.tri} onTri={tri.changerTri}>
                 N°
@@ -461,8 +449,27 @@ function BilanTable({
               >
                 CDF
               </ThTri>
+              {comparatif ? (
+                <>
+                  <ThTri
+                    cle="usdN1"
+                    tri={tri.tri}
+                    onTri={tri.changerTri}
+                    className="num"
+                  >
+                    USD N−1
+                  </ThTri>
+                  <ThTri
+                    cle="cdfN1"
+                    tri={tri.tri}
+                    onTri={tri.changerTri}
+                    className="num"
+                  >
+                    CDF N−1
+                  </ThTri>
+                </>
+              ) : null}
             </tr>
-          )}
         </thead>
         <tbody>
           {tri.lignesTriees.map((p) => (
@@ -471,33 +478,32 @@ function BilanTable({
                 <td colSpan={colSpanLabel}>
                   <strong>{p.libelle}</strong>
                 </td>
+                <td className="num">
+                  <strong>{fmtBilanCell(p.montantUsd, "USD")}</strong>
+                </td>
+                <td className="num">
+                  <strong>
+                    {fmtBilanCell(
+                      p.montantCdf != null ? p.montantCdf : 0,
+                      "CDF"
+                    )}
+                  </strong>
+                </td>
                 {comparatif ? (
                   <>
                     <td className="num">
-                      <strong>{money(p.montant)}</strong>
-                    </td>
-                    <td className="num">
-                      <strong>{money(p.montantN1 || 0)}</strong>
-                    </td>
-                    <td className="num">
-                      <strong>{money(p.variation || 0)}</strong>
-                    </td>
-                  </>
-                ) : (
-                  <>
-                    <td className="num">
-                      <strong>{fmtBilanCell(p.montantUsd, "USD")}</strong>
+                      <strong>{fmtBilanCell(p.montantUsdN1, "USD")}</strong>
                     </td>
                     <td className="num">
                       <strong>
                         {fmtBilanCell(
-                          p.montantCdf != null ? p.montantCdf : 0,
+                          p.montantCdfN1 != null ? p.montantCdfN1 : 0,
                           "CDF"
                         )}
                       </strong>
                     </td>
                   </>
-                )}
+                ) : null}
               </tr>
               {lignesPoste(p.lignes).map((l) => {
                 // Natifs uniquement (jamais la contrevaleur `montant` en colonne CDF).
@@ -511,22 +517,25 @@ function BilanTable({
                       <NumeroCompte numero={l.numero} />
                     </td>
                     <td>{l.libelle}</td>
+                    <td className="num">
+                      {fmtBilanCell(usdAffiche, "USD")}
+                    </td>
+                    <td className="num">
+                      {fmtBilanCell(cdfAffiche, "CDF")}
+                    </td>
                     {comparatif ? (
                       <>
-                        <td className="num">{money(l.montant)}</td>
-                        <td className="num">{money(l.montantN1 || 0)}</td>
-                        <td className="num">{money(l.variation || 0)}</td>
-                      </>
-                    ) : (
-                      <>
                         <td className="num">
-                          {fmtBilanCell(usdAffiche, "USD")}
+                          {fmtBilanCell(l.montantUsdN1, "USD")}
                         </td>
                         <td className="num">
-                          {fmtBilanCell(cdfAffiche, "CDF")}
+                          {fmtBilanCell(
+                            l.montantCdfN1 != null ? l.montantCdfN1 : 0,
+                            "CDF"
+                          )}
                         </td>
                       </>
-                    )}
+                    ) : null}
                   </tr>
                 );
               })}
@@ -536,28 +545,26 @@ function BilanTable({
             <td colSpan={colSpanLabel}>
               <strong>Total {titre.toLowerCase()}</strong>
             </td>
-            {comparatif ? (
-              <>
-                <td className="num">
-                  <strong>{money(total)}</strong>
-                </td>
-                <td className="num">
-                  <strong>{money(totalN1 || 0)}</strong>
-                </td>
-                <td className="num">
-                  <strong>{money(variation || 0)}</strong>
-                </td>
-              </>
-            ) : (
-              <>
                 <td className="num">
                   <strong>{fmtBilanCell(totalUsd, "USD")}</strong>
                 </td>
                 <td className="num">
-                  <strong>{money(totalCdf != null ? totalCdf : total, "CDF")}</strong>
+                  <strong>
+                    {fmtBilanCell(totalCdf != null ? totalCdf : 0, "CDF")}
+                  </strong>
                 </td>
-              </>
-            )}
+                {comparatif ? (
+                  <>
+                    <td className="num">
+                      <strong>{fmtBilanCell(totalUsdN1, "USD")}</strong>
+                    </td>
+                    <td className="num">
+                      <strong>
+                        {fmtBilanCell(totalCdfN1 != null ? totalCdfN1 : 0, "CDF")}
+                      </strong>
+                    </td>
+                  </>
+                ) : null}
           </tr>
         </tbody>
       </table>
@@ -624,6 +631,8 @@ function BilanBlock({
           totalCdf={bilan.actif.totalCdf}
           totalUsd={bilan.actif.totalUsd}
           totalN1={bilan.actif.totalN1}
+          totalCdfN1={bilan.actif.totalCdfN1}
+          totalUsdN1={bilan.actif.totalUsdN1}
           variation={bilan.actif.variation}
           comparatif={comparatif}
         />
@@ -634,6 +643,8 @@ function BilanBlock({
           totalCdf={bilan.passif.totalCdf}
           totalUsd={bilan.passif.totalUsd}
           totalN1={bilan.passif.totalN1}
+          totalCdfN1={bilan.passif.totalCdfN1}
+          totalUsdN1={bilan.passif.totalUsdN1}
           variation={bilan.passif.variation}
           comparatif={comparatif}
         />

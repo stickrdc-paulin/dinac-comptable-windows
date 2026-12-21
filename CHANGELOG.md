@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.102 — 21 déc. 2026
+- Le bilan affiche les soldes natifs USD puis CDF, y compris en comparatif N / N−1. La contrevaleur n’est plus montrée comme un montant CDF. Un compte fournisseurs débiteur en CDF et créditeur en USD reste visible des deux côtés, avec les devises natives.
+- Une écriture est refusée si un compte est inactif, hors plan, ou hors classes 1–7. Le contrôle des états signale un compte mouvementé qui ne peut pas atteindre le bilan.
+- Part du web 0.1.101. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.101 — 21 déc. 2026
 - Régler une ligne en retard ouvre la Sortie avec le montant, la devise, le tiers, le compte à payer et la ligne budgétaire déjà remplis. Si la pièce d’origine porte une ligne, elle est reprise. Sinon, une ligne de dépense du projet est proposée.
 - Le montant prérempli s’affiche 50,00, avec la virgule, et la devise CDF ou USD à côté. Le montant réglé ne peut pas dépasser le solde ouvert. Rien n’est écrit avant confirmation.
