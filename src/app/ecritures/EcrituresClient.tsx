@@ -72,9 +72,18 @@ import {
   lignesAvecSourcesSupplementaires,
   modeSaisieDepuisJournal,
   modesPrincipauxJournal,
+  modesPrincipauxPorte,
   modesSecondairesJournal,
+  modesSecondairesPorte,
   noteRoleJournal,
   operationDefautJournal,
+  aidePorteSaisie,
+  compteAutorisePorte,
+  journalImposePorte,
+  libellePorteSaisie,
+  modePorteSaisie,
+  sensPorteSaisie,
+  type PorteSaisie,
   refusOperationDiverse,
   sensDefautJournal,
   sensReglementEffectif,
@@ -207,6 +216,7 @@ export function EcrituresClient({
   ecritures,
   canWrite,
   journalInitial,
+  porteSaisie,
   journauxAutorises,
   budgetLignes = [],
   tauxAchatUsdInitial,
@@ -223,6 +233,7 @@ export function EcrituresClient({
   ecritures: Ecriture[];
   canWrite: boolean;
   journalInitial?: string;
+  porteSaisie?: PorteSaisie;
   journauxAutorises?: string[] | null;
   budgetLignes?: {
     id: string;
@@ -253,12 +264,14 @@ export function EcrituresClient({
     );
     return ouverts.has(j.code);
   });
-  const journalInitialSaisie = journalInitial
-    ? journalSaisieDepuisCode(journalInitial)
-    : "";
+  const journalInitialSaisie = porteSaisie
+    ? journalImposePorte(porteSaisie)
+    : journalInitial
+      ? journalSaisieDepuisCode(journalInitial)
+      : "";
   const defaultJournal =
     journalInitialSaisie &&
-    journauxSaisie.some((j) => j.code === journalInitialSaisie)
+    (porteSaisie || journauxSaisie.some((j) => j.code === journalInitialSaisie))
       ? journalInitialSaisie
       : journauxSaisie[0]?.code || "OD";
 
@@ -274,7 +287,7 @@ export function EcrituresClient({
   const [pieceJointeNom, setPieceJointeNom] = useState("");
   const [pieceJointeBase64, setPieceJointeBase64] = useState("");
   const [modeJournal, setModeJournal] = useState<ModeJournal>(
-    operationDefautJournal(defaultJournal)
+    porteSaisie ? modePorteSaisie(porteSaisie) : operationDefautJournal(defaultJournal)
   );
   const [reglementEtendu, setReglementEtendu] = useState(false);
   const [sourcesExtra, setSourcesExtra] = useState<
@@ -314,7 +327,7 @@ export function EcrituresClient({
         : ""
   );
   const [sensReglement, setSensReglement] = useState<SensReglement>(
-    sensDefautJournal(defaultJournal)
+    porteSaisie ? sensPorteSaisie(porteSaisie) : sensDefautJournal(defaultJournal)
   );
   const [compteReglementId, setCompteReglementId] = useState("");
   const [filtreListe, setFiltreListe] = useState("");
@@ -391,10 +404,17 @@ export function EcrituresClient({
       ),
     [journaux, journauxAutorises]
   );
+  const comptesPorte = useMemo(() => {
+    if (!porteSaisie) return comptes;
+    return comptes.filter((c) => compteAutorisePorte(c, porteSaisie));
+  }, [comptes, porteSaisie]);
   const comptesTreso = useMemo(() => {
     const classe5 = comptes.filter((c) => Number(c.classe) === 5);
+    if (porteSaisie === "ENTREE" || porteSaisie === "SORTIE") {
+      return classe5.filter((c) => /^(52|53|57)/.test(String(c.numero || "")));
+    }
     return filtrerTresoJournal(classe5, journalCode);
-  }, [comptes, journalCode]);
+  }, [comptes, journalCode, porteSaisie]);
   const idCompteNumero = (numero: string) =>
     comptes.find((c) => c.numero === numero)?.id || "";
 
@@ -461,6 +481,17 @@ export function EcrituresClient({
   }
 
   useEffect(() => {
+    if (porteSaisie) {
+      setJournalCode(journalImposePorte(porteSaisie));
+      setModeJournal(modePorteSaisie(porteSaisie));
+      setSensReglement(sensPorteSaisie(porteSaisie));
+      setCompteReglementId("");
+      setReglementEtendu(false);
+      setSourcesExtra([]);
+      setBeneficiairesExtra([]);
+      setMontantTresoReglement("");
+      return;
+    }
     const initial = journalInitial
       ? journalSaisieDepuisCode(journalInitial)
       : "";
@@ -474,7 +505,7 @@ export function EcrituresClient({
       setBeneficiairesExtra([]);
       setMontantTresoReglement("");
     }
-  }, [journalInitial, journaux]);
+  }, [journalInitial, journaux, porteSaisie]);
 
   useEffect(() => {
     if (modeJournal !== "reglement" && modeJournal !== "paiement" && modeJournal !== "encaissement") {
@@ -1136,7 +1167,11 @@ export function EcrituresClient({
         return;
       }
       let journalPoster = journalCode;
-      if (journalCode === "TR") {
+      if (
+        journalCode === "TR" ||
+        porteSaisie === "ENTREE" ||
+        porteSaisie === "SORTIE"
+      ) {
         const compteTresoId =
           modeSaisie === "change"
             ? compteChangeId
@@ -1156,6 +1191,10 @@ export function EcrituresClient({
           return;
         }
         journalPoster = journalCompte;
+      } else if (porteSaisie === "DIVERSES") {
+        journalPoster = "OD";
+      } else if (porteSaisie === "REPORT") {
+        journalPoster = "AN";
       }
       let payloadLignes: {
         compteId: string;
@@ -1657,6 +1696,7 @@ export function EcrituresClient({
             className="saisie-operations"
             data-testid="operations-journal"
             data-journal={journalCode}
+            data-porte={porteSaisie || ""}
             data-mode={modeSaisie}
           >
             {(() => {
@@ -1698,7 +1738,7 @@ export function EcrituresClient({
                   Compte à débiter
                   <CompteNumeroChamp
                     testId="compte-debit"
-                    comptes={comptes}
+                    comptes={comptesPorte}
                     value={compteDebitId}
                     onChange={setCompteDebitId}
                     required={modeSaisie === "simple"}
@@ -1709,7 +1749,7 @@ export function EcrituresClient({
                   Compte à créditer (contrepartie)
                   <CompteNumeroChamp
                     testId="compte-credit"
-                    comptes={comptes}
+                    comptes={comptesPorte}
                     value={compteCreditId}
                     onChange={setCompteCreditId}
                     required={modeSaisie === "simple"}
@@ -2422,7 +2462,7 @@ export function EcrituresClient({
                         <td>
                           <CompteNumeroChamp
                             testId={`compte-ligne-${idx}`}
-                            comptes={comptes}
+                            comptes={comptesPorte}
                             value={ligne.compteId}
                             onChange={(id) => {
                               const next = [...lignes];
@@ -2599,10 +2639,15 @@ export function EcrituresClient({
                 </details>
               );
               };
-              const secondaires = modesSecondairesJournal(journalCode);
+              const secondaires = porteSaisie
+                ? modesSecondairesPorte(porteSaisie)
+                : modesSecondairesJournal(journalCode);
               return (
                 <>
-                  {modesPrincipauxJournal(journalCode).map(rendreOperation)}
+                  {(porteSaisie
+                    ? modesPrincipauxPorte(porteSaisie)
+                    : modesPrincipauxJournal(journalCode)
+                  ).map(rendreOperation)}
                   <details
                     className="saisie-autres"
                     open={secondaires.includes(modeJournal)}

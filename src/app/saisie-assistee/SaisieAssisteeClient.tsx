@@ -2,7 +2,17 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { journalLibelleAvecCode, journalSaisieDepuisCode } from "@/lib/saisie-journal";
+import {
+  aidePorteSaisie,
+  compteAutorisePorte,
+  journalEnregistrementTreso,
+  journalImposePorte,
+  journalLibelleAvecCode,
+  libellePorteSaisie,
+  porteSaisieDepuisCode,
+  portesSaisieVisibles,
+  type PorteSaisie,
+} from "@/lib/saisie-journal";
 import { EcrituresClient } from "@/app/ecritures/EcrituresClient";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonCsv } from "@/components/BoutonCsv";
@@ -36,6 +46,8 @@ export function SaisieAssisteeClient({
   peutEcrireDirect = false,
   journaux,
   journalInitial,
+  porteInitiale,
+  role,
   comptesPiece,
   axes,
   ecritures,
@@ -56,6 +68,8 @@ export function SaisieAssisteeClient({
   peutEcrireDirect?: boolean;
   journaux: { code: string; libelle: string }[];
   journalInitial?: string;
+  porteInitiale?: string;
+  role?: string;
   comptesPiece: {
     id: string;
     numero: string;
@@ -142,24 +156,32 @@ export function SaisieAssisteeClient({
   const [alerte, setAlerte] = useState("");
   const [busy, setBusy] = useState(false);
   const journauxOuverts = useMemo(() => journaux.map((j) => j.code), [journaux]);
-  const journalDemande = journalInitial ? journalSaisieDepuisCode(journalInitial) : "";
-  const [journalChoisi, setJournalChoisi] = useState<string>(
-    journalDemande && journauxOuverts.includes(journalDemande) ? journalDemande : ""
+  const portesOuvertes = useMemo(
+    () => portesSaisieVisibles(journauxOuverts, role),
+    [journauxOuverts, role]
+  );
+  const porteDemandee = porteSaisieDepuisCode(porteInitiale || journalInitial || "");
+  const [porteChoisie, setPorteChoisie] = useState<PorteSaisie | "">(
+    porteDemandee && portesOuvertes.includes(porteDemandee) ? porteDemandee : ""
   );
   const [journalCode, setJournalCode] = useState<string>(
-    journalChoisi || journauxOuverts[0] || "OD"
+    porteChoisie ? journalImposePorte(porteChoisie) : "OD"
   );
   useEffect(() => {
-    if (journalCode && !journauxOuverts.includes(journalCode)) {
-      setJournalCode(journauxOuverts[0] || "OD");
+    if (porteDemandee && portesOuvertes.includes(porteDemandee)) {
+      setPorteChoisie(porteDemandee);
+      setJournalCode(journalImposePorte(porteDemandee));
     }
-  }, [journauxOuverts, journalCode]);
-  useEffect(() => {
-    if (journalDemande && journauxOuverts.includes(journalDemande)) {
-      setJournalChoisi(journalDemande);
-      setJournalCode(journalDemande);
-    }
-  }, [journalDemande, journauxOuverts]);
+  }, [porteDemandee, portesOuvertes]);
+  const comptesPorte = useMemo(() => {
+    if (!porteChoisie) return comptes;
+    const autorises = new Set(
+      comptesPiece
+        .filter((c) => compteAutorisePorte(c, porteChoisie))
+        .map((c) => c.id)
+    );
+    return comptes.filter((c) => autorises.has(c.id));
+  }, [comptes, comptesPiece, porteChoisie]);
   const [dateEcriture, setDateEcriture] = useState(aujourdhui);
   const [piece, setPiece] = useState("");
   const [libelle, setLibelle] = useState("");
@@ -232,9 +254,23 @@ export function SaisieAssisteeClient({
     }
   }
 
+  function journalPiece(): string {
+    if (porteChoisie === "DIVERSES") return "OD";
+    if (porteChoisie === "REPORT") return "AN";
+    if (porteChoisie === "ENTREE" || porteChoisie === "SORTIE") {
+      for (const ligne of lignes) {
+        const compte = comptesPiece.find((c) => c.id === ligne.compteId);
+        const journal = journalEnregistrementTreso(compte?.numero || "");
+        if (journal) return journal;
+      }
+      return "BQ";
+    }
+    return journalCode;
+  }
+
   function pieceCommune() {
     return {
-      journalCode,
+      journalCode: journalPiece(),
       dateEcriture,
       piece: piece || undefined,
       libelle,
@@ -316,11 +352,19 @@ export function SaisieAssisteeClient({
           </label>
         ) : null}
         <label>
-          Journal
-          <select value={journalCode} onChange={(e) => setJournalCode(e.target.value)}>
-            {journaux.map((j) => (
-              <option key={j.code} value={j.code}>
-                {journalLibelleAvecCode(j.code, j.libelle)}
+          Porte
+          <select
+            value={porteChoisie}
+            onChange={(e) => {
+              const porte = porteSaisieDepuisCode(e.target.value);
+              setPorteChoisie(porte);
+              if (porte) setJournalCode(journalImposePorte(porte));
+            }}
+          >
+            <option value="">Choisir une porte…</option>
+            {portesOuvertes.map((porte) => (
+              <option key={porte} value={porte}>
+                {libellePorteSaisie(porte)}
               </option>
             ))}
           </select>
@@ -402,7 +446,7 @@ export function SaisieAssisteeClient({
               }}
             >
               <option value="">Choisir…</option>
-              {comptes.map((c) => (
+              {comptesPorte.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.numero} — {c.libelle}
                 </option>
@@ -472,32 +516,35 @@ export function SaisieAssisteeClient({
 
   return (
     <div>
-      <fieldset className="saisie-groupe" data-testid="journal-porte">
-        <legend>Journaux</legend>
+      <fieldset className="saisie-groupe" data-testid="portes-saisie">
+        <legend>Portes de saisie</legend>
         <div className="saisie-journaux">
-          {journaux.map((j) => (
+          {portesOuvertes.map((porte) => (
             <a
-              key={j.code}
-              href={`/saisie-assistee?journal=${encodeURIComponent(j.code)}`}
-              className={journalChoisi === j.code ? "btn" : "btn secondary"}
+              key={porte}
+              href={`/saisie-assistee?porte=${encodeURIComponent(porte)}`}
+              className={porteChoisie === porte ? "btn" : "btn secondary"}
             >
-              {journalLibelleAvecCode(j.code, j.libelle)}
+              {libellePorteSaisie(porte)}
             </a>
           ))}
         </div>
         <p className="muted">
-          Le journal choisi ouvre la pièce. Un journal créé ensuite apparaît ici.
+          {porteChoisie
+            ? aidePorteSaisie(porteChoisie)
+            : "Choisir Entrée, Sortie, Diverses ou Report. La porte filtre les comptes et le parcours. Le journal suit la pièce, sans devenir l’écran d’entrée."}
         </p>
       </fieldset>
-      {journalChoisi && canWrite ? (
+      {porteChoisie && canWrite ? (
         <EcrituresClient
-          key={journalChoisi}
+          key={porteChoisie}
           comptes={comptesPiece}
           journaux={journaux}
           axes={axes}
           ecritures={ecritures}
           canWrite={canWrite}
-          journalInitial={journalChoisi}
+          porteSaisie={porteChoisie}
+          journalInitial={journalImposePorte(porteChoisie)}
           journauxAutorises={journaux.map((j) => j.code)}
           budgetLignes={budgetLignes}
           tauxAchatUsdInitial={tauxAchatUsdInitial}
@@ -508,8 +555,8 @@ export function SaisieAssisteeClient({
           masquerListe
         />
       ) : null}
-      {!journalChoisi ? (
-        <p className="muted">Choisir un journal pour ouvrir la pièce.</p>
+      {!porteChoisie ? (
+        <p className="muted">Choisir une porte pour ouvrir la pièce.</p>
       ) : null}
 
       <div className="saisie-journaux" style={{ marginBottom: "1rem" }}>

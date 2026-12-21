@@ -31,6 +31,11 @@ import {
   journauxVisiblesConsultation,
   codeJournalAffiche,
   journalLibelleAvecCode,
+  compteAutorisePorte,
+  portesSaisieVisibles,
+  porteSaisieDepuisCode,
+  journalImposePorte,
+  modesPrincipauxPorte,
   libelleJournalAffiche,
   journalVirementInterne,
   journalOdMouvementsMixtes,
@@ -477,4 +482,28 @@ test("opération diverse : interne et externe ensemble, sinon refus", () => {
   assert.equal(refusOperationDiverse("OD", sortie), null);
   assert.equal(refusOperationDiverse("OD", virement), null);
   assert.match(MSG_PAS_OPERATION_DIVERSE, /n’est pas une opération diverse/);
+});
+
+test("les quatre portes filtrent l’opération sans lister les journaux", () => {
+  assert.deepEqual(portesSaisieVisibles(["BQ", "CA", "MM", "OD"], "preparateur"), [
+    "ENTREE",
+    "SORTIE",
+    "DIVERSES",
+  ]);
+  assert.deepEqual(portesSaisieVisibles(["BQ", "OD", "AN"], "validateur"), [
+    "ENTREE",
+    "SORTIE",
+    "DIVERSES",
+    "REPORT",
+  ]);
+  assert.equal(porteSaisieDepuisCode("OD"), "DIVERSES");
+  assert.equal(journalImposePorte("REPORT"), "AN");
+  assert.deepEqual(modesPrincipauxPorte("ENTREE"), ["encaissement"]);
+  assert.deepEqual(modesPrincipauxPorte("SORTIE"), ["paiement"]);
+  assert.equal(compteAutorisePorte({ numero: "701000", classe: 7 }, "ENTREE"), true);
+  assert.equal(compteAutorisePorte({ numero: "601000", classe: 6 }, "ENTREE"), false);
+  assert.equal(compteAutorisePorte({ numero: "601000", classe: 6 }, "SORTIE"), true);
+  assert.equal(compteAutorisePorte({ numero: "701000", classe: 7 }, "SORTIE"), false);
+  assert.equal(compteAutorisePorte({ numero: "521000", classe: 5 }, "SORTIE"), true);
+  assert.equal(compteAutorisePorte({ numero: "702000", classe: 7 }, "ENTREE"), false);
 });

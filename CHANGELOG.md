@@ -13,6 +13,10 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.89 — 21 déc. 2026
+- La Saisie assistée s’ouvre sur Entrée, Sortie, Diverses et Report. La porte filtre les comptes et le parcours. Le journal reste un attribut de la pièce.
+- Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas `main`.
+
 ### 0.1.88 — 21 déc. 2026
 - L’exécution budgétaire montre aussi une ligne inactive dès qu’elle porte des écritures comptabilisées. Les montants restent ceux du journal.
 - Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas `main`.
@@ -512,6 +516,11 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.84 — 21 déc. 2026
+- Saisie assistée : portes Entrée, Sortie, Diverses et Report. La porte filtre les comptes et le parcours.
+- Exécution budgétaire : une ligne inactive reste visible dès qu’elle porte des écritures.
+- Aligné sur le web 0.1.89. CDF et USD restent séparés.
+
 ### 0.1.82 — 21 déc. 2026
 - Fonds projet : la quote-part 702 ne diminue plus les fonds reçus. Les disponibles restent reçus − utilisés.
 - Aligné sur le web 0.1.87. CDF et USD restent séparés.
@@ -572,6 +581,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.84 — 21 déc. 2026
+- Saisie assistée : portes Entrée, Sortie, Diverses et Report. La porte filtre les comptes et le parcours.
+- Aligné sur le web 0.1.89. CDF et USD restent séparés.
 
 ### 0.1.82 — 21 déc. 2026
 - Fonds projet : la quote-part 702 ne diminue plus les fonds reçus.
