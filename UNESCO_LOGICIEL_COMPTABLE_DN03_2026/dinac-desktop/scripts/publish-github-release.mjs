@@ -153,11 +153,12 @@ Sans certificat **EV Code Signing**, Windows affiche **éditeur inconnu** malgr�
 
   const notes = `DINAC Comptable Windows ${version}
 
-Aligné sur le web 0.1.82 (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.86 (https://dinac.stickrdc.cd).
 
-- L’export de la balance reste possible après une charge USD. La neutralisation 462 → 702 suit la devise de la charge.
-- Un journal créé apparaît ensuite dans la Saisie assistée.
+- Exécution budgétaire : le réalisé USD s’affiche à côté du réalisé CDF.
+- Les fonds reçus du projet ne comptent plus les gains de change.
 - CDF et USD restent séparés. Les états SYCEBNL restent en place.
+- Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas main.
 
 Éditeur : STICK RDC SARLU · https://stickrdc.cd
 Feed autoupdate : GitHub Releases (ce dépôt)
