@@ -38,7 +38,7 @@ type User = { id: string; login: string; nomComplet: string; role: string };
 /** Parité menus web (AppShell / modules.ts) + À propos Windows (MAJ). */
 const MODULES = [
   { id: "accueil", label: "Accueil", groupe: "accueil" },
-  { id: "saisie-assistee", label: "Saisie assistée", groupe: "saisie" },
+  { id: "saisie-assistee", label: "Saisie des écritures", groupe: "saisie" },
   { id: "echeances", label: "Échéances et retards", groupe: "saisie" },
   { id: "cloture-exercice", label: "Clôture d’exercice", groupe: "saisie" },
   { id: "journaux", label: "Journaux", groupe: "consultation" },
@@ -1112,7 +1112,7 @@ function moduleBody(): string {
     };
     const peutSaisir = canSaisirEcritures(user?.role);
     const peutEcrireDirect = canEcrireDirectement(user?.role);
-    return `<h2>Saisie assistée · SYCEBNL</h2>
+    return `<h2>Saisie des écritures · SYCEBNL</h2>
       <p class="page-sub">${
         peutEcrireDirect
           ? "Choisir la porte, saisir la pièce, puis écrire dans les livres ou placer au brouillard. CDF et USD restent séparés."
@@ -1121,7 +1121,7 @@ function moduleBody(): string {
             : "Consultation seule. Le Lecteur ne saisit pas."
       }</p>
       <div class="actions">${porteJournaux}</div>
-      <p class="hint">${peutSaisir ? (journalPorteSaisie === "ACHAT" ? "Achat à crédit : charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Projet et ligne budgétaire obligatoires. CDF et USD restent séparés." : PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.aide || "Choisir Entrée, Sortie, Diverses ou Report. La porte filtre les comptes et le parcours.") : "Consultation seule. La saisie assistée est réservée à l’Ordonnateur, au Validateur et au Préparateur."}</p>
+      <p class="hint">${peutSaisir ? (journalPorteSaisie === "ACHAT" ? "Achat à crédit : charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Projet et ligne budgétaire obligatoires. CDF et USD restent séparés." : PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.aide || "Choisir Entrée, Sortie, Diverses ou Report. La porte filtre les comptes et le parcours.") : "Consultation seule. La saisie des écritures est réservée à l’Ordonnateur, au Validateur et au Préparateur."}</p>
       ${
         journalPorteSaisie && peutSaisir
           ? `<form id="f-ecriture">
@@ -1263,16 +1263,16 @@ function moduleBody(): string {
       )
       .slice(0, 80);
     return `<h2>Journaux · OHADA SYCEBNL</h2>
-      <p class="page-sub">Pièces par journal (réf. / libellé / pièce). Un journal créé apparaît ensuite dans la Saisie assistée.${
+      <p class="page-sub">Pièces par journal (réf. / libellé / pièce). Un journal créé apparaît ensuite dans la Saisie des écritures.${
         canSaisirEcritures(user?.role)
-          ? ` Saisie : <button type="button" class="secondary nav-mod" data-mod="saisie-assistee">Saisie assistée</button>`
+          ? ` Saisie : <button type="button" class="secondary nav-mod" data-mod="saisie-assistee">Saisie des écritures</button>`
           : " Consultation seule pour votre rôle."
       }</p>
       ${
         canWriteComptes(user?.role)
           ? `<form id="f-journal" class="panel no-print">
         <h3>Créer un journal</h3>
-        <p class="page-sub">Le journal créé s’ajoute dans la Saisie assistée. VE, AC et TR restent hors porte.</p>
+        <p class="page-sub">Le journal créé s’ajoute dans la Saisie des écritures. VE, AC et TR restent hors porte.</p>
         <label>Code <input name="code" maxlength="8" required placeholder="ex. SA"/></label>
         <label>Libellé <input name="libelle" required placeholder="ex. Salaires"/></label>
         <label>Type <select name="type_journal">
@@ -1980,7 +1980,7 @@ function moduleBody(): string {
       <div class="panel">
         <h3>1. Saisie d’une écriture</h3>
         <ol>
-          <li>Ouvrir <strong>Saisie assistée</strong> (rôles Ordonnateur, Validateur, Préparateur). Choisir le journal réel. Un journal créé ensuite apparaît seul.</li>
+          <li>Ouvrir <strong>Saisie des écritures</strong> (rôles Ordonnateur, Validateur, Préparateur). Choisir le journal réel. Un journal créé ensuite apparaît seul.</li>
           <li>Choisir journal, date, libellé ; une seule somme avec compte à débiter et contrepartie.</li>
           <li>Conversion USD/CDF au <strong>taux d’achat</strong> fixé par l’Ordonnateur (lecture seule à la saisie).</li>
           <li>Enregistrer → file sync locale ; envoi auto dès que vous êtes connecté.</li>
@@ -2167,7 +2167,7 @@ function moduleBody(): string {
     const brouillard = (assisteeCache?.brouillard || []) as { id?: string; libelle?: string; date_ecriture?: string; journal_code?: string; motif_absence?: string | null; piece_jointe_nom?: string | null }[];
     const modeles = (assisteeCache?.modeles || []) as { code?: string; libelle?: string; journal_code?: string }[];
     const abonnements = (assisteeCache?.abonnements || []) as { libelle?: string; periodicite?: string }[];
-    return `<h2>Saisie assistée</h2>
+    return `<h2>Saisie des écritures</h2>
       <p class="page-sub">Brouillard, modèles et abonnements. Une pièce n’entre dans les livres qu’après validation. CDF et USD s’équilibrent chacun, sans conversion. Au brouillard, une pièce jointe ou un motif d’absence accompagne la pièce. Une extourne se prépare sur le web et n’entre dans les livres qu’après validation.</p>
       ${online ? "" : `<p class="hint">Internet requis pour charger le brouillard.</p>`}
       <button type="button" class="secondary" id="btn-load-assistee">Actualiser</button>
@@ -2787,7 +2787,7 @@ function bindModuleEvents() {
         render();
         return;
       }
-      message = "Journal créé. Il apparaît dans la Saisie assistée.";
+      message = "Journal créé. Il apparaît dans la Saisie des écritures.";
       await refreshSnap();
     } catch (e) {
       error = e instanceof Error ? e.message : "Création du journal impossible.";

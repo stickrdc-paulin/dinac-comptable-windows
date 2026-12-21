@@ -56,7 +56,7 @@ const NAV_GROUPS = [
     id: "saisie",
     label: "Saisie",
     items: [
-      { id: "saisie-assistee", label: "Saisie assistée" },
+      { id: "saisie-assistee", label: "Saisie des écritures" },
       { id: "echeances", label: "Échéances et retards" },
       { id: "cloture-exercice", label: "Clôture d’exercice" },
     ],
@@ -144,8 +144,8 @@ const MODULE_LABEL: Record<ModuleId, string> = {
   "parametres-budget": "Budget prévisionnel",
   "parametres-projets": "Projets (fonds)",
   "a-propos": "À propos",
-  ecritures: "Saisie assistée",
-  "saisie-assistee": "Saisie assistée",
+  ecritures: "Saisie des écritures",
+  "saisie-assistee": "Saisie des écritures",
   echeances: "Échéances et retards",
   "cloture-exercice": "Clôture d’exercice",
   journaux: "Journaux",
@@ -654,7 +654,7 @@ function moduleBody(): string {
     };
     const peutSaisir = canSaisirEcritures(user?.role);
     const peutEcrireDirect = canEcrireDirectement(user?.role);
-    return `<h2>Saisie assistée · SYCEBNL</h2>
+    return `<h2>Saisie des écritures · SYCEBNL</h2>
       <p class="hint">${
         peutEcrireDirect
           ? "Choisir la porte, saisir la pièce, puis écrire dans les livres ou placer au brouillard. CDF et USD restent séparés."
@@ -666,7 +666,7 @@ function moduleBody(): string {
       ${
         peutSaisir
           ? ""
-          : `<p class="hint">Consultation seule. La saisie assistée est réservée à l’Ordonnateur, au Validateur et au Préparateur.</p>`
+          : `<p class="hint">Consultation seule. La saisie des écritures est réservée à l’Ordonnateur, au Validateur et au Préparateur.</p>`
       }
       ${
         journalPorteSaisie && peutSaisir
@@ -789,7 +789,7 @@ function moduleBody(): string {
     const pieces = piecesDuPorte(s.ecritures || [], s.journaux || [], selectedPorte).slice(0, 80);
     const peutCreerJournal = user?.role === "administrateur" || user?.role === "validateur";
     return `<h2>Journaux</h2>
-      <p class="page-sub">Un journal créé apparaît ensuite dans la Saisie assistée.</p>
+      <p class="page-sub">Un journal créé apparaît ensuite dans la Saisie des écritures.</p>
       ${
         peutCreerJournal
           ? `<form id="f-journal">
@@ -1014,7 +1014,7 @@ function moduleBody(): string {
 
   if (moduleId === "aide") {
     return `<h2>Guide / FAQ</h2>
-      <p>Saisie : ouvrir Saisie assistée, puis choisir le journal réel. Banque, Caisse, Mobile Money, Opérations diverses et Reports à-nouveaux sont le départ. Un journal créé ensuite apparaît seul.</p>
+      <p>Saisie : ouvrir Saisie des écritures, puis choisir le journal réel. Banque, Caisse, Mobile Money, Opérations diverses et Reports à-nouveaux sont le départ. Un journal créé ensuite apparaît seul.</p>
       <p>Les journaux s’affichent avec leur code réel. Les montants CDF et USD restent séparés.</p>
       <p>Hors ligne, le travail continue sur le cache. Dès le retour Internet, la synchronisation reprend toute seule.</p>
       <p>À propos affiche la version installée et permet de vérifier les mises à jour. L’APK de mise à jour est retiré après installation.</p>`;
@@ -1025,7 +1025,7 @@ function moduleBody(): string {
       <p>Préparation des paiements agents / prestataires sur le web.</p>
       <p class="hint">Sur Android : accès lecture session. Saisie RH → dinac.stickrdc.cd/rh (connecté).</p>
       <div class="actions">
-        <button type="button" class="secondary drawer-item-jump" data-mod="saisie-assistee">Saisie assistée</button>
+        <button type="button" class="secondary drawer-item-jump" data-mod="saisie-assistee">Saisie des écritures</button>
         <button type="button" class="secondary drawer-item-jump" data-mod="tiers">Auxiliaire (tiers)</button>
       </div>`;
   }
@@ -1323,7 +1323,7 @@ function moduleBody(): string {
     const brouillard = (assisteeCache?.brouillard || []) as { libelle?: string; date_ecriture?: string; journal_code?: string; motif_absence?: string | null; piece_jointe_nom?: string | null }[];
     const modeles = (assisteeCache?.modeles || []) as { code?: string; libelle?: string; journal_code?: string }[];
     const abonnements = (assisteeCache?.abonnements || []) as { libelle?: string; periodicite?: string }[];
-    return `<h2>Saisie assistée</h2>
+    return `<h2>Saisie des écritures</h2>
       <p class="hint">Brouillard, modèles et abonnements. Une pièce n’entre dans les livres qu’après validation. CDF et USD restent séparés. Au brouillard, une pièce jointe ou un motif d’absence accompagne la pièce. Une extourne se prépare sur le web et n’entre dans les livres qu’après validation.</p>
       ${online ? "" : `<p class="hint">Internet requis pour charger le brouillard.</p>`}
       <button type="button" class="secondary" id="btn-load-assistee">Actualiser</button>
@@ -2180,7 +2180,7 @@ function bindAlignementEvents() {
       render();
       return;
     }
-    message = "Journal créé. Il apparaît dans la Saisie assistée.";
+    message = "Journal créé. Il apparaît dans la Saisie des écritures.";
     await refreshSnap();
     render();
   });
