@@ -130,7 +130,7 @@ export function journalPorteOuvert(
   if (role === "administrateur") return true;
   if (!droits) return false;
   if (!droits.restreint) return true;
-  const ouverte = journalSaisieDepuisCode(porte);
+  const porteSaisie = porte === "ACHAT" ? "DIVERSES" : porteSaisieDepuisCode(porte);
   const ouverts = new Set<string>();
   for (const brut of droits.journaux || []) {
     const code = journalSaisieDepuisCode(brut);
@@ -142,7 +142,12 @@ export function journalPorteOuvert(
       ouverts.add(code);
     }
   }
-  return ouverts.has(ouverte);
+  if (porteSaisie === "ENTREE" || porteSaisie === "SORTIE") {
+    return ouverts.has("BQ") || ouverts.has("CA") || ouverts.has("MM");
+  }
+  if (porteSaisie === "DIVERSES") return ouverts.has("OD");
+  if (porteSaisie === "REPORT") return ouverts.has("AN");
+  return ouverts.has(journalSaisieDepuisCode(porte));
 }
 
 export function journalEnregistrementTreso(numeroCompte: string): "BQ" | "CA" | "MM" | null {
@@ -153,13 +158,71 @@ export function journalEnregistrementTreso(numeroCompte: string): "BQ" | "CA" | 
   return null;
 }
 
+export type PorteSaisie = "ENTREE" | "SORTIE" | "DIVERSES" | "REPORT";
+
+export const PORTES_SAISIE: { id: PorteSaisie; label: string; aide: string }[] = [
+  { id: "ENTREE", label: "Entrée", aide: "Réception de fonds. Contrepartie hors trésorerie, puis banque, caisse ou mobile money." },
+  { id: "SORTIE", label: "Sortie", aide: "Paiement. Compte à payer, puis banque, caisse ou mobile money." },
+  { id: "DIVERSES", label: "Diverses", aide: "Opération diverse. Les comptes restent ceux du plan autorisé." },
+  { id: "REPORT", label: "Report", aide: "Reports à-nouveaux. Réservé au Validateur." },
+];
+
+export function porteSaisieDepuisCode(code: string): PorteSaisie | "" {
+  const c = codeJournal(code);
+  if (c === "ENTREE" || c === "ET" || c === "VE") return "ENTREE";
+  if (c === "SORTIE" || c === "ST" || c === "AC") return "SORTIE";
+  if (c === "DIVERSES" || c === "OD") return "DIVERSES";
+  if (c === "REPORT" || c === "AN") return "REPORT";
+  return "";
+}
+
+export function portesSaisieVisibles(
+  journauxAutorises: string[],
+  role?: string
+): PorteSaisie[] {
+  const ouverts = new Set(journauxAutorises.map((c) => codeJournal(c)));
+  const portes: PorteSaisie[] = [];
+  if (ouverts.has("BQ") || ouverts.has("CA") || ouverts.has("MM")) portes.push("ENTREE", "SORTIE");
+  if (ouverts.has("OD")) portes.push("DIVERSES");
+  if ((role === "validateur" || role === "administrateur") && ouverts.has("AN")) portes.push("REPORT");
+  return portes;
+}
+
+export function compteChargeOuImmoAchat(compte: { numero?: string; classe?: number }): boolean {
+  const classe = Number(compte.classe || String(compte.numero || "0")[0] || 0);
+  return classe === 2 || classe === 6;
+}
+
+export function compteFournisseurAchat(compte: { numero?: string }): boolean {
+  const n = String(compte.numero || "");
+  return n.startsWith("401") || n.startsWith("404");
+}
+
+export function compteAutorisePorte(
+  compte: { numero?: string; classe?: number },
+  porte: string
+): boolean {
+  const p = porteSaisieDepuisCode(porte);
+  if (!p || p === "DIVERSES" || p === "REPORT") return true;
+  const n = String(compte.numero || "");
+  const classe = Number(compte.classe || n[0] || 0);
+  if (classe === 5) return /^(52|53|57)/.test(n);
+  if (n === "478100" || n === "478200" || n === "676000" || n === "776000" || /^702/.test(n)) return false;
+  if (p === "ENTREE") return classe === 1 || classe === 4 || classe === 7;
+  return classe === 1 || classe === 4 || classe === 6;
+}
+
 export function journalPourEnregistrement(
   porte: string,
   numeroDebit: string,
   numeroCredit: string,
   journaux: { code: string }[]
 ): string {
-  const p = journalSaisieDepuisCode(porte);
+  if (porte === "ACHAT") return "OD";
+  const porteSaisie = porteSaisieDepuisCode(porte);
+  if (porteSaisie === "DIVERSES") return "OD";
+  if (porteSaisie === "REPORT") return "AN";
+  const p = porteSaisie === "ENTREE" || porteSaisie === "SORTIE" ? "TR" : journalSaisieDepuisCode(porte);
   if (p !== "TR") return p || "OD";
   const choisi =
     journalEnregistrementTreso(numeroDebit) ||
@@ -748,4 +811,84 @@ export function htmlAuxiliaireLettrage(opts: {
     }
     ${ecartesHtml ? `<h3>Mouvements écartés</h3><ul>${ecartesHtml}</ul>` : ""}
   `;
+}
+
+const PREFIXE_CODE_TIERS: Record<string, string> = {
+  fournisseur: "F",
+  client: "C",
+  agent: "A",
+  prestataire: "P",
+  autre: "AU",
+};
+
+/** Prochain code du type. La série est séparée. Un code déjà pris est sauté. */
+export function prochainCodeTiers(
+  typeTiers: string,
+  fiches: { code?: string | null; type_tiers?: string | null }[]
+) {
+  const type = PREFIXE_CODE_TIERS[typeTiers] ? typeTiers : "autre";
+  const prefixe = PREFIXE_CODE_TIERS[type];
+  const pris = new Set(
+    fiches.map((f) => String(f.code || "").trim().toUpperCase()).filter(Boolean)
+  );
+  let max = 0;
+  let largeur = 3;
+  const motif = new RegExp(`^${prefixe}(\\d+)$`);
+  for (const fiche of fiches) {
+    if (String(fiche.type_tiers || "") !== type) continue;
+    const code = String(fiche.code || "").trim().toUpperCase();
+    const m = code.match(motif);
+    if (!m) continue;
+    const n = Number(m[1]);
+    if (n > max) {
+      max = n;
+      largeur = Math.max(3, m[1].length);
+    }
+  }
+  let suivant = max + 1;
+  let code = `${prefixe}${String(suivant).padStart(largeur, "0")}`;
+  while (pris.has(code)) {
+    suivant += 1;
+    code = `${prefixe}${String(suivant).padStart(largeur, "0")}`;
+  }
+  return code;
+}
+
+const CODES_LIGNE_RESSOURCE = new Set([
+  "FINV",
+  "FADM",
+  "SUB",
+  "701",
+  "16500",
+  "164",
+  "ARES",
+  "RES",
+  "751",
+]);
+
+export function estCompteFondsOuSubvention(numero: string): boolean {
+  const n = String(numero || "").trim();
+  if (!n || /^702/.test(n)) return false;
+  return /^(101|161|162|163|164|165|462|463|464|701|707|751)/.test(n);
+}
+
+export function estLigneRessourceBudget(ligne: {
+  code?: string | null;
+  compte_prefixe?: string | null;
+  comptePrefixe?: string | null;
+}): boolean {
+  const code = String(ligne.code || "")
+    .trim()
+    .toUpperCase();
+  const prefixe = String(ligne.compte_prefixe || ligne.comptePrefixe || "").trim();
+  if (code === "QPAD" || /^702/.test(prefixe)) return false;
+  if (CODES_LIGNE_RESSOURCE.has(code)) return true;
+  return /^(101|161|162|163|164|165|462|463|464|701|707|751)/.test(prefixe);
+}
+
+export function axeProjetLigneBudget(ligne: {
+  axe_projet_id?: string | null;
+  axeProjetId?: string | null;
+}): string {
+  return String(ligne.axe_projet_id || ligne.axeProjetId || "").trim();
 }

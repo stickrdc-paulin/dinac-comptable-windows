@@ -710,12 +710,42 @@ function createLocalStore(getRoot) {
     return rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   }
 
+  function prochainCodeTiersLocal(typeTiers, fiches) {
+    const prefixes = { fournisseur: "F", client: "C", agent: "A", prestataire: "P", autre: "AU" };
+    const type = prefixes[typeTiers] ? typeTiers : "autre";
+    const prefixe = prefixes[type];
+    const pris = new Set(fiches.map((f) => String(f.code || "").trim().toUpperCase()).filter(Boolean));
+    let max = 0;
+    let largeur = 3;
+    const motif = new RegExp("^" + prefixe + "(\\d+)$");
+    for (const fiche of fiches) {
+      if (String(fiche.type_tiers || "") !== type) continue;
+      const code = String(fiche.code || "").trim().toUpperCase();
+      const m = code.match(motif);
+      if (!m) continue;
+      const n = Number(m[1]);
+      if (n > max) {
+        max = n;
+        largeur = Math.max(3, m[1].length);
+      }
+    }
+    let suivant = max + 1;
+    let code = prefixe + String(suivant).padStart(largeur, "0");
+    while (pris.has(code)) {
+      suivant += 1;
+      code = prefixe + String(suivant).padStart(largeur, "0");
+    }
+    return code;
+  }
+
   function createTiersLocal(payload) {
     const now = new Date().toISOString();
     const id = randomUUID();
+    const tiersExistants = loadEntity("tiers");
+    const typeTiers = String(payload.type_tiers || "autre");
     const record = {
       id,
-      code: String(payload.code || "").trim(),
+      code: String(payload.code || "").trim() || prochainCodeTiersLocal(typeTiers, tiersExistants),
       nom: String(payload.nom || "").trim(),
       type_tiers: String(payload.type_tiers || "autre"),
       compte_id: payload.compte_id || null,
@@ -723,7 +753,7 @@ function createLocalStore(getRoot) {
       email: payload.email || null,
       actif: true,
     };
-    const tiers = loadEntity("tiers");
+    const tiers = tiersExistants;
     if (tiers.some((t) => t.code === record.code)) {
       throw new Error("CODE_TIERS_DUP");
     }

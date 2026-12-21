@@ -9,11 +9,20 @@ import {
   journauxAutorisesSaisie,
   journauxVisiblesConsultation,
   journauxVisiblesSaisie,
+  PORTES_SAISIE,
+  compteAutorisePorte,
+  porteSaisieDepuisCode,
+  portesSaisieVisibles,
+  compteChargeOuImmoAchat,
+  compteFournisseurAchat,
   libelleJournalAffiche,
   mouvementsTiers,
   piecesDuPorte,
   proposerLettrageAuto,
   proposerPreLettrage,
+  prochainCodeTiers,
+  estLigneRessourceBudget,
+  axeProjetLigneBudget,
   type GroupeLettrage,
 } from "./alignement";
 import {
@@ -29,7 +38,7 @@ type User = { id: string; login: string; nomComplet: string; role: string };
 /** Parité menus web (AppShell / modules.ts) + À propos Windows (MAJ). */
 const MODULES = [
   { id: "accueil", label: "Accueil", groupe: "accueil" },
-  { id: "saisie-assistee", label: "Saisie assistée", groupe: "saisie" },
+  { id: "saisie-assistee", label: "Saisie des écritures", groupe: "saisie" },
   { id: "echeances", label: "Échéances et retards", groupe: "saisie" },
   { id: "cloture-exercice", label: "Clôture d’exercice", groupe: "saisie" },
   { id: "journaux", label: "Journaux", groupe: "consultation" },
@@ -79,6 +88,7 @@ let moduleId: ModuleId = "accueil";
 let journalPorteSaisie = "";
 let journalFilterPorte: string | null = null;
 let auxiliaireTiersId: string | null = null;
+let tiersTypeNouveau = "fournisseur";
 let auxiliaireMode: "pre" | "auto" | null = null;
 let auxiliaireGroupes: GroupeLettrage[] | null = null;
 let auxiliaireEcartes: { ligneId: string; motif: string }[] = [];
@@ -322,12 +332,53 @@ function idCompteDepuisSaisie(valeur: string) {
   return comptes.find((c) => c.id === q)?.id || comptes.find((c) => c.numero === q)?.id || "";
 }
 
-function datalistNumerosComptes(id: string) {
-  const opts = ((snap?.comptes || []) as { numero: string; libelle: string; actif?: boolean; autorise_saisie?: boolean }[])
+function datalistNumerosComptes(id: string, porte = "", filtreAchat: "" | "debit" | "credit" = "") {
+  const opts = ((snap?.comptes || []) as { numero: string; libelle: string; classe?: number; actif?: boolean; autorise_saisie?: boolean }[])
     .filter((c) => c.actif !== false && c.autorise_saisie !== false)
+    .filter((c) => {
+      if (filtreAchat === "debit") return compteChargeOuImmoAchat(c);
+      if (filtreAchat === "credit") return compteFournisseurAchat(c);
+      return !porte || porte === "ACHAT" || compteAutorisePorte(c, porte);
+    })
     .map((c) => `<option value="${esc(c.numero)}">${esc(c.libelle)}</option>`)
     .join("");
   return `<datalist id="${id}">${opts}</datalist>`;
+}
+
+type TiersSaisie = {
+  id?: string;
+  code: string;
+  nom: string;
+  type_tiers: string;
+  actif?: boolean;
+  compte_id?: string | null;
+};
+
+function htmlChoixTiersSaisie(porte: string) {
+  if (porte !== "SORTIE" && porte !== "ENTREE" && porte !== "DIVERSES" && porte !== "ACHAT") return "";
+  const client = porte === "ENTREE";
+  const liste = ((snap?.tiers || []) as TiersSaisie[]).filter((t) => {
+    if (t.actif === false) return false;
+    return client
+      ? t.type_tiers === "client"
+      : t.type_tiers === "fournisseur" || t.type_tiers === "prestataire";
+  });
+  const opts = liste
+    .map((t) => `<option value="${esc(t.id || "")}">${esc(t.code)} — ${esc(t.nom)}</option>`)
+    .join("");
+  return `<div class="grid-2">
+    <div><label>${client ? "Clients enregistrés" : "Fournisseurs enregistrés"}</label>
+    <select name="tiersId" id="liste-tiers"><option value="">Aucun — tiers occasionnel</option>${opts}</select></div>
+    <div><label>Nom occasionnel</label><input name="nomOccasionnel" id="nom-occasionnel" placeholder="Taxi, main-d’œuvre occasionnelle…"/></div>
+    <p class="hint">La liste vient de l’auxiliaire tiers. Le nom occasionnel figure sur la pièce, sans fiche permanente obligatoire.</p>
+  </div>`;
+}
+
+function nomTiersDepuisForm(fd: FormData) {
+  const tiersId = String(fd.get("tiersId") || "").trim();
+  const choisi = ((snap?.tiers || []) as TiersSaisie[]).find((t) => t.id === tiersId);
+  if (choisi) return { tiersId, nom: choisi.nom };
+  return { tiersId: "", nom: String(fd.get("nomOccasionnel") || "").trim() };
 }
 
 function natureCompte(numero: string, classe: number, typeCompte?: string) {
@@ -1024,19 +1075,30 @@ function moduleBody(): string {
           user?.role
         )
       : [];
-    if (journalPorteSaisie && !journauxOuverts.some((j) => j.code === journalPorteSaisie)) {
+    const portesOuvertes = portesSaisieVisibles(
+      journauxOuverts.map((j) => j.code),
+      user?.role
+    );
+    if (journalPorteSaisie === "ACHAT") {
+      if (!journalPorteOuvert("ACHAT", journauxDroitsCache, user?.role)) journalPorteSaisie = "";
+    } else if (journalPorteSaisie && !portesOuvertes.includes(porteSaisieDepuisCode(journalPorteSaisie) as typeof portesOuvertes[number])) {
       journalPorteSaisie = "";
     }
+    const achatOuvert = droitsPrets && journalPorteOuvert("ACHAT", journauxDroitsCache, user?.role);
     const porteJournaux = !droitsPrets
       ? `<p class="hint">Droits de journal non chargés.</p>`
-      : journauxOuverts.length
-        ? journauxOuverts
-            .map(
-              (j) =>
-                `<button type="button" class="${j.code === journalPorteSaisie ? "" : "secondary"} btn-journal-porte" data-journal="${esc(j.code)}">${esc(journalLibelleAvecCode(j.code, j.libelle))}</button>`
-            )
-            .join("")
-        : `<p class="hint">Aucun journal ouvert.</p>`;
+      : portesOuvertes.length || achatOuvert
+        ? `${portesOuvertes
+            .map((porte) => {
+              const info = PORTES_SAISIE.find((p) => p.id === porte);
+              return `<button type="button" class="${porte === journalPorteSaisie ? "" : "secondary"} btn-journal-porte" data-journal="${esc(porte)}">${esc(info?.label || porte)}</button>`;
+            })
+            .join("")}${
+            achatOuvert
+              ? `<button type="button" class="${journalPorteSaisie === "ACHAT" ? "" : "secondary"} btn-journal-porte" data-journal="ACHAT">Achats à crédit</button>`
+              : ""
+          }`
+        : `<p class="hint">Aucune porte ouverte.</p>`;
     const axes = ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string }[] }).axes || []);
     const axeOpts = (type: string) => {
       const liste = axes.filter((a) => a.type_axe === type);
@@ -1050,34 +1112,34 @@ function moduleBody(): string {
     };
     const peutSaisir = canSaisirEcritures(user?.role);
     const peutEcrireDirect = canEcrireDirectement(user?.role);
-    return `<h2>Saisie assistée · SYCEBNL</h2>
+    return `<h2>Saisie des écritures · SYCEBNL</h2>
       <p class="page-sub">${
         peutEcrireDirect
-          ? "Choisir le journal, saisir la pièce, puis écrire dans les livres ou placer au brouillard. CDF et USD restent séparés."
+          ? "Choisir la porte, saisir la pièce, puis écrire dans les livres ou placer au brouillard. CDF et USD restent séparés."
           : peutSaisir
-            ? "Choisir le journal, saisir la pièce, placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation."
+            ? "Choisir la porte, saisir la pièce, placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation."
             : "Consultation seule. Le Lecteur ne saisit pas."
       }</p>
       <div class="actions">${porteJournaux}</div>
-      <p class="hint">${peutSaisir ? "Le journal choisi ouvre la pièce. Un journal créé ensuite apparaît ici." : "Consultation seule. La saisie assistée est réservée à l’Ordonnateur, au Validateur et au Préparateur."}</p>
+      <p class="hint">${peutSaisir ? (journalPorteSaisie === "ACHAT" ? "Achat à crédit : charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Projet et ligne budgétaire obligatoires. CDF et USD restent séparés." : PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.aide || "Choisir Entrée, Sortie, Diverses ou Report. La porte filtre les comptes et le parcours.") : "Consultation seule. La saisie des écritures est réservée à l’Ordonnateur, au Validateur et au Préparateur."}</p>
       ${
         journalPorteSaisie && peutSaisir
           ? `<form id="f-ecriture">
         <div class="grid-2">
-          <div><label>Journal</label><input name="journalCode" type="hidden" value="${esc(journalPorteSaisie)}"/><strong>${esc(journalLibelleAvecCode(journalPorteSaisie))}</strong></div>
+          <div><label>Porte</label><input name="journalCode" type="hidden" value="${esc(journalPorteSaisie)}"/><strong>${esc(journalPorteSaisie === "ACHAT" ? "Achats à crédit" : PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.label || journalPorteSaisie)}</strong></div>
           <div><label>Date</label><input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}"/></div>
           <div><label>Réf. pièce</label><input name="piece" placeholder="n° facture / reçu"/></div>
           <div><label>Libellé</label><input name="libelle" required/></div>
           <div><label>Axe projet</label><select name="axeProjetId" id="saisie-projet" required><option value="">—</option>${axeOpts("projet")}</select></div>
           <div><label>Ligne budgétaire</label><select name="budgetLigneId" id="saisie-budget" required><option value="">— choisir une ligne du projet —</option>${(
-            ((s as { budget?: { lignes?: { id: string; code: string; libelle: string; axe_projet_id?: string | null; actif?: boolean }[] } }).budget?.lignes || [])
-              .filter((l) => l.actif !== false && l.axe_projet_id)
+            ((s as { budget?: { lignes?: { id: string; code: string; libelle: string; axe_projet_id?: string | null; axeProjetId?: string | null; compte_prefixe?: string | null; comptePrefixe?: string | null; actif?: boolean }[] } }).budget?.lignes || [])
+              .filter((l) => l.actif !== false && axeProjetLigneBudget(l))
               .map(
                 (l) =>
-                  `<option value="${esc(l.id)}" data-projet="${esc(l.axe_projet_id || "")}">${esc(l.code)} — ${esc(l.libelle)}</option>`
+                  `<option value="${esc(l.id)}" data-projet="${esc(axeProjetLigneBudget(l))}" data-code="${esc(l.code)}" data-prefixe="${esc(l.compte_prefixe || l.comptePrefixe || "")}">${esc(l.code)} — ${esc(l.libelle)}</option>`
               )
               .join("")
-          )}</select></div>
+          )}</select><p class="hint" id="saisie-budget-hint"></p></div>
           <div><label>Axe fonds</label><select name="axeFondsId"><option value="">—</option>${axeOpts("fonds")}</select></div>
           <div><label>Axe bailleur</label><select name="axeBailleurId"><option value="">—</option>${axeOpts("bailleur")}</select></div>
         </div>
@@ -1094,11 +1156,16 @@ function moduleBody(): string {
             : "Compte, contrepartie, somme, puis Placer au brouillard. CDF et USD restent séparés."
         }</p>
         <div class="grid-2">
-          <div><label>Compte à débiter</label><input id="c1" list="dl-comptes-saisie" required placeholder="Numéro de compte" autocomplete="off"/>${datalistNumerosComptes("dl-comptes-saisie")}</div>
-          <div><label>Compte à créditer (contrepartie)</label><input id="c2" list="dl-comptes-saisie" required placeholder="Numéro de compte" autocomplete="off"/></div>
+          <div><label>${journalPorteSaisie === "ACHAT" ? "Charge ou immobilisation" : "Compte à débiter"}</label><input id="c1" list="${journalPorteSaisie === "ACHAT" ? "dl-comptes-achat-debit" : "dl-comptes-saisie"}" required placeholder="Numéro de compte" autocomplete="off"/>${
+            journalPorteSaisie === "ACHAT"
+              ? `${datalistNumerosComptes("dl-comptes-achat-debit", "ACHAT", "debit")}${datalistNumerosComptes("dl-comptes-achat-credit", "ACHAT", "credit")}`
+              : datalistNumerosComptes("dl-comptes-saisie", journalPorteSaisie)
+          }</div>
+          <div><label>${journalPorteSaisie === "ACHAT" ? "Compte fournisseur" : "Compte à créditer (contrepartie)"}</label><input id="c2" list="${journalPorteSaisie === "ACHAT" ? "dl-comptes-achat-credit" : "dl-comptes-saisie"}" required placeholder="Numéro de compte" autocomplete="off"/></div>
           <div><label>Devise de la somme</label><select id="devise-saisie"><option value="CDF">CDF</option><option value="USD">USD</option></select></div>
           <div><label>Somme</label><input id="montant" type="number" step="0.01" min="0.01" required placeholder="0,00"/></div>
         </div>
+        ${htmlChoixTiersSaisie(journalPorteSaisie)}
         <p id="eq-hint" class="hint">Débit = crédit dans la devise choisie.</p>
         <input type="hidden" id="taux-usd-cdf" value="${
           ((s as { taux?: { tauxAchatUsd?: number | null } }).taux?.tauxAchatUsd != null
@@ -1114,7 +1181,7 @@ function moduleBody(): string {
           <button type="submit" id="btn-save-ecriture" class="${peutEcrireDirect ? "secondary" : ""}">Placer au brouillard</button>
         </div>
       </form>`
-          : `<p class="hint">Choisir un journal pour ouvrir la pièce.</p>`
+          : `<p class="hint">Choisir une porte pour ouvrir la pièce.</p>`
       }
       <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Journal</th><th>N°</th><th>Libellé</th><th>Pièce</th></tr></thead>
       <tbody>${(s.ecritures || []).slice().reverse().slice(0, 40).map((e: { date_ecriture: string; journal_code: string; numero: number; libelle: string; piece?: string; piece_jointe_nom?: string }) =>
@@ -1196,16 +1263,16 @@ function moduleBody(): string {
       )
       .slice(0, 80);
     return `<h2>Journaux · OHADA SYCEBNL</h2>
-      <p class="page-sub">Pièces par journal (réf. / libellé / pièce). Un journal créé apparaît ensuite dans la Saisie assistée.${
+      <p class="page-sub">Pièces par journal (réf. / libellé / pièce). Un journal créé apparaît ensuite dans la Saisie des écritures.${
         canSaisirEcritures(user?.role)
-          ? ` Saisie : <button type="button" class="secondary nav-mod" data-mod="saisie-assistee">Saisie assistée</button>`
+          ? ` Saisie : <button type="button" class="secondary nav-mod" data-mod="saisie-assistee">Saisie des écritures</button>`
           : " Consultation seule pour votre rôle."
       }</p>
       ${
         canWriteComptes(user?.role)
           ? `<form id="f-journal" class="panel no-print">
         <h3>Créer un journal</h3>
-        <p class="page-sub">Le journal créé s’ajoute dans la Saisie assistée. VE, AC et TR restent hors porte.</p>
+        <p class="page-sub">Le journal créé s’ajoute dans la Saisie des écritures. VE, AC et TR restent hors porte.</p>
         <label>Code <input name="code" maxlength="8" required placeholder="ex. SA"/></label>
         <label>Libellé <input name="libelle" required placeholder="ex. Salaires"/></label>
         <label>Type <select name="type_journal">
@@ -1362,10 +1429,13 @@ function moduleBody(): string {
       ${
         canWrite
           ? `<form id="f-tiers" class="grid-2 no-print">
-        <div><label>Code</label><input name="code" required/></div>
+        <div><label>Code</label><input name="code" id="code-tiers-suivant" readonly value="${esc(prochainCodeTiers(tiersTypeNouveau, tiers))}"/></div>
         <div><label>Nom</label><input name="nom" required/></div>
-        <div><label>Type</label><select name="type_tiers"><option>fournisseur</option><option>client</option><option>autre</option><option>agent</option><option>prestataire</option></select></div>
+        <div><label>Type</label><select name="type_tiers" id="type-tiers-nouveau">${["fournisseur", "client", "agent", "prestataire", "autre"]
+          .map((t) => `<option value="${t}"${t === tiersTypeNouveau ? " selected" : ""}>${t}</option>`)
+          .join("")}</select></div>
         <div style="display:flex;align-items:flex-end"><button type="submit">Ajouter</button></div>
+        <p class="hint">Le code est automatique et suit le dernier code de ce type.</p>
       </form>`
           : `<p class="hint no-print">Lecture seule — votre rôle ne permet pas de créer des tiers.</p>`
       }
@@ -1910,7 +1980,7 @@ function moduleBody(): string {
       <div class="panel">
         <h3>1. Saisie d’une écriture</h3>
         <ol>
-          <li>Ouvrir <strong>Saisie assistée</strong> (rôles Ordonnateur, Validateur, Préparateur). Choisir le journal réel. Un journal créé ensuite apparaît seul.</li>
+          <li>Ouvrir <strong>Saisie des écritures</strong> (rôles Ordonnateur, Validateur, Préparateur). Choisir le journal réel. Un journal créé ensuite apparaît seul.</li>
           <li>Choisir journal, date, libellé ; une seule somme avec compte à débiter et contrepartie.</li>
           <li>Conversion USD/CDF au <strong>taux d’achat</strong> fixé par l’Ordonnateur (lecture seule à la saisie).</li>
           <li>Enregistrer → file sync locale ; envoi auto dès que vous êtes connecté.</li>
@@ -2097,7 +2167,7 @@ function moduleBody(): string {
     const brouillard = (assisteeCache?.brouillard || []) as { id?: string; libelle?: string; date_ecriture?: string; journal_code?: string; motif_absence?: string | null; piece_jointe_nom?: string | null }[];
     const modeles = (assisteeCache?.modeles || []) as { code?: string; libelle?: string; journal_code?: string }[];
     const abonnements = (assisteeCache?.abonnements || []) as { libelle?: string; periodicite?: string }[];
-    return `<h2>Saisie assistée</h2>
+    return `<h2>Saisie des écritures</h2>
       <p class="page-sub">Brouillard, modèles et abonnements. Une pièce n’entre dans les livres qu’après validation. CDF et USD s’équilibrent chacun, sans conversion. Au brouillard, une pièce jointe ou un motif d’absence accompagne la pièce. Une extourne se prépare sur le web et n’entre dans les livres qu’après validation.</p>
       ${online ? "" : `<p class="hint">Internet requis pour charger le brouillard.</p>`}
       <button type="button" class="secondary" id="btn-load-assistee">Actualiser</button>
@@ -2483,6 +2553,41 @@ function bindModuleEvents() {
         }
         const compteDebitInfo = (snap?.comptes || []).find((c) => c.id === compteDebit);
         const compteCreditInfo = (snap?.comptes || []).find((c) => c.id === compteCredit);
+        const choixTiers = nomTiersDepuisForm(fd);
+        const compteTiers =
+          String(compteDebitInfo?.numero || "").startsWith("40") ||
+          String(compteDebitInfo?.numero || "").startsWith("41")
+            ? compteDebit
+            : String(compteCreditInfo?.numero || "").startsWith("40") ||
+                String(compteCreditInfo?.numero || "").startsWith("41")
+              ? compteCredit
+              : "";
+        if (porte === "ACHAT") {
+          if (!compteDebitInfo || !compteChargeOuImmoAchat(compteDebitInfo)) {
+            error = "Le débit d’un achat à crédit est une charge ou une immobilisation.";
+            render();
+            return;
+          }
+          if (!compteCreditInfo || !compteFournisseurAchat(compteCreditInfo)) {
+            error = "Le crédit d’un achat à crédit est un compte fournisseur.";
+            render();
+            return;
+          }
+          if (!choixTiers.nom) {
+            error = "Choisir un fournisseur dans la liste, ou saisir le nom occasionnel.";
+            render();
+            return;
+          }
+        }
+        if (compteTiers && !choixTiers.nom) {
+          error = "Choisir un fournisseur dans la liste, ou saisir le nom occasionnel.";
+          render();
+          return;
+        }
+        const libellePiece =
+          choixTiers.nom && !String(fd.get("libelle") || "").includes(choixTiers.nom)
+            ? `${String(fd.get("libelle"))} — ${choixTiers.nom}`
+            : String(fd.get("libelle"));
         const journalCode = journalPourEnregistrement(
           porte,
           compteDebitInfo?.numero || "",
@@ -2503,14 +2608,16 @@ function bindModuleEvents() {
           journalCode,
           dateEcriture: String(fd.get("dateEcriture")),
           piece,
-          libelle: String(fd.get("libelle")),
+          libelle: libellePiece,
           axeProjetId: String(fd.get("axeProjetId") || "") || undefined,
           budgetLigneId: String(fd.get("budgetLigneId") || "") || undefined,
+          porteSaisie: journalPorteSaisie || undefined,
           axeFondsId: String(fd.get("axeFondsId") || "") || undefined,
           axeBailleurId: String(fd.get("axeBailleurId") || "") || undefined,
           motifAbsence: motif || undefined,
           pieceJointeNom,
           pieceJointeBase64,
+          achatCredit: porte === "ACHAT" || undefined,
           lignes: [
             {
               compteId: compteDebit,
@@ -2520,6 +2627,8 @@ function bindModuleEvents() {
               taux_cdf: tauxCdfDebit || 1,
               montant_saisi: montant,
               devise_saisie: deviseSaisie,
+              libelle: compteDebit === compteTiers && choixTiers.nom ? libellePiece : undefined,
+              tiersId: compteDebit === compteTiers && choixTiers.tiersId ? choixTiers.tiersId : undefined,
             },
             {
               compteId: compteCredit,
@@ -2529,6 +2638,8 @@ function bindModuleEvents() {
               taux_cdf: tauxCdfCredit || 1,
               montant_saisi: montant,
               devise_saisie: deviseSaisie,
+              libelle: compteCredit === compteTiers && choixTiers.nom ? libellePiece : undefined,
+              tiersId: compteCredit === compteTiers && choixTiers.tiersId ? choixTiers.tiersId : undefined,
             },
           ],
           },
@@ -2552,15 +2663,22 @@ function bindModuleEvents() {
     });
   }
 
+  const typeTiersNouveau = document.getElementById("type-tiers-nouveau") as HTMLSelectElement | null;
+  typeTiersNouveau?.addEventListener("change", () => {
+    tiersTypeNouveau = typeTiersNouveau.value || "fournisseur";
+    render();
+  });
+
   const fTiers = document.getElementById("f-tiers");
   if (fTiers) {
     fTiers.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const fd = new FormData(fTiers as HTMLFormElement);
+      const typeTiers = String(fd.get("type_tiers") || "fournisseur");
       const res = await window.dinac.createTiers({
-        code: String(fd.get("code")),
+        code: prochainCodeTiers(typeTiers, (snap?.tiers || []) as { code?: string; type_tiers?: string }[]),
         nom: String(fd.get("nom")),
-        type_tiers: String(fd.get("type_tiers")),
+        type_tiers: typeTiers,
       });
       if (!res.ok) {
         error = res.erreur || "Tiers refusé";
@@ -2669,7 +2787,7 @@ function bindModuleEvents() {
         render();
         return;
       }
-      message = "Journal créé. Il apparaît dans la Saisie assistée.";
+      message = "Journal créé. Il apparaît dans la Saisie des écritures.";
       await refreshSnap();
     } catch (e) {
       error = e instanceof Error ? e.message : "Création du journal impossible.";
@@ -3349,14 +3467,48 @@ function bindAlignementEvents() {
   }
   const saisieProjet = document.getElementById("saisie-projet") as HTMLSelectElement | null;
   const saisieBudget = document.getElementById("saisie-budget") as HTMLSelectElement | null;
+  const optionsBudgetSource = saisieBudget
+    ? Array.from(saisieBudget.options)
+        .filter((opt) => opt.value)
+        .map((opt) => ({
+          value: opt.value,
+          text: opt.textContent || "",
+          projet: opt.getAttribute("data-projet") || "",
+          code: opt.getAttribute("data-code") || "",
+          prefixe: opt.getAttribute("data-prefixe") || "",
+        }))
+    : [];
   const filtrerLignesBudget = () => {
     if (!saisieProjet || !saisieBudget) return;
     const projet = saisieProjet.value;
-    for (const opt of Array.from(saisieBudget.options)) {
-      if (!opt.value) continue;
-      const ok = !projet || opt.getAttribute("data-projet") === projet;
-      opt.hidden = !ok;
-      if (!ok && opt.selected) saisieBudget.value = "";
+    const ressourcesSeulement = journalPorteSaisie === "ENTREE";
+    const choisi = saisieBudget.value;
+    const proposees = optionsBudgetSource.filter((opt) => {
+      if (!projet || opt.projet !== projet) return false;
+      if (
+        ressourcesSeulement &&
+        !estLigneRessourceBudget({ code: opt.code, compte_prefixe: opt.prefixe })
+      ) {
+        return false;
+      }
+      return true;
+    });
+    saisieBudget.innerHTML =
+      `<option value="">— choisir une ligne du projet —</option>` +
+      proposees
+        .map(
+          (opt) =>
+            `<option value="${esc(opt.value)}" data-projet="${esc(opt.projet)}" data-code="${esc(opt.code)}" data-prefixe="${esc(opt.prefixe)}">${esc(opt.text)}</option>`
+        )
+        .join("");
+    if (proposees.some((opt) => opt.value === choisi)) saisieBudget.value = choisi;
+    const hint = document.getElementById("saisie-budget-hint");
+    if (hint) {
+      hint.textContent = !projet
+        ? ""
+        : ressourcesSeulement
+          ? `${proposees.length} ligne${proposees.length > 1 ? "s" : ""} de ressources de ce projet`
+          : `${proposees.length} ligne${proposees.length > 1 ? "s" : ""} de ce projet`;
     }
   };
   saisieProjet?.addEventListener("change", filtrerLignesBudget);
