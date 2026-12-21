@@ -153,8 +153,9 @@ Sans certificat **EV Code Signing**, Windows affiche **éditeur inconnu** malgr�
 
   const notes = `DINAC Comptable Windows ${version}
 
-Aligné sur le web 0.1.90 (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.91 (https://dinac.stickrdc.cd).
 
+- Auxiliaire : le code d’un nouveau tiers est automatique et progressif, séparé pour chaque type. Les fiches déjà enregistrées ne sont pas renumérotées.
 - Paiement : la liste montre les fournisseurs enregistrés dans l’auxiliaire tiers. Un nom occasionnel figure sur la pièce, sans fiche permanente obligatoire.
 - La Saisie assistée s’ouvre sur Entrée, Sortie, Diverses et Report. La porte filtre les comptes et le parcours.
 - L’exécution budgétaire montre aussi une ligne inactive dès qu’elle porte des écritures comptabilisées.

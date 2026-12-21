@@ -29,6 +29,7 @@ import {
   piecesDuPorte,
   proposerLettrageAuto,
   proposerPreLettrage,
+  prochainCodeTiers,
   type GroupeLettrage,
 } from "./alignement";
 import {
@@ -171,6 +172,7 @@ let message = "";
 let error = "";
 let moduleId: ModuleId = "accueil";
 let journalPorteSaisie = "";
+let tiersTypeNouveau = "fournisseur";
 let snap: Snapshot | null = null;
 let expireLe: string | null = null;
 let syncTimer: number | undefined;
@@ -918,8 +920,25 @@ function moduleBody(): string {
     const selected = auxiliaireTiersId || s.tiers[0]?.id || "";
     const mouvements = selected ? mouvementsTiers(s, selected) : [];
     const canWrite = ["administrateur", "validateur", "saisie"].includes(user?.role || "");
+    const codeSuivant = prochainCodeTiers(tiersTypeNouveau, s.tiers || []);
     return `<h2>Auxiliaire (tiers)</h2>
       <p class="hint">Lettrage manuel, rapprochements et pré-lettrage. Rien n’est écrit tant que vous ne validez pas.</p>
+      ${
+        canWrite
+          ? `<form id="f-tiers">
+        <label>Code</label>
+        <input name="code" id="code-tiers-suivant" readonly value="${esc(codeSuivant)}" />
+        <label>Nom</label>
+        <input name="nom" required />
+        <label>Type</label>
+        <select name="type_tiers" id="type-tiers-nouveau">${["fournisseur", "client", "agent", "prestataire", "autre"]
+          .map((t) => `<option value="${t}"${t === tiersTypeNouveau ? " selected" : ""}>${t}</option>`)
+          .join("")}</select>
+        <p class="hint">Le code est automatique et suit le dernier code de ce type.</p>
+        <button type="submit">Ajouter</button>
+      </form>`
+          : ""
+      }
       <label>Tiers <select id="aux-tiers">${s.tiers
         .map((t: any) => `<option value="${esc(t.id || "")}"${t.id === selected ? " selected" : ""}>${esc(t.code)} — ${esc(t.nom)}</option>`)
         .join("")}</select></label>
@@ -2170,6 +2189,31 @@ function bindAlignementEvents() {
     auxiliaireGroupes = null;
     auxiliaireEcartes = [];
     render();
+  });
+  const typeTiersNouveau = document.getElementById("type-tiers-nouveau") as HTMLSelectElement | null;
+  typeTiersNouveau?.addEventListener("change", () => {
+    tiersTypeNouveau = typeTiersNouveau.value || "fournisseur";
+    render();
+  });
+  const fTiers = document.getElementById("f-tiers") as HTMLFormElement | null;
+  fTiers?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const fd = new FormData(fTiers);
+    const res = await api.request("/api/tiers", {
+      method: "POST",
+      body: JSON.stringify({
+        nom: String(fd.get("nom") || ""),
+        typeTiers: String(fd.get("type_tiers") || "fournisseur"),
+      }),
+    });
+    if (!res.ok) {
+      error = (res.data && res.data.erreur) || "Tiers refusé.";
+      render();
+      return;
+    }
+    message = `Tiers ${res.data?.tiers?.code || ""} créé.`;
+    if (online) await doSync();
+    else render();
   });
   document.getElementById("btn-pre-lettrage")?.addEventListener("click", () => {
     const id = auxiliaireTiersId || auxTiers?.value || "";

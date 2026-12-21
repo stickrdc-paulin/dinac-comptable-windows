@@ -18,6 +18,7 @@ import {
   piecesDuPorte,
   proposerLettrageAuto,
   proposerPreLettrage,
+  prochainCodeTiers,
   type GroupeLettrage,
 } from "./alignement";
 import {
@@ -83,6 +84,7 @@ let moduleId: ModuleId = "accueil";
 let journalPorteSaisie = "";
 let journalFilterPorte: string | null = null;
 let auxiliaireTiersId: string | null = null;
+let tiersTypeNouveau = "fournisseur";
 let auxiliaireMode: "pre" | "auto" | null = null;
 let auxiliaireGroupes: GroupeLettrage[] | null = null;
 let auxiliaireEcartes: { ligneId: string; motif: string }[] = [];
@@ -1408,10 +1410,13 @@ function moduleBody(): string {
       ${
         canWrite
           ? `<form id="f-tiers" class="grid-2 no-print">
-        <div><label>Code</label><input name="code" required/></div>
+        <div><label>Code</label><input name="code" id="code-tiers-suivant" readonly value="${esc(prochainCodeTiers(tiersTypeNouveau, tiers))}"/></div>
         <div><label>Nom</label><input name="nom" required/></div>
-        <div><label>Type</label><select name="type_tiers"><option>fournisseur</option><option>client</option><option>autre</option><option>agent</option><option>prestataire</option></select></div>
+        <div><label>Type</label><select name="type_tiers" id="type-tiers-nouveau">${["fournisseur", "client", "agent", "prestataire", "autre"]
+          .map((t) => `<option value="${t}"${t === tiersTypeNouveau ? " selected" : ""}>${t}</option>`)
+          .join("")}</select></div>
         <div style="display:flex;align-items:flex-end"><button type="submit">Ajouter</button></div>
+        <p class="hint">Le code est automatique et suit le dernier code de ce type.</p>
       </form>`
           : `<p class="hint no-print">Lecture seule — votre rôle ne permet pas de créer des tiers.</p>`
       }
@@ -2620,15 +2625,22 @@ function bindModuleEvents() {
     });
   }
 
+  const typeTiersNouveau = document.getElementById("type-tiers-nouveau") as HTMLSelectElement | null;
+  typeTiersNouveau?.addEventListener("change", () => {
+    tiersTypeNouveau = typeTiersNouveau.value || "fournisseur";
+    render();
+  });
+
   const fTiers = document.getElementById("f-tiers");
   if (fTiers) {
     fTiers.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const fd = new FormData(fTiers as HTMLFormElement);
+      const typeTiers = String(fd.get("type_tiers") || "fournisseur");
       const res = await window.dinac.createTiers({
-        code: String(fd.get("code")),
+        code: prochainCodeTiers(typeTiers, (snap?.tiers || []) as { code?: string; type_tiers?: string }[]),
         nom: String(fd.get("nom")),
-        type_tiers: String(fd.get("type_tiers")),
+        type_tiers: typeTiers,
       });
       if (!res.ok) {
         error = res.erreur || "Tiers refusé";

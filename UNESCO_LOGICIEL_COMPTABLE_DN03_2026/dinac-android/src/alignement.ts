@@ -801,3 +801,44 @@ export function htmlAuxiliaireLettrage(opts: {
     ${ecartesHtml ? `<h3>Mouvements écartés</h3><ul>${ecartesHtml}</ul>` : ""}
   `;
 }
+
+const PREFIXE_CODE_TIERS: Record<string, string> = {
+  fournisseur: "F",
+  client: "C",
+  agent: "A",
+  prestataire: "P",
+  autre: "AU",
+};
+
+/** Prochain code du type. La série est séparée. Un code déjà pris est sauté. */
+export function prochainCodeTiers(
+  typeTiers: string,
+  fiches: { code?: string | null; type_tiers?: string | null }[]
+) {
+  const type = PREFIXE_CODE_TIERS[typeTiers] ? typeTiers : "autre";
+  const prefixe = PREFIXE_CODE_TIERS[type];
+  const pris = new Set(
+    fiches.map((f) => String(f.code || "").trim().toUpperCase()).filter(Boolean)
+  );
+  let max = 0;
+  let largeur = 3;
+  const motif = new RegExp(`^${prefixe}(\\d+)$`);
+  for (const fiche of fiches) {
+    if (String(fiche.type_tiers || "") !== type) continue;
+    const code = String(fiche.code || "").trim().toUpperCase();
+    const m = code.match(motif);
+    if (!m) continue;
+    const n = Number(m[1]);
+    if (n > max) {
+      max = n;
+      largeur = Math.max(3, m[1].length);
+    }
+  }
+  let suivant = max + 1;
+  let code = `${prefixe}${String(suivant).padStart(largeur, "0")}`;
+  while (pris.has(code)) {
+    suivant += 1;
+    code = `${prefixe}${String(suivant).padStart(largeur, "0")}`;
+  }
+  return code;
+}
