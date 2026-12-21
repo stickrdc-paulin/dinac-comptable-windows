@@ -153,10 +153,10 @@ Sans certificat **EV Code Signing**, Windows affiche **éditeur inconnu** malgr�
 
   const notes = `DINAC Comptable Windows ${version}
 
-Aligné sur le web 0.1.86 (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.87 (https://dinac.stickrdc.cd).
 
-- Exécution budgétaire : le réalisé USD s’affiche à côté du réalisé CDF.
-- Les fonds reçus du projet ne comptent plus les gains de change.
+- Les fonds reçus du projet restent le montant des écritures de réception. La quote-part 702 ne les diminue pas.
+- Les fonds disponibles = reçus − utilisés, toujours à partir des lignes du journal.
 - CDF et USD restent séparés. Les états SYCEBNL restent en place.
 - Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas main.
 
