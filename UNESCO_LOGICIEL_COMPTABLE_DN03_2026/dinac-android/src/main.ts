@@ -688,7 +688,27 @@ function moduleBody(): string {
     const portes = journauxVisiblesConsultation(s.journaux || []);
     const selectedPorte = journalFilterPorte || portes[0]?.code || "OD";
     const pieces = piecesDuPorte(s.ecritures || [], s.journaux || [], selectedPorte).slice(0, 80);
+    const peutCreerJournal = user?.role === "administrateur" || user?.role === "validateur";
     return `<h2>Journaux</h2>
+      <p class="page-sub">Un journal créé apparaît ensuite dans la Saisie assistée.</p>
+      ${
+        peutCreerJournal
+          ? `<form id="f-journal">
+        <h3>Créer un journal</h3>
+        <label>Code <input name="code" maxlength="8" required placeholder="ex. SA"/></label>
+        <label>Libellé <input name="libelle" required placeholder="ex. Salaires"/></label>
+        <label>Type <select name="type_journal">
+          <option value="OD">Opérations diverses</option>
+          <option value="BANQUE">Banque</option>
+          <option value="CAISSE">Caisse</option>
+          <option value="MOBILE_MONEY">Mobile Money</option>
+          <option value="ACHAT">Achats</option>
+          <option value="VENTE">Ventes</option>
+        </select></label>
+        <button type="submit">Créer le journal</button>
+      </form>`
+          : ""
+      }
       <label>Journal <select id="jnl-filter">${portes
         .map((j) => `<option value="${esc(j.code)}"${j.code === selectedPorte ? " selected" : ""}>${esc(j.libelle)}</option>`)
         .join("")}</select></label>
@@ -1972,6 +1992,27 @@ function bindAlignementEvents() {
   const jnlFilter = document.getElementById("jnl-filter") as HTMLSelectElement | null;
   jnlFilter?.addEventListener("change", () => {
     journalFilterPorte = jnlFilter.value || null;
+    render();
+  });
+  const fJournal = document.getElementById("f-journal") as HTMLFormElement | null;
+  fJournal?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const fd = new FormData(fJournal);
+    const res = await api.request("/api/journaux", {
+      method: "POST",
+      body: JSON.stringify({
+        code: String(fd.get("code") || ""),
+        libelle: String(fd.get("libelle") || ""),
+        type_journal: String(fd.get("type_journal") || "OD"),
+      }),
+    });
+    if (!res.ok) {
+      error = res.data?.erreur || "Création du journal refusée.";
+      render();
+      return;
+    }
+    message = "Journal créé. Il apparaît dans la Saisie assistée.";
+    await refreshSnap();
     render();
   });
   for (const prefix of ["gl", "bal", "eta"]) {

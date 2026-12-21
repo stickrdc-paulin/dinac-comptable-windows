@@ -101,10 +101,11 @@ fs.writeFileSync(
   notesFile,
   `DINAC Comptable Android ${version}
 
-Aligné sur le web 0.1.81 (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.82 (https://dinac.stickrdc.cd).
 
-- Une charge en USD se valide. La quote-part 702 se compare aux charges au taux de la ligne, en CDF.
-- CDF et USD restent séparés.
+- L’export de la balance reste possible après une charge USD. La neutralisation 462 → 702 suit la devise de la charge.
+- Un journal créé apparaît ensuite dans la Saisie assistée.
+- CDF et USD restent séparés. Les états SYCEBNL restent en place.
 - APK de mise à jour retiré après installation
 
 Éditeur : STICK RDC SARLU · https://stickrdc.cd
