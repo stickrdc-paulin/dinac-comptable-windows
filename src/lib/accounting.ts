@@ -720,7 +720,7 @@ export async function createEcritureEquilibree(input: {
         if (od.rows[0]) {
           if (chargesNet > 0.009) {
             const solde462 = await q<{ solde: string }>(
-              `SELECT COALESCE(SUM(l.credit - l.debit), 0)::text AS solde
+              `SELECT COALESCE(SUM((l.credit - l.debit) * COALESCE(NULLIF(l.taux_cdf, 0), 1)), 0)::text AS solde
                FROM lignes_ecriture l
                JOIN ecritures e ON e.id = l.ecriture_id
                WHERE l.compte_id = $1 AND e.exercice_id = $2`,
@@ -754,7 +754,7 @@ export async function createEcritureEquilibree(input: {
             }
           } else {
             const solde702 = await q<{ solde: string }>(
-              `SELECT COALESCE(SUM(l.credit - l.debit), 0)::text AS solde
+              `SELECT COALESCE(SUM((l.credit - l.debit) * COALESCE(NULLIF(l.taux_cdf, 0), 1)), 0)::text AS solde
                FROM lignes_ecriture l
                JOIN ecritures e ON e.id = l.ecriture_id
                WHERE l.compte_id = $1 AND e.exercice_id = $2`,
@@ -805,10 +805,10 @@ export async function createEcritureEquilibree(input: {
       `SELECT
          ROUND(COALESCE(SUM(CASE
            WHEN c.classe = 6 AND c.numero !~ '^68' AND c.numero !~ '^69'
-           THEN l.debit - l.credit ELSE 0 END), 0)::numeric, 2)::text AS charges,
+           THEN (l.debit - l.credit) * COALESCE(NULLIF(l.taux_cdf, 0), 1) ELSE 0 END), 0)::numeric, 2)::text AS charges,
          ROUND(COALESCE(SUM(CASE
            WHEN c.numero LIKE '702%'
-           THEN l.credit - l.debit ELSE 0 END), 0)::numeric, 2)::text AS quote
+           THEN (l.credit - l.debit) * COALESCE(NULLIF(l.taux_cdf, 0), 1) ELSE 0 END), 0)::numeric, 2)::text AS quote
        FROM lignes_ecriture l
        JOIN comptes c ON c.id = l.compte_id
        JOIN ecritures e ON e.id = l.ecriture_id

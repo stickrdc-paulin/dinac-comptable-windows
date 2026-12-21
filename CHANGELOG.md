@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.81 — 21 déc. 2026
+- Saisie : une charge en USD se valide. La quote-part 702 se compare aux charges au taux de la ligne, en CDF. CDF et USD restent séparés dans les livres.
+- Le brouillard dit en français pourquoi une quote-part 702 est refusée.
+- Cette version ne clôture pas 2026, ne touche pas la pièce 290888, ne supprime pas les comptes démo et ne fusionne pas `main`.
+
 ### 0.1.80 — 21 déc. 2026
 - Plan : fiche Compte précédent / Compte suivant, comme le parcours de liste Sage. Le plan reste SYCEBNL, CDF et USD.
 - Saisie : trésorerie, change, OD et lignes se tapent par numéro de compte. Tab retient le compte. La pièce passe encore par le brouillard.
