@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.99 — 21 déc. 2026
+- Saisie des écritures, porte Achats à crédit : la date d’échéance est obligatoire, avec le fournisseur, le projet et la ligne budgétaire de dépense.
+- À l’enregistrement ou à la validation, l’échéance part dans Échéances et retards pour le suivi des paiements. Une échéance payée ou soldée sort des retards.
+- Un achat à crédit déjà présent sans date reste visible, avec « Échéance à préciser ». Aucune date n’est inventée. Les montants restent dans leur devise native : USD puis CDF, devise à côté du montant, zéro affiché 0,00.
+- Part du web 0.1.98. Le titre Saisie des écritures et le tri des colonnes sont conservés. Windows et Android 0.1.94 portent le même geste. Rien n’est publié. `main` n’est pas fusionné.
+
 ### 0.1.98 — 21 déc. 2026
 - Regroupe le web 0.1.97 (bailleurs, affectation des projets hors administrateur) et le budget : USD puis CDF, formulaire sans code de compte, codification automatique.
 - La création d’une ligne demande le libellé, le projet, Ressource ou Dépense, et les montants. Aucun code de compte n’est demandé.
@@ -564,6 +570,11 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.94 — 21 déc. 2026
+- Achats à crédit : la date d’échéance est obligatoire, avec le fournisseur, le projet et la ligne budgétaire de dépense. Elle part au suivi des paiements.
+- Échéances et retards : un achat déjà présent sans date reste visible, avec « Échéance à préciser ». Aucune date n’est inventée. Une échéance payée ou soldée sort des retards.
+- Aligné sur le web 0.1.99. Le titre Saisie des écritures est conservé. Rien n’est publié.
+
 ### 0.1.93 — 21 déc. 2026
 - Regroupe les apps 0.1.92 (bailleurs, projets affectés hors administrateur) et le budget : USD puis CDF, formulaire sans code de compte. Le serveur pose le compte. Une ligne sans type reste lisible par son libellé.
 - Aligné sur le web 0.1.98. Le titre Saisie des écritures est conservé. Rien n’est publié.
@@ -671,6 +682,11 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.94 — 21 déc. 2026
+- Achats à crédit : la date d’échéance est obligatoire, avec le fournisseur, le projet et la ligne budgétaire de dépense. Elle part au suivi des paiements.
+- Échéances et retards : un achat déjà présent sans date reste visible, avec « Échéance à préciser ». Aucune date n’est inventée. Une échéance payée ou soldée sort des retards.
+- Aligné sur le web 0.1.99. Le titre Saisie des écritures est conservé. Rien n’est publié.
 
 ### 0.1.93 — 21 déc. 2026
 - Regroupe les apps 0.1.92 (bailleurs, projets affectés hors administrateur) et le budget : USD puis CDF, formulaire sans code de compte. Le serveur pose le compte. Une ligne sans type reste lisible par son libellé.

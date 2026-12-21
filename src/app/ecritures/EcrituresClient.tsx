@@ -304,6 +304,7 @@ export function EcrituresClient({
 
   const [journalCode, setJournalCode] = useState(defaultJournal);
   const [dateEcriture, setDateEcriture] = useState(todayIso());
+  const [dateEcheance, setDateEcheance] = useState("");
   const [piece, setPiece] = useState("");
   const [libelle, setLibelle] = useState("");
   const [axeProjetId, setAxeProjetId] = useState("");
@@ -1248,6 +1249,7 @@ export function EcrituresClient({
     setPieceJointeNom("");
     setPieceJointeBase64("");
     setMotifAbsencePiece("");
+    setDateEcheance("");
   }
 
   async function soumettre(e: FormEvent<HTMLFormElement>) {
@@ -1271,6 +1273,10 @@ export function EcrituresClient({
       }
       if (!budgetLigneId) {
         setErreur("Ligne budgétaire obligatoire sur chaque écriture.");
+        return;
+      }
+      if (achatCredit && !/^\d{4}-\d{2}-\d{2}$/.test(dateEcheance)) {
+        setErreur("La date d’échéance est obligatoire pour un achat à crédit.");
         return;
       }
       if (!lignesBudgetProjet.some((l) => l.id === budgetLigneId)) {
@@ -1585,6 +1591,7 @@ export function EcrituresClient({
             !piece && !pieceJointeNom && !!motifAbsencePiece,
           lignes: payloadLignes,
           achatCredit: achatCredit || undefined,
+          dateEcheance: achatCredit ? dateEcheance : undefined,
           ecritureChange: modeSaisie === "change",
           ecritureReglement:
             modeSaisie === "reglement" && !reglementEtendu,
@@ -1658,7 +1665,7 @@ export function EcrituresClient({
           <div className="saisie-aide">
             <p>
               {achatCredit
-                ? "Charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Projet et ligne budgétaire obligatoires. CDF et USD restent séparés."
+                ? "Charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Fournisseur, projet, ligne budgétaire de dépense et date d’échéance obligatoires. L’échéance part au suivi des paiements. CDF et USD restent séparés."
                 : peutEcrireDirect
                 ? "Date, pièce, libellé, montant, puis Écrire dans les livres ou Placer au brouillard. CDF et USD restent séparés."
                 : "Date, pièce, libellé, montant, puis Placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation."}
@@ -2017,6 +2024,20 @@ export function EcrituresClient({
                 </label>
                 <p className="muted">
                   Le nom figure sur la pièce. Une fiche tiers permanente reste possible, sans être obligatoire.
+                </p>
+                <label>
+                  Date d’échéance
+                  <input
+                    data-testid="date-echeance-achat"
+                    type="date"
+                    required
+                    value={dateEcheance}
+                    onChange={(e) => setDateEcheance(e.target.value)}
+                    disabled={modeSaisie !== "simple"}
+                  />
+                </label>
+                <p className="muted">
+                  L’échéance sert au suivi des paiements dans Échéances et retards.
                 </p>
               </div>
               ) : null}

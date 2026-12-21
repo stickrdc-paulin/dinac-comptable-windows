@@ -26,7 +26,11 @@ export default async function EcheancesPage() {
         L’écriture n’est portée au bilan que lorsque c’est dû. Principal,
         intérêts et pénalités restent séparés. Comptes du plan uniquement.
         Même suivi pour les salaires, abonnements et fournisseurs déjà
-        budgétisés.
+        budgétisés. Un achat à crédit porte sa date d’échéance pour le
+        suivi des paiements. Une échéance payée ou soldée sort des retards.
+        Un achat déjà présent sans date reste visible, avec « Échéance à
+        préciser », sans date inventée. CDF et USD restent séparés ; l’USD
+        s’affiche avant le CDF, avec la devise à côté du montant.
       </p>
       <EcheancesClient
         initial={{

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { erreurJson, exigerSaisie } from "@/lib/saisie-assistee-api";
+import { retirerEcheanceBrouillard } from "@/lib/achat-credit-echeance-db";
 
 export async function POST(req: Request) {
   const acces = await exigerSaisie();
@@ -18,6 +19,7 @@ export async function POST(req: Request) {
     if (!res.rows[0]) {
       return NextResponse.json({ erreur: "Cette pièce n’est plus au brouillard." }, { status: 400 });
     }
+    await retirerEcheanceBrouillard(String(body?.id || ""));
     return NextResponse.json({ ok: true, livres: false });
   } catch (e) {
     return erreurJson(e);

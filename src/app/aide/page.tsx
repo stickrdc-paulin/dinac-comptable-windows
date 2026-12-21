@@ -41,7 +41,10 @@ const FAQ = [
           l’échéance ; le jour dû, <strong>Porter au bilan</strong> constate
           en CDF ou USD natifs. Les salaires dont la date prévue est dépassée
           apparaissent en retard. Une ligne budgétisée 611 / 641 / 601 se lie
-          à une échéance pour le même suivi.
+          à une échéance pour le même suivi. Un achat à crédit demande une
+          date d’échéance ; elle apparaît ici pour le suivi des paiements.
+          Une échéance payée ou soldée sort des retards. Un achat déjà
+          présent sans date reste visible avec « Échéance à préciser ».
         </p>
       </>
     ),

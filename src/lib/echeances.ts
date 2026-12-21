@@ -14,7 +14,13 @@ export const TYPES_ECHEANCE = [
 
 export type TypeEcheance = (typeof TYPES_ECHEANCE)[number];
 
-export type SuiviEcheance = "programme" | "rappel" | "du" | "retard" | "regle";
+export type SuiviEcheance =
+  | "programme"
+  | "rappel"
+  | "du"
+  | "retard"
+  | "regle"
+  | "a_preciser";
 
 export type ComptePlanRef = {
   id: string;
@@ -75,7 +81,8 @@ export function suiviEcheance(opts: {
   const jour = String(opts.aujourdhui || "");
   const echeance = String(opts.dateEcheance || "");
   const rappel = String(opts.dateRappel || echeance);
-  if (!echeance || !jour) return "programme";
+  if (!echeance) return "a_preciser";
+  if (!jour) return "programme";
   if (jour > echeance) return "retard";
   if (jour === echeance) return "du";
   if (rappel && jour >= rappel) return "rappel";
@@ -83,11 +90,24 @@ export function suiviEcheance(opts: {
 }
 
 export function libelleSuivi(s: SuiviEcheance): string {
-  if (s === "rappel") return "Rappel";
-  if (s === "du") return "Dû";
-  if (s === "retard") return "En retard";
-  if (s === "regle") return "Réglé";
-  return "Programmé";
+  switch (s) {
+    case "rappel":
+      return "Rappel";
+    case "du":
+      return "Dû";
+    case "retard":
+      return "En retard";
+    case "regle":
+      return "Réglé";
+    case "a_preciser":
+      return "Échéance à préciser";
+    case "programme":
+      return "Programmé";
+    default: {
+      const _jamais: never = s;
+      return _jamais;
+    }
+  }
 }
 
 export function peutPorterAuBilan(suivi: SuiviEcheance): boolean {
@@ -237,6 +257,9 @@ export function messageEcheance(code: string): string {
   }
   if (code === "DEJA_PORTE") {
     return "Cette échéance est déjà portée au bilan.";
+  }
+  if (code === "SUIVI_PAIEMENT") {
+    return "Cette échéance suit le paiement d’un achat à crédit. Elle ne se porte pas une seconde fois au bilan.";
   }
   if (code === "ECHEANCE_INTROUVABLE") {
     return "Échéance introuvable.";

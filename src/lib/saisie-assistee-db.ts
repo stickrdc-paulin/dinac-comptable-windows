@@ -8,6 +8,12 @@ import type { Role } from "./roles";
 import { CANAL_JOURNAL } from "./canal-journal";
 import { savePieceJointeLocale } from "./pieces";
 import { journalEnregistrementTreso, refusAchatCredit } from "./saisie-journal";
+import { pieceEstAchatCredit, refusDateEcheanceAchat } from "./achat-credit-echeance";
+import {
+  enregistrerEcheanceAchatCredit,
+  lierEcheanceAchatValide,
+  reglerEcheancesApresPaiement,
+} from "./achat-credit-echeance-db";
 import {
   dateIsoValide,
   datesAbonnementDues,
@@ -44,6 +50,7 @@ export type PieceAssistee = {
   pieceJointeBase64?: string;
   confirmerDoublon?: boolean;
   achatCredit?: boolean;
+  dateEcheance?: string;
   ecritureChange?: boolean;
   ecritureReglement?: boolean;
   reglement?: {
@@ -141,6 +148,8 @@ export async function insererBrouillard(
     if (!aTiers && !nomDansLibelle) {
       throw new Error("Choisir un fournisseur dans la liste, ou saisir le nom occasionnel.");
     }
+    const refusDate = refusDateEcheanceAchat(piece.dateEcheance);
+    if (refusDate) throw new Error(refusDate);
   }
   await assertLigneBudgetSaisie({
     axeProjetId: piece.axeProjetId,
@@ -164,8 +173,8 @@ export async function insererBrouillard(
     `INSERT INTO brouillard_ecritures (
        origine, origine_id, journal_code, date_ecriture, piece, libelle, lignes,
        axe_projet_id, axe_fonds_id, axe_bailleur_id, budget_ligne_id, motif_absence, releve_id, cree_par,
-       piece_jointe_nom, ecriture_change, ecriture_reglement, reglement
-     ) VALUES ($1,$2,$3,$4::date,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb)
+       piece_jointe_nom, ecriture_change, ecriture_reglement, reglement, date_echeance
+     ) VALUES ($1,$2,$3,$4::date,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb,$19::date)
      RETURNING id`,
     [
       opts.origine,
@@ -186,9 +195,22 @@ export async function insererBrouillard(
       Boolean(piece.ecritureChange),
       Boolean(piece.ecritureReglement),
       piece.reglement ? JSON.stringify(piece.reglement) : null,
+      piece.achatCredit && piece.dateEcheance ? piece.dateEcheance : null,
     ]
   );
   const id = res.rows[0].id;
+  if (piece.achatCredit && piece.dateEcheance) {
+    await enregistrerEcheanceAchatCredit({
+      dateEcheance: piece.dateEcheance,
+      libelle: piece.libelle.trim(),
+      lignes: piece.lignes,
+      axeProjetId: piece.axeProjetId,
+      budgetLigneId: piece.budgetLigneId,
+      utilisateurId: opts.utilisateurId,
+      brouillardId: id,
+      dansLesLivres: false,
+    });
+  }
   if (nomPiece && fichier) {
     try {
       const chemin = savePieceJointeLocale(id, nomPiece, fichier);
@@ -303,11 +325,12 @@ export async function validerBrouillard(
     ecriture_change: boolean | null;
     ecriture_reglement: boolean | null;
     reglement: PieceAssistee["reglement"] | null;
+    date_echeance: string | null;
   }>(
     `SELECT id, journal_code, date_ecriture::text, piece, libelle, lignes,
             axe_projet_id, axe_fonds_id, axe_bailleur_id, budget_ligne_id, motif_absence,
             piece_jointe_nom, piece_jointe_chemin, statut,
-            ecriture_change, ecriture_reglement, reglement
+            ecriture_change, ecriture_reglement, reglement, date_echeance::text
      FROM brouillard_ecritures WHERE id = $1`,
     [id]
   );
@@ -324,6 +347,18 @@ export async function validerBrouillard(
   if (!prise.rows[0]) throw new Error("Cette pièce n’est plus au brouillard.");
   const lignes = lireLignes(row.lignes);
   try {
+    const idsAchat = [...new Set(lignes.map((l) => l.compteId).filter(Boolean))];
+    const comptesAchat = idsAchat.length
+      ? (
+          await query<{ id: string; numero: string; classe: number }>(
+            `SELECT id::text, numero, classe FROM comptes WHERE id = ANY($1::uuid[])`,
+            [idsAchat]
+          )
+        ).rows
+      : [];
+    if (pieceEstAchatCredit(lignes, comptesAchat) && !row.date_echeance) {
+      throw new Error(refusDateEcheanceAchat("") || "La date d’échéance est obligatoire pour un achat à crédit.");
+    }
     const journalCode = await journalLivres(row.journal_code, lignes);
     const created = await createEcritureEquilibree({
       canal: CANAL_JOURNAL,
@@ -364,6 +399,24 @@ export async function validerBrouillard(
        WHERE id = $1 AND statut = 'en_cours'`,
       [id, created.id]
     );
+    if (row.date_echeance) {
+      await enregistrerEcheanceAchatCredit({
+        dateEcheance: row.date_echeance,
+        libelle: row.libelle,
+        lignes,
+        axeProjetId: row.axe_projet_id || undefined,
+        budgetLigneId: row.budget_ligne_id || undefined,
+        utilisateurId,
+        brouillardId: id,
+        ecritureId: created.id,
+        dansLesLivres: true,
+      });
+      await lierEcheanceAchatValide(id, created.id);
+    }
+    await reglerEcheancesApresPaiement({
+      lignes,
+      libelle: row.libelle,
+    });
     return { ecritureId: created.id, numero: created.numero };
   } catch (e) {
     await query(

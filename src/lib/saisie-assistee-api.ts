@@ -105,6 +105,7 @@ export function lirePiece(body: Record<string, unknown> | null) {
     pieceJointeBase64: body?.pieceJointeBase64 ? String(body.pieceJointeBase64) : undefined,
     confirmerDoublon: body?.confirmerDoublon === true,
     achatCredit: body?.achatCredit === true,
+    dateEcheance: body?.dateEcheance ? String(body.dateEcheance) : undefined,
   };
 }
 
