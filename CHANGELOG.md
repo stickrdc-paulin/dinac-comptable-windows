@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.87 — 21 déc. 2026
+- Les fonds reçus du projet restent le montant crédité sur 101/162/462/701… La quote-part 702 ne les diminue pas. Les fonds disponibles = reçus − utilisés.
+- Le tableau emplois–ressources suit le même montant de ressources, hors quote-part 702.
+- Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas `main`.
+
 ### 0.1.86 — 21 déc. 2026
 - Un exercice antérieur reste lisible par ses dates, même si 2026 reste ouvert. Les états, l’export, le budget et les fonds projet suivent l’exercice demandé.
 - Le solde des opérations d’exploitation laisse visibles les gains et pertes de change 776/676, sans les compter dans ce solde. La quote-part 702 reste la ressource d’exploitation.
@@ -503,6 +508,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.82 — 21 déc. 2026
+- Fonds projet : la quote-part 702 ne diminue plus les fonds reçus. Les disponibles restent reçus − utilisés.
+- Aligné sur le web 0.1.87. CDF et USD restent séparés.
+
 ### 0.1.81 — 21 déc. 2026
 - Exécution budgétaire : le réalisé USD s’affiche à côté du réalisé CDF.
 - Fonds projet : les gains de change ne sont plus comptés dans les fonds reçus.
@@ -559,6 +568,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.82 — 21 déc. 2026
+- Fonds projet : la quote-part 702 ne diminue plus les fonds reçus.
+- Aligné sur le web 0.1.87. CDF et USD restent séparés.
 
 ### 0.1.81 — 21 déc. 2026
 - Fonds projet : les gains de change ne sont plus comptés dans les fonds reçus.

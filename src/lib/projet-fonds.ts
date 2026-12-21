@@ -5,10 +5,12 @@ function roundMoney(n: number) {
 }
 
 /**
- * Comptes de fonds reçus / mis à disposition du projet (CV crédit net).
+ * Comptes de fonds reçus / mis à disposition du projet.
  * Inclut fonds propres (101), emprunts (161), schéma officiel 162/462,
  * legacy 701/751 et 707. Exclut 702 (quote-part / neutralisation App. 8)
  * et les gains ou pertes de change 77 / 67, qui restent visibles ailleurs.
+ * La quote-part 462 → 702 ne diminue pas les fonds reçus : elle neutralise
+ * une charge déjà comptée dans les fonds utilisés.
  */
 export function isCompteFondsRecus(numero: string): boolean {
   const n = String(numero || "");
@@ -20,6 +22,11 @@ export function isCompteFondsRecus(numero: string): boolean {
 export function isCompteFondsUtilises(classe: number): boolean {
   const c = Number(classe);
   return c === 2 || c === 6;
+}
+
+/** Quote-part App. 8 : la pièce touche 702, donc le mouvement de fonds n’est pas un reçu. */
+export function isCompteQuotePartFonds(numero: string): boolean {
+  return /^702/.test(String(numero || ""));
 }
 
 export type SoldesFondsNatif = {
@@ -66,7 +73,8 @@ export type FondsProjetInsuffisantDetail = {
 
 /**
  * Soldes fonds par axe projet pour un exercice.
- * Décaissés (= reçus) : crédit net des comptes 101/161/162/462/701… rattachés au projet.
+ * Décaissés (= reçus) : mouvements des comptes 101/161/162/462/701… rattachés au projet,
+ * hors quote-part 702. La quote-part ne réduit pas les fonds reçus.
  * Utilisés : emplois cl.6 + acquisitions cl.2.
  * Pas de repli budget : le budget n’est pas un fonds reçu.
  */
@@ -105,6 +113,16 @@ export async function getSoldesFondsParProjets(
          OR (
            c.numero ~ '^(101|161|162|163|164|165|462|463|464|701|751|707)'
            AND c.numero !~ '^702'
+         )
+       )
+       AND NOT (
+         c.numero ~ '^(101|161|162|163|164|165|462|463|464|701|751|707)'
+         AND EXISTS (
+           SELECT 1
+           FROM lignes_ecriture lq
+           JOIN comptes cq ON cq.id = lq.compte_id
+           WHERE lq.ecriture_id = e.id
+             AND cq.numero ~ '^702'
          )
        )
        AND ($1::uuid IS NULL OR e.exercice_id = $1)
@@ -180,6 +198,80 @@ export async function getSoldesFondsParProjets(
   return byId;
 }
 
+/**
+ * Mouvements de fonds portés par une pièce de quote-part 702.
+ * Ils ne doivent pas réduire les ressources / fonds reçus.
+ */
+export async function mouvementsQuotePartFonds(opts: {
+  exerciceId?: string | null;
+  dateDebut?: string | null;
+  dateFin?: string | null;
+  axeProjetId?: string | null;
+  axeFondsId?: string | null;
+  axeBailleurId?: string | null;
+  strictDates?: boolean;
+}): Promise<
+  Array<{
+    numero: string;
+    devise: string;
+    total_debit: number;
+    total_credit: number;
+  }>
+> {
+  const res = await query<{
+    numero: string;
+    devise: string;
+    total_debit: string;
+    total_credit: string;
+  }>(
+    `SELECT c.numero,
+            COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF') AS devise,
+            COALESCE(SUM(l.debit), 0)::text AS total_debit,
+            COALESCE(SUM(l.credit), 0)::text AS total_credit
+     FROM lignes_ecriture l
+     JOIN comptes c ON c.id = l.compte_id
+     JOIN ecritures e ON e.id = l.ecriture_id
+     WHERE c.actif = TRUE
+       AND c.numero ~ '^(101|161|162|163|164|165|462|463|464|701|751|707)'
+       AND c.numero !~ '^702'
+       AND EXISTS (
+         SELECT 1
+         FROM lignes_ecriture lq
+         JOIN comptes cq ON cq.id = lq.compte_id
+         WHERE lq.ecriture_id = e.id
+           AND cq.numero ~ '^702'
+       )
+       AND ($1::uuid IS NULL OR e.exercice_id = $1)
+       AND (
+         $7::boolean = FALSE
+         OR (
+           ($2::date IS NULL OR e.date_ecriture >= $2::date)
+           AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
+         )
+       )
+       AND ($4::uuid IS NULL OR l.axe_projet_id = $4)
+       AND ($5::uuid IS NULL OR l.axe_fonds_id = $5)
+       AND ($6::uuid IS NULL OR l.axe_bailleur_id = $6)
+     GROUP BY c.numero,
+              COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF')`,
+    [
+      opts.exerciceId || null,
+      opts.dateDebut || null,
+      opts.dateFin || null,
+      opts.axeProjetId || null,
+      opts.axeFondsId || null,
+      opts.axeBailleurId || null,
+      !opts.exerciceId || opts.strictDates !== false,
+    ]
+  );
+  return res.rows.map((r) => ({
+    numero: r.numero,
+    devise: r.devise,
+    total_debit: roundMoney(Number(r.total_debit)),
+    total_credit: roundMoney(Number(r.total_credit)),
+  }));
+}
+
 function montantCv(debit: number, credit: number, taux?: number) {
   const t = Number(taux);
   const rate = t && t > 0 ? t : 1;
@@ -204,6 +296,11 @@ export function impactPieceFondsProjet(
     return out[id];
   }
 
+  const pieceQuotePart = lignes.some((l) => {
+    const meta = comptesById.get(l.compteId);
+    return isCompteQuotePartFonds(l.numero || meta?.numero || "");
+  });
+
   for (const l of lignes) {
     const axe = l.axeProjetId || axeProjetIdGlobal || null;
     if (!axe) continue;
@@ -213,6 +310,7 @@ export function impactPieceFondsProjet(
     const { d, c } = montantCv(l.debit, l.credit, l.taux_cdf);
     const s = ensure(axe);
     if (isCompteFondsRecus(numero)) {
+      if (pieceQuotePart) continue;
       s.deltaRecus = roundMoney(s.deltaRecus + (c - d));
     } else if (isCompteFondsUtilises(classe)) {
       s.deltaUtilises = roundMoney(s.deltaUtilises + (d - c));

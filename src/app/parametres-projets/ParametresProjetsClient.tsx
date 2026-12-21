@@ -244,7 +244,8 @@ export function ParametresProjetsClient({
             <strong>Fonds décaissés (reçus)</strong> : écritures sur le projet —
             fonds propres <strong>101</strong>, emprunts <strong>161</strong>,
             schéma officiel <strong>162/462</strong>, legacy{" "}
-            <strong>701/751</strong> (crédit net). Affichage en soldes natifs{" "}
+            <strong>701/751</strong>. La quote-part 702 ne diminue pas ce
+            montant. Affichage en soldes natifs{" "}
             <strong>CDF</strong> et <strong>USD</strong> (pas de contrevaleur).
             Le garde-fou de saisie reste en contrevaleur CDF. Le budget
             n’alimente pas ce solde.
