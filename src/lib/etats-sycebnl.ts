@@ -21,6 +21,7 @@ import {
   type PeriodeEtats,
 } from "./etats-source";
 import { query } from "./db";
+import { isCompteFondsRecus, mouvementsQuotePartFonds } from "./projet-fonds";
 
 export type PeriodeOpts = PeriodeEtats;
 
@@ -85,14 +86,27 @@ async function retraitementsDeuxDevises(opts: PeriodeOpts) {
  */
 export async function getEmploisRessources(opts: PeriodeOpts) {
   const p = periodeEtats(opts);
-  const [res, retraitements, treso] = await Promise.all([
+  const [resBrut, retraitements, treso, quotePart] = await Promise.all([
     mouvementsNatifPivot({
       ...p,
       classes: [1, 2, 4, 5, 6, 7],
     }),
     retraitementsDeuxDevises(p),
     getRecoTresorerie(p),
+    mouvementsQuotePartFonds(p),
   ]);
+  const res = resBrut.map((r) => ({ ...r }));
+  for (const q of quotePart) {
+    const row = res.find((r) => r.numero === q.numero);
+    if (!row || !isCompteFondsRecus(q.numero)) continue;
+    if (String(q.devise || "CDF").toUpperCase() === "USD") {
+      row.debitUsd = roundMoney(row.debitUsd - q.total_debit);
+      row.creditUsd = roundMoney(row.creditUsd - q.total_credit);
+    } else {
+      row.debitCdf = roundMoney(row.debitCdf - q.total_debit);
+      row.creditCdf = roundMoney(row.creditCdf - q.total_credit);
+    }
+  }
   const lignesEmplois: LigneMontant[] = [];
   const lignesRessources: LigneMontant[] = [];
   const lignesExclues: LigneMontant[] = [];
@@ -450,7 +464,7 @@ export async function getEmploisRessources(opts: PeriodeOpts) {
       Math.abs(montantNetEncaisseCdf - fondsDisponibleFinCdf) < 0.005 &&
       Math.abs(montantNetEncaisseUsd - fondsDisponibleFinUsd) < 0.005,
     notes:
-      "Colonnes CDF et USD = soldes natifs (pas de contrevaleur). 101 et 165 inclus comme fonds reçus projet. 702 hors ressources. Trésorerie début/fin = cl.5 native.",
+      "Colonnes CDF et USD = soldes natifs (pas de contrevaleur). 101 et 165 inclus comme fonds reçus projet. 702 hors ressources. La quote-part 702 ne diminue pas les fonds reçus. Trésorerie début/fin = cl.5 native.",
   };
 }
 
