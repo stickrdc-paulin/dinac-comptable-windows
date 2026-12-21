@@ -1701,6 +1701,8 @@ function moduleBody(): string {
       montantCdf?: number;
       montantUsd?: number;
       montantN1?: number | null;
+      montantCdfN1?: number | null;
+      montantUsdN1?: number | null;
       variation?: number | null;
     };
     type PosteBilan = {
@@ -1710,6 +1712,8 @@ function moduleBody(): string {
       montantCdf?: number;
       montantUsd?: number;
       montantN1?: number | null;
+      montantCdfN1?: number | null;
+      montantUsdN1?: number | null;
       variation?: number | null;
       lignes: LigneBilan[];
     };
@@ -1734,8 +1738,8 @@ function moduleBody(): string {
         totalProduitsUsd?: number;
         resultatN1?: number | null;
         variationResultat?: number | null;
-        actif?: { total: number; totalCdf?: number; totalUsd?: number; totalN1?: number | null; variation?: number | null; postes: PosteBilan[] };
-        passif?: { total: number; totalCdf?: number; totalUsd?: number; totalN1?: number | null; variation?: number | null; postes: PosteBilan[] };
+        actif?: { total: number; totalCdf?: number; totalUsd?: number; totalN1?: number | null; totalCdfN1?: number | null; totalUsdN1?: number | null; variation?: number | null; postes: PosteBilan[] };
+        passif?: { total: number; totalCdf?: number; totalUsd?: number; totalN1?: number | null; totalCdfN1?: number | null; totalUsdN1?: number | null; variation?: number | null; postes: PosteBilan[] };
       };
       annexes?: { titre?: string; items?: { code: string; libelle: string; texte: string }[] };
       cdrN1?: { charges: number; produits: number; resultat: number } | null;
@@ -1744,16 +1748,16 @@ function moduleBody(): string {
     const cmp = !!b?.comparatif;
     const colSpan = cmp ? 6 : 4;
     const headCols = cmp
-      ? `<th>N°</th><th>Poste / compte</th><th class="num">USD</th><th class="num">CDF</th><th class="num">N−1</th><th class="num">Var.</th>`
+      ? `<th>N°</th><th>Poste / compte</th><th class="num">USD</th><th class="num">CDF</th><th class="num">USD N−1</th><th class="num">CDF N−1</th>`
       : `<th>N°</th><th>Poste / compte</th><th class="num">USD</th><th class="num">CDF</th>`;
     const renderPoste = (p: PosteBilan) => {
       const posteRow = cmp
-        ? `<tr class="bilan-poste"><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${moneyDev(p.montantUsd || 0, "USD")}</strong></td><td class="num"><strong>${moneyDev(p.montantCdf || 0, "CDF")}</strong></td><td class="num"><strong>${money(p.montantN1 || 0)}</strong></td><td class="num"><strong>${money(p.variation || 0)}</strong></td></tr>`
+        ? `<tr class="bilan-poste"><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${moneyDev(p.montantUsd || 0, "USD")}</strong></td><td class="num"><strong>${moneyDev(p.montantCdf || 0, "CDF")}</strong></td><td class="num"><strong>${moneyDev(p.montantUsdN1 || 0, "USD")}</strong></td><td class="num"><strong>${moneyDev(p.montantCdfN1 || 0, "CDF")}</strong></td></tr>`
         : `<tr class="bilan-poste"><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${moneyDev(p.montantUsd || 0, "USD")}</strong></td><td class="num"><strong>${moneyDev(p.montantCdf || 0, "CDF")}</strong></td></tr>`;
       const lignes = (p.lignes || [])
         .map((l) =>
           cmp
-            ? `<tr class="bilan-ligne"><td class="num">${esc(l.numero)} ${boutonInterroger("", l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${moneyDev(l.montantUsd || 0, "USD")}</td><td class="num">${moneyDev(l.montantCdf || 0, "CDF")}</td><td class="num">${money(l.montantN1 || 0)}</td><td class="num">${money(l.variation || 0)}</td></tr>`
+            ? `<tr class="bilan-ligne"><td class="num">${esc(l.numero)} ${boutonInterroger("", l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${moneyDev(l.montantUsd || 0, "USD")}</td><td class="num">${moneyDev(l.montantCdf || 0, "CDF")}</td><td class="num">${moneyDev(l.montantUsdN1 || 0, "USD")}</td><td class="num">${moneyDev(l.montantCdfN1 || 0, "CDF")}</td></tr>`
             : `<tr class="bilan-ligne"><td class="num">${esc(l.numero)} ${boutonInterroger("", l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${moneyDev(l.montantUsd || 0, "USD")}</td><td class="num">${moneyDev(l.montantCdf || 0, "CDF")}</td></tr>`
         )
         .join("");
@@ -1763,11 +1767,11 @@ function moduleBody(): string {
       label: string,
       totalCdf: number,
       totalUsd: number,
-      totalN1?: number | null,
-      variation?: number | null
+      totalCdfN1?: number | null,
+      totalUsdN1?: number | null
     ) =>
       cmp
-        ? `<tr class="bilan-total"><td colspan="2"><strong>${esc(label)}</strong></td><td class="num"><strong>${moneyDev(totalUsd, "USD")}</strong></td><td class="num"><strong>${moneyDev(totalCdf, "CDF")}</strong></td><td class="num"><strong>${money(totalN1 || 0)}</strong></td><td class="num"><strong>${money(variation || 0)}</strong></td></tr>`
+        ? `<tr class="bilan-total"><td colspan="2"><strong>${esc(label)}</strong></td><td class="num"><strong>${moneyDev(totalUsd, "USD")}</strong></td><td class="num"><strong>${moneyDev(totalCdf, "CDF")}</strong></td><td class="num"><strong>${moneyDev(totalUsdN1 || 0, "USD")}</strong></td><td class="num"><strong>${moneyDev(totalCdfN1 || 0, "CDF")}</strong></td></tr>`
         : `<tr class="bilan-total"><td colspan="2"><strong>${esc(label)}</strong></td><td class="num"><strong>${moneyDev(totalUsd, "USD")}</strong></td><td class="num"><strong>${moneyDev(totalCdf, "CDF")}</strong></td></tr>`;
     const actifHtml = (b?.actif?.postes || []).map(renderPoste).join("");
     const passifHtml = (b?.passif?.postes || []).map(renderPoste).join("");
@@ -1977,14 +1981,14 @@ function moduleBody(): string {
             <h4>ACTIF</h4>
             <table class="bilan-table"><thead><tr>${headCols}</tr></thead>
             <tbody>${actifHtml || `<tr><td colspan="${colSpan}">Aucun solde actif</td></tr>`}
-            ${totalRow("Total actif", b?.actif?.totalCdf || 0, b?.actif?.totalUsd || 0, b?.actif?.totalN1, b?.actif?.variation)}
+            ${totalRow("Total actif", b?.actif?.totalCdf || 0, b?.actif?.totalUsd || 0, b?.actif?.totalCdfN1, b?.actif?.totalUsdN1)}
             </tbody></table>
           </div>
           <div>
             <h4>PASSIF</h4>
             <table class="bilan-table"><thead><tr>${headCols}</tr></thead>
             <tbody>${passifHtml || `<tr><td colspan="${colSpan}">Aucun solde passif</td></tr>`}
-            ${totalRow("Total passif", b?.passif?.totalCdf || 0, b?.passif?.totalUsd || 0, b?.passif?.totalN1, b?.passif?.variation)}
+            ${totalRow("Total passif", b?.passif?.totalCdf || 0, b?.passif?.totalUsd || 0, b?.passif?.totalCdfN1, b?.passif?.totalUsdN1)}
             </tbody></table>
           </div>
         </div>
