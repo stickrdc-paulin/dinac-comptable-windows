@@ -50,10 +50,20 @@ import {
 import {
   htmlEtatsSuivi,
   htmlLettrageComptes,
-  htmlRelances,
   mouvementsDuCompte,
   type VueSuivi,
 } from "./suivi-local";
+import {
+  appliquerPrefillSaisie,
+  formulaireDepuisRetard,
+  formulaireDepuisSolde,
+  htmlSoldesEtRetards,
+  nombreMontantAffiche,
+  retardsApp,
+  soldesTiersApp,
+  type FormulaireRelanceApp,
+  type PrefillReglementApp,
+} from "./relances-echeances";
 import { filtrerEcrituresParAxes } from "./filtre-axes";
 
 /** Parité web / Windows — mêmes groupes et libellés métier FR (réf. Sage). */
@@ -190,6 +200,8 @@ let message = "";
 let error = "";
 let moduleId: ModuleId = "accueil";
 let journalPorteSaisie = "";
+let formRelance: FormulaireRelanceApp | null = null;
+let prefillReglementApp: PrefillReglementApp | null = null;
 let tiersTypeNouveau = "fournisseur";
 let snap: Snapshot | null = null;
 let expireLe: string | null = null;
@@ -862,6 +874,13 @@ function moduleBody(): string {
     return `<h2>Échéances et retards</h2>
       <p class="hint">Jour de référence : <strong>${esc(data.jour || "—")}</strong>. Montants en devise native. L’USD s’affiche avant le CDF, avec la devise à côté du montant. Zéro : 0,00. Une échéance payée ou soldée sort des retards.</p>
       <div class="actions"><button type="button" id="btn-load-echeances" ${online ? "" : "disabled"}>Actualiser le suivi</button></div>
+      ${htmlSoldesEtRetards({
+        snap: s,
+        cache: data,
+        form: formRelance,
+        canWrite: canSaisirEcritures(user?.role),
+        esc,
+      })}
       <table><thead><tr><th>Type</th><th>Libellé</th><th>Échéance</th><th>Suivi</th><th class="num">Montant</th></tr></thead>
       <tbody>${lignes
         .map((e) => `<tr><td>${esc(e.type_echeance || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(e.date_echeance || "Échéance à préciser")}</td><td>${esc(e.suiviLibelle || "Échéance à préciser")}</td><td class="num">${moneyDev(Number(e.montant_principal || 0), e.devise || "CDF")}</td></tr>`)
@@ -1369,7 +1388,8 @@ function moduleBody(): string {
   }
 
   if (moduleId === "relances") {
-    return htmlRelances(s, esc, moneyDev);
+    moduleId = "echeances";
+    return moduleBody();
   }
 
   if (moduleId === "etats-suivi") {
@@ -1656,7 +1676,8 @@ function bindMenu() {
   const goMod = (el: Element) => {
     const id = (el as HTMLElement).getAttribute("data-mod") as ModuleId | null;
     if (!id) return;
-    moduleId = id;
+    moduleId = id === "relances" ? "echeances" : id;
+    if (moduleId !== "saisie-assistee") prefillReglementApp = null;
     menuOpen = false;
     error = "";
     message = "";
@@ -2407,6 +2428,69 @@ function bindAlignementEvents() {
     void loadEcheances(true);
   });
   if (moduleId === "echeances" && online && !echeancesCache && !echeancesEchec) void loadEcheances(false);
+  document.querySelectorAll(".btn-relancer-solde").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!snap) return;
+      const tiersId = (btn as HTMLElement).getAttribute("data-tiers") || "";
+      const devise = (btn as HTMLElement).getAttribute("data-devise") || "CDF";
+      const ligne = soldesTiersApp(snap).find((s) => s.tiersId === tiersId && s.devise === devise);
+      if (!ligne) return;
+      formRelance = formulaireDepuisSolde(ligne);
+      render();
+    });
+  });
+  document.querySelectorAll(".btn-relancer-retard").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!snap) return;
+      const origine = (btn as HTMLElement).getAttribute("data-origine") || "";
+      const id = (btn as HTMLElement).getAttribute("data-id") || "";
+      const devise = (btn as HTMLElement).getAttribute("data-devise") || "CDF";
+      const ligne = retardsApp(echeancesCache as never, snap).find(
+        (r) => r.origine === origine && r.origineId === id && r.devise === devise
+      );
+      if (!ligne) return;
+      formRelance = formulaireDepuisRetard(ligne);
+      render();
+    });
+  });
+  document.getElementById("btn-finaliser-relance")?.addEventListener("click", async () => {
+    if (!formRelance) return;
+    if (!online) {
+      error = "Internet requis pour finaliser la relance.";
+      render();
+      return;
+    }
+    const montant = nombreMontantAffiche(
+      (document.getElementById("relance-montant") as HTMLInputElement | null)?.value || formRelance.montant
+    );
+    const texte = (document.getElementById("relance-texte") as HTMLTextAreaElement | null)?.value || formRelance.texte;
+    const date = (document.getElementById("relance-date") as HTMLInputElement | null)?.value || formRelance.date;
+    const res = await api.request("/api/relances/finaliser", {
+      method: "POST",
+      body: JSON.stringify({
+        origine: formRelance.origine,
+        origineId: formRelance.origineId,
+        tiersId: formRelance.tiersId || null,
+        devise: formRelance.devise,
+        montant,
+        dateRelance: date,
+        joursRetard: formRelance.jours,
+        texte,
+        projetId: formRelance.projetId || null,
+        budgetLigneId: formRelance.budgetLigneId || null,
+      }),
+    });
+    if (!res.ok) {
+      error = res.data?.erreur || "Finalisation refusée.";
+      render();
+      return;
+    }
+    message = "Relance finalisée. Rien n’a été envoyé. Aucune pièce n’a été écrite.";
+    render();
+  });
+  document.getElementById("btn-regler-relance")?.addEventListener("click", () => {
+    void ouvrirReglementRelance();
+  });
   document.getElementById("btn-load-taux")?.addEventListener("click", () => {
     void loadTaux(true);
   });
@@ -2660,6 +2744,9 @@ function bindAlignementEvents() {
   });
   filtrerLignesBudget();
   filtrerBailleursSaisie();
+  if (moduleId === "saisie-assistee" && prefillReglementApp) {
+    appliquerPrefillSaisie(prefillReglementApp);
+  }
   document.getElementById("btn-rh-smig")?.addEventListener("click", () => {
     void loadSmig();
   });
@@ -2734,6 +2821,47 @@ function bindAlignementEvents() {
   document.getElementById("btn-lettrer-manuel")?.addEventListener("click", () => {
     void lettrerSelection();
   });
+}
+
+async function ouvrirReglementRelance() {
+  if (!formRelance) return;
+  const montant = nombreMontantAffiche(
+    (document.getElementById("relance-montant") as HTMLInputElement | null)?.value || formRelance.montant
+  );
+  if (online) {
+    const res = await api.request("/api/relances/controle-reglement", {
+      method: "POST",
+      body: JSON.stringify({
+        tiersId: formRelance.tiersId || undefined,
+        devise: formRelance.devise,
+        montant,
+        soldeOuvert: formRelance.soldeOuvert,
+        projetId: formRelance.projetId || undefined,
+        porte: formRelance.porte,
+      }),
+    });
+    if (!res.ok) {
+      error = res.data?.erreur || "Règlement refusé.";
+      render();
+      return;
+    }
+  }
+  prefillReglementApp = {
+    porte: formRelance.porte,
+    date: (document.getElementById("relance-date") as HTMLInputElement | null)?.value || formRelance.date,
+    libelle: `Règlement — ${formRelance.tiersNom}`,
+    montant,
+    devise: formRelance.devise,
+    projetId: formRelance.projetId,
+    budgetLigneId: formRelance.budgetLigneId,
+    tiersId: formRelance.tiersId,
+    nomOccasionnel: formRelance.nomOccasionnel || formRelance.tiersNom,
+    compteNumero: formRelance.compteNumero,
+  };
+  journalPorteSaisie = formRelance.porte;
+  moduleId = "saisie-assistee";
+  message = `Saisie préremplie : ${formRelance.montant} ${formRelance.devise}. Rien n’est écrit avant confirmation.`;
+  render();
 }
 
 async function loadEcheances(manuel: boolean) {
