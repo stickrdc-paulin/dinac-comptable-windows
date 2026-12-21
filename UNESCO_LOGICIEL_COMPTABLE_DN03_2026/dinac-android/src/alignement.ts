@@ -889,7 +889,33 @@ export function typeLigneEnregistre(ligne: {
   compte_prefixe?: string | null;
   comptePrefixe?: string | null;
 }): TypeLigneBudget | null {
+  const enregistre = String(ligne.type_ligne || ligne.typeLigne || "")
+    .trim()
+    .toLowerCase();
+  if (enregistre === "ressource" || enregistre === "depense") {
+    return enregistre;
+  }
   return typeLigneDepuisCompte(ligne.compte_prefixe || ligne.comptePrefixe);
+}
+
+function estRessourceCanonique(ligne: {
+  code?: string | null;
+  libelle?: string | null;
+}): boolean {
+  const code = String(ligne.code || "")
+    .trim()
+    .toUpperCase();
+  if (code === "RBAIL" || code === "RPROP") return true;
+  const libelle = String(ligne.libelle || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  return (
+    libelle === "ressources recues du bailleur" ||
+    libelle === "ressources propres de l organisation"
+  );
 }
 
 export function libelleTypeLigne(type: TypeLigneBudget | null): string {
@@ -900,12 +926,15 @@ export function libelleTypeLigne(type: TypeLigneBudget | null): string {
 
 export function estLigneRessourceBudget(ligne: {
   code?: string | null;
+  libelle?: string | null;
   compte_prefixe?: string | null;
   comptePrefixe?: string | null;
   type_ligne?: string | null;
   typeLigne?: string | null;
 }): boolean {
-  return typeLigneEnregistre(ligne) === "ressource";
+  return (
+    typeLigneEnregistre(ligne) === "ressource" && estRessourceCanonique(ligne)
+  );
 }
 
 export function estLigneDepenseBudget(ligne: {

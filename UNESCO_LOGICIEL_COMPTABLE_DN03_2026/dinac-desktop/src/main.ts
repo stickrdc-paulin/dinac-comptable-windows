@@ -968,7 +968,7 @@ function moduleBody(): string {
       (a) => a.type_axe === "projet" || a.type_axe === "fonds" || a.type_axe === "bailleur"
     );
     return `<h2>Budget prévisionnel</h2>
-      <p class="page-sub">Chaque projet peut avoir son propre budget. Le libellé, le projet, le type Ressource ou Dépense et les montants suffisent. Le compte OHADA est posé automatiquement. Les anciennes lignes restent lisibles par leur libellé. Exercice : <strong>${esc(b.exercice?.libelle || b.exercice?.code || "—")}</strong></p>
+      <p class="page-sub">Dès qu’un projet est créé, deux lignes de ressources existent : fonds reçus du bailleur, et ressources propres de l’organisation. Ensuite, on n’ajoute que des dépenses. Les montants des deux ressources restent modifiables. Aucun code de compte n’est demandé. Exercice : <strong>${esc(b.exercice?.libelle || b.exercice?.code || "—")}</strong></p>
       ${(() => {
         const n = lignes.filter((l) => !typeLigneEnregistre(l)).length;
         return n > 0
@@ -1002,7 +1002,7 @@ function moduleBody(): string {
         <div><label>Projet ou financement</label><select name="axeFinancementId" id="budget-axe" required><option value="">—</option>${axesBudget
           .map((a) => `<option value="${esc(a.id)}" data-type="${esc(a.type_axe)}">${esc(a.code)} — ${esc(a.libelle)}</option>`)
           .join("")}</select></div>
-        <div><label>Type</label><select name="typeLigne" id="budget-type" required><option value="">— Choisir —</option><option value="ressource">Ressource</option><option value="depense">Dépense</option></select></div>
+        <div><label>Type</label><select name="typeLigne" id="budget-type" required><option value="depense">Dépense</option></select></div>
         <div><label>Montant prévisionnel (USD)</label><input name="montantPrevisionnelUsd" id="budget-montant-usd" type="number" step="0.01" min="0" required value="0"/></div>
         <div><label>Montant prévisionnel (CDF)</label><input name="montantPrevisionnel" id="budget-montant" type="number" step="0.01" min="0" required value="0"/></div>
         <div style="display:flex;align-items:flex-end"><button type="submit">Enregistrer la ligne</button></div>
@@ -3928,7 +3928,13 @@ function bindWebParityEvents() {
       const typeBudget = document.getElementById("budget-type") as HTMLSelectElement | null;
       if (typeBudget) {
         const type = el.getAttribute("data-type") || "";
-        typeBudget.value = type === "ressource" || type === "depense" ? type : "";
+        if (type === "ressource") {
+          typeBudget.innerHTML = `<option value="ressource">Ressource</option>`;
+          typeBudget.value = "ressource";
+        } else {
+          typeBudget.innerHTML = `<option value="depense">Dépense</option>`;
+          typeBudget.value = "depense";
+        }
       }
       (document.getElementById("budget-montant-usd") as HTMLInputElement | null)!.value =
         el.getAttribute("data-montant-usd") || "0";
@@ -4075,9 +4081,10 @@ function bindWebParityEvents() {
     try {
       const fd = new FormData(fBudget);
       const id = String(fd.get("id") || "").trim();
-      const typeLigne = String(fd.get("typeLigne") || "");
+      const typeLu = String(fd.get("typeLigne") || "");
+      const typeLigne = id && typeLu === "ressource" ? "ressource" : "depense";
       if (typeLigne !== "ressource" && typeLigne !== "depense") {
-        error = "Choisir Ressource ou Dépense.";
+        error = "Choisir une ligne de dépense.";
         actionBusy = false;
         render();
         return;
