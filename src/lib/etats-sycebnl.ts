@@ -505,8 +505,28 @@ export async function getCompteExploitation(opts: PeriodeOpts) {
   const totalRessourcesUsd = roundMoney(
     lignesRessources.reduce((s, l) => s + l.montantUsd, 0)
   );
-  const soldeCdf = roundMoney(totalRessourcesCdf - totalChargesCdf);
-  const soldeUsd = roundMoney(totalRessourcesUsd - totalChargesUsd);
+  const ressourcesOperationsCdf = roundMoney(
+    lignesRessources
+      .filter((l) => !/^77/.test(l.numero))
+      .reduce((s, l) => s + l.montantCdf, 0)
+  );
+  const ressourcesOperationsUsd = roundMoney(
+    lignesRessources
+      .filter((l) => !/^77/.test(l.numero))
+      .reduce((s, l) => s + l.montantUsd, 0)
+  );
+  const chargesOperationsCdf = roundMoney(
+    lignesCharges
+      .filter((l) => !/^67/.test(l.numero))
+      .reduce((s, l) => s + l.montantCdf, 0)
+  );
+  const chargesOperationsUsd = roundMoney(
+    lignesCharges
+      .filter((l) => !/^67/.test(l.numero))
+      .reduce((s, l) => s + l.montantUsd, 0)
+  );
+  const soldeCdf = roundMoney(ressourcesOperationsCdf - chargesOperationsCdf);
+  const soldeUsd = roundMoney(ressourcesOperationsUsd - chargesOperationsUsd);
   const equilibre =
     Math.abs(soldeCdf) < 0.005 && Math.abs(soldeUsd) < 0.005;
   const detail = expliquerSoldeExploitation({
@@ -519,7 +539,7 @@ export async function getCompteExploitation(opts: PeriodeOpts) {
   return {
     titre: "Compte d’exploitation",
     norme:
-      "OHADA SYCEBNL — hors amort./dépréc. ; neutralité via 462 → 702 (App. 8). Montants natifs CDF | USD.",
+      "OHADA SYCEBNL — hors amort./dépréc. ; neutralité via 462 → 702 (App. 8). Les gains et pertes de change 77/67 restent visibles, hors solde des opérations. Montants natifs CDF | USD.",
     totalCharges: totalChargesCdf,
     totalRessources: totalRessourcesCdf,
     soldeOperations: soldeCdf,
@@ -979,6 +999,9 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
     lignes.reduce((s, l) => s + l.engagement, 0)
   );
   const totalRealise = roundMoney(lignes.reduce((s, l) => s + l.realisation, 0));
+  const totalRealiseUsd = roundMoney(
+    lignes.reduce((s, l) => s + l.realisationUsd, 0)
+  );
   const totalDisponible = roundMoney(
     lignes.reduce((s, l) => s + l.disponible, 0)
   );
@@ -997,12 +1020,13 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
     totalDecaissement,
     totalEngagement,
     totalRealise,
+    totalRealiseUsd,
     totalDisponible,
     totalEcart,
     tauxGlobal,
     sansBudget: lignes.length === 0,
     notes:
-      "Budget saisi en CDF. Le réalisé suit le projet et la ligne budgétaire choisie à la saisie. Les pièces déjà dans les livres sans ligne restent rattachées par projet et préfixe. CDF et USD restent séparés. Engagement dettes lu en CDF natif.",
+      "Budget saisi en CDF. Le réalisé CDF et le réalisé USD sont affichés séparément, sans contrevaleur. Le réalisé suit le projet et la ligne budgétaire choisie à la saisie. CDF et USD restent séparés. Engagement dettes lu en CDF natif.",
   };
 }
 

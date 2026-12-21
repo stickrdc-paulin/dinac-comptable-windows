@@ -92,7 +92,7 @@ export const COMPTES_PROJET_OFFICIELS: CompteProjetSeed[] = [
 export function isPrefixeRessourceEmploisRessources(numero: string): boolean {
   const n = String(numero || "");
   if (/^702/.test(n)) return false;
-  return /^(101|161|162|163|164|165|462|463|464|707|77)/.test(n);
+  return /^(101|161|162|163|164|165|462|463|464|707)/.test(n);
 }
 
 /** Nature ressource pour libellé App. 21 (FA/FB/FC/FD). */
@@ -102,7 +102,7 @@ export function natureRessourceApp21(numero: string): string {
   if (/^165/.test(n)) return "fonds affectés / non consommés (165) — fonds reçus";
   if (/^(161|162|462)/.test(n)) return "fonds bailleurs (161/162/462)";
   if (/^(163|463)/.test(n)) return "fonds contrepartie État (163/463)";
-  if (/^(164|464|707|77)/.test(n)) return "autres fonds (164/464/707/77)";
+  if (/^(164|464|707)/.test(n)) return "autres fonds (164/464/707)";
   if (/^(701|751)/.test(n)) return "legacy Stick 701/751 (à migrer)";
   return "ressource";
 }

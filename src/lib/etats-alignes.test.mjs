@@ -13,6 +13,8 @@ describe("fonds reçus alignés ER / projets", () => {
     assert.equal(isPrefixeRessourceEmploisRessources("101000"), true);
     assert.equal(isPrefixeRessourceEmploisRessources("702000"), false);
     assert.equal(isPrefixeRessourceEmploisRessources("462000"), true);
+    assert.equal(isPrefixeRessourceEmploisRessources("707000"), true);
+    assert.equal(isPrefixeRessourceEmploisRessources("776000"), false);
   });
 });
 
