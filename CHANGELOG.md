@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.83 — 21 déc. 2026
+- Saisie : le Validateur voit deux choix, **Écrire dans les livres** et **Placer au brouillard**. L’Ordonnateur a les mêmes choix. Le Préparateur reste au brouillard. Le Lecteur ne saisit pas.
+- L’écriture directe dans les livres est refusée au Préparateur, y compris par l’API. CDF et USD restent séparés. Les états SYCEBNL restent en place. Le brouillard reste disponible.
+- Cette version ne clôture pas 2026, ne touche pas la pièce 290888, ne supprime pas les comptes démo et ne fusionne pas `main`.
+
 ### 0.1.82 — 21 déc. 2026
 - États : l’export de la balance ne répond plus 409 après une charge USD. La neutralisation 462 → 702 se fait dans la devise de la charge. CDF et USD restent séparés. Les états SYCEBNL restent en place.
 - Journaux : un écran crée un journal. Le journal créé apparaît ensuite dans la Saisie assistée. VE, AC et TR restent hors porte.

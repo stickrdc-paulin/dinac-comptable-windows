@@ -33,6 +33,7 @@ function totauxPiece(lignes: LigneAssistee[] | undefined): string {
 
 export function SaisieAssisteeClient({
   canWrite,
+  peutEcrireDirect = false,
   journaux,
   journalInitial,
   comptesPiece,
@@ -51,6 +52,7 @@ export function SaisieAssisteeClient({
   recentes,
 }: {
   canWrite: boolean;
+  peutEcrireDirect?: boolean;
   journaux: { code: string; libelle: string }[];
   journalInitial?: string;
   comptesPiece: {
@@ -465,6 +467,7 @@ export function SaisieAssisteeClient({
           tauxVenteUsdInitial={tauxVenteUsdInitial}
           tauxDirectionUsdInitial={tauxDirectionUsdInitial}
           versBrouillard
+          peutEcrireDirect={peutEcrireDirect}
           masquerListe
         />
       ) : null}
@@ -496,7 +499,7 @@ export function SaisieAssisteeClient({
       {erreur ? <p className="error">{erreur}</p> : null}
       {message ? <p className="muted">{message}</p> : null}
       {!canWrite ? (
-        <p className="muted">Consultation seule. La saisie assistée est réservée à l’Ordonnateur, au Validateur et au Préparateur.</p>
+        <p className="muted">Consultation seule. Le Lecteur ne saisit pas. La saisie assistée est réservée à l’Ordonnateur, au Validateur et au Préparateur.</p>
       ) : null}
 
       {onglet === "brouillard" ? (

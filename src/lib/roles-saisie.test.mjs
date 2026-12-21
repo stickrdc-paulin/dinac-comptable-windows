@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  canEcrireDirectement,
+  canSaisirEcritures,
+} from "./roles.ts";
+
+test("le validateur et l’ordonnateur peuvent écrire dans les livres", () => {
+  assert.equal(canEcrireDirectement("validateur"), true);
+  assert.equal(canEcrireDirectement("administrateur"), true);
+});
+
+test("le préparateur saisit, sans écriture directe", () => {
+  assert.equal(canSaisirEcritures("saisie"), true);
+  assert.equal(canEcrireDirectement("saisie"), false);
+});
+
+test("le lecteur et le vérificateur ne saisissent pas", () => {
+  assert.equal(canSaisirEcritures("consultation"), false);
+  assert.equal(canEcrireDirectement("consultation"), false);
+  assert.equal(canSaisirEcritures("tresorerie"), false);
+  assert.equal(canEcrireDirectement("tresorerie"), false);
+});
