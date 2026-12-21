@@ -1,4 +1,6 @@
 import { AppFrame } from "@/components/AppFrame";
+import { getCurrentUser } from "@/lib/auth";
+import { canWriteComptes } from "@/lib/roles";
 import { getExerciceCourant } from "@/lib/exercice";
 import { query } from "@/lib/db";
 import { listEcrituresJournal, getTotauxJournal } from "@/lib/accounting";
@@ -13,6 +15,7 @@ export default async function JournauxPage({
 }: {
   searchParams: Promise<{ code?: string; debut?: string; fin?: string; q?: string }>;
 }) {
+  const user = await getCurrentUser();
   const sp = await searchParams;
   const exercice = await getExerciceCourant();
   const codeBrut = sp.code || "";
@@ -43,8 +46,8 @@ export default async function JournauxPage({
     <AppFrame>
       <h1>Journaux</h1>
       <p className="page-sub">
-        Consultation des écritures par journal et période — montant de chaque
-        pièce en résumé ; détail des comptes au clic
+        Consultation des écritures par journal et période. Un journal créé
+        apparaît ensuite dans la Saisie assistée. CDF et USD restent séparés.
       </p>
       <JournauxClient
         journaux={journauxVisiblesConsultation(journaux.rows)}
@@ -54,6 +57,7 @@ export default async function JournauxPage({
         dateDebut={dateDebut}
         dateFin={dateFin}
         recherche={sp.q || ""}
+        canWrite={user ? canWriteComptes(user.role) : false}
       />
     </AppFrame>
   );

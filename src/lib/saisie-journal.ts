@@ -24,6 +24,25 @@ export const LIBELLES_JOURNAUX_SAISIE: Record<string, string> = {
 
 const JOURNAUX_HORS_PORTE = new Set(["VE", "AC", "TR"]);
 
+export const TYPES_JOURNAL_CREATION = [
+  { id: "BANQUE", label: "Banque" },
+  { id: "CAISSE", label: "Caisse" },
+  { id: "MOBILE_MONEY", label: "Mobile Money" },
+  { id: "OD", label: "Opérations diverses" },
+  { id: "ACHAT", label: "Achats" },
+  { id: "VENTE", label: "Ventes" },
+] as const;
+
+export type TypeJournalCreation = (typeof TYPES_JOURNAL_CREATION)[number]["id"];
+
+export function estJournalHorsPorte(code: string): boolean {
+  return JOURNAUX_HORS_PORTE.has(codeJournal(code));
+}
+
+export function typeJournalCreationValide(type: string): type is TypeJournalCreation {
+  return TYPES_JOURNAL_CREATION.some((t) => t.id === type);
+}
+
 export type ModeJournal =
   | "reglement"
   | "paiement"
