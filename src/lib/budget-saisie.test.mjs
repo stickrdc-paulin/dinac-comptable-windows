@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  estCompteFondsOuSubvention,
   estLigneRessourceBudget,
   impactCdfPieceSurPrefixe,
   ligneAppartientAuProjet,
@@ -143,17 +142,12 @@ test("après le projet, toutes les lignes actives du projet restent proposées",
   );
 });
 
-test("Entrée et fonds : seules les lignes de ressources du projet", () => {
-  assert.equal(estCompteFondsOuSubvention("162000"), true);
-  assert.equal(estCompteFondsOuSubvention("462000"), true);
-  assert.equal(estCompteFondsOuSubvention("701000"), true);
-  assert.equal(estCompteFondsOuSubvention("401100"), false);
+test("Entrée : seules les lignes de ressources du projet", () => {
   assert.equal(estLigneRessourceBudget({ code: "QPAD", compte_prefixe: "702" }), false);
   const ressources = lignesProposeesPourSaisie({
     lignes: lignesProjet,
     axeProjetId: "prj-a",
     porteSaisie: "ENTREE",
-    compteContrepartie: "162000",
   }).map((l) => l.code);
   assert.deepEqual(ressources, [
     "FINV",
@@ -164,6 +158,8 @@ test("Entrée et fonds : seules les lignes de ressources du projet", () => {
     "164",
     "ARES",
   ]);
+  assert.equal(ressources.includes("ACH"), false);
+  assert.equal(ressources.includes("QPAD"), false);
   const achat = lignesProposeesPourSaisie({
     lignes: lignesProjet,
     axeProjetId: "prj-a",
@@ -174,14 +170,12 @@ test("Entrée et fonds : seules les lignes de ressources du projet", () => {
   assert.equal(
     receptionFondsExigeLigneRessource({
       porteSaisie: "ENTREE",
-      lignes: [{ compteNumero: "162000", credit: 1000 }],
     }),
     true
   );
   assert.equal(
     receptionFondsExigeLigneRessource({
       porteSaisie: "SORTIE",
-      lignes: [{ compteNumero: "162000", credit: 1000 }],
     }),
     false
   );

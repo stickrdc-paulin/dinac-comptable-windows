@@ -59,19 +59,14 @@ export async function assertLigneBudgetSaisie(piece: PieceBudgetSaisie) {
       "La ligne budgétaire doit appartenir au budget du projet choisi."
     );
   }
-  if (!piece.ligneFacultative && piece.porteSaisie === "ENTREE") {
-    const mouvements = await mouvementsPiece(piece.lignes);
-    if (
-      receptionFondsExigeLigneRessource({
-        porteSaisie: piece.porteSaisie,
-        lignes: mouvements,
-      }) &&
-      !estLigneRessourceBudget(ligne)
-    ) {
-      throw new Error(
-        "Pour une réception de fonds, choisir une ligne de ressources du projet."
-      );
-    }
+  if (
+    !piece.ligneFacultative &&
+    receptionFondsExigeLigneRessource({ porteSaisie: piece.porteSaisie }) &&
+    !estLigneRessourceBudget(ligne)
+  ) {
+    throw new Error(
+      "Sur la porte Entrée, choisir une ligne de ressources du projet."
+    );
   }
   return ligne;
 }

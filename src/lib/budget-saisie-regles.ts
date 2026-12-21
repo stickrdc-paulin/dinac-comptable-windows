@@ -72,24 +72,14 @@ export function lignesProposeesPourSaisie(opts: {
   const duProjet = lignesProposeesPourProjet(opts.lignes, opts.axeProjetId);
   const porte = String(opts.porteSaisie || "").trim().toUpperCase();
   if (porte !== "ENTREE") return duProjet;
-  if (!estCompteFondsOuSubvention(String(opts.compteContrepartie || ""))) {
-    return duProjet;
-  }
   return duProjet.filter((l) => estLigneRessourceBudget(l));
 }
 
 export function receptionFondsExigeLigneRessource(opts: {
   porteSaisie?: string | null;
-  lignes: Array<{ compteNumero?: string | null; credit?: number | null }>;
+  lignes?: Array<{ compteNumero?: string | null; credit?: number | null }>;
 }): boolean {
-  if (String(opts.porteSaisie || "").trim().toUpperCase() !== "ENTREE") {
-    return false;
-  }
-  return opts.lignes.some(
-    (l) =>
-      Number(l.credit || 0) > 0 &&
-      estCompteFondsOuSubvention(String(l.compteNumero || ""))
-  );
+  return String(opts.porteSaisie || "").trim().toUpperCase() === "ENTREE";
 }
 
 export function ligneAppartientAuProjet(

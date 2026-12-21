@@ -90,10 +90,7 @@ import {
   sensReglementEffectif,
   type ModeJournal,
 } from "@/lib/saisie-journal";
-import {
-  estCompteFondsOuSubvention,
-  lignesProposeesPourSaisie,
-} from "@/lib/budget-saisie-regles";
+import { lignesProposeesPourSaisie } from "@/lib/budget-saisie-regles";
 
 type Compte = {
   id: string;
@@ -465,19 +462,10 @@ export function EcrituresClient({
         })),
         axeProjetId,
         porteSaisie: achatCredit ? "ACHAT" : porteSaisie,
-        compteContrepartie: compteContrepartie?.numero || "",
       }),
-    [
-      budgetLignes,
-      axeProjetId,
-      achatCredit,
-      porteSaisie,
-      compteContrepartie,
-    ]
+    [budgetLignes, axeProjetId, achatCredit, porteSaisie]
   );
-  const receptionRessources =
-    porteSaisie === "ENTREE" &&
-    estCompteFondsOuSubvention(String(compteContrepartie?.numero || ""));
+  const receptionRessources = porteSaisie === "ENTREE";
   const typeTiersContrepartie = String(compteContrepartie?.numero || "").startsWith("40")
     ? "fournisseur"
     : String(compteContrepartie?.numero || "").startsWith("41")

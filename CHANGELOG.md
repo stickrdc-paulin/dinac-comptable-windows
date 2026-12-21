@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.94 — 21 déc. 2026
+- Porte Entrée : dès le choix du projet, la liste ne propose que les lignes de ressources actives (ARES, FADM, FINV, SUB, 701, 16500, 164, et les autres lignes de ressources). Les lignes de dépenses et la quote-part QPAD restent hors de cette porte.
+- Sortie, Diverses, Report et Achats à crédit gardent toutes les lignes actives du projet.
+- Cette version ne reclasse pas les réceptions 2025, ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas `main`.
+
 ### 0.1.93 — 21 déc. 2026
 - Saisie assistée : après le choix du projet, la liste propose de nouveau les lignes actives de ce projet, sur Entrée, Sortie, Diverses, Report et Achats à crédit.
 - Porte Entrée : quand la contrepartie est un compte de fonds ou de subvention, la liste ne propose que les lignes de ressources actives du projet (FINV, FADM, SUB, 701, 16500, 164, ARES, et les autres lignes de ressources). Les lignes de dépenses restent pour les sorties, les achats à crédit et les autres emplois. Les autres portes gardent toutes les lignes actives du projet.
@@ -534,6 +539,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.89 — 21 déc. 2026
+- Porte Entrée : la liste ne garde que les lignes de ressources du projet. Les lignes de dépenses et QPAD restent hors de cette porte.
+- Aligné sur le web 0.1.94. CDF et USD restent séparés.
+
 ### 0.1.88 — 21 déc. 2026
 - Saisie assistée : après le choix du projet, la liste propose les lignes actives de ce projet.
 - Porte Entrée : si la contrepartie est un compte de fonds ou de subvention, seules les lignes de ressources du projet sont proposées. Les autres portes et les achats à crédit gardent toutes les lignes actives.
@@ -618,6 +627,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.89 — 21 déc. 2026
+- Porte Entrée : la liste ne garde que les lignes de ressources du projet. Les lignes de dépenses et QPAD restent hors de cette porte.
+- Aligné sur le web 0.1.94. CDF et USD restent séparés.
 
 ### 0.1.88 — 21 déc. 2026
 - Saisie assistée : après le choix du projet, la liste propose les lignes actives de ce projet.
