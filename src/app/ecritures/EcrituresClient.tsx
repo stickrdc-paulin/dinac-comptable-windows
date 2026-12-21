@@ -30,6 +30,7 @@ import {
   isCompteRessource,
 } from "@/lib/sycebnl-rules.js";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
+import { refusMontantAuDelaSolde } from "@/lib/relances-suivi";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonCsv } from "@/components/BoutonCsv";
@@ -240,6 +241,7 @@ export function EcrituresClient({
   peutEcrireDirect = false,
   masquerListe = false,
   listeSeule = false,
+  prefillRelance = null,
 }: {
   comptes: Compte[];
   journaux: Journal[];
@@ -274,6 +276,18 @@ export function EcrituresClient({
   peutEcrireDirect?: boolean;
   masquerListe?: boolean;
   listeSeule?: boolean;
+  prefillRelance?: {
+    porte: "SORTIE" | "ENTREE";
+    tiersId?: string;
+    montant: string;
+    devise: "CDF" | "USD";
+    libelle: string;
+    date: string;
+    projetId?: string;
+    budgetLigneId?: string;
+    plafond: string;
+    jours: number;
+  } | null;
 }) {
   const router = useRouter();
   const journauxSaisie = journauxVisiblesSaisie(journaux).filter((j) => {
@@ -702,6 +716,32 @@ export function EcrituresClient({
       cancelled = true;
     };
   }, [ok]);
+
+  useEffect(() => {
+    if (!prefillRelance) return;
+    if (prefillRelance.date) setDateEcriture(prefillRelance.date);
+    if (prefillRelance.libelle) setLibelle(prefillRelance.libelle);
+    if (prefillRelance.devise) {
+      setDeviseSaisie(prefillRelance.devise);
+      setDeviseObligation(prefillRelance.devise);
+    }
+    if (prefillRelance.montant) {
+      setMontantObligation(prefillRelance.montant);
+      setMontantUnique(prefillRelance.montant);
+    }
+    if (prefillRelance.projetId) setAxeProjetId(prefillRelance.projetId);
+    if (prefillRelance.tiersId) {
+      setTiersChoisiId(prefillRelance.tiersId);
+      const choisi = tiers.find((t) => t.id === prefillRelance.tiersId);
+      if (choisi?.compte_id) setCompteReglementId(choisi.compte_id);
+    }
+  }, [prefillRelance, tiers]);
+
+  useEffect(() => {
+    if (!prefillRelance?.budgetLigneId) return;
+    if (prefillRelance.projetId && axeProjetId !== prefillRelance.projetId) return;
+    setBudgetLigneId(prefillRelance.budgetLigneId);
+  }, [prefillRelance, axeProjetId]);
 
   const previewSimple = useMemo(() => {
     if (modeSaisie !== "simple") return null;
@@ -1263,6 +1303,21 @@ export function EcrituresClient({
       peutEcrireDirect && submitter?.value === "livres";
     const posterBrouillard = versBrouillard && !ecrireDansLesLivres;
     try {
+      if (prefillRelance) {
+        const demande =
+          modeSaisie === "reglement"
+            ? Number(montantObligation || 0)
+            : Number(montantUnique || 0);
+        const refus = refusMontantAuDelaSolde(
+          demande,
+          Number(prefillRelance.plafond || 0),
+          prefillRelance.devise
+        );
+        if (refus) {
+          setErreur(refus);
+          return;
+        }
+      }
       if (!axeProjetId) {
         setErreur("Axe projet obligatoire sur chaque écriture.");
         return;
@@ -1661,6 +1716,19 @@ export function EcrituresClient({
     <>
       {listeSeule ? null : canWrite ? (
         <form className="panel saisie-form" onSubmit={soumettre}>
+          {prefillRelance ? (
+            <p className="okmsg" data-testid="prefill-relance">
+              Formulaire prérempli depuis une ligne en retard
+              {prefillRelance.jours
+                ? ` (${prefillRelance.jours} jour${prefillRelance.jours > 1 ? "s" : ""})`
+                : ""}
+              . Vérifiez le tiers, le montant{" "}
+              {formatMontantDevise(Number(prefillRelance.montant), prefillRelance.devise)},
+              le projet et la ligne, puis confirmez. Rien n’est écrit avant
+              confirmation. Le montant ne peut pas dépasser le solde ouvert{" "}
+              {formatMontantDevise(Number(prefillRelance.plafond), prefillRelance.devise)}.
+            </p>
+          ) : null}
           <h2>{achatCredit ? "Achat à crédit · SYCEBNL" : "Nouvelle écriture · SYCEBNL"}</h2>
           <div className="saisie-aide">
             <p>

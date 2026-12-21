@@ -1,6 +1,6 @@
 {
   "name": "dinac-comptable",
-  "version": "0.1.99",
+  "version": "0.1.100",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -22,7 +22,7 @@
     "test:piece-devises": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/piece-devises.test.mjs",
     "test:tri-tableau": "node --test src/lib/tri-tableau.test.mjs",
     "test:lettrage-auto": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/lettrage-auto.test.mjs",
-    "test:relances": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/relances-tiers.test.mjs",
+    "test:relances": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/relances-tiers.test.mjs src/lib/relances-suivi.test.mjs",
     "test:tiers-code": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/tiers-code.test.mjs",
     "test:etats-suivi": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/etats-suivi.test.mjs",
     "test:cloture-exercice": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/cloture-exercice.test.mjs",

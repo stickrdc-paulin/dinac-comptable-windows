@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { soldesRelance, texteRelance } from "./relances-tiers.ts";
+import { relanceAPreparer, soldesRelance, texteRelance } from "./relances-tiers.ts";
 
 test("un solde ouvert CDF reste en CDF, un solde USD reste en USD", () => {
   const soldes = soldesRelance(
@@ -82,6 +82,11 @@ test("un solde créditeur garde le mot créditeur", () => {
   });
   assert.match(texte, /20\.00 USD créditeur/);
   assert.equal(texte.includes("CDF débiteur"), false);
+});
+
+test("à partir de 30 jours, la relance est à préparer", () => {
+  assert.equal(relanceAPreparer(29), false);
+  assert.equal(relanceAPreparer(30), true);
 });
 
 test("un solde nul n’est pas relancé", () => {

@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.100 — 21 déc. 2026
+- Relances et Échéances et retards sont regroupés sur un seul suivi. Les soldes tiers encore ouverts y apparaissent, CDF ou USD, zéro 0,00. Le menu Relances reste un raccourci vers ce suivi.
+- Sur une ligne en retard, le logiciel propose le geste suivant, préremplit tiers, montant, devise, projet, ligne, date et jours de retard, puis permet de finaliser la relance. Si un règlement est nécessaire, la saisie s’ouvre préremplie. L’utilisateur confirme.
+- Un règlement est bloqué si la trésorerie est insuffisante, si les fonds du projet seraient dépassés par une pièce qui les consomme, ou si le montant dépasse le solde ouvert. Rien n’est envoyé. Aucune pièce n’est écrite sans confirmation.
+- Les achats à crédit en retard suivent le même geste. Part du web 0.1.99. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.99 — 21 déc. 2026
 - Saisie des écritures, porte Achats à crédit : la date d’échéance est obligatoire, avec le fournisseur, le projet et la ligne budgétaire de dépense.
 - À l’enregistrement ou à la validation, l’échéance part dans Échéances et retards pour le suivi des paiements. Une échéance payée ou soldée sort des retards.
