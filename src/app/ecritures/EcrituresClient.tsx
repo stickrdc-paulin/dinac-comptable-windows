@@ -10,6 +10,8 @@ import {
   cdfPourCouvrirUsd,
   DeviseCode,
   formatMontantDevise,
+  montantChampSaisie,
+  nombreMontantSaisi,
   soldeApresLignes,
   isBalancedNatifParDevise,
   lignesPositionsChangeReglement,
@@ -30,6 +32,7 @@ import {
   isCompteRessource,
 } from "@/lib/sycebnl-rules.js";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
+import { proposerLigneDepense, refusMontantAuDelaSolde } from "@/lib/relances-suivi";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonCsv } from "@/components/BoutonCsv";
@@ -129,6 +132,7 @@ function DispoTresoLignes({
   apresUsd,
   montrerApres,
   treso = true,
+  pret = true,
 }: {
   actuelCdf: number;
   actuelUsd: number;
@@ -136,7 +140,18 @@ function DispoTresoLignes({
   apresUsd: number;
   montrerApres: boolean;
   treso?: boolean;
+  pret?: boolean;
 }) {
+  if (!pret) {
+    return (
+      <div
+        className="muted saisie-dispo"
+        data-testid={treso ? "disponible-treso" : "solde-compte"}
+      >
+        Disponible en cours de lecture…
+      </div>
+    );
+  }
   return (
     <div
       className="muted saisie-dispo"
@@ -240,6 +255,7 @@ export function EcrituresClient({
   peutEcrireDirect = false,
   masquerListe = false,
   listeSeule = false,
+  prefillRelance = null,
 }: {
   comptes: Compte[];
   journaux: Journal[];
@@ -274,6 +290,20 @@ export function EcrituresClient({
   peutEcrireDirect?: boolean;
   masquerListe?: boolean;
   listeSeule?: boolean;
+  prefillRelance?: {
+    porte: "SORTIE" | "ENTREE";
+    tiersId?: string;
+    nomOccasionnel?: string;
+    compteId?: string;
+    montant: string;
+    devise: "CDF" | "USD";
+    libelle: string;
+    date: string;
+    projetId?: string;
+    budgetLigneId?: string;
+    plafond: string;
+    jours: number;
+  } | null;
 }) {
   const router = useRouter();
   const journauxSaisie = journauxVisiblesSaisie(journaux).filter((j) => {
@@ -371,6 +401,7 @@ export function EcrituresClient({
     "meme" | "autre" | "mixte"
   >("meme");
   const [soldesTreso, setSoldesTreso] = useState<Record<string, number>>({});
+  const [soldesTresoPrets, setSoldesTresoPrets] = useState(false);
   const modeSaisie: ModeSaisie = modeSaisieDepuisJournal(modeJournal);
   const sensPiece = sensReglementEffectif(journalCode, sensReglement);
   const libellesPiece = libellesChoixComptes(journalCode, sensReglement);
@@ -568,10 +599,8 @@ export function EcrituresClient({
   }
 
   useEffect(() => {
-    if (
-      budgetLigneId &&
-      !lignesBudgetProjet.some((l) => l.id === budgetLigneId)
-    ) {
+    if (!budgetLigneId || lignesBudgetProjet.length === 0) return;
+    if (!lignesBudgetProjet.some((l) => l.id === budgetLigneId)) {
       setBudgetLigneId("");
     }
   }, [budgetLigneId, lignesBudgetProjet]);
@@ -587,7 +616,7 @@ export function EcrituresClient({
       setJournalCode(journalImposePorte(porteSaisie));
       setModeJournal(modePorteSaisie(porteSaisie));
       setSensReglement(sensPorteSaisie(porteSaisie));
-      setCompteReglementId("");
+      if (!prefillRelance) setCompteReglementId("");
       setReglementEtendu(false);
       setSourcesExtra([]);
       setBeneficiairesExtra([]);
@@ -607,7 +636,7 @@ export function EcrituresClient({
       setBeneficiairesExtra([]);
       setMontantTresoReglement("");
     }
-  }, [journalInitial, journaux, porteSaisie, achatCredit]);
+  }, [journalInitial, journaux, porteSaisie, achatCredit, prefillRelance]);
 
   useEffect(() => {
     if (modeJournal !== "reglement" && modeJournal !== "paiement" && modeJournal !== "encaissement") {
@@ -694,6 +723,7 @@ export function EcrituresClient({
           map[id] = cdf;
         }
         setSoldesTreso(map);
+        setSoldesTresoPrets(true);
       } catch {
         /* ignore */
       }
@@ -703,9 +733,63 @@ export function EcrituresClient({
     };
   }, [ok]);
 
+  useEffect(() => {
+    if (!prefillRelance) return;
+    if (prefillRelance.date) setDateEcriture(prefillRelance.date);
+    if (prefillRelance.libelle) setLibelle(prefillRelance.libelle);
+    if (prefillRelance.devise) {
+      setDeviseSaisie(prefillRelance.devise);
+      setDeviseObligation(prefillRelance.devise);
+    }
+    if (prefillRelance.montant) {
+      const plafond = Number(prefillRelance.plafond || prefillRelance.montant);
+      const demande = Number(prefillRelance.montant);
+      const borne =
+        plafond > 0 && demande > plafond
+          ? Number(prefillRelance.plafond)
+          : demande;
+      setMontantObligation(montantChampSaisie(borne));
+      setMontantUnique(montantChampSaisie(borne));
+    }
+    if (prefillRelance.projetId) setAxeProjetId(prefillRelance.projetId);
+    if (prefillRelance.tiersId) {
+      setTiersChoisiId(prefillRelance.tiersId);
+      setNomOccasionnel("");
+    } else if (prefillRelance.nomOccasionnel) {
+      setTiersChoisiId("");
+      setNomOccasionnel(prefillRelance.nomOccasionnel);
+    }
+    const choisi = prefillRelance.tiersId
+      ? tiers.find((t) => t.id === prefillRelance.tiersId)
+      : undefined;
+    const compte =
+      prefillRelance.compteId || choisi?.compte_id || "";
+    if (compte) setCompteReglementId(compte);
+  }, [prefillRelance, tiers, porteSaisie, journalCode]);
+
+  useEffect(() => {
+    if (!prefillRelance) return;
+    if (prefillRelance.projetId && axeProjetId !== prefillRelance.projetId) return;
+    if (prefillRelance.budgetLigneId) {
+      setBudgetLigneId(prefillRelance.budgetLigneId);
+      return;
+    }
+    const proposee = proposerLigneDepense({
+      projetId: prefillRelance.projetId || axeProjetId,
+      lignes: budgetLignes,
+    });
+    if (proposee) setBudgetLigneId(proposee.id);
+  }, [prefillRelance, axeProjetId, budgetLignes]);
+
+  useEffect(() => {
+    if (!prefillRelance) return;
+    const champ = document.querySelector("[data-testid='montant-obligation']");
+    champ?.scrollIntoView({ block: "center" });
+  }, [prefillRelance, montantObligation]);
+
   const previewSimple = useMemo(() => {
     if (modeSaisie !== "simple") return null;
-    if (!compteDebitId || !compteCreditId || !(Number(montantUnique) > 0)) {
+    if (!compteDebitId || !compteCreditId || !(nombreMontantSaisi(montantUnique) > 0)) {
       return null;
     }
     try {
@@ -714,7 +798,7 @@ export function EcrituresClient({
         compteCreditId,
         deviseDebit,
         deviseCredit,
-        montant: Number(montantUnique),
+        montant: nombreMontantSaisi(montantUnique),
         deviseSaisie,
         tauxAchatUsd: Number(tauxAchatUsd) || 0,
         tauxVenteUsd: Number(tauxVenteUsd) || 0,
@@ -763,7 +847,7 @@ export function EcrituresClient({
   ]);
 
   const montantsReglementEffectifs = useMemo(() => {
-    const obligation = roundMoney(Number(montantObligation || 0));
+    const obligation = roundMoney(nombreMontantSaisi(montantObligation));
     const taux = Number(tauxDirectionUsd) || 0;
     if (!(obligation > 0) || !(taux > 0)) {
       return { cdf: 0, usd: 0 };
@@ -806,7 +890,7 @@ export function EcrituresClient({
   const previewReglement = useMemo(() => {
     if (modeSaisie !== "reglement") return null;
     if (!compteReglementId || !compteTresoReglementId) return null;
-    if (!(Number(montantObligation) > 0)) return null;
+    if (!(nombreMontantSaisi(montantObligation) > 0)) return null;
     if (!(Number(tauxDirectionUsd) > 0)) return null;
     try {
       return buildLignesReglement({
@@ -815,7 +899,7 @@ export function EcrituresClient({
         compteChangeUsdId: idCompteNumero("478100"),
         compteChangeCdfId: idCompteNumero("478200"),
         sens: sensPiece,
-        montantObligation: Number(montantObligation),
+        montantObligation: nombreMontantSaisi(montantObligation),
         deviseObligation,
         montantCdf: montantsReglementEffectifs.cdf,
         montantUsd: montantsReglementEffectifs.usd,
@@ -934,7 +1018,7 @@ export function EcrituresClient({
     if (
       !compteReglementId ||
       !compteTresoReglementId ||
-      !(Number(montantObligation) > 0)
+      !(nombreMontantSaisi(montantObligation) > 0)
     ) {
       setErreur(
         libellesPiece.avantLigne
@@ -1154,6 +1238,7 @@ export function EcrituresClient({
   }, [modeSaisie, compteDebitId, compteCreditId, lignes, comptes]);
 
   const alerteFonds = useMemo(() => {
+    if (!soldesTresoPrets) return [];
     const avis: string[] = [];
     const check = (
       compte: Compte | null | undefined,
@@ -1222,6 +1307,7 @@ export function EcrituresClient({
     lignes,
     comptes,
     soldesTreso,
+    soldesTresoPrets,
     lignesReglementEffectives,
   ]);
 
@@ -1263,6 +1349,21 @@ export function EcrituresClient({
       peutEcrireDirect && submitter?.value === "livres";
     const posterBrouillard = versBrouillard && !ecrireDansLesLivres;
     try {
+      if (prefillRelance) {
+        const demande =
+          modeSaisie === "reglement"
+            ? nombreMontantSaisi(montantObligation)
+            : nombreMontantSaisi(montantUnique);
+        const refus = refusMontantAuDelaSolde(
+          demande,
+          Number(prefillRelance.plafond || 0),
+          prefillRelance.devise
+        );
+        if (refus) {
+          setErreur(refus);
+          return;
+        }
+      }
       if (!axeProjetId) {
         setErreur("Axe projet obligatoire sur chaque écriture.");
         return;
@@ -1348,6 +1449,12 @@ export function EcrituresClient({
           );
           return;
         }
+        if (!soldesTresoPrets) {
+          setErreur(
+            "Le disponible des comptes n’est pas encore lu. Attendez l’affichage avant de confirmer."
+          );
+          return;
+        }
         if (alerteFonds.length > 0) {
           setErreur(
             `Fonds insuffisants : ${alerteFonds.join(" ; ")}. Corrigez le montant ou le compte de trésorerie.`
@@ -1420,7 +1527,7 @@ export function EcrituresClient({
           setErreur("La contrepartie doit être un compte différent.");
           return;
         }
-        const m = roundMoney(Number(montantUnique || 0));
+        const m = roundMoney(nombreMontantSaisi(montantUnique));
         if (!(m > 0)) {
           setErreur("Saisir une somme supérieure à zéro.");
           return;
@@ -1439,6 +1546,12 @@ export function EcrituresClient({
         }
         if (alerteRessourceAuDebit) {
           setErreur(alerteRessourceAuDebit);
+          return;
+        }
+        if (!soldesTresoPrets) {
+          setErreur(
+            "Le disponible des comptes n’est pas encore lu. Attendez l’affichage avant de confirmer."
+          );
           return;
         }
         if (alerteFonds.length > 0) {
@@ -1530,6 +1643,12 @@ export function EcrituresClient({
           setErreur(alerteRessourceAuDebit);
           return;
         }
+        if (!soldesTresoPrets) {
+          setErreur(
+            "Le disponible des comptes n’est pas encore lu. Attendez l’affichage avant de confirmer."
+          );
+          return;
+        }
         if (alerteFonds.length > 0) {
           setErreur(
             `Fonds insuffisants : ${alerteFonds.join(" ; ")}. Corrigez le montant ou le compte de trésorerie.`
@@ -1601,7 +1720,7 @@ export function EcrituresClient({
                   sens: sensPiece,
                   compteContrepartieId: compteReglementId,
                   compteTresoId: compteTresoReglementId,
-                  montantObligation: Number(montantObligation),
+                  montantObligation: nombreMontantSaisi(montantObligation),
                   deviseObligation,
                   montantCdf: montantsReglementEffectifs.cdf,
                   montantUsd: montantsReglementEffectifs.usd,
@@ -1661,6 +1780,19 @@ export function EcrituresClient({
     <>
       {listeSeule ? null : canWrite ? (
         <form className="panel saisie-form" onSubmit={soumettre}>
+          {prefillRelance ? (
+            <p className="okmsg" data-testid="prefill-relance">
+              Formulaire prérempli depuis une ligne en retard
+              {prefillRelance.jours
+                ? ` (${prefillRelance.jours} jour${prefillRelance.jours > 1 ? "s" : ""})`
+                : ""}
+              . Vérifiez le tiers, le compte à payer, le montant{" "}
+              {formatMontantDevise(Number(prefillRelance.montant), prefillRelance.devise)},
+              le projet et la ligne, puis confirmez. Rien n’est écrit avant
+              confirmation. Le montant ne peut pas dépasser le solde ouvert{" "}
+              {formatMontantDevise(Number(prefillRelance.plafond), prefillRelance.devise)}.
+            </p>
+          ) : null}
           <h2>{achatCredit ? "Achat à crédit · SYCEBNL" : "Nouvelle écriture · SYCEBNL"}</h2>
           <div className="saisie-aide">
             <p>
@@ -1824,6 +1956,7 @@ export function EcrituresClient({
                 Ligne budgétaire (obligatoire)
                 <select
                   required
+                  data-testid="ligne-budgetaire"
                   value={budgetLigneId}
                   onChange={(e) => setBudgetLigneId(e.target.value)}
                 >
@@ -2141,6 +2274,7 @@ export function EcrituresClient({
                           apresUsd={apres.usd}
                           montrerApres={!!previewSimple}
                           treso={estCompteTreso(c)}
+                          pret={soldesTresoPrets}
                         />
                       </div>
                     );
@@ -2240,6 +2374,7 @@ export function EcrituresClient({
                       apresUsd={apres.usd}
                       montrerApres={!!previewChange}
                       treso={cChange ? estCompteTreso(cChange) : true}
+                      pret={soldesTresoPrets}
                     />
                   );
                 })()
@@ -2544,6 +2679,7 @@ export function EcrituresClient({
                 {libellesPiece.montant}
                 <input
                   className="num"
+                  data-testid="montant-obligation"
                   inputMode="decimal"
                   required={modeSaisie === "reglement"}
                   disabled={modeSaisie !== "reglement"}
@@ -2555,6 +2691,7 @@ export function EcrituresClient({
               <label>
                 {libellesPiece.devise}
                 <select
+                  data-testid="devise-obligation"
                   value={deviseObligation}
                   onChange={(e) =>
                     setDeviseObligation(normalizeDevise(e.target.value))
@@ -2644,6 +2781,7 @@ export function EcrituresClient({
                       apresUsd={apres.usd}
                       montrerApres={!!previewReglement}
                       treso={cTreso ? estCompteTreso(cTreso) : true}
+                      pret={soldesTresoPrets}
                     />
                   );
                 })()
@@ -2672,6 +2810,7 @@ export function EcrituresClient({
                         apresUsd={apres.usd}
                         montrerApres={!!previewReglement}
                         treso={estCompteTreso(cContre)}
+                        pret={soldesTresoPrets}
                       />
                     </div>
                   );
@@ -2950,6 +3089,7 @@ export function EcrituresClient({
                       apresUsd={apres.usd}
                       montrerApres={aMouvement}
                       treso={c ? estCompteTreso(c) : false}
+                      pret={soldesTresoPrets}
                     />
                   </div>
                 );

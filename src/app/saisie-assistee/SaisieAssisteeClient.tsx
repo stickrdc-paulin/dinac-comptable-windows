@@ -19,6 +19,7 @@ import {
   typeLigneEnregistre,
 } from "@/lib/budget-saisie-regles";
 import { EcrituresClient } from "@/app/ecritures/EcrituresClient";
+import type { PrefillSaisie } from "@/lib/relances-suivi";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonCsv } from "@/components/BoutonCsv";
 import {
@@ -53,6 +54,7 @@ export function SaisieAssisteeClient({
   journalInitial,
   porteInitiale,
   achatCreditInitial = false,
+  prefillRelance = null,
   role,
   comptesPiece,
   axes,
@@ -78,6 +80,7 @@ export function SaisieAssisteeClient({
   journalInitial?: string;
   porteInitiale?: string;
   achatCreditInitial?: boolean;
+  prefillRelance?: PrefillSaisie | null;
   role?: string;
   comptesPiece: {
     id: string;
@@ -628,6 +631,7 @@ export function SaisieAssisteeClient({
           versBrouillard
           peutEcrireDirect={peutEcrireDirect}
           masquerListe
+          prefillRelance={prefillRelance}
         />
       ) : null}
       {!porteChoisie && !achatCredit ? (

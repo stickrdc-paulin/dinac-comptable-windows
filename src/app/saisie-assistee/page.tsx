@@ -21,6 +21,7 @@ import {
   sqlPieceProjetAutorise,
 } from "@/lib/droits-projets";
 import { listProjetBailleurs } from "@/lib/projet-bailleurs";
+import { lirePrefillSaisie } from "@/lib/relances-suivi";
 import { SaisieAssisteeClient } from "./SaisieAssisteeClient";
 
 export const dynamic = "force-dynamic";
@@ -28,14 +29,33 @@ export const dynamic = "force-dynamic";
 export default async function SaisieAssisteePage({
   searchParams,
 }: {
-  searchParams: Promise<{ journal?: string; porte?: string; parcours?: string }>;
+  searchParams: Promise<{
+    journal?: string;
+    porte?: string;
+    parcours?: string;
+    tiersId?: string;
+    nomOccasionnel?: string;
+    compteId?: string;
+    montant?: string;
+    devise?: string;
+    libelle?: string;
+    date?: string;
+    projetId?: string;
+    budgetLigneId?: string;
+    plafond?: string;
+    jours?: string;
+    depuis?: string;
+  }>;
 }) {
   const user = await getCurrentUser();
   const sp = await searchParams;
+  const prefillRelance = lirePrefillSaisie(sp);
   const achatCreditDemande = String(sp.parcours || "") === "achat-credit";
   const porteDemandee = achatCreditDemande
     ? ""
-    : porteSaisieDepuisCode(sp.porte || sp.journal || "");
+    : porteSaisieDepuisCode(
+        prefillRelance?.porte || sp.porte || sp.journal || ""
+      );
   await ensureSycebnlSchema();
   const exercice = await getExerciceCourant();
   if (exercice?.id) await ensureBudgetSeed(exercice.id);
@@ -279,6 +299,7 @@ export default async function SaisieAssisteePage({
         journalInitial={sp.journal || ""}
         porteInitiale={porteDemandee || sp.porte || ""}
         achatCreditInitial={achatCreditDemande}
+        prefillRelance={prefillRelance}
         role={user?.role || ""}
         comptesPiece={comptes.rows}
         axes={axesVisibles}

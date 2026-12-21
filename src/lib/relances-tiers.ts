@@ -21,11 +21,21 @@ export type SoldeRelance = {
   jours: number;
 };
 
-function joursEntre(debut: string, fin: string): number {
+export const SEUIL_RELANCE_JOURS = 30;
+
+export function joursEntre(debut: string, fin: string): number {
   const a = Date.parse(`${debut}T00:00:00Z`);
   const b = Date.parse(`${fin}T00:00:00Z`);
   if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return 0;
   return Math.round((b - a) / 86400000);
+}
+
+export function joursRetardEcheance(dateEcheance: string, aujourdhui: string): number {
+  return joursEntre(dateEcheance, aujourdhui);
+}
+
+export function relanceAPreparer(jours: number): boolean {
+  return Number(jours || 0) >= SEUIL_RELANCE_JOURS;
 }
 
 export function texteRelance(opts: {
@@ -50,6 +60,38 @@ export function texteRelance(opts: {
     "Ce texte prépare la relance. Il n’envoie rien et ne lettre aucun mouvement.",
     "Les montants CDF et USD restent séparés.",
   ].join("\n");
+}
+
+export function texteRelanceEcheance(opts: {
+  tiers: string;
+  libelle: string;
+  devise: DeviseCode;
+  montant: number;
+  dateEcheance: string;
+  jours: number;
+  aujourdhui: string;
+  projet?: string;
+  ligne?: string;
+}): string {
+  const montant = Math.abs(roundMoney(opts.montant)).toFixed(2);
+  const lignes = [
+    "DINAC — texte de relance",
+    `Au ${opts.aujourdhui}`,
+    "",
+    opts.tiers,
+    opts.libelle,
+    `Montant encore dû : ${montant} ${opts.devise}`,
+    `Date d’échéance : ${opts.dateEcheance || "à préciser"}`,
+    `Jours de retard : ${opts.jours}`,
+  ];
+  if (opts.projet) lignes.push(`Projet : ${opts.projet}`);
+  if (opts.ligne) lignes.push(`Ligne budgétaire : ${opts.ligne}`);
+  lignes.push(
+    "",
+    "Ce texte prépare la relance. Il n’envoie rien et n’écrit aucune pièce.",
+    "Les montants CDF et USD restent séparés."
+  );
+  return lignes.join("\n");
 }
 
 export function soldesRelance(

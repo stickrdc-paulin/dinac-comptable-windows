@@ -45,6 +45,13 @@ const FAQ = [
           date d’échéance ; elle apparaît ici pour le suivi des paiements.
           Une échéance payée ou soldée sort des retards. Un achat déjà
           présent sans date reste visible avec « Échéance à préciser ».
+          Les soldes tiers encore ouverts apparaissent sur le même écran.
+          Sur une ligne en retard, le logiciel propose Relancer, puis
+          Finaliser la relance ou Régler. Le formulaire reprend le tiers,
+          le montant, la devise, le projet, la ligne, la date et les jours
+          de retard. Un règlement est bloqué si la trésorerie est
+          insuffisante ou si le montant dépasse le solde ouvert. Rien n’est
+          envoyé. Aucune pièce n’est écrite sans confirmation.
         </p>
       </>
     ),
@@ -153,14 +160,13 @@ const FAQ = [
     corps: (
       <>
         <p>
-          Menu <Link href="/relances">Relances</Link> : soldes encore
-          ouverts des tiers, d’après les mouvements non lettrés du tiers
-          ou de son compte collectif, lorsque ce compte n’est utilisé que
-          par ce tiers. CDF et USD restent séparés. L’écran
-          prépare un texte de relance. Il n’envoie rien, n’écrit aucune
-          pièce et ne lettre rien.
-          Un solde ancien de 30 jours ou plus est signalé pour préparer une
-          relance.
+          Le menu <Link href="/relances">Relances</Link> ouvre le même
+          suivi que <Link href="/echeances">Échéances et retards</Link>,
+          à la liste des soldes tiers encore ouverts. CDF et USD restent
+          séparés. Un solde ancien de 30 jours ou plus propose de relancer.
+          Le texte est préparé, puis finalisé sans envoi. Si un règlement
+          est nécessaire, la saisie s’ouvre préremplie et attend la
+          confirmation.
         </p>
       </>
     ),
