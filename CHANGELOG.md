@@ -13,6 +13,10 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.91 — 21 déc. 2026
+- Auxiliaire : le code d’un nouveau tiers est automatique et progressif, séparé pour chaque type. Il suit le dernier code de cette série. Les fiches déjà enregistrées ne sont pas renumérotées.
+- Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas `main`.
+
 ### 0.1.90 — 21 déc. 2026
 - Paiement : dès que le compte fournisseur est choisi, la liste montre les fournisseurs enregistrés dans l’auxiliaire tiers. Un nom occasionnel peut être saisi sans fiche permanente. Ce nom figure sur la pièce.
 - La Saisie assistée s’ouvre sur Entrée, Sortie, Diverses et Report. La porte filtre les comptes et le parcours. Le journal reste un attribut de la pièce.
@@ -521,6 +525,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.86 — 21 déc. 2026
+- Auxiliaire : le code d’un nouveau tiers est automatique et progressif, séparé pour chaque type. Les fiches déjà enregistrées ne sont pas renumérotées.
+- Aligné sur le web 0.1.91. CDF et USD restent séparés.
+
 ### 0.1.85 — 21 déc. 2026
 - Paiement : la liste montre les fournisseurs enregistrés dans l’auxiliaire tiers. Un nom occasionnel peut figurer sur la pièce sans fiche permanente.
 - Saisie assistée : portes Entrée, Sortie, Diverses et Report. La porte filtre les comptes et le parcours.
@@ -592,6 +600,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.86 — 21 déc. 2026
+- Auxiliaire : le code d’un nouveau tiers est automatique et progressif, séparé pour chaque type.
+- Aligné sur le web 0.1.91. CDF et USD restent séparés.
 
 ### 0.1.85 — 21 déc. 2026
 - Paiement : la liste montre les fournisseurs enregistrés dans l’auxiliaire tiers. Un nom occasionnel peut figurer sur la pièce sans fiche permanente.

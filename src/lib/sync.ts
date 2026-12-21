@@ -8,6 +8,7 @@ import {
 } from "./roles";
 import { createEcritureEquilibree } from "./accounting";
 import { CANAL_JOURNAL } from "./canal-journal";
+import { prochainCodeTiers } from "./tiers";
 
 export type SyncOp = {
   client_op_id: string;
@@ -593,45 +594,75 @@ export async function applyTiersOp(
   try {
     if (action === "create") {
       const id = asString(p.id) || null;
-      const code = asString(p.code);
       const nom = asString(p.nom);
       const typeTiers = asString(p.type_tiers || "autre");
-      if (!code || !nom) {
+      let code = asString(p.code);
+      if (!nom) {
         return {
           client_op_id: clientOpId,
           status: "rejected",
-          message: "code et nom requis.",
+          message: "nom requis.",
         };
       }
-      const res = await query(
-        id
-          ? `INSERT INTO tiers (id, code, nom, type_tiers, compte_id, telephone, email, actif)
-             VALUES ($1::uuid, $2, $3, $4, $5::uuid, $6, $7, $8)
-             RETURNING id`
-          : `INSERT INTO tiers (code, nom, type_tiers, compte_id, telephone, email, actif)
-             VALUES ($1, $2, $3, $4::uuid, $5, $6, $7)
-             RETURNING id`,
-        id
-          ? [
-              id,
-              code,
-              nom,
-              typeTiers,
-              p.compte_id || null,
-              p.telephone || null,
-              p.email || null,
-              p.actif !== false,
-            ]
-          : [
-              code,
-              nom,
-              typeTiers,
-              p.compte_id || null,
-              p.telephone || null,
-              p.email || null,
-              p.actif !== false,
-            ]
-      );
+      if (!code) {
+        const existants = await query<{ code: string; type_tiers: string }>(
+          `SELECT code, type_tiers FROM tiers`
+        );
+        code = prochainCodeTiers(typeTiers, existants.rows);
+      }
+      let res: { rows: { id: string }[] } | null = null;
+      for (let essai = 0; essai < 8; essai += 1) {
+        try {
+          res = await query<{ id: string }>(
+            id
+              ? `INSERT INTO tiers (id, code, nom, type_tiers, compte_id, telephone, email, actif)
+                 VALUES ($1::uuid, $2, $3, $4, $5::uuid, $6, $7, $8)
+                 RETURNING id`
+              : `INSERT INTO tiers (code, nom, type_tiers, compte_id, telephone, email, actif)
+                 VALUES ($1, $2, $3, $4::uuid, $5, $6, $7)
+                 RETURNING id`,
+            id
+              ? [
+                  id,
+                  code,
+                  nom,
+                  typeTiers,
+                  p.compte_id || null,
+                  p.telephone || null,
+                  p.email || null,
+                  p.actif !== false,
+                ]
+              : [
+                  code,
+                  nom,
+                  typeTiers,
+                  p.compte_id || null,
+                  p.telephone || null,
+                  p.email || null,
+                  p.actif !== false,
+                ]
+          );
+          break;
+        } catch (e: unknown) {
+          const msg = e instanceof Error ? e.message : "";
+          if (!/unique|duplicate/i.test(msg)) throw e;
+          const existants = await query<{ code: string; type_tiers: string }>(
+            `SELECT code, type_tiers FROM tiers`
+          );
+          const pris = existants.rows.some(
+            (row) => String(row.code || "").trim().toUpperCase() === code.toUpperCase()
+          );
+          if (!pris) throw e;
+          code = prochainCodeTiers(typeTiers, existants.rows);
+        }
+      }
+      if (!res) {
+        return {
+          client_op_id: clientOpId,
+          status: "rejected",
+          message: "Code tiers indisponible.",
+        };
+      }
       await recordOp(clientOpId, user.id, "tiers", "create", res.rows[0].id);
       return { client_op_id: clientOpId, status: "applied", entite_id: res.rows[0].id };
     }

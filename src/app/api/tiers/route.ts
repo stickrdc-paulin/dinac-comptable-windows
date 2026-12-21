@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { canWriteMetier } from "@/lib/roles";
 import { query } from "@/lib/db";
-import { isTiersType } from "@/lib/tiers";
+import { isTiersType, prochainCodeTiers } from "@/lib/tiers";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -28,38 +28,45 @@ export async function POST(req: Request) {
     return NextResponse.json({ erreur: "Droit insuffisant." }, { status: 403 });
   }
   const body = await req.json().catch(() => null);
-  const code = String(body?.code || "").trim().toUpperCase();
   const nom = String(body?.nom || "").trim();
   const typeTiers = String(body?.typeTiers || body?.type_tiers || "");
   const compteId = body?.compteId ? String(body.compteId) : null;
   const telephone = body?.telephone ? String(body.telephone) : null;
   const email = body?.email ? String(body.email) : null;
 
-  if (!code || !nom || !isTiersType(typeTiers)) {
+  if (!nom || !isTiersType(typeTiers)) {
     return NextResponse.json(
       { erreur: "Champs incomplets ou type de tiers invalide." },
       { status: 400 }
     );
   }
 
-  try {
-    const res = await query(
-      `INSERT INTO tiers (code, nom, type_tiers, compte_id, telephone, email)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, code, nom, type_tiers, actif`,
-      [code, nom, typeTiers, compteId, telephone, email]
+  for (let essai = 0; essai < 8; essai += 1) {
+    const existants = await query<{ code: string; type_tiers: string }>(
+      `SELECT code, type_tiers FROM tiers`
     );
-    await query(
-      `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
-       VALUES ($1, 'creation', 'tiers', $2, $3::jsonb)`,
-      [user.id, res.rows[0].id, JSON.stringify({ code, nom, typeTiers })]
-    );
-    return NextResponse.json({ tiers: res.rows[0] }, { status: 201 });
-  } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : "Erreur";
-    if (/unique|duplicate/i.test(msg)) {
-      return NextResponse.json({ erreur: "Code tiers déjà utilisé." }, { status: 409 });
+    const code = prochainCodeTiers(typeTiers, existants.rows);
+    try {
+      const res = await query(
+        `INSERT INTO tiers (code, nom, type_tiers, compte_id, telephone, email)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id, code, nom, type_tiers, actif`,
+        [code, nom, typeTiers, compteId, telephone, email]
+      );
+      await query(
+        `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
+         VALUES ($1, 'creation', 'tiers', $2, $3::jsonb)`,
+        [user.id, res.rows[0].id, JSON.stringify({ code, nom, typeTiers })]
+      );
+      return NextResponse.json({ tiers: res.rows[0] }, { status: 201 });
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Erreur";
+      if (/unique|duplicate/i.test(msg)) continue;
+      return NextResponse.json({ erreur: msg }, { status: 400 });
     }
-    return NextResponse.json({ erreur: msg }, { status: 400 });
   }
+  return NextResponse.json(
+    { erreur: "Code tiers indisponible. Réessayer." },
+    { status: 409 }
+  );
 }
