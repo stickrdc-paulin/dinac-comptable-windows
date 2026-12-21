@@ -1208,7 +1208,7 @@ function moduleBody(): string {
             : "Consultation seule. Le Lecteur ne saisit pas."
       }</p>
       <div class="actions">${porteJournaux}</div>
-      <p class="hint">${peutSaisir ? (journalPorteSaisie === "ACHAT" ? "Achat à crédit : charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Projet et ligne budgétaire obligatoires. CDF et USD restent séparés." : PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.aide || "Choisir Entrée, Sortie, Diverses ou Report. La porte filtre les comptes et le parcours.") : "Consultation seule. La saisie des écritures est réservée à l’Ordonnateur, au Validateur et au Préparateur."}</p>
+      <p class="hint">${peutSaisir ? (journalPorteSaisie === "ACHAT" ? "Achat à crédit : charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Fournisseur, projet, ligne budgétaire de dépense et date d’échéance obligatoires. CDF et USD restent séparés." : PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.aide || "Choisir Entrée, Sortie, Diverses ou Report. La porte filtre les comptes et le parcours.") : "Consultation seule. La saisie des écritures est réservée à l’Ordonnateur, au Validateur et au Préparateur."}</p>
       ${
         journalPorteSaisie && peutSaisir
           ? `<form id="f-ecriture">
@@ -1255,6 +1255,12 @@ function moduleBody(): string {
           <div><label>Somme</label><input id="montant" type="number" step="0.01" min="0.01" required placeholder="0,00"/></div>
         </div>
         ${htmlChoixTiersSaisie(journalPorteSaisie)}
+        ${
+          journalPorteSaisie === "ACHAT"
+            ? `<div><label>Date d’échéance</label><input name="dateEcheance" type="date" required/></div>
+        <p class="hint">L’échéance sert au suivi des paiements dans Échéances et retards.</p>`
+            : ""
+        }
         <p id="eq-hint" class="hint">Débit = crédit dans la devise choisie.</p>
         <input type="hidden" id="taux-usd-cdf" value="${
           ((s as { taux?: { tauxAchatUsd?: number | null } }).taux?.tauxAchatUsd != null
@@ -1305,24 +1311,36 @@ function moduleBody(): string {
         montant_principal?: string | number;
         date_echeance?: string;
         suiviLibelle?: string;
+        suiviPaiement?: boolean;
       }[];
+      achatsSansEcheance?: { libelle?: string; devise?: string; montant?: number; dateEcriture?: string; suiviLibelle?: string }[];
       salaires?: { libelle?: string; montant?: number; devise?: string; dateEcheance?: string | null; suiviLibelle?: string }[];
       budgetSuivi?: { code?: string; libelle?: string; montant?: number; devise?: string; dateEcheance?: string | null; suiviLibelle?: string }[];
     };
-    const lignes = data.echeances || [];
+    const lignes = (data.echeances || []).filter((e) => e.suiviLibelle !== "Réglé");
+    const sansDate = data.achatsSansEcheance || [];
     return `<h2>Échéances et retards</h2>
-      <p class="page-sub">Suivi des emprunts, prêts, abonnements, salaires et fournisseurs. Jour de référence : <strong>${esc(data.jour || "—")}</strong>.</p>
+      <p class="page-sub">Suivi des emprunts, prêts, abonnements, salaires et fournisseurs. Un achat à crédit porte sa date d’échéance pour le suivi des paiements. Une échéance payée ou soldée sort des retards. Jour de référence : <strong>${esc(data.jour || "—")}</strong>.</p>
       <div class="actions no-print">
         <button type="button" id="btn-load-echeances" ${online ? "" : "disabled"}>Actualiser le suivi</button>
       </div>
-      <p class="hint">${online ? "Les montants restent dans leur devise native CDF ou USD." : "Hors ligne — le suivi se recharge à la reconnexion."}</p>
+      <p class="hint">${online ? "Les montants restent dans leur devise native. L’USD s’affiche avant le CDF, avec la devise à côté du montant. Zéro : 0,00." : "Hors ligne — le suivi se recharge à la reconnexion."}</p>
       <table><thead><tr><th>Type</th><th>Libellé</th><th>Échéance</th><th>Suivi</th><th class="num">Montant</th></tr></thead>
       <tbody>${lignes
         .map((e) => {
           const dev = String(e.devise || "CDF").toUpperCase();
-          return `<tr><td>${esc(e.type_echeance || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(e.date_echeance || "—")}</td><td>${esc(e.suiviLibelle || "—")}</td><td class="num">${moneyDev(Number(e.montant_principal || 0), dev)}</td></tr>`;
+          return `<tr><td>${esc(e.type_echeance || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(e.date_echeance || "Échéance à préciser")}</td><td>${esc(e.suiviLibelle || "Échéance à préciser")}</td><td class="num">${moneyDev(Number(e.montant_principal || 0), dev)}</td></tr>`;
         })
         .join("") || `<tr><td colspan="5">${online ? "Aucune échéance — actualisez le suivi." : "Aucune échéance en cache."}</td></tr>`}</tbody></table>
+      <h3>Achats à crédit — échéance à préciser</h3>
+      <p class="hint">Ces achats étaient déjà présents sans date. Aucune date n’est inventée. Le montant reste inchangé.</p>
+      <table><thead><tr><th>Libellé</th><th>Date de la pièce</th><th>Suivi</th><th class="num">Montant</th></tr></thead>
+      <tbody>${sansDate
+        .map((e) => {
+          const dev = String(e.devise || "CDF").toUpperCase();
+          return `<tr><td>${esc(e.libelle || "")}</td><td>${esc(e.dateEcriture || "")}</td><td>${esc(e.suiviLibelle || "Échéance à préciser")}</td><td class="num">${moneyDev(Number(e.montant || 0), dev)}</td></tr>`;
+        })
+        .join("") || `<tr><td colspan="4">Aucun achat sans date d’échéance.</td></tr>`}</tbody></table>
       <h3>Salaires suivis</h3>
       <table><thead><tr><th>Libellé</th><th>Échéance</th><th>Suivi</th><th class="num">Montant</th></tr></thead>
       <tbody>${(data.salaires || [])
@@ -2690,6 +2708,11 @@ function bindModuleEvents() {
             render();
             return;
           }
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fd.get("dateEcheance") || ""))) {
+            error = "La date d’échéance est obligatoire pour un achat à crédit.";
+            render();
+            return;
+          }
         }
         if (compteTiers && !choixTiers.nom) {
           error = "Choisir un fournisseur dans la liste, ou saisir le nom occasionnel.";
@@ -2730,6 +2753,7 @@ function bindModuleEvents() {
           pieceJointeNom,
           pieceJointeBase64,
           achatCredit: porte === "ACHAT" || undefined,
+          dateEcheance: porte === "ACHAT" ? String(fd.get("dateEcheance") || "") : undefined,
           lignes: [
             {
               compteId: compteDebit,

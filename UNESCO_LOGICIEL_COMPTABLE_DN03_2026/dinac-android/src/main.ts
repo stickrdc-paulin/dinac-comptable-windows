@@ -756,7 +756,7 @@ function moduleBody(): string {
         <label>Porte</label>
         <input name="journalCode" type="hidden" value="${esc(journalPorteSaisie)}" />
         <p><strong>${esc(journalPorteSaisie === "ACHAT" ? "Achats à crédit" : PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.label || journalPorteSaisie)}</strong></p>
-        <p class="hint">${esc(journalPorteSaisie === "ACHAT" ? "Achat à crédit : charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Projet et ligne budgétaire obligatoires. CDF et USD restent séparés." : PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.aide || "")}</p>
+        <p class="hint">${esc(journalPorteSaisie === "ACHAT" ? "Achat à crédit : charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Fournisseur, projet, ligne budgétaire de dépense et date d’échéance obligatoires. CDF et USD restent séparés." : PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.aide || "")}</p>
         <label>Date</label>
         <input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}" />
         <label>Réf. pièce</label>
@@ -809,6 +809,13 @@ function moduleBody(): string {
         <label>Devise</label>
         <select id="devise-saisie"><option value="USD">USD</option><option value="CDF">CDF</option></select>
         ${htmlChoixTiersSaisie(journalPorteSaisie)}
+        ${
+          journalPorteSaisie === "ACHAT"
+            ? `<label>Date d’échéance</label>
+        <input name="dateEcheance" type="date" required />
+        <p class="hint">L’échéance sert au suivi des paiements dans Échéances et retards.</p>`
+            : ""
+        }
         <div style="margin-top:.75rem">
           ${
             peutEcrireDirect
@@ -846,16 +853,25 @@ function moduleBody(): string {
     const data = (echeancesCache || {}) as {
       jour?: string;
       echeances?: { type_echeance?: string; libelle?: string; devise?: string; montant_principal?: string | number; date_echeance?: string; suiviLibelle?: string }[];
+      achatsSansEcheance?: { libelle?: string; devise?: string; montant?: number; dateEcriture?: string; suiviLibelle?: string }[];
       salaires?: { libelle?: string; montant?: number; devise?: string; dateEcheance?: string | null; suiviLibelle?: string }[];
       budgetSuivi?: { code?: string; libelle?: string; montant?: number; devise?: string; dateEcheance?: string | null; suiviLibelle?: string }[];
     };
+    const lignes = (data.echeances || []).filter((e) => e.suiviLibelle !== "Réglé");
+    const sansDate = data.achatsSansEcheance || [];
     return `<h2>Échéances et retards</h2>
-      <p class="hint">Jour de référence : <strong>${esc(data.jour || "—")}</strong>. Montants en devise native CDF ou USD.</p>
+      <p class="hint">Jour de référence : <strong>${esc(data.jour || "—")}</strong>. Montants en devise native. L’USD s’affiche avant le CDF, avec la devise à côté du montant. Zéro : 0,00. Une échéance payée ou soldée sort des retards.</p>
       <div class="actions"><button type="button" id="btn-load-echeances" ${online ? "" : "disabled"}>Actualiser le suivi</button></div>
       <table><thead><tr><th>Type</th><th>Libellé</th><th>Échéance</th><th>Suivi</th><th class="num">Montant</th></tr></thead>
-      <tbody>${(data.echeances || [])
-        .map((e) => `<tr><td>${esc(e.type_echeance || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(e.date_echeance || "—")}</td><td>${esc(e.suiviLibelle || "—")}</td><td class="num">${moneyDev(Number(e.montant_principal || 0), e.devise || "CDF")}</td></tr>`)
+      <tbody>${lignes
+        .map((e) => `<tr><td>${esc(e.type_echeance || "")}</td><td>${esc(e.libelle || "")}</td><td>${esc(e.date_echeance || "Échéance à préciser")}</td><td>${esc(e.suiviLibelle || "Échéance à préciser")}</td><td class="num">${moneyDev(Number(e.montant_principal || 0), e.devise || "CDF")}</td></tr>`)
         .join("") || `<tr><td colspan="5">${online ? "Aucune échéance — actualisez le suivi." : "Hors ligne — reconnectez-vous pour charger le suivi."}</td></tr>`}</tbody></table>
+      <h3>Achats à crédit — échéance à préciser</h3>
+      <p class="hint">Ces achats étaient déjà présents sans date. Aucune date n’est inventée. Le montant reste inchangé.</p>
+      <table><thead><tr><th>Libellé</th><th>Date de la pièce</th><th>Suivi</th><th class="num">Montant</th></tr></thead>
+      <tbody>${sansDate
+        .map((e) => `<tr><td>${esc(e.libelle || "")}</td><td>${esc(e.dateEcriture || "")}</td><td>${esc(e.suiviLibelle || "Échéance à préciser")}</td><td class="num">${moneyDev(Number(e.montant || 0), e.devise || "CDF")}</td></tr>`)
+        .join("") || `<tr><td colspan="4">Aucun achat sans date d’échéance.</td></tr>`}</tbody></table>
       <h3>Salaires suivis</h3>
       <table><thead><tr><th>Libellé</th><th>Échéance</th><th>Suivi</th><th class="num">Montant</th></tr></thead>
       <tbody>${(data.salaires || [])
@@ -1767,6 +1783,11 @@ function renderApp() {
           render();
           return;
         }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fd.get("dateEcheance") || ""))) {
+          error = "La date d’échéance est obligatoire pour un achat à crédit.";
+          render();
+          return;
+        }
       }
       if (compteTiers && !choixTiers.nom) {
         error = "Choisir un fournisseur dans la liste, ou saisir le nom occasionnel.";
@@ -1816,6 +1837,10 @@ function renderApp() {
           motifAbsence: motif || undefined,
           pieceJointeNom,
           achatCredit: String(fd.get("journalCode") || "") === "ACHAT" || undefined,
+          dateEcheance:
+            String(fd.get("journalCode") || "") === "ACHAT"
+              ? String(fd.get("dateEcheance") || "")
+              : undefined,
           lignes: [
             {
               compteId: compteDebitId,
