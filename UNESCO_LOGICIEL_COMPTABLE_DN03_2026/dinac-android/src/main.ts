@@ -32,7 +32,10 @@ import {
   proposerLettrageAuto,
   proposerPreLettrage,
   prochainCodeTiers,
+  estLigneDepenseBudget,
   estLigneRessourceBudget,
+  libelleTypeLigne,
+  typeLigneEnregistre,
   axeProjetLigneBudget,
   type GroupeLettrage,
 } from "./alignement";
@@ -256,7 +259,7 @@ function montantPieceLignes(
   const usd = debitUsd !== 0 || creditUsd !== 0;
   const montantCdf = Math.abs(debitCdf) >= 0.005 ? debitCdf : creditCdf;
   const montantUsd = Math.abs(debitUsd) >= 0.005 ? debitUsd : creditUsd;
-  if (cdf && usd) return `${moneyDev(montantCdf, "CDF")} · ${moneyDev(montantUsd, "USD")}`;
+  if (cdf && usd) return `${moneyDev(montantUsd, "USD")} · ${moneyDev(montantCdf, "CDF")}`;
   if (usd) return moneyDev(montantUsd, "USD");
   return moneyDev(montantCdf, "CDF");
 }
@@ -266,7 +269,7 @@ function moneyDev(n: number, devise: string = "CDF") {
 }
 
 function moneyCdfUsd(cdf: number, usd: number) {
-  return `${moneyDev(cdf, "CDF")} · ${moneyDev(usd, "USD")}`;
+  return `${moneyDev(usd, "USD")} · ${moneyDev(cdf, "CDF")}`;
 }
 
 function canSaisirEcritures(role: string | undefined) {
@@ -274,6 +277,10 @@ function canSaisirEcritures(role: string | undefined) {
 }
 
 function canEcrireDirectement(role: string | undefined) {
+  return role === "administrateur" || role === "validateur";
+}
+
+function canWriteBudget(role: string | undefined) {
   return role === "administrateur" || role === "validateur";
 }
 
@@ -562,15 +569,15 @@ function moduleBody(): string {
         return `<p><strong>Fiche du compte</strong></p>
           <p><strong>${esc(fiche.numero)} — ${esc(fiche.libelle)}</strong></p>
           <p>${esc(typeListeCompte(fiche.autorise_saisie))} · Nature ${esc(natureCompte(fiche.numero, Number(fiche.classe || 0), fiche.type_compte))} · ${fiche.actif === false ? "Compte mis en sommeil" : "Compte actif"}</p>
-          <p>Solde ${moneyDev(soldesFiche.cdf, "CDF")} · ${moneyDev(soldesFiche.usd, "USD")}</p>
+          <p>Solde ${moneyDev(soldesFiche.usd, "USD")} · ${moneyDev(soldesFiche.cdf, "CDF")}</p>
           <p><button type="button" class="secondary" id="btn-fiche-precedent">Compte précédent</button> <button type="button" class="secondary" id="btn-fiche-suivant">Compte suivant</button> ${boutonInterroger(fiche.id, fiche.numero)} <button type="button" class="secondary" id="btn-fermer-fiche">Fermer la fiche</button></p>`;
       })()}
-      <table><thead><tr><th>Type</th><th>N°</th><th>Libellé</th><th>Nature</th><th>Report</th><th>Lettrable</th><th>Solde CDF</th><th>Solde USD</th><th></th></tr></thead>
+      <table><thead><tr><th>Type</th><th>N°</th><th>Libellé</th><th>Nature</th><th>Report</th><th>Lettrable</th><th>Solde USD</th><th>Solde CDF</th><th></th></tr></thead>
       <tbody>${s.comptes
         .filter((c: any) => comptePasseListePlan(c.actif, filtreListePlan))
         .map((c: any) => {
           const soldes = soldesCompteLocal(s.ecritures || [], s.comptes || [], c.id);
-          return `<tr><td>${esc(typeListeCompte(c.autorise_saisie))}</td><td class="num"><button type="button" class="secondary btn-ouvrir-fiche" data-id="${esc(c.id)}">${esc(c.numero)}</button></td><td>${esc(c.libelle)}</td><td>${esc(natureCompte(c.numero, Number(c.classe || 0), c.type_compte))}</td><td>${Number(c.classe) >= 1 && Number(c.classe) <= 5 ? "Oui" : "Non"}</td><td>${Number(c.classe) === 4 ? "Oui" : "Non"}</td><td class="num">${moneyDev(soldes.cdf, "CDF")}</td><td class="num">${moneyDev(soldes.usd, "USD")}</td><td>${boutonInterroger(c.id, c.numero)}</td></tr>`;
+          return `<tr><td>${esc(typeListeCompte(c.autorise_saisie))}</td><td class="num"><button type="button" class="secondary btn-ouvrir-fiche" data-id="${esc(c.id)}">${esc(c.numero)}</button></td><td>${esc(c.libelle)}</td><td>${esc(natureCompte(c.numero, Number(c.classe || 0), c.type_compte))}</td><td>${Number(c.classe) >= 1 && Number(c.classe) <= 5 ? "Oui" : "Non"}</td><td>${Number(c.classe) === 4 ? "Oui" : "Non"}</td><td class="num">${moneyDev(soldes.usd, "USD")}</td><td class="num">${moneyDev(soldes.cdf, "CDF")}</td><td>${boutonInterroger(c.id, c.numero)}</td></tr>`;
         })
         .join("")}</tbody></table>`;
   }
@@ -693,9 +700,9 @@ function moduleBody(): string {
         <label>Ligne budgétaire</label>
         <select name="budgetLigneId" id="saisie-budget" required>
           <option value="">— choisir une ligne du projet —</option>
-          ${(((budgetCache as { lignes?: { id?: string; code?: string; libelle?: string; axe_projet_id?: string | null; axeProjetId?: string | null; compte_prefixe?: string | null; comptePrefixe?: string | null; actif?: boolean }[] } | null)?.lignes || [])
+          ${(((budgetCache as { lignes?: { id?: string; code?: string; libelle?: string; axe_projet_id?: string | null; axeProjetId?: string | null; compte_prefixe?: string | null; comptePrefixe?: string | null; type_ligne?: string | null; typeLigne?: string | null; actif?: boolean }[] } | null)?.lignes || [])
             .filter((l) => l.actif !== false && axeProjetLigneBudget(l) && l.id)
-            .map((l) => `<option value="${esc(l.id || "")}" data-projet="${esc(axeProjetLigneBudget(l))}" data-code="${esc(l.code || "")}" data-prefixe="${esc(l.compte_prefixe || l.comptePrefixe || "")}">${esc(l.code || "")} — ${esc(l.libelle || "")}</option>`)
+            .map((l) => `<option value="${esc(l.id || "")}" data-projet="${esc(axeProjetLigneBudget(l))}" data-code="${esc(l.code || "")}" data-prefixe="${esc(l.compte_prefixe || l.comptePrefixe || "")}" data-type="${esc(typeLigneEnregistre(l) || "")}">${esc(l.code || "")} — ${esc(l.libelle || "")} · ${esc(libelleTypeLigne(typeLigneEnregistre(l)))}</option>`)
             .join(""))}
         </select>
         <p class="hint" id="saisie-budget-hint"></p>
@@ -722,7 +729,7 @@ function moduleBody(): string {
         <label>Crédit</label>
         <input id="c2amt" type="number" step="0.01" value="0" />
         <label>Devise</label>
-        <select id="devise-saisie"><option value="CDF">CDF</option><option value="USD">USD</option></select>
+        <select id="devise-saisie"><option value="USD">USD</option><option value="CDF">CDF</option></select>
         ${htmlChoixTiersSaisie(journalPorteSaisie)}
         <div style="margin-top:.75rem">
           ${
@@ -869,7 +876,7 @@ function moduleBody(): string {
       .sort((a, b) => a[0].localeCompare(b[0]))
       .map(
         ([mois, t]) =>
-          `<tr><td>${esc(mois)}</td><td class="num">${moneyDev(t.debitCdf, "CDF")}</td><td class="num">${moneyDev(t.creditCdf, "CDF")}</td><td class="num">${moneyDev(t.debitUsd, "USD")}</td><td class="num">${moneyDev(t.creditUsd, "USD")}</td></tr>`
+          `<tr><td>${esc(mois)}</td><td class="num">${moneyDev(t.debitUsd, "USD")}</td><td class="num">${moneyDev(t.creditUsd, "USD")}</td><td class="num">${moneyDev(t.debitCdf, "CDF")}</td><td class="num">${moneyDev(t.creditCdf, "CDF")}</td></tr>`
       )
       .join("");
     const compteGl = (s.comptes || []).find((c: any) => c.id === glCompteId);
@@ -883,7 +890,7 @@ function moduleBody(): string {
       <table><thead><tr><th>Date</th><th>Compte</th><th>Pièce</th><th>Contrepartie</th><th>Lettrage</th><th>D</th><th>C</th></tr></thead>
       <tbody>${rows.join("") || "<tr><td colspan=7>Pas de mouvements.</td></tr>"}</tbody></table>
       <h3>Totaux mensuels</h3>
-      <table><thead><tr><th>Mois</th><th>Débit CDF</th><th>Crédit CDF</th><th>Débit USD</th><th>Crédit USD</th></tr></thead>
+      <table><thead><tr><th>Mois</th><th>Débit USD</th><th>Crédit USD</th><th>Débit CDF</th><th>Crédit CDF</th></tr></thead>
       <tbody>${totauxMensuels || "<tr><td colspan=5>Aucun total mensuel</td></tr>"}</tbody></table>`;
   }
 
@@ -915,7 +922,7 @@ function moduleBody(): string {
       byDev.get(r.devise)!.push(entry);
     }
     const blocks = [...byDev.keys()]
-      .sort()
+      .sort((a, b) => (a === "USD" ? -1 : b === "USD" ? 1 : a.localeCompare(b)))
       .map((dev) => {
         const list = byDev.get(dev) || [];
         return `<h3>Situation ${esc(dev)}</h3>
@@ -1002,14 +1009,94 @@ function moduleBody(): string {
   }
 
   if (moduleId === "parametres-budget") {
-    const lignes = ((budgetCache as { lignes?: { code?: string; libelle?: string; compte_prefixe?: string; comptePrefixe?: string; montant_previsionnel?: number; montantPrevisionnel?: number; axe_code?: string | null }[] } | null)?.lignes || []);
+    const lignes = ((budgetCache as { lignes?: { id?: string; code?: string; libelle?: string; compte_prefixe?: string; comptePrefixe?: string; montant_previsionnel?: number; montantPrevisionnel?: number; montant_previsionnel_usd?: number; montantPrevisionnelUsd?: number; type_ligne?: string | null; typeLigne?: string | null; axe_projet_id?: string | null; axe_code?: string | null; actif?: boolean }[] } | null)?.lignes || []);
+    const canWrite = canWriteBudget(user?.role);
+    const axesBudget = (s.axes || []).filter(
+      (a: { type_axe?: string }) =>
+        a.type_axe === "projet" || a.type_axe === "fonds" || a.type_axe === "bailleur"
+    );
+    const realisePrefixe = (prefixe: string) => {
+      const p = String(prefixe || "").trim();
+      let cdf = 0;
+      let usd = 0;
+      if (!p) return { cdf, usd };
+      for (const e of s.ecritures || []) {
+        for (const l of e.lignes || []) {
+          const compte = (s.comptes || []).find(
+            (c: { id?: string }) => c.id === (l.compte_id || l.compteId)
+          );
+          const numero = String(compte?.numero || "");
+          if (!numero.startsWith(p)) continue;
+          const devise =
+            String(l.devise || compte?.devise || "CDF").toUpperCase() === "USD"
+              ? "USD"
+              : "CDF";
+          const debit = Number(l.debit || 0);
+          const credit = Number(l.credit || 0);
+          const classe = Number(compte?.classe || numero[0] || 0);
+          const delta = classe === 7 ? credit - debit : debit - credit;
+          if (devise === "USD") usd += delta;
+          else cdf += delta;
+        }
+      }
+      return {
+        cdf: Math.round(cdf * 100) / 100,
+        usd: Math.round(usd * 100) / 100,
+      };
+    };
     return `<h2>Budget prévisionnel</h2>
-      <p class="hint">Chaque projet peut avoir son propre budget. Le réalisé suit le projet et la ligne.</p>
+      <p class="hint">Le libellé, le projet, le type Ressource ou Dépense et les montants suffisent. Aucun code de compte n’est demandé. Saisir l’USD en premier, le CDF ensuite. Les deux montants restent séparés, sans conversion.</p>
+      ${(() => {
+        const n = lignes.filter((l) => !typeLigneEnregistre(l)).length;
+        return n > 0
+          ? `<p class="hint" style="color:#8b2e2e">${n} ligne${n > 1 ? "s" : ""} sans type : le compte ne permet pas de trancher. La lecture reste possible.</p>`
+          : "";
+      })()}
       <div class="actions"><button type="button" id="btn-load-budget" ${online ? "" : "disabled"}>Charger le budget</button></div>
-      <table><thead><tr><th>Code</th><th>Libellé</th><th>Projet</th><th>Préfixe</th><th class="num">Prévisionnel</th></tr></thead>
+      <table><thead><tr><th>Code</th><th>Libellé</th><th>Type</th><th>Projet</th><th>Préfixe</th><th class="num">Prévisionnel USD</th><th class="num">Prévisionnel CDF</th>${canWrite && online ? "<th></th>" : ""}</tr></thead>
       <tbody>${lignes
-        .map((l) => `<tr><td>${esc(l.code || "")}</td><td>${esc(l.libelle || "")}</td><td>${esc(l.axe_code || "—")}</td><td>${esc(l.compte_prefixe || l.comptePrefixe || "")}</td><td class="num">${money(Number(l.montant_previsionnel ?? l.montantPrevisionnel ?? 0))}</td></tr>`)
-        .join("") || `<tr><td colspan="5">${online ? "Aucune ligne — chargez le budget." : "Hors ligne — budget non chargé."}</td></tr>`}</tbody></table>`;
+        .map((l) => {
+          const type = typeLigneEnregistre(l);
+          const prevUsd = Number(l.montant_previsionnel_usd ?? l.montantPrevisionnelUsd ?? 0);
+          const prev = Number(l.montant_previsionnel ?? l.montantPrevisionnel ?? 0);
+          const pref = l.compte_prefixe || l.comptePrefixe || "";
+          return `<tr><td>${esc(l.code || "")}</td><td>${esc(l.libelle || "")}</td><td${type ? "" : ` style="color:#8b2e2e"`}>${esc(libelleTypeLigne(type))}</td><td>${esc(l.axe_code || "—")}</td><td>${esc(pref)}</td><td class="num">${moneyDev(prevUsd, "USD")}</td><td class="num">${moneyDev(prev, "CDF")}</td>${
+            canWrite && online
+              ? `<td><button type="button" class="secondary btn-budget-edit" data-id="${esc(l.id || "")}" data-code="${esc(l.code || "")}" data-libelle="${esc(l.libelle || "")}" data-prefixe="${esc(pref)}" data-type="${esc(type || "")}" data-montant-usd="${prevUsd}" data-montant="${prev}" data-axe="${esc(l.axe_projet_id || "")}">Modifier</button></td>`
+              : ""
+          }</tr>`;
+        })
+        .join("") || `<tr><td colspan="8">${online ? "Aucune ligne — chargez le budget." : "Hors ligne — budget non chargé."}</td></tr>`}</tbody></table>
+      <h3>Exécution</h3>
+      <p class="hint">L’USD se compare au budget USD. Le CDF se compare au budget CDF. Aucune conversion.</p>
+      <table><thead><tr><th>Code</th><th>Type</th><th class="num">Budget USD</th><th class="num">Budget CDF</th><th class="num">Réalisé USD</th><th class="num">Réalisé CDF</th><th class="num">Disponible USD</th><th class="num">Disponible CDF</th></tr></thead>
+      <tbody>${lignes
+        .map((l) => {
+          const type = typeLigneEnregistre(l);
+          const prevUsd = Number(l.montant_previsionnel_usd ?? l.montantPrevisionnelUsd ?? 0);
+          const prev = Number(l.montant_previsionnel ?? l.montantPrevisionnel ?? 0);
+          const realise = realisePrefixe(l.compte_prefixe || l.comptePrefixe || "");
+          return `<tr><td>${esc(l.code || "")}</td><td>${esc(libelleTypeLigne(type))}</td><td class="num">${moneyDev(prevUsd, "USD")}</td><td class="num">${moneyDev(prev, "CDF")}</td><td class="num">${moneyDev(realise.usd, "USD")}</td><td class="num">${moneyDev(realise.cdf, "CDF")}</td><td class="num">${moneyDev(prevUsd - realise.usd, "USD")}</td><td class="num">${moneyDev(prev - realise.cdf, "CDF")}</td></tr>`;
+        })
+        .join("") || `<tr><td colspan="8">Aucune ligne.</td></tr>`}</tbody></table>
+      ${
+        canWrite && online
+          ? `<form id="f-budget" style="margin-top:.75rem">
+        <input type="hidden" name="id" id="budget-id" value=""/>
+        <label>Libellé</label><input name="libelle" id="budget-libelle" required placeholder="Achats"/>
+        <label>Projet ou financement</label><select name="axeFinancementId" id="budget-axe" required><option value="">—</option>${axesBudget
+          .map(
+            (a: { id: string; code: string; libelle: string; type_axe: string }) =>
+              `<option value="${esc(a.id)}" data-type="${esc(a.type_axe)}">${esc(a.code)} — ${esc(a.libelle)}</option>`
+          )
+          .join("")}</select>
+        <label>Type</label><select name="typeLigne" id="budget-type" required><option value="">— Choisir —</option><option value="ressource">Ressource</option><option value="depense">Dépense</option></select>
+        <label>Montant prévisionnel (USD)</label><input name="montantPrevisionnelUsd" id="budget-montant-usd" type="number" step="0.01" min="0" required value="0"/>
+        <label>Montant prévisionnel (CDF)</label><input name="montantPrevisionnel" id="budget-montant" type="number" step="0.01" min="0" required value="0"/>
+        <button type="submit">Enregistrer la ligne</button>
+      </form>`
+          : `<p class="hint">${online ? "Consultation seule pour ce rôle." : "Hors ligne — budget en cache local."}</p>`
+      }`;
   }
 
   if (moduleId === "aide") {
@@ -1142,11 +1229,11 @@ function moduleBody(): string {
       (cote.postes || [])
         .map(
           (p: any) =>
-            `<tr><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${moneyDev(p.montantCdf || 0, "CDF")}</strong></td><td class="num"><strong>${moneyDev(p.montantUsd || 0, "USD")}</strong></td></tr>` +
+            `<tr><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${moneyDev(p.montantUsd || 0, "USD")}</strong></td><td class="num"><strong>${moneyDev(p.montantCdf || 0, "CDF")}</strong></td></tr>` +
             (p.lignes || [])
               .map(
                 (l: any) =>
-                  `<tr><td class="num">${esc(l.numero)} ${boutonInterroger("", l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${moneyDev(l.montantCdf || 0, "CDF")}</td><td class="num">${moneyDev(l.montantUsd || 0, "USD")}</td></tr>`
+                  `<tr><td class="num">${esc(l.numero)} ${boutonInterroger("", l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${moneyDev(l.montantUsd || 0, "USD")}</td><td class="num">${moneyDev(l.montantCdf || 0, "CDF")}</td></tr>`
               )
               .join("")
         )
@@ -1157,10 +1244,10 @@ function moduleBody(): string {
       <h3 class="subh">Bilan</h3>
       <p class="${bilan.equilibre ? "okmsg" : "err"}">${bilan.equilibre ? "Bilan équilibré" : `Écart ${money(bilan.ecart)}`}</p>
       <h4>ACTIF · ${moneyCdfUsd(bilan.actif.totalCdf || 0, bilan.actif.totalUsd || 0)}</h4>
-      <table><thead><tr><th>N°</th><th>Poste</th><th>CDF</th><th>USD</th></tr></thead>
+      <table><thead><tr><th>N°</th><th>Poste</th><th>USD</th><th>CDF</th></tr></thead>
       <tbody>${posteHtml(bilan.actif) || "<tr><td colspan=4>—</td></tr>"}</tbody></table>
       <h4>PASSIF · ${moneyCdfUsd(bilan.passif.totalCdf || 0, bilan.passif.totalUsd || 0)}</h4>
-      <table><thead><tr><th>N°</th><th>Poste</th><th>CDF</th><th>USD</th></tr></thead>
+      <table><thead><tr><th>N°</th><th>Poste</th><th>USD</th><th>CDF</th></tr></thead>
       <tbody>${posteHtml(bilan.passif) || "<tr><td colspan=4>—</td></tr>"}</tbody></table>
       <h3 class="subh">CDR / Emplois–ressources</h3>
       <table><tbody>
@@ -1297,7 +1384,7 @@ function moduleBody(): string {
           .join("") || `<tr><td colspan="4">Aucun solde USD de bilan.</td></tr>`
       }</tbody></table>
       <h3>Reports à-nouveaux</h3>
-      <p>Résultat : <strong>${moneyDev(Number(assistant.resultatCdf || 0), "CDF")}</strong> · <strong>${moneyDev(Number(assistant.resultatUsd || 0), "USD")}</strong></p>
+      <p>Résultat : <strong>${moneyDev(Number(assistant.resultatUsd || 0), "USD")}</strong> · <strong>${moneyDev(Number(assistant.resultatCdf || 0), "CDF")}</strong></p>
       <p>${assistant.pret ? "Reports prêts. Rien n’est encore écrit dans les livres." : "Reports à relire."}</p>
       <table><thead><tr><th>Compte</th><th>Devise</th><th>Projet</th><th>Débit</th><th>Crédit</th></tr></thead>
       <tbody>${
@@ -1550,7 +1637,7 @@ function renderApp() {
       const compteDebitId = idCompteDepuisSaisie((document.getElementById("c1") as HTMLInputElement).value);
       const compteCreditId = idCompteDepuisSaisie((document.getElementById("c2") as HTMLInputElement).value);
       const deviseSaisie =
-        String((document.getElementById("devise-saisie") as HTMLSelectElement | null)?.value || "CDF").toUpperCase() === "USD"
+        String((document.getElementById("devise-saisie") as HTMLSelectElement | null)?.value || "USD").toUpperCase() === "USD"
           ? "USD"
           : "CDF";
       const numeroDebit = snap?.comptes.find((c: any) => c.id === compteDebitId)?.numero || "";
@@ -2202,6 +2289,64 @@ function bindAlignementEvents() {
   document.getElementById("btn-load-budget")?.addEventListener("click", () => {
     void loadBudget(true);
   });
+  document.querySelectorAll(".btn-budget-edit").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const el = btn as HTMLElement;
+      const id = document.getElementById("budget-id") as HTMLInputElement | null;
+      const libelle = document.getElementById("budget-libelle") as HTMLInputElement | null;
+      const typeBudget = document.getElementById("budget-type") as HTMLSelectElement | null;
+      const montantUsd = document.getElementById("budget-montant-usd") as HTMLInputElement | null;
+      const montant = document.getElementById("budget-montant") as HTMLInputElement | null;
+      const axe = document.getElementById("budget-axe") as HTMLSelectElement | null;
+      if (id) id.value = el.getAttribute("data-id") || "";
+      if (libelle) libelle.value = el.getAttribute("data-libelle") || "";
+      if (typeBudget) {
+        const type = el.getAttribute("data-type") || "";
+        typeBudget.value = type === "ressource" || type === "depense" ? type : "";
+      }
+      if (montantUsd) montantUsd.value = el.getAttribute("data-montant-usd") || "0";
+      if (montant) montant.value = el.getAttribute("data-montant") || "0";
+      if (axe) axe.value = el.getAttribute("data-axe") || "";
+    });
+  });
+  const fBudget = document.getElementById("f-budget") as HTMLFormElement | null;
+  fBudget?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!online) {
+      error = "La saisie du budget demande la connexion.";
+      render();
+      return;
+    }
+    const fd = new FormData(fBudget);
+    const typeLigne = String(fd.get("typeLigne") || "");
+    if (typeLigne !== "ressource" && typeLigne !== "depense") {
+      error = "Choisir Ressource ou Dépense.";
+      render();
+      return;
+    }
+    const res = await api.request("/api/budget", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "upsert",
+        id: String(fd.get("id") || "").trim() || undefined,
+        libelle: String(fd.get("libelle") || ""),
+        typeLigne,
+        montantPrevisionnelUsd: Number(fd.get("montantPrevisionnelUsd") || 0),
+        montantPrevisionnel: Number(fd.get("montantPrevisionnel") || 0),
+        axeFinancementId: String(fd.get("axeFinancementId") || "") || undefined,
+        axeType:
+          (document.getElementById("budget-axe") as HTMLSelectElement | null)
+            ?.selectedOptions[0]?.getAttribute("data-type") || undefined,
+      }),
+    });
+    if (!res.ok) {
+      error = (res.data && res.data.erreur) || "Enregistrement budget refusé.";
+      render();
+      return;
+    }
+    message = "Ligne budgétaire enregistrée. USD et CDF restent séparés.";
+    await loadBudget(false);
+  });
   if (moduleId === "parametres-budget" && online && !budgetCache) void loadBudget(false);
   if (moduleId === "saisie-assistee" && online && !budgetSaisiePret) {
     budgetSaisiePret = true;
@@ -2218,21 +2363,25 @@ function bindAlignementEvents() {
           projet: opt.getAttribute("data-projet") || "",
           code: opt.getAttribute("data-code") || "",
           prefixe: opt.getAttribute("data-prefixe") || "",
+          type: opt.getAttribute("data-type") || "",
         }))
     : [];
   const filtrerLignesBudget = () => {
     if (!saisieProjet || !saisieBudget) return;
     const projet = saisieProjet.value;
     const ressourcesSeulement = journalPorteSaisie === "ENTREE";
+    const depensesSeulement =
+      journalPorteSaisie === "SORTIE" || journalPorteSaisie === "ACHAT";
     const choisi = saisieBudget.value;
     const proposees = optionsBudgetSource.filter((opt) => {
       if (!projet || opt.projet !== projet) return false;
-      if (
-        ressourcesSeulement &&
-        !estLigneRessourceBudget({ code: opt.code, compte_prefixe: opt.prefixe })
-      ) {
-        return false;
-      }
+      const ligne = {
+        code: opt.code,
+        compte_prefixe: opt.prefixe,
+        type_ligne: opt.type,
+      };
+      if (ressourcesSeulement && !estLigneRessourceBudget(ligne)) return false;
+      if (depensesSeulement && !estLigneDepenseBudget(ligne)) return false;
       return true;
     });
     saisieBudget.innerHTML =
@@ -2240,7 +2389,7 @@ function bindAlignementEvents() {
       proposees
         .map(
           (opt) =>
-            `<option value="${esc(opt.value)}" data-projet="${esc(opt.projet)}" data-code="${esc(opt.code)}" data-prefixe="${esc(opt.prefixe)}">${esc(opt.text)}</option>`
+            `<option value="${esc(opt.value)}" data-projet="${esc(opt.projet)}" data-code="${esc(opt.code)}" data-prefixe="${esc(opt.prefixe)}" data-type="${esc(opt.type)}">${esc(opt.text)}</option>`
         )
         .join("");
     if (proposees.some((opt) => opt.value === choisi)) saisieBudget.value = choisi;
@@ -2249,8 +2398,10 @@ function bindAlignementEvents() {
       hint.textContent = !projet
         ? ""
         : ressourcesSeulement
-          ? `${proposees.length} ligne${proposees.length > 1 ? "s" : ""} de ressources de ce projet`
-          : `${proposees.length} ligne${proposees.length > 1 ? "s" : ""} de ce projet`;
+          ? `${proposees.length} ligne${proposees.length > 1 ? "s" : ""} Ressource de ce projet`
+          : depensesSeulement
+            ? `${proposees.length} ligne${proposees.length > 1 ? "s" : ""} Dépense de ce projet`
+            : `${proposees.length} ligne${proposees.length > 1 ? "s" : ""} de ce projet`;
     }
   };
   saisieProjet?.addEventListener("change", filtrerLignesBudget);
