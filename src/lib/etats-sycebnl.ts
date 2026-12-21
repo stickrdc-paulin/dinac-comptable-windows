@@ -22,6 +22,11 @@ import {
 } from "./etats-source";
 import { query } from "./db";
 import { isCompteFondsRecus, mouvementsQuotePartFonds } from "./projet-fonds";
+import {
+  idsProjetsRestriction,
+  projetAutorise,
+  sqlLigneProjetAutorise,
+} from "./droits-projets";
 
 export type PeriodeOpts = PeriodeEtats;
 
@@ -792,6 +797,7 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
   const p = periodeEtats(opts);
   const exerciceId = p.exerciceId || null;
   const applyDates = !p.exerciceId || p.strictDates === true;
+  const projetsAutorises = await idsProjetsRestriction();
   const lignesBudget = await query<{
     id: string;
     code: string;
@@ -824,12 +830,14 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
        AND ($2::uuid IS NULL OR b.axe_projet_id = $2)
        AND ($3::uuid IS NULL OR b.axe_fonds_id = $3)
        AND ($4::uuid IS NULL OR b.axe_bailleur_id = $4)
+       AND ($5::uuid[] IS NULL OR b.axe_projet_id IS NULL OR b.axe_projet_id = ANY($5::uuid[]))
      ORDER BY COALESCE(ap.code, af.code, ab.code), b.code`,
     [
       exerciceId,
       p.axeProjetId || null,
       p.axeFondsId || null,
       p.axeBailleurId || null,
+      projetsAutorises,
     ]
   );
 
@@ -862,7 +870,8 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
        )
        AND ($5::uuid IS NULL OR l.axe_projet_id = $5)
        AND ($6::uuid IS NULL OR l.axe_fonds_id = $6)
-       AND ($7::uuid IS NULL OR l.axe_bailleur_id = $7)`,
+       AND ($7::uuid IS NULL OR l.axe_bailleur_id = $7)
+       AND ${sqlLigneProjetAutorise("l", 8)}`,
     [
       p.exerciceId,
       applyDates,
@@ -871,6 +880,7 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
       p.axeProjetId,
       p.axeFondsId,
       p.axeBailleurId,
+      projetsAutorises,
     ]
   );
 
@@ -1052,9 +1062,12 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
 }
 
 export async function listAxesProjet() {
-  return query<{ id: string; code: string; libelle: string }>(
+  const res = await query<{ id: string; code: string; libelle: string }>(
     `SELECT id, code, libelle FROM axes_analytiques
      WHERE type_axe = 'projet' AND actif = TRUE
      ORDER BY code`
   );
+  const ids = await idsProjetsRestriction();
+  if (ids == null) return res;
+  return { ...res, rows: res.rows.filter((r) => projetAutorise(ids, r.id)) };
 }

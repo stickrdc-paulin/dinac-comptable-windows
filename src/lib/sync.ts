@@ -2,6 +2,11 @@ import { query } from "./db";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import type { SessionUser } from "./auth";
 import {
+  ecritureVisiblePourProjets,
+  filtrerAxesProjet,
+  idsProjetsRestriction,
+} from "./droits-projets";
+import {
   canSaisirEcritures,
   canWriteComptes,
   canWriteMetier,
@@ -102,14 +107,22 @@ export async function pullProfil() {
 }
 
 export async function pullAxes() {
-  return (
-    await query(
+  const rows = (
+    await query<{
+      id: string;
+      code: string;
+      libelle: string;
+      type_axe: string;
+      actif: boolean;
+      cree_le: string;
+    }>(
       `SELECT id, code, libelle, type_axe, actif, cree_le
        FROM axes_analytiques
        WHERE actif = TRUE
        ORDER BY type_axe, code`
     )
   ).rows;
+  return filtrerAxesProjet(rows, await idsProjetsRestriction());
 }
 
 export async function pullJournaux() {
@@ -194,10 +207,13 @@ export async function pullEcritures(sinceIso: string | null) {
     arr.push(l);
     byE.set(l.ecriture_id, arr);
   }
-  return ecritures.map((e) => ({
-    ...e,
-    lignes: byE.get(e.id) || [],
-  }));
+  const projetsAutorises = await idsProjetsRestriction();
+  return ecritures
+    .map((e) => ({
+      ...e,
+      lignes: byE.get(e.id) || [],
+    }))
+    .filter((e) => ecritureVisiblePourProjets(e.lignes, projetsAutorises));
 }
 
 export async function pullTiers() {
@@ -257,6 +273,7 @@ export async function pullEntity(
       audit,
       profil,
       axes,
+      projetsAutorises,
     ] = await Promise.all([
       pullComptes(null),
       pullJournaux(),
@@ -267,6 +284,7 @@ export async function pullEntity(
       pullAudit(sinceIso),
       pullProfil(),
       pullAxes(),
+      idsProjetsRestriction(),
     ]);
     return {
       entity: "all",
@@ -280,6 +298,8 @@ export async function pullEntity(
         audit,
         profil,
         axes,
+        projets_autorises: projetsAutorises,
+        projets_restreints: projetsAutorises != null,
       },
     };
   }

@@ -3,8 +3,12 @@ import { getCurrentUser } from "@/lib/auth";
 import { canWriteBanque } from "@/lib/roles";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
-import { BanqueClient } from "./BanqueClient";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
+import {
+  idsProjetsRestriction,
+  sqlLigneProjetAutorise,
+} from "@/lib/droits-projets";
+import { BanqueClient } from "./BanqueClient";
 
 export default async function BanquePage({
   searchParams,
@@ -88,9 +92,10 @@ export default async function BanquePage({
        JOIN journaux j ON j.id = e.journal_id
        JOIN comptes c ON c.id = l.compte_id
        WHERE l.compte_id = $1
+         AND ${sqlLigneProjetAutorise("l", 2)}
        ORDER BY l.pointe ASC, e.date_ecriture DESC, e.numero DESC
        LIMIT 200`,
-      [banque.compte_id]
+      [banque.compte_id, await idsProjetsRestriction()]
     );
     lignes = mouv.rows;
   }

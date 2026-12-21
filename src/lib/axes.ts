@@ -1,5 +1,10 @@
 import { AXE_PROJET_SEED_CODE } from "@/lib/axes-constants";
 import { query } from "@/lib/db";
+import {
+  filtrerAxesProjet,
+  idsProjetsRestriction,
+  projetAutorise,
+} from "@/lib/droits-projets";
 
 export { AXE_PROJET_SEED_CODE };
 
@@ -40,7 +45,8 @@ export async function listAxes(opts?: {
      ORDER BY type_axe, code`,
     [typeAxe || null, actifsSeuls]
   );
-  return res.rows;
+  const ids = await idsProjetsRestriction();
+  return filtrerAxesProjet(res.rows, ids);
 }
 
 export async function listAxesProjetAll(): Promise<AxeAnalytique[]> {
@@ -48,12 +54,16 @@ export async function listAxesProjetAll(): Promise<AxeAnalytique[]> {
 }
 
 export async function getAxeById(id: string) {
+  const ids = await idsProjetsRestriction();
   const res = await query<AxeAnalytique>(
     `SELECT id, code, libelle, type_axe, actif, cree_le
      FROM axes_analytiques WHERE id = $1`,
     [id]
   );
-  return res.rows[0] || null;
+  const axe = res.rows[0] || null;
+  if (!axe) return null;
+  if (axe.type_axe === "projet" && !projetAutorise(ids, axe.id)) return null;
+  return axe;
 }
 
 async function axeEstReference(id: string) {

@@ -5,6 +5,10 @@ import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { insererBrouillard } from "@/lib/saisie-assistee-db";
 import { erreurJson, exigerJournalSaisie, exigerSaisie, lirePiece } from "@/lib/saisie-assistee-api";
 import { alerteDepassementBudget } from "@/lib/budget-saisie";
+import {
+  filtrerBrouillardPourProjets,
+  idsProjetsRestriction,
+} from "@/lib/droits-projets";
 
 export async function GET(req: Request) {
   const user = await getCurrentUser(req);
@@ -17,7 +21,13 @@ export async function GET(req: Request) {
      WHERE statut = 'brouillon'
      ORDER BY date_ecriture, cree_le`
   );
-  return NextResponse.json({ brouillard: res.rows });
+  const ids = await idsProjetsRestriction();
+  return NextResponse.json({
+    brouillard: filtrerBrouillardPourProjets(
+      res.rows as { lignes?: { axeProjetId?: string | null; axe_projet_id?: string | null }[] }[],
+      ids
+    ),
+  });
 }
 
 export async function POST(req: Request) {

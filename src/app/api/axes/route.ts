@@ -8,6 +8,10 @@ import {
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { canWriteAxes } from "@/lib/roles";
+import {
+  filtrerAxesProjet,
+  idsProjetsRestriction,
+} from "@/lib/droits-projets";
 
 export async function GET(req: Request) {
   const user = await getCurrentUser();
@@ -19,10 +23,12 @@ export async function GET(req: Request) {
   const type = url.searchParams.get("type") || "projet";
   const actifs = url.searchParams.get("actifs") === "1";
 
+  const restriction = await idsProjetsRestriction();
+
   if (type === "projet") {
     const projets = actifs
       ? (
-          await query(
+          await query<{ id: string; type_axe: string }>(
             `SELECT id, code, libelle, type_axe, actif, cree_le
              FROM axes_analytiques
              WHERE type_axe = 'projet' AND actif = TRUE
@@ -30,10 +36,12 @@ export async function GET(req: Request) {
           )
         ).rows
       : await listAxesProjetAll();
-    return NextResponse.json({ axes: projets });
+    return NextResponse.json({
+      axes: filtrerAxesProjet(projets, restriction),
+    });
   }
 
-  const res = await query(
+  const res = await query<{ id: string; type_axe: string }>(
     `SELECT id, code, libelle, type_axe, actif, cree_le
      FROM axes_analytiques
      WHERE ($1::text IS NULL OR type_axe = $1)
@@ -41,7 +49,9 @@ export async function GET(req: Request) {
      ORDER BY type_axe, code`,
     [type === "tous" ? null : type, actifs]
   );
-  return NextResponse.json({ axes: res.rows });
+  return NextResponse.json({
+    axes: filtrerAxesProjet(res.rows, restriction),
+  });
 }
 
 export async function POST(req: Request) {

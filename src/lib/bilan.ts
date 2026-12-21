@@ -1,5 +1,9 @@
 import { query } from "./db";
 import {
+  idsProjetsRestriction,
+  sqlLigneProjetAutorise,
+} from "./droits-projets";
+import {
   appliquerComparatifN1,
   bilanToCsv,
   buildAnnexesSycebnl,
@@ -46,6 +50,7 @@ async function loadEcrituresBundle(opts: {
   const axeProjetId = opts.axeProjetId || null;
   const axeFondsId = opts.axeFondsId || null;
   const axeBailleurId = opts.axeBailleurId || null;
+  const projetsAutorises = await idsProjetsRestriction();
 
   const ecrituresRes = await query<EcritureRow>(
     `SELECT e.id, e.date_ecriture::text, e.libelle, j.code AS journal_code, e.numero
@@ -77,8 +82,9 @@ async function loadEcrituresBundle(opts: {
        WHERE ecriture_id = ANY($1::uuid[])
          AND ($2::uuid IS NULL OR axe_projet_id = $2)
          AND ($3::uuid IS NULL OR axe_fonds_id = $3)
-         AND ($4::uuid IS NULL OR axe_bailleur_id = $4)`,
-      [ids, axeProjetId, axeFondsId, axeBailleurId]
+         AND ($4::uuid IS NULL OR axe_bailleur_id = $4)
+         AND ${sqlLigneProjetAutorise("lignes_ecriture", 5)}`,
+      [ids, axeProjetId, axeFondsId, axeBailleurId, projetsAutorises]
     );
     lignes = lr.rows;
   }
@@ -120,6 +126,7 @@ export async function getBilanSycebnl(opts?: {
   const axeBailleurId = opts?.axeBailleurId || null;
   const strictDates = opts?.strictDates;
 
+  const projetsAutorises = await idsProjetsRestriction();
   const [comptes, profil, exercices, axes, pjStats] = await Promise.all([
     query<{
       id: string;
@@ -156,8 +163,8 @@ export async function getBilanSycebnl(opts?: {
       `SELECT id, code, libelle, date_debut::text, date_fin::text, cloture
        FROM exercices ORDER BY date_debut DESC`
     ),
-    query<{ code: string; type_axe: string }>(
-      `SELECT code, type_axe FROM axes_analytiques WHERE actif = TRUE ORDER BY type_axe, code`
+    query<{ code: string; type_axe: string; id: string }>(
+      `SELECT id::text AS id, code, type_axe FROM axes_analytiques WHERE actif = TRUE ORDER BY type_axe, code`
     ),
     query<{ with_pj: string; with_motif: string }>(
       `SELECT
@@ -231,7 +238,15 @@ export async function getBilanSycebnl(opts?: {
     comparatif: !!bilan.comparatif,
     exerciceN1: bilan.exerciceN1,
     axesResume: `Axes actifs : ${
-      axes.rows.map((a) => `${a.type_axe} ${a.code}`).join(", ") || "aucun"
+      axes.rows
+        .filter(
+          (a) =>
+            a.type_axe !== "projet" ||
+            projetsAutorises == null ||
+            projetsAutorises.includes(a.id)
+        )
+        .map((a) => `${a.type_axe} ${a.code}`)
+        .join(", ") || "aucun"
     }.`,
     pjResume: `${pjStats.rows[0]?.with_pj || 0} écriture(s) avec pièce / fichier ; ${
       pjStats.rows[0]?.with_motif || 0

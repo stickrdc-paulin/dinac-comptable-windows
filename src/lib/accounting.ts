@@ -1,5 +1,12 @@
 import { query, withAdvisoryLock, withTransaction } from "./db";
+import { getCurrentUser } from "./auth";
 import { assertJournalAutorise } from "./droits-journaux";
+import {
+  ecritureVisiblePourProjets,
+  idsProjetsRestriction,
+  sqlLigneProjetAutorise,
+  sqlPieceProjetAutorise,
+} from "./droits-projets";
 import type { Role } from "./roles";
 import { assertCanalJournal, type CanalEcriture } from "./canal-journal";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
@@ -1029,6 +1036,7 @@ export async function getGrandLivre(opts?: {
   const axeProjetId = opts?.axeProjetId || null;
   const axeFondsId = opts?.axeFondsId || null;
   const axeBailleurId = opts?.axeBailleurId || null;
+  const projetsAutorises = await idsProjetsRestriction();
   return query<{
     compte_id: string;
     numero: string;
@@ -1083,8 +1091,18 @@ export async function getGrandLivre(opts?: {
        AND ($5::uuid IS NULL OR l.axe_projet_id = $5)
        AND ($6::uuid IS NULL OR l.axe_fonds_id = $6)
        AND ($7::uuid IS NULL OR l.axe_bailleur_id = $7)
+       AND ${sqlLigneProjetAutorise("l", 8)}
      ORDER BY c.numero, e.date_ecriture, e.numero, l.id`,
-    [compteId, dateDebut, dateFin, exerciceId, axeProjetId, axeFondsId, axeBailleurId]
+    [
+      compteId,
+      dateDebut,
+      dateFin,
+      exerciceId,
+      axeProjetId,
+      axeFondsId,
+      axeBailleurId,
+      projetsAutorises,
+    ]
   );
 }
 
@@ -1103,6 +1121,7 @@ export async function getGrandLivreOuverture(opts?: {
   const axeProjetId = opts?.axeProjetId || null;
   const axeFondsId = opts?.axeFondsId || null;
   const axeBailleurId = opts?.axeBailleurId || null;
+  const projetsAutorises = await idsProjetsRestriction();
   if (!dateDebut) return { rows: [] as { compte_id: string; numero: string; compte_libelle: string; devise: string; debit: string; credit: string }[] };
   return query<{
     compte_id: string;
@@ -1128,10 +1147,19 @@ export async function getGrandLivreOuverture(opts?: {
        AND ($4::uuid IS NULL OR l.axe_projet_id = $4)
        AND ($5::uuid IS NULL OR l.axe_fonds_id = $5)
        AND ($6::uuid IS NULL OR l.axe_bailleur_id = $6)
+       AND ${sqlLigneProjetAutorise("l", 7)}
      GROUP BY c.id, c.numero, c.libelle,
               COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')
      ORDER BY c.numero`,
-    [compteId, dateDebut, exerciceId, axeProjetId, axeFondsId, axeBailleurId]
+    [
+      compteId,
+      dateDebut,
+      exerciceId,
+      axeProjetId,
+      axeFondsId,
+      axeBailleurId,
+      projetsAutorises,
+    ]
   );
 }
 
@@ -1155,6 +1183,7 @@ export async function getBalance(opts?: {
   const axeProjetId = opts?.axeProjetId || null;
   const axeFondsId = opts?.axeFondsId || null;
   const axeBailleurId = opts?.axeBailleurId || null;
+  const projetsAutorises = await idsProjetsRestriction();
   // Exercice ouvert : ne pas exclure les écritures datées hors bornes calendaires.
   const applyDates = !exerciceId || opts?.strictDates === true;
   // Soldes par compte × devise de ligne (trésorerie MULTI = 2 soldes, même numéro).
@@ -1193,6 +1222,7 @@ export async function getBalance(opts?: {
          AND ($5::uuid IS NULL OR l.axe_projet_id = $5)
          AND ($6::uuid IS NULL OR l.axe_fonds_id = $6)
          AND ($7::uuid IS NULL OR l.axe_bailleur_id = $7)
+         AND ${sqlLigneProjetAutorise("l", 8)}
      ) m ON m.compte_id = c.id
      WHERE c.actif = TRUE
        AND COALESCE(c.autorise_saisie, TRUE) = TRUE
@@ -1200,7 +1230,16 @@ export async function getBalance(opts?: {
               COALESCE(NULLIF(m.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')
      ORDER BY c.numero,
               COALESCE(NULLIF(m.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')`,
-    [dateDebut, dateFin, exerciceId, applyDates, axeProjetId, axeFondsId, axeBailleurId]
+    [
+      dateDebut,
+      dateFin,
+      exerciceId,
+      applyDates,
+      axeProjetId,
+      axeFondsId,
+      axeBailleurId,
+      projetsAutorises,
+    ]
   );
 }
 
@@ -1219,6 +1258,7 @@ export async function getBalanceConsultation(opts?: {
   const axeProjetId = opts?.axeProjetId || null;
   const axeFondsId = opts?.axeFondsId || null;
   const axeBailleurId = opts?.axeBailleurId || null;
+  const projetsAutorises = await idsProjetsRestriction();
   const courant = await query<{
     compte_id: string;
     numero: string;
@@ -1259,6 +1299,7 @@ export async function getBalanceConsultation(opts?: {
          AND ($4::uuid IS NULL OR l.axe_projet_id = $4)
          AND ($5::uuid IS NULL OR l.axe_fonds_id = $5)
          AND ($6::uuid IS NULL OR l.axe_bailleur_id = $6)
+         AND ${sqlLigneProjetAutorise("l", 7)}
        GROUP BY l.compte_id, COALESCE(NULLIF(l.devise, ''), 'CDF')
      ) o ON o.compte_id = c.id AND o.devise = d.devise
      LEFT JOIN (
@@ -1276,12 +1317,21 @@ export async function getBalanceConsultation(opts?: {
          AND ($4::uuid IS NULL OR l.axe_projet_id = $4)
          AND ($5::uuid IS NULL OR l.axe_fonds_id = $5)
          AND ($6::uuid IS NULL OR l.axe_bailleur_id = $6)
+         AND ${sqlLigneProjetAutorise("l", 7)}
        GROUP BY l.compte_id, COALESCE(NULLIF(l.devise, ''), 'CDF')
      ) m ON m.compte_id = c.id AND m.devise = d.devise
      WHERE c.actif = TRUE
        AND COALESCE(c.autorise_saisie, TRUE) = TRUE
      ORDER BY c.numero, d.devise`,
-    [dateDebut, dateFin, exerciceId, axeProjetId, axeFondsId, axeBailleurId]
+    [
+      dateDebut,
+      dateFin,
+      exerciceId,
+      axeProjetId,
+      axeFondsId,
+      axeBailleurId,
+      projetsAutorises,
+    ]
   );
 
   const precedent = exerciceId
@@ -1304,8 +1354,9 @@ export async function getBalanceConsultation(opts?: {
            AND ($2::uuid IS NULL OR l.axe_projet_id = $2)
            AND ($3::uuid IS NULL OR l.axe_fonds_id = $3)
            AND ($4::uuid IS NULL OR l.axe_bailleur_id = $4)
+           AND ${sqlLigneProjetAutorise("l", 5)}
          GROUP BY l.compte_id, COALESCE(NULLIF(l.devise, ''), 'CDF')`,
-        [n1Id, axeProjetId, axeFondsId, axeBailleurId]
+        [n1Id, axeProjetId, axeFondsId, axeBailleurId, projetsAutorises]
       )
     : { rows: [] as { compte_id: string; devise: string; solde: string }[] };
   const n1Map = new Map(n1.rows.map((r) => [`${r.compte_id}|${r.devise}`, r.solde]));
@@ -1325,6 +1376,7 @@ export async function getTotauxJournal(opts: {
   dateFin?: string;
   exerciceId?: string;
 }) {
+  const projetsAutorises = await idsProjetsRestriction();
   const res = await query<{
     devise: string;
     pieces: string;
@@ -1347,6 +1399,7 @@ export async function getTotauxJournal(opts: {
        AND ($2::date IS NULL OR e.date_ecriture >= $2::date)
        AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
        AND ($4::uuid IS NULL OR e.exercice_id = $4)
+       AND ${sqlLigneProjetAutorise("l", 5)}
      GROUP BY COALESCE(NULLIF(l.devise, ''), 'CDF')
      ORDER BY 1`,
     [
@@ -1354,12 +1407,15 @@ export async function getTotauxJournal(opts: {
       opts.dateDebut || null,
       opts.dateFin || null,
       opts.exerciceId || null,
+      projetsAutorises,
     ]
   );
   return res.rows;
 }
 
 export async function getEcritureDetail(ecritureId: string) {
+  const user = await getCurrentUser().catch(() => null);
+  if (!user) return null;
   const entete = await query<{
     id: string;
     numero: number;
@@ -1385,6 +1441,7 @@ export async function getEcritureDetail(ecritureId: string) {
     [ecritureId]
   );
   if (!entete.rows[0]) return null;
+  const projetsAutorises = await idsProjetsRestriction();
   const lignes = await query<{
     id: string;
     compte_id: string;
@@ -1410,6 +1467,7 @@ export async function getEcritureDetail(ecritureId: string) {
      ORDER BY l.id`,
     [ecritureId]
   );
+  if (!ecritureVisiblePourProjets(lignes.rows, projetsAutorises)) return null;
   return { entete: entete.rows[0], lignes: lignes.rows };
 }
 
@@ -1420,6 +1478,7 @@ export async function listEcrituresJournal(opts: {
   exerciceId?: string;
   limit?: number;
 }) {
+  const projetsAutorises = await idsProjetsRestriction();
   return query<{
     id: string;
     numero: number;
@@ -1492,6 +1551,7 @@ export async function listEcrituresJournal(opts: {
        AND ($2::date IS NULL OR e.date_ecriture >= $2::date)
        AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
        AND ($4::uuid IS NULL OR e.exercice_id = $4)
+       AND ${sqlPieceProjetAutorise("e", 6)}
      GROUP BY e.id, j.code, j.libelle, u.login
      ORDER BY e.date_ecriture DESC, e.numero DESC
      LIMIT $5`,
@@ -1501,6 +1561,7 @@ export async function listEcrituresJournal(opts: {
       opts.dateFin || null,
       opts.exerciceId || null,
       opts.limit ?? 100,
+      projetsAutorises,
     ]
   );
 }
@@ -1511,6 +1572,7 @@ export async function getMouvementsTiers(opts: {
   dateDebut?: string;
   dateFin?: string;
 }) {
+  const projetsAutorises = await idsProjetsRestriction();
   return query<{
     ligne_id: string;
     ecriture_id: string;
@@ -1557,12 +1619,14 @@ export async function getMouvementsTiers(opts: {
           )
        AND ($3::date IS NULL OR e.date_ecriture >= $3::date)
        AND ($4::date IS NULL OR e.date_ecriture <= $4::date)
+       AND ${sqlLigneProjetAutorise("l", 5)}
      ORDER BY e.date_ecriture, e.numero, l.id`,
     [
       opts.tiersId,
       opts.compteId || null,
       opts.dateDebut || null,
       opts.dateFin || null,
+      projetsAutorises,
     ]
   );
 }
@@ -1572,6 +1636,7 @@ export async function getMouvementsCompte(opts: {
   dateDebut?: string;
   dateFin?: string;
 }) {
+  const projetsAutorises = await idsProjetsRestriction();
   return query<{
     ligne_id: string;
     ecriture_id: string;
@@ -1605,8 +1670,9 @@ export async function getMouvementsCompte(opts: {
      WHERE l.compte_id = $1
        AND ($2::date IS NULL OR e.date_ecriture >= $2::date)
        AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
+       AND ${sqlLigneProjetAutorise("l", 4)}
      ORDER BY e.date_ecriture, e.numero, l.id`,
-    [opts.compteId, opts.dateDebut || null, opts.dateFin || null]
+    [opts.compteId, opts.dateDebut || null, opts.dateFin || null, projetsAutorises]
   );
 }
 
@@ -1621,6 +1687,7 @@ export async function getEtatParClasses(opts: {
   strictDates?: boolean;
 }) {
   const applyDates = !opts.exerciceId || opts.strictDates !== false;
+  const projetsAutorises = await idsProjetsRestriction();
   return query<{
     classe: number;
     numero: string;
@@ -1651,6 +1718,7 @@ export async function getEtatParClasses(opts: {
          AND ($6::uuid IS NULL OR l.axe_projet_id = $6)
          AND ($7::uuid IS NULL OR l.axe_fonds_id = $7)
          AND ($8::uuid IS NULL OR l.axe_bailleur_id = $8)
+         AND ${sqlLigneProjetAutorise("l", 9)}
      ) m ON m.compte_id = c.id
      WHERE c.actif = TRUE
        AND c.classe = ANY($1::int[])
@@ -1666,6 +1734,7 @@ export async function getEtatParClasses(opts: {
       opts.axeProjetId || null,
       opts.axeFondsId || null,
       opts.axeBailleurId || null,
+      projetsAutorises,
     ]
   );
 }

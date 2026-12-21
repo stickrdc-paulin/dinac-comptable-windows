@@ -7,12 +7,17 @@ import { query } from "@/lib/db";
 import { alerteDepassementBudget } from "@/lib/budget-saisie";
 import { refusAchatCredit } from "@/lib/saisie-journal";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
+import {
+  idsProjetsRestriction,
+  sqlPieceProjetAutorise,
+} from "@/lib/droits-projets";
 
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }
+  const projetsAutorises = await idsProjetsRestriction();
   const res = await query(
     `SELECT e.id, e.numero, e.date_ecriture::text, e.piece, e.libelle,
             j.code AS journal, u.login AS saisi_par,
@@ -23,9 +28,11 @@ export async function GET() {
      JOIN journaux j ON j.id = e.journal_id
      JOIN utilisateurs u ON u.id = e.cree_par
      LEFT JOIN lignes_ecriture l ON l.ecriture_id = e.id
+     WHERE ${sqlPieceProjetAutorise("e", 1)}
      GROUP BY e.id, j.code, u.login, e.cree_le
      ORDER BY e.date_ecriture DESC, e.cree_le DESC, e.numero DESC
-     LIMIT 100`
+     LIMIT 100`,
+    [projetsAutorises]
   );
   return NextResponse.json({ ecritures: res.rows });
 }

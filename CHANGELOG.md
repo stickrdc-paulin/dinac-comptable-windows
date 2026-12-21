@@ -13,6 +13,18 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.96 — 21 déc. 2026
+- L’affectation des projets s’applique à tous les rôles sauf l’administrateur : préparateur, validateur, vérificateur, Lecteur, et tout autre rôle hors admin.
+- Sans projet affecté, le compte ne voit aucun projet. Un projet non affecté ne sort pas, même en demandant son identifiant.
+- L’administrateur voit et contrôle tous les projets, sans affectation. L’affectation se fait sur Droits / utilisateurs.
+- Part du live 0.1.95. Le titre Saisie des écritures est conservé. Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas `main`.
+
+### 0.1.95 — 21 déc. 2026
+- L’ordonnateur affecte un ou plusieurs projets à un Lecteur. Sans projet affecté, le Lecteur ne voit aucun projet : listes, saisie, journaux, grand livre, balance, états, budgets, exports et synchronisation.
+- Un projet non affecté ne sort pas, même en demandant son identifiant. Une pièce n’est visible que si toutes ses lignes portent un projet affecté.
+- Ordonnateur, validateur, préparateur et vérificateur gardent tous les projets.
+- Part de la source GitHub 0.1.94, elle-même partie du live 0.1.93. Cette version ne reclasse pas les réceptions 2025, ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas `main`.
+
 ### 0.1.94 — 21 déc. 2026
 - Porte Entrée : dès le choix du projet, la liste ne propose que les lignes de ressources actives (ARES, FADM, FINV, SUB, 701, 16500, 164, et les autres lignes de ressources). Les lignes de dépenses et la quote-part QPAD restent hors de cette porte.
 - Sortie, Diverses, Report et Achats à crédit gardent toutes les lignes actives du projet.
@@ -540,6 +552,14 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.91 — 21 déc. 2026
+- Hors ligne, tout rôle sauf l’administrateur ne garde que les projets affectés. Sans affectation, aucun projet ne reste dans le cache local.
+- Aligné sur le web 0.1.96. Le titre Saisie des écritures est conservé. CDF et USD restent séparés.
+
+### 0.1.90 — 21 déc. 2026
+- Le Lecteur ne garde, hors ligne, que les projets qui lui sont affectés. Sans affectation, aucun projet ne reste dans le cache local.
+- Aligné sur le web 0.1.95. CDF et USD restent séparés.
+
 ### 0.1.89 — 21 déc. 2026
 - Porte Entrée : la liste ne garde que les lignes de ressources du projet. Les lignes de dépenses et QPAD restent hors de cette porte.
 - Le menu, le titre, l’aide et les messages affichent **Saisie des écritures**. Les portes restent les mêmes. L’identifiant interne `saisie-assistee` est conservé.
@@ -629,6 +649,14 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.91 — 21 déc. 2026
+- Hors ligne, tout rôle sauf l’administrateur ne garde que les projets affectés. Sans affectation, aucun projet ne reste dans le cache local.
+- Aligné sur le web 0.1.96. Le titre Saisie des écritures est conservé. CDF et USD restent séparés.
+
+### 0.1.90 — 21 déc. 2026
+- Le Lecteur ne garde, hors ligne, que les projets qui lui sont affectés. Sans affectation, aucun projet ne reste dans le cache local.
+- Aligné sur le web 0.1.95. CDF et USD restent séparés.
 
 ### 0.1.89 — 21 déc. 2026
 - Porte Entrée : la liste ne garde que les lignes de ressources du projet. Les lignes de dépenses et QPAD restent hors de cette porte.

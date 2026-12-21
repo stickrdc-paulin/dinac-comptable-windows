@@ -1,6 +1,7 @@
 import { query } from "./db";
 import { AXE_PROJET_SEED_CODE } from "./axes-constants";
 import { rattacherEcrituresSansLigneBudget } from "./budget-rattachement";
+import { idsProjetsRestriction, projetAutorise } from "./droits-projets";
 
 export type BudgetLigne = {
   id: string;
@@ -139,7 +140,14 @@ export async function listBudgetLignes(exerciceId: string) {
      ORDER BY COALESCE(ap.code, af.code, ab.code), b.code`,
     [exerciceId]
   );
-  return res.rows.map(
+  const ids = await idsProjetsRestriction();
+  const visibles =
+    ids == null
+      ? res.rows
+      : res.rows.filter(
+          (r) => !r.axe_projet_id || projetAutorise(ids, r.axe_projet_id)
+        );
+  return visibles.map(
     (r): BudgetLigne => ({
       id: r.id,
       exercice_id: r.exercice_id,

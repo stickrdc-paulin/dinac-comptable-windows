@@ -40,6 +40,8 @@ export function UtilisateursClient({
   currentUserId,
   journauxParUser,
   journaux,
+  projetsParUser,
+  projets,
 }: {
   users: UserRow[];
   demandes: DemandeRow[];
@@ -47,6 +49,8 @@ export function UtilisateursClient({
   currentUserId: string;
   journauxParUser: Record<string, string[]>;
   journaux: { code: string; libelle: string }[];
+  projetsParUser: Record<string, string[]>;
+  projets: { id: string; code: string; libelle: string }[];
 }) {
   const router = useRouter();
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -55,6 +59,9 @@ export function UtilisateursClient({
   const [rolesChoisis, setRolesChoisis] = useState<Record<string, Role>>({});
   const [journauxChoisis, setJournauxChoisis] = useState<Record<string, string[]>>(
     journauxParUser
+  );
+  const [projetsChoisis, setProjetsChoisis] = useState<Record<string, string[]>>(
+    projetsParUser
   );
 
   async function changerRole(userId: string, role: Role) {
@@ -102,6 +109,33 @@ export function UtilisateursClient({
       data.restreint
         ? "Journaux enregistrés pour ce compte."
         : "Aucune restriction : tous les journaux restent ouverts."
+    );
+    router.refresh();
+  }
+
+  async function enregistrerProjets(userId: string) {
+    setErreur("");
+    setOk("");
+    setPendingId(userId);
+    const res = await fetch("/api/utilisateurs/projets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId,
+        projets: projetsChoisis[userId] || [],
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setPendingId(null);
+    if (!res.ok) {
+      setErreur(data.erreur || "Affectation des projets impossible.");
+      return;
+    }
+    const n = Array.isArray(data.projets) ? data.projets.length : 0;
+    setOk(
+      n
+        ? `${n} projet${n > 1 ? "s" : ""} affecté${n > 1 ? "s" : ""} à ce compte.`
+        : "Aucun projet affecté : le Lecteur ne voit aucun projet."
     );
     router.refresh();
   }
@@ -515,6 +549,83 @@ export function UtilisateursClient({
                           className="btn secondary"
                           disabled={pendingId === u.id || u.role === "administrateur"}
                           onClick={() => void enregistrerJournaux(u.id)}
+                        >
+                          Enregistrer
+                        </button>
+                      </td>
+                    ) : null}
+                  </tr>
+                );
+              })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="panel">
+        <h2>Projets affectés</h2>
+        <p className="page-sub" style={{ marginTop: 0 }}>
+          Cochez les projets de chaque compte, sauf l’administrateur. Aucune
+          case cochée : le compte ne voit aucun projet, même en demandant son
+          identifiant. L’administrateur voit et contrôle tous les projets, sans
+          affectation. L’affectation se fait ici, puis se lit aussi dans la
+          Saisie des écritures, les journaux, le grand livre, la balance, les
+          états, le budget et les exports.
+        </p>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Compte</th>
+              {projets.map((p) => (
+                <th key={p.id}>
+                  {p.code}
+                  <div className="muted">{p.libelle}</div>
+                </th>
+              ))}
+              {canManage ? <th></th> : null}
+            </tr>
+          </thead>
+          <tbody>
+            {users
+              .filter((u) => u.actif)
+              .map((u) => {
+                const choisis = projetsChoisis[u.id] || [];
+                const limite = u.role !== "administrateur";
+                return (
+                  <tr key={`p-${u.id}`}>
+                    <td>
+                      {u.login}
+                      <div className="muted">{ROLE_LABELS[u.role]}</div>
+                    </td>
+                    {projets.map((p) => (
+                      <td key={p.id}>
+                        {limite ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`${p.code} pour ${u.login}`}
+                            checked={choisis.includes(p.id)}
+                            disabled={!canManage}
+                            onChange={(e) => {
+                              const suivant = e.target.checked
+                                ? [...choisis, p.id]
+                                : choisis.filter((c) => c !== p.id);
+                              setProjetsChoisis((prev) => ({
+                                ...prev,
+                                [u.id]: suivant,
+                              }));
+                            }}
+                          />
+                        ) : (
+                          <span className="muted">Tous</span>
+                        )}
+                      </td>
+                    ))}
+                    {canManage ? (
+                      <td>
+                        <button
+                          type="button"
+                          className="btn secondary"
+                          disabled={pendingId === u.id || !limite}
+                          onClick={() => void enregistrerProjets(u.id)}
                         >
                           Enregistrer
                         </button>

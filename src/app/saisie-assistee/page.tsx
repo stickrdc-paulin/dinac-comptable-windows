@@ -14,6 +14,12 @@ import { getExerciceCourant } from "@/lib/exercice";
 import { getTauxPairJour } from "@/lib/taux-change";
 import { dateDuJourLubumbashi, type LigneAssistee } from "@/lib/saisie-assistee";
 import { ensureBudgetSeed, listBudgetLignes } from "@/lib/budget";
+import {
+  filtrerAxesProjet,
+  filtrerBrouillardPourProjets,
+  idsProjetsRestriction,
+  sqlPieceProjetAutorise,
+} from "@/lib/droits-projets";
 import { SaisieAssisteeClient } from "./SaisieAssisteeClient";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +39,7 @@ export default async function SaisieAssisteePage({
   const exercice = await getExerciceCourant();
   if (exercice?.id) await ensureBudgetSeed(exercice.id);
   const budgetLignes = exercice?.id ? await listBudgetLignes(exercice.id) : [];
+  const projetsAutorises = await idsProjetsRestriction();
   const journauxClotures = Boolean(exercice?.journauxClotures);
   const peutSaisir = Boolean(user && canSaisirEcritures(user.role) && !journauxClotures);
   const peutEcrireDirect = Boolean(
@@ -127,8 +134,10 @@ export default async function SaisieAssisteePage({
         `SELECT e.id::text, e.numero, e.date_ecriture::text, e.libelle, j.code AS journal_code
          FROM ecritures e
          JOIN journaux j ON j.id = e.journal_id
+         WHERE ${sqlPieceProjetAutorise("e", 1)}
          ORDER BY e.date_ecriture DESC, e.numero DESC
-         LIMIT 20`
+         LIMIT 20`,
+        [projetsAutorises]
       ),
       query<{
         id: string;
@@ -202,9 +211,11 @@ export default async function SaisieAssisteePage({
          JOIN utilisateurs u ON u.id = e.cree_par
          LEFT JOIN lignes_ecriture l ON l.ecriture_id = e.id
          LEFT JOIN comptes c ON c.id = l.compte_id
+         WHERE ${sqlPieceProjetAutorise("e", 1)}
          GROUP BY e.id, j.code, u.login, e.cree_le
          ORDER BY e.date_ecriture DESC, e.cree_le DESC, e.numero DESC
-         LIMIT 50`
+         LIMIT 50`,
+        [projetsAutorises]
       ),
       query<{
         id: string;
@@ -220,6 +231,12 @@ export default async function SaisieAssisteePage({
          ORDER BY nom, code`
       ),
     ]);
+
+  const axesVisibles = filtrerAxesProjet(axes.rows, projetsAutorises);
+  const brouillardVisible = filtrerBrouillardPourProjets(
+    brouillard.rows,
+    projetsAutorises
+  );
 
   const journauxPorte = journauxVisiblesSaisie(journaux.rows).filter((j) =>
     user ? journalAutorise(user.role, portes, j.code) : false
@@ -262,7 +279,7 @@ export default async function SaisieAssisteePage({
         achatCreditInitial={achatCreditDemande}
         role={user?.role || ""}
         comptesPiece={comptes.rows}
-        axes={axes.rows}
+        axes={axesVisibles}
         ecritures={ecritures.rows}
         tiers={tiers.rows}
         tauxAchatUsdInitial={tauxPair.tauxAchatUsd}
@@ -274,7 +291,7 @@ export default async function SaisieAssisteePage({
           numero: c.numero,
           libelle: c.libelle,
         }))}
-        projets={axes.rows.filter((a) => a.type_axe === "projet")}
+        projets={axesVisibles.filter((a) => a.type_axe === "projet")}
         budgetLignes={budgetLignes
           .filter((l) => l.actif && l.axe_projet_id)
           .map((l) => ({
@@ -286,7 +303,7 @@ export default async function SaisieAssisteePage({
           }))}
         modeles={modeles.rows}
         abonnements={abonnements.rows}
-        brouillard={brouillard.rows}
+        brouillard={brouillardVisible}
         releves={releves.rows}
         recentes={recentes.rows}
       />

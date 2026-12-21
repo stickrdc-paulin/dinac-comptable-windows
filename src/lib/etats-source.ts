@@ -6,6 +6,10 @@
 
 import { query } from "./db";
 import { normalizeDevise, roundMoney, type DeviseCode } from "./currency";
+import {
+  idsProjetsRestriction,
+  sqlLigneProjetAutorise,
+} from "./droits-projets";
 
 export type PeriodeEtats = {
   dateDebut?: string | null;
@@ -100,6 +104,7 @@ export async function mouvementsNatifParCompte(
   const p = periodeEtats(opts);
   const applyDates = applyDatesFlag(p);
   const classes = opts.classes || null;
+  const projetsAutorises = await idsProjetsRestriction();
   const res = await query<{
     numero: string;
     libelle: string;
@@ -128,6 +133,7 @@ export async function mouvementsNatifParCompte(
        AND ($6::uuid IS NULL OR l.axe_projet_id = $6)
        AND ($7::uuid IS NULL OR l.axe_fonds_id = $7)
        AND ($8::uuid IS NULL OR l.axe_bailleur_id = $8)
+       AND ${sqlLigneProjetAutorise("l", 9)}
      GROUP BY c.id, c.numero, c.libelle, c.classe,
               COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF')
      HAVING COALESCE(SUM(l.debit), 0) <> 0 OR COALESCE(SUM(l.credit), 0) <> 0
@@ -141,6 +147,7 @@ export async function mouvementsNatifParCompte(
       p.axeProjetId,
       p.axeFondsId,
       p.axeBailleurId,
+      projetsAutorises,
     ]
   );
   return res.rows.map((r) => ({
@@ -198,6 +205,7 @@ export async function soldesTresoNatifAvant(opts: {
   axeFondsId?: string | null;
   axeBailleurId?: string | null;
 }) {
+  const projetsAutorises = await idsProjetsRestriction();
   return query<{
     numero: string;
     libelle: string;
@@ -217,6 +225,7 @@ export async function soldesTresoNatifAvant(opts: {
          AND ($3::uuid IS NULL OR l.axe_projet_id = $3)
          AND ($4::uuid IS NULL OR l.axe_fonds_id = $4)
          AND ($5::uuid IS NULL OR l.axe_bailleur_id = $5)
+         AND ${sqlLigneProjetAutorise("l", 6)}
      ) l ON l.compte_id = c.id
      WHERE c.actif = TRUE AND c.classe = 5
      GROUP BY c.id, c.numero, c.libelle,
@@ -228,6 +237,7 @@ export async function soldesTresoNatifAvant(opts: {
       opts.axeProjetId || null,
       opts.axeFondsId || null,
       opts.axeBailleurId || null,
+      projetsAutorises,
     ]
   );
 }
@@ -248,6 +258,8 @@ export async function listerLignesSansAxe(
 ): Promise<LigneSansAxe[]> {
   const p = periodeEtats(opts);
   const applyDates = applyDatesFlag(p);
+  const projetsAutorises = await idsProjetsRestriction();
+  if (projetsAutorises != null) return [];
   const res = await query<{
     date_ecriture: string;
     journal: string;
@@ -305,6 +317,7 @@ export async function listerLignesHorsPlan(
 ): Promise<LigneHorsPlan[]> {
   const p = periodeEtats(opts);
   const applyDates = applyDatesFlag(p);
+  const projetsAutorises = await idsProjetsRestriction();
   const res = await query<{
     date_ecriture: string;
     journal: string;
@@ -329,8 +342,9 @@ export async function listerLignesHorsPlan(
            AND ($4::date IS NULL OR e.date_ecriture <= $4::date)
          )
        )
+       AND ${sqlLigneProjetAutorise("l", 5)}
      ORDER BY e.date_ecriture, e.numero`,
-    [p.exerciceId, applyDates, p.dateDebut, p.dateFin]
+    [p.exerciceId, applyDates, p.dateDebut, p.dateFin, projetsAutorises]
   );
   return res.rows.map((r) => ({
     date: r.date_ecriture,

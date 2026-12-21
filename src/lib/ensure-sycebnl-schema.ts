@@ -459,6 +459,12 @@ CREATE TABLE IF NOT EXISTS utilisateur_journaux (
   PRIMARY KEY (utilisateur_id, journal_code)
 );
 
+CREATE TABLE IF NOT EXISTS utilisateur_projets (
+  utilisateur_id UUID NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
+  axe_projet_id  UUID NOT NULL REFERENCES axes_analytiques(id) ON DELETE CASCADE,
+  PRIMARY KEY (utilisateur_id, axe_projet_id)
+);
+
 ALTER TABLE releves_bancaires ADD COLUMN IF NOT EXISTS devise TEXT;
 `;
 

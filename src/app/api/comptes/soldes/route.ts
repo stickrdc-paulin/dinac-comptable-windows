@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { normalizeDevise } from "@/lib/currency";
+import {
+  idsProjetsRestriction,
+  sqlLigneProjetAutorise,
+} from "@/lib/droits-projets";
 
 /** Soldes actuels des comptes saisissables, **par devise native**. */
 export async function GET() {
@@ -14,6 +18,7 @@ export async function GET() {
     `SELECT id FROM exercices WHERE cloture = FALSE ORDER BY date_debut DESC LIMIT 1`
   );
   const exerciceId = exercice.rows[0]?.id || null;
+  const projetsAutorises = await idsProjetsRestriction();
 
   const res = await query<{
     id: string;
@@ -37,7 +42,9 @@ export async function GET() {
               END
             )::text AS solde
      FROM comptes c
-     LEFT JOIN lignes_ecriture l ON l.compte_id = c.id
+     LEFT JOIN lignes_ecriture l
+       ON l.compte_id = c.id
+      AND ${sqlLigneProjetAutorise("l", 2)}
      LEFT JOIN ecritures e
        ON e.id = l.ecriture_id
       AND ($1::uuid IS NULL OR e.exercice_id = $1)
@@ -46,7 +53,7 @@ export async function GET() {
      GROUP BY c.id, c.numero, c.libelle, c.classe, c.sens_solde,
               COALESCE(NULLIF(l.devise, ''), 'CDF')
      ORDER BY c.numero`,
-    [exerciceId]
+    [exerciceId, projetsAutorises]
   );
 
   const byId = new Map<
