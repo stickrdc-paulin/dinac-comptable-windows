@@ -13,7 +13,11 @@ import {
   portesSaisieVisibles,
   type PorteSaisie,
 } from "@/lib/saisie-journal";
-import { lignesProposeesPourProjet } from "@/lib/budget-saisie-regles";
+import {
+  libelleTypeLigne,
+  lignesProposeesPourSaisie,
+  typeLigneEnregistre,
+} from "@/lib/budget-saisie-regles";
 import { EcrituresClient } from "@/app/ecritures/EcrituresClient";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonCsv } from "@/components/BoutonCsv";
@@ -31,14 +35,14 @@ type Compte = { id: string; numero: string; libelle: string };
 type Projet = { id: string; code: string; libelle: string };
 
 function ligneVide(): LigneAssistee {
-  return { compteId: "", debit: 0, credit: 0, devise: "CDF" };
+  return { compteId: "", debit: 0, credit: 0, devise: "USD" };
 }
 
 function totauxPiece(lignes: LigneAssistee[] | undefined): string {
   const eq = equilibreNatif(Array.isArray(lignes) ? lignes : []);
   const parts: string[] = [];
-  if (eq.cdf.debit > 0) parts.push(`${eq.cdf.debit.toFixed(2)} CDF`);
   if (eq.usd.debit > 0) parts.push(`${eq.usd.debit.toFixed(2)} USD`);
+  if (eq.cdf.debit > 0) parts.push(`${eq.cdf.debit.toFixed(2)} CDF`);
   return parts.join(" · ") || "—";
 }
 
@@ -124,6 +128,7 @@ export function SaisieAssisteeClient({
     libelle: string;
     compte_prefixe: string;
     axe_projet_id: string | null;
+    type_ligne?: string | null;
   }[];
   modeles: { id: string; code: string; libelle: string; journal_code: string }[];
   abonnements: {
@@ -216,7 +221,7 @@ export function SaisieAssisteeClient({
     "date;journal;piece;libelle;compte;debit;credit;devise\n"
   );
   const [contrepartie, setContrepartie] = useState("");
-  const [deviseReleve, setDeviseReleve] = useState<DeviseNative>("CDF");
+  const [deviseReleve, setDeviseReleve] = useState<DeviseNative>("USD");
   const [motifAbsence, setMotifAbsence] = useState("");
   const [pieceJointeNom, setPieceJointeNom] = useState("");
   const [pieceJointeBase64, setPieceJointeBase64] = useState("");
@@ -224,18 +229,20 @@ export function SaisieAssisteeClient({
   const projetDefaut = useMemo(() => axeProjetId || projets[0]?.id || "", [axeProjetId, projets]);
   const lignesProjet = useMemo(
     () =>
-      lignesProposeesPourProjet(
-        budgetLignes.map((l) => ({
+      lignesProposeesPourSaisie({
+        lignes: budgetLignes.map((l) => ({
           id: l.id,
           code: l.code,
           libelle: l.libelle,
           compte_prefixe: l.compte_prefixe,
           axe_projet_id: l.axe_projet_id,
+          type_ligne: l.type_ligne,
           actif: true,
         })),
-        projetDefaut
-      ),
-    [budgetLignes, projetDefaut]
+        axeProjetId: projetDefaut,
+        porteSaisie: achatCredit ? "ACHAT" : porteChoisie,
+      }),
+    [budgetLignes, projetDefaut, achatCredit, porteChoisie]
   );
   const ligneDefaut = lignesProjet.some((l) => l.id === budgetLigneId)
     ? budgetLigneId
@@ -460,7 +467,7 @@ export function SaisieAssisteeClient({
             <option value="">— choisir une ligne du projet —</option>
             {lignesProjet.map((l) => (
               <option key={l.id} value={l.id}>
-                {l.code} — {l.libelle}
+                {l.code} — {l.libelle} · {libelleTypeLigne(typeLigneEnregistre(l))}
               </option>
             ))}
           </select>
@@ -522,16 +529,16 @@ export function SaisieAssisteeClient({
                 setLignes(next);
               }}
             >
-              <option value="CDF">CDF</option>
               <option value="USD">USD</option>
+              <option value="CDF">CDF</option>
             </select>
           </label>
         </div>
       ))}
       <p className="muted">
-        CDF {equilibre.cdf.debit.toFixed(2)} / {equilibre.cdf.credit.toFixed(2)}
-        {" · "}
         USD {equilibre.usd.debit.toFixed(2)} / {equilibre.usd.credit.toFixed(2)}
+        {" · "}
+        CDF {equilibre.cdf.debit.toFixed(2)} / {equilibre.cdf.credit.toFixed(2)}
         {equilibre.ok ? " · pièce équilibrée" : " · chaque devise doit s’équilibrer"}
       </p>
       <button type="button" className="btn secondary" onClick={() => setLignes([...lignes, ligneVide()])}>
@@ -930,7 +937,7 @@ export function SaisieAssisteeClient({
                   <option value="">— choisir une ligne du projet —</option>
                   {lignesProjet.map((l) => (
                     <option key={l.id} value={l.id}>
-                      {l.code} — {l.libelle}
+                      {l.code} — {l.libelle} · {libelleTypeLigne(typeLigneEnregistre(l))}
                     </option>
                   ))}
                 </select>
@@ -973,8 +980,8 @@ export function SaisieAssisteeClient({
                   value={deviseReleve}
                   onChange={(e) => setDeviseReleve(e.target.value === "USD" ? "USD" : "CDF")}
                 >
-                  <option value="CDF">CDF</option>
                   <option value="USD">USD</option>
+                  <option value="CDF">CDF</option>
                 </select>
               </label>
               <label>
@@ -997,7 +1004,7 @@ export function SaisieAssisteeClient({
                   <option value="">— choisir une ligne du projet —</option>
                   {lignesProjet.map((l) => (
                     <option key={l.id} value={l.id}>
-                      {l.code} — {l.libelle}
+                      {l.code} — {l.libelle} · {libelleTypeLigne(typeLigneEnregistre(l))}
                     </option>
                   ))}
                 </select>

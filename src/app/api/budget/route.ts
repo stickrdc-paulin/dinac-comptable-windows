@@ -64,6 +64,10 @@ export async function POST(req: Request) {
       libelle: String(body?.libelle || ""),
       comptePrefixe: String(body?.comptePrefixe || body?.compte_prefixe || ""),
       montantPrevisionnel: Number(body?.montantPrevisionnel ?? body?.montant_previsionnel),
+      montantPrevisionnelUsd: Number(
+        body?.montantPrevisionnelUsd ?? body?.montant_previsionnel_usd ?? 0
+      ),
+      typeLigne: body?.typeLigne ?? body?.type_ligne ?? null,
       montantEngagement: Number(
         body?.montantEngagement ?? body?.montant_engagement ?? 0
       ),
@@ -80,8 +84,11 @@ export async function POST(req: Request) {
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Erreur";
     const map: Record<string, string> = {
-      CODE_LIBELLE_PREFIXE_REQUIS: "Code, libellé et préfixe de compte sont requis.",
+      LIBELLE_REQUIS: "Le libellé est requis.",
       MONTANT_INVALIDE: "Montant prévisionnel invalide (≥ 0).",
+      TYPE_LIGNE_REQUIS: "Choisissez Ressource ou Dépense.",
+      COMPTE_BUDGET_SANS_TYPE:
+        "Le compte OHADA n’a pas pu être posé pour ce type. La ligne n’est pas enregistrée.",
       LIGNE_INTROUVABLE: "Ligne budgétaire introuvable.",
       AXE_FINANCEMENT_REQUIS:
         "Chaque ligne budgétaire doit appartenir à un projet ou un financement (fonds / bailleur).",

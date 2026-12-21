@@ -91,7 +91,7 @@ export function GrandLivreClient({
   if (compteId) {
     const compte = comptes.find((c) => c.id === compteId);
     if (compte) {
-      for (const devise of ["CDF", "USD"] as const) {
+      for (const devise of ["USD", "CDF"] as const) {
         const aMouvement = mouvements.some(
           (m) => normalizeDevise(m.devise) === devise
         );
@@ -493,15 +493,15 @@ export function GrandLivreClient({
           </tbody>
           <tfoot>
             <tr>
-              <th colSpan={8}>Total période CDF</th>
-              <th className="num">{formatMontantDevise(totauxCdf.debit, "CDF")}</th>
-              <th className="num">{formatMontantDevise(totauxCdf.credit, "CDF")}</th>
-              <th></th>
-            </tr>
-            <tr>
               <th colSpan={8}>Total période USD</th>
               <th className="num">{formatMontantDevise(totauxUsd.debit, "USD")}</th>
               <th className="num">{formatMontantDevise(totauxUsd.credit, "USD")}</th>
+              <th></th>
+            </tr>
+            <tr>
+              <th colSpan={8}>Total période CDF</th>
+              <th className="num">{formatMontantDevise(totauxCdf.debit, "CDF")}</th>
+              <th className="num">{formatMontantDevise(totauxCdf.credit, "CDF")}</th>
               <th></th>
             </tr>
           </tfoot>
@@ -513,20 +513,20 @@ export function GrandLivreClient({
           <thead>
             <tr>
               <th>Mois</th>
-              <th className="num">Débit CDF</th>
-              <th className="num">Crédit CDF</th>
               <th className="num">Débit USD</th>
               <th className="num">Crédit USD</th>
+              <th className="num">Débit CDF</th>
+              <th className="num">Crédit CDF</th>
             </tr>
           </thead>
           <tbody>
             {totauxMensuels.map((t) => (
               <tr key={t.mois}>
                 <td>{t.mois}</td>
-                <td className="num">{formatMontantDevise(t.debitCdf, "CDF")}</td>
-                <td className="num">{formatMontantDevise(t.creditCdf, "CDF")}</td>
                 <td className="num">{formatMontantDevise(t.debitUsd, "USD")}</td>
                 <td className="num">{formatMontantDevise(t.creditUsd, "USD")}</td>
+                <td className="num">{formatMontantDevise(t.debitCdf, "CDF")}</td>
+                <td className="num">{formatMontantDevise(t.creditCdf, "CDF")}</td>
               </tr>
             ))}
             {totauxMensuels.length === 0 ? (

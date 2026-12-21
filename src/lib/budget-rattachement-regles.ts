@@ -6,6 +6,11 @@
  * Montants, devises, comptes et libellés des écritures restent inchangés.
  */
 
+import {
+  harmoniserPrefixeBudget,
+  typeLigneDepuisCompte,
+} from "./budget-saisie-regles";
+
 export type LigneBudgetRattachement = {
   id: string;
   code: string;
@@ -183,14 +188,15 @@ export function lignesBudgetManquantesPourPiece(opts: {
   };
 
   if (tresorerieSeule) {
-    const couverte = retenus.some((c) => prefixeLePlusLong(c, lignesProjet));
-    if (!couverte) proposer("5");
+    // La classe 5 n’est ni une ressource ni une dépense : pas de ligne budget.
     return manquantes;
   }
 
   for (const compte of retenus) {
     if (prefixeLePlusLong(compte, lignesProjet)) continue;
-    proposer(prefixeLignePourCompte(compte));
+    const prefixe = harmoniserPrefixeBudget(prefixeLignePourCompte(compte));
+    if (!typeLigneDepuisCompte(prefixe)) continue;
+    proposer(prefixe);
   }
   return manquantes;
 }

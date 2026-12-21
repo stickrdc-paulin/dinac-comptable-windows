@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.98 — 21 déc. 2026
+- Regroupe le web 0.1.97 (bailleurs, affectation des projets hors administrateur) et le budget : USD puis CDF, formulaire sans code de compte, codification automatique.
+- La création d’une ligne demande le libellé, le projet, Ressource ou Dépense, et les montants. Aucun code de compte n’est demandé.
+- Une ligne Fournisseurs, un préfixe 467 ou un préfixe 5 reste sans type forcé et se lit par son libellé, avec « Type à préciser ».
+- Part du live 0.1.96. Le titre Saisie des écritures est conservé. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.97 — 21 déc. 2026
 - Paramètres → Bailleurs : créer, modifier et lister les bailleurs. DINAC existe comme bailleur (BAIL-DINAC), au même titre que les autres, même s’il est l’exécutant. Les fonds propres passent par DINAC.
 - Un bailleur peut être rattaché à un ou plusieurs projets. Un projet peut avoir un ou plusieurs bailleurs. Un projet actif sans bailleur n’est pas opérationnel : aucune écriture n’y est acceptée.
@@ -558,6 +564,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.93 — 21 déc. 2026
+- Regroupe les apps 0.1.92 (bailleurs, projets affectés hors administrateur) et le budget : USD puis CDF, formulaire sans code de compte. Le serveur pose le compte. Une ligne sans type reste lisible par son libellé.
+- Aligné sur le web 0.1.98. Le titre Saisie des écritures est conservé. Rien n’est publié.
+
 ### 0.1.92 — 21 déc. 2026
 - Paramètres → Bailleurs : créer, modifier et lister les bailleurs lorsque le poste est en ligne. DINAC figure parmi les bailleurs. Les fonds propres passent par BAIL-DINAC.
 - Paramètres → Projets : rattacher un ou plusieurs bailleurs à un projet. Un projet actif sans bailleur n’est pas opérationnel.
@@ -661,6 +671,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.93 — 21 déc. 2026
+- Regroupe les apps 0.1.92 (bailleurs, projets affectés hors administrateur) et le budget : USD puis CDF, formulaire sans code de compte. Le serveur pose le compte. Une ligne sans type reste lisible par son libellé.
+- Aligné sur le web 0.1.98. Le titre Saisie des écritures est conservé. Rien n’est publié.
 
 ### 0.1.92 — 21 déc. 2026
 - Paramètres → Bailleurs : créer, modifier et lister les bailleurs lorsque le téléphone est en ligne. DINAC figure parmi les bailleurs. Les fonds propres passent par BAIL-DINAC.

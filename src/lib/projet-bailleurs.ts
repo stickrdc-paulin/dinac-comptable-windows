@@ -2,7 +2,6 @@ import { query, withTransaction } from "./db";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import {
   bailleurAppartientAuProjet,
-  idsBailleursDuProjet,
   messageBailleurHorsProjet,
   messageBailleurRequis,
   messageProjetSansBailleur,

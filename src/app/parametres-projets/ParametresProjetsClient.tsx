@@ -282,7 +282,7 @@ export function ParametresProjetsClient({
             schéma officiel <strong>162/462</strong>, legacy{" "}
             <strong>701/751</strong>. La quote-part 702 ne diminue pas ce
             montant. Affichage en soldes natifs{" "}
-            <strong>CDF</strong> et <strong>USD</strong> (pas de contrevaleur).
+            <strong>USD</strong> et <strong>CDF</strong> (pas de contrevaleur).
             Le garde-fou de saisie reste en contrevaleur CDF. Le budget
             n’alimente pas ce solde.
           </li>
@@ -439,12 +439,12 @@ export function ParametresProjetsClient({
             entetes={[
               "code",
               "libelle",
-              "recus_cdf",
               "recus_usd",
-              "utilises_cdf",
+              "recus_cdf",
               "utilises_usd",
-              "dispo_cdf",
+              "utilises_cdf",
               "dispo_usd",
+              "dispo_cdf",
               "actif",
             ]}
             lignes={triProjets.lignesTriees.map((a) => {
@@ -452,12 +452,12 @@ export function ParametresProjetsClient({
               return [
                 a.code,
                 a.libelle,
-                money(n?.recusCdf ?? 0, "CDF"),
                 money(n?.recusUsd ?? 0, "USD"),
-                money(n?.utilisesCdf ?? 0, "CDF"),
+                money(n?.recusCdf ?? 0, "CDF"),
                 money(n?.utilisesUsd ?? 0, "USD"),
-                money(n?.disponibleCdf ?? 0, "CDF"),
+                money(n?.utilisesCdf ?? 0, "CDF"),
                 money(n?.disponibleUsd ?? 0, "USD"),
+                money(n?.disponibleCdf ?? 0, "CDF"),
                 a.actif ? "oui" : "non",
               ];
             })}
@@ -478,14 +478,6 @@ export function ParametresProjetsClient({
               </ThTri>
               <th>Bailleurs</th>
               <ThTri
-                cle="recusCdf"
-                tri={triProjets.tri}
-                onTri={triProjets.changerTri}
-                className="num"
-              >
-                Reçus CDF
-              </ThTri>
-              <ThTri
                 cle="recusUsd"
                 tri={triProjets.tri}
                 onTri={triProjets.changerTri}
@@ -494,12 +486,12 @@ export function ParametresProjetsClient({
                 Reçus USD
               </ThTri>
               <ThTri
-                cle="utilisesCdf"
+                cle="recusCdf"
                 tri={triProjets.tri}
                 onTri={triProjets.changerTri}
                 className="num"
               >
-                Utilisés CDF
+                Reçus CDF
               </ThTri>
               <ThTri
                 cle="utilisesUsd"
@@ -510,12 +502,12 @@ export function ParametresProjetsClient({
                 Utilisés USD
               </ThTri>
               <ThTri
-                cle="dispoCdf"
+                cle="utilisesCdf"
                 tri={triProjets.tri}
                 onTri={triProjets.changerTri}
                 className="num"
               >
-                Dispo CDF
+                Utilisés CDF
               </ThTri>
               <ThTri
                 cle="dispoUsd"
@@ -524,6 +516,14 @@ export function ParametresProjetsClient({
                 className="num"
               >
                 Dispo USD
+              </ThTri>
+              <ThTri
+                cle="dispoCdf"
+                tri={triProjets.tri}
+                onTri={triProjets.changerTri}
+                className="num"
+              >
+                Dispo CDF
               </ThTri>
               <ThTri
                 cle="actif"
@@ -553,12 +553,21 @@ export function ParametresProjetsClient({
                       <span className="muted">aucun — non opérationnel</span>
                     )}
                   </td>
+                  <td className="num">{money(n?.recusUsd ?? 0, "USD")}</td>
                   <td className="num" title={s.sourceDecaisses}>
                     {money(n?.recusCdf ?? 0, "CDF")}
                   </td>
-                  <td className="num">{money(n?.recusUsd ?? 0, "USD")}</td>
-                  <td className="num">{money(n?.utilisesCdf ?? 0, "CDF")}</td>
                   <td className="num">{money(n?.utilisesUsd ?? 0, "USD")}</td>
+                  <td className="num">{money(n?.utilisesCdf ?? 0, "CDF")}</td>
+                  <td
+                    className="num"
+                    style={{
+                      color: (n?.disponibleUsd ?? 0) < 0 ? "#8b2e2e" : undefined,
+                      fontWeight: 600,
+                    }}
+                  >
+                    {money(n?.disponibleUsd ?? 0, "USD")}
+                  </td>
                   <td
                     className="num"
                     style={{
@@ -570,15 +579,6 @@ export function ParametresProjetsClient({
                     }}
                   >
                     {money(n?.disponibleCdf ?? 0, "CDF")}
-                  </td>
-                  <td
-                    className="num"
-                    style={{
-                      color: (n?.disponibleUsd ?? 0) < 0 ? "#8b2e2e" : undefined,
-                      fontWeight: 600,
-                    }}
-                  >
-                    {money(n?.disponibleUsd ?? 0, "USD")}
                   </td>
                   <td>{a.actif ? "oui" : "non"}</td>
                   {canWrite ? (

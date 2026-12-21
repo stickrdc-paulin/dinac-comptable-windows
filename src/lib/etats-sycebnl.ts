@@ -22,6 +22,7 @@ import {
 } from "./etats-source";
 import { query } from "./db";
 import { isCompteFondsRecus, mouvementsQuotePartFonds } from "./projet-fonds";
+import { typeLigneEnregistre } from "./budget-saisie-regles";
 import {
   idsProjetsRestriction,
   projetAutorise,
@@ -776,11 +777,15 @@ export type BudgetExecLigne = {
   axe_projet_id: string | null;
   axe_code: string | null;
   previsionnel: number;
+  previsionnelUsd: number;
+  type_ligne: "ressource" | "depense" | null;
   decaissement: number;
   engagement: number;
   realisation: number;
   disponible: number;
+  disponibleUsd: number;
   tauxExecution: number | null;
+  tauxExecutionUsd: number | null;
   realise: number;
   ecart: number;
   decaissementCdf: number;
@@ -790,8 +795,8 @@ export type BudgetExecLigne = {
 };
 
 /**
- * Exécution budgétaire — App. 22. Réalisé natif CDF | USD.
- * Le budget saisi reste en CDF (mentionné à l’écran).
+ * Exécution budgétaire — App. 22. Réalisé natif USD | CDF.
+ * Le budget saisi porte un montant USD et un montant CDF, sans conversion.
  */
 export async function getExecutionBudgetaire(opts: PeriodeOpts) {
   const p = periodeEtats(opts);
@@ -804,6 +809,8 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
     libelle: string;
     compte_prefixe: string;
     montant_previsionnel: string;
+    montant_previsionnel_usd: string;
+    type_ligne: string | null;
     montant_engagement: string | null;
     axe_projet_id: string | null;
     axe_fonds_id: string | null;
@@ -811,6 +818,8 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
     axe_code: string | null;
   }>(
     `SELECT b.id, b.code, b.libelle, b.compte_prefixe, b.montant_previsionnel::text,
+            COALESCE(b.montant_previsionnel_usd, 0)::text AS montant_previsionnel_usd,
+            b.type_ligne,
             COALESCE(b.montant_engagement, 0)::text AS montant_engagement,
             b.axe_projet_id, b.axe_fonds_id, b.axe_bailleur_id,
             COALESCE(ap.code, af.code, ab.code) AS axe_code
@@ -964,6 +973,11 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
   const lignes: BudgetExecLigne[] = [];
   for (const b of lignesBudget.rows) {
     const previsionnel = roundMoney(Number(b.montant_previsionnel));
+    const previsionnelUsd = roundMoney(Number(b.montant_previsionnel_usd || 0));
+    const typeLigne = typeLigneEnregistre({
+      type_ligne: b.type_ligne,
+      compte_prefixe: b.compte_prefixe,
+    });
     const brut = brutPourLigne(b);
     const engPrefixes = prefixeEngagementPourBudget(b.compte_prefixe);
     const famKey = [
@@ -992,10 +1006,17 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
     const realisationCdf = roundMoney(decaissementCdf + engagement);
     const realisationUsd = roundMoney(decaissementUsd);
     const disponible = roundMoney(previsionnel - realisationCdf);
+    const disponibleUsd = roundMoney(previsionnelUsd - realisationUsd);
     const tauxExecution =
       previsionnel !== 0
         ? roundMoney((realisationCdf / previsionnel) * 100)
-        : realisationCdf !== 0 || realisationUsd !== 0
+        : realisationCdf !== 0
+          ? null
+          : 0;
+    const tauxExecutionUsd =
+      previsionnelUsd !== 0
+        ? roundMoney((realisationUsd / previsionnelUsd) * 100)
+        : realisationUsd !== 0
           ? null
           : 0;
     lignes.push({
@@ -1006,11 +1027,15 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
       axe_projet_id: b.axe_projet_id,
       axe_code: b.axe_code,
       previsionnel,
+      previsionnelUsd,
+      type_ligne: typeLigne,
       decaissement: decaissementCdf,
       engagement,
       realisation: realisationCdf,
       disponible,
+      disponibleUsd,
       tauxExecution,
+      tauxExecutionUsd,
       realise: realisationCdf,
       ecart: roundMoney(realisationCdf - previsionnel),
       decaissementCdf,
@@ -1023,8 +1048,14 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
   const totalPrevisionnel = roundMoney(
     lignes.reduce((s, l) => s + l.previsionnel, 0)
   );
+  const totalPrevisionnelUsd = roundMoney(
+    lignes.reduce((s, l) => s + l.previsionnelUsd, 0)
+  );
   const totalDecaissement = roundMoney(
     lignes.reduce((s, l) => s + l.decaissement, 0)
+  );
+  const totalDecaissementUsd = roundMoney(
+    lignes.reduce((s, l) => s + l.decaissementUsd, 0)
   );
   const totalEngagement = roundMoney(
     lignes.reduce((s, l) => s + l.engagement, 0)
@@ -1036,10 +1067,18 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
   const totalDisponible = roundMoney(
     lignes.reduce((s, l) => s + l.disponible, 0)
   );
+  const totalDisponibleUsd = roundMoney(
+    lignes.reduce((s, l) => s + l.disponibleUsd, 0)
+  );
   const totalEcart = roundMoney(totalRealise - totalPrevisionnel);
   const tauxGlobal =
     totalPrevisionnel !== 0
       ? roundMoney((totalRealise / totalPrevisionnel) * 100)
+      : null;
+  const totalEcartUsd = roundMoney(totalRealiseUsd - totalPrevisionnelUsd);
+  const tauxGlobalUsd =
+    totalPrevisionnelUsd !== 0
+      ? roundMoney((totalRealiseUsd / totalPrevisionnelUsd) * 100)
       : null;
 
   return {
@@ -1048,16 +1087,21 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
       "OHADA SYCEBNL — App. 22 (1 budget · 2 décaissement · 3 engagement · 4=2+3 · 5=1−4 · %)",
     lignes,
     totalPrevisionnel,
+    totalPrevisionnelUsd,
     totalDecaissement,
+    totalDecaissementUsd,
     totalEngagement,
     totalRealise,
     totalRealiseUsd,
     totalDisponible,
+    totalDisponibleUsd,
     totalEcart,
+    totalEcartUsd,
     tauxGlobal,
+    tauxGlobalUsd,
     sansBudget: lignes.length === 0,
     notes:
-      "Budget saisi en CDF. Le réalisé CDF et le réalisé USD sont affichés séparément, sans contrevaleur. Le réalisé suit le projet et la ligne budgétaire choisie à la saisie. Une ligne inactive reste visible dès qu’elle porte des écritures. CDF et USD restent séparés. Engagement dettes lu en CDF natif.",
+      "Budget saisi en USD puis en CDF, sans conversion. Chaque ligne indique Ressource ou Dépense. Le réalisé USD et le réalisé CDF sont affichés séparément. Le réalisé suit le projet et la ligne budgétaire choisie à la saisie. Une ligne inactive reste visible dès qu’elle porte des écritures. Engagement dettes lu en CDF natif.",
   };
 }
 

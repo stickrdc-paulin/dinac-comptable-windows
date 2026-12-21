@@ -3,8 +3,10 @@ import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { getExerciceCourant } from "./exercice";
 import { getExecutionBudgetaire } from "./etats-sycebnl";
 import {
+  estLigneDepenseBudget,
   estLigneRessourceBudget,
   impactCdfPieceSurPrefixe,
+  impactUsdPieceSurPrefixe,
   ligneAppartientAuProjet,
   messageAlerteDepassement,
   receptionFondsExigeLigneRessource,
@@ -31,11 +33,14 @@ async function lireLigneBudget(id: string) {
   const res = await query<
     LigneBudgetSaisie & {
       montant_previsionnel: string;
+      montant_previsionnel_usd: string;
       exercice_id: string;
     }
   >(
-    `SELECT id, code, libelle, compte_prefixe, axe_projet_id, actif,
-            montant_previsionnel::text, exercice_id
+    `SELECT id, code, libelle, compte_prefixe, axe_projet_id, actif, type_ligne,
+            montant_previsionnel::text,
+            COALESCE(montant_previsionnel_usd, 0)::text AS montant_previsionnel_usd,
+            exercice_id
      FROM budget_lignes WHERE id = $1`,
     [id]
   );
@@ -65,7 +70,17 @@ export async function assertLigneBudgetSaisie(piece: PieceBudgetSaisie) {
     !estLigneRessourceBudget(ligne)
   ) {
     throw new Error(
-      "Sur la porte Entrée, choisir une ligne de ressources du projet."
+      "Sur la porte Entrée, choisir une ligne Ressource du projet."
+    );
+  }
+  const porte = String(piece.porteSaisie || "").trim().toUpperCase();
+  if (
+    !piece.ligneFacultative &&
+    (porte === "SORTIE" || porte === "ACHAT") &&
+    !estLigneDepenseBudget(ligne)
+  ) {
+    throw new Error(
+      "Sur Sortie et achats à crédit, choisir une ligne Dépense du projet."
     );
   }
   return ligne;
@@ -107,16 +122,31 @@ export async function alerteDepassementBudget(
     strictDates: true,
   });
   const actuelle = execution.lignes.find((l) => l.id === ligne.id);
-  const deja = Number(actuelle?.realisationCdf || 0);
-  const impact = impactCdfPieceSurPrefixe(
-    await mouvementsPiece(piece.lignes),
-    ligne.compte_prefixe
-  );
-  if (impact <= 0) return null;
-  return messageAlerteDepassement({
-    code: ligne.code,
-    libelle: ligne.libelle,
-    previsionnel: Number(ligne.montant_previsionnel || 0),
-    realisationApres: Math.round((deja + impact) * 100) / 100,
-  });
+  const mouvements = await mouvementsPiece(piece.lignes);
+  const messages: string[] = [];
+  const impactUsd = impactUsdPieceSurPrefixe(mouvements, ligne.compte_prefixe);
+  if (impactUsd > 0) {
+    const alerteUsd = messageAlerteDepassement({
+      code: ligne.code,
+      libelle: ligne.libelle,
+      previsionnel: Number(ligne.montant_previsionnel_usd || 0),
+      realisationApres:
+        Math.round((Number(actuelle?.realisationUsd || 0) + impactUsd) * 100) / 100,
+      devise: "USD",
+    });
+    if (alerteUsd) messages.push(alerteUsd);
+  }
+  const impactCdf = impactCdfPieceSurPrefixe(mouvements, ligne.compte_prefixe);
+  if (impactCdf > 0) {
+    const alerteCdf = messageAlerteDepassement({
+      code: ligne.code,
+      libelle: ligne.libelle,
+      previsionnel: Number(ligne.montant_previsionnel || 0),
+      realisationApres:
+        Math.round((Number(actuelle?.realisationCdf || 0) + impactCdf) * 100) / 100,
+      devise: "CDF",
+    });
+    if (alerteCdf) messages.push(alerteCdf);
+  }
+  return messages.length ? messages.join(" ") : null;
 }
