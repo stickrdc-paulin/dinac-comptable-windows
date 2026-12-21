@@ -16,6 +16,7 @@ Aucune fusion vers `main` sans accord.
 ### 0.1.94 — 21 déc. 2026
 - Porte Entrée : dès le choix du projet, la liste ne propose que les lignes de ressources actives (ARES, FADM, FINV, SUB, 701, 16500, 164, et les autres lignes de ressources). Les lignes de dépenses et la quote-part QPAD restent hors de cette porte.
 - Sortie, Diverses, Report et Achats à crédit gardent toutes les lignes actives du projet.
+- Le menu, le titre, l’aide et les messages affichent **Saisie des écritures**. Les portes restent les mêmes. L’adresse `/saisie-assistee` est conservée.
 - Cette version ne reclasse pas les réceptions 2025, ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas `main`.
 
 ### 0.1.93 — 21 déc. 2026
@@ -541,6 +542,7 @@ Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’a
 
 ### 0.1.89 — 21 déc. 2026
 - Porte Entrée : la liste ne garde que les lignes de ressources du projet. Les lignes de dépenses et QPAD restent hors de cette porte.
+- Le menu, le titre, l’aide et les messages affichent **Saisie des écritures**. Les portes restent les mêmes. L’identifiant interne `saisie-assistee` est conservé.
 - Aligné sur le web 0.1.94. CDF et USD restent séparés.
 
 ### 0.1.88 — 21 déc. 2026
@@ -630,6 +632,7 @@ Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release 
 
 ### 0.1.89 — 21 déc. 2026
 - Porte Entrée : la liste ne garde que les lignes de ressources du projet. Les lignes de dépenses et QPAD restent hors de cette porte.
+- Le menu, le titre, l’aide et les messages affichent **Saisie des écritures**. Les portes restent les mêmes. L’identifiant interne `saisie-assistee` est conservé.
 - Aligné sur le web 0.1.94. CDF et USD restent séparés.
 
 ### 0.1.88 — 21 déc. 2026

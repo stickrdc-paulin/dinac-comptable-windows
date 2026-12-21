@@ -54,7 +54,7 @@ const FAQ = [
         <ol>
           <li>
             Ouvrir{" "}
-            <Link href="/saisie-assistee">Saisie assistée</Link> (rôles
+            <Link href="/saisie-assistee">Saisie des écritures</Link> (rôles
             Ordonnateur, Validateur ou Préparateur).
           </li>
           <li>
@@ -101,11 +101,11 @@ const FAQ = [
   },
   {
     id: "saisie-assistee",
-    titre: "Comment utiliser la saisie assistée ?",
+    titre: "Comment utiliser la saisie des écritures ?",
     corps: (
       <>
         <p>
-          Menu <Link href="/saisie-assistee">Saisie assistée</Link> :
+          Menu <Link href="/saisie-assistee">Saisie des écritures</Link> :
           brouillard, modèles d’écritures, abonnements comptables, saisie
           par lot et propositions depuis le relevé bancaire. On peut saisir
           une pièce directement au brouillard, reprendre un modèle, préparer
@@ -214,7 +214,7 @@ const FAQ = [
         <ol>
           <li>
             Menu Saisie →{" "}
-            <Link href="/saisie-assistee">Saisie assistée</Link> (journal
+            <Link href="/saisie-assistee">Saisie des écritures</Link> (journal
             Banque ou Caisse, geste Encaissement).
           </li>
           <li>

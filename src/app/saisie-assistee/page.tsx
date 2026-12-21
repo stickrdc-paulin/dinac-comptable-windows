@@ -231,7 +231,7 @@ export default async function SaisieAssisteePage({
 
   return (
     <AppFrame>
-      <h1>Saisie assistée</h1>
+      <h1>Saisie des écritures</h1>
       <p className="page-sub">
         {achatCreditDemande && peutSaisir
           ? "Achat à crédit : charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Projet et ligne budgétaire obligatoires. CDF et USD restent séparés."

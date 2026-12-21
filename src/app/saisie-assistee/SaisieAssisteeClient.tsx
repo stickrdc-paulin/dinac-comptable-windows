@@ -648,7 +648,7 @@ export function SaisieAssisteeClient({
       {alerte ? <p className="error">{alerte}</p> : null}
       {message ? <p className="muted">{message}</p> : null}
       {!canWrite ? (
-        <p className="muted">Consultation seule. Le Lecteur ne saisit pas. La saisie assistée est réservée à l’Ordonnateur, au Validateur et au Préparateur.</p>
+        <p className="muted">Consultation seule. Le Lecteur ne saisit pas. La saisie des écritures est réservée à l’Ordonnateur, au Validateur et au Préparateur.</p>
       ) : null}
 
       {onglet === "brouillard" ? (

@@ -37,7 +37,7 @@ export const MODULES = [
   {
     id: 20,
     slug: "saisie-assistee",
-    titre: "Saisie assistée",
+    titre: "Saisie des écritures",
     groupe: "saisie" as const,
     statut: "actif" as const,
   },

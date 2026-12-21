@@ -236,7 +236,7 @@ export function ParametresProjetsClient({
         <ol className="page-sub" style={{ margin: 0, paddingLeft: "1.25rem" }}>
           <li>
             Chaque projet apparaît dans les listes de{" "}
-            <Link href="/saisie-assistee">saisie assistée</Link>, du{" "}
+            <Link href="/saisie-assistee">saisie des écritures</Link>, du{" "}
             <Link href="/parametres-budget">budget prévisionnel</Link> et des{" "}
             <Link href="/etats">états financiers</Link>.
           </li>
