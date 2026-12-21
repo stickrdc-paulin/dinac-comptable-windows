@@ -875,11 +875,11 @@ function createLocalStore(getRoot) {
     if (type === "execution-budgetaire") {
       const eb = computeEtats(filtres).executionBudgetaire || {};
       const lines = [
-        "code;libelle;prefixe;previsionnel;realise;ecart;taux_pct",
+        "code;libelle;type;prefixe;previsionnel_usd;previsionnel_cdf;realise_usd;realise_cdf;disponible_usd;disponible_cdf;taux_usd_pct;taux_cdf_pct",
       ];
       for (const l of eb.lignes || []) {
         lines.push(
-          `${l.code};${l.libelle};${l.compte_prefixe};${l.previsionnel};${l.realise};${l.ecart};${l.tauxExecution ?? ""}`
+          `${l.code};${l.libelle};${l.type_ligne || ""};${l.compte_prefixe};${l.previsionnelUsd ?? 0};${l.previsionnel};${l.realiseUsd ?? 0};${l.realise};${l.disponibleUsd ?? 0};${l.disponible ?? 0};${l.tauxExecutionUsd ?? ""};${l.tauxExecution ?? ""}`
         );
       }
       return lines.join("\n");
