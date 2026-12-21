@@ -5,6 +5,7 @@ import { createEcritureEquilibree } from "@/lib/accounting";
 import { CANAL_JOURNAL } from "@/lib/canal-journal";
 import { query } from "@/lib/db";
 import { alerteDepassementBudget } from "@/lib/budget-saisie";
+import { refusAchatCredit } from "@/lib/saisie-journal";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 
 export async function GET() {
@@ -90,6 +91,29 @@ export async function POST(req: Request) {
       ? body.reglement
       : null;
     await ensureSycebnlSchema();
+    if (body?.achatCredit === true) {
+      const ids = [...new Set(lignes.map((l: { compteId: string }) => l.compteId).filter(Boolean))];
+      const comptesAchat = ids.length
+        ? await query<{ id: string; numero: string; classe: number }>(
+            `SELECT id::text, numero, classe FROM comptes WHERE id = ANY($1::uuid[])`,
+            [ids]
+          )
+        : { rows: [] };
+      const refusAchat = refusAchatCredit(lignes, comptesAchat.rows);
+      if (refusAchat) {
+        return NextResponse.json({ erreur: refusAchat }, { status: 400 });
+      }
+      const aTiers = lignes.some((l: { tiersId?: string | null }) => Boolean(l.tiersId));
+      const nomDansLibelle =
+        /—\s*\S/.test(String(body?.libelle || "")) ||
+        lignes.some((l: { libelle?: string | null }) => /—\s*\S/.test(String(l.libelle || "")));
+      if (!aTiers && !nomDansLibelle) {
+        return NextResponse.json(
+          { erreur: "Choisir un fournisseur dans la liste, ou saisir le nom occasionnel." },
+          { status: 400 }
+        );
+      }
+    }
     const budgetLigneId = body?.budgetLigneId
       ? String(body.budgetLigneId)
       : undefined;
@@ -135,6 +159,7 @@ export async function POST(req: Request) {
         ? String(body.axeBailleurId)
         : undefined,
       budgetLigneId,
+      porteSaisie: body?.porteSaisie ? String(body.porteSaisie) : undefined,
       requireBudgetLigne: true,
       pieceJointeNom: pieceJointeNom || undefined,
       pieceJointeBase64: pieceJointeBase64 || undefined,
@@ -170,7 +195,7 @@ export async function POST(req: Request) {
         "Comptes de change manquants (478100, 478200, 676000, 776000). Rechargez la page après mise à jour du plan.",
       SENS_CHANGE_INVALIDE: "Sens de change invalide (USD → CDF ou CDF → USD).",
       CANAL_JOURNAL_REQUIS:
-        "Écriture refusée : toutes les pièces passent par la Saisie assistée (journal unique).",
+        "Écriture refusée : toutes les pièces passent par la Saisie des écritures (journal unique).",
       BILAN_DESEQUILIBRE:
         "Écriture refusée : elle déséquilibrerait le bilan (actif ≠ passif). Vérifiez les comptes et les montants.",
       LIGNE_INVALIDE: "Chaque ligne doit avoir soit un débit, soit un crédit.",

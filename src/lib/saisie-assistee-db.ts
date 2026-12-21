@@ -6,7 +6,7 @@ import { assertJournalAutorise } from "./droits-journaux";
 import type { Role } from "./roles";
 import { CANAL_JOURNAL } from "./canal-journal";
 import { savePieceJointeLocale } from "./pieces";
-import { journalEnregistrementTreso } from "./saisie-journal";
+import { journalEnregistrementTreso, refusAchatCredit } from "./saisie-journal";
 import {
   dateIsoValide,
   datesAbonnementDues,
@@ -35,12 +35,14 @@ export type PieceAssistee = {
   axeFondsId?: string;
   axeBailleurId?: string;
   budgetLigneId?: string;
+  porteSaisie?: string;
   /** Extourne d’une pièce ancienne sans ligne : ne pas bloquer. */
   ligneBudgetFacultative?: boolean;
   motifAbsence?: string;
   pieceJointeNom?: string;
   pieceJointeBase64?: string;
   confirmerDoublon?: boolean;
+  achatCredit?: boolean;
   ecritureChange?: boolean;
   ecritureReglement?: boolean;
   reglement?: {
@@ -116,11 +118,30 @@ export async function insererBrouillard(
   if (!piece.libelle.trim()) throw new Error("Le libellé est obligatoire.");
   if (!dateIsoValide(piece.dateEcriture)) throw new Error("La date de la pièce est obligatoire.");
   if (!piece.axeProjetId) throw new Error("Axe projet obligatoire sur chaque écriture.");
+  if (piece.achatCredit) {
+    const ids = [...new Set(piece.lignes.map((l) => l.compteId).filter(Boolean))];
+    const comptesAchat = ids.length
+      ? await query<{ id: string; numero: string; classe: number }>(
+          `SELECT id::text, numero, classe FROM comptes WHERE id = ANY($1::uuid[])`,
+          [ids]
+        )
+      : { rows: [] };
+    const refusAchat = refusAchatCredit(piece.lignes, comptesAchat.rows);
+    if (refusAchat) throw new Error(refusAchat);
+    const aTiers = piece.lignes.some((l) => Boolean(l.tiersId));
+    const nomDansLibelle =
+      /—\s*\S/.test(piece.libelle) ||
+      piece.lignes.some((l) => /—\s*\S/.test(String(l.libelle || "")));
+    if (!aTiers && !nomDansLibelle) {
+      throw new Error("Choisir un fournisseur dans la liste, ou saisir le nom occasionnel.");
+    }
+  }
   await assertLigneBudgetSaisie({
     axeProjetId: piece.axeProjetId,
     budgetLigneId: piece.budgetLigneId,
     lignes: piece.lignes,
     ligneFacultative: Boolean(piece.ligneBudgetFacultative),
+    porteSaisie: piece.porteSaisie,
   });
   const justificatif = motifJustificatifRequis(piece);
   if (justificatif && opts.origine === "manuel") throw new Error(justificatif);
@@ -352,7 +373,9 @@ export async function validerBrouillard(
 /** TR n’existe pas en base : OI s’enregistre en BQ, CA ou MM selon le compte. */
 async function journalLivres(journalCode: string, lignes: LigneAssistee[]): Promise<string> {
   const interne = journalInterneDepuisSaisie(journalCode);
-  if (interne && interne !== "TR") return interne;
+  if (interne && interne !== "TR" && interne !== "SORTIE" && interne !== "ENTREE") {
+    return interne;
+  }
   const ids = [...new Set(lignes.map((l) => l.compteId).filter(Boolean))];
   if (ids.length === 0) {
     throw new Error("Choisir la caisse, la banque ou le mobile money.");

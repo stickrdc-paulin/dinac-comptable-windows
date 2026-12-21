@@ -9,7 +9,7 @@ export const CANAL_JOURNAL = "journal" as const;
 export type CanalEcriture = typeof CANAL_JOURNAL;
 
 export const MESSAGE_HORS_CANAL =
-  "Écriture refusée : toutes les pièces passent par la Saisie assistée (journal unique). Cette porte ne poste plus.";
+  "Écriture refusée : toutes les pièces passent par la Saisie des écritures (journal unique). Cette porte ne poste plus.";
 
 /** POST encore joignables hors UI, fermés côté serveur. */
 export const PORTES_POST_HORS_CANAL = [

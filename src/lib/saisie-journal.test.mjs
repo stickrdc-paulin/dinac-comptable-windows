@@ -31,6 +31,14 @@ import {
   journauxVisiblesConsultation,
   codeJournalAffiche,
   journalLibelleAvecCode,
+  compteAutorisePorte,
+  compteChargeOuImmoAchat,
+  compteFournisseurAchat,
+  refusAchatCredit,
+  portesSaisieVisibles,
+  porteSaisieDepuisCode,
+  journalImposePorte,
+  modesPrincipauxPorte,
   libelleJournalAffiche,
   journalVirementInterne,
   journalOdMouvementsMixtes,
@@ -477,4 +485,76 @@ test("opération diverse : interne et externe ensemble, sinon refus", () => {
   assert.equal(refusOperationDiverse("OD", sortie), null);
   assert.equal(refusOperationDiverse("OD", virement), null);
   assert.match(MSG_PAS_OPERATION_DIVERSE, /n’est pas une opération diverse/);
+});
+
+test("les quatre portes filtrent l’opération sans lister les journaux", () => {
+  assert.deepEqual(portesSaisieVisibles(["BQ", "CA", "MM", "OD"], "preparateur"), [
+    "ENTREE",
+    "SORTIE",
+    "DIVERSES",
+  ]);
+  assert.deepEqual(portesSaisieVisibles(["BQ", "OD", "AN"], "validateur"), [
+    "ENTREE",
+    "SORTIE",
+    "DIVERSES",
+    "REPORT",
+  ]);
+  assert.equal(porteSaisieDepuisCode("OD"), "DIVERSES");
+  assert.equal(journalImposePorte("REPORT"), "AN");
+  assert.deepEqual(modesPrincipauxPorte("ENTREE"), ["encaissement"]);
+  assert.deepEqual(modesPrincipauxPorte("SORTIE"), ["paiement"]);
+  assert.equal(compteAutorisePorte({ numero: "701000", classe: 7 }, "ENTREE"), true);
+  assert.equal(compteAutorisePorte({ numero: "601000", classe: 6 }, "ENTREE"), false);
+  assert.equal(compteAutorisePorte({ numero: "601000", classe: 6 }, "SORTIE"), true);
+  assert.equal(compteAutorisePorte({ numero: "701000", classe: 7 }, "SORTIE"), false);
+  assert.equal(compteAutorisePorte({ numero: "521000", classe: 5 }, "SORTIE"), true);
+  assert.equal(compteAutorisePorte({ numero: "702000", classe: 7 }, "ENTREE"), false);
+});
+
+test("un achat à crédit est une charge contre fournisseur, sans trésorerie", () => {
+  assert.equal(compteChargeOuImmoAchat({ numero: "601000", classe: 6 }), true);
+  assert.equal(compteChargeOuImmoAchat({ numero: "244000", classe: 2 }), true);
+  assert.equal(compteChargeOuImmoAchat({ numero: "521000", classe: 5 }), false);
+  assert.equal(compteFournisseurAchat({ numero: "401000" }), true);
+  assert.equal(compteFournisseurAchat({ numero: "404000" }), true);
+  assert.equal(compteFournisseurAchat({ numero: "401100" }), true);
+  const comptes = [
+    { id: "c6", numero: "601000", classe: 6 },
+    { id: "f", numero: "401000", classe: 4 },
+    { id: "b", numero: "521000", classe: 5 },
+  ];
+  assert.equal(
+    refusAchatCredit(
+      [
+        { compteId: "c6", debit: 100, credit: 0, devise: "CDF" },
+        { compteId: "f", debit: 0, credit: 100, devise: "CDF" },
+      ],
+      comptes
+    ),
+    null
+  );
+  assert.match(
+    String(
+      refusAchatCredit(
+        [
+          { compteId: "c6", debit: 100, credit: 0, devise: "CDF" },
+          { compteId: "b", debit: 0, credit: 100, devise: "CDF" },
+        ],
+        comptes
+      )
+    ),
+    /fournisseur|trésorerie/
+  );
+  assert.match(
+    String(
+      refusAchatCredit(
+        [
+          { compteId: "c6", debit: 100, credit: 0, devise: "USD" },
+          { compteId: "f", debit: 0, credit: 100, devise: "CDF" },
+        ],
+        comptes
+      )
+    ),
+    /CDF et USD/
+  );
 });

@@ -3,8 +3,10 @@ import { getCurrentUser } from "@/lib/auth";
 import { canEcrireDirectement, canSaisirEcritures } from "@/lib/roles";
 import { journalAutorise, lirePortesAutorisees } from "@/lib/droits-journaux";
 import {
-  journalLibelleAvecCode,
   journauxVisiblesSaisie,
+  libellePorteSaisie,
+  porteSaisieDepuisCode,
+  portesSaisieVisibles,
 } from "@/lib/saisie-journal";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
@@ -19,10 +21,14 @@ export const dynamic = "force-dynamic";
 export default async function SaisieAssisteePage({
   searchParams,
 }: {
-  searchParams: Promise<{ journal?: string }>;
+  searchParams: Promise<{ journal?: string; porte?: string; parcours?: string }>;
 }) {
   const user = await getCurrentUser();
   const sp = await searchParams;
+  const achatCreditDemande = String(sp.parcours || "") === "achat-credit";
+  const porteDemandee = achatCreditDemande
+    ? ""
+    : porteSaisieDepuisCode(sp.porte || sp.journal || "");
   await ensureSycebnlSchema();
   const exercice = await getExerciceCourant();
   if (exercice?.id) await ensureBudgetSeed(exercice.id);
@@ -36,7 +42,7 @@ export default async function SaisieAssisteePage({
   const today = dateDuJourLubumbashi();
   const tauxPair = await getTauxPairJour(today);
 
-  const [comptes, journaux, axes, modeles, abonnements, brouillard, releves, recentes, ecritures] =
+  const [comptes, journaux, axes, modeles, abonnements, brouillard, releves, recentes, ecritures, tiers] =
     await Promise.all([
       query<{
         id: string;
@@ -200,26 +206,45 @@ export default async function SaisieAssisteePage({
          ORDER BY e.date_ecriture DESC, e.cree_le DESC, e.numero DESC
          LIMIT 50`
       ),
+      query<{
+        id: string;
+        code: string;
+        nom: string;
+        type_tiers: string;
+        actif: boolean;
+        compte_id: string | null;
+      }>(
+        `SELECT id, code, nom, type_tiers, actif, compte_id::text AS compte_id
+         FROM tiers
+         WHERE actif = TRUE
+         ORDER BY nom, code`
+      ),
     ]);
 
   const journauxPorte = journauxVisiblesSaisie(journaux.rows).filter((j) =>
     user ? journalAutorise(user.role, portes, j.code) : false
   );
+  const portesOuvertes = portesSaisieVisibles(
+    journauxPorte.map((j) => j.code),
+    user?.role
+  );
 
   return (
     <AppFrame>
-      <h1>Saisie assistée</h1>
+      <h1>Saisie des écritures</h1>
       <p className="page-sub">
-        {peutEcrireDirect
-          ? "Choisir le journal, saisir la pièce, puis écrire dans les livres ou placer au brouillard. CDF et USD restent séparés."
+        {achatCreditDemande && peutSaisir
+          ? "Achat à crédit : charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Projet et ligne budgétaire obligatoires. CDF et USD restent séparés."
+          : peutEcrireDirect
+          ? "Choisir la porte, saisir la pièce, puis écrire dans les livres ou placer au brouillard. CDF et USD restent séparés."
           : peutSaisir
-            ? "Choisir le journal, saisir la pièce, placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation."
+            ? "Choisir la porte, saisir la pièce, placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation."
             : "Consultation seule. Le Lecteur ne saisit pas."}
       </p>
       <p className="page-sub">
-        Journaux ouverts :{" "}
-        {journauxPorte.map((j) => journalLibelleAvecCode(j.code, j.libelle)).join(" · ") ||
-          "aucun"}
+        Portes ouvertes :{" "}
+        {portesOuvertes.map((porte) => libellePorteSaisie(porte)).join(" · ") ||
+          "aucune"}
         .
       </p>
       {journauxClotures ? (
@@ -233,9 +258,13 @@ export default async function SaisieAssisteePage({
         peutEcrireDirect={peutEcrireDirect}
         journaux={journauxPorte}
         journalInitial={sp.journal || ""}
+        porteInitiale={porteDemandee || sp.porte || ""}
+        achatCreditInitial={achatCreditDemande}
+        role={user?.role || ""}
         comptesPiece={comptes.rows}
         axes={axes.rows}
         ecritures={ecritures.rows}
+        tiers={tiers.rows}
         tauxAchatUsdInitial={tauxPair.tauxAchatUsd}
         tauxVenteUsdInitial={tauxPair.tauxVenteUsd}
         tauxDirectionUsdInitial={tauxPair.tauxDirectionUsd}

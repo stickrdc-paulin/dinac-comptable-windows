@@ -8,6 +8,7 @@ import {
   TIERS_TYPE_LABELS,
   TIERS_TYPES,
   type TiersType,
+  prochainCodeTiers,
 } from "@/lib/tiers";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
@@ -75,6 +76,7 @@ export function AuxiliaireClient({
   const [selectedLignes, setSelectedLignes] = useState<string[]>([]);
   const [codeLettrage, setCodeLettrage] = useState("A");
   const [typeTiers, setTypeTiers] = useState<TiersType>("fournisseur");
+  const codeSuivant = prochainCodeTiers(typeTiers, tiers);
   const [seuilEcart, setSeuilEcart] = useState(String(SEUIL_ECART_DEFAUT));
   const [propositions, setPropositions] = useState<GroupeLettrage[] | null>(
     null
@@ -214,7 +216,6 @@ export function AuxiliaireClient({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          code: fd.get("code"),
           nom: fd.get("nom"),
           typeTiers: fd.get("typeTiers"),
           compteId: fd.get("compteId") || null,
@@ -504,7 +505,13 @@ export function AuxiliaireClient({
           <div className="grid-form">
             <label>
               Code
-              <input name="code" required placeholder="F001" />
+              <input
+                name="code"
+                data-testid="code-tiers-suivant"
+                value={codeSuivant}
+                readOnly
+              />
+              <span className="hint">Automatique, selon le type. Il suit le dernier code de cette série.</span>
             </label>
             <label>
               Nom

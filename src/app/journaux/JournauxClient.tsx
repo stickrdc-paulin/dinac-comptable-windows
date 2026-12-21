@@ -96,8 +96,8 @@ export function JournauxClient({
       const codeCree = data?.journal?.code || "";
       setOkCreation(
         codeCree
-          ? `Journal ${codeCree} créé. Il apparaît dans la Saisie assistée.`
-          : "Journal créé. Il apparaît dans la Saisie assistée."
+          ? `Journal ${codeCree} créé. Il apparaît dans la Saisie des écritures.`
+          : "Journal créé. Il apparaît dans la Saisie des écritures."
       );
       form.reset();
       router.refresh();
@@ -187,7 +187,7 @@ export function JournauxClient({
         <form className="panel" onSubmit={creerJournal}>
           <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Créer un journal</h2>
           <p className="muted" style={{ marginTop: 0 }}>
-            Le journal créé s’ajoute ensuite dans la Saisie assistée. VE, AC et
+            Le journal créé s’ajoute ensuite dans la Saisie des écritures. VE, AC et
             TR restent hors porte.
           </p>
           <div className="grid-form">

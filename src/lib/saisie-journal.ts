@@ -1,13 +1,191 @@
 /**
- * Parcours Sage : le journal ouvre la pièce.
- * La porte unique est la Saisie assistée. Elle liste les journaux réels.
- * Départ : Banque, Caisse, Mobile Money, Opérations diverses, Reports à-nouveaux.
- * Tout journal créé ensuite s’ajoute seul. VE, AC et TR ne sont plus des portes.
- * Paiement, encaissement, change, OD, ligne unique et multi-lignes se saisissent
- * dans le journal choisi.
+ * Parcours de saisie : la Saisie assistée s’ouvre sur quatre portes.
+ * Entrée, Sortie, Diverses et Report filtrent l’opération, les comptes
+ * et le parcours. Le journal reste un attribut de la pièce, pas l’écran d’entrée.
+ * VE, AC et TR ne sont plus des portes.
  */
 
 export const CODE_JOURNAL_TRESORERIE_SAISIE = "TR";
+
+export const PORTES_SAISIE = [
+  {
+    id: "ENTREE",
+    label: "Entrée",
+    aide: "Réception de fonds. Contrepartie hors trésorerie, puis banque, caisse ou mobile money.",
+  },
+  {
+    id: "SORTIE",
+    label: "Sortie",
+    aide: "Paiement. Compte à payer, puis banque, caisse ou mobile money.",
+  },
+  {
+    id: "DIVERSES",
+    label: "Diverses",
+    aide: "Opération diverse. Les comptes restent ceux du plan autorisé.",
+  },
+  {
+    id: "REPORT",
+    label: "Report",
+    aide: "Reports à-nouveaux. Réservé au Validateur.",
+  },
+] as const;
+
+export type PorteSaisie = (typeof PORTES_SAISIE)[number]["id"];
+
+export function estPorteSaisie(value: string): value is PorteSaisie {
+  return PORTES_SAISIE.some((p) => p.id === value);
+}
+
+/** Ancien code de journal ou alias : la porte correspondante, sinon vide. */
+export function porteSaisieDepuisCode(code: string): PorteSaisie | "" {
+  const c = codeJournal(code);
+  if (c === "ENTREE" || c === "ET" || c === "VE") return "ENTREE";
+  if (c === "SORTIE" || c === "ST" || c === "AC") return "SORTIE";
+  if (c === "DIVERSES" || c === "OD") return "DIVERSES";
+  if (c === "REPORT" || c === "AN") return "REPORT";
+  return "";
+}
+
+/** Journal imposé par la porte. Entrée et Sortie se précisent ensuite par le compte de trésorerie. */
+export function journalImposePorte(porte: PorteSaisie): string {
+  if (porte === "DIVERSES") return "OD";
+  if (porte === "REPORT") return "AN";
+  return "BQ";
+}
+
+export function modePorteSaisie(porte: PorteSaisie): ModeJournal {
+  if (porte === "ENTREE") return "encaissement";
+  if (porte === "SORTIE") return "paiement";
+  if (porte === "DIVERSES") return "od";
+  return "multi";
+}
+
+export function sensPorteSaisie(porte: PorteSaisie): "PAIEMENT" | "ENCAISSEMENT" {
+  return porte === "ENTREE" ? "ENCAISSEMENT" : "PAIEMENT";
+}
+
+export function modesPrincipauxPorte(porte: PorteSaisie): ModeJournal[] {
+  if (porte === "ENTREE") return ["encaissement"];
+  if (porte === "SORTIE") return ["paiement"];
+  if (porte === "DIVERSES") return ["od", "multi"];
+  return ["multi"];
+}
+
+export function modesSecondairesPorte(porte: PorteSaisie): ModeJournal[] {
+  const principaux = new Set(modesPrincipauxPorte(porte));
+  return MODES_JOURNAL_VISIBLES.filter((mode) => {
+    if (principaux.has(mode)) return false;
+    if (porte === "ENTREE" && mode === "paiement") return false;
+    if (porte === "SORTIE" && mode === "encaissement") return false;
+    return true;
+  });
+}
+
+export function libellePorteSaisie(porte: PorteSaisie): string {
+  return PORTES_SAISIE.find((p) => p.id === porte)?.label || porte;
+}
+
+/** Charge ou immobilisation : le débit d’un achat à crédit. */
+export function compteChargeOuImmoAchat(compte: {
+  numero?: string | null;
+  classe?: number | null;
+}): boolean {
+  const classe = Number(compte.classe || String(compte.numero || "0")[0] || 0);
+  return classe === 2 || classe === 6;
+}
+
+/** Compte fournisseur : le crédit d’un achat à crédit. */
+export function compteFournisseurAchat(compte: { numero?: string | null }): boolean {
+  const n = String(compte.numero || "");
+  return n.startsWith("401") || n.startsWith("404");
+}
+
+export const MSG_ACHAT_CREDIT =
+  "Un achat à crédit n’est pas une sortie de trésorerie : charge ou immobilisation contre fournisseur.";
+
+/** Refuse un achat à crédit mal formé. CDF et USD restent séparés. */
+export function refusAchatCredit(
+  lignes: {
+    compteId: string;
+    debit: number;
+    credit: number;
+    devise?: string | null;
+    tiersId?: string | null;
+  }[],
+  comptes: { id: string; numero?: string | null; classe?: number | null }[]
+): string | null {
+  const utiles = (lignes || []).filter(
+    (l) => Number(l.debit) > 0.009 || Number(l.credit) > 0.009
+  );
+  if (utiles.length !== 2) {
+    return "Un achat à crédit a deux lignes : la charge ou l’immobilisation, puis le fournisseur.";
+  }
+  const devises = new Set(
+    utiles.map((l) => (String(l.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF"))
+  );
+  if (devises.size !== 1) {
+    return "CDF et USD restent séparés. Un achat à crédit se saisit dans une seule devise.";
+  }
+  const debit = utiles.find((l) => Number(l.debit) > 0.009);
+  const credit = utiles.find((l) => Number(l.credit) > 0.009);
+  if (!debit || !credit) return MSG_ACHAT_CREDIT;
+  const compteDebit = comptes.find((c) => c.id === debit.compteId);
+  const compteCredit = comptes.find((c) => c.id === credit.compteId);
+  if (!compteDebit || !compteChargeOuImmoAchat(compteDebit)) {
+    return "Le débit d’un achat à crédit est une charge ou une immobilisation.";
+  }
+  if (!compteCredit || !compteFournisseurAchat(compteCredit)) {
+    return "Le crédit d’un achat à crédit est un compte fournisseur.";
+  }
+  for (const ligne of utiles) {
+    const compte = comptes.find((c) => c.id === ligne.compteId);
+    const numero = String(compte?.numero || "");
+    if (/^(52|53|57)/.test(numero) || Number(compte?.classe || 0) === 5) {
+      return MSG_ACHAT_CREDIT;
+    }
+  }
+  return null;
+}
+
+export function aidePorteSaisie(porte: PorteSaisie): string {
+  return PORTES_SAISIE.find((p) => p.id === porte)?.aide || "";
+}
+
+/** Portes ouvertes selon les journaux encore autorisés. */
+export function portesSaisieVisibles(
+  journauxAutorises: string[] | null | undefined,
+  role?: string
+): PorteSaisie[] {
+  const ouverts = new Set(
+    (journauxAutorises || []).map((c) => codeJournal(c)).filter(Boolean)
+  );
+  const sansRestriction = !journauxAutorises || journauxAutorises.length === 0;
+  const treso =
+    sansRestriction ||
+    ouverts.has("BQ") ||
+    ouverts.has("CA") ||
+    ouverts.has("MM");
+  const diverses = sansRestriction || ouverts.has("OD");
+  const report =
+    (role === "validateur" || role === "administrateur") &&
+    (sansRestriction || ouverts.has("AN"));
+  const portes: PorteSaisie[] = [];
+  if (treso) portes.push("ENTREE", "SORTIE");
+  if (diverses) portes.push("DIVERSES");
+  if (report) portes.push("REPORT");
+  return portes;
+}
+
+/** Compte proposable sur la porte. Entrée et Sortie écartent la contrepartie hors parcours. */
+export function compteAutorisePorte(
+  compte: { numero?: string | null; classe?: number | null },
+  porte: PorteSaisie
+): boolean {
+  if (porte === "DIVERSES" || porte === "REPORT") return true;
+  const classe = Number(compte.classe || String(compte.numero || "0")[0] || 0);
+  if (classe === 5) return true;
+  return compteContrepartiePorte(compte, "BQ", sensPorteSaisie(porte));
+}
 
 export const ORDRE_JOURNAUX_SAISIE = ["BQ", "CA", "MM", "OD", "AN"] as const;
 
@@ -408,6 +586,8 @@ export function montreSensReglementPiece(
 
 /** Opérations montrées tout de suite : le journal ouvre déjà la pièce utile. */
 export function modesPrincipauxJournal(code: string): ModeJournal[] {
+  const porte = porteSaisieDepuisCode(code);
+  if (porte) return modesPrincipauxPorte(porte);
   const c = codeJournal(code);
   if (c === "BQ" || c === "CA" || c === "MM" || c === "TR") {
     return ["paiement", "encaissement"];

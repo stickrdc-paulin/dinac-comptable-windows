@@ -1171,7 +1171,7 @@ export function RhClient({
             <p className="muted">
               La RH prépare et valide les paiements. L’écriture se saisit
               uniquement dans{" "}
-              <Link href="/saisie-assistee">Saisie assistée</Link>
+              <Link href="/saisie-assistee">Saisie des écritures</Link>
               {" "}
               — <strong>Sorties de trésorerie</strong>, opération{" "}
               <strong>Paiement</strong> :
