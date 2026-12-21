@@ -970,7 +970,7 @@ function moduleBody(): string {
           <p><strong>${esc(fiche.numero)} — ${esc(fiche.libelle)}</strong></p>
           <p>${esc(typeListeCompte(fiche.autorise_saisie))} · Nature ${esc(natureCompte(fiche.numero, fiche.classe, fiche.type_compte))} · Classe ${fiche.classe} · ${fiche.actif === false ? "Compte mis en sommeil" : "Compte actif"}</p>
           <p>Solde ${moneyDev(soldesFiche.cdf, "CDF")} · ${moneyDev(soldesFiche.usd, "USD")}</p>
-          <p>${boutonInterroger(fiche.id, fiche.numero)} <button type="button" class="secondary" id="btn-fermer-fiche">Fermer la fiche</button></p>
+          <p><button type="button" class="secondary" id="btn-fiche-precedent">Compte précédent</button> <button type="button" class="secondary" id="btn-fiche-suivant">Compte suivant</button> ${boutonInterroger(fiche.id, fiche.numero)} <button type="button" class="secondary" id="btn-fermer-fiche">Fermer la fiche</button></p>
         </div>`;
       })()}
       <table><thead><tr><th>Type</th><th>N°</th><th>Libellé</th><th>Cl.</th><th>Catégorie</th><th>Nature</th><th>Devise</th><th>Report</th><th>Lettrable</th><th class="num">Solde CDF</th><th class="num">Solde USD</th><th>Interroger</th>${canWrite ? "<th>Actions</th>" : ""}</tr></thead>
@@ -1204,7 +1204,7 @@ function moduleBody(): string {
     return `<h2>Grand livre · OHADA SYCEBNL</h2>
       <p class="page-sub">Mouvements par compte avec cumul — document imprimable. Filtres projet, fonds et bailleur. Chaque montant porte CDF ou USD. Le cumul suit la devise de la ligne.</p>
       <div class="actions no-print">
-        <label>Compte <select id="gl-compte"><option value="">— tous —</option>${s.comptes.map((c) => `<option value="${esc(c.id)}"${c.id === glCompteId ? " selected" : ""}>${esc(c.numero)} ${esc(c.libelle)}</option>`).join("")}</select></label>
+        <label>Compte <input id="gl-compte" list="dl-gl-compte" value="${esc(((s.comptes || []).find((c: { id: string }) => c.id === glCompteId) as { numero?: string } | undefined)?.numero || "")}" placeholder="Numéro, vide = tous les comptes" autocomplete="off"/>${datalistNumerosComptes("dl-gl-compte")}</label>
         <button type="button" id="btn-gl" class="secondary">Afficher</button>
         <button type="button" class="secondary" data-print-doc="gl">Imprimer / PDF</button>
       </div>
@@ -2165,6 +2165,32 @@ function bindPlanGestes() {
     ficheCompteId = "";
     render();
   });
+  const listeFiche = ((snap?.comptes || []) as { id: string; numero: string; actif?: boolean }[])
+    .filter((c) => comptePasseListePlan(c.actif, filtreListePlan))
+    .slice()
+    .sort((a, b) => a.numero.localeCompare(b.numero, "fr"));
+  const ouvrirVoisinFiche = (sens: "precedent" | "suivant") => {
+    const i = listeFiche.findIndex((c) => c.id === ficheCompteId);
+    if (i < 0) return;
+    let voisin: { id: string; numero: string; actif?: boolean } | undefined;
+    switch (sens) {
+      case "precedent":
+        voisin = listeFiche[i - 1];
+        break;
+      case "suivant":
+        voisin = listeFiche[i + 1];
+        break;
+      default: {
+        const _never: never = sens;
+        return _never;
+      }
+    }
+    if (!voisin) return;
+    ficheCompteId = voisin.id;
+    render();
+  };
+  document.getElementById("btn-fiche-precedent")?.addEventListener("click", () => ouvrirVoisinFiche("precedent"));
+  document.getElementById("btn-fiche-suivant")?.addEventListener("click", () => ouvrirVoisinFiche("suivant"));
   document.querySelectorAll(".btn-interroger-compte").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const idAttr = (btn as HTMLElement).getAttribute("data-id") || "";
@@ -2484,10 +2510,10 @@ function bindModuleEvents() {
   const btnGl = document.getElementById("btn-gl");
   if (btnGl) {
     btnGl.addEventListener("click", async () => {
-      const id = (document.getElementById("gl-compte") as HTMLSelectElement).value;
-      glCompteId = id;
+      const saisieGl = (document.getElementById("gl-compte") as HTMLInputElement).value;
+      glCompteId = saisieGl.trim() ? idCompteDepuisSaisie(saisieGl) : "";
       const filtres = lireFiltresAxes("gl");
-      const rows = await window.dinac.grandLivre(id || null, filtres);
+      const rows = await window.dinac.grandLivre(glCompteId || null, filtres);
       const moisMap = new Map<string, { debitCdf: number; creditCdf: number; debitUsd: number; creditUsd: number }>();
       for (const r of rows as { date: string; debit: number; credit: number; devise?: string }[]) {
         const mois = String(r.date || "").slice(0, 7);
@@ -2994,13 +3020,18 @@ function bindAlignementEvents() {
     suiviTiersId = suiviTiers.value || "";
     render();
   });
-  const lettrageCompte = document.getElementById("lettrage-compte") as HTMLSelectElement | null;
-  lettrageCompte?.addEventListener("change", () => {
-    lettrageCompteId = lettrageCompte.value || "";
+  const lettrageCompte = document.getElementById("lettrage-compte") as HTMLInputElement | null;
+  const appliquerLettrageCompte = () => {
+    if (!lettrageCompte) return;
+    lettrageCompteId = idCompteDepuisSaisie(lettrageCompte.value);
     lettrageCompteProposition = "";
     lettrageCompteGroupes = [];
     lettrageComptePreGroupes = [];
     render();
+  };
+  lettrageCompte?.addEventListener("change", appliquerLettrageCompte);
+  lettrageCompte?.addEventListener("keydown", (ev) => {
+    if ((ev as KeyboardEvent).key === "Enter" || (ev as KeyboardEvent).key === "Tab") appliquerLettrageCompte();
   });
   const mouvementsCompteLettrage = () =>
     mouvementsDuCompte(snap!, lettrageCompteId).map((m) => ({

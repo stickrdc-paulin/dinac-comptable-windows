@@ -469,9 +469,9 @@ export function htmlLettrageComptes(
   const mouvements = compteId ? mouvementsDuCompte(snap, compteId) : [];
   return `<h2>Lettrage des comptes</h2>
     <p class="page-sub">Lettrage d’un compte du plan. CDF avec CDF, USD avec USD, sans conversion. Le pré-lettrage reste provisoire. Un écart dans la même devise peut être proposé. Rien n’est lettré tant que les rapprochements ne sont pas validés. Le lettrage des tiers reste dans Auxiliaire.</p>
-    <label>Compte <select id="lettrage-compte"><option value="">Choisir un compte</option>${comptes
-      .map((c) => `<option value="${esc(c.id)}"${c.id === compteId ? " selected" : ""}>${esc(c.numero || "")}</option>`)
-      .join("")}</select></label>
+    <label>Compte <input id="lettrage-compte" list="dl-lettrage-compte" value="${esc((comptes.find((c) => c.id === compteId) as { numero?: string } | undefined)?.numero || "")}" placeholder="Numéro de compte" autocomplete="off"/><datalist id="dl-lettrage-compte">${comptes
+      .map((c) => `<option value="${esc(c.numero || "")}">${esc(c.libelle || "")}</option>`)
+      .join("")}</datalist></label>
     <table><thead><tr><th>Date</th><th>Journal</th><th>N°</th><th>Libellé</th><th>Devise</th><th class="num">Débit</th><th class="num">Crédit</th><th>Lettrage</th></tr></thead>
     <tbody>${
       mouvements

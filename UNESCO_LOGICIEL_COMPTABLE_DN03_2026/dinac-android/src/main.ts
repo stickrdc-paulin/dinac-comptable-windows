@@ -508,7 +508,7 @@ function moduleBody(): string {
           <p><strong>${esc(fiche.numero)} — ${esc(fiche.libelle)}</strong></p>
           <p>${esc(typeListeCompte(fiche.autorise_saisie))} · Nature ${esc(natureCompte(fiche.numero, Number(fiche.classe || 0), fiche.type_compte))} · ${fiche.actif === false ? "Compte mis en sommeil" : "Compte actif"}</p>
           <p>Solde ${moneyDev(soldesFiche.cdf, "CDF")} · ${moneyDev(soldesFiche.usd, "USD")}</p>
-          <p>${boutonInterroger(fiche.id, fiche.numero)} <button type="button" class="secondary" id="btn-fermer-fiche">Fermer la fiche</button></p>`;
+          <p><button type="button" class="secondary" id="btn-fiche-precedent">Compte précédent</button> <button type="button" class="secondary" id="btn-fiche-suivant">Compte suivant</button> ${boutonInterroger(fiche.id, fiche.numero)} <button type="button" class="secondary" id="btn-fermer-fiche">Fermer la fiche</button></p>`;
       })()}
       <table><thead><tr><th>Type</th><th>N°</th><th>Libellé</th><th>Nature</th><th>Report</th><th>Lettrable</th><th>Solde CDF</th><th>Solde USD</th><th></th></tr></thead>
       <tbody>${s.comptes
@@ -758,12 +758,7 @@ function moduleBody(): string {
       <p class="hint">Filtres projet, fonds et bailleur. Chaque montant porte CDF ou USD.${
         compteGl ? ` Compte ${esc(compteGl.numero)} ${esc(compteGl.libelle)}.` : ""
       }</p>
-      <label>Compte <select id="gl-compte"><option value="">Tous les comptes</option>${(s.comptes || [])
-        .map(
-          (c: any) =>
-            `<option value="${esc(c.id)}"${c.id === glCompteId ? " selected" : ""}>${esc(c.numero)} ${esc(c.libelle)}</option>`
-        )
-        .join("")}</select></label>
+      <label>Compte <input id="gl-compte" list="dl-gl-compte" value="${esc(((s.comptes || []).find((c: any) => c.id === glCompteId) || {}).numero || "")}" placeholder="Numéro, vide = tous les comptes" autocomplete="off" />${datalistNumerosComptes("dl-gl-compte")}</label>
       <button type="button" class="secondary" id="btn-gl">Afficher</button>
       ${htmlFiltresAxes(s, "gl")}
       <table><thead><tr><th>Date</th><th>Compte</th><th>Pièce</th><th>Contrepartie</th><th>Lettrage</th><th>D</th><th>C</th></tr></thead>
@@ -1538,6 +1533,32 @@ function renderApp() {
     ficheCompteId = "";
     render();
   });
+  const listeFiche = ((snap?.comptes || []) as { id: string; numero: string; actif?: boolean }[])
+    .filter((c) => comptePasseListePlan(c.actif, filtreListePlan))
+    .slice()
+    .sort((a, b) => a.numero.localeCompare(b.numero, "fr"));
+  const ouvrirVoisinFiche = (sens: "precedent" | "suivant") => {
+    const i = listeFiche.findIndex((c) => c.id === ficheCompteId);
+    if (i < 0) return;
+    let voisin: { id: string; numero: string; actif?: boolean } | undefined;
+    switch (sens) {
+      case "precedent":
+        voisin = listeFiche[i - 1];
+        break;
+      case "suivant":
+        voisin = listeFiche[i + 1];
+        break;
+      default: {
+        const _never: never = sens;
+        return _never;
+      }
+    }
+    if (!voisin) return;
+    ficheCompteId = voisin.id;
+    render();
+  };
+  document.getElementById("btn-fiche-precedent")?.addEventListener("click", () => ouvrirVoisinFiche("precedent"));
+  document.getElementById("btn-fiche-suivant")?.addEventListener("click", () => ouvrirVoisinFiche("suivant"));
   document.querySelectorAll(".btn-interroger-compte").forEach((btn) => {
     btn.addEventListener("click", () => {
       const idAttr = (btn as HTMLElement).getAttribute("data-id") || "";
@@ -1553,7 +1574,8 @@ function renderApp() {
     });
   });
   document.getElementById("btn-gl")?.addEventListener("click", () => {
-    glCompteId = (document.getElementById("gl-compte") as HTMLSelectElement | null)?.value || "";
+    const saisieGl = (document.getElementById("gl-compte") as HTMLInputElement | null)?.value || "";
+    glCompteId = saisieGl.trim() ? idCompteDepuisSaisie(saisieGl) : "";
     render();
   });
 }
@@ -1714,13 +1736,18 @@ function bindAlignementEvents() {
     suiviTiersId = suiviTiers.value || "";
     render();
   });
-  const lettrageCompte = document.getElementById("lettrage-compte") as HTMLSelectElement | null;
-  lettrageCompte?.addEventListener("change", () => {
-    lettrageCompteId = lettrageCompte.value || "";
+  const lettrageCompte = document.getElementById("lettrage-compte") as HTMLInputElement | null;
+  const appliquerLettrageCompte = () => {
+    if (!lettrageCompte) return;
+    lettrageCompteId = idCompteDepuisSaisie(lettrageCompte.value);
     lettrageCompteProposition = "";
     lettrageCompteGroupes = [];
     lettrageComptePreGroupes = [];
     render();
+  };
+  lettrageCompte?.addEventListener("change", appliquerLettrageCompte);
+  lettrageCompte?.addEventListener("keydown", (ev) => {
+    if ((ev as KeyboardEvent).key === "Enter" || (ev as KeyboardEvent).key === "Tab") appliquerLettrageCompte();
   });
   const mouvementsCompteLettrage = () =>
     mouvementsDuCompte(snap!, lettrageCompteId).map((m) => ({
