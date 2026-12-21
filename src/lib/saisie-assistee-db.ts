@@ -3,6 +3,7 @@ import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { createEcritureEquilibree } from "./accounting";
 import { assertLigneBudgetSaisie } from "./budget-saisie";
 import { assertSaisieProjetBailleur } from "./projet-bailleurs";
+import { assertEcriturePeriodeProjet } from "./projet-periode-db";
 import { assertJournalAutorise } from "./droits-journaux";
 import type { Role } from "./roles";
 import { CANAL_JOURNAL } from "./canal-journal";
@@ -130,6 +131,17 @@ export async function insererBrouillard(
     axeProjetId: piece.axeProjetId,
     axeBailleurId: piece.axeBailleurId,
     exigerBailleur: true,
+  });
+  await assertEcriturePeriodeProjet({
+    axeProjetId: piece.axeProjetId,
+    dateEcriture: piece.dateEcriture,
+    budgetLigneId: piece.budgetLigneId,
+    lignes: piece.lignes.map((l) => ({
+      compteId: l.compteId,
+      debit: Number(l.debit || 0),
+      credit: Number(l.credit || 0),
+      axeProjetId: l.axeProjetId,
+    })),
   });
   if (piece.achatCredit) {
     const ids = [...new Set(piece.lignes.map((l) => l.compteId).filter(Boolean))];

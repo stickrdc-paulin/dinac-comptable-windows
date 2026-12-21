@@ -5,6 +5,8 @@ import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { getExerciceParCode, listExercices } from "@/lib/exercice";
 import { listProjetBailleurs } from "@/lib/projet-bailleurs";
 import { getSoldesFondsParProjets } from "@/lib/projet-fonds";
+import { dateJourLubumbashi } from "@/lib/projet-periode";
+import { listProrogationsProjet } from "@/lib/projet-prorogation";
 import { canWriteAxes } from "@/lib/roles";
 import { ParametresProjetsClient } from "./ParametresProjetsClient";
 
@@ -20,7 +22,7 @@ export default async function ParametresProjetsPage({
   const sp = await searchParams;
   const exercice = await getExerciceParCode(sp.exercice || "");
   const exercices = await listExercices();
-  const [axes, soldes, bailleurs, liens] = await Promise.all([
+  const [axes, soldes, bailleurs, liens, prorogations] = await Promise.all([
     listAxesProjetAll(),
     getSoldesFondsParProjets(exercice?.id || null, {
       dateDebut: exercice?.dateDebut,
@@ -28,6 +30,7 @@ export default async function ParametresProjetsPage({
     }),
     listAxesBailleurAll(),
     listProjetBailleurs(),
+    listProrogationsProjet(),
   ]);
 
   return (
@@ -36,9 +39,12 @@ export default async function ParametresProjetsPage({
       <p className="page-sub">
         Créez et activez les projets utilisés à la saisie, au budget et dans les
         états SYCEBNL. Un projet actif doit avoir au moins un bailleur, y
-        compris DINAC pour les fonds propres. Pour chaque projet :{" "}
+        compris DINAC pour les fonds propres, et quatre dates : ouverture,
+        début de préparation, début d’exécution, fin. Avant l’exécution, les
+        fonds peuvent être reçus et seules les dépenses de préparation sont
+        permises. Pour chaque projet :{" "}
         <strong>fonds reçus</strong>, <strong>fonds utilisés</strong>
-        , <strong>fonds disponibles</strong> (écritures ; CDF | USD natifs ;
+        , <strong>fonds disponibles</strong> (écritures ; USD puis CDF natifs ;
         disponible ≥ 0).
         Le seed <strong>PRJ-DN03</strong> reste protégé.
         {exercice ? ` · Exercice ${exercice.code}` : ""}
@@ -55,8 +61,10 @@ export default async function ParametresProjetsPage({
         soldes={soldes}
         bailleurs={bailleurs}
         liens={liens}
+        prorogations={prorogations}
         canWrite={!!user && canWriteAxes(user.role)}
         exerciceCode={exercice?.code || ""}
+        aujourdhui={dateJourLubumbashi()}
       />
     </AppFrame>
   );

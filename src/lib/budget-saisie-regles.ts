@@ -14,6 +14,7 @@ export type LigneBudgetSaisie = {
   actif?: boolean;
   type_ligne?: string | null;
   typeLigne?: string | null;
+  phase_projet?: string | null;
 };
 
 export type MouvementPieceBudget = {

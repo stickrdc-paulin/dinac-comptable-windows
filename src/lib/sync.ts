@@ -117,7 +117,10 @@ export async function pullAxes() {
       actif: boolean;
       cree_le: string;
     }>(
-      `SELECT id, code, libelle, type_axe, actif, cree_le
+      `SELECT id, code, libelle, type_axe, actif, cree_le,
+              date_ouverture::text, date_debut_preparation::text,
+              date_debut_execution::text, date_fin::text,
+              COALESCE(clos, FALSE) AS clos, date_cloture::text
        FROM axes_analytiques
        WHERE actif = TRUE
        ORDER BY type_axe, code`

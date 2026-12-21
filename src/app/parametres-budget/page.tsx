@@ -36,8 +36,9 @@ export default async function ParametresBudgetPage({
       <p className="page-sub">
         Chaque ligne budgétaire est une <strong>Ressource</strong> ou une{" "}
         <strong>Dépense</strong>, et appartient à un <strong>projet</strong> ou à
-        un <strong>financement</strong> (fonds / bailleur). Le libellé, le
-        projet, le type et les montants suffisent. Le compte OHADA est posé
+        un <strong>financement</strong> (fonds / bailleur). Une dépense indique
+        aussi la phase <strong>Préparation</strong> ou <strong>Exécution</strong>.
+        Le libellé, le projet, le type et les montants suffisent. Le compte OHADA est posé
         automatiquement. Les anciennes lignes restent lisibles par leur
         libellé. Les montants USD passent avant les montants CDF, sans
         conversion. Le réalisé vient des écritures ; les soldes fonds reçus se

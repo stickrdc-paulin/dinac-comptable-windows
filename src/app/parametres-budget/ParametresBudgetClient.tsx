@@ -11,6 +11,7 @@ import {
   libelleTypeLigne,
   type TypeLigneBudget,
 } from "@/lib/budget-saisie-regles";
+import { libellePhaseProjet } from "@/lib/projet-periode";
 
 type BudgetLigne = {
   id: string;
@@ -20,6 +21,7 @@ type BudgetLigne = {
   montant_previsionnel: number;
   montant_previsionnel_usd?: number;
   type_ligne?: TypeLigneBudget | null;
+  phase_projet?: "preparation" | "execution" | null;
   axe_projet_id: string | null;
   axe_fonds_id: string | null;
   axe_bailleur_id: string | null;
@@ -71,6 +73,7 @@ export function ParametresBudgetClient({
   const [editId, setEditId] = useState<string | null>(null);
   const [libelle, setLibelle] = useState("");
   const [typeLigne, setTypeLigne] = useState("");
+  const [phaseProjet, setPhaseProjet] = useState("");
   const [montantUsd, setMontantUsd] = useState("0");
   const [montant, setMontant] = useState("0");
   const [axeId, setAxeId] = useState("");
@@ -87,6 +90,7 @@ export function ParametresBudgetClient({
         l.libelle,
         l.compte_prefixe,
         typeAffiche(l),
+        libellePhaseProjet(l.phase_projet),
         l.axe_code || "",
         l.actif ? "oui" : "non",
       ]
@@ -105,6 +109,8 @@ export function ParametresBudgetClient({
           return l.libelle;
         case "type":
           return typeAffiche(l);
+        case "phase":
+          return l.type_ligne === "depense" ? libellePhaseProjet(l.phase_projet) : "";
         case "prefixe":
           return l.compte_prefixe;
         case "projet":
@@ -137,6 +143,7 @@ export function ParametresBudgetClient({
     setEditId(null);
     setLibelle("");
     setTypeLigne("");
+    setPhaseProjet("");
     setMontantUsd("0");
     setMontant("0");
     setAxeId("");
@@ -148,6 +155,11 @@ export function ParametresBudgetClient({
     setTypeLigne(
       l.type_ligne === "ressource" || l.type_ligne === "depense"
         ? l.type_ligne
+        : ""
+    );
+    setPhaseProjet(
+      l.phase_projet === "preparation" || l.phase_projet === "execution"
+        ? l.phase_projet
         : ""
     );
     setMontantUsd(String(l.montant_previsionnel_usd || 0));
@@ -162,6 +174,14 @@ export function ParametresBudgetClient({
     if (!canWrite || busy) return;
     if (typeLigne !== "ressource" && typeLigne !== "depense") {
       setErreur("Choisissez Ressource ou Dépense.");
+      return;
+    }
+    if (
+      typeLigne === "depense" &&
+      phaseProjet !== "preparation" &&
+      phaseProjet !== "execution"
+    ) {
+      setErreur("Une ligne de dépense doit indiquer Préparation ou Exécution.");
       return;
     }
     if (!axeId) {
@@ -181,6 +201,7 @@ export function ParametresBudgetClient({
           id: editId || undefined,
           libelle,
           typeLigne,
+          phaseProjet: typeLigne === "depense" ? phaseProjet : null,
           montantPrevisionnelUsd: Number(montantUsd),
           montantPrevisionnel: Number(montant),
           axeFinancementId: axeId,
@@ -336,6 +357,20 @@ export function ParametresBudgetClient({
                 <option value="depense">Dépense</option>
               </select>
             </label>
+            {typeLigne === "depense" ? (
+              <label>
+                Phase
+                <select
+                  value={phaseProjet}
+                  onChange={(e) => setPhaseProjet(e.target.value)}
+                  required
+                >
+                  <option value="">— Choisir —</option>
+                  <option value="preparation">Préparation</option>
+                  <option value="execution">Exécution</option>
+                </select>
+              </label>
+            ) : null}
             <label>
               Montant prévisionnel (USD)
               <input
@@ -423,6 +458,7 @@ export function ParametresBudgetClient({
               "code",
               "libelle",
               "type",
+              "phase",
               "prefixe",
               "axe",
               "previsionnel_usd",
@@ -433,6 +469,7 @@ export function ParametresBudgetClient({
               l.code,
               l.libelle,
               typeAffiche(l),
+              l.type_ligne === "depense" ? libellePhaseProjet(l.phase_projet) : "",
               l.compte_prefixe,
               l.axe_code || "",
               formatMontantDevise(l.montant_previsionnel_usd || 0, "USD"),
@@ -456,6 +493,9 @@ export function ParametresBudgetClient({
               </ThTri>
               <ThTri cle="type" tri={triBudget.tri} onTri={triBudget.changerTri}>
                 Type
+              </ThTri>
+              <ThTri cle="phase" tri={triBudget.tri} onTri={triBudget.changerTri}>
+                Phase
               </ThTri>
               <ThTri
                 cle="prefixe"
@@ -511,6 +551,11 @@ export function ParametresBudgetClient({
                     ) : (
                       <span style={{ color: "#8b2e2e" }}>Type à préciser</span>
                     )}
+                  </td>
+                  <td>
+                    {l.type_ligne === "depense"
+                      ? libellePhaseProjet(l.phase_projet)
+                      : ""}
                   </td>
                   <td>{l.compte_prefixe}</td>
                   <td>

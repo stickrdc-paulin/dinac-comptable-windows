@@ -68,6 +68,7 @@ export async function POST(req: Request) {
         body?.montantPrevisionnelUsd ?? body?.montant_previsionnel_usd ?? 0
       ),
       typeLigne: body?.typeLigne ?? body?.type_ligne ?? null,
+      phaseProjet: body?.phaseProjet ?? body?.phase_projet ?? null,
       montantEngagement: Number(
         body?.montantEngagement ?? body?.montant_engagement ?? 0
       ),
@@ -87,6 +88,8 @@ export async function POST(req: Request) {
       LIBELLE_REQUIS: "Le libellé est requis.",
       MONTANT_INVALIDE: "Montant prévisionnel invalide (≥ 0).",
       TYPE_LIGNE_REQUIS: "Choisissez Ressource ou Dépense.",
+      PHASE_PROJET_REQUISE:
+        "Une ligne de dépense doit indiquer Préparation ou Exécution.",
       COMPTE_BUDGET_SANS_TYPE:
         "Le compte OHADA n’a pas pu être posé pour ce type. La ligne n’est pas enregistrée.",
       LIGNE_INTROUVABLE: "Ligne budgétaire introuvable.",
@@ -95,6 +98,8 @@ export async function POST(req: Request) {
       AXE_INTROUVABLE: "Axe projet / financement introuvable.",
       AXE_TYPE_INVALIDE: "Type d’axe invalide pour ce rattachement.",
       AXE_INACTIF: "Cet axe est inactif — réactivez-le ou choisissez-en un autre.",
+      PROJET_CLOS:
+        "Ce projet est clos. Le budget ne peut plus être modifié. La consultation reste ouverte.",
     };
     return NextResponse.json(
       { erreur: map[msg] || msg },

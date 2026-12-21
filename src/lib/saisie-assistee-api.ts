@@ -8,6 +8,7 @@ import {
   journalInterneDepuisSaisie,
   type LigneAssistee,
 } from "@/lib/saisie-assistee";
+import { messageErreurPeriode } from "@/lib/projet-periode";
 
 export async function exigerSaisie() {
   const user = await getCurrentUser();
@@ -111,8 +112,11 @@ export function lirePiece(body: Record<string, unknown> | null) {
 
 export function erreurJson(e: unknown) {
   const brut = e instanceof Error ? e.message : "Erreur";
+  const periode = messageErreurPeriode(brut);
   const msg =
-    brut === "REEVAL_USD_APRES"
+    periode !== brut
+      ? periode
+      : brut === "REEVAL_USD_APRES"
       ? "La réévaluation des devises est déjà enregistrée. Aucune nouvelle pièce USD n’est acceptée sur cet exercice."
       : brut === "QUOTE_PART_SANS_EMPLOI"
         ? "Quote-part 702 refusée : elle dépasserait les charges encore en compte. Contrepasser d’abord les emplois, ou lier 702 aux charges."

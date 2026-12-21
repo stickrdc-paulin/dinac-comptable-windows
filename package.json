@@ -1,6 +1,6 @@
 {
   "name": "dinac-comptable",
-  "version": "0.1.103",
+  "version": "0.1.104",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -26,6 +26,7 @@
     "test:tiers-code": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/tiers-code.test.mjs",
     "test:etats-suivi": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/etats-suivi.test.mjs",
     "test:cloture-exercice": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/cloture-exercice.test.mjs",
+    "test:projet-periode": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/projet-periode.test.mjs",
     "test:plan-compte": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/plan-compte.test.mjs",
     "test:saisie-assistee": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/saisie-assistee.test.mjs",
     "test:budget-saisie": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/budget-saisie.test.mjs src/lib/budget-rattachement.test.mjs",

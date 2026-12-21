@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.104 — 21 déc. 2026
+- Chaque projet a une date d’ouverture, un début de préparation, un début d’exécution et une date de fin. La préparation commence au plus tôt à l’ouverture et se termine au début d’exécution.
+- Avant le début d’exécution, les fonds peuvent être reçus. Seules les dépenses de préparation sont permises. Une dépense d’exécution est refusée. À partir du début d’exécution, les dépenses de préparation sont refusées et les dépenses d’exécution sont permises dans la période du projet.
+- La prorogation reste possible seulement avant la date de fin. L’historique garde l’ancienne fin, la nouvelle fin, le motif et l’utilisateur.
+- La clôture de projet est distincte de la clôture d’exercice. Elle lit les soldes natifs USD puis CDF, les fonds non consommés et les engagements, écrit les pièces dans le journal unique, puis bloque les nouvelles écritures. La consultation reste ouverte.
+- Les montants restent 0,00 avec la devise, USD avant CDF. Aucune conversion. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.103 — 21 déc. 2026
 - La clôture vise l’exercice encore ouvert le plus ancien. On peut clôturer 2025 alors que 2026 est déjà ouvert.
 - Les reports à-nouveaux s’enregistrent dans l’exercice suivant même s’il existe déjà, sans effacer ses écritures. 2026 reste utilisable.
