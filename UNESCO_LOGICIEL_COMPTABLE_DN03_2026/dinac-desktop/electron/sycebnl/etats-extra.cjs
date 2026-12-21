@@ -347,44 +347,77 @@ function computeExecutionBudgetaire(ecritures, comptes, budgetLignes) {
       const previsionnel = roundMoney(
         Number(b.montant_previsionnel ?? b.montantPrevisionnel ?? 0)
       );
+      const previsionnelUsd = roundMoney(
+        Number(b.montant_previsionnel_usd ?? b.montantPrevisionnelUsd ?? 0)
+      );
       const realiseNatif = realisePourPrefixe(
         b.compte_prefixe || b.comptePrefixe || ""
       );
       const realise = realiseNatif.cdf;
       const realiseUsd = realiseNatif.usd;
       const ecart = roundMoney(realise - previsionnel);
+      const ecartUsd = roundMoney(realiseUsd - previsionnelUsd);
+      const disponible = roundMoney(previsionnel - realise);
+      const disponibleUsd = roundMoney(previsionnelUsd - realiseUsd);
       const tauxExecution =
         previsionnel > 0 ? roundMoney((realise / previsionnel) * 100) : null;
+      const tauxExecutionUsd =
+        previsionnelUsd > 0
+          ? roundMoney((realiseUsd / previsionnelUsd) * 100)
+          : null;
       return {
         id: b.id || b.code,
         code: b.code || "",
         libelle: b.libelle || "",
         compte_prefixe: b.compte_prefixe || b.comptePrefixe || "",
+        axe_code: b.axe_code || b.axeCode || null,
+        type_ligne: b.type_ligne || b.typeLigne || null,
         previsionnel,
+        previsionnelUsd,
         realise,
         realiseCdf: realise,
         realiseUsd,
+        realisationUsd: realiseUsd,
+        disponible,
+        disponibleUsd,
         ecart,
+        ecartUsd,
         tauxExecution,
+        tauxExecutionUsd,
       };
     });
 
   const totalPrev = roundMoney(
     lignes.reduce((s, l) => s + l.previsionnel, 0)
   );
+  const totalPrevUsd = roundMoney(
+    lignes.reduce((s, l) => s + Number(l.previsionnelUsd || 0), 0)
+  );
   const totalReal = roundMoney(lignes.reduce((s, l) => s + l.realise, 0));
   const totalRealUsd = roundMoney(lignes.reduce((s, l) => s + Number(l.realiseUsd || 0), 0));
+  const totalDisponible = roundMoney(
+    lignes.reduce((s, l) => s + Number(l.disponible || 0), 0)
+  );
+  const totalDisponibleUsd = roundMoney(
+    lignes.reduce((s, l) => s + Number(l.disponibleUsd || 0), 0)
+  );
 
   return {
     titre: "Tableau d’exécution budgétaire",
-    norme: "OHADA SYCEBNL — prévisionnel vs réalisé",
+    norme: "OHADA SYCEBNL — prévisionnel vs réalisé, USD et CDF séparés",
     lignes,
     totalPrevisionnel: totalPrev,
+    totalPrevisionnelUsd: totalPrevUsd,
     totalRealise: totalReal,
     totalRealiseUsd: totalRealUsd,
+    totalDisponible,
+    totalDisponibleUsd,
     totalEcart: roundMoney(totalReal - totalPrev),
+    totalEcartUsd: roundMoney(totalRealUsd - totalPrevUsd),
     tauxGlobal:
       totalPrev > 0 ? roundMoney((totalReal / totalPrev) * 100) : null,
+    tauxGlobalUsd:
+      totalPrevUsd > 0 ? roundMoney((totalRealUsd / totalPrevUsd) * 100) : null,
   };
 }
 

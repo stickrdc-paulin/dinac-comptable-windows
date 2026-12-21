@@ -854,17 +854,7 @@ export function prochainCodeTiers(
   return code;
 }
 
-const CODES_LIGNE_RESSOURCE = new Set([
-  "FINV",
-  "FADM",
-  "SUB",
-  "701",
-  "16500",
-  "164",
-  "ARES",
-  "RES",
-  "751",
-]);
+export type TypeLigneBudget = "ressource" | "depense";
 
 export function estCompteFondsOuSubvention(numero: string): boolean {
   const n = String(numero || "").trim();
@@ -872,18 +862,59 @@ export function estCompteFondsOuSubvention(numero: string): boolean {
   return /^(101|161|162|163|164|165|462|463|464|701|707|751)/.test(n);
 }
 
+export function harmoniserPrefixeBudget(prefixe: string | null | undefined): string {
+  const p = String(prefixe || "").trim();
+  if (/^421?/.test(p) || p === "42") return "641";
+  return p;
+}
+
+function estPrefixeFondsRessource(prefixe: string): boolean {
+  return /^(101|161|162|163|164|165|462|463|464)/.test(prefixe);
+}
+
+/** Type déduit du compte OHADA : fonds et classe 7 = Ressource ; classes 2, 6, 8 = Dépense. */
+export function typeLigneDepuisCompte(
+  prefixe: string | null | undefined
+): TypeLigneBudget | null {
+  const p = harmoniserPrefixeBudget(prefixe);
+  if (!p) return null;
+  if (estPrefixeFondsRessource(p) || /^7/.test(p)) return "ressource";
+  if (/^[268]/.test(p)) return "depense";
+  return null;
+}
+
+export function typeLigneEnregistre(ligne: {
+  type_ligne?: string | null;
+  typeLigne?: string | null;
+  compte_prefixe?: string | null;
+  comptePrefixe?: string | null;
+}): TypeLigneBudget | null {
+  return typeLigneDepuisCompte(ligne.compte_prefixe || ligne.comptePrefixe);
+}
+
+export function libelleTypeLigne(type: TypeLigneBudget | null): string {
+  if (type === "ressource") return "Ressource";
+  if (type === "depense") return "Dépense";
+  return "Type à préciser";
+}
+
 export function estLigneRessourceBudget(ligne: {
   code?: string | null;
   compte_prefixe?: string | null;
   comptePrefixe?: string | null;
+  type_ligne?: string | null;
+  typeLigne?: string | null;
 }): boolean {
-  const code = String(ligne.code || "")
-    .trim()
-    .toUpperCase();
-  const prefixe = String(ligne.compte_prefixe || ligne.comptePrefixe || "").trim();
-  if (code === "QPAD" || /^702/.test(prefixe)) return false;
-  if (CODES_LIGNE_RESSOURCE.has(code)) return true;
-  return /^(101|161|162|163|164|165|462|463|464|701|707|751)/.test(prefixe);
+  return typeLigneEnregistre(ligne) === "ressource";
+}
+
+export function estLigneDepenseBudget(ligne: {
+  compte_prefixe?: string | null;
+  comptePrefixe?: string | null;
+  type_ligne?: string | null;
+  typeLigne?: string | null;
+}): boolean {
+  return typeLigneEnregistre(ligne) === "depense";
 }
 
 export function axeProjetLigneBudget(ligne: {
