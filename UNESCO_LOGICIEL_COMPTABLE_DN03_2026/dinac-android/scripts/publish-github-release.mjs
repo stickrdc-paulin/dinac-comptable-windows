@@ -101,11 +101,10 @@ fs.writeFileSync(
   notesFile,
   `DINAC Comptable Android ${version}
 
-Aligné sur le web 0.1.64 (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.81 (https://dinac.stickrdc.cd).
 
-- Grand livre : chaque montant porte CDF ou USD.
-- Grand livre, balance et états : filtres projet, fonds et bailleur.
-- CDF et USD restent séparés
+- Une charge en USD se valide. La quote-part 702 se compare aux charges au taux de la ligne, en CDF.
+- CDF et USD restent séparés.
 - APK de mise à jour retiré après installation
 
 Éditeur : STICK RDC SARLU · https://stickrdc.cd
