@@ -7,16 +7,17 @@ import {
   upsertBudgetLigne,
 } from "@/lib/budget";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
-import { getExerciceCourant } from "@/lib/exercice";
+import { getExerciceParCode } from "@/lib/exercice";
 import { canWriteBudget } from "@/lib/roles";
 
-export async function GET() {
+export async function GET(req: Request) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }
   await ensureSycebnlSchema();
-  const exercice = await getExerciceCourant();
+  const code = new URL(req.url).searchParams.get("exercice") || "";
+  const exercice = await getExerciceParCode(code);
   if (!exercice) {
     return NextResponse.json({ erreur: "Aucun exercice ouvert." }, { status: 400 });
   }
@@ -39,11 +40,11 @@ export async function POST(req: Request) {
     );
   }
   await ensureSycebnlSchema();
-  const exercice = await getExerciceCourant();
+  const body = await req.json().catch(() => null);
+  const exercice = await getExerciceParCode(String(body?.exercice || ""));
   if (!exercice) {
     return NextResponse.json({ erreur: "Aucun exercice ouvert." }, { status: 400 });
   }
-  const body = await req.json().catch(() => null);
   const action = String(body?.action || "upsert");
 
   try {

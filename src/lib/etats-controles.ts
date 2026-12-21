@@ -74,15 +74,35 @@ export async function getControlesEtats(
 
   const amortCdf = roundMoney(Number(expl.totalChargesExcluesCdf || 0));
   const amortUsd = roundMoney(Number(expl.totalChargesExcluesUsd || 0));
+  const changeCdf = roundMoney(
+    expl.lignesRessources
+      .filter((l) => /^77/.test(l.numero))
+      .reduce((s, l) => s + l.montantCdf, 0) -
+      expl.lignesCharges
+        .filter((l) => /^67/.test(l.numero))
+        .reduce((s, l) => s + l.montantCdf, 0)
+  );
+  const changeUsd = roundMoney(
+    expl.lignesRessources
+      .filter((l) => /^77/.test(l.numero))
+      .reduce((s, l) => s + l.montantUsd, 0) -
+      expl.lignesCharges
+        .filter((l) => /^67/.test(l.numero))
+        .reduce((s, l) => s + l.montantUsd, 0)
+  );
   const resultatBilanCdf = roundMoney(
     Number(
       (bilan as { resultatCdf?: number; resultat?: number }).resultatCdf ??
         bilan.resultat ??
         0
-    ) + amortCdf
+    ) +
+      amortCdf -
+      changeCdf
   );
   const resultatBilanUsd = roundMoney(
-    Number((bilan as { resultatUsd?: number }).resultatUsd ?? 0) + amortUsd
+    Number((bilan as { resultatUsd?: number }).resultatUsd ?? 0) +
+      amortUsd -
+      changeUsd
   );
   const soldeExploitationCdf = roundMoney(expl.soldeOperationsCdf);
   const soldeExploitationUsd = roundMoney(expl.soldeOperationsUsd);
@@ -118,7 +138,7 @@ export async function getControlesEtats(
   alertes.push({
     ok: okExplCdf && okExplUsd,
     code: "EXPLOITATION_BILAN",
-    titre: "Résultat d’exploitation = résultat du bilan hors amort./dépréc.",
+    titre: "Résultat d’exploitation = résultat du bilan hors amort./dépréc. et hors change",
     detail: okExplCdf && okExplUsd
       ? `CDF ${soldeExploitationCdf.toFixed(2)} · USD ${soldeExploitationUsd.toFixed(2)}`
       : `Écart CDF ${ecart(resultatBilanCdf, soldeExploitationCdf).toFixed(2)} (bilan ${resultatBilanCdf.toFixed(2)} / exploitation ${soldeExploitationCdf.toFixed(2)}) · écart USD ${ecart(resultatBilanUsd, soldeExploitationUsd).toFixed(2)} (bilan ${resultatBilanUsd.toFixed(2)} / exploitation ${soldeExploitationUsd.toFixed(2)}).`,

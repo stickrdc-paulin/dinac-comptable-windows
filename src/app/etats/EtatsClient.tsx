@@ -254,6 +254,7 @@ type BudgetExecLigne = {
   decaissement?: number;
   engagement?: number;
   realisation?: number;
+  realisationUsd?: number;
   disponible?: number;
   realise: number;
   ecart: number;
@@ -268,6 +269,7 @@ type ExecutionBudgetaire = {
   totalDecaissement?: number;
   totalEngagement?: number;
   totalRealise: number;
+  totalRealiseUsd?: number;
   totalDisponible?: number;
   totalEcart: number;
   tauxGlobal: number | null;
@@ -1012,7 +1014,7 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
             <th className="num">{money(rU, "USD")}</th>
           </tr>
           <tr>
-            <th colSpan={3}>Solde des opérations de l’exercice</th>
+            <th colSpan={3}>Solde des opérations de l’exercice, hors gains et pertes de change</th>
             <th className="num">{money(sC, "CDF")}</th>
             <th className="num">{money(sU, "USD")}</th>
           </tr>
@@ -1298,6 +1300,8 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
           return l.engagement;
         case "realisation":
           return l.realisation;
+        case "realisationUsd":
+          return l.realisationUsd ?? 0;
         case "disponible":
           return l.disponible;
         case "taux":
@@ -1311,6 +1315,7 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
       decaissement: "nombre",
       engagement: "nombre",
       realisation: "nombre",
+      realisationUsd: "nombre",
       disponible: "nombre",
       taux: "nombre",
     }
@@ -1383,7 +1388,15 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
               onTri={triBudget.changerTri}
               className="num"
             >
-              Réalisation
+              Réalisation CDF
+            </ThTri>
+            <ThTri
+              cle="realisationUsd"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+              className="num"
+            >
+              Réalisation USD
             </ThTri>
             <ThTri
               cle="disponible"
@@ -1415,7 +1428,8 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
                 <td className="num">{money(l.previsionnel)}</td>
                 <td className="num">{money(decaissement)}</td>
                 <td className="num">{money(engagement)}</td>
-                <td className="num">{money(realisation)}</td>
+                <td className="num">{money(realisation, "CDF")}</td>
+                <td className="num">{money(l.realisationUsd ?? 0, "USD")}</td>
                 <td className="num">{money(disponible)}</td>
                 <td className="num">
                   {l.tauxExecution == null
@@ -1434,7 +1448,8 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
               {money(data.totalDecaissement ?? data.totalRealise)}
             </th>
             <th className="num">{money(data.totalEngagement ?? 0)}</th>
-            <th className="num">{money(data.totalRealise)}</th>
+            <th className="num">{money(data.totalRealise, "CDF")}</th>
+            <th className="num">{money(data.totalRealiseUsd ?? 0, "USD")}</th>
             <th className="num">
               {money(
                 data.totalDisponible ??
@@ -1451,9 +1466,8 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
       </table>
       {data.notes ? <p className="page-sub">{data.notes}</p> : null}
       <p className="page-sub" style={{ marginTop: "0.75rem" }}>
-        Budget saisi en <strong>CDF</strong>. Réalisé / décaissement = mouvements
-        natifs CDF (colonnes actuelles). Les montants USD natifs sont dans
-        l’export CSV. Pas de contrevaleur silencieuse.{" "}
+        Budget saisi en <strong>CDF</strong>. Le réalisé CDF et le réalisé USD
+        sont affichés côte à côte, sans contrevaleur.{" "}
         <Link href="/parametres-budget">Modifier le budget</Link>
       </p>
       <p className="etat-formel-foot">

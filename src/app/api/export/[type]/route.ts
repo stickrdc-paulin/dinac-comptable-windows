@@ -10,7 +10,7 @@ import {
   getExecutionBudgetaire,
   getRecoTresorerie,
 } from "@/lib/etats-sycebnl";
-import { getExerciceCourant } from "@/lib/exercice";
+import { getExercicePourPeriode } from "@/lib/exercice";
 import { getControlesEtats } from "@/lib/etats-controles";
 import { query } from "@/lib/db";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
@@ -41,7 +41,7 @@ export async function GET(
   const fonds = sp.get("fonds") || undefined;
   const bailleur = sp.get("bailleur") || undefined;
   await ensureSycebnlSchema();
-  const exercice = await getExerciceCourant();
+  const exercice = await getExercicePourPeriode(debut, fin);
   if (exercice?.id) await ensureBudgetSeed(exercice.id);
   const periodSyce = {
     dateDebut: debut || exercice?.dateDebut,

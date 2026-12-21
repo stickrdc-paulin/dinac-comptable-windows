@@ -156,6 +156,7 @@ export function ParametresBudgetClient({
           montantPrevisionnel: Number(montant),
           axeFinancementId: axeId,
           axeType: selected?.type_axe || null,
+          exercice: exerciceCode,
         }),
       });
       const data = await res.json();
@@ -183,7 +184,7 @@ export function ParametresBudgetClient({
       const res = await fetch("/api/budget", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "delete", id }),
+        body: JSON.stringify({ action: "delete", id, exercice: exerciceCode }),
       });
       const data = await res.json();
       if (!res.ok) {

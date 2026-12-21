@@ -6,16 +6,22 @@ import {
   listBudgetLignes,
 } from "@/lib/budget";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
-import { getExerciceCourant } from "@/lib/exercice";
+import { getExerciceParCode, listExercices } from "@/lib/exercice";
 import { canWriteBudget } from "@/lib/roles";
 import { ParametresBudgetClient } from "./ParametresBudgetClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function ParametresBudgetPage() {
+export default async function ParametresBudgetPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ exercice?: string }>;
+}) {
   const user = await getCurrentUser();
   await ensureSycebnlSchema();
-  const exercice = await getExerciceCourant();
+  const sp = await searchParams;
+  const exercice = await getExerciceParCode(sp.exercice || "");
+  const exercices = await listExercices();
   if (exercice?.id) {
     await ensureBudgetSeed(exercice.id);
   }
@@ -33,6 +39,13 @@ export default async function ParametresBudgetPage() {
         écritures ; les soldes fonds reçus (décaissés / utilisés / disponibles) se
         lisent par projet dans Paramètres → Projets.
         {exercice ? ` · Exercice ${exercice.code}` : ""}
+      </p>
+      <p className="page-sub">
+        {exercices.map((ex) => (
+          <a key={ex.id} href={`/parametres-budget?exercice=${ex.code}`} style={{ marginRight: "0.75rem" }}>
+            Exercice {ex.code}
+          </a>
+        ))}
       </p>
       <ParametresBudgetClient
         lignes={lignes}

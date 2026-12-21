@@ -11,7 +11,7 @@ import {
   getRecoTresorerie,
   listAxesProjet,
 } from "@/lib/etats-sycebnl";
-import { getExerciceCourant } from "@/lib/exercice";
+import { getExercicePourPeriode } from "@/lib/exercice";
 import { listAxes } from "@/lib/axes";
 import { query } from "@/lib/db";
 import { EtatsClient } from "./EtatsClient";
@@ -131,7 +131,7 @@ export default async function EtatsPage({
   await ensureSycebnlSchema();
   const sp = await searchParams;
   const type = sp.type || "bilan";
-  const exercice = await getExerciceCourant();
+  const exercice = await getExercicePourPeriode(sp.debut, sp.fin);
   if (exercice?.id) {
     await ensureBudgetSeed(exercice.id);
   }

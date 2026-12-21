@@ -7,12 +7,13 @@ function roundMoney(n: number) {
 /**
  * Comptes de fonds reçus / mis à disposition du projet (CV crédit net).
  * Inclut fonds propres (101), emprunts (161), schéma officiel 162/462,
- * legacy 701/751 et 707/77. Exclut 702 (quote-part / neutralisation App. 8).
+ * legacy 701/751 et 707. Exclut 702 (quote-part / neutralisation App. 8)
+ * et les gains ou pertes de change 77 / 67, qui restent visibles ailleurs.
  */
 export function isCompteFondsRecus(numero: string): boolean {
   const n = String(numero || "");
   if (/^702/.test(n)) return false;
-  return /^(101|161|162|163|164|165|462|463|464|701|751|707|77)/.test(n);
+  return /^(101|161|162|163|164|165|462|463|464|701|751|707)/.test(n);
 }
 
 /** Emplois / dépenses projet : immobilisations cl.2 + charges cl.6. */
@@ -102,7 +103,7 @@ export async function getSoldesFondsParProjets(
        AND (
          c.classe IN (2, 6)
          OR (
-           c.numero ~ '^(101|161|162|163|164|165|462|463|464|701|751|707|77)'
+           c.numero ~ '^(101|161|162|163|164|165|462|463|464|701|751|707)'
            AND c.numero !~ '^702'
          )
        )

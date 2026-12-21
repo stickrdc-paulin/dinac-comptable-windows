@@ -2,17 +2,23 @@ import { AppFrame } from "@/components/AppFrame";
 import { getCurrentUser } from "@/lib/auth";
 import { listAxesProjetAll } from "@/lib/axes";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
-import { getExerciceCourant } from "@/lib/exercice";
+import { getExerciceParCode, listExercices } from "@/lib/exercice";
 import { getSoldesFondsParProjets } from "@/lib/projet-fonds";
 import { canWriteAxes } from "@/lib/roles";
 import { ParametresProjetsClient } from "./ParametresProjetsClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function ParametresProjetsPage() {
+export default async function ParametresProjetsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ exercice?: string }>;
+}) {
   const user = await getCurrentUser();
   await ensureSycebnlSchema();
-  const exercice = await getExerciceCourant();
+  const sp = await searchParams;
+  const exercice = await getExerciceParCode(sp.exercice || "");
+  const exercices = await listExercices();
   const [axes, soldes] = await Promise.all([
     listAxesProjetAll(),
     getSoldesFondsParProjets(exercice?.id || null, {
@@ -32,6 +38,13 @@ export default async function ParametresProjetsPage() {
         disponible ≥ 0).
         Le seed <strong>PRJ-DN03</strong> reste protégé.
         {exercice ? ` · Exercice ${exercice.code}` : ""}
+      </p>
+      <p className="page-sub">
+        {exercices.map((ex) => (
+          <a key={ex.id} href={`/parametres-projets?exercice=${ex.code}`} style={{ marginRight: "0.75rem" }}>
+            Exercice {ex.code}
+          </a>
+        ))}
       </p>
       <ParametresProjetsClient
         axes={axes}

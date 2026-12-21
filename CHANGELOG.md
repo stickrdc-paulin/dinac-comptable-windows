@@ -13,6 +13,17 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.86 — 21 déc. 2026
+- Un exercice antérieur reste lisible par ses dates, même si 2026 reste ouvert. Les états, l’export, le budget et les fonds projet suivent l’exercice demandé.
+- Le solde des opérations d’exploitation laisse visibles les gains et pertes de change 776/676, sans les compter dans ce solde. La quote-part 702 reste la ressource d’exploitation.
+- Les fonds reçus du projet ne comptent plus les gains de change. CDF et USD restent séparés.
+- L’exécution budgétaire affiche le réalisé USD à côté du réalisé CDF, sans contrevaleur.
+- Cette version ne clôture pas 2026, ne change pas la pièce 290888, ne supprime pas les comptes démo et ne fusionne pas `main`.
+
+### 0.1.85 — 21 déc. 2026
+- Les lignes budgétaires manquantes sont créées à 0,00 sur le projet de la pièce. Chaque écriture déjà saisie est rattachée. Les montants, devises, comptes et libellés restent inchangés.
+- Le décideur peut modifier le budget prévu. Le lecteur reste en lecture seule.
+
 ### 0.1.84 — 21 déc. 2026
 - Saisie : la ligne budgétaire est obligatoire, au même niveau que le projet. Le libellé de la pièce reste saisi à la main. La ligne proposée appartient au budget du projet choisi.
 - Un dépassement alerte, sans bloquer la pièce. CDF et USD restent séparés.
@@ -492,6 +503,11 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.81 — 21 déc. 2026
+- Exécution budgétaire : le réalisé USD s’affiche à côté du réalisé CDF.
+- Fonds projet : les gains de change ne sont plus comptés dans les fonds reçus.
+- Aligné sur le web 0.1.86. CDF et USD restent séparés.
+
 ### 0.1.80 — 21 déc. 2026
 - Saisie : la ligne budgétaire est obligatoire, comme le projet. Le libellé reste manuel. Un dépassement alerte sans bloquer.
 - Budget et exécution : chaque projet a son budget. Le réalisé suit le projet et la ligne.
@@ -543,6 +559,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.81 — 21 déc. 2026
+- Fonds projet : les gains de change ne sont plus comptés dans les fonds reçus.
+- Aligné sur le web 0.1.86. CDF et USD restent séparés.
 
 ### 0.1.80 — 21 déc. 2026
 - Saisie : la ligne budgétaire est obligatoire, comme le projet. Le libellé reste manuel. Un dépassement alerte sans bloquer.
