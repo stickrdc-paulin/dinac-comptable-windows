@@ -190,6 +190,14 @@ export async function createEcritureEquilibree(input: {
       );
     }
 
+    if (!input.reportsAnouveau && !input.reevaluationDevises) {
+      await assertSaisieProjetBailleur({
+        axeProjetId: input.axeProjetId,
+        axeBailleurId: input.axeBailleurId,
+        exigerBailleur: Boolean(input.requireBudgetLigne),
+      });
+    }
+
     let lignesSource = input.lignes;
     if (input.ecritureReglement) {
       if (!input.reglement) throw new Error("REGLEMENT_INCOMPLET");
