@@ -558,6 +558,12 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.92 — 21 déc. 2026
+- Paramètres → Bailleurs : créer, modifier et lister les bailleurs lorsque le poste est en ligne. DINAC figure parmi les bailleurs. Les fonds propres passent par BAIL-DINAC.
+- Paramètres → Projets : rattacher un ou plusieurs bailleurs à un projet. Un projet actif sans bailleur n’est pas opérationnel.
+- Saisie des écritures : le choix du projet propose ses bailleurs. S’il n’y en a qu’un, il est prérempli. BAIL-UNESCO n’est plus prérempli pour tous les projets.
+- Aligné sur le web 0.1.97. Le filtre des projets affectés et le titre Saisie des écritures sont conservés. CDF et USD restent séparés.
+
 ### 0.1.91 — 21 déc. 2026
 - Hors ligne, tout rôle sauf l’administrateur ne garde que les projets affectés. Sans affectation, aucun projet ne reste dans le cache local.
 - Aligné sur le web 0.1.96. Le titre Saisie des écritures est conservé. CDF et USD restent séparés.
@@ -655,6 +661,12 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.92 — 21 déc. 2026
+- Paramètres → Bailleurs : créer, modifier et lister les bailleurs lorsque le téléphone est en ligne. DINAC figure parmi les bailleurs. Les fonds propres passent par BAIL-DINAC.
+- Paramètres → Projets : rattacher un ou plusieurs bailleurs à un projet. Un projet actif sans bailleur n’est pas opérationnel.
+- Saisie des écritures : le choix du projet propose ses bailleurs. S’il n’y en a qu’un, il est prérempli. BAIL-UNESCO n’est plus prérempli pour tous les projets.
+- Aligné sur le web 0.1.97. Le filtre des projets affectés et le titre Saisie des écritures sont conservés. CDF et USD restent séparés.
 
 ### 0.1.91 — 21 déc. 2026
 - Hors ligne, tout rôle sauf l’administrateur ne garde que les projets affectés. Sans affectation, aucun projet ne reste dans le cache local.
