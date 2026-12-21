@@ -339,7 +339,7 @@ export function libellesChoixComptes(
       legend: "Choix des comptes — réception de fonds",
       aide: journalOdMouvementsMixtes(code)
         ? "Réception de fonds. Une opération diverse doit aussi contenir un virement interne, banque, caisse ou mobile money. Sinon, utilisez Banque, Caisse ou Mobile Money. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour le virement interne."
-        : "Compte de contrepartie, montant, puis Placer au brouillard. CDF et USD restent séparés.",
+        : "Compte de contrepartie, montant, puis enregistrer. CDF et USD restent séparés.",
       compteContrepartie: "Compte de contrepartie",
       montant: "Montant reçu",
       devise: "Devise de la réception",
@@ -356,7 +356,7 @@ export function libellesChoixComptes(
     legend: "Choix des comptes — sortie de fonds",
     aide: journalOdMouvementsMixtes(code)
       ? "Sortie de fonds. Une opération diverse doit aussi contenir un virement interne, banque, caisse ou mobile money. Sinon, utilisez Sorties de trésorerie. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour le virement interne."
-      : "Compte à payer, montant, puis Placer au brouillard. CDF et USD restent séparés.",
+      : "Compte à payer, montant, puis enregistrer. CDF et USD restent séparés.",
     compteContrepartie: "Compte à payer",
     montant: "Montant de la sortie",
     devise: "Devise de la sortie",
@@ -443,7 +443,7 @@ export function noteRoleJournal(code: string): string {
     return "Opérations diverses ouvre la pièce. OD ou multi-lignes d’abord. Les autres opérations restent repliées.";
   }
   if (c === "AN") {
-    return "Reports à-nouveaux ouvre la pièce. La saisie reste au brouillard tant qu’elle n’est pas validée.";
+    return "Reports à-nouveaux ouvre la pièce. Le Validateur peut écrire dans les livres ou placer au brouillard.";
   }
   return `${nom} ouvre la pièce. Tout journal créé s’ajoute à cette porte.`;
 }

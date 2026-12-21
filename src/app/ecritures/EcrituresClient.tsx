@@ -212,6 +212,7 @@ export function EcrituresClient({
   tauxVenteUsdInitial,
   tauxDirectionUsdInitial,
   versBrouillard = false,
+  peutEcrireDirect = false,
   masquerListe = false,
   listeSeule = false,
 }: {
@@ -226,6 +227,7 @@ export function EcrituresClient({
   tauxVenteUsdInitial?: number | null;
   tauxDirectionUsdInitial?: number | null;
   versBrouillard?: boolean;
+  peutEcrireDirect?: boolean;
   masquerListe?: boolean;
   listeSeule?: boolean;
 }) {
@@ -1103,6 +1105,10 @@ export function EcrituresClient({
     setErreur("");
     setOk("");
     setBusy(true);
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const ecrireDansLesLivres =
+      peutEcrireDirect && submitter?.value === "livres";
+    const posterBrouillard = versBrouillard && !ecrireDansLesLivres;
     try {
       if (!axeProjetId) {
         setErreur("Axe projet obligatoire sur chaque écriture.");
@@ -1366,7 +1372,7 @@ export function EcrituresClient({
               : undefined,
         };
       const res = await fetch(
-        versBrouillard ? "/api/saisie-assistee/brouillard" : "/api/ecritures",
+        posterBrouillard ? "/api/saisie-assistee/brouillard" : "/api/ecritures",
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1374,7 +1380,7 @@ export function EcrituresClient({
         }
       );
       const data = await res.json().catch(() => ({}));
-      if (res.status === 409 && data.doublon && versBrouillard) {
+      if (res.status === 409 && data.doublon && posterBrouillard) {
         const suite = window.confirm(data.erreur || "Pièce déjà présente. La placer quand même ?");
         if (!suite) {
           setErreur(data.erreur || "Pièce déjà présente.");
@@ -1400,7 +1406,7 @@ export function EcrituresClient({
         return;
       }
       setOk(
-        versBrouillard
+        posterBrouillard
           ? "Pièce placée au brouillard. Les livres ne sont pas modifiés."
           : `Écriture n° ${data.ecriture.numero} enregistrée — ${journalLibelleAvecCode(journalPoster)} conservé.`
       );
@@ -1418,8 +1424,9 @@ export function EcrituresClient({
           <h2>Nouvelle écriture · SYCEBNL</h2>
           <div className="saisie-aide">
             <p>
-              Date, pièce, libellé, montant, puis Placer au brouillard.
-              CDF et USD restent séparés. Les livres ne changent qu’après validation.
+              {peutEcrireDirect
+                ? "Date, pièce, libellé, montant, puis Écrire dans les livres ou Placer au brouillard. CDF et USD restent séparés."
+                : "Date, pièce, libellé, montant, puis Placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation."}
             </p>
             <details>
               <summary>Rappel SYCEBNL</summary>
@@ -2559,19 +2566,27 @@ export function EcrituresClient({
             })()}
           </div>
 
-          <div className="actions" style={{ marginTop: "0.75rem" }}>
+          <div className="actions" style={{ marginTop: "0.75rem" }} data-testid="choix-destination">
+            {peutEcrireDirect ? (
+              <button
+                className="btn"
+                type="submit"
+                name="destination"
+                value="livres"
+                disabled={busy || !!alerteRessourceAuDebit}
+              >
+                {busy ? "Enregistrement…" : "Écrire dans les livres"}
+              </button>
+            ) : null}
+            {peutEcrireDirect ? " " : null}
             <button
-              className="btn"
+              className={peutEcrireDirect ? "btn secondary" : "btn"}
               type="submit"
+              name="destination"
+              value="brouillard"
               disabled={busy || !!alerteRessourceAuDebit}
             >
-              {busy
-                ? versBrouillard
-                  ? "Placement…"
-                  : "Enregistrement…"
-                : versBrouillard
-                  ? "Placer au brouillard"
-                  : "Enregistrer"}
+              {busy ? "Placement…" : "Placer au brouillard"}
             </button>
           </div>
         </form>

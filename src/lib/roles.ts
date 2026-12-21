@@ -58,6 +58,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
       "Validateur — contrôle métier et paramétrage, sans gestion des comptes nominatifs.",
     peut: [
       "Créer / modifier le plan comptable",
+      "Écrire une pièce dans les livres, ou la placer au brouillard",
       "Saisir et consulter écritures, journaux, grand livre, balance",
       "Paramétrer le budget prévisionnel (sans bloquer la saisie)",
       "Créer / activer les projets (axes analytiques)",
@@ -73,7 +74,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     resume:
       "Préparateur — prépare les écritures et les éléments RH agents (pas le plan ni la banque).",
     peut: [
-      "Préparer des écritures équilibrées (sans obligation budgétaire)",
+      "Préparer des écritures au brouillard, sans les écrire directement dans les livres",
       "Créer / modifier des tiers",
       "Module RH bonus : agents et préparation des paiements (uniquement ce module)",
       "Consulter journaux, grand livre, balance, états, budget (lecture)",
@@ -132,6 +133,11 @@ export function canSaisirEcritures(role: Role) {
     role === "validateur" ||
     role === "saisie"
   );
+}
+
+/** Écriture directe dans les livres : Ordonnateur et Validateur. Le Préparateur reste au brouillard. */
+export function canEcrireDirectement(role: Role) {
+  return role === "administrateur" || role === "validateur";
 }
 
 export function canManageUsers(role: Role) {

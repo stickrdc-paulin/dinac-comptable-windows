@@ -1,6 +1,6 @@
 import { AppFrame } from "@/components/AppFrame";
 import { getCurrentUser } from "@/lib/auth";
-import { canSaisirEcritures } from "@/lib/roles";
+import { canEcrireDirectement, canSaisirEcritures } from "@/lib/roles";
 import { journalAutorise, lirePortesAutorisees } from "@/lib/droits-journaux";
 import {
   journalLibelleAvecCode,
@@ -25,6 +25,10 @@ export default async function SaisieAssisteePage({
   await ensureSycebnlSchema();
   const exercice = await getExerciceCourant();
   const journauxClotures = Boolean(exercice?.journauxClotures);
+  const peutSaisir = Boolean(user && canSaisirEcritures(user.role) && !journauxClotures);
+  const peutEcrireDirect = Boolean(
+    user && canEcrireDirectement(user.role) && !journauxClotures
+  );
   const portes = user ? await lirePortesAutorisees(user.id) : null;
   const today = dateDuJourLubumbashi();
   const tauxPair = await getTauxPairJour(today);
@@ -203,8 +207,11 @@ export default async function SaisieAssisteePage({
     <AppFrame>
       <h1>Saisie assistée</h1>
       <p className="page-sub">
-        Choisir le journal, saisir la pièce, placer au brouillard. CDF et USD
-        restent séparés. Les livres ne changent qu’après validation.
+        {peutEcrireDirect
+          ? "Choisir le journal, saisir la pièce, puis écrire dans les livres ou placer au brouillard. CDF et USD restent séparés."
+          : peutSaisir
+            ? "Choisir le journal, saisir la pièce, placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation."
+            : "Consultation seule. Le Lecteur ne saisit pas."}
       </p>
       <p className="page-sub">
         Journaux ouverts :{" "}
@@ -219,7 +226,8 @@ export default async function SaisieAssisteePage({
         </p>
       ) : null}
       <SaisieAssisteeClient
-        canWrite={Boolean(user && canSaisirEcritures(user.role) && !journauxClotures)}
+        canWrite={peutSaisir}
+        peutEcrireDirect={peutEcrireDirect}
         journaux={journauxPorte}
         journalInitial={sp.journal || ""}
         comptesPiece={comptes.rows}

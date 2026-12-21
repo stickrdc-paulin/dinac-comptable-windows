@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { canSaisirEcritures } from "@/lib/roles";
+import { canEcrireDirectement } from "@/lib/roles";
 import { createEcritureEquilibree } from "@/lib/accounting";
 import { CANAL_JOURNAL } from "@/lib/canal-journal";
 import { query } from "@/lib/db";
@@ -32,8 +32,14 @@ export async function POST(req: Request) {
   if (!user) {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }
-  if (!canSaisirEcritures(user.role)) {
-    return NextResponse.json({ erreur: "Droit insuffisant." }, { status: 403 });
+  if (!canEcrireDirectement(user.role)) {
+    return NextResponse.json(
+      {
+        erreur:
+          "L’écriture directe dans les livres est réservée au Validateur et à l’Ordonnateur. Le Préparateur place la pièce au brouillard.",
+      },
+      { status: 403 }
+    );
   }
   const body = await req.json().catch(() => null);
   try {
