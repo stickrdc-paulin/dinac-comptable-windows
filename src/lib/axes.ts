@@ -9,6 +9,7 @@ import {
   idsProjetsRestriction,
   projetAutorise,
 } from "@/lib/droits-projets";
+import { preparerBudgetNouveauProjet } from "@/lib/budget";
 
 export {
   AXE_BAILLEUR_DINAC_CODE,
@@ -131,6 +132,7 @@ export async function upsertAxeProjet(input: AxeProjetInput) {
       [input.id, code, libelle, actif]
     );
     if (!res.rows[0]) throw new Error("AXE_INTROUVABLE");
+    await preparerBudgetNouveauProjet(res.rows[0].id);
     return res.rows[0];
   }
 
@@ -149,6 +151,7 @@ export async function upsertAxeProjet(input: AxeProjetInput) {
          RETURNING id, code, libelle, type_axe, actif, cree_le`,
         [seed.rows[0].id, libelle, actif]
       );
+      await preparerBudgetNouveauProjet(res.rows[0].id);
       return res.rows[0];
     }
   }
@@ -159,6 +162,7 @@ export async function upsertAxeProjet(input: AxeProjetInput) {
      RETURNING id, code, libelle, type_axe, actif, cree_le`,
     [code, libelle, actif]
   );
+  await preparerBudgetNouveauProjet(res.rows[0].id);
   return res.rows[0];
 }
 

@@ -49,7 +49,7 @@ type PieceSansLigne = {
 
 async function lignesBudgetExercice(exerciceId: string) {
   const res = await query<LigneBudgetRattachement>(
-    `SELECT id, code, compte_prefixe, axe_projet_id, actif
+    `SELECT id, code, libelle, compte_prefixe, axe_projet_id, actif
      FROM budget_lignes
      WHERE exercice_id = $1`,
     [exerciceId]

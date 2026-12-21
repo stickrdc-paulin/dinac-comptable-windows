@@ -46,7 +46,71 @@ test("une pièce 601 se rattache à ACH du même projet", () => {
   if (choix.ok) assert.equal(choix.code, "ACH");
 });
 
-test("la pièce 290888 demande une ligne 164 à 0,00 puis s’y rattache", () => {
+test("une réception 462 ne reste pas sur FADM devenu dépense", () => {
+  const choix = choisirLigneBudgetPourPiece({
+    projetId: "prj-a",
+    comptes: ["462000", "521000"],
+    mouvements: [
+      { compte: "462000", debit: 0, credit: 2500 },
+      { compte: "521000", debit: 2500, credit: 0 },
+    ],
+    lignesBudget: [
+      ...lignes,
+      {
+        id: "fadm",
+        code: "FADM",
+        libelle: "Fonds d’administration (462)",
+        compte_prefixe: "462",
+        axe_projet_id: "prj-a",
+        actif: true,
+      },
+      {
+        id: "rbail",
+        code: "RBAIL",
+        libelle: "Ressources reçues du bailleur",
+        compte_prefixe: "462",
+        axe_projet_id: "prj-a",
+        actif: true,
+      },
+    ],
+  });
+  assert.equal(choix.ok, true);
+  if (choix.ok) assert.equal(choix.code, "RBAIL");
+});
+
+test("une réception 162 va sur la ressource bailleur, pas sur FINV devenu dépense", () => {
+  const choix = choisirLigneBudgetPourPiece({
+    projetId: "prj-a",
+    comptes: ["162000", "521000"],
+    mouvements: [
+      { compte: "162000", debit: 0, credit: 300 },
+      { compte: "521000", debit: 300, credit: 0 },
+    ],
+    lignesBudget: [
+      ...lignes,
+      {
+        id: "finv",
+        code: "FINV",
+        libelle: "Fonds affectés aux investissements (162)",
+        compte_prefixe: "162",
+        axe_projet_id: "prj-a",
+        actif: true,
+      },
+      {
+        id: "rbail",
+        code: "RBAIL",
+        libelle: "Ressources reçues du bailleur",
+        compte_prefixe: "462",
+        axe_projet_id: "prj-a",
+        actif: true,
+      },
+    ],
+  });
+  assert.equal(choix.ok, true);
+  if (choix.ok) assert.equal(choix.code, "RBAIL");
+});
+
+test("une réception 164 se rattache à la ligne du bailleur, sans créer une troisième ressource", () => {
   const avant = choisirLigneBudgetPourPiece({
     projetId: "prj-a",
     comptes: ["164000", "5710000"],
@@ -58,25 +122,24 @@ test("la pièce 290888 demande une ligne 164 à 0,00 puis s’y rattache", () =>
     comptes: ["164000", "5710000"],
     lignesBudget: lignes,
   });
-  assert.equal(manquantes.length, 1);
-  assert.equal(manquantes[0].comptePrefixe, "164");
-  assert.equal(manquantes[0].montantPrevisionnel, 0);
+  assert.equal(manquantes.length, 0);
   const apres = choisirLigneBudgetPourPiece({
     projetId: "prj-a",
     comptes: ["164000", "5710000"],
     lignesBudget: [
       ...lignes,
       {
-        id: "f164",
-        code: "164",
-        compte_prefixe: "164",
+        id: "rbail",
+        code: "RBAIL",
+        libelle: "Ressources reçues du bailleur",
+        compte_prefixe: "462",
         axe_projet_id: "prj-a",
         actif: true,
       },
     ],
   });
   assert.equal(apres.ok, true);
-  if (apres.ok) assert.equal(apres.code, "164");
+  if (apres.ok) assert.equal(apres.code, "RBAIL");
 });
 
 test("deux comptes hors trésorerie choisissent la ligne du compte crédité à montant égal", () => {

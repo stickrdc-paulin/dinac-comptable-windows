@@ -70,7 +70,7 @@ export function ParametresBudgetClient({
   const [lignes, setLignes] = useState(initial);
   const [editId, setEditId] = useState<string | null>(null);
   const [libelle, setLibelle] = useState("");
-  const [typeLigne, setTypeLigne] = useState("");
+  const [typeLigne, setTypeLigne] = useState("depense");
   const [montantUsd, setMontantUsd] = useState("0");
   const [montant, setMontant] = useState("0");
   const [axeId, setAxeId] = useState("");
@@ -136,7 +136,7 @@ export function ParametresBudgetClient({
   function resetForm() {
     setEditId(null);
     setLibelle("");
-    setTypeLigne("");
+    setTypeLigne("depense");
     setMontantUsd("0");
     setMontant("0");
     setAxeId("");
@@ -160,8 +160,12 @@ export function ParametresBudgetClient({
   async function soumettre(e: FormEvent) {
     e.preventDefault();
     if (!canWrite || busy) return;
-    if (typeLigne !== "ressource" && typeLigne !== "depense") {
-      setErreur("Choisissez Ressource ou Dépense.");
+    const typeEnvoye =
+      editId && (typeLigne === "ressource" || typeLigne === "depense")
+        ? typeLigne
+        : "depense";
+    if (typeEnvoye !== "ressource" && typeEnvoye !== "depense") {
+      setErreur("Choisissez une ligne de dépense.");
       return;
     }
     if (!axeId) {
@@ -180,7 +184,7 @@ export function ParametresBudgetClient({
           action: "upsert",
           id: editId || undefined,
           libelle,
-          typeLigne,
+          typeLigne: typeEnvoye,
           montantPrevisionnelUsd: Number(montantUsd),
           montantPrevisionnel: Number(montant),
           axeFinancementId: axeId,
@@ -237,12 +241,12 @@ export function ParametresBudgetClient({
         <h2>Comment saisir le budget</h2>
         <ol className="page-sub" style={{ margin: 0, paddingLeft: "1.25rem" }}>
           <li>
-            Pour chaque ligne, indiquer un <strong>libellé</strong>, le{" "}
-            <strong>projet</strong> ou le financement, le type{" "}
-            <strong>Ressource</strong> ou <strong>Dépense</strong>, puis les
-            montants. Aucun code de compte n’est demandé. Le compte OHADA et la
-            codification sont posés automatiquement. Les anciennes lignes
-            restent lisibles par leur libellé.
+            Dès qu’un projet est créé, deux lignes de ressources existent :
+            <strong> Ressources reçues du bailleur</strong> et{" "}
+            <strong>Ressources propres de l’organisation</strong>. Ensuite, on
+            n’ajoute que des lignes de <strong>dépenses</strong>. Le décideur
+            peut modifier les montants des deux ressources. Aucun code de compte
+            n’est demandé. Le compte OHADA est posé automatiquement.
           </li>
           <li>
             Saisir le montant prévisionnel en <strong>USD</strong> puis en{" "}
@@ -269,7 +273,7 @@ export function ParametresBudgetClient({
 
       {canWrite ? (
         <form className="panel" onSubmit={soumettre}>
-          <h2>{editId ? "Modifier la ligne" : "Nouvelle ligne budgétaire"}</h2>
+          <h2>{editId ? "Modifier la ligne" : "Nouvelle ligne de dépense"}</h2>
           <div className="grid-form">
             <label>
               Libellé
@@ -327,13 +331,16 @@ export function ParametresBudgetClient({
             <label>
               Type
               <select
-                value={typeLigne}
+                value={editId && typeLigne === "ressource" ? "ressource" : "depense"}
                 onChange={(e) => setTypeLigne(e.target.value)}
                 required
+                disabled={!editId || typeLigne === "ressource"}
               >
-                <option value="">— Choisir —</option>
-                <option value="ressource">Ressource</option>
-                <option value="depense">Dépense</option>
+                {editId && typeLigne === "ressource" ? (
+                  <option value="ressource">Ressource</option>
+                ) : (
+                  <option value="depense">Dépense</option>
+                )}
               </select>
             </label>
             <label>
@@ -542,6 +549,7 @@ export function ParametresBudgetClient({
                       >
                         Modifier
                       </button>{" "}
+                      {l.type_ligne === "ressource" ? null : (
                       <button
                         className="btn secondary"
                         type="button"
@@ -550,6 +558,7 @@ export function ParametresBudgetClient({
                       >
                         Supprimer
                       </button>
+                      )}
                     </td>
                   ) : null}
                 </tr>

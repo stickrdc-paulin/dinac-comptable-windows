@@ -3,6 +3,8 @@
  * le libellé de pièce reste indépendant, le dépassement alerte sans bloquer.
  */
 
+import { estLigneRessourceEntree } from "./budget-deux-ressources";
+
 export type TypeLigneBudget = "ressource" | "depense";
 
 export type LigneBudgetSaisie = {
@@ -129,6 +131,12 @@ export function typeLigneEnregistre(
   },
   comptes?: CompteOhadaBudget[] | null
 ): TypeLigneBudget | null {
+  const enregistre = String(ligne.type_ligne || ligne.typeLigne || "")
+    .trim()
+    .toLowerCase();
+  if (enregistre === "ressource" || enregistre === "depense") {
+    return enregistre;
+  }
   return typeLigneDepuisCompte(prefixeLigne(ligne), comptes);
 }
 
@@ -141,12 +149,13 @@ export function libelleTypeLigne(type: TypeLigneBudget | null): string {
 /** Ligne de ressources du projet, distincte des lignes de dépenses. */
 export function estLigneRessourceBudget(ligne: {
   code?: string | null;
+  libelle?: string | null;
   compte_prefixe?: string | null;
   comptePrefixe?: string | null;
   type_ligne?: string | null;
   typeLigne?: string | null;
 }): boolean {
-  return typeLigneEnregistre(ligne) === "ressource";
+  return typeLigneEnregistre(ligne) === "ressource" && estLigneRessourceEntree(ligne);
 }
 
 export function estLigneDepenseBudget(ligne: {
@@ -302,13 +311,14 @@ const REGLES_CODIFICATION_BUDGET: {
   },
   {
     type: "ressource",
-    prefixe: "162",
-    mots: ["investissement", "investissements"],
-  },
-  {
-    type: "ressource",
     prefixe: "462",
-    mots: ["fonds d administration", "fonds administration", "administration"],
+    mots: [
+      "ressources recues du bailleur",
+      "fonds recus du bailleur",
+      "bailleur",
+      "fonds d administration",
+      "fonds administration",
+    ],
   },
   {
     type: "ressource",
@@ -348,7 +358,13 @@ const REGLES_CODIFICATION_BUDGET: {
   {
     type: "ressource",
     prefixe: "101",
-    mots: ["fonds propre", "fonds propres"],
+    mots: [
+      "fonds propre",
+      "fonds propres",
+      "ressources propres",
+      "ressource propre",
+      "ressources propres de l organisation",
+    ],
   },
   {
     type: "ressource",
