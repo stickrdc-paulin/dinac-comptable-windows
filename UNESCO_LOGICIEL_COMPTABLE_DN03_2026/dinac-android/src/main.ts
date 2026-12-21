@@ -1451,6 +1451,7 @@ function renderLogin() {
     user = res.utilisateur;
     expireLe = res.expire_le || null;
     menuOpen = false;
+    await api.fetchMe(res.token);
     chargerDroitsLocaux();
     await loadJournauxDroits(true);
     await doSync();
