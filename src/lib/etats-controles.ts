@@ -140,8 +140,8 @@ export async function getControlesEtats(
     code: "EXPLOITATION_BILAN",
     titre: "Résultat d’exploitation = résultat du bilan hors amort./dépréc. et hors change",
     detail: okExplCdf && okExplUsd
-      ? `CDF ${soldeExploitationCdf.toFixed(2)} · USD ${soldeExploitationUsd.toFixed(2)}`
-      : `Écart CDF ${ecart(resultatBilanCdf, soldeExploitationCdf).toFixed(2)} (bilan ${resultatBilanCdf.toFixed(2)} / exploitation ${soldeExploitationCdf.toFixed(2)}) · écart USD ${ecart(resultatBilanUsd, soldeExploitationUsd).toFixed(2)} (bilan ${resultatBilanUsd.toFixed(2)} / exploitation ${soldeExploitationUsd.toFixed(2)}).`,
+      ? `USD ${soldeExploitationUsd.toFixed(2)} · CDF ${soldeExploitationCdf.toFixed(2)}`
+      : `Écart USD ${ecart(resultatBilanUsd, soldeExploitationUsd).toFixed(2)} (bilan ${resultatBilanUsd.toFixed(2)} / exploitation ${soldeExploitationUsd.toFixed(2)}) · écart CDF ${ecart(resultatBilanCdf, soldeExploitationCdf).toFixed(2)} (bilan ${resultatBilanCdf.toFixed(2)} / exploitation ${soldeExploitationCdf.toFixed(2)}).`,
   });
 
   const okErCdf = ecart(ressourcesErCdf, fondsRecusCdf) < 0.005;
@@ -151,8 +151,8 @@ export async function getControlesEtats(
     code: "ER_FONDS_RECUS",
     titre: "Ressources emplois–ressources = fonds reçus projet",
     detail: okErCdf && okErUsd
-      ? `CDF ${ressourcesErCdf.toFixed(2)} · USD ${ressourcesErUsd.toFixed(2)}`
-      : `Écart CDF ${ecart(ressourcesErCdf, fondsRecusCdf).toFixed(2)} (ER ${ressourcesErCdf.toFixed(2)} / projets ${fondsRecusCdf.toFixed(2)}) · écart USD ${ecart(ressourcesErUsd, fondsRecusUsd).toFixed(2)} (ER ${ressourcesErUsd.toFixed(2)} / projets ${fondsRecusUsd.toFixed(2)}). Les fonds projets ne comptent que les lignes avec axe ; l’ER sans filtre projet inclut aussi les lignes sans axe.`,
+      ? `USD ${ressourcesErUsd.toFixed(2)} · CDF ${ressourcesErCdf.toFixed(2)}`
+      : `Écart USD ${ecart(ressourcesErUsd, fondsRecusUsd).toFixed(2)} (ER ${ressourcesErUsd.toFixed(2)} / projets ${fondsRecusUsd.toFixed(2)}) · écart CDF ${ecart(ressourcesErCdf, fondsRecusCdf).toFixed(2)} (ER ${ressourcesErCdf.toFixed(2)} / projets ${fondsRecusCdf.toFixed(2)}). Les fonds projets ne comptent que les lignes avec axe ; l’ER sans filtre projet inclut aussi les lignes sans axe.`,
   });
 
   const okTresoCdf = ecart(tresoBilanCdf, tresoRecoCdf) < 0.005;
@@ -162,8 +162,8 @@ export async function getControlesEtats(
     code: "TRESO_BILAN_RECO",
     titre: "Trésorerie bilan = clôture réconciliation",
     detail: okTresoCdf && okTresoUsd
-      ? `CDF ${tresoRecoCdf.toFixed(2)} · USD ${tresoRecoUsd.toFixed(2)}`
-      : `Écart CDF ${ecart(tresoBilanCdf, tresoRecoCdf).toFixed(2)} · écart USD ${ecart(tresoBilanUsd, tresoRecoUsd).toFixed(2)}.`,
+      ? `USD ${tresoRecoUsd.toFixed(2)} · CDF ${tresoRecoCdf.toFixed(2)}`
+      : `Écart USD ${ecart(tresoBilanUsd, tresoRecoUsd).toFixed(2)} · écart CDF ${ecart(tresoBilanCdf, tresoRecoCdf).toFixed(2)}.`,
   });
 
   if (!expl.equilibre) {

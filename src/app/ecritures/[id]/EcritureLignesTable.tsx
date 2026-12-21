@@ -99,18 +99,18 @@ export function EcritureLignesTable({
         })}
       </tbody>
       <tfoot>
-        {totaux.debitCdf !== 0 || totaux.creditCdf !== 0 || devisePiece === "CDF" ? (
-          <tr>
-            <th colSpan={3}>Totaux CDF</th>
-            <th className="num">{formatMontantDevise(totaux.debitCdf, "CDF")}</th>
-            <th className="num">{formatMontantDevise(totaux.creditCdf, "CDF")}</th>
-          </tr>
-        ) : null}
         {totaux.debitUsd !== 0 || totaux.creditUsd !== 0 || devisePiece === "USD" ? (
           <tr>
             <th colSpan={3}>Totaux USD</th>
             <th className="num">{formatMontantDevise(totaux.debitUsd, "USD")}</th>
             <th className="num">{formatMontantDevise(totaux.creditUsd, "USD")}</th>
+          </tr>
+        ) : null}
+        {totaux.debitCdf !== 0 || totaux.creditCdf !== 0 || devisePiece === "CDF" ? (
+          <tr>
+            <th colSpan={3}>Totaux CDF</th>
+            <th className="num">{formatMontantDevise(totaux.debitCdf, "CDF")}</th>
+            <th className="num">{formatMontantDevise(totaux.creditCdf, "CDF")}</th>
           </tr>
         ) : null}
       </tfoot>

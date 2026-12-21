@@ -7,6 +7,9 @@ export type DeviseCompte = DeviseCode | null;
 
 export const DEVISES: DeviseCode[] = ["CDF", "USD"];
 
+/** Ordre d’affichage et de saisie : USD d’abord, CDF ensuite. */
+export const DEVISES_AFFICHAGE: DeviseCode[] = ["USD", "CDF"];
+
 export function isDevise(v: unknown): v is DeviseCode {
   return v === "CDF" || v === "USD";
 }
@@ -49,6 +52,14 @@ export function formatMontantDevise(
   devise?: string | null
 ): string {
   return `${formatMoneyNumber(n)} ${normalizeDevise(devise)}`;
+}
+
+/** Paire native : USD d’abord, CDF ensuite. Zéro reste 0,00 avec la devise. */
+export function formatPaireMontants(
+  usd: number | string | null | undefined,
+  cdf: number | string | null | undefined
+): string {
+  return `${formatMontantDevise(usd, "USD")} · ${formatMontantDevise(cdf, "CDF")}`;
 }
 
 /**

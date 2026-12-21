@@ -251,14 +251,19 @@ type BudgetExecLigne = {
   compte_prefixe: string;
   axe_code?: string | null;
   previsionnel: number;
+  previsionnelUsd?: number;
+  type_ligne?: "ressource" | "depense" | null;
   decaissement?: number;
+  decaissementUsd?: number;
   engagement?: number;
   realisation?: number;
   realisationUsd?: number;
   disponible?: number;
+  disponibleUsd?: number;
   realise: number;
   ecart: number;
   tauxExecution: number | null;
+  tauxExecutionUsd?: number | null;
 };
 
 type ExecutionBudgetaire = {
@@ -266,13 +271,17 @@ type ExecutionBudgetaire = {
   norme: string;
   lignes: BudgetExecLigne[];
   totalPrevisionnel: number;
+  totalPrevisionnelUsd?: number;
   totalDecaissement?: number;
+  totalDecaissementUsd?: number;
   totalEngagement?: number;
   totalRealise: number;
   totalRealiseUsd?: number;
   totalDisponible?: number;
+  totalDisponibleUsd?: number;
   totalEcart: number;
   tauxGlobal: number | null;
+  tauxGlobalUsd?: number | null;
   sansBudget: boolean;
   notes?: string;
 };
@@ -437,20 +446,20 @@ function BilanTable({
                 Poste / compte
               </ThTri>
               <ThTri
-                cle="cdf"
-                tri={tri.tri}
-                onTri={tri.changerTri}
-                className="num"
-              >
-                CDF
-              </ThTri>
-              <ThTri
                 cle="usd"
                 tri={tri.tri}
                 onTri={tri.changerTri}
                 className="num"
               >
                 USD
+              </ThTri>
+              <ThTri
+                cle="cdf"
+                tri={tri.tri}
+                onTri={tri.changerTri}
+                className="num"
+              >
+                CDF
               </ThTri>
             </tr>
           )}
@@ -477,15 +486,15 @@ function BilanTable({
                 ) : (
                   <>
                     <td className="num">
+                      <strong>{fmtBilanCell(p.montantUsd, "USD")}</strong>
+                    </td>
+                    <td className="num">
                       <strong>
                         {fmtBilanCell(
                           p.montantCdf != null ? p.montantCdf : 0,
                           "CDF"
                         )}
                       </strong>
-                    </td>
-                    <td className="num">
-                      <strong>{fmtBilanCell(p.montantUsd, "USD")}</strong>
                     </td>
                   </>
                 )}
@@ -511,10 +520,10 @@ function BilanTable({
                     ) : (
                       <>
                         <td className="num">
-                          {fmtBilanCell(cdfAffiche, "CDF")}
+                          {fmtBilanCell(usdAffiche, "USD")}
                         </td>
                         <td className="num">
-                          {fmtBilanCell(usdAffiche, "USD")}
+                          {fmtBilanCell(cdfAffiche, "CDF")}
                         </td>
                       </>
                     )}
@@ -542,10 +551,10 @@ function BilanTable({
             ) : (
               <>
                 <td className="num">
-                  <strong>{money(totalCdf != null ? totalCdf : total, "CDF")}</strong>
+                  <strong>{fmtBilanCell(totalUsd, "USD")}</strong>
                 </td>
                 <td className="num">
-                  <strong>{fmtBilanCell(totalUsd, "USD")}</strong>
+                  <strong>{money(totalCdf != null ? totalCdf : total, "CDF")}</strong>
                 </td>
               </>
             )}
@@ -589,15 +598,15 @@ function BilanBlock({
         >
           {bilan.equilibre
             ? "Bilan équilibré (actif = passif en CDF et en USD)"
-            : `Bilan déséquilibré — écart CDF : ${money(bilan.ecartCdf ?? bilan.ecart, "CDF")} · écart USD : ${money(bilan.ecartUsd ?? 0, "USD")}. Vérifiez les écritures (chaque devise doit équilibrer) et les comptes inactifs avec solde.`}
+            : `Bilan déséquilibré — écart USD : ${money(bilan.ecartUsd ?? 0, "USD")} · écart CDF : ${money(bilan.ecartCdf ?? bilan.ecart, "CDF")}. Vérifiez les écritures (chaque devise doit équilibrer) et les comptes inactifs avec solde.`}
         </p>
         {bilan.multiDevises && bilan.tresorerie ? (
           <p className="page-sub" style={{ marginBottom: 0 }}>
             Soldes natifs (comme la Balance) — trésorerie{" "}
-            <strong>{money(bilan.tresorerie.CDF, "CDF")}</strong> ·{" "}
-            <strong>{money(bilan.tresorerie.USD, "USD")}</strong>
-            {" "}· colonnes CDF|USD = natifs réels (pas de contrevaleur fictive) ;
-            totaux Actif=Passif en CDF et en USD
+            <strong>{money(bilan.tresorerie.USD, "USD")}</strong> ·{" "}
+            <strong>{money(bilan.tresorerie.CDF, "CDF")}</strong>
+            {" "}· colonnes USD|CDF = natifs réels (pas de contrevaleur fictive) ;
+            totaux Actif=Passif en USD et en CDF
           </p>
         ) : null}
       </div>
@@ -699,47 +708,47 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
       <h2>{data.titre}</h2>
       <p className="page-sub">{data.norme}</p>
       <p className="page-sub">
-        Colonnes <strong>CDF</strong> et <strong>USD</strong> = montants natifs
+        Colonnes <strong>USD</strong> et <strong>CDF</strong> = montants natifs
         (pas de contrevaleur).
       </p>
       <div className="grid-form" style={{ marginBottom: "1rem" }}>
         <div>
           <span className="muted">I. Ressources (FA–FD)</span>
-          <div className="num">{money(rC, "CDF")}</div>
           <div className="num">{money(rU, "USD")}</div>
+          <div className="num">{money(rC, "CDF")}</div>
         </div>
         <div>
           <span className="muted">II. Emplois (caisse, notes 2–8)</span>
-          <div className="num">{money(eC, "CDF")}</div>
           <div className="num">{money(eU, "USD")}</div>
+          <div className="num">{money(eC, "CDF")}</div>
         </div>
         <div>
           <span className="muted">III. Excédent / déficit (GV)</span>
-          <div className="num">{money(sC, "CDF")}</div>
           <div className="num">{money(sU, "USD")}</div>
+          <div className="num">{money(sC, "CDF")}</div>
         </div>
         <div>
           <span className="muted">IV. Fonds dispo début (GW)</span>
           <div className="num">
-            {money(data.fondsDisponibleDebutCdf ?? data.fondsDisponibleDebut ?? 0, "CDF")}
+            {money(data.fondsDisponibleDebutUsd ?? 0, "USD")}
           </div>
           <div className="num">
-            {money(data.fondsDisponibleDebutUsd ?? 0, "USD")}
+            {money(data.fondsDisponibleDebutCdf ?? data.fondsDisponibleDebut ?? 0, "CDF")}
           </div>
         </div>
         <div>
           <span className="muted">V. Net encaissé disponible (GX)</span>
+          <div className="num">{money(data.montantNetEncaisseUsd ?? 0, "USD")}</div>
           <div className="num">
             {money(data.montantNetEncaisseCdf ?? data.montantNetEncaisse ?? 0, "CDF")}
           </div>
-          <div className="num">{money(data.montantNetEncaisseUsd ?? 0, "USD")}</div>
         </div>
         <div>
           <span className="muted">VI. Fonds dispo fin (GY)</span>
+          <div className="num">{money(data.fondsDisponibleFinUsd ?? 0, "USD")}</div>
           <div className="num">
             {money(data.fondsDisponibleFinCdf ?? data.fondsDisponibleFin ?? 0, "CDF")}
           </div>
-          <div className="num">{money(data.fondsDisponibleFinUsd ?? 0, "USD")}</div>
         </div>
       </div>
       {data.controleEquilibre != null ? (
@@ -773,20 +782,20 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
               Nature
             </ThTri>
             <ThTri
-              cle="cdf"
-              tri={triEr.tri}
-              onTri={triEr.changerTri}
-              className="num"
-            >
-              CDF
-            </ThTri>
-            <ThTri
               cle="usd"
               tri={triEr.tri}
               onTri={triEr.changerTri}
               className="num"
             >
               USD
+            </ThTri>
+            <ThTri
+              cle="cdf"
+              tri={triEr.tri}
+              onTri={triEr.changerTri}
+              className="num"
+            >
+              CDF
             </ThTri>
           </tr>
         </thead>
@@ -800,8 +809,8 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
               </td>
               <td>{l.libelle}</td>
               <td>{l.nature}</td>
-              <td className="num">{money(cdfOf(l), "CDF")}</td>
               <td className="num">{money(usdOf(l), "USD")}</td>
+              <td className="num">{money(cdfOf(l), "CDF")}</td>
             </tr>
           ))}
           {data.lignesRessources.length === 0 &&
@@ -816,18 +825,18 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
         <tfoot>
           <tr>
             <th colSpan={5}>I. Total ressources</th>
-            <th className="num">{money(rC, "CDF")}</th>
             <th className="num">{money(rU, "USD")}</th>
+            <th className="num">{money(rC, "CDF")}</th>
           </tr>
           <tr>
             <th colSpan={5}>II. Total emplois (après notes 2–8)</th>
-            <th className="num">{money(eC, "CDF")}</th>
             <th className="num">{money(eU, "USD")}</th>
+            <th className="num">{money(eC, "CDF")}</th>
           </tr>
           <tr>
             <th colSpan={5}>III. Excédent / déficit (I − II)</th>
-            <th className="num">{money(sC, "CDF")}</th>
             <th className="num">{money(sU, "USD")}</th>
+            <th className="num">{money(sC, "CDF")}</th>
           </tr>
         </tfoot>
       </table>
@@ -931,7 +940,7 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
       <h2>{data.titre}</h2>
       <p className="page-sub">{data.norme}</p>
       <p className="page-sub">
-        Colonnes <strong>CDF</strong> et <strong>USD</strong> = montants natifs
+        Colonnes <strong>USD</strong> et <strong>CDF</strong> = montants natifs
         (pas de contrevaleur).
       </p>
       <p
@@ -942,7 +951,7 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
       >
         {data.equilibre
           ? "Solde des opérations de l’exercice = 0 en CDF et en USD (conforme SYCEBNL projet)."
-          : `Alerte : solde des opérations = ${money(sC, "CDF")} · ${money(sU, "USD")}. Détail ci-dessous — le chiffre n’est pas isolé.`}
+          : `Alerte : solde des opérations = ${money(sU, "USD")} · ${money(sC, "CDF")}. Détail ci-dessous — le chiffre n’est pas isolé.`}
       </p>
       {!data.equilibre && data.detailSolde?.messages?.length ? (
         <ul className="page-sub" style={{ marginTop: 0 }}>
@@ -964,20 +973,20 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
               Libellé
             </ThTri>
             <ThTri
-              cle="cdf"
-              tri={triExpl.tri}
-              onTri={triExpl.changerTri}
-              className="num"
-            >
-              CDF
-            </ThTri>
-            <ThTri
               cle="usd"
               tri={triExpl.tri}
               onTri={triExpl.changerTri}
               className="num"
             >
               USD
+            </ThTri>
+            <ThTri
+              cle="cdf"
+              tri={triExpl.tri}
+              onTri={triExpl.changerTri}
+              className="num"
+            >
+              CDF
             </ThTri>
           </tr>
         </thead>
@@ -989,8 +998,8 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
                 <NumeroCompte numero={l.numero} />
               </td>
               <td>{l.libelle}</td>
-              <td className="num">{money(cdfOf(l), "CDF")}</td>
               <td className="num">{money(usdOf(l), "USD")}</td>
+              <td className="num">{money(cdfOf(l), "CDF")}</td>
             </tr>
           ))}
           {data.lignesCharges.length === 0 &&
@@ -1005,18 +1014,18 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
         <tfoot>
           <tr>
             <th colSpan={3}>Total charges (hors amort. / dépréc.)</th>
-            <th className="num">{money(cC, "CDF")}</th>
             <th className="num">{money(cU, "USD")}</th>
+            <th className="num">{money(cC, "CDF")}</th>
           </tr>
           <tr>
             <th colSpan={3}>Total ressources</th>
-            <th className="num">{money(rC, "CDF")}</th>
             <th className="num">{money(rU, "USD")}</th>
+            <th className="num">{money(rC, "CDF")}</th>
           </tr>
           <tr>
             <th colSpan={3}>Solde des opérations de l’exercice, hors gains et pertes de change</th>
-            <th className="num">{money(sC, "CDF")}</th>
             <th className="num">{money(sU, "USD")}</th>
+            <th className="num">{money(sC, "CDF")}</th>
           </tr>
         </tfoot>
       </table>
@@ -1026,7 +1035,7 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
           {data.lignesChargesExclues
             .map(
               (l) =>
-                `${l.numero} ${l.libelle} ${money(cdfOf(l), "CDF")} / ${money(usdOf(l), "USD")}`
+                `${l.numero} ${l.libelle} ${money(usdOf(l), "USD")} / ${money(cdfOf(l), "CDF")}`
             )
             .join(" · ")}
         </p>
@@ -1091,40 +1100,40 @@ function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
       <h2>{data.titre}</h2>
       <p className="page-sub">{data.norme}</p>
       <p className="page-sub">
-        Colonnes <strong>CDF</strong> et <strong>USD</strong> = soldes natifs
+        Colonnes <strong>USD</strong> et <strong>CDF</strong> = soldes natifs
         (pas de contrevaleur). Les 300 000,00 USD de banque apparaissent ici.
       </p>
       <div className="grid-form" style={{ marginBottom: "1rem" }}>
         <div>
           <span className="muted">Banques — clôture</span>
+          <div className="num">{money(data.banques.clotureUsd ?? 0, "USD")}</div>
           <div className="num">
             {money(data.banques.clotureCdf ?? data.banques.cloture, "CDF")}
           </div>
-          <div className="num">{money(data.banques.clotureUsd ?? 0, "USD")}</div>
         </div>
         <div>
           <span className="muted">Caisse — clôture</span>
+          <div className="num">{money(data.caisse.clotureUsd ?? 0, "USD")}</div>
           <div className="num">
             {money(data.caisse.clotureCdf ?? data.caisse.cloture, "CDF")}
           </div>
-          <div className="num">{money(data.caisse.clotureUsd ?? 0, "USD")}</div>
         </div>
         <div>
           <span className="muted">Mobile Money — clôture</span>
+          <div className="num">{money(data.mobile.clotureUsd ?? 0, "USD")}</div>
           <div className="num">
             {money(data.mobile.clotureCdf ?? data.mobile.cloture, "CDF")}
           </div>
-          <div className="num">{money(data.mobile.clotureUsd ?? 0, "USD")}</div>
         </div>
         <div>
           <span className="muted">Total trésorerie clôture</span>
           <div className="num">
+            <strong>{money(data.totalClotureUsd ?? 0, "USD")}</strong>
+          </div>
+          <div className="num">
             <strong>
               {money(data.totalClotureCdf ?? data.totalCloture, "CDF")}
             </strong>
-          </div>
-          <div className="num">
-            <strong>{money(data.totalClotureUsd ?? 0, "USD")}</strong>
           </div>
         </div>
       </div>
@@ -1141,14 +1150,6 @@ function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
               Famille
             </ThTri>
             <ThTri
-              cle="ouvCdf"
-              tri={triReco.tri}
-              onTri={triReco.changerTri}
-              className="num"
-            >
-              Ouv. CDF
-            </ThTri>
-            <ThTri
               cle="ouvUsd"
               tri={triReco.tri}
               onTri={triReco.changerTri}
@@ -1157,12 +1158,12 @@ function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
               Ouv. USD
             </ThTri>
             <ThTri
-              cle="debCdf"
+              cle="ouvCdf"
               tri={triReco.tri}
               onTri={triReco.changerTri}
               className="num"
             >
-              Débits CDF
+              Ouv. CDF
             </ThTri>
             <ThTri
               cle="debUsd"
@@ -1173,12 +1174,12 @@ function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
               Débits USD
             </ThTri>
             <ThTri
-              cle="credCdf"
+              cle="debCdf"
               tri={triReco.tri}
               onTri={triReco.changerTri}
               className="num"
             >
-              Crédits CDF
+              Débits CDF
             </ThTri>
             <ThTri
               cle="credUsd"
@@ -1189,12 +1190,12 @@ function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
               Crédits USD
             </ThTri>
             <ThTri
-              cle="clotCdf"
+              cle="credCdf"
               tri={triReco.tri}
               onTri={triReco.changerTri}
               className="num"
             >
-              Clôt. CDF
+              Crédits CDF
             </ThTri>
             <ThTri
               cle="clotUsd"
@@ -1203,6 +1204,14 @@ function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
               className="num"
             >
               Clôt. USD
+            </ThTri>
+            <ThTri
+              cle="clotCdf"
+              tri={triReco.tri}
+              onTri={triReco.changerTri}
+              className="num"
+            >
+              Clôt. CDF
             </ThTri>
           </tr>
         </thead>
@@ -1214,14 +1223,14 @@ function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
               </td>
               <td>{l.libelle}</td>
               <td>{l.famille}</td>
-              <td className="num">{money(l.ouvertureCdf ?? l.ouverture, "CDF")}</td>
               <td className="num">{money(l.ouvertureUsd ?? 0, "USD")}</td>
-              <td className="num">{money(l.debitsCdf ?? l.debits, "CDF")}</td>
+              <td className="num">{money(l.ouvertureCdf ?? l.ouverture, "CDF")}</td>
               <td className="num">{money(l.debitsUsd ?? 0, "USD")}</td>
-              <td className="num">{money(l.creditsCdf ?? l.credits, "CDF")}</td>
+              <td className="num">{money(l.debitsCdf ?? l.debits, "CDF")}</td>
               <td className="num">{money(l.creditsUsd ?? 0, "USD")}</td>
-              <td className="num">{money(l.clotureCdf ?? l.cloture, "CDF")}</td>
+              <td className="num">{money(l.creditsCdf ?? l.credits, "CDF")}</td>
               <td className="num">{money(l.clotureUsd ?? 0, "USD")}</td>
+              <td className="num">{money(l.clotureCdf ?? l.cloture, "CDF")}</td>
             </tr>
           ))}
           {data.lignes.length === 0 ? (
@@ -1235,22 +1244,22 @@ function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
         <tfoot>
           <tr>
             <th colSpan={3}>Totaux</th>
+            <th className="num">{money(data.totalOuvertureUsd ?? 0, "USD")}</th>
             <th className="num">
               {money(data.totalOuvertureCdf ?? data.totalOuverture, "CDF")}
             </th>
-            <th className="num">{money(data.totalOuvertureUsd ?? 0, "USD")}</th>
+            <th className="num">{money(data.totalDebitsUsd ?? 0, "USD")}</th>
             <th className="num">
               {money(data.totalDebitsCdf ?? data.totalDebits, "CDF")}
             </th>
-            <th className="num">{money(data.totalDebitsUsd ?? 0, "USD")}</th>
+            <th className="num">{money(data.totalCreditsUsd ?? 0, "USD")}</th>
             <th className="num">
               {money(data.totalCreditsCdf ?? data.totalCredits, "CDF")}
             </th>
-            <th className="num">{money(data.totalCreditsUsd ?? 0, "USD")}</th>
+            <th className="num">{money(data.totalClotureUsd ?? 0, "USD")}</th>
             <th className="num">
               {money(data.totalClotureCdf ?? data.totalCloture, "CDF")}
             </th>
-            <th className="num">{money(data.totalClotureUsd ?? 0, "USD")}</th>
           </tr>
         </tfoot>
       </table>
@@ -1292,8 +1301,18 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
           return l.axe_code || "";
         case "prefixe":
           return l.compte_prefixe;
+        case "type":
+          return l.type_ligne === "ressource"
+            ? "Ressource"
+            : l.type_ligne === "depense"
+              ? "Dépense"
+              : "Type à préciser";
+        case "budgetUsd":
+          return l.previsionnelUsd ?? 0;
         case "budget":
           return l.previsionnel;
+        case "decaissementUsd":
+          return l.decaissementUsd ?? 0;
         case "decaissement":
           return l.decaissement;
         case "engagement":
@@ -1302,8 +1321,12 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
           return l.realisation;
         case "realisationUsd":
           return l.realisationUsd ?? 0;
+        case "disponibleUsd":
+          return l.disponibleUsd ?? 0;
         case "disponible":
           return l.disponible;
+        case "tauxUsd":
+          return l.tauxExecutionUsd ?? Number.NEGATIVE_INFINITY;
         case "taux":
           return l.tauxExecution ?? Number.NEGATIVE_INFINITY;
         default:
@@ -1311,12 +1334,16 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
       }
     },
     {
+      budgetUsd: "nombre",
       budget: "nombre",
+      decaissementUsd: "nombre",
       decaissement: "nombre",
       engagement: "nombre",
       realisation: "nombre",
       realisationUsd: "nombre",
+      disponibleUsd: "nombre",
       disponible: "nombre",
+      tauxUsd: "nombre",
       taux: "nombre",
     }
   );
@@ -1359,12 +1386,35 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
               Préfixe
             </ThTri>
             <ThTri
+              cle="type"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+            >
+              Type
+            </ThTri>
+            <ThTri
+              cle="budgetUsd"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+              className="num"
+            >
+              Budget USD
+            </ThTri>
+            <ThTri
               cle="budget"
               tri={triBudget.tri}
               onTri={triBudget.changerTri}
               className="num"
             >
-              Budget
+              Budget CDF
+            </ThTri>
+            <ThTri
+              cle="decaissementUsd"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+              className="num"
+            >
+              Décaissement USD
             </ThTri>
             <ThTri
               cle="decaissement"
@@ -1372,7 +1422,7 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
               onTri={triBudget.changerTri}
               className="num"
             >
-              Décaissement
+              Décaissement CDF
             </ThTri>
             <ThTri
               cle="engagement"
@@ -1380,15 +1430,7 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
               onTri={triBudget.changerTri}
               className="num"
             >
-              Engagement
-            </ThTri>
-            <ThTri
-              cle="realisation"
-              tri={triBudget.tri}
-              onTri={triBudget.changerTri}
-              className="num"
-            >
-              Réalisation CDF
+              Engagement CDF
             </ThTri>
             <ThTri
               cle="realisationUsd"
@@ -1399,12 +1441,36 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
               Réalisation USD
             </ThTri>
             <ThTri
+              cle="realisation"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+              className="num"
+            >
+              Réalisation CDF
+            </ThTri>
+            <ThTri
+              cle="disponibleUsd"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+              className="num"
+            >
+              Disponible USD
+            </ThTri>
+            <ThTri
               cle="disponible"
               tri={triBudget.tri}
               onTri={triBudget.changerTri}
               className="num"
             >
-              Disponible
+              Disponible CDF
+            </ThTri>
+            <ThTri
+              cle="tauxUsd"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+              className="num"
+            >
+              Exéc. USD %
             </ThTri>
             <ThTri
               cle="taux"
@@ -1412,7 +1478,7 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
               onTri={triBudget.changerTri}
               className="num"
             >
-              Exéc. %
+              Exéc. CDF %
             </ThTri>
           </tr>
         </thead>
@@ -1425,12 +1491,35 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
                 <td>{l.libelle}</td>
                 <td>{l.axe_code || "—"}</td>
                 <td>{l.compte_prefixe}</td>
-                <td className="num">{money(l.previsionnel)}</td>
-                <td className="num">{money(decaissement)}</td>
-                <td className="num">{money(engagement)}</td>
-                <td className="num">{money(realisation, "CDF")}</td>
+                <td>
+                  {l.type_ligne === "ressource"
+                    ? "Ressource"
+                    : l.type_ligne === "depense"
+                      ? "Dépense"
+                      : "Type à préciser"}
+                </td>
+                <td className="num">{money(l.previsionnelUsd ?? 0, "USD")}</td>
+                <td className="num">{money(l.previsionnel, "CDF")}</td>
+                <td className="num">{money(l.decaissementUsd ?? 0, "USD")}</td>
+                <td className="num">{money(decaissement, "CDF")}</td>
+                <td className="num">{money(engagement, "CDF")}</td>
                 <td className="num">{money(l.realisationUsd ?? 0, "USD")}</td>
-                <td className="num">{money(disponible)}</td>
+                <td className="num">{money(realisation, "CDF")}</td>
+                <td className="num">
+                  {money(
+                    l.disponibleUsd ??
+                      roundMoneySafe(
+                        (l.previsionnelUsd ?? 0) - (l.realisationUsd ?? 0)
+                      ),
+                    "USD"
+                  )}
+                </td>
+                <td className="num">{money(disponible, "CDF")}</td>
+                <td className="num">
+                  {l.tauxExecutionUsd == null
+                    ? "—"
+                    : `${moneyBare(l.tauxExecutionUsd)} %`}
+                </td>
                 <td className="num">
                   {l.tauxExecution == null
                     ? "—"
@@ -1442,19 +1531,28 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
         </tbody>
         <tfoot>
           <tr>
-            <th colSpan={4}>Totaux</th>
-            <th className="num">{money(data.totalPrevisionnel)}</th>
+            <th colSpan={5}>Totaux</th>
+            <th className="num">{money(data.totalPrevisionnelUsd ?? 0, "USD")}</th>
+            <th className="num">{money(data.totalPrevisionnel, "CDF")}</th>
+            <th className="num">{money(data.totalDecaissementUsd ?? 0, "USD")}</th>
             <th className="num">
-              {money(data.totalDecaissement ?? data.totalRealise)}
+              {money(data.totalDecaissement ?? data.totalRealise, "CDF")}
             </th>
-            <th className="num">{money(data.totalEngagement ?? 0)}</th>
-            <th className="num">{money(data.totalRealise, "CDF")}</th>
+            <th className="num">{money(data.totalEngagement ?? 0, "CDF")}</th>
             <th className="num">{money(data.totalRealiseUsd ?? 0, "USD")}</th>
+            <th className="num">{money(data.totalRealise, "CDF")}</th>
+            <th className="num">{money(data.totalDisponibleUsd ?? 0, "USD")}</th>
             <th className="num">
               {money(
                 data.totalDisponible ??
-                  roundMoneySafe(data.totalPrevisionnel - data.totalRealise)
+                  roundMoneySafe(data.totalPrevisionnel - data.totalRealise),
+                "CDF"
               )}
+            </th>
+            <th className="num">
+              {data.tauxGlobalUsd == null
+                ? "—"
+                : `${moneyBare(data.tauxGlobalUsd)} %`}
             </th>
             <th className="num">
               {data.tauxGlobal == null
@@ -1466,8 +1564,9 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
       </table>
       {data.notes ? <p className="page-sub">{data.notes}</p> : null}
       <p className="page-sub" style={{ marginTop: "0.75rem" }}>
-        Budget saisi en <strong>CDF</strong>. Le réalisé CDF et le réalisé USD
-        sont affichés côte à côte, sans contrevaleur.{" "}
+        Budget saisi en <strong>USD</strong> puis en <strong>CDF</strong>, sans
+        conversion. Chaque ligne indique Ressource ou Dépense. Le réalisé USD
+        et le réalisé CDF restent séparés.{" "}
         <Link href="/parametres-budget">Modifier le budget</Link>
       </p>
       <p className="etat-formel-foot">
@@ -1878,16 +1977,16 @@ function CdrBlock({
       <div className="grid-form" style={{ marginTop: "0.75rem" }}>
         <div>
           <span className="muted">Total charges N</span>
-          <div className="num">{money(totaux.chargesCdf, "CDF")}</div>
           <div className="num">{money(totaux.chargesUsd, "USD")}</div>
+          <div className="num">{money(totaux.chargesCdf, "CDF")}</div>
           {typeof totalChargesN1 === "number" ? (
             <div className="muted">N−1 : {money(totalChargesN1, "CDF")}</div>
           ) : null}
         </div>
         <div>
           <span className="muted">Total produits N</span>
-          <div className="num">{money(totaux.produitsCdf, "CDF")}</div>
           <div className="num">{money(totaux.produitsUsd, "USD")}</div>
+          <div className="num">{money(totaux.produitsCdf, "CDF")}</div>
           {typeof totalProduitsN1 === "number" ? (
             <div className="muted">N−1 : {money(totalProduitsN1, "CDF")}</div>
           ) : null}
@@ -1895,10 +1994,10 @@ function CdrBlock({
         <div>
           <span className="muted">Résultat N</span>
           <div className="num">
-            <strong>{money(totaux.resultatCdf, "CDF")}</strong>
+            <strong>{money(totaux.resultatUsd, "USD")}</strong>
           </div>
           <div className="num">
-            <strong>{money(totaux.resultatUsd, "USD")}</strong>
+            <strong>{money(totaux.resultatCdf, "CDF")}</strong>
           </div>
           {typeof resultatN1 === "number" ? (
             <div className="muted">N−1 : {money(resultatN1, "CDF")}</div>

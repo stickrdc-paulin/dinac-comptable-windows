@@ -303,6 +303,7 @@ export default async function SaisieAssisteePage({
             libelle: l.libelle,
             compte_prefixe: l.compte_prefixe,
             axe_projet_id: l.axe_projet_id,
+            type_ligne: l.type_ligne,
           }))}
         modeles={modeles.rows}
         abonnements={abonnements.rows}

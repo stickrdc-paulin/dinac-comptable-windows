@@ -6,6 +6,11 @@ import { useRouter } from "next/navigation";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonCsv } from "@/components/BoutonCsv";
+import { formatMontantDevise } from "@/lib/currency";
+import {
+  libelleTypeLigne,
+  type TypeLigneBudget,
+} from "@/lib/budget-saisie-regles";
 
 type BudgetLigne = {
   id: string;
@@ -13,6 +18,8 @@ type BudgetLigne = {
   libelle: string;
   compte_prefixe: string;
   montant_previsionnel: number;
+  montant_previsionnel_usd?: number;
+  type_ligne?: TypeLigneBudget | null;
   axe_projet_id: string | null;
   axe_fonds_id: string | null;
   axe_bailleur_id: string | null;
@@ -29,11 +36,11 @@ type AxeOption = {
   type_axe: "projet" | "fonds" | "bailleur";
 };
 
-function money(n: number) {
-  return Number(n || 0).toLocaleString("fr-FR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+function typeAffiche(l: BudgetLigne): string {
+  if (l.type_ligne === "ressource" || l.type_ligne === "depense") {
+    return libelleTypeLigne(l.type_ligne);
+  }
+  return libelleTypeLigne(null);
 }
 
 function axeValue(l: BudgetLigne) {
@@ -62,9 +69,9 @@ export function ParametresBudgetClient({
   const router = useRouter();
   const [lignes, setLignes] = useState(initial);
   const [editId, setEditId] = useState<string | null>(null);
-  const [code, setCode] = useState("");
   const [libelle, setLibelle] = useState("");
-  const [prefixe, setPrefixe] = useState("");
+  const [typeLigne, setTypeLigne] = useState("");
+  const [montantUsd, setMontantUsd] = useState("0");
   const [montant, setMontant] = useState("0");
   const [axeId, setAxeId] = useState("");
   const [msg, setMsg] = useState("");
@@ -75,7 +82,14 @@ export function ParametresBudgetClient({
     const q = recherche.trim().toLowerCase();
     if (!q) return lignes;
     return lignes.filter((l) =>
-      [l.code, l.libelle, l.compte_prefixe, l.axe_code || "", l.actif ? "oui" : "non"]
+      [
+        l.code,
+        l.libelle,
+        l.compte_prefixe,
+        typeAffiche(l),
+        l.axe_code || "",
+        l.actif ? "oui" : "non",
+      ]
         .join(" ")
         .toLowerCase()
         .includes(q)
@@ -89,10 +103,14 @@ export function ParametresBudgetClient({
           return l.code;
         case "libelle":
           return l.libelle;
+        case "type":
+          return typeAffiche(l);
         case "prefixe":
           return l.compte_prefixe;
         case "projet":
           return l.axe_code || "";
+        case "usd":
+          return Number(l.montant_previsionnel_usd || 0);
         case "previsionnel":
           return Number(l.montant_previsionnel || 0);
         case "actif":
@@ -101,8 +119,11 @@ export function ParametresBudgetClient({
           return "";
       }
     },
-    { previsionnel: "nombre" }
+    { usd: "nombre", previsionnel: "nombre" }
   );
+  const aPreciser = lignes.filter(
+    (l) => l.type_ligne !== "ressource" && l.type_ligne !== "depense"
+  ).length;
 
   useEffect(() => {
     setLignes(initial);
@@ -114,18 +135,22 @@ export function ParametresBudgetClient({
 
   function resetForm() {
     setEditId(null);
-    setCode("");
     setLibelle("");
-    setPrefixe("");
+    setTypeLigne("");
+    setMontantUsd("0");
     setMontant("0");
     setAxeId("");
   }
 
   function charger(l: BudgetLigne) {
     setEditId(l.id);
-    setCode(l.code);
     setLibelle(l.libelle);
-    setPrefixe(l.compte_prefixe);
+    setTypeLigne(
+      l.type_ligne === "ressource" || l.type_ligne === "depense"
+        ? l.type_ligne
+        : ""
+    );
+    setMontantUsd(String(l.montant_previsionnel_usd || 0));
     setMontant(String(l.montant_previsionnel));
     setAxeId(axeValue(l));
     setMsg("");
@@ -135,6 +160,10 @@ export function ParametresBudgetClient({
   async function soumettre(e: FormEvent) {
     e.preventDefault();
     if (!canWrite || busy) return;
+    if (typeLigne !== "ressource" && typeLigne !== "depense") {
+      setErreur("Choisissez Ressource ou Dépense.");
+      return;
+    }
     if (!axeId) {
       setErreur("Choisissez un projet ou un financement (fonds / bailleur).");
       return;
@@ -150,9 +179,9 @@ export function ParametresBudgetClient({
         body: JSON.stringify({
           action: "upsert",
           id: editId || undefined,
-          code,
           libelle,
-          comptePrefixe: prefixe,
+          typeLigne,
+          montantPrevisionnelUsd: Number(montantUsd),
           montantPrevisionnel: Number(montant),
           axeFinancementId: axeId,
           axeType: selected?.type_axe || null,
@@ -208,20 +237,23 @@ export function ParametresBudgetClient({
         <h2>Comment saisir le budget</h2>
         <ol className="page-sub" style={{ margin: 0, paddingLeft: "1.25rem" }}>
           <li>
-            Pour chaque ligne, indiquer un <strong>code</strong> court, un{" "}
-            <strong>libellé</strong> dirigeant, le{" "}
-            <strong>préfixe de compte</strong> SYCEBNL (ex. 601 pour Achats,
-            641 pour salaires, 701 pour subventions).
+            Pour chaque ligne, indiquer un <strong>libellé</strong>, le{" "}
+            <strong>projet</strong> ou le financement, le type{" "}
+            <strong>Ressource</strong> ou <strong>Dépense</strong>, puis les
+            montants. Aucun code de compte n’est demandé. Le compte OHADA et la
+            codification sont posés automatiquement. Les anciennes lignes
+            restent lisibles par leur libellé.
           </li>
           <li>
-            Saisir le <strong>montant prévisionnel</strong> en CDF (contrevaleur
-            pour la période / exercice).
+            Saisir le montant prévisionnel en <strong>USD</strong> puis en{" "}
+            <strong>CDF</strong>. Les deux montants restent séparés, sans
+            conversion.
           </li>
           <li>
             <strong>Obligatoire</strong> : rattacher la ligne à un{" "}
             <strong>projet</strong> ou un <strong>financement</strong> (fonds /
             bailleur). Les soldes fonds reçus (décaissés / utilisés /
-            disponibles, CDF) se calculent ensuite par projet dans{" "}
+            disponibles) se calculent ensuite par projet dans{" "}
             <Link href="/parametres-projets">Paramètres → Projets</Link> — le
             budget ne compte pas comme fonds reçus.
           </li>
@@ -240,42 +272,12 @@ export function ParametresBudgetClient({
           <h2>{editId ? "Modifier la ligne" : "Nouvelle ligne budgétaire"}</h2>
           <div className="grid-form">
             <label>
-              Code
-              <input
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                required
-                maxLength={20}
-                placeholder="ACH"
-              />
-            </label>
-            <label>
               Libellé
               <input
                 value={libelle}
                 onChange={(e) => setLibelle(e.target.value)}
                 required
                 placeholder="Achats et fournitures"
-              />
-            </label>
-            <label>
-              Préfixe compte
-              <input
-                value={prefixe}
-                onChange={(e) => setPrefixe(e.target.value)}
-                required
-                placeholder="601"
-              />
-            </label>
-            <label>
-              Montant prévisionnel (CDF)
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                value={montant}
-                onChange={(e) => setMontant(e.target.value)}
-                required
               />
             </label>
             <label>
@@ -322,6 +324,40 @@ export function ParametresBudgetClient({
                 </span>
               )}
             </label>
+            <label>
+              Type
+              <select
+                value={typeLigne}
+                onChange={(e) => setTypeLigne(e.target.value)}
+                required
+              >
+                <option value="">— Choisir —</option>
+                <option value="ressource">Ressource</option>
+                <option value="depense">Dépense</option>
+              </select>
+            </label>
+            <label>
+              Montant prévisionnel (USD)
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={montantUsd}
+                onChange={(e) => setMontantUsd(e.target.value)}
+                required
+              />
+            </label>
+            <label>
+              Montant prévisionnel (CDF)
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={montant}
+                onChange={(e) => setMontant(e.target.value)}
+                required
+              />
+            </label>
           </div>
           <div style={{ marginTop: "0.75rem", display: "flex", gap: "0.5rem" }}>
             <button
@@ -360,6 +396,16 @@ export function ParametresBudgetClient({
 
       <div className="panel">
         <h2>Lignes de l’exercice</h2>
+        {aPreciser > 0 ? (
+          <p style={{ color: "#8b2e2e" }}>
+            {aPreciser} ligne{aPreciser > 1 ? "s" : ""} sans type. Le
+            responsable voit le libellé et « Type à préciser ». Aucun code de
+            compte n’est demandé. Une ligne Fournisseurs, un compte d’attente
+            ou un mouvement de trésorerie reste ainsi tant que le type n’est
+            pas choisi. Pour enregistrer, le libellé, le projet, Ressource ou
+            Dépense et les montants suffisent.
+          </p>
+        ) : null}
         <p className="no-print">
           <BoutonImprimer label="Imprimer le budget" />{" "}
           <label>
@@ -367,19 +413,30 @@ export function ParametresBudgetClient({
             <input
               value={recherche}
               onChange={(e) => setRecherche(e.target.value)}
-              placeholder="Code, libellé, préfixe ou axe"
+              placeholder="Libellé, type, code ou axe"
             />
           </label>{" "}
           <BoutonCsv
             label="Exporter le budget CSV"
             nomFichier="budget.csv"
-            entetes={["code", "libelle", "prefixe", "axe", "previsionnel", "actif"]}
+            entetes={[
+              "code",
+              "libelle",
+              "type",
+              "prefixe",
+              "axe",
+              "previsionnel_usd",
+              "previsionnel_cdf",
+              "actif",
+            ]}
             lignes={triBudget.lignesTriees.map((l) => [
               l.code,
               l.libelle,
+              typeAffiche(l),
               l.compte_prefixe,
               l.axe_code || "",
-              money(l.montant_previsionnel),
+              formatMontantDevise(l.montant_previsionnel_usd || 0, "USD"),
+              formatMontantDevise(l.montant_previsionnel, "CDF"),
               l.actif ? "oui" : "non",
             ])}
           />
@@ -397,6 +454,9 @@ export function ParametresBudgetClient({
               >
                 Libellé
               </ThTri>
+              <ThTri cle="type" tri={triBudget.tri} onTri={triBudget.changerTri}>
+                Type
+              </ThTri>
               <ThTri
                 cle="prefixe"
                 tri={triBudget.tri}
@@ -412,12 +472,20 @@ export function ParametresBudgetClient({
                 Projet / financement
               </ThTri>
               <ThTri
+                cle="usd"
+                tri={triBudget.tri}
+                onTri={triBudget.changerTri}
+                className="num"
+              >
+                Prévisionnel USD
+              </ThTri>
+              <ThTri
                 cle="previsionnel"
                 tri={triBudget.tri}
                 onTri={triBudget.changerTri}
                 className="num"
               >
-                Prévisionnel
+                Prévisionnel CDF
               </ThTri>
               <ThTri
                 cle="actif"
@@ -430,50 +498,66 @@ export function ParametresBudgetClient({
             </tr>
           </thead>
           <tbody>
-            {triBudget.lignesTriees.map((l) => (
-              <tr key={l.id}>
-                <td>{l.code}</td>
-                <td>{l.libelle}</td>
-                <td>{l.compte_prefixe}</td>
-                <td>
-                  {l.axe_code ? (
-                    <>
-                      {l.axe_code}
-                      {l.axe_type ? (
-                        <span className="muted"> · {axeTypeOf(l)}</span>
-                      ) : null}
-                    </>
-                  ) : (
-                    <span style={{ color: "#8b2e2e" }}>À rattacher</span>
-                  )}
-                </td>
-                <td className="num">{money(l.montant_previsionnel)}</td>
-                <td>{l.actif ? "oui" : "non"}</td>
-                {canWrite ? (
+            {triBudget.lignesTriees.map((l) => {
+              const typeOk =
+                l.type_ligne === "ressource" || l.type_ligne === "depense";
+              return (
+                <tr key={l.id}>
+                  <td>{l.code}</td>
+                  <td>{l.libelle}</td>
                   <td>
-                    <button
-                      className="btn secondary"
-                      type="button"
-                      onClick={() => charger(l)}
-                      disabled={busy}
-                    >
-                      Modifier
-                    </button>{" "}
-                    <button
-                      className="btn secondary"
-                      type="button"
-                      onClick={() => supprimer(l.id)}
-                      disabled={busy}
-                    >
-                      Supprimer
-                    </button>
+                    {typeOk ? (
+                      typeAffiche(l)
+                    ) : (
+                      <span style={{ color: "#8b2e2e" }}>Type à préciser</span>
+                    )}
                   </td>
-                ) : null}
-              </tr>
-            ))}
+                  <td>{l.compte_prefixe}</td>
+                  <td>
+                    {l.axe_code ? (
+                      <>
+                        {l.axe_code}
+                        {l.axe_type ? (
+                          <span className="muted"> · {axeTypeOf(l)}</span>
+                        ) : null}
+                      </>
+                    ) : (
+                      <span style={{ color: "#8b2e2e" }}>À rattacher</span>
+                    )}
+                  </td>
+                  <td className="num">
+                    {formatMontantDevise(l.montant_previsionnel_usd || 0, "USD")}
+                  </td>
+                  <td className="num">
+                    {formatMontantDevise(l.montant_previsionnel, "CDF")}
+                  </td>
+                  <td>{l.actif ? "oui" : "non"}</td>
+                  {canWrite ? (
+                    <td>
+                      <button
+                        className="btn secondary"
+                        type="button"
+                        onClick={() => charger(l)}
+                        disabled={busy}
+                      >
+                        Modifier
+                      </button>{" "}
+                      <button
+                        className="btn secondary"
+                        type="button"
+                        onClick={() => supprimer(l.id)}
+                        disabled={busy}
+                      >
+                        Supprimer
+                      </button>
+                    </td>
+                  ) : null}
+                </tr>
+              );
+            })}
             {lignes.length === 0 ? (
               <tr>
-                <td colSpan={canWrite ? 7 : 6} className="muted">
+                <td colSpan={canWrite ? 10 : 9} className="muted">
                   Aucune ligne — le seed se crée à l’ouverture de la page États.
                 </td>
               </tr>
