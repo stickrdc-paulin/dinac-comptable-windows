@@ -1,4 +1,4 @@
-/** Filtre local des projets affectés au Lecteur. Hors restriction : tout reste visible. */
+/** Filtre local des projets affectés. Hors restriction (administrateur) : tout reste visible. */
 
 function idsRestriction(meta) {
   if (!meta || meta.projets_restreints !== true) return null;

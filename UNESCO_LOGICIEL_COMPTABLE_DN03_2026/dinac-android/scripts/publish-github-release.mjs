@@ -101,9 +101,9 @@ fs.writeFileSync(
   notesFile,
   `DINAC Comptable Android ${version}
 
-Aligné sur le web 0.1.95 (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.96 (https://dinac.stickrdc.cd).
 
-- Le Lecteur ne garde, hors ligne, que les projets qui lui sont affectés. Sans affectation, aucun projet ne reste dans le cache local.
+- Hors ligne, tout rôle sauf l’administrateur ne garde que les projets affectés. Sans affectation, aucun projet ne reste dans le cache local.
 - Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas main.
 - APK de mise à jour retiré après installation
 
