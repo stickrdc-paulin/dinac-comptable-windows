@@ -9,7 +9,8 @@ export async function GET(req: Request) {
   if (!user) {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }
-  const etat = await lireEtatClotureExercice();
+  const url = new URL(req.url);
+  const etat = await lireEtatClotureExercice(url.searchParams.get("exercice"));
   return NextResponse.json({
     ...etat,
     enregistre: false,

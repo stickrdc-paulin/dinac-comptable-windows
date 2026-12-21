@@ -6,6 +6,7 @@ import { canWriteComptes } from "@/lib/roles";
 function messageErreur(code: string) {
   const map: Record<string, string> = {
     AUCUN_EXERCICE: "Aucun exercice ouvert.",
+    EXERCICE_DEJA_CLOTURE: "Cet exercice est déjà clôturé.",
     JOURNAUX_DEJA_CLOTURES: "Les journaux de cet exercice sont déjà clos.",
     REEVAL_DUE:
       "La réévaluation des devises doit être enregistrée avant de clôturer les journaux.",
@@ -28,6 +29,7 @@ export async function POST(req: Request) {
     const etat = await cloturerJournauxExercice({
       utilisateurId: user.id,
       confirmation: String(body?.confirmation || ""),
+      exerciceCode: String(body?.exercice || ""),
     });
     return NextResponse.json({ ok: true, etat });
   } catch (e: unknown) {

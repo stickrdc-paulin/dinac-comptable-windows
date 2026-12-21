@@ -12,8 +12,12 @@ function messageErreur(code: string) {
       "Les reports à-nouveaux ne sont pas prêts : chaque devise doit équilibrer, sans conversion.",
     EXERCICE_SUIVANT_INCONNU: "Exercice suivant introuvable.",
     EXERCICE_SUIVANT_EXISTE: "L’exercice suivant existe déjà.",
+    EXERCICE_SUIVANT_CLOTURE:
+      "L’exercice suivant est déjà clôturé. Les reports ne peuvent pas y être écrits.",
+    EXERCICE_DEJA_CLOTURE: "Cet exercice est déjà clôturé.",
+    REPORTS_DEJA_FAITS: "Les reports à-nouveaux de cet exercice sont déjà enregistrés.",
     CONFIRMATION_OUVERTURE:
-      "Pour ouvrir l’exercice suivant, recopiez exactement la phrase demandée.",
+      "Pour reporter les soldes, recopiez exactement la phrase demandée.",
     JOURNAUX_CLOTURES:
       "Les journaux de l’exercice ouvert sont clos. Aucune nouvelle pièce n’est acceptée.",
     ECRITURE_NON_EQUILIBREE_NATIF:
@@ -35,6 +39,7 @@ export async function POST(req: Request) {
     const resultat = await ouvrirExerciceSuivantAvecReports({
       utilisateurId: user.id,
       confirmation: String(body?.confirmation || ""),
+      exerciceCode: String(body?.exercice || ""),
     });
     return NextResponse.json({ ok: true, ...resultat });
   } catch (e: unknown) {

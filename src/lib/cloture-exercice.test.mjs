@@ -7,6 +7,7 @@ import {
   journauxPourCloture,
   ligneDepuisSolde,
   lignesEcritureReevaluation,
+  messageConfirmationReports,
 } from "./cloture-exercice.ts";
 
 const banque = {
@@ -87,6 +88,8 @@ test("reports USD et CDF séparés, sans conversion, pièce Stick 1000 USD", () 
   const cdf = assistant.pieces.find((p) => p.devise === "CDF");
   assert.ok(usd);
   assert.ok(cdf);
+  assert.equal(assistant.pieces[0].devise, "USD");
+  assert.equal(assistant.pieces[1].devise, "CDF");
   assert.equal(usd.equilibre, true);
   assert.equal(cdf.equilibre, true);
   assert.equal(usd.totalDebit, 1000);
@@ -249,6 +252,17 @@ test("réévaluation : solde USD inchangé, écart seulement en CDF", () => {
   const credit = piece.reduce((n, l) => n + l.credit, 0);
   assert.equal(debit, 100000);
   assert.equal(credit, 100000);
+});
+
+test("phrase de report vers un exercice déjà ouvert", () => {
+  assert.equal(
+    messageConfirmationReports("2025", "2026", true),
+    "reporter à-nouveau 2025 vers 2026"
+  );
+  assert.equal(
+    messageConfirmationReports("2026", "2027", false),
+    "ouvrir l’exercice 2027 avec les reports"
+  );
 });
 
 test("réévaluation au même taux : aucun écart, CDF hors tableau", () => {

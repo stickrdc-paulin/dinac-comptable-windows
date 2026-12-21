@@ -6,6 +6,7 @@ import { canWriteComptes } from "@/lib/roles";
 function messageErreur(code: string) {
   const map: Record<string, string> = {
     AUCUN_EXERCICE: "Aucun exercice ouvert.",
+    EXERCICE_DEJA_CLOTURE: "Cet exercice est déjà clôturé.",
     JOURNAUX_CLOTURES:
       "Les journaux de l’exercice sont clos. La réévaluation se fait avant cette clôture.",
     REEVAL_DEJA_FAITE: "La réévaluation de cet exercice est déjà enregistrée.",
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
     const etat = await enregistrerReevaluationDevises({
       utilisateurId: user.id,
       confirmation: String(body?.confirmation || ""),
+      exerciceCode: String(body?.exercice || ""),
     });
     return NextResponse.json({ ok: true, etat });
   } catch (e: unknown) {
