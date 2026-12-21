@@ -14,6 +14,7 @@ import {
 import { createEcritureEquilibree } from "./accounting";
 import { CANAL_JOURNAL } from "./canal-journal";
 import { prochainCodeTiers } from "./tiers";
+import { listProjetBailleurs } from "./projet-bailleurs";
 
 export type SyncOp = {
   client_op_id: string;
@@ -123,6 +124,10 @@ export async function pullAxes() {
     )
   ).rows;
   return filtrerAxesProjet(rows, await idsProjetsRestriction());
+}
+
+export async function pullProjetBailleurs() {
+  return listProjetBailleurs();
 }
 
 export async function pullJournaux() {
@@ -274,6 +279,7 @@ export async function pullEntity(
       profil,
       axes,
       projetsAutorises,
+      projetBailleurs,
     ] = await Promise.all([
       pullComptes(null),
       pullJournaux(),
@@ -285,6 +291,7 @@ export async function pullEntity(
       pullProfil(),
       pullAxes(),
       idsProjetsRestriction(),
+      pullProjetBailleurs(),
     ]);
     return {
       entity: "all",
@@ -298,6 +305,7 @@ export async function pullEntity(
         audit,
         profil,
         axes,
+        projet_bailleurs: projetBailleurs,
         projets_autorises: projetsAutorises,
         projets_restreints: projetsAutorises != null,
       },

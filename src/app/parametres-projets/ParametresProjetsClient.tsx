@@ -16,6 +16,11 @@ type AxeProjet = {
   actif: boolean;
 };
 
+type LienProjetBailleur = {
+  axe_projet_id: string;
+  axe_bailleur_id: string;
+};
+
 type SoldesFonds = {
   axeId: string;
   fondsDecaisses: number;
@@ -67,21 +72,27 @@ function soldesOf(
 export function ParametresProjetsClient({
   axes: initial,
   soldes: soldesInitial,
+  bailleurs,
+  liens: liensInit,
   canWrite,
   exerciceCode,
 }: {
   axes: AxeProjet[];
   soldes: Record<string, SoldesFonds>;
+  bailleurs: AxeProjet[];
+  liens: LienProjetBailleur[];
   canWrite: boolean;
   exerciceCode: string;
 }) {
   const router = useRouter();
   const [axes, setAxes] = useState(initial);
   const [soldes, setSoldes] = useState(soldesInitial);
+  const [liens, setLiens] = useState(liensInit);
   const [editId, setEditId] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [libelle, setLibelle] = useState("");
   const [actif, setActif] = useState(true);
+  const [bailleurIds, setBailleurIds] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
   const [busy, setBusy] = useState(false);
@@ -138,6 +149,26 @@ export function ParametresProjetsClient({
     setSoldes(soldesInitial);
   }, [soldesInitial]);
 
+  useEffect(() => {
+    setLiens(liensInit);
+  }, [liensInit]);
+
+  const bailleursActifs = bailleurs.filter((b) => b.actif);
+
+  function idsBailleursProjet(projetId: string) {
+    return liens
+      .filter((l) => l.axe_projet_id === projetId)
+      .map((l) => l.axe_bailleur_id);
+  }
+
+  function codesBailleursProjet(projetId: string) {
+    const ids = new Set(idsBailleursProjet(projetId));
+    return bailleurs
+      .filter((b) => ids.has(b.id))
+      .map((b) => b.code)
+      .join(", ");
+  }
+
   const editSeed =
     editId != null &&
     axes.some((a) => a.id === editId && a.code === AXE_PROJET_SEED_CODE);
@@ -147,6 +178,7 @@ export function ParametresProjetsClient({
     setCode("");
     setLibelle("");
     setActif(true);
+    setBailleurIds([]);
   }
 
   function charger(a: AxeProjet) {
@@ -154,6 +186,7 @@ export function ParametresProjetsClient({
     setCode(a.code);
     setLibelle(a.libelle);
     setActif(a.actif);
+    setBailleurIds(idsBailleursProjet(a.id));
     setMsg("");
     setErreur("");
   }
@@ -174,6 +207,7 @@ export function ParametresProjetsClient({
           code,
           libelle,
           actif,
+          bailleurIds,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -182,6 +216,7 @@ export function ParametresProjetsClient({
         return;
       }
       if (Array.isArray(data.axes)) setAxes(data.axes);
+      if (Array.isArray(data.projet_bailleurs)) setLiens(data.projet_bailleurs);
       setMsg(editId ? "Projet mis à jour." : "Projet créé.");
       resetForm();
       router.refresh();
@@ -215,6 +250,7 @@ export function ParametresProjetsClient({
         return;
       }
       if (Array.isArray(data.axes)) setAxes(data.axes);
+      if (Array.isArray(data.projet_bailleurs)) setLiens(data.projet_bailleurs);
       if (editId === a.id) resetForm();
       setMsg(
         data.mode === "desactive"
@@ -262,6 +298,12 @@ export function ParametresProjetsClient({
           <li>
             Le projet <strong>{AXE_PROJET_SEED_CODE}</strong> (DINAC) est
             protégé : libellé et statut modifiables, code fixe.
+          </li>
+          <li>
+            Un projet actif doit être rattaché à au moins un bailleur. Les
+            bailleurs se créent dans{" "}
+            <Link href="/parametres-bailleurs">Paramètres → Bailleurs</Link>.
+            Les fonds propres passent par <strong>BAIL-DINAC</strong>.
           </li>
         </ol>
       </div>
@@ -312,6 +354,40 @@ export function ParametresProjetsClient({
               Actif (visible dans les listes)
             </label>
           </div>
+          <fieldset style={{ marginTop: "0.75rem" }}>
+            <legend>Bailleurs du projet (au moins un si le projet est actif)</legend>
+            {bailleursActifs.length === 0 ? (
+              <p className="page-sub">
+                Aucun bailleur actif —{" "}
+                <Link href="/parametres-bailleurs">créez un bailleur</Link>.
+              </p>
+            ) : (
+              bailleursActifs.map((b) => (
+                <label
+                  key={b.id}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "0.5rem",
+                    marginTop: "0.35rem",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={bailleurIds.includes(b.id)}
+                    onChange={(e) => {
+                      setBailleurIds((prev) =>
+                        e.target.checked
+                          ? [...prev, b.id]
+                          : prev.filter((id) => id !== b.id)
+                      );
+                    }}
+                  />
+                  {b.code} — {b.libelle}
+                </label>
+              ))
+            )}
+          </fieldset>
           <div style={{ marginTop: "0.75rem", display: "flex", gap: "0.5rem" }}>
             <button className="btn" type="submit" disabled={busy}>
               {busy
@@ -400,6 +476,7 @@ export function ParametresProjetsClient({
               >
                 Libellé
               </ThTri>
+              <th>Bailleurs</th>
               <ThTri
                 cle="recusCdf"
                 tri={triProjets.tri}
@@ -471,6 +548,11 @@ export function ParametresProjetsClient({
                     ) : null}
                   </td>
                   <td>{a.libelle}</td>
+                  <td>
+                    {codesBailleursProjet(a.id) || (
+                      <span className="muted">aucun — non opérationnel</span>
+                    )}
+                  </td>
                   <td className="num" title={s.sourceDecaisses}>
                     {money(n?.recusCdf ?? 0, "CDF")}
                   </td>
@@ -526,7 +608,7 @@ export function ParametresProjetsClient({
             })}
             {axes.length === 0 ? (
               <tr>
-                <td colSpan={canWrite ? 10 : 9} className="muted">
+                <td colSpan={canWrite ? 11 : 10} className="muted">
                   Aucun projet — créez-en un ou laissez le seed PRJ-DN03 se
                   créer au démarrage.
                 </td>

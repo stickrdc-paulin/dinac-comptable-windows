@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.97 — 21 déc. 2026
+- Paramètres → Bailleurs : créer, modifier et lister les bailleurs. DINAC existe comme bailleur (BAIL-DINAC), au même titre que les autres, même s’il est l’exécutant. Les fonds propres passent par DINAC.
+- Un bailleur peut être rattaché à un ou plusieurs projets. Un projet peut avoir un ou plusieurs bailleurs. Un projet actif sans bailleur n’est pas opérationnel : aucune écriture n’y est acceptée.
+- Saisie des écritures : le choix du projet propose uniquement ses bailleurs. S’il n’y en a qu’un, il est prérempli. BAIL-UNESCO n’est plus prérempli pour tous les projets.
+- Les projets déjà en base, dont PRJ-DN03, sont rattachés à un bailleur existant ou à DINAC. Aucun fonds n’est inventé. La pièce 290888, l’exercice 2026 et les comptes démo restent inchangés. L’affectation des projets hors administrateur et le titre Saisie des écritures sont conservés. `main` n’est pas fusionné.
+
 ### 0.1.96 — 21 déc. 2026
 - L’affectation des projets s’applique à tous les rôles sauf l’administrateur : préparateur, validateur, vérificateur, Lecteur, et tout autre rôle hors admin.
 - Sans projet affecté, le compte ne voit aucun projet. Un projet non affecté ne sort pas, même en demandant son identifiant.

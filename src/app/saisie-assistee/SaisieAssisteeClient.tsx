@@ -52,6 +52,7 @@ export function SaisieAssisteeClient({
   role,
   comptesPiece,
   axes,
+  projetBailleurs = [],
   ecritures,
   tiers = [],
   tauxAchatUsdInitial,
@@ -83,6 +84,7 @@ export function SaisieAssisteeClient({
     sens_solde?: string | null;
   }[];
   axes: { id: string; code: string; libelle: string; type_axe: string }[];
+  projetBailleurs?: { axe_projet_id: string; axe_bailleur_id: string }[];
   tiers?: {
     id: string;
     code: string;
@@ -583,6 +585,7 @@ export function SaisieAssisteeClient({
           comptes={comptesPiece}
           journaux={journaux}
           axes={axes}
+          projetBailleurs={projetBailleurs}
           ecritures={ecritures}
           tiers={tiers}
           canWrite={canWrite}
@@ -604,6 +607,7 @@ export function SaisieAssisteeClient({
           comptes={comptesPiece}
           journaux={journaux}
           axes={axes}
+          projetBailleurs={projetBailleurs}
           ecritures={ecritures}
           tiers={tiers}
           canWrite={canWrite}
@@ -1062,6 +1066,7 @@ export function SaisieAssisteeClient({
           comptes={comptesPiece}
           journaux={journaux}
           axes={axes}
+          projetBailleurs={projetBailleurs}
           ecritures={ecritures}
           canWrite={false}
           journauxAutorises={journaux.map((j) => j.code)}

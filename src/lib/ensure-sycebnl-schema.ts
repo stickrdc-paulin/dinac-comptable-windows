@@ -77,7 +77,8 @@ INSERT INTO axes_analytiques (code, libelle, type_axe)
 VALUES
   ('PRJ-DN03', 'Projet logiciel comptable DINAC', 'projet'),
   ('FDS-UNESCO', 'Fonds UNESCO DN03', 'fonds'),
-  ('BAIL-UNESCO', 'UNESCO', 'bailleur')
+  ('BAIL-UNESCO', 'UNESCO', 'bailleur'),
+  ('BAIL-DINAC', 'DINAC', 'bailleur')
 ON CONFLICT (code) DO NOTHING;
 
 ALTER TABLE rh_agents ADD COLUMN IF NOT EXISTS fonction TEXT;
@@ -466,6 +467,60 @@ CREATE TABLE IF NOT EXISTS utilisateur_projets (
 );
 
 ALTER TABLE releves_bancaires ADD COLUMN IF NOT EXISTS devise TEXT;
+
+CREATE TABLE IF NOT EXISTS projet_bailleurs (
+  axe_projet_id   UUID NOT NULL REFERENCES axes_analytiques(id) ON DELETE CASCADE,
+  axe_bailleur_id UUID NOT NULL REFERENCES axes_analytiques(id) ON DELETE CASCADE,
+  PRIMARY KEY (axe_projet_id, axe_bailleur_id)
+);
+
+CREATE TABLE IF NOT EXISTS dinac_schema_marque (
+  cle     TEXT PRIMARY KEY,
+  fait_le TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+`;
+
+/** Rattachement initial, une seule fois. N’invente aucun fonds. */
+const BACKFILL_PROJET_BAILLEURS_SQL = `
+INSERT INTO projet_bailleurs (axe_projet_id, axe_bailleur_id)
+SELECT DISTINCT l.axe_projet_id, l.axe_bailleur_id
+FROM lignes_ecriture l
+JOIN axes_analytiques p ON p.id = l.axe_projet_id AND p.type_axe = 'projet'
+JOIN axes_analytiques b ON b.id = l.axe_bailleur_id AND b.type_axe = 'bailleur'
+WHERE l.axe_projet_id IS NOT NULL
+  AND l.axe_bailleur_id IS NOT NULL
+ON CONFLICT DO NOTHING;
+
+INSERT INTO projet_bailleurs (axe_projet_id, axe_bailleur_id)
+SELECT p.id, b.id
+FROM axes_analytiques p
+JOIN axes_analytiques b ON b.code = 'BAIL-DINAC' AND b.type_axe = 'bailleur'
+WHERE p.code = 'PRJ-DN03' AND p.type_axe = 'projet'
+  AND NOT EXISTS (
+    SELECT 1 FROM projet_bailleurs pb WHERE pb.axe_projet_id = p.id
+  )
+ON CONFLICT DO NOTHING;
+
+INSERT INTO projet_bailleurs (axe_projet_id, axe_bailleur_id)
+SELECT p.id, b.id
+FROM axes_analytiques p
+JOIN axes_analytiques b ON b.type_axe = 'bailleur'
+  AND b.code = CASE
+    WHEN EXISTS (
+      SELECT 1 FROM axes_analytiques x
+      WHERE x.code = 'BAIL-UNESCO' AND x.type_axe = 'bailleur'
+    ) THEN 'BAIL-UNESCO'
+    ELSE 'BAIL-DINAC'
+  END
+WHERE p.type_axe = 'projet'
+  AND NOT EXISTS (
+    SELECT 1 FROM projet_bailleurs pb WHERE pb.axe_projet_id = p.id
+  )
+ON CONFLICT DO NOTHING;
+
+INSERT INTO dinac_schema_marque (cle)
+VALUES ('projet_bailleurs_init')
+ON CONFLICT (cle) DO NOTHING;
 `;
 
 export async function ensureSycebnlSchema(): Promise<void> {
@@ -476,6 +531,12 @@ export async function ensureSycebnlSchema(): Promise<void> {
   }
   ensuring = (async () => {
     await query(ENSURE_SQL);
+    const marque = await query<{ cle: string }>(
+      `SELECT cle FROM dinac_schema_marque WHERE cle = 'projet_bailleurs_init'`
+    );
+    if (!marque.rows[0]) {
+      await query(BACKFILL_PROJET_BAILLEURS_SQL);
+    }
     ensured = true;
   })();
   try {

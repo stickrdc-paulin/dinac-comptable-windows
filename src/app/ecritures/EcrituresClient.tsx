@@ -91,6 +91,12 @@ import {
   type ModeJournal,
 } from "@/lib/saisie-journal";
 import { lignesProposeesPourSaisie } from "@/lib/budget-saisie-regles";
+import {
+  bailleursProposesPourProjet,
+  idBailleurSiUniqueProjet,
+  projetAUnBailleur,
+  type LienProjetBailleur,
+} from "@/lib/projet-bailleurs-regles";
 
 type Compte = {
   id: string;
@@ -215,6 +221,7 @@ export function EcrituresClient({
   comptes,
   journaux,
   axes,
+  projetBailleurs = [],
   ecritures,
   tiers = [],
   canWrite,
@@ -234,6 +241,7 @@ export function EcrituresClient({
   comptes: Compte[];
   journaux: Journal[];
   axes: Axe[];
+  projetBailleurs?: LienProjetBailleur[];
   ecritures: Ecriture[];
   tiers?: {
     id: string;
@@ -487,16 +495,25 @@ export function EcrituresClient({
   })();
 
   const axesProjet = useMemo(
-    () => axes.filter((a) => a.type_axe === "projet"),
-    [axes]
+    () =>
+      axes.filter(
+        (a) =>
+          a.type_axe === "projet" && projetAUnBailleur(projetBailleurs, a.id)
+      ),
+    [axes, projetBailleurs]
   );
   const axesFonds = useMemo(
     () => axes.filter((a) => a.type_axe === "fonds"),
     [axes]
   );
   const axesBailleur = useMemo(
-    () => axes.filter((a) => a.type_axe === "bailleur"),
-    [axes]
+    () =>
+      bailleursProposesPourProjet(
+        axes.filter((a) => a.type_axe === "bailleur"),
+        projetBailleurs,
+        axeProjetId
+      ),
+    [axes, projetBailleurs, axeProjetId]
   );
   const ecrituresFiltrees = useMemo(() => {
     const q = filtreListe.trim().toLowerCase();
@@ -610,8 +627,14 @@ export function EcrituresClient({
   useEffect(() => {
     setAxeProjetId((prev) => prev || idAxeSiUnique(axesProjet));
     setAxeFondsId((prev) => prev || idAxeSiUnique(axesFonds));
-    setAxeBailleurId((prev) => prev || idAxeSiUnique(axesBailleur));
-  }, [axesProjet, axesFonds, axesBailleur]);
+  }, [axesProjet, axesFonds]);
+
+  useEffect(() => {
+    setAxeBailleurId((prev) => {
+      if (prev && axesBailleur.some((b) => b.id === prev)) return prev;
+      return idBailleurSiUniqueProjet(axesBailleur);
+    });
+  }, [axesBailleur]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1237,6 +1260,10 @@ export function EcrituresClient({
         setErreur("Axe projet obligatoire sur chaque écriture.");
         return;
       }
+      if (!axeBailleurId) {
+        setErreur("Le bailleur du projet est obligatoire sur chaque écriture.");
+        return;
+      }
       if (!budgetLigneId) {
         setErreur("Ligne budgétaire obligatoire sur chaque écriture.");
         return;
@@ -1763,6 +1790,7 @@ export function EcrituresClient({
                   onChange={(e) => {
                     setAxeProjetId(e.target.value);
                     setBudgetLigneId("");
+                    setAxeBailleurId("");
                   }}
                 >
                   <option value="">— choisir un projet —</option>
@@ -1774,7 +1802,8 @@ export function EcrituresClient({
                 </select>
                 {axesProjet.length === 0 ? (
                   <span className="page-sub">
-                    Aucun projet actif —{" "}
+                    Aucun projet opérationnel — un projet sans bailleur n’accepte
+                    pas d’écriture.{" "}
                     <Link href="/parametres-projets">Paramètres → Projets</Link>
                   </span>
                 ) : null}
@@ -1826,18 +1855,34 @@ export function EcrituresClient({
                 </select>
               </label>
               <label>
-                Axe bailleur
+                Axe bailleur (obligatoire)
                 <select
+                  required
                   value={axeBailleurId}
                   onChange={(e) => setAxeBailleurId(e.target.value)}
                 >
-                  <option value="">—</option>
+                  <option value="">
+                    {axeProjetId
+                      ? "— choisir un bailleur du projet —"
+                      : "— choisir d’abord un projet —"}
+                  </option>
                   {axesBailleur.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.code} — {a.libelle}
                     </option>
                   ))}
                 </select>
+                {axeProjetId && axesBailleur.length === 0 ? (
+                  <span className="page-sub">
+                    Ce projet n’a aucun bailleur —{" "}
+                    <Link href="/parametres-projets">Paramètres → Projets</Link>
+                  </span>
+                ) : null}
+                {axeProjetId && axesBailleur.length === 1 ? (
+                  <span className="page-sub">
+                    Bailleur unique de ce projet, déjà proposé.
+                  </span>
+                ) : null}
               </label>
             </div>
           </fieldset>

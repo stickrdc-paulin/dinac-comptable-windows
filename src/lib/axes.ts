@@ -1,4 +1,8 @@
-import { AXE_PROJET_SEED_CODE } from "@/lib/axes-constants";
+import {
+  AXE_BAILLEUR_DINAC_CODE,
+  AXE_BAILLEUR_UNESCO_CODE,
+  AXE_PROJET_SEED_CODE,
+} from "@/lib/axes-constants";
 import { query } from "@/lib/db";
 import {
   filtrerAxesProjet,
@@ -6,7 +10,11 @@ import {
   projetAutorise,
 } from "@/lib/droits-projets";
 
-export { AXE_PROJET_SEED_CODE };
+export {
+  AXE_BAILLEUR_DINAC_CODE,
+  AXE_BAILLEUR_UNESCO_CODE,
+  AXE_PROJET_SEED_CODE,
+};
 
 export type AxeAnalytique = {
   id: string;
@@ -18,6 +26,13 @@ export type AxeAnalytique = {
 };
 
 export type AxeProjetInput = {
+  id?: string;
+  code: string;
+  libelle: string;
+  actif?: boolean;
+};
+
+export type AxeBailleurInput = {
   id?: string;
   code: string;
   libelle: string;
@@ -51,6 +66,16 @@ export async function listAxes(opts?: {
 
 export async function listAxesProjetAll(): Promise<AxeAnalytique[]> {
   return listAxes({ typeAxe: "projet", actifsSeuls: false });
+}
+
+export async function listAxesBailleurAll(): Promise<AxeAnalytique[]> {
+  return listAxes({ typeAxe: "bailleur", actifsSeuls: false });
+}
+
+function codeBailleurProtege(code: string) {
+  return (
+    code === AXE_BAILLEUR_DINAC_CODE || code === AXE_BAILLEUR_UNESCO_CODE
+  );
 }
 
 export async function getAxeById(id: string) {
@@ -151,6 +176,73 @@ export async function deleteAxeProjet(id: string) {
   const reference = await axeEstReference(id);
 
   if (estSeed || reference) {
+    const res = await query<AxeAnalytique>(
+      `UPDATE axes_analytiques SET actif = FALSE
+       WHERE id = $1
+       RETURNING id, code, libelle, type_axe, actif, cree_le`,
+      [id]
+    );
+    return { mode: "desactive" as const, axe: res.rows[0] };
+  }
+
+  await query(`DELETE FROM axes_analytiques WHERE id = $1`, [id]);
+  return { mode: "supprime" as const, axe: existant };
+}
+
+export async function upsertAxeBailleur(input: AxeBailleurInput) {
+  const code = normalizeCode(input.code);
+  const libelle = String(input.libelle || "").trim();
+  const actif = input.actif !== false;
+
+  if (!code || !libelle) {
+    throw new Error("CODE_LIBELLE_REQUIS");
+  }
+  if (code.length > 40) {
+    throw new Error("CODE_TROP_LONG");
+  }
+
+  if (input.id) {
+    const existant = await getAxeById(input.id);
+    if (!existant || existant.type_axe !== "bailleur") {
+      throw new Error("BAILLEUR_INTROUVABLE");
+    }
+    if (codeBailleurProtege(existant.code) && code !== existant.code) {
+      throw new Error("BAILLEUR_CODE_IMMUTABLE");
+    }
+    const res = await query<AxeAnalytique>(
+      `UPDATE axes_analytiques
+       SET code = $2, libelle = $3, actif = $4
+       WHERE id = $1 AND type_axe = 'bailleur'
+       RETURNING id, code, libelle, type_axe, actif, cree_le`,
+      [input.id, code, libelle, actif]
+    );
+    if (!res.rows[0]) throw new Error("BAILLEUR_INTROUVABLE");
+    return res.rows[0];
+  }
+
+  const res = await query<AxeAnalytique>(
+    `INSERT INTO axes_analytiques (code, libelle, type_axe, actif)
+     VALUES ($1, $2, 'bailleur', $3)
+     RETURNING id, code, libelle, type_axe, actif, cree_le`,
+    [code, libelle, actif]
+  );
+  return res.rows[0];
+}
+
+export async function deleteAxeBailleur(id: string) {
+  const existant = await getAxeById(id);
+  if (!existant || existant.type_axe !== "bailleur") {
+    throw new Error("BAILLEUR_INTROUVABLE");
+  }
+
+  const reference = await axeEstReference(id);
+  const rattache = await query<{ n: string }>(
+    `SELECT COUNT(*)::text AS n FROM projet_bailleurs WHERE axe_bailleur_id = $1`,
+    [id]
+  );
+  const lie = Number(rattache.rows[0]?.n || 0) > 0;
+
+  if (codeBailleurProtege(existant.code) || reference || lie) {
     const res = await query<AxeAnalytique>(
       `UPDATE axes_analytiques SET actif = FALSE
        WHERE id = $1
