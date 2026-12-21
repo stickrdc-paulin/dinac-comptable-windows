@@ -683,26 +683,37 @@ export async function createEcritureEquilibree(input: {
       ]
     );
 
-    // App. 8 : charges → D 462 / C 702 ; contrepassation de charges → D 702 / C 462.
+    // App. 8 : charges → D 462 / C 702 ; contrepassation → D 702 / C 462.
+    // Chaque devise se neutralise à part : une charge USD pose 462 et 702 en USD.
     if (!input.skipAutoNeutralisation && !input.ecritureChange) {
       const dejaNeutralise = comptesRes.rows.some(
         (c) =>
           c.numero === COMPTE_FONDS_ADMIN ||
           c.numero === COMPTE_QUOTE_PART_ADMIN
       );
-      let chargesNet = 0;
+      const chargesParDevise: Record<DeviseCode, { net: number; taux: number }> = {
+        CDF: { net: 0, taux: 1 },
+        USD: { net: 0, taux: tauxAchatUsdJour > 0 ? tauxAchatUsdJour : 1 },
+      };
       for (const l of lignesEnrichies) {
         const c = comptesById.get(l.compteId);
         if (!c) continue;
         if (Number(c.classe) !== 6 && c.type_compte !== "charge") continue;
         if (isChargeAmortNumero(c.numero)) continue;
-        chargesNet = roundMoney(
-          chargesNet +
-            (Number(l.debit || 0) - Number(l.credit || 0)) *
-              Number(l.taux_cdf || 1)
+        const devise = normalizeDevise(l.devise || "CDF");
+        chargesParDevise[devise].net = roundMoney(
+          chargesParDevise[devise].net +
+            (Number(l.debit || 0) - Number(l.credit || 0))
         );
+        if (devise === "USD") {
+          const tauxLigne = Number(l.taux_cdf || 0);
+          if (tauxLigne > 0) chargesParDevise.USD.taux = tauxLigne;
+        }
       }
-      if (!dejaNeutralise && Math.abs(chargesNet) > 0.009) {
+      const devisesANeutraliser = (["CDF", "USD"] as DeviseCode[]).filter(
+        (devise) => Math.abs(chargesParDevise[devise].net) > 0.009
+      );
+      if (!dejaNeutralise && devisesANeutraliser.length > 0) {
         const admin = await q<{ id: string; numero: string }>(
           `SELECT id, numero FROM comptes WHERE numero = $1 AND actif = TRUE LIMIT 1`,
           [COMPTE_FONDS_ADMIN]
@@ -718,72 +729,100 @@ export async function createEcritureEquilibree(input: {
           throw new Error("COMPTE_HORS_PLAN");
         }
         if (od.rows[0]) {
-          if (chargesNet > 0.009) {
-            const solde462 = await q<{ solde: string }>(
-              `SELECT COALESCE(SUM((l.credit - l.debit) * COALESCE(NULLIF(l.taux_cdf, 0), 1)), 0)::text AS solde
-               FROM lignes_ecriture l
-               JOIN ecritures e ON e.id = l.ecriture_id
-               WHERE l.compte_id = $1 AND e.exercice_id = $2`,
-              [admin.rows[0].id, exercice.rows[0].id]
-            );
-            const dispo = roundMoney(Number(solde462.rows[0]?.solde || 0));
-            const aNeutraliser = roundMoney(
-              Math.min(chargesNet, Math.max(0, dispo))
-            );
-            if (aNeutraliser > 0.009) {
-              await insererOdQuotePart(q, {
-                exerciceId: exercice.rows[0].id,
-                journalOdId: od.rows[0].id,
-                dateEcriture,
-                piece: input.piece
-                  ? `N702-${String(input.piece).trim()}`
-                  : `N702-${ecriture.rows[0].numero}`,
-                libelle: `Neutralisation App. 8 — quote-part fonds admin (lié écriture n° ${ecriture.rows[0].numero})`,
-                motif: "Neutralisation automatique SYCEBNL 462→702",
-                utilisateurId: input.utilisateurId,
-                compteDebitId: admin.rows[0].id,
-                compteCreditId: qp.rows[0].id,
-                montant: aNeutraliser,
-                axeProjetId: input.axeProjetId || null,
-                axeFondsId: input.axeFondsId || null,
-                axeBailleurId: input.axeBailleurId || null,
-                lieeA: ecriture.rows[0].id,
-                type: "neutralisation_462_702",
-                ligneLibelle: `Quote-part fonds administration (n° ${ecriture.rows[0].numero})`,
-              });
-            }
-          } else {
-            const solde702 = await q<{ solde: string }>(
-              `SELECT COALESCE(SUM((l.credit - l.debit) * COALESCE(NULLIF(l.taux_cdf, 0), 1)), 0)::text AS solde
-               FROM lignes_ecriture l
-               JOIN ecritures e ON e.id = l.ecriture_id
-               WHERE l.compte_id = $1 AND e.exercice_id = $2`,
-              [qp.rows[0].id, exercice.rows[0].id]
-            );
-            const aExtourner = roundMoney(
-              Math.min(Math.abs(chargesNet), Math.max(0, Number(solde702.rows[0]?.solde || 0)))
-            );
-            if (aExtourner > 0.009) {
-              await insererOdQuotePart(q, {
-                exerciceId: exercice.rows[0].id,
-                journalOdId: od.rows[0].id,
-                dateEcriture,
-                piece: input.piece
-                  ? `X702-${String(input.piece).trim()}`
-                  : `X702-${ecriture.rows[0].numero}`,
-                libelle: `Extourne App. 8 — quote-part 702 (lié écriture n° ${ecriture.rows[0].numero})`,
-                motif: "Extourne automatique SYCEBNL 702→462 après contrepassation de charges",
-                utilisateurId: input.utilisateurId,
-                compteDebitId: qp.rows[0].id,
-                compteCreditId: admin.rows[0].id,
-                montant: aExtourner,
-                axeProjetId: input.axeProjetId || null,
-                axeFondsId: input.axeFondsId || null,
-                axeBailleurId: input.axeBailleurId || null,
-                lieeA: ecriture.rows[0].id,
-                type: "extourne_702_462",
-                ligneLibelle: `Extourne quote-part fonds administration (n° ${ecriture.rows[0].numero})`,
-              });
+          for (const devise of devisesANeutraliser) {
+            const chargesNet = chargesParDevise[devise].net;
+            const taux = chargesParDevise[devise].taux;
+            const pieceBase = input.piece
+              ? String(input.piece).trim()
+              : String(ecriture.rows[0].numero);
+            if (chargesNet > 0.009) {
+              const solde462 = await q<{ natif: string; contrevaleur: string }>(
+                `SELECT
+                   COALESCE(SUM(CASE
+                     WHEN COALESCE(NULLIF(UPPER(l.devise), ''), 'CDF') = $3
+                     THEN l.credit - l.debit ELSE 0 END), 0)::text AS natif,
+                   COALESCE(SUM((l.credit - l.debit) * COALESCE(NULLIF(l.taux_cdf, 0), 1)), 0)::text AS contrevaleur
+                 FROM lignes_ecriture l
+                 JOIN ecritures e ON e.id = l.ecriture_id
+                 WHERE l.compte_id = $1 AND e.exercice_id = $2`,
+                [admin.rows[0].id, exercice.rows[0].id, devise]
+              );
+              const dispoNatif = roundMoney(Number(solde462.rows[0]?.natif || 0));
+              const dispoContrevaleur = roundMoney(
+                Number(solde462.rows[0]?.contrevaleur || 0)
+              );
+              let aNeutraliser = roundMoney(
+                Math.min(chargesNet, Math.max(0, dispoNatif))
+              );
+              // 462 porte CDF et USD sur le même numéro. Si les fonds sont
+              // encore en CDF, la charge USD se neutralise quand même en USD.
+              if (
+                devise === "USD" &&
+                aNeutraliser + 0.009 < chargesNet &&
+                dispoContrevaleur + 0.009 >= chargesNet * taux
+              ) {
+                aNeutraliser = chargesNet;
+              }
+              if (aNeutraliser > 0.009) {
+                await insererOdQuotePart(q, {
+                  exerciceId: exercice.rows[0].id,
+                  journalOdId: od.rows[0].id,
+                  dateEcriture,
+                  piece: `N702-${pieceBase}-${devise}`,
+                  libelle: `Neutralisation App. 8 — quote-part fonds admin ${devise} (lié écriture n° ${ecriture.rows[0].numero})`,
+                  motif: "Neutralisation automatique SYCEBNL 462→702",
+                  utilisateurId: input.utilisateurId,
+                  compteDebitId: admin.rows[0].id,
+                  compteCreditId: qp.rows[0].id,
+                  montant: aNeutraliser,
+                  devise,
+                  tauxCdf: taux,
+                  axeProjetId: input.axeProjetId || null,
+                  axeFondsId: input.axeFondsId || null,
+                  axeBailleurId: input.axeBailleurId || null,
+                  lieeA: ecriture.rows[0].id,
+                  type: "neutralisation_462_702",
+                  ligneLibelle: `Quote-part fonds administration ${devise} (n° ${ecriture.rows[0].numero})`,
+                });
+              }
+            } else {
+              const solde702 = await q<{ solde: string }>(
+                `SELECT COALESCE(SUM(CASE
+                   WHEN COALESCE(NULLIF(UPPER(l.devise), ''), 'CDF') = $3
+                   THEN l.credit - l.debit ELSE 0 END), 0)::text AS solde
+                 FROM lignes_ecriture l
+                 JOIN ecritures e ON e.id = l.ecriture_id
+                 WHERE l.compte_id = $1 AND e.exercice_id = $2`,
+                [qp.rows[0].id, exercice.rows[0].id, devise]
+              );
+              const aExtourner = roundMoney(
+                Math.min(
+                  Math.abs(chargesNet),
+                  Math.max(0, Number(solde702.rows[0]?.solde || 0))
+                )
+              );
+              if (aExtourner > 0.009) {
+                await insererOdQuotePart(q, {
+                  exerciceId: exercice.rows[0].id,
+                  journalOdId: od.rows[0].id,
+                  dateEcriture,
+                  piece: `X702-${pieceBase}-${devise}`,
+                  libelle: `Extourne App. 8 — quote-part 702 ${devise} (lié écriture n° ${ecriture.rows[0].numero})`,
+                  motif: "Extourne automatique SYCEBNL 702→462 après contrepassation de charges",
+                  utilisateurId: input.utilisateurId,
+                  compteDebitId: qp.rows[0].id,
+                  compteCreditId: admin.rows[0].id,
+                  montant: aExtourner,
+                  devise,
+                  tauxCdf: taux,
+                  axeProjetId: input.axeProjetId || null,
+                  axeFondsId: input.axeFondsId || null,
+                  axeBailleurId: input.axeBailleurId || null,
+                  lieeA: ecriture.rows[0].id,
+                  type: "extourne_702_462",
+                  ligneLibelle: `Extourne quote-part fonds administration ${devise} (n° ${ecriture.rows[0].numero})`,
+                });
+              }
             }
           }
         }
@@ -863,6 +902,8 @@ async function insererOdQuotePart(
     compteDebitId: string;
     compteCreditId: string;
     montant: number;
+    devise?: DeviseCode;
+    tauxCdf?: number;
     axeProjetId: string | null;
     axeFondsId: string | null;
     axeBailleurId: string | null;
@@ -871,6 +912,9 @@ async function insererOdQuotePart(
     ligneLibelle: string;
   }
 ) {
+  const deviseOd = normalizeDevise(opts.devise || "CDF");
+  const tauxOd =
+    deviseOd === "USD" ? Number(opts.tauxCdf || 0) || 1 : 1;
   const plan = await q<{ id: string }>(
     `SELECT id FROM comptes WHERE id = ANY($1::uuid[]) AND actif = TRUE`,
     [[opts.compteDebitId, opts.compteCreditId]]
@@ -912,8 +956,8 @@ async function insererOdQuotePart(
        axe_projet_id, axe_fonds_id, axe_bailleur_id,
        devise, taux_cdf
      ) VALUES
-       ($1, $2, $3, $4, 0, $5, $6, $7, 'CDF', 1),
-       ($1, $8, $3, 0, $4, $5, $6, $7, 'CDF', 1)`,
+       ($1, $2, $3, $4, 0, $5, $6, $7, $8, $9),
+       ($1, $10, $3, 0, $4, $5, $6, $7, $8, $9)`,
     [
       neuId,
       opts.compteDebitId,
@@ -922,6 +966,8 @@ async function insererOdQuotePart(
       opts.axeProjetId,
       opts.axeFondsId,
       opts.axeBailleurId,
+      deviseOd,
+      tauxOd,
       opts.compteCreditId,
     ]
   );

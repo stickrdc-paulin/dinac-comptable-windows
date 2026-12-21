@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.82 — 21 déc. 2026
+- États : l’export de la balance ne répond plus 409 après une charge USD. La neutralisation 462 → 702 se fait dans la devise de la charge. CDF et USD restent séparés. Les états SYCEBNL restent en place.
+- Journaux : un écran crée un journal. Le journal créé apparaît ensuite dans la Saisie assistée. VE, AC et TR restent hors porte.
+- Le brouillard reste la porte de validation. Cette version ne clôture pas 2026, ne touche pas la pièce 290888, ne supprime pas les comptes démo et ne fusionne pas `main`.
+
 ### 0.1.81 — 21 déc. 2026
 - Saisie : une charge en USD se valide. La quote-part 702 se compare aux charges au taux de la ligne, en CDF. CDF et USD restent séparés dans les livres.
 - Le brouillard dit en français pourquoi une quote-part 702 est refusée.

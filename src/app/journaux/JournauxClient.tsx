@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { FormEvent, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { TYPES_JOURNAL_CREATION } from "@/lib/saisie-journal";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonCsv } from "@/components/BoutonCsv";
@@ -47,6 +48,7 @@ export function JournauxClient({
   dateDebut,
   dateFin,
   recherche,
+  canWrite,
 }: {
   journaux: Journal[];
   ecritures: Ecriture[];
@@ -55,8 +57,57 @@ export function JournauxClient({
   dateDebut: string;
   dateFin: string;
   recherche: string;
+  canWrite: boolean;
 }) {
   const router = useRouter();
+  const [erreurCreation, setErreurCreation] = useState("");
+  const [okCreation, setOkCreation] = useState("");
+  const [busyCreation, setBusyCreation] = useState(false);
+  const creationLock = useRef(false);
+
+  async function creerJournal(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (creationLock.current) return;
+    creationLock.current = true;
+    setBusyCreation(true);
+    setErreurCreation("");
+    setOkCreation("");
+    const form = e.currentTarget;
+    const fd = new FormData(form);
+    try {
+      const res = await fetch("/api/journaux", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          code: String(fd.get("code") || ""),
+          libelle: String(fd.get("libelle") || ""),
+          type_journal: String(fd.get("type_journal") || "OD"),
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        erreur?: string;
+        journal?: { code: string; libelle: string };
+      } | null;
+      if (!res.ok) {
+        setErreurCreation(data?.erreur || "Création du journal refusée.");
+        return;
+      }
+      const codeCree = data?.journal?.code || "";
+      setOkCreation(
+        codeCree
+          ? `Journal ${codeCree} créé. Il apparaît dans la Saisie assistée.`
+          : "Journal créé. Il apparaît dans la Saisie assistée."
+      );
+      form.reset();
+      router.refresh();
+    } catch {
+      setErreurCreation("Création du journal impossible (réseau).");
+    } finally {
+      creationLock.current = false;
+      setBusyCreation(false);
+    }
+  }
   const codeFiltre = code ? journalSaisieDepuisCode(code) : "";
   const journalFiltre = journaux.find((j) => j.code === codeFiltre);
   const titreEcritures = journalFiltre
@@ -132,6 +183,41 @@ export function JournauxClient({
 
   return (
     <>
+      {canWrite ? (
+        <form className="panel" onSubmit={creerJournal}>
+          <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Créer un journal</h2>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Le journal créé s’ajoute ensuite dans la Saisie assistée. VE, AC et
+            TR restent hors porte.
+          </p>
+          <div className="grid-form">
+            <label>
+              Code
+              <input name="code" required maxLength={8} placeholder="ex. SA" />
+            </label>
+            <label>
+              Libellé
+              <input name="libelle" required placeholder="ex. Salaires" />
+            </label>
+            <label>
+              Type
+              <select name="type_journal" defaultValue="OD">
+                {TYPES_JOURNAL_CREATION.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {erreurCreation ? <p className="error">{erreurCreation}</p> : null}
+          {okCreation ? <p className="okmsg">{okCreation}</p> : null}
+          <button className="btn" type="submit" disabled={busyCreation}>
+            {busyCreation ? "Création…" : "Créer le journal"}
+          </button>
+        </form>
+      ) : null}
+
       <div className="panel">
         <form
           className="filters"
