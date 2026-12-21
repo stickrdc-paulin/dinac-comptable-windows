@@ -132,6 +132,7 @@ function DispoTresoLignes({
   apresUsd,
   montrerApres,
   treso = true,
+  pret = true,
 }: {
   actuelCdf: number;
   actuelUsd: number;
@@ -139,7 +140,18 @@ function DispoTresoLignes({
   apresUsd: number;
   montrerApres: boolean;
   treso?: boolean;
+  pret?: boolean;
 }) {
+  if (!pret) {
+    return (
+      <div
+        className="muted saisie-dispo"
+        data-testid={treso ? "disponible-treso" : "solde-compte"}
+      >
+        Disponible en cours de lecture…
+      </div>
+    );
+  }
   return (
     <div
       className="muted saisie-dispo"
@@ -389,6 +401,7 @@ export function EcrituresClient({
     "meme" | "autre" | "mixte"
   >("meme");
   const [soldesTreso, setSoldesTreso] = useState<Record<string, number>>({});
+  const [soldesTresoPrets, setSoldesTresoPrets] = useState(false);
   const modeSaisie: ModeSaisie = modeSaisieDepuisJournal(modeJournal);
   const sensPiece = sensReglementEffectif(journalCode, sensReglement);
   const libellesPiece = libellesChoixComptes(journalCode, sensReglement);
@@ -710,6 +723,7 @@ export function EcrituresClient({
           map[id] = cdf;
         }
         setSoldesTreso(map);
+        setSoldesTresoPrets(true);
       } catch {
         /* ignore */
       }
@@ -1224,6 +1238,7 @@ export function EcrituresClient({
   }, [modeSaisie, compteDebitId, compteCreditId, lignes, comptes]);
 
   const alerteFonds = useMemo(() => {
+    if (!soldesTresoPrets) return [];
     const avis: string[] = [];
     const check = (
       compte: Compte | null | undefined,
@@ -1292,6 +1307,7 @@ export function EcrituresClient({
     lignes,
     comptes,
     soldesTreso,
+    soldesTresoPrets,
     lignesReglementEffectives,
   ]);
 
@@ -1433,6 +1449,12 @@ export function EcrituresClient({
           );
           return;
         }
+        if (!soldesTresoPrets) {
+          setErreur(
+            "Le disponible des comptes n’est pas encore lu. Attendez l’affichage avant de confirmer."
+          );
+          return;
+        }
         if (alerteFonds.length > 0) {
           setErreur(
             `Fonds insuffisants : ${alerteFonds.join(" ; ")}. Corrigez le montant ou le compte de trésorerie.`
@@ -1526,6 +1548,12 @@ export function EcrituresClient({
           setErreur(alerteRessourceAuDebit);
           return;
         }
+        if (!soldesTresoPrets) {
+          setErreur(
+            "Le disponible des comptes n’est pas encore lu. Attendez l’affichage avant de confirmer."
+          );
+          return;
+        }
         if (alerteFonds.length > 0) {
           setErreur(
             `Fonds insuffisants : ${alerteFonds.join(" ; ")}. Corrigez le montant ou le compte de trésorerie.`
@@ -1613,6 +1641,12 @@ export function EcrituresClient({
       } else {
         if (alerteRessourceAuDebit) {
           setErreur(alerteRessourceAuDebit);
+          return;
+        }
+        if (!soldesTresoPrets) {
+          setErreur(
+            "Le disponible des comptes n’est pas encore lu. Attendez l’affichage avant de confirmer."
+          );
           return;
         }
         if (alerteFonds.length > 0) {
@@ -2240,6 +2274,7 @@ export function EcrituresClient({
                           apresUsd={apres.usd}
                           montrerApres={!!previewSimple}
                           treso={estCompteTreso(c)}
+                          pret={soldesTresoPrets}
                         />
                       </div>
                     );
@@ -2339,6 +2374,7 @@ export function EcrituresClient({
                       apresUsd={apres.usd}
                       montrerApres={!!previewChange}
                       treso={cChange ? estCompteTreso(cChange) : true}
+                      pret={soldesTresoPrets}
                     />
                   );
                 })()
@@ -2745,6 +2781,7 @@ export function EcrituresClient({
                       apresUsd={apres.usd}
                       montrerApres={!!previewReglement}
                       treso={cTreso ? estCompteTreso(cTreso) : true}
+                      pret={soldesTresoPrets}
                     />
                   );
                 })()
@@ -2773,6 +2810,7 @@ export function EcrituresClient({
                         apresUsd={apres.usd}
                         montrerApres={!!previewReglement}
                         treso={estCompteTreso(cContre)}
+                        pret={soldesTresoPrets}
                       />
                     </div>
                   );
@@ -3051,6 +3089,7 @@ export function EcrituresClient({
                       apresUsd={apres.usd}
                       montrerApres={aMouvement}
                       treso={c ? estCompteTreso(c) : false}
+                      pret={soldesTresoPrets}
                     />
                   </div>
                 );
