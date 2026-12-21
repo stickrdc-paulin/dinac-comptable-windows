@@ -153,10 +153,9 @@ Sans certificat **EV Code Signing**, Windows affiche **éditeur inconnu** malgr�
 
   const notes = `DINAC Comptable Windows ${version}
 
-Aligné sur le web 0.1.94 (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.96 (https://dinac.stickrdc.cd).
 
-- Porte Entrée : la liste ne garde que les lignes de ressources du projet. Les lignes de dépenses et QPAD restent hors de cette porte.
-- Le menu, le titre, l’aide et les messages affichent Saisie des écritures. Les portes restent les mêmes. L’identifiant interne saisie-assistee est conservé.
+- Hors ligne, tout rôle sauf l’administrateur ne garde que les projets affectés. Sans affectation, aucun projet ne reste dans le cache local.
 - Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas main.
 
 Éditeur : STICK RDC SARLU · https://stickrdc.cd

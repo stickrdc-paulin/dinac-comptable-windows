@@ -751,6 +751,7 @@ async function applyDeepLinkSession(parsed) {
     return { ok: false, erreur: data.erreur || "Jeton Gmail invalide." };
   }
   saveToken(parsed.token);
+  store.enregistrerRestrictionProjets(data);
   writeJson(userDataPaths().meta, {
     ...readJson(userDataPaths().meta, {}),
     user: data.utilisateur,
@@ -1034,6 +1035,12 @@ ipcMain.handle("auth:login", async (_e, { login, password }) => {
     logged_in_at: new Date().toISOString(),
     poste_id: getPosteId(),
   });
+  try {
+    const me = await apiFetch("/api/auth/me");
+    if (me.ok) store.enregistrerRestrictionProjets(me.data || {});
+  } catch {
+    /* hors ligne : la restriction du dernier pull reste en place */
+  }
   return {
     ok: true,
     utilisateur: data.utilisateur,

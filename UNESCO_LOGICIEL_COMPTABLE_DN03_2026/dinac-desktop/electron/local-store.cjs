@@ -37,6 +37,12 @@ const {
   filtresActifs,
 } = require("./filtre-axes.cjs");
 const {
+  filtrerAxesLocaux,
+  filtrerEcrituresLocales,
+  filtrerBudgetLocal,
+  idsRestriction,
+} = require("./droits-projets-local.cjs");
+const {
   computeBilanSycebnl,
   appliquerComparatifN1,
   bilanToCsv,
@@ -87,7 +93,14 @@ function createLocalStore(getRoot) {
     };
   }
 
+  function metaLocale() {
+    return readJson(paths().meta, {});
+  }
+
   function ensureAxesDefaults(existing) {
+    if (idsRestriction(metaLocale()) != null) {
+      return filtrerAxesLocaux(existing || [], metaLocale());
+    }
     if (Array.isArray(existing) && existing.length > 0) return existing;
     let defaults = [];
     try {
@@ -145,11 +158,17 @@ function createLocalStore(getRoot) {
       });
     }
     if (name === "budget") {
-      return readJson(file, { exercice: null, lignes: [] });
+      return filtrerBudgetLocal(
+        readJson(file, { exercice: null, lignes: [] }),
+        metaLocale()
+      );
     }
     const data = readJson(file, { records: [] });
     const records = Array.isArray(data) ? data : data.records || [];
     if (name === "axes") return ensureAxesDefaults(records);
+    if (name === "ecritures") {
+      return filtrerEcrituresLocales(records, metaLocale());
+    }
     return records;
   }
 
@@ -184,6 +203,19 @@ function createLocalStore(getRoot) {
     }
   }
 
+  function enregistrerRestrictionProjets(metaPatch) {
+    const meta = readJson(paths().meta, {});
+    writeJson(paths().meta, {
+      ...meta,
+      projets_restreints: metaPatch && metaPatch.projets_restreints === true,
+      projets_autorises: Array.isArray(metaPatch && metaPatch.projets_autorises)
+        ? metaPatch.projets_autorises
+        : metaPatch && metaPatch.projets_restreints === true
+          ? []
+          : null,
+    });
+  }
+
   function applyBundle(bundle, serveurHeure) {
     if (bundle.comptes) saveEntity("comptes", bundle.comptes, serveurHeure);
     if (bundle.journaux) saveEntity("journaux", bundle.journaux, serveurHeure);
@@ -200,6 +232,12 @@ function createLocalStore(getRoot) {
       serveur_heure: serveurHeure,
       last_full_pull_at: new Date().toISOString(),
       referentiel: "SYCEBNL",
+      projets_restreints: bundle.projets_restreints === true,
+      projets_autorises: Array.isArray(bundle.projets_autorises)
+        ? bundle.projets_autorises
+        : bundle.projets_restreints === true
+          ? []
+          : null,
     });
   }
 
@@ -895,6 +933,7 @@ function createLocalStore(getRoot) {
     loadEntity,
     saveEntity,
     applyBundle,
+    enregistrerRestrictionProjets,
     readOutbox,
     writeOutbox,
     appendOutbox,

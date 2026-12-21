@@ -1,6 +1,7 @@
 import { Network } from "@capacitor/network";
 import {
   applyBundle,
+  enregistrerRestrictionProjets,
   getConfig,
   getOutbox,
   getSession,
@@ -135,6 +136,10 @@ export async function fetchMe(
     if (!res.ok || !data.utilisateur) {
       return { ok: false, erreur: data.erreur || "Jeton invalide ou expiré" };
     }
+    await enregistrerRestrictionProjets({
+      projets_restreints: data.projets_restreints === true,
+      projets_autorises: data.projets_autorises ?? null,
+    });
     return { ok: true, utilisateur: data.utilisateur };
   } catch {
     return { ok: false, erreur: `Réseau : impossible de joindre ${base}` };

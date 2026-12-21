@@ -6,6 +6,11 @@ import {
   messageFondsProjetInsuffisants,
   getSoldesFondsParProjetsLocal,
 } from "./projet-fonds";
+import {
+  filtrerAxesLocaux,
+  filtrerEcrituresLocales,
+  type RestrictionProjets,
+} from "./droits-projets-local";
 
 export type User = {
   id: string;
@@ -114,6 +119,17 @@ async function saveEntity(name: string, records: any) {
   await setJson(KEYS.snap + name, records);
 }
 
+export async function enregistrerRestrictionProjets(meta: RestrictionProjets) {
+  await saveEntity("restriction-projets", {
+    projets_restreints: meta.projets_restreints === true,
+    projets_autorises: Array.isArray(meta.projets_autorises)
+      ? meta.projets_autorises
+      : meta.projets_restreints === true
+        ? []
+        : null,
+  });
+}
+
 export async function applyBundle(bundle: Record<string, any>) {
   if (bundle.comptes) await saveEntity("comptes", bundle.comptes);
   if (bundle.journaux) await saveEntity("journaux", bundle.journaux);
@@ -124,20 +140,40 @@ export async function applyBundle(bundle: Record<string, any>) {
   if (bundle.audit) await saveEntity("audit", bundle.audit);
   if (bundle.profil !== undefined) await saveEntity("profil", bundle.profil);
   if (bundle.axes) await saveEntity("axes", bundle.axes);
+  if (
+    bundle.projets_restreints !== undefined ||
+    bundle.projets_autorises !== undefined
+  ) {
+    await saveEntity("restriction-projets", {
+      projets_restreints: bundle.projets_restreints === true,
+      projets_autorises: Array.isArray(bundle.projets_autorises)
+        ? bundle.projets_autorises
+        : bundle.projets_restreints === true
+          ? []
+          : null,
+    } satisfies RestrictionProjets);
+  }
 }
 
 export async function snapshot(): Promise<Snapshot> {
   const outbox = await getOutbox();
+  const restriction = (await loadEntity(
+    "restriction-projets",
+    null
+  )) as RestrictionProjets | null;
   return {
     comptes: await loadEntity("comptes", []),
     journaux: await loadEntity("journaux", []),
     exercices: await loadEntity("exercices", []),
-    ecritures: await loadEntity("ecritures", []),
+    ecritures: filtrerEcrituresLocales(
+      await loadEntity("ecritures", []),
+      restriction
+    ),
     tiers: await loadEntity("tiers", []),
     banque: await loadEntity("banque", { comptes_bancaires: [], releves: [] }),
     audit: await loadEntity("audit", []),
     profil: await loadEntity("profil", null),
-    axes: await loadEntity("axes", []),
+    axes: filtrerAxesLocaux(await loadEntity("axes", []), restriction),
     referentiel: "SYCEBNL",
     pending: outbox.length,
   };
