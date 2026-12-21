@@ -1,5 +1,6 @@
 import { query, withTransaction } from "./db";
 import { listBudgetLignes } from "./budget";
+import { listAchatsCreditSansEcheance } from "./achat-credit-echeance-db";
 import {
   aujourdhuiKinshasa,
   compteDansPlan,
@@ -39,6 +40,9 @@ export type EcheanceRow = {
   rh_paiement_id: string | null;
   axe_projet_id: string | null;
   ecriture_constatation_id: string | null;
+  ecriture_id: string | null;
+  brouillard_id: string | null;
+  origine: string | null;
   regle: boolean;
   notes: string | null;
 };
@@ -97,6 +101,7 @@ function montantsDepuisRow(r: EcheanceRow): EcheanceMontants {
 
 export async function listEcheancesSuivi(exerciceId: string | null) {
   const jour = aujourdhuiKinshasa();
+  const achatsSansEcheance = await listAchatsCreditSansEcheance();
   const rows = await query<EcheanceRow>(
     `SELECT id, type_echeance, libelle, devise,
             montant_principal::text, avec_interet, montant_interet::text,
@@ -104,9 +109,10 @@ export async function listEcheancesSuivi(exerciceId: string | null) {
             compte_dette_id, compte_charge_interet_id, compte_charge_penalite_id,
             compte_dette_accessoire_id, date_echeance::text, date_rappel::text,
             budget_ligne_id, rh_paiement_id, axe_projet_id,
-            ecriture_constatation_id, regle, notes
+            ecriture_constatation_id, ecriture_id::text, brouillard_id::text,
+            origine, regle, notes
      FROM echeances
-     ORDER BY date_echeance, cree_le`
+     ORDER BY CASE WHEN devise = 'USD' THEN 0 ELSE 1 END, date_echeance, cree_le`
   );
 
   const echeances = rows.rows.map((r) => {
@@ -124,7 +130,9 @@ export async function listEcheancesSuivi(exerciceId: string | null) {
         suivi,
         montantPenalite: Number(r.montant_penalite || 0),
       }),
-      porteAuBilan: !!r.ecriture_constatation_id,
+      porteAuBilan:
+        !!r.ecriture_constatation_id || r.origine === "achat_credit",
+      suiviPaiement: r.origine === "achat_credit",
     };
   });
 
@@ -173,6 +181,7 @@ export async function listEcheancesSuivi(exerciceId: string | null) {
     du: 3,
     rappel: 2,
     programme: 1,
+    a_preciser: 1,
     regle: 0,
   };
   const budgetSuivi = budget
@@ -203,7 +212,7 @@ export async function listEcheancesSuivi(exerciceId: string | null) {
 
   const comptes = (await comptesPlan()).filter((c) => compteDansPlan(c));
 
-  return { jour, echeances, salaires, budgetSuivi, comptes };
+  return { jour, echeances, salaires, budgetSuivi, comptes, achatsSansEcheance };
 }
 
 export async function creerEcheance(input: {
@@ -306,7 +315,8 @@ const SELECT_ECHEANCE = `SELECT id, type_echeance, libelle, devise,
             compte_dette_id, compte_charge_interet_id, compte_charge_penalite_id,
             compte_dette_accessoire_id, date_echeance::text, date_rappel::text,
             budget_ligne_id, rh_paiement_id, axe_projet_id,
-            ecriture_constatation_id, regle, notes
+            ecriture_constatation_id, ecriture_id::text, brouillard_id::text,
+            origine, regle, notes
      FROM echeances WHERE id = $1`;
 
 async function lireEcheancePourConstatation(
@@ -320,6 +330,7 @@ async function lireEcheancePourConstatation(
   );
   const row = res.rows[0];
   if (!row) throw new Error("ECHEANCE_INTROUVABLE");
+  if (row.origine === "achat_credit") throw new Error("SUIVI_PAIEMENT");
   if (row.ecriture_constatation_id) throw new Error("DEJA_PORTE");
   const suivi = suiviEcheance({
     dateEcheance: row.date_echeance,

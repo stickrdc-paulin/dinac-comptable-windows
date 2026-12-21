@@ -7,6 +7,7 @@ import {
   proposerLettrageAuto,
 } from "@/lib/lettrage-auto";
 import { canWriteMetier } from "@/lib/roles";
+import { marquerRegleesDetectees } from "@/lib/achat-credit-echeance-db";
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
@@ -75,6 +76,7 @@ export async function POST(req: Request) {
     );
     appliques.push(demande.code);
   }
+  await marquerRegleesDetectees();
   await query(
     `INSERT INTO journal_audit (utilisateur_id, action, entite, detail)
      VALUES ($1, 'lettrage_auto', 'lettrage', $2::jsonb)`,

@@ -32,6 +32,20 @@ type Echeance = {
   suiviLibelle: string;
   penaliteDue: number;
   porteAuBilan: boolean;
+  suiviPaiement?: boolean;
+};
+
+type AchatSansEcheance = {
+  id: string;
+  source: "livres" | "brouillard";
+  ecritureId: string | null;
+  brouillardId: string | null;
+  libelle: string;
+  devise: "CDF" | "USD";
+  montant: number;
+  dateEcriture: string;
+  dateEcheance: null;
+  suiviLibelle: string;
 };
 
 type SalaireSuivi = {
@@ -66,6 +80,7 @@ type Suivi = {
   salaires: SalaireSuivi[];
   budgetSuivi: BudgetSuivi[];
   comptes: Compte[];
+  achatsSansEcheance?: AchatSansEcheance[];
 };
 
 const TYPE_LIBELLE: Record<TypeEcheance, string> = {
@@ -125,6 +140,7 @@ function badgeClass(suivi: string) {
   if (suivi === "En retard" || suivi === "retard") return "badge warn";
   if (suivi === "Dû" || suivi === "du") return "badge warn";
   if (suivi === "Réglé" || suivi === "regle") return "badge ok";
+  if (suivi === "Échéance à préciser" || suivi === "a_preciser") return "badge warn";
   return "badge";
 }
 
@@ -161,6 +177,8 @@ export function EcheancesClient({
   const [erreur, setErreur] = useState("");
   const [busy, setBusy] = useState(false);
   const [recherche, setRecherche] = useState("");
+  const [datesAPreciser, setDatesAPreciser] = useState<Record<string, string>>({});
+  const achatsSansEcheance = initial.achatsSansEcheance || [];
   const lignesBudgetType = initial.budgetSuivi.filter((b) => b.type === type);
   const echeancesFiltrees = useMemo(() => {
     const q = recherche.trim().toLowerCase();
@@ -170,7 +188,7 @@ export function EcheancesClient({
         TYPE_LIBELLE[e.type_echeance],
         e.libelle,
         e.devise,
-        e.date_echeance,
+        e.date_echeance || "Échéance à préciser",
         e.suiviLibelle,
         e.porteAuBilan ? "Porté" : "Pas encore dû",
       ]
@@ -197,7 +215,7 @@ export function EcheancesClient({
         case "penalite":
           return montantDeviseTri(e.montant_penalite, e.devise);
         case "echeance":
-          return e.date_echeance;
+          return e.date_echeance || "";
         case "suivi":
           return e.suiviLibelle;
         case "bilan":
@@ -261,6 +279,26 @@ export function EcheancesClient({
         .includes(q)
     );
   }, [initial.budgetSuivi, recherche]);
+  const triAchatsSans = useTriTableau(
+    achatsSansEcheance,
+    (a, cle) => {
+      switch (cle) {
+        case "libelle":
+          return a.libelle;
+        case "montant":
+          return montantDeviseTri(a.montant, a.devise);
+        case "date":
+          return a.dateEcriture;
+        case "source":
+          return a.source === "brouillard" ? "Brouillard" : "Livres";
+        case "suivi":
+          return a.suiviLibelle;
+        default:
+          return "";
+      }
+    },
+    { montant: "nombre", date: "date" }
+  );
   const triBudget = useTriTableau(
     budgetSuiviFiltre,
     (b, cle) => {
@@ -391,6 +429,38 @@ export function EcheancesClient({
     }
   }
 
+  async function preciserAchat(achat: AchatSansEcheance) {
+    if (!canWrite || busy) return;
+    const date = String(datesAPreciser[achat.id] || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      setErreur("Indiquer la date d’échéance. Aucune date n’est inventée.");
+      return;
+    }
+    setBusy(true);
+    setErreur("");
+    setMsg("");
+    try {
+      const res = await fetch("/api/echeances/preciser", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ecritureId: achat.ecritureId || undefined,
+          brouillardId: achat.brouillardId || undefined,
+          dateEcheance: date,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(data.erreur || "Échéance refusée.");
+        return;
+      }
+      setMsg("Échéance précisée. Le montant de la pièce est inchangé.");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const retardsSalaires = initial.salaires.filter(
     (s) => s.suiviLibelle === "En retard" || s.suiviLibelle === "Dû"
   );
@@ -423,6 +493,106 @@ export function EcheancesClient({
               </li>
             ))}
           </ul>
+        </div>
+      ) : null}
+
+      {achatsSansEcheance.length > 0 ? (
+        <div className="panel" data-testid="achats-echeance-a-preciser">
+          <h2>Achats à crédit — échéance à préciser</h2>
+          <p className="muted">
+            Ces achats étaient déjà présents sans date d’échéance. Aucune date
+            n’est inventée. Le montant de la pièce reste inchangé. Préciser
+            l’échéance pour le suivi des paiements.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <ThTri
+                  cle="libelle"
+                  tri={triAchatsSans.tri}
+                  onTri={triAchatsSans.changerTri}
+                >
+                  Pièce
+                </ThTri>
+                <ThTri
+                  cle="montant"
+                  tri={triAchatsSans.tri}
+                  onTri={triAchatsSans.changerTri}
+                >
+                  Montant
+                </ThTri>
+                <ThTri
+                  cle="date"
+                  tri={triAchatsSans.tri}
+                  onTri={triAchatsSans.changerTri}
+                >
+                  Date de la pièce
+                </ThTri>
+                <ThTri
+                  cle="source"
+                  tri={triAchatsSans.tri}
+                  onTri={triAchatsSans.changerTri}
+                >
+                  Support
+                </ThTri>
+                <ThTri
+                  cle="suivi"
+                  tri={triAchatsSans.tri}
+                  onTri={triAchatsSans.changerTri}
+                >
+                  Suivi
+                </ThTri>
+                <th>Échéance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {triAchatsSans.lignesTriees.map((a) => (
+                <tr key={a.id}>
+                  <td>{a.libelle}</td>
+                  <td>{formatMontantDevise(a.montant, a.devise)}</td>
+                  <td>{a.dateEcriture}</td>
+                  <td>{a.source === "brouillard" ? "Brouillard" : "Livres"}</td>
+                  <td>
+                    <span className={badgeClass(a.suiviLibelle)}>
+                      {a.suiviLibelle}
+                    </span>
+                  </td>
+                  <td>
+                    {canWrite ? (
+                      <form
+                        className="saisie-grid"
+                        onSubmit={(ev) => {
+                          ev.preventDefault();
+                          preciserAchat(a);
+                        }}
+                      >
+                        <input
+                          type="date"
+                          data-testid={`preciser-${a.id}`}
+                          value={datesAPreciser[a.id] || ""}
+                          onChange={(ev) =>
+                            setDatesAPreciser((prev) => ({
+                              ...prev,
+                              [a.id]: ev.target.value,
+                            }))
+                          }
+                        />
+                        <button
+                          type="submit"
+                          className="btn secondary"
+                          disabled={busy}
+                        >
+                          Préciser
+                        </button>
+                      </form>
+                    ) : (
+                      "Échéance à préciser"
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : null}
 
@@ -701,9 +871,15 @@ export function EcheancesClient({
                 ? formatMontantDevise(Number(e.montant_interet), e.devise)
                 : "Sans intérêt",
               formatMontantDevise(Number(e.montant_penalite), e.devise),
-              e.date_echeance,
+              e.date_echeance || "Échéance à préciser",
               e.suiviLibelle,
-              e.porteAuBilan ? "Porté" : "Pas encore dû",
+              e.suiviPaiement
+                ? e.suiviLibelle === "Réglé"
+                  ? "Payé"
+                  : "Suivi du paiement"
+                : e.porteAuBilan
+                  ? "Porté"
+                  : "Pas encore dû",
             ])}
           />
         </p>
@@ -793,14 +969,16 @@ export function EcheancesClient({
                   <td>
                     {formatMontantDevise(Number(e.montant_penalite), e.devise)}
                   </td>
-                  <td>{e.date_echeance}</td>
+                  <td>{e.date_echeance || "Échéance à préciser"}</td>
                   <td>
                     <span className={badgeClass(e.suiviLibelle)}>
                       {e.suiviLibelle}
                     </span>
                   </td>
                   <td>
-                    {e.porteAuBilan ? (
+                    {e.suiviPaiement ? (
+                      e.suiviLibelle === "Réglé" ? "Payé" : "Suivi du paiement"
+                    ) : e.porteAuBilan ? (
                       "Porté"
                     ) : canWrite &&
                       (e.suiviLibelle === "Dû" ||

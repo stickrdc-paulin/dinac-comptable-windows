@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   interetAutorise,
+  libelleSuivi,
   lignesConstatation,
   penaliteDue,
   peutPorterAuBilan,
@@ -151,6 +152,26 @@ test("constater avant l’échéance est refusé", () => {
   assert.equal(r.ok, false);
   if (r.ok) return;
   assert.equal(r.code, "ECHEANCE_NON_DUE");
+});
+
+test("échéance réglée sort du suivi ; date absente = à préciser", () => {
+  assert.equal(
+    suiviEcheance({
+      dateEcheance: "2026-12-01",
+      aujourdhui: "2026-12-21",
+      regle: true,
+    }),
+    "regle"
+  );
+  assert.equal(
+    suiviEcheance({
+      dateEcheance: "",
+      aujourdhui: "2026-12-21",
+    }),
+    "a_preciser"
+  );
+  assert.equal(libelleSuivi("a_preciser"), "Échéance à préciser");
+  assert.equal(libelleSuivi("regle"), "Réglé");
 });
 
 test("budget 611 / 641 / 601 = abonnement, salaire, fournisseur", () => {

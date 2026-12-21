@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { canWriteMetier } from "@/lib/roles";
 import { query } from "@/lib/db";
+import { marquerRegleesDetectees } from "@/lib/achat-credit-echeance-db";
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
@@ -43,5 +44,6 @@ export async function POST(req: Request) {
       JSON.stringify({ code: clear ? null : code, ligneIds }),
     ]
   );
+  await marquerRegleesDetectees();
   return NextResponse.json({ ok: true });
 }

@@ -501,6 +501,21 @@ ALTER TABLE budget_lignes DROP CONSTRAINT IF EXISTS budget_lignes_type_ligne_che
 ALTER TABLE budget_lignes
   ADD CONSTRAINT budget_lignes_type_ligne_check
   CHECK (type_ligne IS NULL OR type_ligne IN ('ressource', 'depense'));
+
+ALTER TABLE brouillard_ecritures
+  ADD COLUMN IF NOT EXISTS date_echeance DATE;
+ALTER TABLE echeances
+  ADD COLUMN IF NOT EXISTS ecriture_id UUID REFERENCES ecritures(id);
+ALTER TABLE echeances
+  ADD COLUMN IF NOT EXISTS brouillard_id UUID REFERENCES brouillard_ecritures(id);
+ALTER TABLE echeances
+  ADD COLUMN IF NOT EXISTS origine TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_echeances_ecriture
+  ON echeances(ecriture_id)
+  WHERE ecriture_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_echeances_brouillard
+  ON echeances(brouillard_id)
+  WHERE brouillard_id IS NOT NULL;
 `;
 
 /** Rattachement initial, une seule fois. N’invente aucun fonds. */

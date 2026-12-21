@@ -1,6 +1,6 @@
 {
   "name": "dinac-comptable",
-  "version": "0.1.98",
+  "version": "0.1.99",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -16,7 +16,7 @@
     "test:ecritures-liste": "node --test src/lib/ecritures-liste.test.mjs",
     "test:disponible-apres": "node --test src/lib/disponible-apres.test.mjs",
     "test:fonds-prealables": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/fonds-prealables.test.mjs",
-    "test:echeances": "node --test src/lib/echeances.test.mjs",
+    "test:echeances": "node --test src/lib/echeances.test.mjs && node --import ./scripts/register-ts-resolve.mjs --test src/lib/achat-credit-echeance.test.mjs",
     "test:saisie-journal": "node --test src/lib/saisie-journal.test.mjs",
     "test:roles-saisie": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/roles-saisie.test.mjs",
     "test:piece-devises": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/piece-devises.test.mjs",

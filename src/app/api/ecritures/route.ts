@@ -6,6 +6,11 @@ import { CANAL_JOURNAL } from "@/lib/canal-journal";
 import { query } from "@/lib/db";
 import { alerteDepassementBudget } from "@/lib/budget-saisie";
 import { refusAchatCredit } from "@/lib/saisie-journal";
+import { refusDateEcheanceAchat } from "@/lib/achat-credit-echeance";
+import {
+  enregistrerEcheanceAchatCredit,
+  reglerEcheancesApresPaiement,
+} from "@/lib/achat-credit-echeance-db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import {
   idsProjetsRestriction,
@@ -120,6 +125,10 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
+      const refusDate = refusDateEcheanceAchat(body?.dateEcheance);
+      if (refusDate) {
+        return NextResponse.json({ erreur: refusDate }, { status: 400 });
+      }
     }
     const budgetLigneId = body?.budgetLigneId
       ? String(body.budgetLigneId)
@@ -174,6 +183,22 @@ export async function POST(req: Request) {
         !!body?.pieceJustifieeAbsence ||
         (!piece && !pieceJointeNom && !!motif),
       motifAbsencePiece: motif || undefined,
+    });
+    if (body?.achatCredit === true) {
+      await enregistrerEcheanceAchatCredit({
+        dateEcheance: String(body?.dateEcheance || ""),
+        libelle: String(body?.libelle || ""),
+        lignes,
+        axeProjetId: body?.axeProjetId ? String(body.axeProjetId) : undefined,
+        budgetLigneId,
+        utilisateurId: user.id,
+        ecritureId: created.id,
+        dansLesLivres: true,
+      });
+    }
+    await reglerEcheancesApresPaiement({
+      lignes,
+      libelle: String(body?.libelle || ""),
     });
     return NextResponse.json(
       { ecriture: created, alerteDepassement },
