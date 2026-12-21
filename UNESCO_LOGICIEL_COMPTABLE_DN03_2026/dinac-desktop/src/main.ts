@@ -1,5 +1,13 @@
 import { getSoldesFondsParProjetsLocal } from "./projet-fonds";
 import {
+  bailleursPourProjet,
+  codesBailleursProjet,
+  idBailleurSiUnique,
+  liensConnus,
+  messageProjetSansBailleur,
+  projetsPourSaisie,
+} from "./projet-bailleurs";
+import {
   bindTableSort,
   htmlAuxiliaireLettrage,
   journalLibelleAvecCode,
@@ -55,6 +63,7 @@ const MODULES = [
   { id: "parametres-change", label: "Taux de change", groupe: "parametres" },
   { id: "parametres-budget", label: "Budget prévisionnel", groupe: "parametres" },
   { id: "parametres-projets", label: "Projets (fonds)", groupe: "parametres" },
+  { id: "parametres-bailleurs", label: "Bailleurs", groupe: "parametres" },
   { id: "a-propos", label: "À propos", groupe: "parametres" },
   { id: "rh", label: "RH — paiements salaires", groupe: "rh" },
   { id: "utilisateurs", label: "Droits / utilisateurs", groupe: "admin" },
@@ -230,6 +239,9 @@ function canWriteTaux(role: string | undefined) {
   return role === "administrateur";
 }
 function canWriteBudget(role: string | undefined) {
+  return role === "administrateur" || role === "validateur";
+}
+function canWriteAxes(role: string | undefined) {
   return role === "administrateur" || role === "validateur";
 }
 
@@ -879,7 +891,70 @@ function moduleBody(): string {
           return `<tr><td>${esc(a.code)}</td><td>${esc(a.libelle)}</td><td class="num">${moneyDev(sol.fondsDecaisses)}</td><td class="num">${moneyDev(sol.fondsUtilises)}</td><td class="num" style="${neg ? "color:#8b2e2e;font-weight:600" : "font-weight:600"}">${moneyDev(sol.fondsDisponible)}</td><td>${a.actif === false ? "non" : "oui"}</td></tr>`;
         })
         .join("") || `<tr><td colspan="6">Aucun axe projet en cache — synchronisez.</td></tr>`}</tbody></table>
-      <p class="hint">Création / modification des projets : version web (Paramètres → Projets). Ici : soldes locaux + sync.</p>`;
+      <p class="hint">Un projet actif doit avoir au moins un bailleur. Les fonds propres passent par BAIL-DINAC.</p>
+      ${
+        canWriteAxes(user?.role)
+          ? `<form id="f-projet-bailleurs" class="grid-2" style="margin-top:.75rem">
+        <div><label>Projet</label><select name="projetId" id="projet-bailleurs-projet" required><option value="">—</option>${axes
+          .map((a) => `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`)
+          .join("")}</select></div>
+        <div><label>Bailleurs du projet</label><div id="projet-bailleurs-cases">${(
+          ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string; actif?: boolean }[] }).axes || [])
+            .filter((a) => a.type_axe === "bailleur" && a.actif !== false)
+            .map(
+              (b) =>
+                `<label style="display:block"><input type="checkbox" name="bailleurIds" value="${esc(b.id)}"/> ${esc(b.code)} — ${esc(b.libelle)}</label>`
+            )
+            .join("") || "Aucun bailleur actif — créez-en un dans Paramètres → Bailleurs."
+        )}</div></div>
+        <div style="display:flex;align-items:flex-end"><button type="submit" ${online ? "" : "disabled"}>Enregistrer les bailleurs du projet</button></div>
+      </form>`
+          : `<p class="hint">Le rattachement des bailleurs est réservé à l’ordonnateur et au validateur.</p>`
+      }
+      <table style="margin-top:.75rem"><thead><tr><th>Projet</th><th>Bailleurs</th></tr></thead>
+      <tbody>${axes
+        .map(
+          (a) =>
+            `<tr><td>${esc(a.code)}</td><td>${esc(codesBailleursProjet((s as { axes?: { id: string; code: string; libelle: string; type_axe: string }[] }).axes || [], liensConnus((s as { projet_bailleurs?: unknown }).projet_bailleurs), a.id))}</td></tr>`
+        )
+        .join("")}</tbody></table>`;
+  }
+
+  if (moduleId === "parametres-bailleurs") {
+    const axes = ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string; actif?: boolean }[] }).axes || []);
+    const bailleurs = axes.filter((a) => a.type_axe === "bailleur");
+    const liens = liensConnus((s as { projet_bailleurs?: unknown }).projet_bailleurs);
+    const canWrite = canWriteAxes(user?.role);
+    return `<h2>Bailleurs</h2>
+      <p class="page-sub">Créez, modifiez et listez les bailleurs. DINAC est un bailleur parmi les autres, même s’il est l’exécutant. Les fonds propres passent par BAIL-DINAC. Un bailleur peut être rattaché à un ou plusieurs projets.</p>
+      <table><thead><tr><th>Code</th><th>Libellé</th><th>Projets</th><th>Actif</th><th></th></tr></thead>
+      <tbody>${bailleurs
+        .map((b) => {
+          const projets = !liens
+            ? "—"
+            : axes
+                .filter((p) => p.type_axe === "projet" && liens.some((l) => l.axe_bailleur_id === b.id && l.axe_projet_id === p.id))
+                .map((p) => p.code)
+                .join(", ") || "aucun";
+          return `<tr><td>${esc(b.code)}</td><td>${esc(b.libelle)}</td><td>${esc(projets)}</td><td>${b.actif === false ? "non" : "oui"}</td><td>${
+            canWrite
+              ? `<button type="button" class="secondary btn-edit-bailleur" data-id="${esc(b.id)}" data-code="${esc(b.code)}" data-libelle="${esc(b.libelle)}" data-actif="${b.actif === false ? "0" : "1"}">Modifier</button>`
+              : ""
+          }</td></tr>`;
+        })
+        .join("") || `<tr><td colspan="5">Aucun bailleur en cache — synchronisez.</td></tr>`}</tbody></table>
+      ${
+        canWrite
+          ? `<form id="f-bailleur" class="grid-2" style="margin-top:.75rem">
+        <input type="hidden" name="id" id="bailleur-id" value=""/>
+        <div><label>Code</label><input name="code" id="bailleur-code" required maxlength="40" placeholder="BAIL-EXEMPLE"/></div>
+        <div><label>Libellé</label><input name="libelle" id="bailleur-libelle" required maxlength="200"/></div>
+        <div><label><input type="checkbox" name="actif" id="bailleur-actif" checked/> Actif</label></div>
+        <div style="display:flex;align-items:flex-end"><button type="submit" ${online ? "" : "disabled"}>Enregistrer le bailleur</button></div>
+      </form>
+      <p class="hint">BAIL-UNESCO et BAIL-DINAC gardent leur code. Le rattachement aux projets se fait dans Paramètres → Projets. L’enregistrement demande la connexion.</p>`
+          : `<p class="hint">La création des bailleurs est réservée à l’ordonnateur et au validateur.</p>`
+      }`;
   }
 
   if (moduleId === "parametres-budget") {
@@ -1130,7 +1205,9 @@ function moduleBody(): string {
           <div><label>Date</label><input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}"/></div>
           <div><label>Réf. pièce</label><input name="piece" placeholder="n° facture / reçu"/></div>
           <div><label>Libellé</label><input name="libelle" required/></div>
-          <div><label>Axe projet</label><select name="axeProjetId" id="saisie-projet" required><option value="">—</option>${axeOpts("projet")}</select></div>
+          <div><label>Axe projet</label><select name="axeProjetId" id="saisie-projet" required><option value="">—</option>${projetsPourSaisie(axes, liensConnus((s as { projet_bailleurs?: unknown }).projet_bailleurs))
+            .map((a) => `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`)
+            .join("")}</select></div>
           <div><label>Ligne budgétaire</label><select name="budgetLigneId" id="saisie-budget" required><option value="">— choisir une ligne du projet —</option>${(
             ((s as { budget?: { lignes?: { id: string; code: string; libelle: string; axe_projet_id?: string | null; axeProjetId?: string | null; compte_prefixe?: string | null; comptePrefixe?: string | null; actif?: boolean }[] } }).budget?.lignes || [])
               .filter((l) => l.actif !== false && axeProjetLigneBudget(l))
@@ -1141,7 +1218,7 @@ function moduleBody(): string {
               .join("")
           )}</select><p class="hint" id="saisie-budget-hint"></p></div>
           <div><label>Axe fonds</label><select name="axeFondsId"><option value="">—</option>${axeOpts("fonds")}</select></div>
-          <div><label>Axe bailleur</label><select name="axeBailleurId"><option value="">—</option>${axeOpts("bailleur")}</select></div>
+          <div><label>Axe bailleur</label><select name="axeBailleurId" id="saisie-bailleur" required><option value="">— choisir d’abord un projet —</option></select><p class="hint" id="saisie-bailleur-hint"></p></div>
         </div>
         <details>
           <summary>Justificatif</summary>
@@ -2485,6 +2562,19 @@ function bindModuleEvents() {
       const versLivres =
         canEcrireDirectement(user?.role) && submitter?.id === "btn-livres-ecriture";
       const fd = new FormData(fEcr as HTMLFormElement);
+      const projetSaisi = String(fd.get("axeProjetId") || "");
+      const bailleurSaisi = String(fd.get("axeBailleurId") || "");
+      const liensSaisie = liensConnus((snap as { projet_bailleurs?: unknown } | null)?.projet_bailleurs);
+      if (liensSaisie && projetSaisi && bailleursPourProjet(((snap as { axes?: { id: string; code: string; libelle: string; type_axe: string; actif?: boolean }[] } | null)?.axes || []), liensSaisie, projetSaisi).length === 0) {
+        error = messageProjetSansBailleur();
+        render();
+        return;
+      }
+      if (!bailleurSaisi) {
+        error = "Le bailleur du projet est obligatoire sur chaque écriture.";
+        render();
+        return;
+      }
       const compteDebit = idCompteDepuisSaisie((document.getElementById("c1") as HTMLInputElement).value);
       const compteCredit = idCompteDepuisSaisie((document.getElementById("c2") as HTMLInputElement).value);
       const montant = round2(
@@ -3511,8 +3601,38 @@ function bindAlignementEvents() {
           : `${proposees.length} ligne${proposees.length > 1 ? "s" : ""} de ce projet`;
     }
   };
-  saisieProjet?.addEventListener("change", filtrerLignesBudget);
+  const filtrerBailleursSaisie = () => {
+    const select = document.getElementById("saisie-bailleur") as HTMLSelectElement | null;
+    if (!saisieProjet || !select) return;
+    const axes = ((snap as { axes?: { id: string; code: string; libelle: string; type_axe: string; actif?: boolean }[] } | null)?.axes || []);
+    const liens = liensConnus((snap as { projet_bailleurs?: unknown } | null)?.projet_bailleurs);
+    const proposes = bailleursPourProjet(axes, liens, saisieProjet.value);
+    const choisi = select.value;
+    const unique = liens ? idBailleurSiUnique(proposes) : "";
+    select.innerHTML =
+      `<option value="">${saisieProjet.value ? "— choisir un bailleur du projet —" : "— choisir d’abord un projet —"}</option>` +
+      proposes
+        .map((b) => `<option value="${esc(b.id)}">${esc(b.code)} — ${esc(b.libelle)}</option>`)
+        .join("");
+    if (proposes.some((b) => b.id === choisi)) select.value = choisi;
+    else select.value = unique;
+    const hint = document.getElementById("saisie-bailleur-hint");
+    if (hint) {
+      hint.textContent = !saisieProjet.value
+        ? ""
+        : proposes.length === 0
+          ? messageProjetSansBailleur()
+          : proposes.length === 1
+            ? "Bailleur unique de ce projet, déjà proposé."
+            : `${proposes.length} bailleurs de ce projet.`;
+    }
+  };
+  saisieProjet?.addEventListener("change", () => {
+    filtrerLignesBudget();
+    filtrerBailleursSaisie();
+  });
   filtrerLignesBudget();
+  filtrerBailleursSaisie();
   if ((moduleId === "utilisateurs" || moduleId === "ecritures" || moduleId === "saisie-assistee") && online && !journauxDroitsCache) {
     void loadJournauxDroits(false);
   }
@@ -3786,6 +3906,132 @@ function bindWebParityEvents() {
       const axeBudget = document.getElementById("budget-axe") as HTMLSelectElement | null;
       if (axeBudget) axeBudget.value = el.getAttribute("data-axe") || "";
     });
+  });
+
+  document.querySelectorAll(".btn-edit-bailleur").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const el = btn as HTMLElement;
+      const id = document.getElementById("bailleur-id") as HTMLInputElement | null;
+      const code = document.getElementById("bailleur-code") as HTMLInputElement | null;
+      const libelle = document.getElementById("bailleur-libelle") as HTMLInputElement | null;
+      const actif = document.getElementById("bailleur-actif") as HTMLInputElement | null;
+      if (id) id.value = el.getAttribute("data-id") || "";
+      if (code) {
+        code.value = el.getAttribute("data-code") || "";
+        const protege = code.value === "BAIL-UNESCO" || code.value === "BAIL-DINAC";
+        code.readOnly = protege;
+      }
+      if (libelle) libelle.value = el.getAttribute("data-libelle") || "";
+      if (actif) actif.checked = el.getAttribute("data-actif") !== "0";
+    });
+  });
+  const projetBailleursSelect = document.getElementById("projet-bailleurs-projet") as HTMLSelectElement | null;
+  const cocherBailleursProjet = () => {
+    const liens = liensConnus((snap as { projet_bailleurs?: unknown } | null)?.projet_bailleurs) || [];
+    const projetId = projetBailleursSelect?.value || "";
+    document.querySelectorAll('input[name="bailleurIds"]').forEach((input) => {
+      const box = input as HTMLInputElement;
+      box.checked = liens.some((l) => l.axe_projet_id === projetId && l.axe_bailleur_id === box.value);
+    });
+  };
+  projetBailleursSelect?.addEventListener("change", cocherBailleursProjet);
+  const fBailleur = document.getElementById("f-bailleur") as HTMLFormElement | null;
+  fBailleur?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (actionBusy || !window.dinac.apiRequest) return;
+    if (!online) {
+      error = "L’enregistrement d’un bailleur demande la connexion.";
+      render();
+      return;
+    }
+    actionBusy = true;
+    error = "";
+    message = "";
+    try {
+      const fd = new FormData(fBailleur);
+      const res = await window.dinac.apiRequest({
+        method: "POST",
+        path: "/api/axes",
+        body: {
+          action: "upsert",
+          typeAxe: "bailleur",
+          id: String(fd.get("id") || "") || undefined,
+          code: String(fd.get("code") || ""),
+          libelle: String(fd.get("libelle") || ""),
+          actif: (document.getElementById("bailleur-actif") as HTMLInputElement | null)?.checked !== false,
+        },
+      });
+      if (!res.ok) {
+        error = res.erreur || "Enregistrement du bailleur refusé.";
+        render();
+        return;
+      }
+      message = "Bailleur enregistré.";
+      await window.dinac.pull();
+      await refreshSnap();
+    } catch {
+      error = "Erreur réseau.";
+    } finally {
+      actionBusy = false;
+      render();
+    }
+  });
+  const fProjetBailleurs = document.getElementById("f-projet-bailleurs") as HTMLFormElement | null;
+  fProjetBailleurs?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (actionBusy || !window.dinac.apiRequest) return;
+    if (!online) {
+      error = "Le rattachement d’un bailleur demande la connexion.";
+      render();
+      return;
+    }
+    const fd = new FormData(fProjetBailleurs);
+    const projetId = String(fd.get("projetId") || "");
+    const bailleurIds = fd.getAll("bailleurIds").map((v) => String(v));
+    const projet = (((snap as { axes?: { id: string; code: string; libelle: string; type_axe: string; actif?: boolean }[] } | null)?.axes || []).find(
+      (a) => a.id === projetId
+    ));
+    if (!projet) {
+      error = "Choisir un projet.";
+      render();
+      return;
+    }
+    if (projet.actif !== false && bailleurIds.length === 0) {
+      error = "Un projet sans bailleur n’est pas opérationnel. Rattachez au moins un bailleur.";
+      render();
+      return;
+    }
+    actionBusy = true;
+    error = "";
+    message = "";
+    try {
+      const res = await window.dinac.apiRequest({
+        method: "POST",
+        path: "/api/axes",
+        body: {
+          action: "upsert",
+          typeAxe: "projet",
+          id: projet.id,
+          code: projet.code,
+          libelle: projet.libelle,
+          actif: projet.actif !== false,
+          bailleurIds,
+        },
+      });
+      if (!res.ok) {
+        error = res.erreur || "Rattachement refusé.";
+        render();
+        return;
+      }
+      message = "Bailleurs du projet enregistrés.";
+      await window.dinac.pull();
+      await refreshSnap();
+    } catch {
+      error = "Erreur réseau.";
+    } finally {
+      actionBusy = false;
+      render();
+    }
   });
 
   const fBudget = document.getElementById("f-budget") as HTMLFormElement | null;

@@ -34,6 +34,7 @@ export type Snapshot = {
   audit: any[];
   profil: any | null;
   axes: any[];
+  projet_bailleurs: { axe_projet_id: string; axe_bailleur_id: string }[] | null;
   pending: number;
   referentiel?: string;
 };
@@ -140,6 +141,10 @@ export async function applyBundle(bundle: Record<string, any>) {
   if (bundle.audit) await saveEntity("audit", bundle.audit);
   if (bundle.profil !== undefined) await saveEntity("profil", bundle.profil);
   if (bundle.axes) await saveEntity("axes", bundle.axes);
+  if (Array.isArray(bundle.projet_bailleurs)) {
+    await saveEntity("projet-bailleurs", bundle.projet_bailleurs);
+    await saveEntity("projet-bailleurs-connus", true);
+  }
   if (
     bundle.projets_restreints !== undefined ||
     bundle.projets_autorises !== undefined
@@ -174,6 +179,10 @@ export async function snapshot(): Promise<Snapshot> {
     audit: await loadEntity("audit", []),
     profil: await loadEntity("profil", null),
     axes: filtrerAxesLocaux(await loadEntity("axes", []), restriction),
+    projet_bailleurs:
+      (await loadEntity("projet-bailleurs-connus", false)) === true
+        ? await loadEntity("projet-bailleurs", [])
+        : null,
     referentiel: "SYCEBNL",
     pending: outbox.length,
   };
