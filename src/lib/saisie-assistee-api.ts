@@ -108,7 +108,9 @@ export function erreurJson(e: unknown) {
   const msg =
     brut === "REEVAL_USD_APRES"
       ? "La réévaluation des devises est déjà enregistrée. Aucune nouvelle pièce USD n’est acceptée sur cet exercice."
-      : brut;
+      : brut === "QUOTE_PART_SANS_EMPLOI"
+        ? "Quote-part 702 refusée : elle dépasserait les charges encore en compte. Contrepasser d’abord les emplois, ou lier 702 aux charges."
+        : brut;
   if (e instanceof Error && "doublon" in e && (e as { doublon?: boolean }).doublon) {
     return NextResponse.json({ erreur: msg, doublon: true }, { status: 409 });
   }
