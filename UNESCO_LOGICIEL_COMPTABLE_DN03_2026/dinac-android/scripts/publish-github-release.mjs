@@ -101,10 +101,9 @@ fs.writeFileSync(
   notesFile,
   `DINAC Comptable Android ${version}
 
-Aligné sur le web 0.1.94 (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.95 (https://dinac.stickrdc.cd).
 
-- Porte Entrée : la liste ne garde que les lignes de ressources du projet. Les lignes de dépenses et QPAD restent hors de cette porte.
-- Le menu, le titre, l’aide et les messages affichent Saisie des écritures. Les portes restent les mêmes. L’identifiant interne saisie-assistee est conservé.
+- Le Lecteur ne garde, hors ligne, que les projets qui lui sont affectés. Sans affectation, aucun projet ne reste dans le cache local.
 - Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas main.
 - APK de mise à jour retiré après installation
 
