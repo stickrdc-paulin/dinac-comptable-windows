@@ -200,6 +200,9 @@ function canWriteComptes(role: string | undefined) {
 function canSaisirEcritures(role: string | undefined) {
   return role === "administrateur" || role === "validateur" || role === "saisie";
 }
+function canEcrireDirectement(role: string | undefined) {
+  return role === "administrateur" || role === "validateur";
+}
 function canManageUsers(role: string | undefined) {
   return role === "administrateur";
 }
@@ -1039,8 +1042,15 @@ function moduleBody(): string {
         .join("");
     };
     const peutSaisir = canSaisirEcritures(user?.role);
+    const peutEcrireDirect = canEcrireDirectement(user?.role);
     return `<h2>Saisie assistée · SYCEBNL</h2>
-      <p class="page-sub">Choisir le journal, saisir la pièce, placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation.</p>
+      <p class="page-sub">${
+        peutEcrireDirect
+          ? "Choisir le journal, saisir la pièce, puis écrire dans les livres ou placer au brouillard. CDF et USD restent séparés."
+          : peutSaisir
+            ? "Choisir le journal, saisir la pièce, placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation."
+            : "Consultation seule. Le Lecteur ne saisit pas."
+      }</p>
       <div class="actions">${porteJournaux}</div>
       <p class="hint">${peutSaisir ? "Le journal choisi ouvre la pièce. Un journal créé ensuite apparaît ici." : "Consultation seule. La saisie assistée est réservée à l’Ordonnateur, au Validateur et au Préparateur."}</p>
       ${
@@ -1062,7 +1072,11 @@ function moduleBody(): string {
             <div><label>Fichier pièce</label><input name="pieceFichier" type="file" accept="image/*,.pdf"/></div>
           </div>
         </details>
-        <p class="hint">Compte, contrepartie, somme, puis Placer au brouillard. CDF et USD restent séparés.</p>
+        <p class="hint">${
+          peutEcrireDirect
+            ? "Compte, contrepartie, somme, puis Écrire dans les livres ou Placer au brouillard. CDF et USD restent séparés."
+            : "Compte, contrepartie, somme, puis Placer au brouillard. CDF et USD restent séparés."
+        }</p>
         <div class="grid-2">
           <div><label>Compte à débiter</label><input id="c1" list="dl-comptes-saisie" required placeholder="Numéro de compte" autocomplete="off"/>${datalistNumerosComptes("dl-comptes-saisie")}</div>
           <div><label>Compte à créditer (contrepartie)</label><input id="c2" list="dl-comptes-saisie" required placeholder="Numéro de compte" autocomplete="off"/></div>
@@ -1075,7 +1089,14 @@ function moduleBody(): string {
             ? String((s as { taux?: { tauxAchatUsd?: number | null } }).taux!.tauxAchatUsd)
             : "")
         }"/>
-        <button type="submit" id="btn-save-ecriture" style="margin-top:.75rem">Placer au brouillard</button>
+        <div class="actions" style="margin-top:.75rem">
+          ${
+            peutEcrireDirect
+              ? `<button type="submit" id="btn-livres-ecriture">Écrire dans les livres</button> `
+              : ""
+          }
+          <button type="submit" id="btn-save-ecriture" class="${peutEcrireDirect ? "secondary" : ""}">Placer au brouillard</button>
+        </div>
       </form>`
           : `<p class="hint">Choisir un journal pour ouvrir la pièce.</p>`
       }
@@ -2372,6 +2393,9 @@ function bindModuleEvents() {
     fEcr.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       if (actionBusy) return;
+      const submitter = (ev as SubmitEvent).submitter as HTMLButtonElement | null;
+      const versLivres =
+        canEcrireDirectement(user?.role) && submitter?.id === "btn-livres-ecriture";
       const fd = new FormData(fEcr as HTMLFormElement);
       const compteDebit = idCompteDepuisSaisie((document.getElementById("c1") as HTMLInputElement).value);
       const compteCredit = idCompteDepuisSaisie((document.getElementById("c2") as HTMLInputElement).value);
@@ -2448,13 +2472,15 @@ function bindModuleEvents() {
           (snap?.journaux || []) as { code: string }[]
         );
         if (!online) {
-          error = "Le brouillard demande la connexion. La pièce n’entre pas dans les livres.";
+          error = versLivres
+            ? "L’écriture dans les livres demande la connexion."
+            : "Le brouillard demande la connexion. La pièce n’entre pas dans les livres.";
           render();
           return;
         }
         const res = await window.dinac.apiRequest({
           method: "POST",
-          path: "/api/saisie-assistee/brouillard",
+          path: versLivres ? "/api/ecritures" : "/api/saisie-assistee/brouillard",
           body: {
           journalCode,
           dateEcriture: String(fd.get("dateEcriture")),
@@ -2489,11 +2515,13 @@ function bindModuleEvents() {
           },
         });
         if (!res.ok) {
-          error = res.erreur || "Pièce refusée au brouillard.";
+          error = res.erreur || (versLivres ? "Écriture refusée." : "Pièce refusée au brouillard.");
           render();
           return;
         }
-        message = "Pièce placée au brouillard. Les livres ne sont pas modifiés.";
+        message = versLivres
+          ? "Écriture enregistrée dans les livres."
+          : "Pièce placée au brouillard. Les livres ne sont pas modifiés.";
         assisteeCache = null;
         await loadAssistee(false);
       } finally {
