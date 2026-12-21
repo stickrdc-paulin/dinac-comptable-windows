@@ -500,10 +500,14 @@ function mapPosteMontants(postes) {
         montant: Number(l.montant || 0),
         montantCdf: Number(l.montantCdf || 0),
         montantUsd: Number(l.montantUsd || 0),
+        libelle: l.libelle || "",
+        devise: l.devise,
+        biDevises: !!l.biDevises,
       });
     }
     byCode.set(p.code, {
       montant: Number(p.montant || 0),
+      montantCdf: Number(p.montantCdf || 0),
       montantUsd: Number(p.montantUsd || 0),
       lignes,
     });
@@ -521,10 +525,13 @@ export function appliquerComparatifN1(bilanN, bilanN1) {
     const postes = (coteN.postes || []).map((p) => {
       const prev = mapN1.get(p.code) || {
         montant: 0,
+        montantCdf: 0,
         montantUsd: 0,
         lignes: new Map(),
       };
+      const vus = new Set();
       const lignes = (p.lignes || []).map((l) => {
+        vus.add(String(l.numero));
         const prevL = prev.lignes.get(String(l.numero)) || {
           montant: 0,
           montantCdf: 0,
@@ -535,16 +542,32 @@ export function appliquerComparatifN1(bilanN, bilanN1) {
           ...l,
           montantN1: roundMoney(mN1),
           variation: roundMoney(Number(l.montant || 0) - mN1),
-          montantCdfN1:
-            l.montantCdf != null ? roundMoney(prevL.montantCdf) : undefined,
-          montantUsdN1:
-            l.montantUsd != null ? roundMoney(prevL.montantUsd) : undefined,
+          montantCdfN1: roundMoney(prevL.montantCdf),
+          montantUsdN1: roundMoney(prevL.montantUsd),
         };
       });
+      for (const [numero, prevL] of prev.lignes.entries()) {
+        if (vus.has(numero)) continue;
+        lignes.push({
+          numero,
+          libelle: prevL.libelle || numero,
+          montant: 0,
+          devise: prevL.devise,
+          biDevises: prevL.biDevises,
+          montantCdf: 0,
+          montantUsd: 0,
+          montantN1: roundMoney(prevL.montant),
+          variation: roundMoney(0 - prevL.montant),
+          montantCdfN1: roundMoney(prevL.montantCdf),
+          montantUsdN1: roundMoney(prevL.montantUsd),
+        });
+      }
+      lignes.sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
       return {
         ...p,
         montantN1: roundMoney(prev.montant),
         variation: roundMoney(Number(p.montant || 0) - prev.montant),
+        montantCdfN1: roundMoney(prev.montantCdf),
         montantUsdN1: roundMoney(prev.montantUsd),
         lignes,
       };
@@ -553,8 +576,11 @@ export function appliquerComparatifN1(bilanN, bilanN1) {
     return {
       postes,
       total: coteN.total,
+      totalCdf: coteN.totalCdf || 0,
       totalUsd: coteN.totalUsd || 0,
       totalN1,
+      totalCdfN1: roundMoney((coteN1 && coteN1.totalCdf) || 0),
+      totalUsdN1: roundMoney((coteN1 && coteN1.totalUsd) || 0),
       variation: roundMoney(Number(coteN.total || 0) - totalN1),
     };
   };
@@ -575,17 +601,17 @@ export function bilanToCsv(bilan) {
   const withN1 = !!(bilan && bilan.comparatif);
   const lines = [
     withN1
-      ? "cote;poste;numero;libelle;montant_n;montant_usd;montant_cdf;montant_n1;variation"
+      ? "cote;poste;numero;libelle;montant_usd;montant_cdf;montant_usd_n1;montant_cdf_n1"
       : "cote;poste;numero;libelle;montant;montant_usd;montant_cdf",
   ];
   const pushPoste = (cote, p) => {
     if (withN1) {
       lines.push(
-        `${cote};${p.code};;${p.libelle};${p.montant};;;${p.montantN1 ?? ""};${p.variation ?? ""}`
+        `${cote};${p.code};;${p.libelle};${p.montantUsd ?? ""};${p.montantCdf ?? ""};${p.montantUsdN1 ?? ""};${p.montantCdfN1 ?? ""}`
       );
       for (const l of p.lignes || []) {
         lines.push(
-          `${cote};${p.code};${l.numero};${l.libelle};${l.montant};${l.montantUsd ?? ""};${l.montantCdf ?? ""};${l.montantN1 ?? ""};${l.variation ?? ""}`
+          `${cote};${p.code};${l.numero};${l.libelle};${l.montantUsd ?? ""};${l.montantCdf ?? ""};${l.montantUsdN1 ?? ""};${l.montantCdfN1 ?? ""}`
         );
       }
     } else {
@@ -602,7 +628,7 @@ export function bilanToCsv(bilan) {
   for (const p of bilan.actif.postes) pushPoste("ACTIF", p);
   if (withN1) {
     lines.push(
-      `ACTIF;TOTAL;;Total actif;${bilan.actif.total};;;${bilan.actif.totalN1 ?? ""};${bilan.actif.variation ?? ""}`
+      `ACTIF;TOTAL;;Total actif;${bilan.actif.totalUsd ?? ""};${bilan.actif.totalCdf ?? ""};${bilan.actif.totalUsdN1 ?? ""};${bilan.actif.totalCdfN1 ?? ""}`
     );
   } else {
     lines.push(
@@ -612,7 +638,7 @@ export function bilanToCsv(bilan) {
   for (const p of bilan.passif.postes) pushPoste("PASSIF", p);
   if (withN1) {
     lines.push(
-      `PASSIF;TOTAL;;Total passif;${bilan.passif.total};;;${bilan.passif.totalN1 ?? ""};${bilan.passif.variation ?? ""}`
+      `PASSIF;TOTAL;;Total passif;${bilan.passif.totalUsd ?? ""};${bilan.passif.totalCdf ?? ""};${bilan.passif.totalUsdN1 ?? ""};${bilan.passif.totalCdfN1 ?? ""}`
     );
   } else {
     lines.push(
