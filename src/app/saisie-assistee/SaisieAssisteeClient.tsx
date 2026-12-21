@@ -31,9 +31,23 @@ import {
   type DeviseNative,
   type LigneAssistee,
 } from "@/lib/saisie-assistee";
+import {
+  depensePhasePermiseADate,
+  libellePhaseProjet,
+  phraseDatesProjet,
+} from "@/lib/projet-periode";
 
 type Compte = { id: string; numero: string; libelle: string };
-type Projet = { id: string; code: string; libelle: string };
+type Projet = {
+  id: string;
+  code: string;
+  libelle: string;
+  date_ouverture?: string | null;
+  date_debut_preparation?: string | null;
+  date_debut_execution?: string | null;
+  date_fin?: string | null;
+  clos?: boolean;
+};
 
 function ligneVide(): LigneAssistee {
   return { compteId: "", debit: 0, credit: 0, devise: "USD" };
@@ -90,7 +104,17 @@ export function SaisieAssisteeClient({
     classe?: number;
     sens_solde?: string | null;
   }[];
-  axes: { id: string; code: string; libelle: string; type_axe: string }[];
+  axes: {
+    id: string;
+    code: string;
+    libelle: string;
+    type_axe: string;
+    clos?: boolean;
+    date_ouverture?: string | null;
+    date_debut_preparation?: string | null;
+    date_debut_execution?: string | null;
+    date_fin?: string | null;
+  }[];
   projetBailleurs?: { axe_projet_id: string; axe_bailleur_id: string }[];
   tiers?: {
     id: string;
@@ -132,6 +156,7 @@ export function SaisieAssisteeClient({
     compte_prefixe: string;
     axe_projet_id: string | null;
     type_ligne?: string | null;
+    phase_projet?: string | null;
   }[];
   modeles: { id: string; code: string; libelle: string; journal_code: string }[];
   abonnements: {
@@ -230,6 +255,7 @@ export function SaisieAssisteeClient({
   const [pieceJointeBase64, setPieceJointeBase64] = useState("");
 
   const projetDefaut = useMemo(() => axeProjetId || projets[0]?.id || "", [axeProjetId, projets]);
+  const projetChoisi = projets.find((p) => p.id === projetDefaut);
   const lignesProjet = useMemo(
     () =>
       lignesProposeesPourSaisie({
@@ -240,12 +266,36 @@ export function SaisieAssisteeClient({
           compte_prefixe: l.compte_prefixe,
           axe_projet_id: l.axe_projet_id,
           type_ligne: l.type_ligne,
+          phase_projet: l.phase_projet,
           actif: true,
         })),
         axeProjetId: projetDefaut,
         porteSaisie: achatCredit ? "ACHAT" : porteChoisie,
+      }).filter((l) => {
+        if (onglet === "lot") return true;
+        if (typeLigneEnregistre(l) !== "depense") return true;
+        if (
+          !projetChoisi?.date_debut_preparation ||
+          !projetChoisi.date_debut_execution
+        ) {
+          return true;
+        }
+        return depensePhasePermiseADate({
+          dateEcriture,
+          dateDebutPreparation: projetChoisi.date_debut_preparation,
+          dateDebutExecution: projetChoisi.date_debut_execution,
+          phaseLigne: l.phase_projet,
+        });
       }),
-    [budgetLignes, projetDefaut, achatCredit, porteChoisie]
+    [
+      budgetLignes,
+      projetDefaut,
+      achatCredit,
+      porteChoisie,
+      projetChoisi,
+      dateEcriture,
+      onglet,
+    ]
   );
   const ligneDefaut = lignesProjet.some((l) => l.id === budgetLigneId)
     ? budgetLigneId
@@ -460,6 +510,9 @@ export function SaisieAssisteeClient({
             ))}
           </select>
         </label>
+        {projetChoisi ? (
+          <p className="page-sub">{phraseDatesProjet(projetChoisi, dateEcriture)}</p>
+        ) : null}
         <label>
           Ligne budgétaire
           <select
@@ -471,6 +524,9 @@ export function SaisieAssisteeClient({
             {lignesProjet.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.code} — {l.libelle} · {libelleTypeLigne(typeLigneEnregistre(l))}
+                {typeLigneEnregistre(l) === "depense"
+                  ? ` · ${libellePhaseProjet(budgetLignes.find((b) => b.id === l.id)?.phase_projet)}`
+                  : ""}
               </option>
             ))}
           </select>
@@ -931,6 +987,9 @@ export function SaisieAssisteeClient({
                   ))}
                 </select>
               </label>
+              {projetChoisi ? (
+                <p className="page-sub">{phraseDatesProjet(projetChoisi)}</p>
+              ) : null}
               <label>
                 Ligne budgétaire
                 <select
@@ -942,6 +1001,9 @@ export function SaisieAssisteeClient({
                   {lignesProjet.map((l) => (
                     <option key={l.id} value={l.id}>
                       {l.code} — {l.libelle} · {libelleTypeLigne(typeLigneEnregistre(l))}
+                      {typeLigneEnregistre(l) === "depense"
+                        ? ` · ${libellePhaseProjet(budgetLignes.find((b) => b.id === l.id)?.phase_projet)}`
+                        : ""}
                     </option>
                   ))}
                 </select>
@@ -998,6 +1060,9 @@ export function SaisieAssisteeClient({
                   ))}
                 </select>
               </label>
+              {projetChoisi ? (
+                <p className="page-sub">{phraseDatesProjet(projetChoisi, dateEcriture)}</p>
+              ) : null}
               <label>
                 Ligne budgétaire
                 <select
@@ -1009,6 +1074,9 @@ export function SaisieAssisteeClient({
                   {lignesProjet.map((l) => (
                     <option key={l.id} value={l.id}>
                       {l.code} — {l.libelle} · {libelleTypeLigne(typeLigneEnregistre(l))}
+                      {typeLigneEnregistre(l) === "depense"
+                        ? ` · ${libellePhaseProjet(budgetLignes.find((b) => b.id === l.id)?.phase_projet)}`
+                        : ""}
                     </option>
                   ))}
                 </select>

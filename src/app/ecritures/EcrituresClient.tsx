@@ -27,6 +27,11 @@ import {
 } from "@/lib/fonds-prealables";
 import { libelleCompteChoix } from "@/lib/compte-hierarchie";
 import {
+  depensePhasePermiseADate,
+  libellePhaseProjet,
+  phraseDatesProjet,
+} from "@/lib/projet-periode";
+import {
   isCompteFondsAdmin,
   isCompteQuotePart702,
   isCompteRessource,
@@ -178,7 +183,18 @@ function DispoTresoLignes({
 }
 
 type Journal = { code: string; libelle: string };
-type Axe = { id: string; code: string; libelle: string; type_axe: string };
+type Axe = {
+  id: string;
+  code: string;
+  libelle: string;
+  type_axe: string;
+  clos?: boolean;
+  date_ouverture?: string | null;
+  date_debut_preparation?: string | null;
+  date_debut_execution?: string | null;
+  date_fin?: string | null;
+};
+
 type Ecriture = {
   id: string;
   numero: number;
@@ -282,6 +298,7 @@ export function EcrituresClient({
     compte_prefixe: string;
     axe_projet_id: string | null;
     type_ligne?: string | null;
+    phase_projet?: string | null;
   }[];
   tauxAchatUsdInitial?: number | null;
   tauxVenteUsdInitial?: number | null;
@@ -493,23 +510,41 @@ export function EcrituresClient({
     comptes.find((c) => c.numero === numero)?.id || "";
   const compteContrepartie =
     comptes.find((c) => c.id === (achatCredit ? compteCreditId : compteReglementId)) || null;
-  const lignesBudgetProjet = useMemo(
-    () =>
-      lignesProposeesPourSaisie({
-        lignes: budgetLignes.map((l) => ({
-          id: l.id,
-          code: l.code,
-          libelle: l.libelle,
-          compte_prefixe: l.compte_prefixe,
-          axe_projet_id: l.axe_projet_id,
-          type_ligne: l.type_ligne,
-          actif: true,
-        })),
-        axeProjetId,
-        porteSaisie: achatCredit ? "ACHAT" : porteSaisie,
-      }),
-    [budgetLignes, axeProjetId, achatCredit, porteSaisie]
-  );
+  const lignesBudgetProjet = useMemo(() => {
+    const projet = axes.find((a) => a.id === axeProjetId);
+    return lignesProposeesPourSaisie({
+      lignes: budgetLignes.map((l) => ({
+        id: l.id,
+        code: l.code,
+        libelle: l.libelle,
+        compte_prefixe: l.compte_prefixe,
+        axe_projet_id: l.axe_projet_id,
+        type_ligne: l.type_ligne,
+        phase_projet: l.phase_projet,
+        actif: true,
+      })),
+      axeProjetId,
+      porteSaisie: achatCredit ? "ACHAT" : porteSaisie,
+    }).filter((l) => {
+      if (typeLigneEnregistre(l) !== "depense") return true;
+      if (!projet?.date_debut_preparation || !projet.date_debut_execution) {
+        return true;
+      }
+      return depensePhasePermiseADate({
+        dateEcriture,
+        dateDebutPreparation: projet.date_debut_preparation,
+        dateDebutExecution: projet.date_debut_execution,
+        phaseLigne: l.phase_projet,
+      });
+    });
+  }, [
+    budgetLignes,
+    axeProjetId,
+    achatCredit,
+    porteSaisie,
+    axes,
+    dateEcriture,
+  ]);
   const receptionRessources = porteSaisie === "ENTREE";
   const typeTiersContrepartie = String(compteContrepartie?.numero || "").startsWith("40")
     ? "fournisseur"
@@ -535,7 +570,9 @@ export function EcrituresClient({
     () =>
       axes.filter(
         (a) =>
-          a.type_axe === "projet" && projetAUnBailleur(projetBailleurs, a.id)
+          a.type_axe === "projet" &&
+          !a.clos &&
+          projetAUnBailleur(projetBailleurs, a.id)
       ),
     [axes, projetBailleurs]
   );
@@ -1951,6 +1988,14 @@ export function EcrituresClient({
                     <Link href="/parametres-projets">Paramètres → Projets</Link>
                   </span>
                 ) : null}
+                {axeProjetId ? (
+                  <span className="page-sub">
+                    {phraseDatesProjet(
+                      axes.find((a) => a.id === axeProjetId),
+                      dateEcriture
+                    )}
+                  </span>
+                ) : null}
               </label>
               <label>
                 Ligne budgétaire (obligatoire)
@@ -1967,7 +2012,7 @@ export function EcrituresClient({
                       {typeLigneEnregistre(l) === "ressource"
                         ? " · Ressource"
                         : typeLigneEnregistre(l) === "depense"
-                          ? " · Dépense"
+                          ? ` · Dépense · ${libellePhaseProjet(l.phase_projet)}`
                           : " · Type à préciser"}
                     </option>
                   ))}

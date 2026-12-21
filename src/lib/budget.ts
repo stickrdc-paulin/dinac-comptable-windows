@@ -2,6 +2,7 @@ import { query } from "./db";
 import { AXE_PROJET_SEED_CODE } from "./axes-constants";
 import { rattacherEcrituresSansLigneBudget } from "./budget-rattachement";
 import { idsProjetsRestriction, projetAutorise } from "./droits-projets";
+import { phaseBudgetDemandee } from "./projet-periode";
 import {
   codeBudgetDepuisLibelle,
   harmoniserPrefixeBudget,
@@ -22,6 +23,7 @@ export type BudgetLigne = {
   montant_previsionnel: number;
   montant_previsionnel_usd: number;
   type_ligne: TypeLigneBudget | null;
+  phase_projet?: "preparation" | "execution" | null;
   /** App. 22 (d) engagement complémentaire (commandes). */
   montant_engagement: number;
   axe_projet_id: string | null;
@@ -129,6 +131,7 @@ export async function listBudgetLignes(exerciceId: string) {
     montant_previsionnel: string;
     montant_previsionnel_usd: string;
     type_ligne: string | null;
+    phase_projet: string | null;
     montant_engagement: string;
     axe_projet_id: string | null;
     axe_fonds_id: string | null;
@@ -142,6 +145,7 @@ export async function listBudgetLignes(exerciceId: string) {
             b.montant_previsionnel::text,
             COALESCE(b.montant_previsionnel_usd, 0)::text AS montant_previsionnel_usd,
             b.type_ligne,
+            b.phase_projet,
             COALESCE(b.montant_engagement, 0)::text AS montant_engagement,
             b.axe_projet_id, b.axe_fonds_id,
             b.axe_bailleur_id, b.actif,
@@ -173,6 +177,10 @@ export async function listBudgetLignes(exerciceId: string) {
       compte_prefixe: r.compte_prefixe,
       montant_previsionnel: Number(r.montant_previsionnel),
       montant_previsionnel_usd: Number(r.montant_previsionnel_usd || 0),
+      phase_projet:
+        r.phase_projet === "preparation" || r.phase_projet === "execution"
+          ? r.phase_projet
+          : null,
       type_ligne: typeLigneEnregistre(
         {
           type_ligne: r.type_ligne,
@@ -211,8 +219,8 @@ async function seedBudgetPourProjet(exerciceId: string, projetId: string) {
   for (const s of SEED_LIGNES) {
     await query(
       `INSERT INTO budget_lignes
-         (exercice_id, code, libelle, compte_prefixe, montant_previsionnel, montant_previsionnel_usd, type_ligne, axe_projet_id)
-       SELECT $1, $2, $3, $4, $5, 0, $7, $6
+         (exercice_id, code, libelle, compte_prefixe, montant_previsionnel, montant_previsionnel_usd, type_ligne, axe_projet_id, phase_projet)
+       SELECT $1, $2, $3, $4, $5, 0, $7, $6, $8
        WHERE NOT EXISTS (
          SELECT 1 FROM budget_lignes
          WHERE exercice_id = $1 AND code = $2 AND axe_projet_id = $6
@@ -225,6 +233,7 @@ async function seedBudgetPourProjet(exerciceId: string, projetId: string) {
         s.montant,
         projetId,
         typeLigneDepuisCompte(s.compte_prefixe),
+        typeLigneDepuisCompte(s.compte_prefixe) === "depense" ? "execution" : null,
       ]
     );
   }
@@ -246,6 +255,14 @@ export async function ensureBudgetSeed(exerciceId: string) {
     }
   }
   await harmoniserLignesBudgetOhada(exerciceId);
+  await query(
+    `UPDATE budget_lignes
+     SET phase_projet = 'execution'
+     WHERE exercice_id = $1
+       AND type_ligne = 'depense'
+       AND phase_projet IS NULL`,
+    [exerciceId]
+  );
   await rattacherEcrituresSansLigneBudget(exerciceId);
 }
 
@@ -306,14 +323,16 @@ async function assertAxeType(
   id: string,
   expected: "projet" | "fonds" | "bailleur"
 ) {
-  const res = await query<{ type_axe: string; actif: boolean }>(
-    `SELECT type_axe, actif FROM axes_analytiques WHERE id = $1`,
+  const res = await query<{ type_axe: string; actif: boolean; clos: boolean }>(
+    `SELECT type_axe, actif, COALESCE(clos, FALSE) AS clos
+     FROM axes_analytiques WHERE id = $1`,
     [id]
   );
   const row = res.rows[0];
   if (!row) throw new Error("AXE_INTROUVABLE");
   if (row.type_axe !== expected) throw new Error("AXE_TYPE_INVALIDE");
   if (!row.actif) throw new Error("AXE_INACTIF");
+  if (expected === "projet" && row.clos) throw new Error("PROJET_CLOS");
 }
 
 async function codeBudgetLibre(
@@ -355,6 +374,7 @@ export async function upsertBudgetLigne(input: {
   montantPrevisionnel: number;
   montantPrevisionnelUsd?: number;
   typeLigne?: string | null;
+  phaseProjet?: string | null;
   montantEngagement?: number;
   axeProjetId?: string | null;
   axeFondsId?: string | null;
@@ -374,6 +394,11 @@ export async function upsertBudgetLigne(input: {
   }
   if (!typeChoisi) {
     throw new Error("TYPE_LIGNE_REQUIS");
+  }
+  const phaseProjet =
+    typeChoisi === "depense" ? phaseBudgetDemandee(input.phaseProjet) : null;
+  if (typeChoisi === "depense" && !phaseProjet) {
+    throw new Error("PHASE_PROJET_REQUISE");
   }
   if (!(montant >= 0) || Number.isNaN(montant)) {
     throw new Error("MONTANT_INVALIDE");
@@ -496,6 +521,7 @@ export async function upsertBudgetLigne(input: {
          axe_fonds_id = $10,
          axe_bailleur_id = $11,
          actif = COALESCE($12, actif),
+         phase_projet = $13,
          modifie_le = NOW()
        WHERE id = $1
        RETURNING id`,
@@ -512,6 +538,7 @@ export async function upsertBudgetLigne(input: {
         fonds,
         bailleur,
         input.actif ?? null,
+        phaseProjet,
       ]
     );
     if (!res.rows[0]) throw new Error("LIGNE_INTROUVABLE");
@@ -538,8 +565,8 @@ export async function upsertBudgetLigne(input: {
     `INSERT INTO budget_lignes
        (exercice_id, code, libelle, compte_prefixe, montant_previsionnel,
         montant_previsionnel_usd, type_ligne, montant_engagement, axe_projet_id,
-        axe_fonds_id, axe_bailleur_id, actif)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12, TRUE))
+        axe_fonds_id, axe_bailleur_id, actif, phase_projet)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12, TRUE), $13)
      RETURNING id`,
     [
       input.exerciceId,
@@ -554,6 +581,7 @@ export async function upsertBudgetLigne(input: {
       fonds,
       bailleur,
       input.actif ?? true,
+      phaseProjet,
     ]
   );
   return res.rows[0].id;

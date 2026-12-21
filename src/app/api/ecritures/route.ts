@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { messageErreurPeriode } from "@/lib/projet-periode";
 import { getCurrentUser } from "@/lib/auth";
 import { canEcrireDirectement } from "@/lib/roles";
 import { createEcritureEquilibree } from "@/lib/accounting";
@@ -288,6 +289,13 @@ export async function POST(req: Request) {
       erreur = `Écriture refusée : le compte ${msg.slice("COMPTE_INACTIF:".length)} est inactif — le réactiver avant saisie (sinon le bilan se déséquilibre).`;
     } else if (msg.startsWith("COMPTE_HORS_BILAN:")) {
       erreur = `Écriture refusée : le compte ${msg.slice("COMPTE_HORS_BILAN:".length)} est hors périmètre bilan (classes 1–7).`;
+    } else if (
+      msg.includes(":") &&
+      /^(DATES_PROJET_REQUISES|PREPARATION_AVANT_OUVERTURE|EXECUTION_AVANT_PREPARATION|FIN_AVANT_EXECUTION|FIN_AVANT_OUVERTURE|PROJET_CLOS|DATE_HORS_PERIODE_PROJET|PROJET_PERIODE_TERMINEE|PHASE_DEPENSE_REQUISE|DEPENSE_AVANT_PREPARATION|DEPENSE_PREPARATION_APRES_EXECUTION|DEPENSE_EXECUTION_AVANT_DEBUT):/.test(
+        msg
+      )
+    ) {
+      erreur = messageErreurPeriode(msg);
     } else if (msg.startsWith("DATE_HORS_EXERCICE:")) {
       const parts = msg.split(":");
       const code = parts[1] || "";

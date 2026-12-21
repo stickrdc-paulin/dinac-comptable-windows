@@ -90,8 +90,22 @@ export default async function SaisieAssisteePage({
       query<{ code: string; libelle: string }>(
         `SELECT code, libelle FROM journaux ORDER BY code`
       ),
-      query<{ id: string; code: string; libelle: string; type_axe: string }>(
-        `SELECT id, code, libelle, type_axe FROM axes_analytiques
+      query<{
+        id: string;
+        code: string;
+        libelle: string;
+        type_axe: string;
+        date_ouverture: string | null;
+        date_debut_preparation: string | null;
+        date_debut_execution: string | null;
+        date_fin: string | null;
+        clos: boolean;
+      }>(
+        `SELECT id, code, libelle, type_axe,
+                date_ouverture::text, date_debut_preparation::text,
+                date_debut_execution::text, date_fin::text,
+                COALESCE(clos, FALSE) AS clos
+         FROM axes_analytiques
          WHERE actif = TRUE ORDER BY type_axe, code`
       ),
       query<{
@@ -315,7 +329,9 @@ export default async function SaisieAssisteePage({
           numero: c.numero,
           libelle: c.libelle,
         }))}
-        projets={axesVisibles.filter((a) => a.type_axe === "projet")}
+        projets={axesVisibles.filter(
+          (a) => a.type_axe === "projet" && !a.clos
+        )}
         budgetLignes={budgetLignes
           .filter((l) => l.actif && l.axe_projet_id)
           .map((l) => ({
@@ -325,6 +341,7 @@ export default async function SaisieAssisteePage({
             compte_prefixe: l.compte_prefixe,
             axe_projet_id: l.axe_projet_id,
             type_ligne: l.type_ligne,
+            phase_projet: l.phase_projet,
           }))}
         modeles={modeles.rows}
         abonnements={abonnements.rows}

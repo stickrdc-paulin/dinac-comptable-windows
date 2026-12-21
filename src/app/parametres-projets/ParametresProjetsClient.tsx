@@ -14,7 +14,27 @@ type AxeProjet = {
   libelle: string;
   type_axe: string;
   actif: boolean;
+  date_ouverture?: string | null;
+  date_debut_preparation?: string | null;
+  date_debut_execution?: string | null;
+  date_fin?: string | null;
+  clos?: boolean;
+  date_cloture?: string | null;
 };
+
+type ProrogationProjet = {
+  id: string;
+  axe_projet_id: string;
+  ancienne_date_fin: string;
+  nouvelle_date_fin: string;
+  motif: string;
+  utilisateur_nom: string | null;
+  cree_le: string;
+};
+
+function dateAffichee(raw: string | null | undefined) {
+  return raw || "à saisir";
+}
 
 type LienProjetBailleur = {
   axe_projet_id: string;
@@ -74,24 +94,37 @@ export function ParametresProjetsClient({
   soldes: soldesInitial,
   bailleurs,
   liens: liensInit,
+  prorogations: prorogationsInit,
   canWrite,
   exerciceCode,
+  aujourdhui,
 }: {
   axes: AxeProjet[];
   soldes: Record<string, SoldesFonds>;
   bailleurs: AxeProjet[];
   liens: LienProjetBailleur[];
+  prorogations: ProrogationProjet[];
   canWrite: boolean;
   exerciceCode: string;
+  aujourdhui: string;
 }) {
   const router = useRouter();
   const [axes, setAxes] = useState(initial);
   const [soldes, setSoldes] = useState(soldesInitial);
   const [liens, setLiens] = useState(liensInit);
+  const [prorogations, setProrogations] = useState(prorogationsInit);
   const [editId, setEditId] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [libelle, setLibelle] = useState("");
   const [actif, setActif] = useState(true);
+  const [dateOuverture, setDateOuverture] = useState("");
+  const [dateDebutPreparation, setDateDebutPreparation] = useState("");
+  const [dateDebutExecution, setDateDebutExecution] = useState("");
+  const [dateFin, setDateFin] = useState("");
+  const [dateFinFigee, setDateFinFigee] = useState(false);
+  const [prorogerId, setProrogerId] = useState<string | null>(null);
+  const [nouvelleDateFin, setNouvelleDateFin] = useState("");
+  const [motifProrogation, setMotifProrogation] = useState("");
   const [bailleurIds, setBailleurIds] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
@@ -125,6 +158,14 @@ export function ParametresProjetsClient({
           return n?.disponibleCdf ?? 0;
         case "dispoUsd":
           return n?.disponibleUsd ?? 0;
+        case "ouverture":
+          return a.date_ouverture || "";
+        case "preparation":
+          return a.date_debut_preparation || "";
+        case "execution":
+          return a.date_debut_execution || "";
+        case "fin":
+          return a.date_fin || "";
         case "actif":
           return a.actif;
         default:
@@ -153,6 +194,10 @@ export function ParametresProjetsClient({
     setLiens(liensInit);
   }, [liensInit]);
 
+  useEffect(() => {
+    setProrogations(prorogationsInit);
+  }, [prorogationsInit]);
+
   const bailleursActifs = bailleurs.filter((b) => b.actif);
 
   function idsBailleursProjet(projetId: string) {
@@ -178,6 +223,11 @@ export function ParametresProjetsClient({
     setCode("");
     setLibelle("");
     setActif(true);
+    setDateOuverture("");
+    setDateDebutPreparation("");
+    setDateDebutExecution("");
+    setDateFin("");
+    setDateFinFigee(false);
     setBailleurIds([]);
   }
 
@@ -186,6 +236,11 @@ export function ParametresProjetsClient({
     setCode(a.code);
     setLibelle(a.libelle);
     setActif(a.actif);
+    setDateOuverture(a.date_ouverture || "");
+    setDateDebutPreparation(a.date_debut_preparation || "");
+    setDateDebutExecution(a.date_debut_execution || "");
+    setDateFin(a.date_fin || "");
+    setDateFinFigee(Boolean(a.date_fin));
     setBailleurIds(idsBailleursProjet(a.id));
     setMsg("");
     setErreur("");
@@ -208,6 +263,10 @@ export function ParametresProjetsClient({
           libelle,
           actif,
           bailleurIds,
+          dateOuverture,
+          dateDebutPreparation,
+          dateDebutExecution,
+          dateFin,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -265,6 +324,41 @@ export function ParametresProjetsClient({
     }
   }
 
+  async function soumettreProrogation(e: FormEvent) {
+    e.preventDefault();
+    if (!canWrite || busy || !prorogerId) return;
+    setBusy(true);
+    setMsg("");
+    setErreur("");
+    try {
+      const res = await fetch("/api/projets/proroger", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          axeProjetId: prorogerId,
+          nouvelleDateFin,
+          motif: motifProrogation,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(data.erreur || "Prorogation refusée.");
+        return;
+      }
+      if (Array.isArray(data.axes)) setAxes(data.axes);
+      if (Array.isArray(data.prorogations)) setProrogations(data.prorogations);
+      setMsg("Projet prorogé. La date d’ouverture n’a pas changé.");
+      setProrogerId(null);
+      setNouvelleDateFin("");
+      setMotifProrogation("");
+      router.refresh();
+    } catch {
+      setErreur("Erreur réseau.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <div className="panel">
@@ -304,6 +398,22 @@ export function ParametresProjetsClient({
             bailleurs se créent dans{" "}
             <Link href="/parametres-bailleurs">Paramètres → Bailleurs</Link>.
             Les fonds propres passent par <strong>BAIL-DINAC</strong>.
+          </li>
+          <li>
+            Chaque projet a une date d’ouverture, un début de préparation, un
+            début d’exécution et une date de fin. La préparation commence au
+            plus tôt à l’ouverture et se termine au début d’exécution.
+          </li>
+          <li>
+            Avant le début d’exécution, les fonds peuvent être reçus. Seules
+            les dépenses de préparation sont permises. Une dépense d’exécution
+            est refusée. À partir du début d’exécution, les dépenses
+            d’exécution sont permises, dans la période du projet.
+          </li>
+          <li>
+            La prorogation n’est possible que si le jour, à Lubumbashi, est
+            encore avant ou égal à la date de fin. La date d’ouverture ne
+            change pas. Les montants restent en USD et CDF natifs.
           </li>
         </ol>
       </div>
@@ -352,6 +462,48 @@ export function ParametresProjetsClient({
                 onChange={(e) => setActif(e.target.checked)}
               />
               Actif (visible dans les listes)
+            </label>
+            <label>
+              Date d’ouverture
+              <input
+                type="date"
+                value={dateOuverture}
+                onChange={(e) => setDateOuverture(e.target.value)}
+                required
+              />
+            </label>
+            <label>
+              Début de préparation
+              <input
+                type="date"
+                value={dateDebutPreparation}
+                onChange={(e) => setDateDebutPreparation(e.target.value)}
+                required
+              />
+            </label>
+            <label>
+              Début d’exécution
+              <input
+                type="date"
+                value={dateDebutExecution}
+                onChange={(e) => setDateDebutExecution(e.target.value)}
+                required
+              />
+            </label>
+            <label>
+              Date de fin
+              <input
+                type="date"
+                value={dateFin}
+                onChange={(e) => setDateFin(e.target.value)}
+                required
+                disabled={dateFinFigee}
+                title={
+                  dateFinFigee
+                    ? "La date de fin déjà enregistrée se change par une prorogation."
+                    : "Date de fin du projet"
+                }
+              />
             </label>
           </div>
           <fieldset style={{ marginTop: "0.75rem" }}>
@@ -439,6 +591,10 @@ export function ParametresProjetsClient({
             entetes={[
               "code",
               "libelle",
+              "ouverture",
+              "preparation",
+              "execution",
+              "fin",
               "recus_usd",
               "recus_cdf",
               "utilises_usd",
@@ -446,12 +602,17 @@ export function ParametresProjetsClient({
               "dispo_usd",
               "dispo_cdf",
               "actif",
+              "clos",
             ]}
             lignes={triProjets.lignesTriees.map((a) => {
               const n = soldesOf(soldes, a.id).natif;
               return [
                 a.code,
                 a.libelle,
+                dateAffichee(a.date_ouverture),
+                dateAffichee(a.date_debut_preparation),
+                dateAffichee(a.date_debut_execution),
+                dateAffichee(a.date_fin),
                 money(n?.recusUsd ?? 0, "USD"),
                 money(n?.recusCdf ?? 0, "CDF"),
                 money(n?.utilisesUsd ?? 0, "USD"),
@@ -459,6 +620,7 @@ export function ParametresProjetsClient({
                 money(n?.disponibleUsd ?? 0, "USD"),
                 money(n?.disponibleCdf ?? 0, "CDF"),
                 a.actif ? "oui" : "non",
+                a.clos ? "oui" : "non",
               ];
             })}
           />
@@ -477,6 +639,34 @@ export function ParametresProjetsClient({
                 Libellé
               </ThTri>
               <th>Bailleurs</th>
+              <ThTri
+                cle="ouverture"
+                tri={triProjets.tri}
+                onTri={triProjets.changerTri}
+              >
+                Ouverture
+              </ThTri>
+              <ThTri
+                cle="preparation"
+                tri={triProjets.tri}
+                onTri={triProjets.changerTri}
+              >
+                Préparation
+              </ThTri>
+              <ThTri
+                cle="execution"
+                tri={triProjets.tri}
+                onTri={triProjets.changerTri}
+              >
+                Exécution
+              </ThTri>
+              <ThTri
+                cle="fin"
+                tri={triProjets.tri}
+                onTri={triProjets.changerTri}
+              >
+                Fin
+              </ThTri>
               <ThTri
                 cle="recusUsd"
                 tri={triProjets.tri}
@@ -553,6 +743,13 @@ export function ParametresProjetsClient({
                       <span className="muted">aucun — non opérationnel</span>
                     )}
                   </td>
+                  <td>{dateAffichee(a.date_ouverture)}</td>
+                  <td>{dateAffichee(a.date_debut_preparation)}</td>
+                  <td>{dateAffichee(a.date_debut_execution)}</td>
+                  <td>
+                    {dateAffichee(a.date_fin)}
+                    {a.clos ? " · clos" : ""}
+                  </td>
                   <td className="num">{money(n?.recusUsd ?? 0, "USD")}</td>
                   <td className="num" title={s.sourceDecaisses}>
                     {money(n?.recusCdf ?? 0, "CDF")}
@@ -587,10 +784,26 @@ export function ParametresProjetsClient({
                         className="btn secondary"
                         type="button"
                         onClick={() => charger(a)}
-                        disabled={busy}
+                        disabled={busy || Boolean(a.clos)}
                       >
                         Modifier
                       </button>{" "}
+                      {!a.clos && a.date_fin && aujourdhui <= a.date_fin ? (
+                        <button
+                          className="btn secondary"
+                          type="button"
+                          onClick={() => {
+                            setProrogerId(a.id);
+                            setNouvelleDateFin("");
+                            setMotifProrogation("");
+                            setMsg("");
+                            setErreur("");
+                          }}
+                          disabled={busy}
+                        >
+                          Proroger
+                        </button>
+                      ) : null}{" "}
                       <button
                         className="btn secondary"
                         type="button"
@@ -608,9 +821,91 @@ export function ParametresProjetsClient({
             })}
             {axes.length === 0 ? (
               <tr>
-                <td colSpan={canWrite ? 11 : 10} className="muted">
+                <td colSpan={canWrite ? 16 : 15} className="muted">
                   Aucun projet — créez-en un ou laissez le seed PRJ-DN03 se
                   créer au démarrage.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+
+      {canWrite && prorogerId ? (
+        <form className="panel" onSubmit={soumettreProrogation}>
+          <h2>Proroger le projet</h2>
+          <p className="page-sub">
+            La prorogation est possible seulement avant la date de fin. La date
+            d’ouverture, le début de préparation et le début d’exécution restent
+            inchangés. Aucun montant n’est converti.
+          </p>
+          <div className="grid-form">
+            <label>
+              Nouvelle date de fin
+              <input
+                type="date"
+                value={nouvelleDateFin}
+                onChange={(e) => setNouvelleDateFin(e.target.value)}
+                required
+              />
+            </label>
+            <label>
+              Motif
+              <input
+                value={motifProrogation}
+                onChange={(e) => setMotifProrogation(e.target.value)}
+                required
+                maxLength={400}
+              />
+            </label>
+          </div>
+          <div style={{ marginTop: "0.75rem", display: "flex", gap: "0.5rem" }}>
+            <button className="btn" type="submit" disabled={busy}>
+              Enregistrer la prorogation
+            </button>
+            <button
+              className="btn secondary"
+              type="button"
+              onClick={() => setProrogerId(null)}
+              disabled={busy}
+            >
+              Annuler
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      <div className="panel">
+        <h2>Historique des prorogations</h2>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Projet</th>
+              <th>Ancienne fin</th>
+              <th>Nouvelle fin</th>
+              <th>Motif</th>
+              <th>Utilisateur</th>
+              <th>Date du geste</th>
+            </tr>
+          </thead>
+          <tbody>
+            {prorogations.map((p) => {
+              const projet = axes.find((a) => a.id === p.axe_projet_id);
+              return (
+                <tr key={p.id}>
+                  <td>{projet?.code || p.axe_projet_id}</td>
+                  <td>{p.ancienne_date_fin}</td>
+                  <td>{p.nouvelle_date_fin}</td>
+                  <td>{p.motif}</td>
+                  <td>{p.utilisateur_nom || "à saisir"}</td>
+                  <td>{String(p.cree_le || "").slice(0, 10)}</td>
+                </tr>
+              );
+            })}
+            {prorogations.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="muted">
+                  Aucune prorogation enregistrée.
                 </td>
               </tr>
             ) : null}

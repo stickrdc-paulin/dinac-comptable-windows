@@ -12,6 +12,7 @@ import { assertCanalJournal, type CanalEcriture } from "./canal-journal";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { assertLigneBudgetSaisie } from "./budget-saisie";
 import { assertSaisieProjetBailleur } from "./projet-bailleurs";
+import { assertEcriturePeriodeProjet } from "./projet-periode-db";
 import {
   isBalanced as sycebnlIsBalanced,
   roundMoney as sycebnlRoundMoney,
@@ -129,6 +130,8 @@ export async function createEcritureEquilibree(input: {
    * Le solde USD reste en USD. Journaux encore ouverts.
    */
   reevaluationDevises?: boolean;
+  /** Pièces de clôture de projet : période encore contrôlée, projet pas encore marqué clos. */
+  clotureProjet?: boolean;
   /**
    * Exercice cible des reports à-nouveaux, encore fermé tant que
    * les reports ne sont pas tous écrits.
@@ -196,6 +199,18 @@ export async function createEcritureEquilibree(input: {
         axeProjetId: input.axeProjetId,
         axeBailleurId: input.axeBailleurId,
         exigerBailleur: Boolean(input.requireBudgetLigne),
+      });
+      await assertEcriturePeriodeProjet({
+        axeProjetId: input.axeProjetId,
+        dateEcriture,
+        budgetLigneId: input.budgetLigneId,
+        lignes: (input.lignes || []).map((l) => ({
+          compteId: l.compteId,
+          debit: Number(l.debit || 0),
+          credit: Number(l.credit || 0),
+          axeProjetId: l.axeProjetId,
+        })),
+        clotureProjet: Boolean(input.clotureProjet),
       });
     }
 
@@ -1001,6 +1016,24 @@ async function insererOdQuotePart(
   if (!opts.axeProjetId) {
     throw new Error("AXE_PROJET_REQUIS");
   }
+  await assertEcriturePeriodeProjet({
+    axeProjetId: opts.axeProjetId,
+    dateEcriture: opts.dateEcriture,
+    lignes: [
+      {
+        compteId: opts.compteDebitId,
+        debit: opts.montant,
+        credit: 0,
+        axeProjetId: opts.axeProjetId,
+      },
+      {
+        compteId: opts.compteCreditId,
+        debit: 0,
+        credit: opts.montant,
+        axeProjetId: opts.axeProjetId,
+      },
+    ],
+  });
   const numOd = await q<{ n: number }>(
     `SELECT COALESCE(MAX(numero), 0) + 1 AS n
      FROM ecritures

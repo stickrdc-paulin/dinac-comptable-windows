@@ -9,6 +9,7 @@ import {
   idsProjetsRestriction,
   projetAutorise,
 } from "@/lib/droits-projets";
+import { messageDatesProjet } from "@/lib/projet-periode";
 
 export {
   AXE_BAILLEUR_DINAC_CODE,
@@ -23,6 +24,12 @@ export type AxeAnalytique = {
   type_axe: "projet" | "fonds" | "bailleur";
   actif: boolean;
   cree_le?: string;
+  date_ouverture?: string | null;
+  date_debut_preparation?: string | null;
+  date_debut_execution?: string | null;
+  date_fin?: string | null;
+  clos?: boolean;
+  date_cloture?: string | null;
 };
 
 export type AxeProjetInput = {
@@ -30,7 +37,16 @@ export type AxeProjetInput = {
   code: string;
   libelle: string;
   actif?: boolean;
+  dateOuverture?: string | null;
+  dateDebutPreparation?: string | null;
+  dateDebutExecution?: string | null;
+  dateFin?: string | null;
 };
+
+const COLS_AXE = `id, code, libelle, type_axe, actif, cree_le,
+  date_ouverture::text, date_debut_preparation::text,
+  date_debut_execution::text, date_fin::text,
+  COALESCE(clos, FALSE) AS clos, date_cloture::text`;
 
 export type AxeBailleurInput = {
   id?: string;
@@ -53,7 +69,7 @@ export async function listAxes(opts?: {
   const typeAxe = opts?.typeAxe;
   const actifsSeuls = opts?.actifsSeuls === true;
   const res = await query<AxeAnalytique>(
-    `SELECT id, code, libelle, type_axe, actif, cree_le
+    `SELECT ${COLS_AXE}
      FROM axes_analytiques
      WHERE ($1::text IS NULL OR type_axe = $1)
        AND ($2::boolean IS FALSE OR actif = TRUE)
@@ -81,7 +97,7 @@ function codeBailleurProtege(code: string) {
 export async function getAxeById(id: string) {
   const ids = await idsProjetsRestriction();
   const res = await query<AxeAnalytique>(
-    `SELECT id, code, libelle, type_axe, actif, cree_le
+    `SELECT ${COLS_AXE}
      FROM axes_analytiques WHERE id = $1`,
     [id]
   );
@@ -107,6 +123,15 @@ export async function upsertAxeProjet(input: AxeProjetInput) {
   const code = normalizeCode(input.code);
   const libelle = String(input.libelle || "").trim();
   const actif = input.actif !== false;
+  const dates = {
+    code,
+    dateOuverture: String(input.dateOuverture || "").trim() || null,
+    dateDebutPreparation: String(input.dateDebutPreparation || "").trim() || null,
+    dateDebutExecution: String(input.dateDebutExecution || "").trim() || null,
+    dateFin: String(input.dateFin || "").trim() || null,
+  };
+  const refusDates = messageDatesProjet(dates);
+  if (refusDates) throw new Error(refusDates);
 
   if (!code || !libelle) {
     throw new Error("CODE_LIBELLE_REQUIS");
@@ -120,15 +145,38 @@ export async function upsertAxeProjet(input: AxeProjetInput) {
     if (!existant || existant.type_axe !== "projet") {
       throw new Error("AXE_INTROUVABLE");
     }
+    if (existant.clos) {
+      throw new Error(`PROJET_CLOS:${existant.code}`);
+    }
     if (existant.code === AXE_PROJET_SEED_CODE && code !== AXE_PROJET_SEED_CODE) {
       throw new Error("SEED_CODE_IMMUTABLE");
     }
+    if (
+      existant.date_fin &&
+      dates.dateFin &&
+      dates.dateFin !== existant.date_fin
+    ) {
+      throw new Error("DATE_FIN_PAR_PROROGATION");
+    }
     const res = await query<AxeAnalytique>(
       `UPDATE axes_analytiques
-       SET code = $2, libelle = $3, actif = $4
+       SET code = $2, libelle = $3, actif = $4,
+           date_ouverture = $5::date,
+           date_debut_preparation = $6::date,
+           date_debut_execution = $7::date,
+           date_fin = COALESCE(date_fin, $8::date)
        WHERE id = $1 AND type_axe = 'projet'
-       RETURNING id, code, libelle, type_axe, actif, cree_le`,
-      [input.id, code, libelle, actif]
+       RETURNING ${COLS_AXE}`,
+      [
+        input.id,
+        code,
+        libelle,
+        actif,
+        dates.dateOuverture,
+        dates.dateDebutPreparation,
+        dates.dateDebutExecution,
+        dates.dateFin,
+      ]
     );
     if (!res.rows[0]) throw new Error("AXE_INTROUVABLE");
     return res.rows[0];
@@ -137,27 +185,31 @@ export async function upsertAxeProjet(input: AxeProjetInput) {
   if (code === AXE_PROJET_SEED_CODE) {
     // Réactiver / mettre à jour le seed s’il existe déjà (évite doublon).
     const seed = await query<AxeAnalytique>(
-      `SELECT id, code, libelle, type_axe, actif, cree_le
+      `SELECT ${COLS_AXE}
        FROM axes_analytiques WHERE code = $1`,
       [AXE_PROJET_SEED_CODE]
     );
     if (seed.rows[0]) {
-      const res = await query<AxeAnalytique>(
-        `UPDATE axes_analytiques
-         SET libelle = $2, actif = $3
-         WHERE id = $1
-         RETURNING id, code, libelle, type_axe, actif, cree_le`,
-        [seed.rows[0].id, libelle, actif]
-      );
-      return res.rows[0];
+      return upsertAxeProjet({ ...input, id: seed.rows[0].id });
     }
   }
 
   const res = await query<AxeAnalytique>(
-    `INSERT INTO axes_analytiques (code, libelle, type_axe, actif)
-     VALUES ($1, $2, 'projet', $3)
-     RETURNING id, code, libelle, type_axe, actif, cree_le`,
-    [code, libelle, actif]
+    `INSERT INTO axes_analytiques (
+       code, libelle, type_axe, actif,
+       date_ouverture, date_debut_preparation, date_debut_execution, date_fin
+     )
+     VALUES ($1, $2, 'projet', $3, $4::date, $5::date, $6::date, $7::date)
+     RETURNING ${COLS_AXE}`,
+    [
+      code,
+      libelle,
+      actif,
+      dates.dateOuverture,
+      dates.dateDebutPreparation,
+      dates.dateDebutExecution,
+      dates.dateFin,
+    ]
   );
   return res.rows[0];
 }
@@ -179,7 +231,7 @@ export async function deleteAxeProjet(id: string) {
     const res = await query<AxeAnalytique>(
       `UPDATE axes_analytiques SET actif = FALSE
        WHERE id = $1
-       RETURNING id, code, libelle, type_axe, actif, cree_le`,
+       RETURNING ${COLS_AXE}`,
       [id]
     );
     return { mode: "desactive" as const, axe: res.rows[0] };

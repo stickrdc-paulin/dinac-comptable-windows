@@ -212,6 +212,13 @@ const FAQ = [
           diverses, AN Reports à-nouveaux, plus tout journal créé ensuite.
           Réservé à l’Ordonnateur et au Validateur.
         </p>
+        <p>
+          La <Link href="/cloture-projet">Clôture de projet</Link> est un
+          geste distinct. Elle lit les soldes du projet, USD puis CDF, les
+          fonds non consommés et les engagements, puis écrit les pièces de
+          clôture dans le journal unique. Un projet clos n’accepte plus
+          d’écriture. La consultation reste ouverte.
+        </p>
       </>
     ),
   },
@@ -386,9 +393,19 @@ const FAQ = [
         <p>
           Menu{" "}
           <Link href="/parametres-projets">Paramètres → Projets</Link> :
-          créer un code, un libellé, cocher Actif. Les projets actifs
-          apparaissent ensuite à la saisie, au budget et dans les filtres des
-          états. Le code seed <strong>PRJ-DN03</strong> (DINAC) est protégé.
+          créer un code, un libellé, cocher Actif, et saisir la date
+          d’ouverture, le début de préparation, le début d’exécution et la
+          date de fin. La préparation commence au plus tôt à l’ouverture et
+          se termine au début d’exécution. Avant l’exécution, les fonds
+          peuvent être reçus et seules les dépenses de préparation sont
+          permises. Une dépense d’exécution est refusée avant le début
+          d’exécution. À partir de l’exécution, les dépenses de préparation
+          sont refusées et les dépenses d’exécution sont permises dans la
+          période. La prorogation n’est possible que tant que le jour
+          n’a pas dépassé la date de fin. Les projets actifs apparaissent
+          ensuite à la saisie, au budget et dans les filtres des états. Un
+          projet clos n’apparaît plus à la saisie ; sa consultation reste
+          ouverte. Le code seed <strong>PRJ-DN03</strong> (DINAC) est protégé.
         </p>
       </>
     ),

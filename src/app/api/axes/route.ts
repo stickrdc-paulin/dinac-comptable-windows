@@ -19,6 +19,7 @@ import {
   listProjetBailleurs,
   remplacerBailleursProjet,
 } from "@/lib/projet-bailleurs";
+import { messageErreurPeriode } from "@/lib/projet-periode";
 
 function messageErreur(msg: string) {
   const map: Record<string, string> = {
@@ -32,8 +33,12 @@ function messageErreur(msg: string) {
       "Les codes BAIL-UNESCO et BAIL-DINAC sont réservés et ne peuvent pas être renommés.",
     PROJET_SANS_BAILLEUR:
       "Un projet sans bailleur n’est pas opérationnel. Rattachez au moins un bailleur.",
+    DATE_FIN_PAR_PROROGATION:
+      "La date de fin déjà enregistrée ne se change que par une prorogation, avant la fin.",
   };
-  return map[msg] || msg;
+  if (map[msg]) return map[msg];
+  if (msg.includes(":")) return messageErreurPeriode(msg);
+  return msg;
 }
 
 export async function GET(req: Request) {
@@ -53,7 +58,10 @@ export async function GET(req: Request) {
     const projets = actifs
       ? (
           await query<{ id: string; type_axe: string }>(
-            `SELECT id, code, libelle, type_axe, actif, cree_le
+            `SELECT id, code, libelle, type_axe, actif, cree_le,
+                    date_ouverture::text, date_debut_preparation::text,
+                    date_debut_execution::text, date_fin::text,
+                    COALESCE(clos, FALSE) AS clos, date_cloture::text
              FROM axes_analytiques
              WHERE type_axe = 'projet' AND actif = TRUE
              ORDER BY code`
@@ -208,6 +216,12 @@ export async function POST(req: Request) {
       code: String(body?.code || ""),
       libelle: String(body?.libelle || ""),
       actif,
+      dateOuverture: body?.dateOuverture || body?.date_ouverture || null,
+      dateDebutPreparation:
+        body?.dateDebutPreparation || body?.date_debut_preparation || null,
+      dateDebutExecution:
+        body?.dateDebutExecution || body?.date_debut_execution || null,
+      dateFin: body?.dateFin || body?.date_fin || null,
     });
     if (actif || bailleurIds.filter(Boolean).length) {
       await remplacerBailleursProjet(axe.id, bailleurIds);
