@@ -83,7 +83,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
       "Préparer des écritures au brouillard, sans les écrire directement dans les livres",
       "Créer / modifier des tiers",
       "Module RH bonus : agents et préparation des paiements (uniquement ce module)",
-      "Consulter journaux, grand livre, balance, états, budget (lecture)",
+      "Consulter journaux, grand livre, balance, états, statistiques, budget (lecture)",
       "Lire uniquement les projets affectés par l’administrateur",
     ],
     nePeutPas: [
@@ -100,7 +100,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     peut: [
       "Créer un compte bancaire, importer un relevé CSV",
       "Pointer / dépointer les mouvements bancaires",
-      "Consulter journaux, grand livre, balance, états, budget, tiers et RH (lecture)",
+      "Consulter journaux, grand livre, balance, états, statistiques, budget, tiers et RH (lecture)",
       "Lire uniquement les projets affectés par l’administrateur",
     ],
     nePeutPas: [
@@ -116,7 +116,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     resume: "Lecteur — consultation seule, sans écriture ni préparation RH.",
     peut: [
       "Consulter plan, écritures, journaux, grand livre, balance",
-      "Consulter tiers, banque, RH, états, budget et traçabilité",
+      "Consulter tiers, banque, RH, états, statistiques, budget et traçabilité",
       "Télécharger les exports CSV (lecture)",
       "Lire uniquement les projets affectés par l’administrateur",
     ],

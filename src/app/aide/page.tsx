@@ -192,6 +192,23 @@ const FAQ = [
     ),
   },
   {
+    id: "statistiques",
+    titre: "Où voir les statistiques et évolutions de projet ?",
+    corps: (
+      <>
+        <p>
+          Menu{" "}
+          <Link href="/statistiques">Statistiques et évolutions</Link> :
+          graphiques et tableaux pour l’évaluation de projet. Les montants
+          sortent uniquement des écritures comptabilisées (ressources
+          reçues, dépenses, fonds disponibles, exécution budgétaire). USD
+          puis CDF natifs, sans conversion. Filtres : exercice, période et
+          projet. Les tableaux se trient par clic sur le titre de colonne.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "cloture-exercice",
     titre: "Comment clôturer l’exercice ?",
     corps: (
