@@ -335,6 +335,42 @@ function datalistNumerosComptes(id: string, porte = "") {
   return `<datalist id="${id}">${opts}</datalist>`;
 }
 
+type TiersSaisie = {
+  id?: string;
+  code: string;
+  nom: string;
+  type_tiers: string;
+  actif?: boolean;
+  compte_id?: string | null;
+};
+
+function htmlChoixTiersSaisie(porte: string) {
+  if (porte !== "SORTIE" && porte !== "ENTREE" && porte !== "DIVERSES") return "";
+  const client = porte === "ENTREE";
+  const liste = ((snap?.tiers || []) as TiersSaisie[]).filter((t) => {
+    if (t.actif === false) return false;
+    return client
+      ? t.type_tiers === "client"
+      : t.type_tiers === "fournisseur" || t.type_tiers === "prestataire";
+  });
+  const opts = liste
+    .map((t) => `<option value="${esc(t.id || "")}">${esc(t.code)} — ${esc(t.nom)}</option>`)
+    .join("");
+  return `<div class="grid-2">
+    <div><label>${client ? "Clients enregistrés" : "Fournisseurs enregistrés"}</label>
+    <select name="tiersId" id="liste-tiers"><option value="">Aucun — tiers occasionnel</option>${opts}</select></div>
+    <div><label>Nom occasionnel</label><input name="nomOccasionnel" id="nom-occasionnel" placeholder="Taxi, main-d’œuvre occasionnelle…"/></div>
+    <p class="hint">La liste vient de l’auxiliaire tiers. Le nom occasionnel figure sur la pièce, sans fiche permanente obligatoire.</p>
+  </div>`;
+}
+
+function nomTiersDepuisForm(fd: FormData) {
+  const tiersId = String(fd.get("tiersId") || "").trim();
+  const choisi = ((snap?.tiers || []) as TiersSaisie[]).find((t) => t.id === tiersId);
+  if (choisi) return { tiersId, nom: choisi.nom };
+  return { tiersId: "", nom: String(fd.get("nomOccasionnel") || "").trim() };
+}
+
 function natureCompte(numero: string, classe: number, typeCompte?: string) {
   const n = String(numero || "").replace(/\D/g, "");
   if (n.startsWith("40") || n.startsWith("481")) return "Fournisseur";
@@ -1108,6 +1144,7 @@ function moduleBody(): string {
           <div><label>Devise de la somme</label><select id="devise-saisie"><option value="CDF">CDF</option><option value="USD">USD</option></select></div>
           <div><label>Somme</label><input id="montant" type="number" step="0.01" min="0.01" required placeholder="0,00"/></div>
         </div>
+        ${htmlChoixTiersSaisie(journalPorteSaisie)}
         <p id="eq-hint" class="hint">Débit = crédit dans la devise choisie.</p>
         <input type="hidden" id="taux-usd-cdf" value="${
           ((s as { taux?: { tauxAchatUsd?: number | null } }).taux?.tauxAchatUsd != null
@@ -2492,6 +2529,24 @@ function bindModuleEvents() {
         }
         const compteDebitInfo = (snap?.comptes || []).find((c) => c.id === compteDebit);
         const compteCreditInfo = (snap?.comptes || []).find((c) => c.id === compteCredit);
+        const choixTiers = nomTiersDepuisForm(fd);
+        const compteTiers =
+          String(compteDebitInfo?.numero || "").startsWith("40") ||
+          String(compteDebitInfo?.numero || "").startsWith("41")
+            ? compteDebit
+            : String(compteCreditInfo?.numero || "").startsWith("40") ||
+                String(compteCreditInfo?.numero || "").startsWith("41")
+              ? compteCredit
+              : "";
+        if (compteTiers && !choixTiers.nom) {
+          error = "Choisir un fournisseur dans la liste, ou saisir le nom occasionnel.";
+          render();
+          return;
+        }
+        const libellePiece =
+          choixTiers.nom && !String(fd.get("libelle") || "").includes(choixTiers.nom)
+            ? `${String(fd.get("libelle"))} — ${choixTiers.nom}`
+            : String(fd.get("libelle"));
         const journalCode = journalPourEnregistrement(
           porte,
           compteDebitInfo?.numero || "",
@@ -2512,7 +2567,7 @@ function bindModuleEvents() {
           journalCode,
           dateEcriture: String(fd.get("dateEcriture")),
           piece,
-          libelle: String(fd.get("libelle")),
+          libelle: libellePiece,
           axeProjetId: String(fd.get("axeProjetId") || "") || undefined,
           budgetLigneId: String(fd.get("budgetLigneId") || "") || undefined,
           axeFondsId: String(fd.get("axeFondsId") || "") || undefined,
@@ -2529,6 +2584,8 @@ function bindModuleEvents() {
               taux_cdf: tauxCdfDebit || 1,
               montant_saisi: montant,
               devise_saisie: deviseSaisie,
+              libelle: compteDebit === compteTiers && choixTiers.nom ? libellePiece : undefined,
+              tiersId: compteDebit === compteTiers && choixTiers.tiersId ? choixTiers.tiersId : undefined,
             },
             {
               compteId: compteCredit,
@@ -2538,6 +2595,8 @@ function bindModuleEvents() {
               taux_cdf: tauxCdfCredit || 1,
               montant_saisi: montant,
               devise_saisie: deviseSaisie,
+              libelle: compteCredit === compteTiers && choixTiers.nom ? libellePiece : undefined,
+              tiersId: compteCredit === compteTiers && choixTiers.tiersId ? choixTiers.tiersId : undefined,
             },
           ],
           },

@@ -101,8 +101,9 @@ fs.writeFileSync(
   notesFile,
   `DINAC Comptable Android ${version}
 
-Aligné sur le web 0.1.89 (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.90 (https://dinac.stickrdc.cd).
 
+- Paiement : la liste montre les fournisseurs enregistrés dans l’auxiliaire tiers. Un nom occasionnel figure sur la pièce, sans fiche permanente obligatoire.
 - La Saisie assistée s’ouvre sur Entrée, Sortie, Diverses et Report. La porte filtre les comptes et le parcours.
 - L’exécution budgétaire du live montre aussi une ligne inactive dès qu’elle porte des écritures comptabilisées.
 - Les montants restent ceux du journal. CDF et USD restent séparés. Les états SYCEBNL restent en place.

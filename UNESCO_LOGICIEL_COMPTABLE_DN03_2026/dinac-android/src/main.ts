@@ -296,6 +296,41 @@ function datalistNumerosComptes(id: string, porte = "") {
   return `<datalist id="${id}">${opts}</datalist>`;
 }
 
+type TiersSaisie = {
+  id?: string;
+  code: string;
+  nom: string;
+  type_tiers: string;
+  actif?: boolean;
+  compte_id?: string | null;
+};
+
+function htmlChoixTiersSaisie(porte: string) {
+  if (porte !== "SORTIE" && porte !== "ENTREE" && porte !== "DIVERSES") return "";
+  const client = porte === "ENTREE";
+  const liste = ((snap?.tiers || []) as TiersSaisie[]).filter((t) => {
+    if (t.actif === false) return false;
+    return client
+      ? t.type_tiers === "client"
+      : t.type_tiers === "fournisseur" || t.type_tiers === "prestataire";
+  });
+  const opts = liste
+    .map((t) => `<option value="${esc(t.id || "")}">${esc(t.code)} — ${esc(t.nom)}</option>`)
+    .join("");
+  return `<label>${client ? "Clients enregistrés" : "Fournisseurs enregistrés"}</label>
+    <select name="tiersId" id="liste-tiers"><option value="">Aucun — tiers occasionnel</option>${opts}</select>
+    <label>Nom occasionnel</label>
+    <input name="nomOccasionnel" id="nom-occasionnel" placeholder="Taxi, main-d’œuvre occasionnelle…" />
+    <p class="hint">La liste vient de l’auxiliaire tiers. Le nom occasionnel figure sur la pièce, sans fiche permanente obligatoire.</p>`;
+}
+
+function nomTiersDepuisForm(fd: FormData) {
+  const tiersId = String(fd.get("tiersId") || "").trim();
+  const choisi = ((snap?.tiers || []) as TiersSaisie[]).find((t) => t.id === tiersId);
+  if (choisi) return { tiersId, nom: choisi.nom };
+  return { tiersId: "", nom: String(fd.get("nomOccasionnel") || "").trim() };
+}
+
 function natureCompte(numero: string, classe: number, typeCompte?: string) {
   const n = String(numero || "").replace(/\D/g, "");
   if (n.startsWith("40") || n.startsWith("481")) return "Fournisseur";
@@ -666,6 +701,7 @@ function moduleBody(): string {
         <input id="c2amt" type="number" step="0.01" value="0" />
         <label>Devise</label>
         <select id="devise-saisie"><option value="CDF">CDF</option><option value="USD">USD</option></select>
+        ${htmlChoixTiersSaisie(journalPorteSaisie)}
         <div style="margin-top:.75rem">
           ${
             peutEcrireDirect
@@ -1479,6 +1515,22 @@ function renderApp() {
           : "CDF";
       const numeroDebit = snap?.comptes.find((c: any) => c.id === compteDebitId)?.numero || "";
       const numeroCredit = snap?.comptes.find((c: any) => c.id === compteCreditId)?.numero || "";
+      const choixTiers = nomTiersDepuisForm(fd);
+      const compteTiers =
+        numeroDebit.startsWith("40") || numeroDebit.startsWith("41")
+          ? compteDebitId
+          : numeroCredit.startsWith("40") || numeroCredit.startsWith("41")
+            ? compteCreditId
+            : "";
+      if (compteTiers && !choixTiers.nom) {
+        error = "Choisir un fournisseur dans la liste, ou saisir le nom occasionnel.";
+        render();
+        return;
+      }
+      const libellePiece =
+        choixTiers.nom && !String(fd.get("libelle") || "").includes(choixTiers.nom)
+          ? `${String(fd.get("libelle"))} — ${choixTiers.nom}`
+          : String(fd.get("libelle"));
       const porte = String(fd.get("journalCode") || "OD");
       if (!droitsJournauxCharges(journauxDroitsCache, user?.role)) {
         error = "Les droits de journal ne sont pas encore chargés.";
@@ -1509,7 +1561,7 @@ function renderApp() {
           journalCode,
           dateEcriture: String(fd.get("dateEcriture")),
           piece,
-          libelle: String(fd.get("libelle")),
+          libelle: libellePiece,
           axeProjetId: String(fd.get("axeProjetId") || "") || undefined,
           budgetLigneId: String(fd.get("budgetLigneId") || "") || undefined,
           axeFondsId: String(fd.get("axeFondsId") || "") || undefined,
@@ -1522,12 +1574,16 @@ function renderApp() {
               debit: d1,
               credit: 0,
               devise: deviseSaisie,
+              libelle: compteDebitId === compteTiers && choixTiers.nom ? libellePiece : undefined,
+              tiersId: compteDebitId === compteTiers && choixTiers.tiersId ? choixTiers.tiersId : undefined,
             },
             {
               compteId: compteCreditId,
               debit: 0,
               credit: c2 || d1,
               devise: deviseSaisie,
+              libelle: compteCreditId === compteTiers && choixTiers.nom ? libellePiece : undefined,
+              tiersId: compteCreditId === compteTiers && choixTiers.tiersId ? choixTiers.tiersId : undefined,
             },
           ],
         }),
