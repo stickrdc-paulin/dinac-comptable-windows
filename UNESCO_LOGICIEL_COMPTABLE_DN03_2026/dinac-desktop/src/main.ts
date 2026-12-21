@@ -13,6 +13,8 @@ import {
   compteAutorisePorte,
   porteSaisieDepuisCode,
   portesSaisieVisibles,
+  compteChargeOuImmoAchat,
+  compteFournisseurAchat,
   libelleJournalAffiche,
   mouvementsTiers,
   piecesDuPorte,
@@ -328,10 +330,14 @@ function idCompteDepuisSaisie(valeur: string) {
   return comptes.find((c) => c.id === q)?.id || comptes.find((c) => c.numero === q)?.id || "";
 }
 
-function datalistNumerosComptes(id: string, porte = "") {
+function datalistNumerosComptes(id: string, porte = "", filtreAchat: "" | "debit" | "credit" = "") {
   const opts = ((snap?.comptes || []) as { numero: string; libelle: string; classe?: number; actif?: boolean; autorise_saisie?: boolean }[])
     .filter((c) => c.actif !== false && c.autorise_saisie !== false)
-    .filter((c) => !porte || compteAutorisePorte(c, porte))
+    .filter((c) => {
+      if (filtreAchat === "debit") return compteChargeOuImmoAchat(c);
+      if (filtreAchat === "credit") return compteFournisseurAchat(c);
+      return !porte || porte === "ACHAT" || compteAutorisePorte(c, porte);
+    })
     .map((c) => `<option value="${esc(c.numero)}">${esc(c.libelle)}</option>`)
     .join("");
   return `<datalist id="${id}">${opts}</datalist>`;
@@ -347,7 +353,7 @@ type TiersSaisie = {
 };
 
 function htmlChoixTiersSaisie(porte: string) {
-  if (porte !== "SORTIE" && porte !== "ENTREE" && porte !== "DIVERSES") return "";
+  if (porte !== "SORTIE" && porte !== "ENTREE" && porte !== "DIVERSES" && porte !== "ACHAT") return "";
   const client = porte === "ENTREE";
   const liste = ((snap?.tiers || []) as TiersSaisie[]).filter((t) => {
     if (t.actif === false) return false;
@@ -1071,18 +1077,25 @@ function moduleBody(): string {
       journauxOuverts.map((j) => j.code),
       user?.role
     );
-    if (journalPorteSaisie && !portesOuvertes.includes(porteSaisieDepuisCode(journalPorteSaisie) as typeof portesOuvertes[number])) {
+    if (journalPorteSaisie === "ACHAT") {
+      if (!journalPorteOuvert("ACHAT", journauxDroitsCache, user?.role)) journalPorteSaisie = "";
+    } else if (journalPorteSaisie && !portesOuvertes.includes(porteSaisieDepuisCode(journalPorteSaisie) as typeof portesOuvertes[number])) {
       journalPorteSaisie = "";
     }
+    const achatOuvert = droitsPrets && journalPorteOuvert("ACHAT", journauxDroitsCache, user?.role);
     const porteJournaux = !droitsPrets
       ? `<p class="hint">Droits de journal non chargés.</p>`
-      : portesOuvertes.length
-        ? portesOuvertes
+      : portesOuvertes.length || achatOuvert
+        ? `${portesOuvertes
             .map((porte) => {
               const info = PORTES_SAISIE.find((p) => p.id === porte);
               return `<button type="button" class="${porte === journalPorteSaisie ? "" : "secondary"} btn-journal-porte" data-journal="${esc(porte)}">${esc(info?.label || porte)}</button>`;
             })
-            .join("")
+            .join("")}${
+            achatOuvert
+              ? `<button type="button" class="${journalPorteSaisie === "ACHAT" ? "" : "secondary"} btn-journal-porte" data-journal="ACHAT">Achats à crédit</button>`
+              : ""
+          }`
         : `<p class="hint">Aucune porte ouverte.</p>`;
     const axes = ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string }[] }).axes || []);
     const axeOpts = (type: string) => {
@@ -1106,12 +1119,12 @@ function moduleBody(): string {
             : "Consultation seule. Le Lecteur ne saisit pas."
       }</p>
       <div class="actions">${porteJournaux}</div>
-      <p class="hint">${peutSaisir ? (PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.aide || "Choisir Entrée, Sortie, Diverses ou Report. La porte filtre les comptes et le parcours.") : "Consultation seule. La saisie assistée est réservée à l’Ordonnateur, au Validateur et au Préparateur."}</p>
+      <p class="hint">${peutSaisir ? (journalPorteSaisie === "ACHAT" ? "Achat à crédit : charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Projet et ligne budgétaire obligatoires. CDF et USD restent séparés." : PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.aide || "Choisir Entrée, Sortie, Diverses ou Report. La porte filtre les comptes et le parcours.") : "Consultation seule. La saisie assistée est réservée à l’Ordonnateur, au Validateur et au Préparateur."}</p>
       ${
         journalPorteSaisie && peutSaisir
           ? `<form id="f-ecriture">
         <div class="grid-2">
-          <div><label>Porte</label><input name="journalCode" type="hidden" value="${esc(journalPorteSaisie)}"/><strong>${esc(PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.label || journalPorteSaisie)}</strong></div>
+          <div><label>Porte</label><input name="journalCode" type="hidden" value="${esc(journalPorteSaisie)}"/><strong>${esc(journalPorteSaisie === "ACHAT" ? "Achats à crédit" : PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.label || journalPorteSaisie)}</strong></div>
           <div><label>Date</label><input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}"/></div>
           <div><label>Réf. pièce</label><input name="piece" placeholder="n° facture / reçu"/></div>
           <div><label>Libellé</label><input name="libelle" required/></div>
@@ -1141,8 +1154,12 @@ function moduleBody(): string {
             : "Compte, contrepartie, somme, puis Placer au brouillard. CDF et USD restent séparés."
         }</p>
         <div class="grid-2">
-          <div><label>Compte à débiter</label><input id="c1" list="dl-comptes-saisie" required placeholder="Numéro de compte" autocomplete="off"/>${datalistNumerosComptes("dl-comptes-saisie", journalPorteSaisie)}</div>
-          <div><label>Compte à créditer (contrepartie)</label><input id="c2" list="dl-comptes-saisie" required placeholder="Numéro de compte" autocomplete="off"/></div>
+          <div><label>${journalPorteSaisie === "ACHAT" ? "Charge ou immobilisation" : "Compte à débiter"}</label><input id="c1" list="${journalPorteSaisie === "ACHAT" ? "dl-comptes-achat-debit" : "dl-comptes-saisie"}" required placeholder="Numéro de compte" autocomplete="off"/>${
+            journalPorteSaisie === "ACHAT"
+              ? `${datalistNumerosComptes("dl-comptes-achat-debit", "ACHAT", "debit")}${datalistNumerosComptes("dl-comptes-achat-credit", "ACHAT", "credit")}`
+              : datalistNumerosComptes("dl-comptes-saisie", journalPorteSaisie)
+          }</div>
+          <div><label>${journalPorteSaisie === "ACHAT" ? "Compte fournisseur" : "Compte à créditer (contrepartie)"}</label><input id="c2" list="${journalPorteSaisie === "ACHAT" ? "dl-comptes-achat-credit" : "dl-comptes-saisie"}" required placeholder="Numéro de compte" autocomplete="off"/></div>
           <div><label>Devise de la somme</label><select id="devise-saisie"><option value="CDF">CDF</option><option value="USD">USD</option></select></div>
           <div><label>Somme</label><input id="montant" type="number" step="0.01" min="0.01" required placeholder="0,00"/></div>
         </div>
@@ -2543,6 +2560,23 @@ function bindModuleEvents() {
                 String(compteCreditInfo?.numero || "").startsWith("41")
               ? compteCredit
               : "";
+        if (porte === "ACHAT") {
+          if (!compteDebitInfo || !compteChargeOuImmoAchat(compteDebitInfo)) {
+            error = "Le débit d’un achat à crédit est une charge ou une immobilisation.";
+            render();
+            return;
+          }
+          if (!compteCreditInfo || !compteFournisseurAchat(compteCreditInfo)) {
+            error = "Le crédit d’un achat à crédit est un compte fournisseur.";
+            render();
+            return;
+          }
+          if (!choixTiers.nom) {
+            error = "Choisir un fournisseur dans la liste, ou saisir le nom occasionnel.";
+            render();
+            return;
+          }
+        }
         if (compteTiers && !choixTiers.nom) {
           error = "Choisir un fournisseur dans la liste, ou saisir le nom occasionnel.";
           render();
@@ -2580,6 +2614,7 @@ function bindModuleEvents() {
           motifAbsence: motif || undefined,
           pieceJointeNom,
           pieceJointeBase64,
+          achatCredit: porte === "ACHAT" || undefined,
           lignes: [
             {
               compteId: compteDebit,

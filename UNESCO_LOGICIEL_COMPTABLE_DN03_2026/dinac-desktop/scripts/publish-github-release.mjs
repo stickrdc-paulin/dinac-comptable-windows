@@ -153,13 +153,10 @@ Sans certificat **EV Code Signing**, Windows affiche **éditeur inconnu** malgr�
 
   const notes = `DINAC Comptable Windows ${version}
 
-Aligné sur le web 0.1.91 (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.92 (https://dinac.stickrdc.cd).
 
+- Saisie assistée : Achats à crédit est placé à côté des portes Entrée, Sortie, Diverses et Report. Un achat à crédit n’est pas une sortie de trésorerie : charge ou immobilisation contre fournisseur. Projet et ligne budgétaire restent obligatoires. CDF et USD restent séparés. Fournisseur enregistré ou nom occasionnel.
 - Auxiliaire : le code d’un nouveau tiers est automatique et progressif, séparé pour chaque type. Les fiches déjà enregistrées ne sont pas renumérotées.
-- Paiement : la liste montre les fournisseurs enregistrés dans l’auxiliaire tiers. Un nom occasionnel figure sur la pièce, sans fiche permanente obligatoire.
-- La Saisie assistée s’ouvre sur Entrée, Sortie, Diverses et Report. La porte filtre les comptes et le parcours.
-- L’exécution budgétaire montre aussi une ligne inactive dès qu’elle porte des écritures comptabilisées.
-- Les montants restent ceux du journal. CDF et USD restent séparés. Les états SYCEBNL restent en place.
 - Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas main.
 
 Éditeur : STICK RDC SARLU · https://stickrdc.cd

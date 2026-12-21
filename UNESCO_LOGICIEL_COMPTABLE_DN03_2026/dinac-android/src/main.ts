@@ -24,6 +24,8 @@ import {
   compteAutorisePorte,
   porteSaisieDepuisCode,
   portesSaisieVisibles,
+  compteChargeOuImmoAchat,
+  compteFournisseurAchat,
   libelleJournalAffiche,
   mouvementsTiers,
   piecesDuPorte,
@@ -289,10 +291,14 @@ function idCompteDepuisSaisie(valeur: string) {
   return comptes.find((c) => c.id === q)?.id || comptes.find((c) => c.numero === q)?.id || "";
 }
 
-function datalistNumerosComptes(id: string, porte = "") {
+function datalistNumerosComptes(id: string, porte = "", filtreAchat: "" | "debit" | "credit" = "") {
   const opts = ((snap?.comptes || []) as { numero: string; libelle: string; classe?: number; actif?: boolean; autorise_saisie?: boolean }[])
     .filter((c) => c.actif !== false && c.autorise_saisie !== false)
-    .filter((c) => !porte || compteAutorisePorte(c, porte))
+    .filter((c) => {
+      if (filtreAchat === "debit") return compteChargeOuImmoAchat(c);
+      if (filtreAchat === "credit") return compteFournisseurAchat(c);
+      return !porte || porte === "ACHAT" || compteAutorisePorte(c, porte);
+    })
     .map((c) => `<option value="${esc(c.numero)}">${esc(c.libelle)}</option>`)
     .join("");
   return `<datalist id="${id}">${opts}</datalist>`;
@@ -308,7 +314,7 @@ type TiersSaisie = {
 };
 
 function htmlChoixTiersSaisie(porte: string) {
-  if (porte !== "SORTIE" && porte !== "ENTREE" && porte !== "DIVERSES") return "";
+  if (porte !== "SORTIE" && porte !== "ENTREE" && porte !== "DIVERSES" && porte !== "ACHAT") return "";
   const client = porte === "ENTREE";
   const liste = ((snap?.tiers || []) as TiersSaisie[]).filter((t) => {
     if (t.actif === false) return false;
@@ -614,18 +620,25 @@ function moduleBody(): string {
       journauxOuverts.map((j) => j.code),
       user?.role
     );
-    if (journalPorteSaisie && !portesOuvertes.includes(porteSaisieDepuisCode(journalPorteSaisie) as (typeof portesOuvertes)[number])) {
+    if (journalPorteSaisie === "ACHAT") {
+      if (!journalPorteOuvert("ACHAT", journauxDroitsCache, user?.role)) journalPorteSaisie = "";
+    } else if (journalPorteSaisie && !portesOuvertes.includes(porteSaisieDepuisCode(journalPorteSaisie) as (typeof portesOuvertes)[number])) {
       journalPorteSaisie = "";
     }
+    const achatOuvert = droitsPrets && journalPorteOuvert("ACHAT", journauxDroitsCache, user?.role);
     const porteJournaux = !droitsPrets
       ? `<p class="hint">Droits de journal non chargés.</p>`
-      : portesOuvertes.length
-        ? portesOuvertes
+      : portesOuvertes.length || achatOuvert
+        ? `${portesOuvertes
             .map((porte) => {
               const info = PORTES_SAISIE.find((p) => p.id === porte);
               return `<button type="button" class="${porte === journalPorteSaisie ? "" : "secondary"} btn-journal-porte" data-journal="${esc(porte)}">${esc(info?.label || porte)}</button>`;
             })
-            .join("")
+            .join("")}${
+            achatOuvert
+              ? `<button type="button" class="${journalPorteSaisie === "ACHAT" ? "" : "secondary"} btn-journal-porte" data-journal="ACHAT">Achats à crédit</button>`
+              : ""
+          }`
         : `<p class="hint">Aucune porte ouverte.</p>`;
     const axeOpts = (type: string) => {
       const liste = (s.axes || []).filter((a: any) => a.type_axe === type);
@@ -658,8 +671,8 @@ function moduleBody(): string {
           ? `<form id="f-ecriture">
         <label>Porte</label>
         <input name="journalCode" type="hidden" value="${esc(journalPorteSaisie)}" />
-        <p><strong>${esc(PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.label || journalPorteSaisie)}</strong></p>
-        <p class="hint">${esc(PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.aide || "")}</p>
+        <p><strong>${esc(journalPorteSaisie === "ACHAT" ? "Achats à crédit" : PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.label || journalPorteSaisie)}</strong></p>
+        <p class="hint">${esc(journalPorteSaisie === "ACHAT" ? "Achat à crédit : charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Projet et ligne budgétaire obligatoires. CDF et USD restent séparés." : PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.aide || "")}</p>
         <label>Date</label>
         <input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}" />
         <label>Réf. pièce</label>
@@ -692,13 +705,17 @@ function moduleBody(): string {
             ? "Compte, contrepartie, somme, puis Écrire dans les livres ou Placer au brouillard. CDF et USD restent séparés."
             : "Compte, contrepartie, somme, puis Placer au brouillard. CDF et USD restent séparés."
         }</p>
-        <label>Compte D</label>
-        <input id="c1" list="dl-comptes-saisie" placeholder="Numéro de compte" autocomplete="off" />
-        ${datalistNumerosComptes("dl-comptes-saisie", journalPorteSaisie)}
+        <label>${journalPorteSaisie === "ACHAT" ? "Charge ou immobilisation" : "Compte D"}</label>
+        <input id="c1" list="${journalPorteSaisie === "ACHAT" ? "dl-comptes-achat-debit" : "dl-comptes-saisie"}" placeholder="Numéro de compte" autocomplete="off" />
+        ${
+          journalPorteSaisie === "ACHAT"
+            ? `${datalistNumerosComptes("dl-comptes-achat-debit", "ACHAT", "debit")}${datalistNumerosComptes("dl-comptes-achat-credit", "ACHAT", "credit")}`
+            : datalistNumerosComptes("dl-comptes-saisie", journalPorteSaisie)
+        }
         <label>Débit</label>
         <input id="d1" type="number" step="0.01" value="0" />
-        <label>Compte C</label>
-        <input id="c2" list="dl-comptes-saisie" placeholder="Numéro de compte" autocomplete="off" />
+        <label>${journalPorteSaisie === "ACHAT" ? "Compte fournisseur" : "Compte C"}</label>
+        <input id="c2" list="${journalPorteSaisie === "ACHAT" ? "dl-comptes-achat-credit" : "dl-comptes-saisie"}" placeholder="Numéro de compte" autocomplete="off" />
         <label>Crédit</label>
         <input id="c2amt" type="number" step="0.01" value="0" />
         <label>Devise</label>
@@ -1541,6 +1558,25 @@ function renderApp() {
           : numeroCredit.startsWith("40") || numeroCredit.startsWith("41")
             ? compteCreditId
             : "";
+      const compteDebitInfo = snap?.comptes.find((c: any) => c.id === compteDebitId);
+      const compteCreditInfo = snap?.comptes.find((c: any) => c.id === compteCreditId);
+      if (String(fd.get("journalCode") || "") === "ACHAT") {
+        if (!compteDebitInfo || !compteChargeOuImmoAchat(compteDebitInfo)) {
+          error = "Le débit d’un achat à crédit est une charge ou une immobilisation.";
+          render();
+          return;
+        }
+        if (!compteCreditInfo || !compteFournisseurAchat(compteCreditInfo)) {
+          error = "Le crédit d’un achat à crédit est un compte fournisseur.";
+          render();
+          return;
+        }
+        if (!choixTiers.nom) {
+          error = "Choisir un fournisseur dans la liste, ou saisir le nom occasionnel.";
+          render();
+          return;
+        }
+      }
       if (compteTiers && !choixTiers.nom) {
         error = "Choisir un fournisseur dans la liste, ou saisir le nom occasionnel.";
         render();
@@ -1587,6 +1623,7 @@ function renderApp() {
           axeBailleurId: String(fd.get("axeBailleurId") || "") || undefined,
           motifAbsence: motif || undefined,
           pieceJointeNom,
+          achatCredit: String(fd.get("journalCode") || "") === "ACHAT" || undefined,
           lignes: [
             {
               compteId: compteDebitId,

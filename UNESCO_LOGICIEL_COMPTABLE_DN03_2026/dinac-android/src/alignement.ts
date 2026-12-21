@@ -130,7 +130,7 @@ export function journalPorteOuvert(
   if (role === "administrateur") return true;
   if (!droits) return false;
   if (!droits.restreint) return true;
-  const porteSaisie = porteSaisieDepuisCode(porte);
+  const porteSaisie = porte === "ACHAT" ? "DIVERSES" : porteSaisieDepuisCode(porte);
   const ouverts = new Set<string>();
   for (const brut of droits.journaux || []) {
     const code = journalSaisieDepuisCode(brut);
@@ -188,6 +188,16 @@ export function portesSaisieVisibles(
   return portes;
 }
 
+export function compteChargeOuImmoAchat(compte: { numero?: string; classe?: number }): boolean {
+  const classe = Number(compte.classe || String(compte.numero || "0")[0] || 0);
+  return classe === 2 || classe === 6;
+}
+
+export function compteFournisseurAchat(compte: { numero?: string }): boolean {
+  const n = String(compte.numero || "");
+  return n.startsWith("401") || n.startsWith("404");
+}
+
 export function compteAutorisePorte(
   compte: { numero?: string; classe?: number },
   porte: string
@@ -208,6 +218,7 @@ export function journalPourEnregistrement(
   numeroCredit: string,
   journaux: { code: string }[]
 ): string {
+  if (porte === "ACHAT") return "OD";
   const porteSaisie = porteSaisieDepuisCode(porte);
   if (porteSaisie === "DIVERSES") return "OD";
   if (porteSaisie === "REPORT") return "AN";
