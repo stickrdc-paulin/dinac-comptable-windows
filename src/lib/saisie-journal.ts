@@ -85,6 +85,68 @@ export function libellePorteSaisie(porte: PorteSaisie): string {
   return PORTES_SAISIE.find((p) => p.id === porte)?.label || porte;
 }
 
+/** Charge ou immobilisation : le débit d’un achat à crédit. */
+export function compteChargeOuImmoAchat(compte: {
+  numero?: string | null;
+  classe?: number | null;
+}): boolean {
+  const classe = Number(compte.classe || String(compte.numero || "0")[0] || 0);
+  return classe === 2 || classe === 6;
+}
+
+/** Compte fournisseur : le crédit d’un achat à crédit. */
+export function compteFournisseurAchat(compte: { numero?: string | null }): boolean {
+  const n = String(compte.numero || "");
+  return n.startsWith("401") || n.startsWith("404");
+}
+
+export const MSG_ACHAT_CREDIT =
+  "Un achat à crédit n’est pas une sortie de trésorerie : charge ou immobilisation contre fournisseur.";
+
+/** Refuse un achat à crédit mal formé. CDF et USD restent séparés. */
+export function refusAchatCredit(
+  lignes: {
+    compteId: string;
+    debit: number;
+    credit: number;
+    devise?: string | null;
+    tiersId?: string | null;
+  }[],
+  comptes: { id: string; numero?: string | null; classe?: number | null }[]
+): string | null {
+  const utiles = (lignes || []).filter(
+    (l) => Number(l.debit) > 0.009 || Number(l.credit) > 0.009
+  );
+  if (utiles.length !== 2) {
+    return "Un achat à crédit a deux lignes : la charge ou l’immobilisation, puis le fournisseur.";
+  }
+  const devises = new Set(
+    utiles.map((l) => (String(l.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF"))
+  );
+  if (devises.size !== 1) {
+    return "CDF et USD restent séparés. Un achat à crédit se saisit dans une seule devise.";
+  }
+  const debit = utiles.find((l) => Number(l.debit) > 0.009);
+  const credit = utiles.find((l) => Number(l.credit) > 0.009);
+  if (!debit || !credit) return MSG_ACHAT_CREDIT;
+  const compteDebit = comptes.find((c) => c.id === debit.compteId);
+  const compteCredit = comptes.find((c) => c.id === credit.compteId);
+  if (!compteDebit || !compteChargeOuImmoAchat(compteDebit)) {
+    return "Le débit d’un achat à crédit est une charge ou une immobilisation.";
+  }
+  if (!compteCredit || !compteFournisseurAchat(compteCredit)) {
+    return "Le crédit d’un achat à crédit est un compte fournisseur.";
+  }
+  for (const ligne of utiles) {
+    const compte = comptes.find((c) => c.id === ligne.compteId);
+    const numero = String(compte?.numero || "");
+    if (/^(52|53|57)/.test(numero) || Number(compte?.classe || 0) === 5) {
+      return MSG_ACHAT_CREDIT;
+    }
+  }
+  return null;
+}
+
 export function aidePorteSaisie(porte: PorteSaisie): string {
   return PORTES_SAISIE.find((p) => p.id === porte)?.aide || "";
 }

@@ -21,11 +21,14 @@ export const dynamic = "force-dynamic";
 export default async function SaisieAssisteePage({
   searchParams,
 }: {
-  searchParams: Promise<{ journal?: string; porte?: string }>;
+  searchParams: Promise<{ journal?: string; porte?: string; parcours?: string }>;
 }) {
   const user = await getCurrentUser();
   const sp = await searchParams;
-  const porteDemandee = porteSaisieDepuisCode(sp.porte || sp.journal || "");
+  const achatCreditDemande = String(sp.parcours || "") === "achat-credit";
+  const porteDemandee = achatCreditDemande
+    ? ""
+    : porteSaisieDepuisCode(sp.porte || sp.journal || "");
   await ensureSycebnlSchema();
   const exercice = await getExerciceCourant();
   if (exercice?.id) await ensureBudgetSeed(exercice.id);
@@ -230,7 +233,9 @@ export default async function SaisieAssisteePage({
     <AppFrame>
       <h1>Saisie assistée</h1>
       <p className="page-sub">
-        {peutEcrireDirect
+        {achatCreditDemande && peutSaisir
+          ? "Achat à crédit : charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Projet et ligne budgétaire obligatoires. CDF et USD restent séparés."
+          : peutEcrireDirect
           ? "Choisir la porte, saisir la pièce, puis écrire dans les livres ou placer au brouillard. CDF et USD restent séparés."
           : peutSaisir
             ? "Choisir la porte, saisir la pièce, placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation."
@@ -254,6 +259,7 @@ export default async function SaisieAssisteePage({
         journaux={journauxPorte}
         journalInitial={sp.journal || ""}
         porteInitiale={porteDemandee || sp.porte || ""}
+        achatCreditInitial={achatCreditDemande}
         role={user?.role || ""}
         comptesPiece={comptes.rows}
         axes={axes.rows}

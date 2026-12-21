@@ -6,7 +6,7 @@ import { assertJournalAutorise } from "./droits-journaux";
 import type { Role } from "./roles";
 import { CANAL_JOURNAL } from "./canal-journal";
 import { savePieceJointeLocale } from "./pieces";
-import { journalEnregistrementTreso } from "./saisie-journal";
+import { journalEnregistrementTreso, refusAchatCredit } from "./saisie-journal";
 import {
   dateIsoValide,
   datesAbonnementDues,
@@ -41,6 +41,7 @@ export type PieceAssistee = {
   pieceJointeNom?: string;
   pieceJointeBase64?: string;
   confirmerDoublon?: boolean;
+  achatCredit?: boolean;
   ecritureChange?: boolean;
   ecritureReglement?: boolean;
   reglement?: {
@@ -116,6 +117,24 @@ export async function insererBrouillard(
   if (!piece.libelle.trim()) throw new Error("Le libellé est obligatoire.");
   if (!dateIsoValide(piece.dateEcriture)) throw new Error("La date de la pièce est obligatoire.");
   if (!piece.axeProjetId) throw new Error("Axe projet obligatoire sur chaque écriture.");
+  if (piece.achatCredit) {
+    const ids = [...new Set(piece.lignes.map((l) => l.compteId).filter(Boolean))];
+    const comptesAchat = ids.length
+      ? await query<{ id: string; numero: string; classe: number }>(
+          `SELECT id::text, numero, classe FROM comptes WHERE id = ANY($1::uuid[])`,
+          [ids]
+        )
+      : { rows: [] };
+    const refusAchat = refusAchatCredit(piece.lignes, comptesAchat.rows);
+    if (refusAchat) throw new Error(refusAchat);
+    const aTiers = piece.lignes.some((l) => Boolean(l.tiersId));
+    const nomDansLibelle =
+      /—\s*\S/.test(piece.libelle) ||
+      piece.lignes.some((l) => /—\s*\S/.test(String(l.libelle || "")));
+    if (!aTiers && !nomDansLibelle) {
+      throw new Error("Choisir un fournisseur dans la liste, ou saisir le nom occasionnel.");
+    }
+  }
   await assertLigneBudgetSaisie({
     axeProjetId: piece.axeProjetId,
     budgetLigneId: piece.budgetLigneId,

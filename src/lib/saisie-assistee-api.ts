@@ -103,6 +103,7 @@ export function lirePiece(body: Record<string, unknown> | null) {
     pieceJointeNom: body?.pieceJointeNom ? String(body.pieceJointeNom) : undefined,
     pieceJointeBase64: body?.pieceJointeBase64 ? String(body.pieceJointeBase64) : undefined,
     confirmerDoublon: body?.confirmerDoublon === true,
+    achatCredit: body?.achatCredit === true,
   };
 }
 

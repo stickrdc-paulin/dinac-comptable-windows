@@ -32,6 +32,9 @@ import {
   codeJournalAffiche,
   journalLibelleAvecCode,
   compteAutorisePorte,
+  compteChargeOuImmoAchat,
+  compteFournisseurAchat,
+  refusAchatCredit,
   portesSaisieVisibles,
   porteSaisieDepuisCode,
   journalImposePorte,
@@ -506,4 +509,52 @@ test("les quatre portes filtrent l’opération sans lister les journaux", () =>
   assert.equal(compteAutorisePorte({ numero: "701000", classe: 7 }, "SORTIE"), false);
   assert.equal(compteAutorisePorte({ numero: "521000", classe: 5 }, "SORTIE"), true);
   assert.equal(compteAutorisePorte({ numero: "702000", classe: 7 }, "ENTREE"), false);
+});
+
+test("un achat à crédit est une charge contre fournisseur, sans trésorerie", () => {
+  assert.equal(compteChargeOuImmoAchat({ numero: "601000", classe: 6 }), true);
+  assert.equal(compteChargeOuImmoAchat({ numero: "244000", classe: 2 }), true);
+  assert.equal(compteChargeOuImmoAchat({ numero: "521000", classe: 5 }), false);
+  assert.equal(compteFournisseurAchat({ numero: "401000" }), true);
+  assert.equal(compteFournisseurAchat({ numero: "404000" }), true);
+  assert.equal(compteFournisseurAchat({ numero: "401100" }), true);
+  const comptes = [
+    { id: "c6", numero: "601000", classe: 6 },
+    { id: "f", numero: "401000", classe: 4 },
+    { id: "b", numero: "521000", classe: 5 },
+  ];
+  assert.equal(
+    refusAchatCredit(
+      [
+        { compteId: "c6", debit: 100, credit: 0, devise: "CDF" },
+        { compteId: "f", debit: 0, credit: 100, devise: "CDF" },
+      ],
+      comptes
+    ),
+    null
+  );
+  assert.match(
+    String(
+      refusAchatCredit(
+        [
+          { compteId: "c6", debit: 100, credit: 0, devise: "CDF" },
+          { compteId: "b", debit: 0, credit: 100, devise: "CDF" },
+        ],
+        comptes
+      )
+    ),
+    /fournisseur|trésorerie/
+  );
+  assert.match(
+    String(
+      refusAchatCredit(
+        [
+          { compteId: "c6", debit: 100, credit: 0, devise: "USD" },
+          { compteId: "f", debit: 0, credit: 100, devise: "CDF" },
+        ],
+        comptes
+      )
+    ),
+    /CDF et USD/
+  );
 });

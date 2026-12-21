@@ -78,6 +78,9 @@ import {
   noteRoleJournal,
   operationDefautJournal,
   compteAutorisePorte,
+  compteChargeOuImmoAchat,
+  compteFournisseurAchat,
+  refusAchatCredit,
   journalImposePorte,
   modePorteSaisie,
   sensPorteSaisie,
@@ -216,6 +219,7 @@ export function EcrituresClient({
   canWrite,
   journalInitial,
   porteSaisie,
+  achatCredit = false,
   journauxAutorises,
   budgetLignes = [],
   tauxAchatUsdInitial,
@@ -241,6 +245,7 @@ export function EcrituresClient({
   canWrite: boolean;
   journalInitial?: string;
   porteSaisie?: PorteSaisie;
+  achatCredit?: boolean;
   journauxAutorises?: string[] | null;
   budgetLignes?: {
     id: string;
@@ -271,7 +276,9 @@ export function EcrituresClient({
     );
     return ouverts.has(j.code);
   });
-  const journalInitialSaisie = porteSaisie
+  const journalInitialSaisie = achatCredit
+    ? "OD"
+    : porteSaisie
     ? journalImposePorte(porteSaisie)
     : journalInitial
       ? journalSaisieDepuisCode(journalInitial)
@@ -294,7 +301,7 @@ export function EcrituresClient({
   const [pieceJointeNom, setPieceJointeNom] = useState("");
   const [pieceJointeBase64, setPieceJointeBase64] = useState("");
   const [modeJournal, setModeJournal] = useState<ModeJournal>(
-    porteSaisie ? modePorteSaisie(porteSaisie) : operationDefautJournal(defaultJournal)
+    achatCredit ? "od" : porteSaisie ? modePorteSaisie(porteSaisie) : operationDefautJournal(defaultJournal)
   );
   const [reglementEtendu, setReglementEtendu] = useState(false);
   const [sourcesExtra, setSourcesExtra] = useState<
@@ -414,9 +421,22 @@ export function EcrituresClient({
     [journaux, journauxAutorises]
   );
   const comptesPorte = useMemo(() => {
+    if (achatCredit) {
+      return comptes.filter(
+        (c) => compteChargeOuImmoAchat(c) || compteFournisseurAchat(c)
+      );
+    }
     if (!porteSaisie) return comptes;
     return comptes.filter((c) => compteAutorisePorte(c, porteSaisie));
-  }, [comptes, porteSaisie]);
+  }, [comptes, porteSaisie, achatCredit]);
+  const comptesDebitAchat = useMemo(
+    () => comptes.filter((c) => compteChargeOuImmoAchat(c)),
+    [comptes]
+  );
+  const comptesCreditAchat = useMemo(
+    () => comptes.filter((c) => compteFournisseurAchat(c)),
+    [comptes]
+  );
   const comptesTreso = useMemo(() => {
     const classe5 = comptes.filter((c) => Number(c.classe) === 5);
     if (porteSaisie === "ENTREE" || porteSaisie === "SORTIE") {
@@ -426,7 +446,8 @@ export function EcrituresClient({
   }, [comptes, journalCode, porteSaisie]);
   const idCompteNumero = (numero: string) =>
     comptes.find((c) => c.numero === numero)?.id || "";
-  const compteContrepartie = comptes.find((c) => c.id === compteReglementId) || null;
+  const compteContrepartie =
+    comptes.find((c) => c.id === (achatCredit ? compteCreditId : compteReglementId)) || null;
   const typeTiersContrepartie = String(compteContrepartie?.numero || "").startsWith("40")
     ? "fournisseur"
     : String(compteContrepartie?.numero || "").startsWith("41")
@@ -434,7 +455,7 @@ export function EcrituresClient({
       : "";
   const tiersProposes = tiers.filter((t) => {
     if (t.actif === false) return false;
-    if (t.compte_id && t.compte_id === compteReglementId) return true;
+    if (t.compte_id && t.compte_id === (achatCredit ? compteCreditId : compteReglementId)) return true;
     if (typeTiersContrepartie === "client") return t.type_tiers === "client";
     if (typeTiersContrepartie === "fournisseur") {
       return t.type_tiers === "fournisseur" || t.type_tiers === "prestataire";
@@ -510,6 +531,12 @@ export function EcrituresClient({
   }
 
   useEffect(() => {
+    if (achatCredit) {
+      setJournalCode("OD");
+      setModeJournal("od");
+      setCompteReglementId("");
+      return;
+    }
     if (porteSaisie) {
       setJournalCode(journalImposePorte(porteSaisie));
       setModeJournal(modePorteSaisie(porteSaisie));
@@ -534,7 +561,7 @@ export function EcrituresClient({
       setBeneficiairesExtra([]);
       setMontantTresoReglement("");
     }
-  }, [journalInitial, journaux, porteSaisie]);
+  }, [journalInitial, journaux, porteSaisie, achatCredit]);
 
   useEffect(() => {
     if (modeJournal !== "reglement" && modeJournal !== "paiement" && modeJournal !== "encaissement") {
@@ -1220,7 +1247,7 @@ export function EcrituresClient({
           return;
         }
         journalPoster = journalCompte;
-      } else if (porteSaisie === "DIVERSES") {
+      } else if (porteSaisie === "DIVERSES" || achatCredit) {
         journalPoster = "OD";
       } else if (porteSaisie === "REPORT") {
         journalPoster = "AN";
@@ -1312,6 +1339,22 @@ export function EcrituresClient({
           setErreur("Choisir le compte à débiter et le compte à créditer.");
           return;
         }
+        if (achatCredit) {
+          const debit = comptes.find((c) => c.id === compteDebitId);
+          const credit = comptes.find((c) => c.id === compteCreditId);
+          if (!debit || !compteChargeOuImmoAchat(debit)) {
+            setErreur("Le débit d’un achat à crédit est une charge ou une immobilisation.");
+            return;
+          }
+          if (!credit || !compteFournisseurAchat(credit)) {
+            setErreur("Le crédit d’un achat à crédit est un compte fournisseur.");
+            return;
+          }
+          if (!nomTiersPiece) {
+            setErreur("Choisir un fournisseur dans la liste, ou saisir le nom occasionnel.");
+            return;
+          }
+        }
         if (compteDebitId === compteCreditId) {
           setErreur("La contrepartie doit être un compte différent.");
           return;
@@ -1356,6 +1399,22 @@ export function EcrituresClient({
             libelle,
           });
           payloadLignes = built.lignes;
+          if (achatCredit && nomTiersPiece) {
+            payloadLignes = payloadLignes.map((l) =>
+              l.compteId === compteCreditId
+                ? {
+                    ...l,
+                    libelle: `${libelle} — ${nomTiersPiece}`,
+                    tiersId: tiersChoisiId || undefined,
+                  }
+                : l
+            );
+            const refusAchat = refusAchatCredit(payloadLignes, comptes);
+            if (refusAchat) {
+              setErreur(refusAchat);
+              return;
+            }
+          }
         } catch (err) {
           const code = err instanceof Error ? err.message : "ECRITURE_INVALIDE";
           setErreur(
@@ -1469,6 +1528,7 @@ export function EcrituresClient({
           pieceJustifieeAbsence:
             !piece && !pieceJointeNom && !!motifAbsencePiece,
           lignes: payloadLignes,
+          achatCredit: achatCredit || undefined,
           ecritureChange: modeSaisie === "change",
           ecritureReglement:
             modeSaisie === "reglement" && !reglementEtendu,
@@ -1538,10 +1598,12 @@ export function EcrituresClient({
     <>
       {listeSeule ? null : canWrite ? (
         <form className="panel saisie-form" onSubmit={soumettre}>
-          <h2>Nouvelle écriture · SYCEBNL</h2>
+          <h2>{achatCredit ? "Achat à crédit · SYCEBNL" : "Nouvelle écriture · SYCEBNL"}</h2>
           <div className="saisie-aide">
             <p>
-              {peutEcrireDirect
+              {achatCredit
+                ? "Charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Projet et ligne budgétaire obligatoires. CDF et USD restent séparés."
+                : peutEcrireDirect
                 ? "Date, pièce, libellé, montant, puis Écrire dans les livres ou Placer au brouillard. CDF et USD restent séparés."
                 : "Date, pièce, libellé, montant, puis Placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation."}
             </p>
@@ -1750,6 +1812,7 @@ export function EcrituresClient({
             data-testid="operations-journal"
             data-journal={journalCode}
             data-porte={porteSaisie || ""}
+            data-achat-credit={achatCredit ? "1" : ""}
             data-mode={modeSaisie}
           >
             {(() => {
@@ -1777,21 +1840,22 @@ export function EcrituresClient({
                       if (modeOp === "encaissement") setSensReglement("ENCAISSEMENT");
                     }}
                   >
-                    {libelleModeJournal(modeOp)}
+                    {achatCredit ? "Achat à crédit" : libelleModeJournal(modeOp)}
                   </summary>
                   {montrerSimple ? (
             <fieldset
               className="saisie-groupe mode-panel mode-panel-simple"
               hidden={modeSaisie !== "simple"}
               aria-hidden={modeSaisie !== "simple"}
+              data-testid={achatCredit ? "form-achat-credit" : undefined}
             >
-              <legend>{legendLigneUnique(modeJournal)}</legend>
+              <legend>{achatCredit ? "Charge contre fournisseur" : legendLigneUnique(modeJournal)}</legend>
               <div className="saisie-grid saisie-grid-2">
                 <label>
-                  Compte à débiter
+                  {achatCredit ? "Charge ou immobilisation" : "Compte à débiter"}
                   <CompteNumeroChamp
                     testId="compte-debit"
-                    comptes={comptesPorte}
+                    comptes={achatCredit ? comptesDebitAchat : comptesPorte}
                     value={compteDebitId}
                     onChange={setCompteDebitId}
                     required={modeSaisie === "simple"}
@@ -1799,17 +1863,69 @@ export function EcrituresClient({
                   />
                 </label>
                 <label>
-                  Compte à créditer (contrepartie)
+                  {achatCredit ? "Compte fournisseur" : "Compte à créditer (contrepartie)"}
                   <CompteNumeroChamp
                     testId="compte-credit"
-                    comptes={comptesPorte}
+                    comptes={achatCredit ? comptesCreditAchat : comptesPorte}
                     value={compteCreditId}
-                    onChange={setCompteCreditId}
+                    onChange={(id) => {
+                      setCompteCreditId(id);
+                      if (achatCredit) {
+                        setTiersChoisiId("");
+                        setNomOccasionnel("");
+                      }
+                    }}
                     required={modeSaisie === "simple"}
                     disabled={modeSaisie !== "simple"}
                   />
                 </label>
               </div>
+              {achatCredit ? (
+              <div className="saisie-grid saisie-grid-2" data-testid="choix-tiers-achat">
+                <label>
+                  Fournisseurs enregistrés
+                  <select
+                    data-testid="liste-tiers"
+                    value={tiersChoisiId}
+                    onChange={(e) => {
+                      setTiersChoisiId(e.target.value);
+                      if (e.target.value) setNomOccasionnel("");
+                    }}
+                    disabled={modeSaisie !== "simple"}
+                  >
+                    <option value="">Aucun — tiers occasionnel</option>
+                    {tiers
+                      .filter((t) => t.actif !== false && (t.type_tiers === "fournisseur" || t.type_tiers === "prestataire"))
+                      .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.code} — {t.nom}
+                      </option>
+                    ))}
+                  </select>
+                  {tiers.filter((t) => t.actif !== false && (t.type_tiers === "fournisseur" || t.type_tiers === "prestataire")).length === 0 ? (
+                    <span className="muted">
+                      Aucun fournisseur enregistré. Saisir le nom occasionnel, ou créer la fiche dans l’auxiliaire tiers.
+                    </span>
+                  ) : null}
+                </label>
+                <label>
+                  Nom occasionnel
+                  <input
+                    data-testid="nom-occasionnel"
+                    value={nomOccasionnel}
+                    onChange={(e) => {
+                      setNomOccasionnel(e.target.value);
+                      if (e.target.value) setTiersChoisiId("");
+                    }}
+                    placeholder="Fournisseur occasionnel…"
+                    disabled={modeSaisie !== "simple" || Boolean(tiersChoisiId)}
+                  />
+                </label>
+                <p className="muted">
+                  Le nom figure sur la pièce. Une fiche tiers permanente reste possible, sans être obligatoire.
+                </p>
+              </div>
+              ) : null}
               <div className="saisie-grid saisie-grid-4">
                 <label>
                   Devise de la somme
@@ -2742,15 +2858,20 @@ export function EcrituresClient({
                 </details>
               );
               };
-              const secondaires = porteSaisie
+              const secondaires = achatCredit
+                ? []
+                : porteSaisie
                 ? modesSecondairesPorte(porteSaisie)
                 : modesSecondairesJournal(journalCode);
               return (
                 <>
-                  {(porteSaisie
+                  {(achatCredit
+                    ? (["od"] as ModeJournal[])
+                    : porteSaisie
                     ? modesPrincipauxPorte(porteSaisie)
                     : modesPrincipauxJournal(journalCode)
                   ).map(rendreOperation)}
+                  {achatCredit ? null : (
                   <details
                     className="saisie-autres"
                     open={secondaires.includes(modeJournal)}
@@ -2758,6 +2879,7 @@ export function EcrituresClient({
                     <summary>Autres opérations</summary>
                     {secondaires.map(rendreOperation)}
                   </details>
+                  )}
                 </>
               );
             })()}

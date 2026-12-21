@@ -13,6 +13,10 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.92 — 21 déc. 2026
+- Saisie assistée : **Achats à crédit** est placé à côté des portes Entrée, Sortie, Diverses et Report. Un achat à crédit n’est pas une sortie de trésorerie : charge ou immobilisation contre fournisseur. Projet et ligne budgétaire restent obligatoires. CDF et USD restent séparés. Fournisseur enregistré ou nom occasionnel.
+- Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas `main`.
+
 ### 0.1.91 — 21 déc. 2026
 - Auxiliaire : le code d’un nouveau tiers est automatique et progressif, séparé pour chaque type. Il suit le dernier code de cette série. Les fiches déjà enregistrées ne sont pas renumérotées.
 - Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas `main`.
@@ -525,6 +529,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.87 — 21 déc. 2026
+- Saisie assistée : **Achats à crédit** est placé à côté des portes. Charge ou immobilisation contre fournisseur, sans trésorerie. Projet et ligne budgétaire obligatoires. CDF et USD restent séparés.
+- Aligné sur le web 0.1.92. CDF et USD restent séparés.
+
 ### 0.1.86 — 21 déc. 2026
 - Auxiliaire : le code d’un nouveau tiers est automatique et progressif, séparé pour chaque type. Les fiches déjà enregistrées ne sont pas renumérotées.
 - Aligné sur le web 0.1.91. CDF et USD restent séparés.
@@ -600,6 +608,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.87 — 21 déc. 2026
+- Saisie assistée : **Achats à crédit** est placé à côté des portes. Charge ou immobilisation contre fournisseur, sans trésorerie. Projet et ligne budgétaire obligatoires. CDF et USD restent séparés.
+- Aligné sur le web 0.1.92. CDF et USD restent séparés.
 
 ### 0.1.86 — 21 déc. 2026
 - Auxiliaire : le code d’un nouveau tiers est automatique et progressif, séparé pour chaque type.
