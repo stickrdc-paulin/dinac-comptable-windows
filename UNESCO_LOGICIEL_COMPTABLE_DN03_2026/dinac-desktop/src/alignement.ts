@@ -1,4 +1,4 @@
-/** Alignement Windows 0.1.75 : plan Sage, numéro de compte, CDF et USD séparés. */
+/** Alignement Windows 0.1.76 : fiche précédent / suivant, compte tapé, CDF et USD séparés. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   BQ: "Banque",
