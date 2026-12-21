@@ -39,7 +39,7 @@ export default async function SaisieAssisteePage({
   const today = dateDuJourLubumbashi();
   const tauxPair = await getTauxPairJour(today);
 
-  const [comptes, journaux, axes, modeles, abonnements, brouillard, releves, recentes, ecritures] =
+  const [comptes, journaux, axes, modeles, abonnements, brouillard, releves, recentes, ecritures, tiers] =
     await Promise.all([
       query<{
         id: string;
@@ -203,6 +203,19 @@ export default async function SaisieAssisteePage({
          ORDER BY e.date_ecriture DESC, e.cree_le DESC, e.numero DESC
          LIMIT 50`
       ),
+      query<{
+        id: string;
+        code: string;
+        nom: string;
+        type_tiers: string;
+        actif: boolean;
+        compte_id: string | null;
+      }>(
+        `SELECT id, code, nom, type_tiers, actif, compte_id::text AS compte_id
+         FROM tiers
+         WHERE actif = TRUE
+         ORDER BY nom, code`
+      ),
     ]);
 
   const journauxPorte = journauxVisiblesSaisie(journaux.rows).filter((j) =>
@@ -245,6 +258,7 @@ export default async function SaisieAssisteePage({
         comptesPiece={comptes.rows}
         axes={axes.rows}
         ecritures={ecritures.rows}
+        tiers={tiers.rows}
         tauxAchatUsdInitial={tauxPair.tauxAchatUsd}
         tauxVenteUsdInitial={tauxPair.tauxVenteUsd}
         tauxDirectionUsdInitial={tauxPair.tauxDirectionUsd}

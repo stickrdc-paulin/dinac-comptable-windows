@@ -77,10 +77,8 @@ import {
   modesSecondairesPorte,
   noteRoleJournal,
   operationDefautJournal,
-  aidePorteSaisie,
   compteAutorisePorte,
   journalImposePorte,
-  libellePorteSaisie,
   modePorteSaisie,
   sensPorteSaisie,
   type PorteSaisie,
@@ -214,6 +212,7 @@ export function EcrituresClient({
   journaux,
   axes,
   ecritures,
+  tiers = [],
   canWrite,
   journalInitial,
   porteSaisie,
@@ -231,6 +230,14 @@ export function EcrituresClient({
   journaux: Journal[];
   axes: Axe[];
   ecritures: Ecriture[];
+  tiers?: {
+    id: string;
+    code: string;
+    nom: string;
+    type_tiers: string;
+    actif?: boolean;
+    compte_id?: string | null;
+  }[];
   canWrite: boolean;
   journalInitial?: string;
   porteSaisie?: PorteSaisie;
@@ -330,6 +337,8 @@ export function EcrituresClient({
     porteSaisie ? sensPorteSaisie(porteSaisie) : sensDefautJournal(defaultJournal)
   );
   const [compteReglementId, setCompteReglementId] = useState("");
+  const [tiersChoisiId, setTiersChoisiId] = useState("");
+  const [nomOccasionnel, setNomOccasionnel] = useState("");
   const [filtreListe, setFiltreListe] = useState("");
   const [triListe, setTriListe] = useState<TriListeEcritures>(TRI_LISTE_DEFAUT);
   const [compteTresoReglementId, setCompteTresoReglementId] = useState("");
@@ -417,6 +426,26 @@ export function EcrituresClient({
   }, [comptes, journalCode, porteSaisie]);
   const idCompteNumero = (numero: string) =>
     comptes.find((c) => c.numero === numero)?.id || "";
+  const compteContrepartie = comptes.find((c) => c.id === compteReglementId) || null;
+  const typeTiersContrepartie = String(compteContrepartie?.numero || "").startsWith("40")
+    ? "fournisseur"
+    : String(compteContrepartie?.numero || "").startsWith("41")
+      ? "client"
+      : "";
+  const tiersProposes = tiers.filter((t) => {
+    if (t.actif === false) return false;
+    if (t.compte_id && t.compte_id === compteReglementId) return true;
+    if (typeTiersContrepartie === "client") return t.type_tiers === "client";
+    if (typeTiersContrepartie === "fournisseur") {
+      return t.type_tiers === "fournisseur" || t.type_tiers === "prestataire";
+    }
+    return false;
+  });
+  const nomTiersPiece = (() => {
+    const choisi = tiers.find((t) => t.id === tiersChoisiId);
+    if (choisi) return choisi.nom;
+    return nomOccasionnel.trim();
+  })();
 
   const axesProjet = useMemo(
     () => axes.filter((a) => a.type_axe === "projet"),
@@ -1204,6 +1233,8 @@ export function EcrituresClient({
         taux_cdf?: number;
         montant_saisi?: number;
         devise_saisie?: string;
+        libelle?: string;
+        tiersId?: string;
       }[] = [];
 
       if (modeSaisie === "reglement") {
@@ -1257,6 +1288,25 @@ export function EcrituresClient({
           }
         }
         payloadLignes = lignesReglementEffectives || previewReglement.lignes;
+        if (typeTiersContrepartie && !nomTiersPiece) {
+          setErreur(
+            typeTiersContrepartie === "fournisseur"
+              ? "Choisir un fournisseur dans la liste, ou saisir le nom occasionnel."
+              : "Choisir un client dans la liste, ou saisir le nom occasionnel."
+          );
+          return;
+        }
+        if (nomTiersPiece) {
+          payloadLignes = payloadLignes.map((l) =>
+            l.compteId === compteReglementId
+              ? {
+                  ...l,
+                  libelle: `${libelle} — ${nomTiersPiece}`,
+                  tiersId: tiersChoisiId || undefined,
+                }
+              : l
+          );
+        }
       } else if (modeSaisie === "simple") {
         if (!compteDebitId || !compteCreditId) {
           setErreur("Choisir le compte à débiter et le compte à créditer.");
@@ -1404,7 +1454,10 @@ export function EcrituresClient({
           journalCode: journalPoster,
           dateEcriture,
           piece,
-          libelle,
+          libelle:
+            nomTiersPiece && !String(libelle).includes(nomTiersPiece)
+              ? `${libelle} — ${nomTiersPiece}`
+              : libelle,
           axeProjetId: axeProjetId || undefined,
           budgetLigneId: budgetLigneId || undefined,
           axeFondsId: axeFondsId || undefined,
@@ -2038,7 +2091,11 @@ export function EcrituresClient({
                     compteContrepartiePorte(c, journalCode, sensPiece)
                   )}
                   value={compteReglementId}
-                  onChange={setCompteReglementId}
+                  onChange={(id) => {
+                    setCompteReglementId(id);
+                    setTiersChoisiId("");
+                    setNomOccasionnel("");
+                  }}
                   required={modeSaisie === "reglement"}
                   disabled={modeSaisie !== "reglement"}
                 />
@@ -2074,6 +2131,52 @@ export function EcrituresClient({
                 />
               </label>
               </div>
+              {typeTiersContrepartie ? (
+              <div className="saisie-grid saisie-grid-2" data-testid="choix-tiers-paiement">
+                <label>
+                  {typeTiersContrepartie === "fournisseur"
+                    ? "Fournisseurs enregistrés"
+                    : "Clients enregistrés"}
+                  <select
+                    data-testid="liste-tiers"
+                    value={tiersChoisiId}
+                    onChange={(e) => {
+                      setTiersChoisiId(e.target.value);
+                      if (e.target.value) setNomOccasionnel("");
+                    }}
+                    disabled={modeSaisie !== "reglement"}
+                  >
+                    <option value="">Aucun — tiers occasionnel</option>
+                    {tiersProposes.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.code} — {t.nom}
+                      </option>
+                    ))}
+                  </select>
+                  {typeTiersContrepartie === "fournisseur" && tiersProposes.length === 0 ? (
+                    <span className="muted">
+                      Aucun fournisseur enregistré. Saisir le nom occasionnel, ou créer la fiche dans l’auxiliaire tiers.
+                    </span>
+                  ) : null}
+                </label>
+                <label>
+                  Nom occasionnel
+                  <input
+                    data-testid="nom-occasionnel"
+                    value={nomOccasionnel}
+                    onChange={(e) => {
+                      setNomOccasionnel(e.target.value);
+                      if (e.target.value) setTiersChoisiId("");
+                    }}
+                    placeholder="Taxi, main-d’œuvre occasionnelle…"
+                    disabled={modeSaisie !== "reglement" || Boolean(tiersChoisiId)}
+                  />
+                </label>
+                <p className="muted">
+                  Le nom figure sur la pièce. Une fiche tiers permanente reste possible, sans être obligatoire.
+                </p>
+              </div>
+              ) : null}
               {reglementEtendu
                 ? beneficiairesExtra.map((ben, idx) => {
                     const src = sourcesExtra[idx] || {

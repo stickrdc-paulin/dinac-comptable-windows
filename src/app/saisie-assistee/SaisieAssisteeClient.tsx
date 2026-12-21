@@ -51,6 +51,7 @@ export function SaisieAssisteeClient({
   comptesPiece,
   axes,
   ecritures,
+  tiers = [],
   tauxAchatUsdInitial,
   tauxVenteUsdInitial,
   tauxDirectionUsdInitial,
@@ -79,6 +80,14 @@ export function SaisieAssisteeClient({
     sens_solde?: string | null;
   }[];
   axes: { id: string; code: string; libelle: string; type_axe: string }[];
+  tiers?: {
+    id: string;
+    code: string;
+    nom: string;
+    type_tiers: string;
+    actif?: boolean;
+    compte_id?: string | null;
+  }[];
   ecritures: {
     id: string;
     numero: number;
@@ -542,6 +551,7 @@ export function SaisieAssisteeClient({
           journaux={journaux}
           axes={axes}
           ecritures={ecritures}
+          tiers={tiers}
           canWrite={canWrite}
           porteSaisie={porteChoisie}
           journalInitial={journalImposePorte(porteChoisie)}

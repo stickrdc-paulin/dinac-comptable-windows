@@ -352,7 +352,9 @@ export async function validerBrouillard(
 /** TR n’existe pas en base : OI s’enregistre en BQ, CA ou MM selon le compte. */
 async function journalLivres(journalCode: string, lignes: LigneAssistee[]): Promise<string> {
   const interne = journalInterneDepuisSaisie(journalCode);
-  if (interne && interne !== "TR") return interne;
+  if (interne && interne !== "TR" && interne !== "SORTIE" && interne !== "ENTREE") {
+    return interne;
+  }
   const ids = [...new Set(lignes.map((l) => l.compteId).filter(Boolean))];
   if (ids.length === 0) {
     throw new Error("Choisir la caisse, la banque ou le mobile money.");

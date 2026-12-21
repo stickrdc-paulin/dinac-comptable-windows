@@ -228,16 +228,20 @@ export async function createEcritureEquilibree(input: {
         tauxDirectionUsd: tauxDir,
         libelle: input.libelle,
       });
-      lignesSource = built.lignes.map((l) => ({
-        compteId: l.compteId,
-        libelle: l.libelle,
-        debit: l.debit,
-        credit: l.credit,
-        devise: l.devise,
-        taux_cdf: l.taux_cdf,
-        montant_saisi: l.montant_saisi,
-        devise_saisie: l.devise_saisie,
-      }));
+      lignesSource = built.lignes.map((l) => {
+        const saisie = input.lignes.find((x) => x.compteId === l.compteId);
+        return {
+          compteId: l.compteId,
+          libelle: saisie?.libelle || l.libelle,
+          debit: l.debit,
+          credit: l.credit,
+          devise: l.devise,
+          taux_cdf: l.taux_cdf,
+          montant_saisi: l.montant_saisi,
+          devise_saisie: l.devise_saisie,
+          tiersId: saisie?.tiersId,
+        };
+      });
     }
 
     const journal = await q<{ id: string; code: string; type_journal: string }>(
