@@ -316,8 +316,33 @@ function computeExecutionBudgetaire(ecritures, comptes, budgetLignes) {
     return { cdf: roundMoney(totalCdf), usd: roundMoney(totalUsd) };
   };
 
+  const lignesEcrites = new Set();
+  for (const e of ecritures || []) {
+    for (const l of e.lignes || []) {
+      const id = l.budget_ligne_id || l.budgetLigneId;
+      if (id) lignesEcrites.add(String(id));
+    }
+  }
+
   const lignes = (budgetLignes || [])
-    .filter((b) => b && b.actif !== false)
+    .filter((b) => {
+      if (!b) return false;
+      if (b.actif !== false) return true;
+      if (b.id && lignesEcrites.has(String(b.id))) return true;
+      const pref = String(b.compte_prefixe || b.comptePrefixe || "").trim();
+      // Ancien cache sans ligne budgétaire : une ligne inactive reste visible
+      // seulement si son préfixe a bougé et qu’aucune autre ligne du même préfixe n’est déjà affichée.
+      if (!pref || lignesEcrites.size > 0) return false;
+      const autreMemePrefixe = (budgetLignes || []).some(
+        (autre) =>
+          autre &&
+          autre !== b &&
+          autre.actif !== false &&
+          String(autre.compte_prefixe || autre.comptePrefixe || "").trim() === pref
+      );
+      if (autreMemePrefixe) return false;
+      return mvt.some((r) => String(r.numero).startsWith(pref));
+    })
     .map((b) => {
       const previsionnel = roundMoney(
         Number(b.montant_previsionnel ?? b.montantPrevisionnel ?? 0)

@@ -101,10 +101,10 @@ fs.writeFileSync(
   notesFile,
   `DINAC Comptable Android ${version}
 
-Aligné sur le web 0.1.87 (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.88 (https://dinac.stickrdc.cd).
 
-- Les fonds reçus du projet restent le montant des écritures de réception. La quote-part 702 ne les diminue pas.
-- CDF et USD restent séparés. Les états SYCEBNL restent en place.
+- L’exécution budgétaire du live montre aussi une ligne inactive dès qu’elle porte des écritures comptabilisées.
+- Les montants restent ceux du journal. CDF et USD restent séparés. Les états SYCEBNL restent en place.
 - Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas main.
 - APK de mise à jour retiré après installation
 
