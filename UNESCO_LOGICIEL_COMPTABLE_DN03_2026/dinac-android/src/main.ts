@@ -32,7 +32,6 @@ import {
   proposerLettrageAuto,
   proposerPreLettrage,
   prochainCodeTiers,
-  estCompteFondsOuSubvention,
   estLigneRessourceBudget,
   axeProjetLigneBudget,
   type GroupeLettrage,
@@ -2209,7 +2208,6 @@ function bindAlignementEvents() {
   }
   const saisieProjet = document.getElementById("saisie-projet") as HTMLSelectElement | null;
   const saisieBudget = document.getElementById("saisie-budget") as HTMLSelectElement | null;
-  const saisieContrepartie = document.getElementById("c2") as HTMLInputElement | null;
   const optionsBudgetSource = saisieBudget
     ? Array.from(saisieBudget.options)
         .filter((opt) => opt.value)
@@ -2224,9 +2222,7 @@ function bindAlignementEvents() {
   const filtrerLignesBudget = () => {
     if (!saisieProjet || !saisieBudget) return;
     const projet = saisieProjet.value;
-    const contrepartie = String(saisieContrepartie?.value || "").trim();
-    const ressourcesSeulement =
-      journalPorteSaisie === "ENTREE" && estCompteFondsOuSubvention(contrepartie);
+    const ressourcesSeulement = journalPorteSaisie === "ENTREE";
     const choisi = saisieBudget.value;
     const proposees = optionsBudgetSource.filter((opt) => {
       if (!projet || opt.projet !== projet) return false;
@@ -2257,8 +2253,6 @@ function bindAlignementEvents() {
     }
   };
   saisieProjet?.addEventListener("change", filtrerLignesBudget);
-  saisieContrepartie?.addEventListener("input", filtrerLignesBudget);
-  saisieContrepartie?.addEventListener("change", filtrerLignesBudget);
   filtrerLignesBudget();
   document.getElementById("btn-rh-smig")?.addEventListener("click", () => {
     void loadSmig();
