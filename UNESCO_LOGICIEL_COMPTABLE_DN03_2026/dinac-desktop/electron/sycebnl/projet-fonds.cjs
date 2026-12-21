@@ -10,7 +10,7 @@ function roundMoney(n) {
 function isCompteFondsRecus(numero) {
   const n = String(numero || "");
   if (/^702/.test(n)) return false;
-  return /^(101|161|162|163|164|165|462|463|464|701|751|707|77)/.test(n);
+  return /^(101|161|162|163|164|165|462|463|464|701|751|707)/.test(n);
 }
 
 function isCompteFondsUtilises(classe) {

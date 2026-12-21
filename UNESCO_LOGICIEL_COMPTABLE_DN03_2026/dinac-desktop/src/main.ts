@@ -1671,6 +1671,7 @@ function moduleBody(): string {
           previsionnel: number;
           realise: number;
           realiseUsd?: number;
+          realisationUsd?: number;
           ecart: number;
           tauxExecution: number | null;
         }[];
@@ -1702,7 +1703,7 @@ function moduleBody(): string {
     const ebRows = (eb.lignes || [])
       .map(
         (l) =>
-          `<tr><td>${esc(l.code)}</td><td>${esc(l.libelle)}</td><td>${esc(l.axe_code || "—")}</td><td class="num">${esc(l.compte_prefixe)}</td><td class="num">${moneyDev(l.previsionnel, "CDF")}</td><td class="num">${moneyDev(l.realise, "CDF")}</td><td class="num">${moneyDev(l.realiseUsd || 0, "USD")}</td><td class="num">${money(l.ecart)}</td><td class="num">${l.tauxExecution != null ? `${l.tauxExecution} %` : "—"}</td></tr>`
+          `<tr><td>${esc(l.code)}</td><td>${esc(l.libelle)}</td><td>${esc(l.axe_code || "—")}</td><td class="num">${esc(l.compte_prefixe)}</td><td class="num">${moneyDev(l.previsionnel, "CDF")}</td><td class="num">${moneyDev(l.realise, "CDF")}</td><td class="num">${moneyDev(l.realisationUsd ?? l.realiseUsd ?? 0, "USD")}</td><td class="num">${money(l.ecart)}</td><td class="num">${l.tauxExecution != null ? `${l.tauxExecution} %` : "—"}</td></tr>`
       )
       .join("");
     return `<h2 class="no-print">États financiers · OHADA SYCEBNL</h2>
