@@ -1,4 +1,4 @@
-/** Alignement Android 0.1.79 : le Validateur écrit dans les livres ou place au brouillard. Le Préparateur reste au brouillard. */
+/** Alignement Android 0.1.80 : la ligne budgétaire est obligatoire à la saisie, comme le projet. Le libellé reste manuel. Un dépassement alerte sans bloquer. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   BQ: "Banque",
