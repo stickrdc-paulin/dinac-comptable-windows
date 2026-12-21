@@ -1159,11 +1159,30 @@ function moduleBody(): string {
       )
       .slice(0, 80);
     return `<h2>Journaux · OHADA SYCEBNL</h2>
-      <p class="page-sub">Pièces par journal (réf. / libellé / pièce).${
+      <p class="page-sub">Pièces par journal (réf. / libellé / pièce). Un journal créé apparaît ensuite dans la Saisie assistée.${
         canSaisirEcritures(user?.role)
           ? ` Saisie : <button type="button" class="secondary nav-mod" data-mod="saisie-assistee">Saisie assistée</button>`
           : " Consultation seule pour votre rôle."
       }</p>
+      ${
+        canWriteComptes(user?.role)
+          ? `<form id="f-journal" class="panel no-print">
+        <h3>Créer un journal</h3>
+        <p class="page-sub">Le journal créé s’ajoute dans la Saisie assistée. VE, AC et TR restent hors porte.</p>
+        <label>Code <input name="code" maxlength="8" required placeholder="ex. SA"/></label>
+        <label>Libellé <input name="libelle" required placeholder="ex. Salaires"/></label>
+        <label>Type <select name="type_journal">
+          <option value="OD">Opérations diverses</option>
+          <option value="BANQUE">Banque</option>
+          <option value="CAISSE">Caisse</option>
+          <option value="MOBILE_MONEY">Mobile Money</option>
+          <option value="ACHAT">Achats</option>
+          <option value="VENTE">Ventes</option>
+        </select></label>
+        <button type="submit">Créer le journal</button>
+      </form>`
+          : ""
+      }
       <div class="actions no-print">
         <label>Journal <select id="jnl-filter">${portes
           .map(
@@ -2577,6 +2596,38 @@ function bindModuleEvents() {
       render();
     });
   }
+  const fJournal = document.getElementById("f-journal") as HTMLFormElement | null;
+  fJournal?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (actionBusy || !window.dinac.apiRequest) return;
+    actionBusy = true;
+    error = "";
+    message = "";
+    try {
+      const fd = new FormData(fJournal);
+      const res = await window.dinac.apiRequest({
+        method: "POST",
+        path: "/api/journaux",
+        body: {
+          code: String(fd.get("code") || ""),
+          libelle: String(fd.get("libelle") || ""),
+          type_journal: String(fd.get("type_journal") || "OD"),
+        },
+      });
+      if (!res.ok) {
+        error = res.erreur || "Création du journal refusée.";
+        render();
+        return;
+      }
+      message = "Journal créé. Il apparaît dans la Saisie assistée.";
+      await refreshSnap();
+    } catch (e) {
+      error = e instanceof Error ? e.message : "Création du journal impossible.";
+    } finally {
+      actionBusy = false;
+      render();
+    }
+  });
 
   document.querySelectorAll(".btn-pointe-releve").forEach((btn) => {
     btn.addEventListener("click", async () => {

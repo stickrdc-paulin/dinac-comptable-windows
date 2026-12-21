@@ -1,4 +1,4 @@
-/** Alignement Android 0.1.77 : charge USD validée, quote-part 702 au taux de la ligne, CDF et USD séparés. */
+/** Alignement Android 0.1.78 : export balance après charge USD, création de journal visible en Saisie assistée. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   BQ: "Banque",
