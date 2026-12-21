@@ -3,7 +3,7 @@
 import { FormEvent, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { formatMontantDevise } from "@/lib/currency";
+import { formatMontantDevise, montantChampSaisie, nombreMontantSaisi } from "@/lib/currency";
 import { BoutonCsv } from "@/components/BoutonCsv";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import {
@@ -171,7 +171,7 @@ export function RelanceSuiviClient({
       tiersNom: ligne.nom,
       nomOccasionnel: "",
       compteId: ligne.compteId || "",
-      montant: montantSaisie(ligne.solde),
+      montant: montantChampSaisie(ligne.solde),
       devise: ligne.devise,
       date: jour,
       jours: ligne.jours,
@@ -197,7 +197,7 @@ export function RelanceSuiviClient({
       tiersNom: ligne.tiersNom || ligne.libelle,
       nomOccasionnel: ligne.nomOccasionnel || (ligne.tiersId ? "" : ligne.libelle),
       compteId: ligne.compteId || "",
-      montant: montantSaisie(ligne.montant),
+      montant: montantChampSaisie(ligne.montant),
       devise: ligne.devise,
       date: jour,
       jours: ligne.jours,
@@ -231,7 +231,7 @@ export function RelanceSuiviClient({
           origineId: form.origineId,
           tiersId: form.tiersId || undefined,
           devise: form.devise,
-          montant: Number(form.montant),
+          montant: nombreMontantSaisi(form.montant),
           dateRelance: form.date,
           joursRetard: form.jours,
           texte: form.texte,
@@ -263,7 +263,7 @@ export function RelanceSuiviClient({
         body: JSON.stringify({
           tiersId: form.tiersId || undefined,
           devise: form.devise,
-          montant: Number(form.montant),
+          montant: nombreMontantSaisi(form.montant),
           soldeOuvert: form.soldeOuvert,
           projetId: form.projetId || undefined,
           porte: form.porte,
@@ -280,7 +280,7 @@ export function RelanceSuiviClient({
           tiersId: form.tiersId || undefined,
           nomOccasionnel: form.nomOccasionnel || undefined,
           compteId: form.compteId || undefined,
-          montant: montantSaisie(Number(form.montant)),
+          montant: montantSaisie(nombreMontantSaisi(form.montant)),
           devise: form.devise,
           libelle: form.tiersNom
             ? `Règlement — ${form.tiersNom}`
@@ -304,7 +304,7 @@ export function RelanceSuiviClient({
         relanceFinalisee: deja.has(`${form.origine}|${form.origineId}|${form.devise}`),
         peutRegler: true,
         reglementBloque: !controleReglement({
-          montant: Number(form.montant),
+          montant: nombreMontantSaisi(form.montant),
           soldeOuvert: form.soldeOuvert,
           devise: form.devise,
           tresorerieDisponible:
@@ -541,7 +541,7 @@ export function RelanceSuiviClient({
               />
             </label>
             <p className="muted">
-              Montant affiché : {formatMontantDevise(Number(form.montant) || 0, form.devise)}.
+              Montant affiché : {formatMontantDevise(nombreMontantSaisi(form.montant), form.devise)}.
               Solde ouvert : {formatMontantDevise(form.soldeOuvert, form.devise)}.
               Geste proposé : {libelleGeste(gesteForm)}.
             </p>

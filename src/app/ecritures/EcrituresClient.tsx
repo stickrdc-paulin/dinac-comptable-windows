@@ -10,6 +10,8 @@ import {
   cdfPourCouvrirUsd,
   DeviseCode,
   formatMontantDevise,
+  montantChampSaisie,
+  nombreMontantSaisi,
   soldeApresLignes,
   isBalancedNatifParDevise,
   lignesPositionsChangeReglement,
@@ -730,10 +732,10 @@ export function EcrituresClient({
       const demande = Number(prefillRelance.montant);
       const borne =
         plafond > 0 && demande > plafond
-          ? Number(prefillRelance.plafond).toFixed(2)
-          : prefillRelance.montant;
-      setMontantObligation(borne);
-      setMontantUnique(borne);
+          ? Number(prefillRelance.plafond)
+          : demande;
+      setMontantObligation(montantChampSaisie(borne));
+      setMontantUnique(montantChampSaisie(borne));
     }
     if (prefillRelance.projetId) setAxeProjetId(prefillRelance.projetId);
     if (prefillRelance.tiersId) {
@@ -773,7 +775,7 @@ export function EcrituresClient({
 
   const previewSimple = useMemo(() => {
     if (modeSaisie !== "simple") return null;
-    if (!compteDebitId || !compteCreditId || !(Number(montantUnique) > 0)) {
+    if (!compteDebitId || !compteCreditId || !(nombreMontantSaisi(montantUnique) > 0)) {
       return null;
     }
     try {
@@ -782,7 +784,7 @@ export function EcrituresClient({
         compteCreditId,
         deviseDebit,
         deviseCredit,
-        montant: Number(montantUnique),
+        montant: nombreMontantSaisi(montantUnique),
         deviseSaisie,
         tauxAchatUsd: Number(tauxAchatUsd) || 0,
         tauxVenteUsd: Number(tauxVenteUsd) || 0,
@@ -831,7 +833,7 @@ export function EcrituresClient({
   ]);
 
   const montantsReglementEffectifs = useMemo(() => {
-    const obligation = roundMoney(Number(montantObligation || 0));
+    const obligation = roundMoney(nombreMontantSaisi(montantObligation));
     const taux = Number(tauxDirectionUsd) || 0;
     if (!(obligation > 0) || !(taux > 0)) {
       return { cdf: 0, usd: 0 };
@@ -874,7 +876,7 @@ export function EcrituresClient({
   const previewReglement = useMemo(() => {
     if (modeSaisie !== "reglement") return null;
     if (!compteReglementId || !compteTresoReglementId) return null;
-    if (!(Number(montantObligation) > 0)) return null;
+    if (!(nombreMontantSaisi(montantObligation) > 0)) return null;
     if (!(Number(tauxDirectionUsd) > 0)) return null;
     try {
       return buildLignesReglement({
@@ -883,7 +885,7 @@ export function EcrituresClient({
         compteChangeUsdId: idCompteNumero("478100"),
         compteChangeCdfId: idCompteNumero("478200"),
         sens: sensPiece,
-        montantObligation: Number(montantObligation),
+        montantObligation: nombreMontantSaisi(montantObligation),
         deviseObligation,
         montantCdf: montantsReglementEffectifs.cdf,
         montantUsd: montantsReglementEffectifs.usd,
@@ -1002,7 +1004,7 @@ export function EcrituresClient({
     if (
       !compteReglementId ||
       !compteTresoReglementId ||
-      !(Number(montantObligation) > 0)
+      !(nombreMontantSaisi(montantObligation) > 0)
     ) {
       setErreur(
         libellesPiece.avantLigne
@@ -1334,8 +1336,8 @@ export function EcrituresClient({
       if (prefillRelance) {
         const demande =
           modeSaisie === "reglement"
-            ? Number(montantObligation || 0)
-            : Number(montantUnique || 0);
+            ? nombreMontantSaisi(montantObligation)
+            : nombreMontantSaisi(montantUnique);
         const refus = refusMontantAuDelaSolde(
           demande,
           Number(prefillRelance.plafond || 0),
@@ -1503,7 +1505,7 @@ export function EcrituresClient({
           setErreur("La contrepartie doit être un compte différent.");
           return;
         }
-        const m = roundMoney(Number(montantUnique || 0));
+        const m = roundMoney(nombreMontantSaisi(montantUnique));
         if (!(m > 0)) {
           setErreur("Saisir une somme supérieure à zéro.");
           return;
@@ -1684,7 +1686,7 @@ export function EcrituresClient({
                   sens: sensPiece,
                   compteContrepartieId: compteReglementId,
                   compteTresoId: compteTresoReglementId,
-                  montantObligation: Number(montantObligation),
+                  montantObligation: nombreMontantSaisi(montantObligation),
                   deviseObligation,
                   montantCdf: montantsReglementEffectifs.cdf,
                   montantUsd: montantsReglementEffectifs.usd,

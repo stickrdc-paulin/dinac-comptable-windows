@@ -15,7 +15,7 @@ Aucune fusion vers `main` sans accord.
 
 ### 0.1.101 — 21 déc. 2026
 - Régler une ligne en retard ouvre la Sortie avec le montant, la devise, le tiers, le compte à payer et la ligne budgétaire déjà remplis. Si la pièce d’origine porte une ligne, elle est reprise. Sinon, une ligne de dépense du projet est proposée.
-- Le montant réglé ne peut pas dépasser le solde ouvert. Rien n’est écrit avant confirmation.
+- Le montant prérempli s’affiche 50,00, avec la virgule, et la devise CDF ou USD à côté. Le montant réglé ne peut pas dépasser le solde ouvert. Rien n’est écrit avant confirmation.
 - La version 0.1.100 reste celle de la PR 121 (deux lignes de ressources). Ce travail reprend le regroupement Relances / Échéances et retards. Part du web 0.1.99. `main` n’est pas fusionné. Rien n’est publié.
 
 ### 0.1.99 — 21 déc. 2026

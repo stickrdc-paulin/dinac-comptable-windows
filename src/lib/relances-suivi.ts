@@ -4,7 +4,7 @@
  * sans fonds ou au-delà du solde ouvert. Rien n’est écrit sans confirmation.
  */
 
-import { formatMontantDevise, normalizeDevise, roundMoney, type DeviseCode } from "./currency";
+import { formatMontantDevise, nombreMontantSaisi, normalizeDevise, roundMoney, type DeviseCode } from "./currency";
 import { relanceAPreparer } from "./relances-tiers";
 
 export type GesteSuivi =
@@ -167,8 +167,8 @@ export function lirePrefillSaisie(sp: Record<string, string | undefined>): Prefi
   if (String(sp.depuis || "") !== "relance") return null;
   const porte = sp.porte === "ENTREE" ? "ENTREE" : "SORTIE";
   const devise = normalizeDevise(sp.devise);
-  const montant = montantSaisie(Number(sp.montant || 0));
-  const plafond = montantSaisie(Number(sp.plafond || sp.montant || 0));
+  const montant = montantSaisie(nombreMontantSaisi(sp.montant || 0));
+  const plafond = montantSaisie(nombreMontantSaisi(sp.plafond || sp.montant || 0));
   if (!(Number(montant) > 0)) return null;
   const montantBorne =
     Number(plafond) > 0 && Number(montant) > Number(plafond) ? plafond : montant;

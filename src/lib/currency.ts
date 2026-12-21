@@ -35,12 +35,32 @@ export function roundMoney(n: number) {
 export function formatMoneyNumber(
   n: number | string | null | undefined
 ): string {
-  const v = Number(n);
+  const v = typeof n === "string" ? nombreMontantSaisi(n) : Number(n);
   const safe = Number.isFinite(v) ? v : 0;
   return safe.toLocaleString("fr-FR", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+}
+
+/** Lit 50,00 ou 50.00. Les espaces de milliers sont ignorés. */
+export function nombreMontantSaisi(v: unknown): number {
+  if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+  const brut = String(v ?? "")
+    .trim()
+    .replace(/\s/g, "")
+    .replace(/\u00a0/g, "");
+  if (!brut) return 0;
+  const normalise = brut.includes(",")
+    ? brut.replace(/\./g, "").replace(",", ".")
+    : brut;
+  const n = Number(normalise);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Champ de saisie : 50,00, sans devise. La devise reste à côté. */
+export function montantChampSaisie(n: number | string | null | undefined): string {
+  return formatMoneyNumber(nombreMontantSaisi(n));
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   refusMontantAuDelaSolde,
 } from "./relances-suivi.ts";
 import { texteRelanceEcheance } from "./relances-tiers.ts";
+import { formatMontantDevise, montantChampSaisie, nombreMontantSaisi } from "./currency.ts";
 
 test("une ligne en retard sans relance propose Relancer", () => {
   assert.equal(
@@ -180,6 +181,13 @@ test("le lien de saisie préremplit tiers, montant, devise, projet et ligne", ()
   assert.match(href, /budgetLigneId=b1/);
   assert.match(href, /compteId=c401/);
   assert.match(href, /depuis=relance/);
+});
+
+test("un montant de saisie s’affiche 50,00 avec la devise", () => {
+  assert.equal(montantChampSaisie(50), "50,00");
+  assert.equal(montantChampSaisie("50.00"), "50,00");
+  assert.equal(nombreMontantSaisi("50,00"), 50);
+  assert.equal(formatMontantDevise(nombreMontantSaisi("50,00"), "CDF"), "50,00 CDF");
 });
 
 test("le texte de relance d’échéance garde la devise et n’écrit rien", () => {
