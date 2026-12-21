@@ -153,11 +153,10 @@ Sans certificat **EV Code Signing**, Windows affiche **éditeur inconnu** malgr�
 
   const notes = `DINAC Comptable Windows ${version}
 
-Aligné sur le web 0.1.64 (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.81 (https://dinac.stickrdc.cd).
 
-- Grand livre : chaque montant porte CDF ou USD. Le cumul suit la devise de la ligne, sans additionner les deux devises.
-- Grand livre, balance et états : filtres projet, fonds et bailleur. Les colonnes N−1 des états suivent le même filtre.
-- CDF et USD restent séparés
+- Une charge en USD se valide. La quote-part 702 se compare aux charges au taux de la ligne, en CDF.
+- CDF et USD restent séparés.
 
 Éditeur : STICK RDC SARLU · https://stickrdc.cd
 Feed autoupdate : GitHub Releases (ce dépôt)

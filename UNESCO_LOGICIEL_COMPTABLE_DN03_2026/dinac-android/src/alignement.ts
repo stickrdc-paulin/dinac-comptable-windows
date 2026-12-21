@@ -1,4 +1,4 @@
-/** Alignement Android 0.1.76 : fiche précédent / suivant, compte tapé, CDF et USD séparés. */
+/** Alignement Android 0.1.77 : charge USD validée, quote-part 702 au taux de la ligne, CDF et USD séparés. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   BQ: "Banque",
