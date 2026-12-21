@@ -477,7 +477,7 @@ SET type_ligne = 'ressource'
 WHERE type_ligne IS NULL
   AND (
     compte_prefixe ~ '^7'
-    OR compte_prefixe ~ '^(162|462|165)'
+    OR compte_prefixe ~ '^(101|161|162|163|164|165|462|463|464)'
   );
 
 UPDATE budget_lignes

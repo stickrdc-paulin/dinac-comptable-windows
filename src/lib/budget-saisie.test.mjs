@@ -12,6 +12,8 @@ import {
   receptionFondsExigeLigneRessource,
   typeLigneDepuisCompte,
   typeLigneEnregistre,
+  prefixeBudgetAutomatique,
+  codeBudgetDepuisLibelle,
 } from "./budget-saisie-regles.ts";
 
 const lignes = [
@@ -157,26 +159,47 @@ test("Diverses et Report gardent toutes les lignes actives du projet", () => {
   );
 });
 
-test("le type suit le compte, sans inventer", () => {
+test("le type suit le compte OHADA, sans inventer", () => {
   assert.equal(typeLigneDepuisCompte("701"), "ressource");
   assert.equal(typeLigneDepuisCompte("707"), "ressource");
   assert.equal(typeLigneDepuisCompte("162"), "ressource");
   assert.equal(typeLigneDepuisCompte("462"), "ressource");
   assert.equal(typeLigneDepuisCompte("16500"), "ressource");
+  assert.equal(typeLigneDepuisCompte("164"), "ressource");
   assert.equal(typeLigneDepuisCompte("702"), "ressource");
   assert.equal(typeLigneDepuisCompte("601"), "depense");
   assert.equal(typeLigneDepuisCompte("211"), "depense");
   assert.equal(typeLigneDepuisCompte("81"), "depense");
-  assert.equal(typeLigneDepuisCompte("164"), null);
+  assert.equal(typeLigneDepuisCompte("42"), "depense");
   assert.equal(typeLigneDepuisCompte("401"), null);
+  assert.equal(typeLigneDepuisCompte("467"), null);
   assert.equal(typeLigneDepuisCompte("521"), null);
+  assert.equal(typeLigneDepuisCompte("5"), null);
+  assert.equal(
+    typeLigneDepuisCompte("164", [
+      { numero: "164000", classe: 1, type_compte: "passif" },
+    ]),
+    "ressource"
+  );
+  assert.equal(
+    typeLigneDepuisCompte("401", [
+      { numero: "401000", classe: 4, type_compte: "passif" },
+    ]),
+    null
+  );
+  assert.equal(
+    typeLigneDepuisCompte("888", [
+      { numero: "601000", classe: 6, type_compte: "charge" },
+    ]),
+    null
+  );
   assert.equal(
     typeLigneEnregistre({ type_ligne: "depense", compte_prefixe: "701" }),
-    "depense"
+    "ressource"
   );
   assert.equal(
     typeLigneEnregistre({ type_ligne: null, compte_prefixe: "164" }),
-    null
+    "ressource"
   );
 });
 
@@ -194,11 +217,12 @@ test("Entrée : seules les lignes Ressource ; Sortie et achat : Dépense", () =>
     "SUB",
     "701",
     "16500",
+    "164",
     "ARES",
     "QPAD",
   ]);
   assert.equal(ressources.includes("ACH"), false);
-  assert.equal(ressources.includes("164"), false);
+  assert.equal(ressources.includes("164"), true);
   const sortie = lignesProposeesPourSaisie({
     lignes: lignesProjet,
     axeProjetId: "prj-a",
@@ -225,6 +249,25 @@ test("Entrée : seules les lignes Ressource ; Sortie et achat : Dépense", () =>
     }),
     false
   );
+});
+
+test("le libellé et le type posent le compte OHADA, sans code saisi", () => {
+  const plan = [
+    { numero: "601000", libelle: "Achats et fournitures", classe: 6, type_compte: "charge" },
+    { numero: "611000", libelle: "Services extérieurs", classe: 6, type_compte: "charge" },
+    { numero: "641000", libelle: "Rémunérations du personnel", classe: 6, type_compte: "charge" },
+    { numero: "651000", libelle: "Autres charges / emplois du projet", classe: 6, type_compte: "charge" },
+    { numero: "164000", libelle: "Autres fonds reçus", classe: 1, type_compte: "passif" },
+    { numero: "462000", libelle: "Fonds d’administration", classe: 4, type_compte: "passif" },
+    { numero: "401000", libelle: "Fournisseurs", classe: 4, type_compte: "passif" },
+  ];
+  assert.equal(prefixeBudgetAutomatique("Achats et fournitures", "depense", plan), "601");
+  assert.equal(prefixeBudgetAutomatique("Rémunérations du personnel", "depense", plan), "641");
+  assert.equal(prefixeBudgetAutomatique("Fonds d’administration", "ressource", plan), "462");
+  assert.equal(prefixeBudgetAutomatique("Autres fonds reçus", "ressource", plan), "164");
+  assert.equal(prefixeBudgetAutomatique("Frais divers", "depense", plan), "651");
+  assert.equal(prefixeBudgetAutomatique("Don exceptionnel", "ressource", plan), "164");
+  assert.equal(codeBudgetDepuisLibelle("Achats et fournitures"), "ACHATSET");
 });
 
 test("le dépassement alerte sans formule bloquante", () => {

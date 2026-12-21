@@ -3,8 +3,13 @@ import { AXE_PROJET_SEED_CODE } from "./axes-constants";
 import { rattacherEcrituresSansLigneBudget } from "./budget-rattachement";
 import { idsProjetsRestriction, projetAutorise } from "./droits-projets";
 import {
+  codeBudgetDepuisLibelle,
+  harmoniserPrefixeBudget,
+  prefixeBudgetAutomatique,
+  typeLigneDemande,
   typeLigneDepuisCompte,
   typeLigneEnregistre,
+  type CompteOhadaBudget,
   type TypeLigneBudget,
 } from "./budget-saisie-regles";
 
@@ -158,6 +163,7 @@ export async function listBudgetLignes(exerciceId: string) {
       : res.rows.filter(
           (r) => !r.axe_projet_id || projetAutorise(ids, r.axe_projet_id)
         );
+  const comptes = await comptesOhadaBudget();
   return visibles.map(
     (r): BudgetLigne => ({
       id: r.id,
@@ -167,10 +173,13 @@ export async function listBudgetLignes(exerciceId: string) {
       compte_prefixe: r.compte_prefixe,
       montant_previsionnel: Number(r.montant_previsionnel),
       montant_previsionnel_usd: Number(r.montant_previsionnel_usd || 0),
-      type_ligne: typeLigneEnregistre({
-        type_ligne: r.type_ligne,
-        compte_prefixe: r.compte_prefixe,
-      }),
+      type_ligne: typeLigneEnregistre(
+        {
+          type_ligne: r.type_ligne,
+          compte_prefixe: r.compte_prefixe,
+        },
+        comptes
+      ),
       montant_engagement: Number(r.montant_engagement || 0),
       axe_projet_id: r.axe_projet_id,
       axe_fonds_id: r.axe_fonds_id,
@@ -236,7 +245,61 @@ export async function ensureBudgetSeed(exerciceId: string) {
       await seedBudgetPourProjet(exerciceId, projet.id);
     }
   }
+  await harmoniserLignesBudgetOhada(exerciceId);
   await rattacherEcrituresSansLigneBudget(exerciceId);
+}
+
+async function comptesOhadaBudget(): Promise<CompteOhadaBudget[]> {
+  const res = await query<CompteOhadaBudget>(
+    `SELECT numero, libelle, classe, type_compte FROM comptes WHERE actif = TRUE`
+  );
+  return res.rows;
+}
+
+/**
+ * Aligne le préfixe et le type sur le plan OHADA.
+ * Ne touche ni aux montants, ni aux écritures.
+ * 42 / 421 devient 641 seulement si le projet n’a pas déjà une ligne 641.
+ */
+export async function harmoniserLignesBudgetOhada(exerciceId: string) {
+  const comptes = await comptesOhadaBudget();
+  const lignes = await query<{
+    id: string;
+    compte_prefixe: string;
+    type_ligne: string | null;
+    axe_projet_id: string | null;
+    axe_fonds_id: string | null;
+    axe_bailleur_id: string | null;
+  }>(
+    `SELECT id, compte_prefixe, type_ligne, axe_projet_id, axe_fonds_id, axe_bailleur_id
+     FROM budget_lignes WHERE exercice_id = $1`,
+    [exerciceId]
+  );
+  for (const ligne of lignes.rows) {
+    const prefixeActuel = String(ligne.compte_prefixe || "").trim();
+    let prefixe = harmoniserPrefixeBudget(prefixeActuel);
+    if (prefixe !== prefixeActuel) {
+      const conflit = lignes.rows.some(
+        (autre) =>
+          autre.id !== ligne.id &&
+          String(autre.compte_prefixe || "").trim() === prefixe &&
+          String(autre.axe_projet_id || "") === String(ligne.axe_projet_id || "") &&
+          String(autre.axe_fonds_id || "") === String(ligne.axe_fonds_id || "") &&
+          String(autre.axe_bailleur_id || "") === String(ligne.axe_bailleur_id || "")
+      );
+      if (conflit) prefixe = prefixeActuel;
+    }
+    const type = typeLigneDepuisCompte(prefixe, comptes);
+    if (prefixe === prefixeActuel && (ligne.type_ligne || null) === type) continue;
+    await query(
+      `UPDATE budget_lignes
+       SET compte_prefixe = $2, type_ligne = $3, modifie_le = NOW()
+       WHERE id = $1`,
+      [ligne.id, prefixe, type]
+    );
+    ligne.compte_prefixe = prefixe;
+    ligne.type_ligne = type;
+  }
 }
 
 async function assertAxeType(
@@ -253,12 +316,42 @@ async function assertAxeType(
   if (!row.actif) throw new Error("AXE_INACTIF");
 }
 
+async function codeBudgetLibre(
+  exerciceId: string,
+  base: string,
+  projet: string | null,
+  fonds: string | null,
+  bailleur: string | null,
+  ignorerId?: string
+): Promise<string> {
+  const racine = (base || "LIGNE").slice(0, 20);
+  for (let i = 0; i < 50; i += 1) {
+    const suffixe = i === 0 ? "" : String(i + 1);
+    const code = `${racine.slice(0, 20 - suffixe.length)}${suffixe}`;
+    const res = await query<{ id: string }>(
+      `SELECT id FROM budget_lignes
+       WHERE exercice_id = $1 AND code = $2
+         AND COALESCE(axe_projet_id, '00000000-0000-0000-0000-000000000000'::uuid)
+             = COALESCE($3::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+         AND COALESCE(axe_fonds_id, '00000000-0000-0000-0000-000000000000'::uuid)
+             = COALESCE($4::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+         AND COALESCE(axe_bailleur_id, '00000000-0000-0000-0000-000000000000'::uuid)
+             = COALESCE($5::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+         AND ($6::uuid IS NULL OR id <> $6::uuid)
+       LIMIT 1`,
+      [exerciceId, code, projet, fonds, bailleur, ignorerId || null]
+    );
+    if (!res.rows[0]) return code;
+  }
+  return `${racine.slice(0, 12)}${Date.now()}`.slice(0, 20);
+}
+
 export async function upsertBudgetLigne(input: {
   id?: string;
   exerciceId: string;
-  code: string;
+  code?: string;
   libelle: string;
-  comptePrefixe: string;
+  comptePrefixe?: string;
   montantPrevisionnel: number;
   montantPrevisionnelUsd?: number;
   typeLigne?: string | null;
@@ -270,21 +363,16 @@ export async function upsertBudgetLigne(input: {
   axeType?: string | null;
   actif?: boolean;
 }) {
-  const code = String(input.code || "").trim().toUpperCase();
   const libelle = String(input.libelle || "").trim();
-  const prefixe = String(input.comptePrefixe || "").trim();
+  const typeChoisi = typeLigneDemande(input.typeLigne);
   const montant = Number(input.montantPrevisionnel);
   const montantUsd = Number(input.montantPrevisionnelUsd ?? 0);
-  const typeBrut = String(input.typeLigne || "")
-    .trim()
-    .toLowerCase();
-  const typeLigne =
-    typeBrut === "ressource" || typeBrut === "depense" ? typeBrut : null;
   const engagement = Number(input.montantEngagement ?? 0);
-  if (!code || !libelle || !prefixe) {
-    throw new Error("CODE_LIBELLE_PREFIXE_REQUIS");
+  const comptes = await comptesOhadaBudget();
+  if (!libelle) {
+    throw new Error("LIBELLE_REQUIS");
   }
-  if (!typeLigne) {
+  if (!typeChoisi) {
     throw new Error("TYPE_LIGNE_REQUIS");
   }
   if (!(montant >= 0) || Number.isNaN(montant)) {
@@ -344,6 +432,55 @@ export async function upsertBudgetLigne(input: {
   if (projet) await assertAxeType(projet, "projet");
   if (fonds) await assertAxeType(fonds, "fonds");
   if (bailleur) await assertAxeType(bailleur, "bailleur");
+
+  const existanteLigne = input.id
+    ? (
+        await query<{
+          code: string;
+          compte_prefixe: string;
+        }>(
+          `SELECT code, compte_prefixe FROM budget_lignes WHERE id = $1`,
+          [input.id]
+        )
+      ).rows[0]
+    : null;
+  if (input.id && !existanteLigne) throw new Error("LIGNE_INTROUVABLE");
+
+  const prefixeSaisi = harmoniserPrefixeBudget(input.comptePrefixe);
+  const typePrefixeSaisi = prefixeSaisi
+    ? typeLigneDepuisCompte(prefixeSaisi, comptes)
+    : null;
+  let prefixe = "";
+  if (prefixeSaisi && typePrefixeSaisi === typeChoisi) {
+    prefixe = prefixeSaisi;
+  } else if (
+    existanteLigne &&
+    typeLigneDepuisCompte(existanteLigne.compte_prefixe, comptes) === typeChoisi
+  ) {
+    prefixe = String(existanteLigne.compte_prefixe || "").trim();
+  } else {
+    prefixe = prefixeBudgetAutomatique(libelle, typeChoisi, comptes) || "";
+  }
+  const typeLigne = typeChoisi;
+  if (!prefixe || typeLigneDepuisCompte(prefixe, comptes) !== typeLigne) {
+    throw new Error("COMPTE_BUDGET_SANS_TYPE");
+  }
+
+  const codeDemande = String(input.code || "").trim().toUpperCase();
+  const code = codeDemande
+    ? codeDemande
+    : existanteLigne
+      ? existanteLigne.code
+      : await codeBudgetLibre(
+          input.exerciceId,
+          codeBudgetDepuisLibelle(libelle),
+          projet,
+          fonds,
+          bailleur
+        );
+  if (!code) {
+    throw new Error("LIBELLE_REQUIS");
+  }
 
   if (input.id) {
     const res = await query<{ id: string }>(
