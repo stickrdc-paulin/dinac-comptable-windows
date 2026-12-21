@@ -208,6 +208,7 @@ export function EcrituresClient({
   canWrite,
   journalInitial,
   journauxAutorises,
+  budgetLignes = [],
   tauxAchatUsdInitial,
   tauxVenteUsdInitial,
   tauxDirectionUsdInitial,
@@ -223,6 +224,13 @@ export function EcrituresClient({
   canWrite: boolean;
   journalInitial?: string;
   journauxAutorises?: string[] | null;
+  budgetLignes?: {
+    id: string;
+    code: string;
+    libelle: string;
+    compte_prefixe: string;
+    axe_projet_id: string | null;
+  }[];
   tauxAchatUsdInitial?: number | null;
   tauxVenteUsdInitial?: number | null;
   tauxDirectionUsdInitial?: number | null;
@@ -259,6 +267,7 @@ export function EcrituresClient({
   const [piece, setPiece] = useState("");
   const [libelle, setLibelle] = useState("");
   const [axeProjetId, setAxeProjetId] = useState("");
+  const [budgetLigneId, setBudgetLigneId] = useState("");
   const [axeFondsId, setAxeFondsId] = useState("");
   const [axeBailleurId, setAxeBailleurId] = useState("");
   const [motifAbsencePiece, setMotifAbsencePiece] = useState("");
@@ -392,6 +401,10 @@ export function EcrituresClient({
   const axesProjet = useMemo(
     () => axes.filter((a) => a.type_axe === "projet"),
     [axes]
+  );
+  const lignesBudgetProjet = useMemo(
+    () => budgetLignes.filter((l) => l.axe_projet_id === axeProjetId),
+    [budgetLignes, axeProjetId]
   );
   const axesFonds = useMemo(
     () => axes.filter((a) => a.type_axe === "fonds"),
@@ -1114,6 +1127,14 @@ export function EcrituresClient({
         setErreur("Axe projet obligatoire sur chaque écriture.");
         return;
       }
+      if (!budgetLigneId) {
+        setErreur("Ligne budgétaire obligatoire sur chaque écriture.");
+        return;
+      }
+      if (!lignesBudgetProjet.some((l) => l.id === budgetLigneId)) {
+        setErreur("La ligne budgétaire doit appartenir au budget du projet choisi.");
+        return;
+      }
       let journalPoster = journalCode;
       if (journalCode === "TR") {
         const compteTresoId =
@@ -1346,6 +1367,7 @@ export function EcrituresClient({
           piece,
           libelle,
           axeProjetId: axeProjetId || undefined,
+          budgetLigneId: budgetLigneId || undefined,
           axeFondsId: axeFondsId || undefined,
           axeBailleurId: axeBailleurId || undefined,
           pieceJointeNom: pieceJointeNom || undefined,
@@ -1396,7 +1418,11 @@ export function EcrituresClient({
           setErreur(encore.erreur || "Saisie refusée.");
           return;
         }
-        setOk("Pièce placée au brouillard. Les livres ne sont pas modifiés.");
+        setOk(
+          encore.alerteDepassement
+            ? `Pièce placée au brouillard. Les livres ne sont pas modifiés. ${encore.alerteDepassement}`
+            : "Pièce placée au brouillard. Les livres ne sont pas modifiés."
+        );
         resetApresOk();
         router.refresh();
         return;
@@ -1405,11 +1431,10 @@ export function EcrituresClient({
         setErreur(data.erreur || "Saisie refusée.");
         return;
       }
-      setOk(
-        posterBrouillard
-          ? "Pièce placée au brouillard. Les livres ne sont pas modifiés."
-          : `Écriture n° ${data.ecriture.numero} enregistrée — ${journalLibelleAvecCode(journalPoster)} conservé.`
-      );
+      const succes = posterBrouillard
+        ? "Pièce placée au brouillard. Les livres ne sont pas modifiés."
+        : `Écriture n° ${data.ecriture.numero} enregistrée — ${journalLibelleAvecCode(journalPoster)} conservé.`;
+      setOk(data.alerteDepassement ? `${succes} ${data.alerteDepassement}` : succes);
       resetApresOk();
       router.refresh();
     } finally {
@@ -1557,7 +1582,10 @@ export function EcrituresClient({
                 <select
                   required
                   value={axeProjetId}
-                  onChange={(e) => setAxeProjetId(e.target.value)}
+                  onChange={(e) => {
+                    setAxeProjetId(e.target.value);
+                    setBudgetLigneId("");
+                  }}
                 >
                   <option value="">— choisir un projet —</option>
                   {axesProjet.map((a) => (
@@ -1570,6 +1598,27 @@ export function EcrituresClient({
                   <span className="page-sub">
                     Aucun projet actif —{" "}
                     <Link href="/parametres-projets">Paramètres → Projets</Link>
+                  </span>
+                ) : null}
+              </label>
+              <label>
+                Ligne budgétaire (obligatoire)
+                <select
+                  required
+                  value={budgetLigneId}
+                  onChange={(e) => setBudgetLigneId(e.target.value)}
+                >
+                  <option value="">— choisir une ligne du projet —</option>
+                  {lignesBudgetProjet.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.code} — {l.libelle}
+                    </option>
+                  ))}
+                </select>
+                {axeProjetId && lignesBudgetProjet.length === 0 ? (
+                  <span className="page-sub">
+                    Aucune ligne pour ce projet —{" "}
+                    <Link href="/parametres-budget">Paramètres → Budget</Link>
                   </span>
                 ) : null}
               </label>

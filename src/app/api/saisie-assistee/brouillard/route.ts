@@ -4,6 +4,7 @@ import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { insererBrouillard } from "@/lib/saisie-assistee-db";
 import { erreurJson, exigerJournalSaisie, exigerSaisie, lirePiece } from "@/lib/saisie-assistee-api";
+import { alerteDepassementBudget } from "@/lib/budget-saisie";
 
 export async function GET(req: Request) {
   const user = await getCurrentUser(req);
@@ -26,12 +27,39 @@ export async function POST(req: Request) {
   const piece = lirePiece(body);
   const refusJournal = await exigerJournalSaisie(acces.user, piece.journalCode);
   if (refusJournal) return refusJournal;
+  const dupliquerId = body?.dupliquerEcritureId
+    ? String(body.dupliquerEcritureId)
+    : "";
+  if (dupliquerId && !piece.budgetLigneId) {
+    await ensureSycebnlSchema();
+    const orig = await query<{ budget_ligne_id: string | null }>(
+      `SELECT budget_ligne_id::text
+       FROM lignes_ecriture
+       WHERE ecriture_id = $1
+       ORDER BY id
+       LIMIT 1`,
+      [dupliquerId]
+    );
+    if (!orig.rows[0]) {
+      return NextResponse.json({ erreur: "Pièce d’origine introuvable." }, { status: 400 });
+    }
+    if (orig.rows[0].budget_ligne_id) {
+      piece.budgetLigneId = orig.rows[0].budget_ligne_id;
+    } else {
+      piece.ligneBudgetFacultative = true;
+    }
+  }
   try {
     const id = await insererBrouillard(piece, {
       origine: "manuel",
       utilisateurId: acces.user.id,
     });
-    return NextResponse.json({ id, livres: false }, { status: 201 });
+    const alerteDepassement = await alerteDepassementBudget({
+      axeProjetId: piece.axeProjetId,
+      budgetLigneId: piece.budgetLigneId,
+      lignes: piece.lignes,
+    });
+    return NextResponse.json({ id, livres: false, alerteDepassement }, { status: 201 });
   } catch (e) {
     return erreurJson(e);
   }

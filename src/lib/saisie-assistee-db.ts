@@ -1,6 +1,7 @@
 import { query } from "./db";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { createEcritureEquilibree } from "./accounting";
+import { assertLigneBudgetSaisie } from "./budget-saisie";
 import { assertJournalAutorise } from "./droits-journaux";
 import type { Role } from "./roles";
 import { CANAL_JOURNAL } from "./canal-journal";
@@ -33,6 +34,9 @@ export type PieceAssistee = {
   axeProjetId?: string;
   axeFondsId?: string;
   axeBailleurId?: string;
+  budgetLigneId?: string;
+  /** Extourne d’une pièce ancienne sans ligne : ne pas bloquer. */
+  ligneBudgetFacultative?: boolean;
   motifAbsence?: string;
   pieceJointeNom?: string;
   pieceJointeBase64?: string;
@@ -75,6 +79,7 @@ function lireLignes(value: unknown): LigneAssistee[] {
       devise: deviseNative(l.devise),
       tiersId: l.tiersId ? String(l.tiersId) : undefined,
       axeProjetId: l.axeProjetId ? String(l.axeProjetId) : undefined,
+      budgetLigneId: l.budgetLigneId ? String(l.budgetLigneId) : undefined,
       taux_cdf: l.taux_cdf,
       montant_saisi: l.montant_saisi,
       devise_saisie: l.devise_saisie,
@@ -111,6 +116,12 @@ export async function insererBrouillard(
   if (!piece.libelle.trim()) throw new Error("Le libellé est obligatoire.");
   if (!dateIsoValide(piece.dateEcriture)) throw new Error("La date de la pièce est obligatoire.");
   if (!piece.axeProjetId) throw new Error("Axe projet obligatoire sur chaque écriture.");
+  await assertLigneBudgetSaisie({
+    axeProjetId: piece.axeProjetId,
+    budgetLigneId: piece.budgetLigneId,
+    lignes: piece.lignes,
+    ligneFacultative: Boolean(piece.ligneBudgetFacultative),
+  });
   const justificatif = motifJustificatifRequis(piece);
   if (justificatif && opts.origine === "manuel") throw new Error(justificatif);
   if (piece.pieceJointeBase64 && piece.pieceJointeBase64.length > 2_800_000) {
@@ -125,9 +136,9 @@ export async function insererBrouillard(
   const res = await query<{ id: string }>(
     `INSERT INTO brouillard_ecritures (
        origine, origine_id, journal_code, date_ecriture, piece, libelle, lignes,
-       axe_projet_id, axe_fonds_id, axe_bailleur_id, motif_absence, releve_id, cree_par,
+       axe_projet_id, axe_fonds_id, axe_bailleur_id, budget_ligne_id, motif_absence, releve_id, cree_par,
        piece_jointe_nom, ecriture_change, ecriture_reglement, reglement
-     ) VALUES ($1,$2,$3,$4::date,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17::jsonb)
+     ) VALUES ($1,$2,$3,$4::date,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb)
      RETURNING id`,
     [
       opts.origine,
@@ -140,6 +151,7 @@ export async function insererBrouillard(
       piece.axeProjetId,
       piece.axeFondsId || null,
       piece.axeBailleurId || null,
+      piece.budgetLigneId || null,
       nomPiece && fichier ? null : piece.motifAbsence || "Brouillard de saisie",
       opts.releveId || null,
       opts.utilisateurId,
@@ -256,6 +268,7 @@ export async function validerBrouillard(
     axe_projet_id: string | null;
     axe_fonds_id: string | null;
     axe_bailleur_id: string | null;
+    budget_ligne_id: string | null;
     motif_absence: string | null;
     piece_jointe_nom: string | null;
     piece_jointe_chemin: string | null;
@@ -265,7 +278,7 @@ export async function validerBrouillard(
     reglement: PieceAssistee["reglement"] | null;
   }>(
     `SELECT id, journal_code, date_ecriture::text, piece, libelle, lignes,
-            axe_projet_id, axe_fonds_id, axe_bailleur_id, motif_absence,
+            axe_projet_id, axe_fonds_id, axe_bailleur_id, budget_ligne_id, motif_absence,
             piece_jointe_nom, piece_jointe_chemin, statut,
             ecriture_change, ecriture_reglement, reglement
      FROM brouillard_ecritures WHERE id = $1`,
@@ -299,6 +312,7 @@ export async function validerBrouillard(
         devise: l.devise,
         tiersId: l.tiersId,
         axeProjetId: l.axeProjetId,
+        budgetLigneId: l.budgetLigneId || row.budget_ligne_id || undefined,
         taux_cdf: l.taux_cdf,
         montant_saisi: l.montant_saisi,
         devise_saisie: l.devise_saisie,
@@ -310,6 +324,8 @@ export async function validerBrouillard(
       axeProjetId: row.axe_projet_id || undefined,
       axeFondsId: row.axe_fonds_id || undefined,
       axeBailleurId: row.axe_bailleur_id || undefined,
+      budgetLigneId: row.budget_ligne_id || undefined,
+      requireBudgetLigne: Boolean(row.budget_ligne_id),
       pieceJustifieeAbsence: !row.piece_jointe_nom,
       motifAbsencePiece: row.piece_jointe_nom ? undefined : row.motif_absence || "Brouillard de saisie",
       pieceJointeNom: row.piece_jointe_nom || undefined,
@@ -368,10 +384,11 @@ export async function genererAbonnementsDus(
     axe_projet_id: string | null;
     axe_fonds_id: string | null;
     axe_bailleur_id: string | null;
+    budget_ligne_id: string | null;
     motif_absence: string | null;
   }>(
     `SELECT id, libelle, journal_code, periodicite, date_prochaine::text,
-            date_fin::text, lignes, axe_projet_id, axe_fonds_id, axe_bailleur_id, motif_absence
+            date_fin::text, lignes, axe_projet_id, axe_fonds_id, axe_bailleur_id, budget_ligne_id, motif_absence
      FROM abonnements_ecriture
      WHERE actif = TRUE AND date_prochaine <= $1::date`,
     [aujourdhui]
@@ -411,6 +428,8 @@ export async function genererAbonnementsDus(
           axeProjetId: abo.axe_projet_id || undefined,
           axeFondsId: abo.axe_fonds_id || undefined,
           axeBailleurId: abo.axe_bailleur_id || undefined,
+          budgetLigneId: abo.budget_ligne_id || undefined,
+          ligneBudgetFacultative: !abo.budget_ligne_id,
           motifAbsence: abo.motif_absence || "Abonnement comptable",
         },
         { origine: "abonnement", origineId: abo.id, utilisateurId }
@@ -436,6 +455,7 @@ export async function proposerReleve(opts: {
   compteContrepartieId: string;
   devise: DeviseNative;
   axeProjetId: string;
+  budgetLigneId: string;
   utilisateurId: string;
 }): Promise<string> {
   await ensureSycebnlSchema();
@@ -474,6 +494,7 @@ export async function proposerReleve(opts: {
       libelle: row.libelle,
       lignes,
       axeProjetId: opts.axeProjetId,
+      budgetLigneId: opts.budgetLigneId,
       motifAbsence: "Proposition depuis le relevé bancaire",
     },
     {
@@ -523,15 +544,19 @@ export async function preparerExtourne(
     axe_projet_id: string | null;
     axe_fonds_id: string | null;
     axe_bailleur_id: string | null;
+    budget_ligne_id: string | null;
   }>(
     `SELECT compte_id::text, libelle, debit::text, credit::text, devise, tiers_id::text,
-            axe_projet_id::text, axe_fonds_id::text, axe_bailleur_id::text
+            axe_projet_id::text, axe_fonds_id::text, axe_bailleur_id::text,
+            budget_ligne_id::text
      FROM lignes_ecriture WHERE ecriture_id = $1 ORDER BY id`,
     [row.id]
   );
   if (lignes.rows.length < 2) throw new Error("Cette pièce n’a pas assez de lignes pour une extourne.");
   const projet = lignes.rows.find((l) => l.axe_projet_id)?.axe_projet_id;
   if (!projet) throw new Error("Axe projet obligatoire sur chaque écriture.");
+  const budgetLigneId =
+    lignes.rows.find((l) => l.budget_ligne_id)?.budget_ligne_id || undefined;
   return insererBrouillard(
     {
       journalCode: row.journal_code,
@@ -551,6 +576,8 @@ export async function preparerExtourne(
       axeProjetId: projet,
       axeFondsId: lignes.rows.find((l) => l.axe_fonds_id)?.axe_fonds_id || undefined,
       axeBailleurId: lignes.rows.find((l) => l.axe_bailleur_id)?.axe_bailleur_id || undefined,
+      budgetLigneId,
+      ligneBudgetFacultative: !budgetLigneId,
       motifAbsence: "Extourne préparée au brouillard",
     },
     { origine: "extourne", origineId: row.id, utilisateurId }

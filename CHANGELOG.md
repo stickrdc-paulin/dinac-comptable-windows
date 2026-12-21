@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.84 — 21 déc. 2026
+- Saisie : la ligne budgétaire est obligatoire, au même niveau que le projet. Le libellé de la pièce reste saisi à la main. La ligne proposée appartient au budget du projet choisi.
+- Un dépassement alerte, sans bloquer la pièce. CDF et USD restent séparés.
+- Exécution budgétaire : le réalisé suit le projet et la ligne. Chaque projet peut avoir son propre budget, y compris avec les mêmes codes.
+- Les écritures déjà saisies sont rattachées à une ligne du budget de leur projet, d’après les comptes déjà comptabilisés. Montants, devises CDF et USD, comptes et libellés restent inchangés. Une pièce sans correspondance unique n’est pas forcée.
+- Cette version ne clôture pas 2026, ne change pas le montant de la pièce 290888, ne supprime pas les comptes démo et ne fusionne pas `main`.
+
 ### 0.1.83 — 21 déc. 2026
 - Saisie : le Validateur voit deux choix, **Écrire dans les livres** et **Placer au brouillard**. L’Ordonnateur a les mêmes choix. Le Préparateur reste au brouillard. Le Lecteur ne saisit pas.
 - L’écriture directe dans les livres est refusée au Préparateur, y compris par l’API. CDF et USD restent séparés. Les états SYCEBNL restent en place. Le brouillard reste disponible.
@@ -485,6 +492,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.80 — 21 déc. 2026
+- Saisie : la ligne budgétaire est obligatoire, comme le projet. Le libellé reste manuel. Un dépassement alerte sans bloquer.
+- Budget et exécution : chaque projet a son budget. Le réalisé suit le projet et la ligne.
+
 ### 0.1.64 — 20 déc. 2026
 - Grand livre, balance et états : filtres projet, fonds et bailleur. Les colonnes N−1 des états suivent le même filtre.
 
@@ -532,6 +543,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.80 — 21 déc. 2026
+- Saisie : la ligne budgétaire est obligatoire, comme le projet. Le libellé reste manuel. Un dépassement alerte sans bloquer.
+- Budget : la liste montre le projet de chaque ligne.
 
 ### 0.1.64 — 20 déc. 2026
 - Grand livre, balance et états : filtres projet, fonds et bailleur.

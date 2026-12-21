@@ -21,6 +21,8 @@ export function DupliquerPiece({
   axeProjetId,
   axeFondsId,
   axeBailleurId,
+  budgetLigneId,
+  ecritureId,
   lignes,
 }: {
   journalCode: string;
@@ -30,6 +32,8 @@ export function DupliquerPiece({
   axeProjetId: string;
   axeFondsId: string;
   axeBailleurId: string;
+  budgetLigneId: string;
+  ecritureId: string;
   lignes: LigneDup[];
 }) {
   const router = useRouter();
@@ -51,6 +55,8 @@ export function DupliquerPiece({
           axeProjetId,
           axeFondsId: axeFondsId || undefined,
           axeBailleurId: axeBailleurId || undefined,
+          budgetLigneId: budgetLigneId || undefined,
+          dupliquerEcritureId: ecritureId,
           motifAbsence: "Duplication d’une pièce déjà dans les livres",
           lignes,
         }),

@@ -45,6 +45,7 @@ export function SaisieAssisteeClient({
   aujourdhui,
   comptes,
   projets,
+  budgetLignes,
   modeles,
   abonnements,
   brouillard,
@@ -89,6 +90,13 @@ export function SaisieAssisteeClient({
   aujourdhui: string;
   comptes: Compte[];
   projets: Projet[];
+  budgetLignes: {
+    id: string;
+    code: string;
+    libelle: string;
+    compte_prefixe: string;
+    axe_projet_id: string | null;
+  }[];
   modeles: { id: string; code: string; libelle: string; journal_code: string }[];
   abonnements: {
     id: string;
@@ -131,6 +139,7 @@ export function SaisieAssisteeClient({
   );
   const [erreur, setErreur] = useState("");
   const [message, setMessage] = useState("");
+  const [alerte, setAlerte] = useState("");
   const [busy, setBusy] = useState(false);
   const journauxOuverts = useMemo(() => journaux.map((j) => j.code), [journaux]);
   const journalDemande = journalInitial ? journalSaisieDepuisCode(journalInitial) : "";
@@ -157,6 +166,7 @@ export function SaisieAssisteeClient({
   const [codeModele, setCodeModele] = useState("");
   const [periodicite, setPeriodicite] = useState("mensuel");
   const [axeProjetId, setAxeProjetId] = useState(projets[0]?.id || "");
+  const [budgetLigneId, setBudgetLigneId] = useState("");
   const [lignes, setLignes] = useState<LigneAssistee[]>([ligneVide(), ligneVide()]);
   const [lot, setLot] = useState(
     "date;journal;piece;libelle;compte;debit;credit;devise\n"
@@ -168,6 +178,13 @@ export function SaisieAssisteeClient({
   const [pieceJointeBase64, setPieceJointeBase64] = useState("");
 
   const projetDefaut = useMemo(() => axeProjetId || projets[0]?.id || "", [axeProjetId, projets]);
+  const lignesProjet = useMemo(
+    () => budgetLignes.filter((l) => l.axe_projet_id === projetDefaut),
+    [budgetLignes, projetDefaut]
+  );
+  const ligneDefaut = lignesProjet.some((l) => l.id === budgetLigneId)
+    ? budgetLigneId
+    : "";
   const equilibre = equilibreNatif(lignes.filter((l) => l.compteId));
 
   async function poster(url: string, body?: unknown) {
@@ -175,6 +192,7 @@ export function SaisieAssisteeClient({
     setBusy(true);
     setErreur("");
     setMessage("");
+    setAlerte("");
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -199,6 +217,7 @@ export function SaisieAssisteeClient({
           return false;
         }
         router.refresh();
+        if (encore.alerteDepassement) setAlerte(String(encore.alerteDepassement));
         return encore;
       }
       if (!res.ok) {
@@ -206,6 +225,7 @@ export function SaisieAssisteeClient({
         return false;
       }
       router.refresh();
+      if (data.alerteDepassement) setAlerte(String(data.alerteDepassement));
       return data;
     } finally {
       setBusy(false);
@@ -220,6 +240,7 @@ export function SaisieAssisteeClient({
       libelle,
       lignes: lignes.filter((l) => l.compteId),
       axeProjetId: projetDefaut,
+      budgetLigneId: ligneDefaut || undefined,
       motifAbsence: motifAbsence || undefined,
       pieceJointeNom: pieceJointeNom || undefined,
       pieceJointeBase64: pieceJointeBase64 || undefined,
@@ -352,6 +373,21 @@ export function SaisieAssisteeClient({
             ))}
           </select>
         </label>
+        <label>
+          Ligne budgétaire
+          <select
+            required
+            value={ligneDefaut}
+            onChange={(e) => setBudgetLigneId(e.target.value)}
+          >
+            <option value="">— choisir une ligne du projet —</option>
+            {lignesProjet.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.code} — {l.libelle}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       {lignes.map((ligne, index) => (
         <div className="saisie-grid saisie-grid-3" key={index}>
@@ -463,6 +499,7 @@ export function SaisieAssisteeClient({
           canWrite={canWrite}
           journalInitial={journalChoisi}
           journauxAutorises={journaux.map((j) => j.code)}
+          budgetLignes={budgetLignes}
           tauxAchatUsdInitial={tauxAchatUsdInitial}
           tauxVenteUsdInitial={tauxVenteUsdInitial}
           tauxDirectionUsdInitial={tauxDirectionUsdInitial}
@@ -497,6 +534,7 @@ export function SaisieAssisteeClient({
       </div>
 
       {erreur ? <p className="error">{erreur}</p> : null}
+      {alerte ? <p className="error">{alerte}</p> : null}
       {message ? <p className="muted">{message}</p> : null}
       {!canWrite ? (
         <p className="muted">Consultation seule. Le Lecteur ne saisit pas. La saisie assistée est réservée à l’Ordonnateur, au Validateur et au Préparateur.</p>
@@ -752,6 +790,7 @@ export function SaisieAssisteeClient({
                 const data = await poster("/api/saisie-assistee/lot", {
                   texte: lot,
                   axeProjetId: projetDefaut,
+                  budgetLigneId: ligneDefaut,
                 });
                 if (data) setMessage(`${data.pieces} pièce(s) placée(s) au brouillard.`);
               }}
@@ -762,6 +801,21 @@ export function SaisieAssisteeClient({
                   {projets.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.code} — {p.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Ligne budgétaire
+                <select
+                  required
+                  value={ligneDefaut}
+                  onChange={(e) => setBudgetLigneId(e.target.value)}
+                >
+                  <option value="">— choisir une ligne du projet —</option>
+                  {lignesProjet.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.code} — {l.libelle}
                     </option>
                   ))}
                 </select>
@@ -818,6 +872,21 @@ export function SaisieAssisteeClient({
                   ))}
                 </select>
               </label>
+              <label>
+                Ligne budgétaire
+                <select
+                  required
+                  value={ligneDefaut}
+                  onChange={(e) => setBudgetLigneId(e.target.value)}
+                >
+                  <option value="">— choisir une ligne du projet —</option>
+                  {lignesProjet.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.code} — {l.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
           ) : null}
           <table className="table">
@@ -858,6 +927,7 @@ export function SaisieAssisteeClient({
                               compteContrepartieId: contrepartie,
                               devise: deviseLigne,
                               axeProjetId: projetDefaut,
+                              budgetLigneId: ligneDefaut,
                             });
                             if (ok) setMessage("Proposition placée au brouillard. Les livres sont inchangés.");
                           }}

@@ -4,6 +4,8 @@ import { canEcrireDirectement } from "@/lib/roles";
 import { createEcritureEquilibree } from "@/lib/accounting";
 import { CANAL_JOURNAL } from "@/lib/canal-journal";
 import { query } from "@/lib/db";
+import { alerteDepassementBudget } from "@/lib/budget-saisie";
+import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -87,6 +89,15 @@ export async function POST(req: Request) {
     const reglementBody = body?.reglement && typeof body.reglement === "object"
       ? body.reglement
       : null;
+    await ensureSycebnlSchema();
+    const budgetLigneId = body?.budgetLigneId
+      ? String(body.budgetLigneId)
+      : undefined;
+    const alerteDepassement = await alerteDepassementBudget({
+      axeProjetId: body?.axeProjetId ? String(body.axeProjetId) : undefined,
+      budgetLigneId,
+      lignes,
+    });
     const created = await createEcritureEquilibree({
       canal: CANAL_JOURNAL,
       journalCode: String(body?.journalCode || "OD"),
@@ -123,6 +134,8 @@ export async function POST(req: Request) {
       axeBailleurId: body?.axeBailleurId
         ? String(body.axeBailleurId)
         : undefined,
+      budgetLigneId,
+      requireBudgetLigne: true,
       pieceJointeNom: pieceJointeNom || undefined,
       pieceJointeBase64: pieceJointeBase64 || undefined,
       pieceJustifieeAbsence:
@@ -130,7 +143,10 @@ export async function POST(req: Request) {
         (!piece && !pieceJointeNom && !!motif),
       motifAbsencePiece: motif || undefined,
     });
-    return NextResponse.json({ ecriture: created }, { status: 201 });
+    return NextResponse.json(
+      { ecriture: created, alerteDepassement },
+      { status: 201 }
+    );
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Erreur";
     const map: Record<string, string> = {

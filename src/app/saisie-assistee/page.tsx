@@ -11,6 +11,7 @@ import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { getExerciceCourant } from "@/lib/exercice";
 import { getTauxPairJour } from "@/lib/taux-change";
 import { dateDuJourLubumbashi, type LigneAssistee } from "@/lib/saisie-assistee";
+import { ensureBudgetSeed, listBudgetLignes } from "@/lib/budget";
 import { SaisieAssisteeClient } from "./SaisieAssisteeClient";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,8 @@ export default async function SaisieAssisteePage({
   const sp = await searchParams;
   await ensureSycebnlSchema();
   const exercice = await getExerciceCourant();
+  if (exercice?.id) await ensureBudgetSeed(exercice.id);
+  const budgetLignes = exercice?.id ? await listBudgetLignes(exercice.id) : [];
   const journauxClotures = Boolean(exercice?.journauxClotures);
   const peutSaisir = Boolean(user && canSaisirEcritures(user.role) && !journauxClotures);
   const peutEcrireDirect = Boolean(
@@ -243,6 +246,15 @@ export default async function SaisieAssisteePage({
           libelle: c.libelle,
         }))}
         projets={axes.rows.filter((a) => a.type_axe === "projet")}
+        budgetLignes={budgetLignes
+          .filter((l) => l.actif && l.axe_projet_id)
+          .map((l) => ({
+            id: l.id,
+            code: l.code,
+            libelle: l.libelle,
+            compte_prefixe: l.compte_prefixe,
+            axe_projet_id: l.axe_projet_id,
+          }))}
         modeles={modeles.rows}
         abonnements={abonnements.rows}
         brouillard={brouillard.rows}

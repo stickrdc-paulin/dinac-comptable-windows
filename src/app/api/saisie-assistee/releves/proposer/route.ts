@@ -11,6 +11,7 @@ export async function POST(req: Request) {
     compteContrepartieId?: string;
     devise?: string;
     axeProjetId?: string;
+    budgetLigneId?: string;
   } | null;
   try {
     const id = await proposerReleve({
@@ -18,6 +19,7 @@ export async function POST(req: Request) {
       compteContrepartieId: String(body?.compteContrepartieId || ""),
       devise: deviseNative(body?.devise),
       axeProjetId: String(body?.axeProjetId || ""),
+      budgetLigneId: String(body?.budgetLigneId || ""),
       utilisateurId: acces.user.id,
     });
     return NextResponse.json({ id, livres: false }, { status: 201 });

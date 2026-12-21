@@ -37,6 +37,9 @@ export async function POST(req: Request) {
   if (!piece.axeProjetId) {
     return NextResponse.json({ erreur: "Axe projet obligatoire sur chaque écriture." }, { status: 400 });
   }
+  if (!piece.budgetLigneId) {
+    return NextResponse.json({ erreur: "Ligne budgétaire obligatoire sur chaque écriture." }, { status: 400 });
+  }
   const dateProchaine = String(body?.dateProchaine || piece.dateEcriture);
   if (!dateIsoValide(dateProchaine)) {
     return NextResponse.json({ erreur: "La première échéance est obligatoire." }, { status: 400 });
@@ -46,8 +49,8 @@ export async function POST(req: Request) {
     const res = await query<{ id: string }>(
       `INSERT INTO abonnements_ecriture (
          libelle, journal_code, periodicite, date_prochaine, date_fin, lignes,
-         axe_projet_id, axe_fonds_id, axe_bailleur_id, motif_absence, cree_par
-       ) VALUES ($1,$2,$3,$4::date,$5::date,$6::jsonb,$7,$8,$9,$10,$11)
+         axe_projet_id, axe_fonds_id, axe_bailleur_id, budget_ligne_id, motif_absence, cree_par
+       ) VALUES ($1,$2,$3,$4::date,$5::date,$6::jsonb,$7,$8,$9,$10,$11,$12)
        RETURNING id`,
       [
         piece.libelle,
@@ -59,6 +62,7 @@ export async function POST(req: Request) {
         piece.axeProjetId || null,
         piece.axeFondsId || null,
         piece.axeBailleurId || null,
+        piece.budgetLigneId || null,
         piece.motifAbsence || "Abonnement comptable",
         acces.user.id,
       ]

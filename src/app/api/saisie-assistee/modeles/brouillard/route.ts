@@ -19,9 +19,10 @@ export async function POST(req: Request) {
       axe_projet_id: string | null;
       axe_fonds_id: string | null;
       axe_bailleur_id: string | null;
+      budget_ligne_id: string | null;
       motif_absence: string | null;
     }>(
-      `SELECT id, libelle, journal_code, lignes, axe_projet_id, axe_fonds_id, axe_bailleur_id, motif_absence
+      `SELECT id, libelle, journal_code, lignes, axe_projet_id, axe_fonds_id, axe_bailleur_id, budget_ligne_id, motif_absence
        FROM modeles_ecriture WHERE id = $1`,
       [String(body?.id || "")]
     );
@@ -43,6 +44,8 @@ export async function POST(req: Request) {
         axeProjetId: modele.axe_projet_id || undefined,
         axeFondsId: modele.axe_fonds_id || undefined,
         axeBailleurId: modele.axe_bailleur_id || undefined,
+        budgetLigneId: modele.budget_ligne_id || undefined,
+        ligneBudgetFacultative: !modele.budget_ligne_id,
         motifAbsence: modele.motif_absence || "Modèle d’écriture",
       },
       { origine: "modele", origineId: modele.id, utilisateurId: acces.user.id }

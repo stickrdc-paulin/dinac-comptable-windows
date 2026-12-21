@@ -296,8 +296,7 @@ CREATE TABLE IF NOT EXISTS budget_lignes (
   axe_projet_id         UUID REFERENCES axes_analytiques(id),
   actif                 BOOLEAN NOT NULL DEFAULT TRUE,
   cree_le               TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  modifie_le            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (exercice_id, code)
+  modifie_le            TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_budget_lignes_exercice ON budget_lignes(exercice_id);
 
@@ -316,6 +315,20 @@ WHERE a.code = 'PRJ-DN03' AND a.type_axe = 'projet'
   AND bl.axe_projet_id IS NULL
   AND bl.axe_fonds_id IS NULL
   AND bl.axe_bailleur_id IS NULL;
+
+-- Chaque projet peut avoir le même code de ligne ; l’unicité suit le rattachement.
+ALTER TABLE budget_lignes DROP CONSTRAINT IF EXISTS budget_lignes_exercice_id_code_key;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_budget_lignes_exercice_code_axe
+  ON budget_lignes (
+    exercice_id,
+    code,
+    COALESCE(axe_projet_id, '00000000-0000-0000-0000-000000000000'::uuid),
+    COALESCE(axe_fonds_id, '00000000-0000-0000-0000-000000000000'::uuid),
+    COALESCE(axe_bailleur_id, '00000000-0000-0000-0000-000000000000'::uuid)
+  );
+
+ALTER TABLE lignes_ecriture
+  ADD COLUMN IF NOT EXISTS budget_ligne_id UUID REFERENCES budget_lignes(id);
 
 CREATE TABLE IF NOT EXISTS echeances (
   id                          UUID PRIMARY KEY DEFAULT dinac_uuid(),
@@ -429,6 +442,12 @@ ALTER TABLE brouillard_ecritures ADD COLUMN IF NOT EXISTS piece_jointe_chemin TE
 ALTER TABLE brouillard_ecritures ADD COLUMN IF NOT EXISTS ecriture_change BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE brouillard_ecritures ADD COLUMN IF NOT EXISTS ecriture_reglement BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE brouillard_ecritures ADD COLUMN IF NOT EXISTS reglement JSONB;
+ALTER TABLE brouillard_ecritures
+  ADD COLUMN IF NOT EXISTS budget_ligne_id UUID REFERENCES budget_lignes(id);
+ALTER TABLE modeles_ecriture
+  ADD COLUMN IF NOT EXISTS budget_ligne_id UUID REFERENCES budget_lignes(id);
+ALTER TABLE abonnements_ecriture
+  ADD COLUMN IF NOT EXISTS budget_ligne_id UUID REFERENCES budget_lignes(id);
 ALTER TABLE brouillard_ecritures DROP CONSTRAINT IF EXISTS brouillard_ecritures_origine_check;
 ALTER TABLE brouillard_ecritures
   ADD CONSTRAINT brouillard_ecritures_origine_check

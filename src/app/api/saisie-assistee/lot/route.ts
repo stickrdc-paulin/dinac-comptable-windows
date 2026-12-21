@@ -9,11 +9,15 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as {
     texte?: string;
     axeProjetId?: string;
+    budgetLigneId?: string;
     confirmerDoublon?: boolean;
   } | null;
   try {
     if (!body?.axeProjetId) {
       return NextResponse.json({ erreur: "Axe projet obligatoire sur chaque écriture." }, { status: 400 });
+    }
+    if (!body?.budgetLigneId) {
+      return NextResponse.json({ erreur: "Ligne budgétaire obligatoire sur chaque écriture." }, { status: 400 });
     }
     const comptes = await carteComptes();
     const lu = parserLotCsv(String(body?.texte || ""), comptes);
@@ -27,6 +31,7 @@ export async function POST(req: Request) {
       libelle: piece.libelle,
       lignes: piece.lignes,
       axeProjetId: body?.axeProjetId,
+      budgetLigneId: body?.budgetLigneId,
       motifAbsence: "Saisie par lot",
       confirmerDoublon: body?.confirmerDoublon === true,
     }));
