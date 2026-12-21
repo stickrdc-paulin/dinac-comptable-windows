@@ -812,7 +812,14 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
      LEFT JOIN axes_analytiques ap ON ap.id = b.axe_projet_id
      LEFT JOIN axes_analytiques af ON af.id = b.axe_fonds_id
      LEFT JOIN axes_analytiques ab ON ab.id = b.axe_bailleur_id
-     WHERE b.actif = TRUE
+     WHERE (
+         b.actif = TRUE
+         OR EXISTS (
+           SELECT 1
+           FROM lignes_ecriture lx
+           WHERE lx.budget_ligne_id = b.id
+         )
+       )
        AND ($1::uuid IS NULL OR b.exercice_id = $1)
        AND ($2::uuid IS NULL OR b.axe_projet_id = $2)
        AND ($3::uuid IS NULL OR b.axe_fonds_id = $3)
@@ -1040,7 +1047,7 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
     tauxGlobal,
     sansBudget: lignes.length === 0,
     notes:
-      "Budget saisi en CDF. Le réalisé CDF et le réalisé USD sont affichés séparément, sans contrevaleur. Le réalisé suit le projet et la ligne budgétaire choisie à la saisie. CDF et USD restent séparés. Engagement dettes lu en CDF natif.",
+      "Budget saisi en CDF. Le réalisé CDF et le réalisé USD sont affichés séparément, sans contrevaleur. Le réalisé suit le projet et la ligne budgétaire choisie à la saisie. Une ligne inactive reste visible dès qu’elle porte des écritures. CDF et USD restent séparés. Engagement dettes lu en CDF natif.",
   };
 }
 

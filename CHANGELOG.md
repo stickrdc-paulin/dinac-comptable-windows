@@ -13,6 +13,10 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.88 — 21 déc. 2026
+- L’exécution budgétaire montre aussi une ligne inactive dès qu’elle porte des écritures comptabilisées. Les montants restent ceux du journal.
+- Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas `main`.
+
 ### 0.1.87 — 21 déc. 2026
 - Les fonds reçus du projet restent le montant crédité sur 101/162/462/701… La quote-part 702 ne les diminue pas. Les fonds disponibles = reçus − utilisés.
 - Le tableau emplois–ressources suit le même montant de ressources, hors quote-part 702.
