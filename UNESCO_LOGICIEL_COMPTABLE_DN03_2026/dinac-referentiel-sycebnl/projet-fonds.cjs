@@ -18,6 +18,17 @@ function isCompteFondsUtilises(classe) {
   return c === 2 || c === 6;
 }
 
+function isCompteQuotePartFonds(numero) {
+  return /^702/.test(String(numero || ""));
+}
+
+function pieceToucheQuotePart(lignes, comptesById) {
+  return (lignes || []).some((l) => {
+    const meta = comptesById.get(l.compte_id || l.compteId);
+    return isCompteQuotePartFonds(l.numero || (meta && meta.numero) || "");
+  });
+}
+
 function montantCv(debit, credit, taux) {
   const t = Number(taux);
   const rate = t && t > 0 ? t : 1;
@@ -52,6 +63,7 @@ function getSoldesFondsParProjetsLocal(ecritures, comptes, exerciceId) {
 
   for (const e of ecritures || []) {
     if (exerciceId && e.exercice_id && e.exercice_id !== exerciceId) continue;
+    const quotePart = pieceToucheQuotePart(e.lignes, byCompte);
     for (const l of e.lignes || []) {
       const axe = l.axe_projet_id || e.axe_projet_id;
       if (!axe) continue;
@@ -60,6 +72,7 @@ function getSoldesFondsParProjetsLocal(ecritures, comptes, exerciceId) {
       const { d, c } = montantCv(l.debit, l.credit, l.taux_cdf);
       const s = ensure(axe);
       if (isCompteFondsRecus(compte.numero)) {
+        if (quotePart) continue;
         s.fondsDecaisses = roundMoney(s.fondsDecaisses + (c - d));
         if (s.fondsDecaisses !== 0) s.sourceDecaisses = "ecritures";
       } else if (isCompteFondsUtilises(compte.classe)) {
@@ -83,6 +96,7 @@ function impactPieceFondsProjet(lignes, comptesById, axeProjetIdGlobal) {
     if (!out[id]) out[id] = { deltaRecus: 0, deltaUtilises: 0 };
     return out[id];
   }
+  const quotePart = pieceToucheQuotePart(lignes, comptesById);
   for (const l of lignes || []) {
     const axe = l.axeProjetId || l.axe_projet_id || axeProjetIdGlobal || null;
     if (!axe) continue;
@@ -95,6 +109,7 @@ function impactPieceFondsProjet(lignes, comptesById, axeProjetIdGlobal) {
     const { d, c } = montantCv(l.debit, l.credit, l.taux_cdf);
     const s = ensure(axe);
     if (isCompteFondsRecus(numero)) {
+      if (quotePart) continue;
       s.deltaRecus = roundMoney(s.deltaRecus + (c - d));
     } else if (isCompteFondsUtilises(classe)) {
       s.deltaUtilises = roundMoney(s.deltaUtilises + (d - c));
