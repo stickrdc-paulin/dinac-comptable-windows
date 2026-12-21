@@ -34,6 +34,8 @@ export default async function SaisieAssisteePage({
     porte?: string;
     parcours?: string;
     tiersId?: string;
+    nomOccasionnel?: string;
+    compteId?: string;
     montant?: string;
     devise?: string;
     libelle?: string;

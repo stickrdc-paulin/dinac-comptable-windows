@@ -5,6 +5,7 @@ import {
   libelleGeste,
   lienSaisiePrefill,
   proposerGesteSuivi,
+  proposerLigneDepense,
   refusMontantAuDelaSolde,
 } from "./relances-suivi.ts";
 import { texteRelanceEcheance } from "./relances-tiers.ts";
@@ -110,6 +111,52 @@ test("une pièce qui consommerait le projet sans disponible est refusée", () =>
   if (!controle.ok) assert.match(controle.erreur, /Fonds projet insuffisants/);
 });
 
+test("la ligne d’origine est reprise, sinon une dépense du projet", () => {
+  const lignes = [
+    {
+      id: "ach",
+      code: "ACH",
+      libelle: "Achats",
+      compte_prefixe: "601",
+      axe_projet_id: "p1",
+      type_ligne: "depense",
+    },
+    {
+      id: "rh",
+      code: "RH",
+      libelle: "Salaires",
+      compte_prefixe: "641",
+      axe_projet_id: "p1",
+      type_ligne: "depense",
+    },
+    {
+      id: "res",
+      code: "701",
+      libelle: "Ressources",
+      compte_prefixe: "701",
+      axe_projet_id: "p1",
+      type_ligne: "ressource",
+    },
+  ];
+  assert.equal(
+    proposerLigneDepense({
+      ligneOrigineId: "rh",
+      projetId: "p1",
+      prefixeCharge: "601000",
+      lignes,
+    })?.id,
+    "rh"
+  );
+  assert.equal(
+    proposerLigneDepense({
+      projetId: "p1",
+      prefixeCharge: "601000",
+      lignes,
+    })?.id,
+    "ach"
+  );
+});
+
 test("le lien de saisie préremplit tiers, montant, devise, projet et ligne", () => {
   const href = lienSaisiePrefill({
     porte: "SORTIE",
@@ -120,6 +167,8 @@ test("le lien de saisie préremplit tiers, montant, devise, projet et ligne", ()
     date: "2026-12-21",
     projetId: "p1",
     budgetLigneId: "b1",
+    compteId: "c401",
+    nomOccasionnel: "Fournisseur",
     plafond: "250.00",
     jours: 4,
   });
@@ -129,6 +178,7 @@ test("le lien de saisie préremplit tiers, montant, devise, projet et ligne", ()
   assert.match(href, /devise=USD/);
   assert.match(href, /projetId=p1/);
   assert.match(href, /budgetLigneId=b1/);
+  assert.match(href, /compteId=c401/);
   assert.match(href, /depuis=relance/);
 });
 

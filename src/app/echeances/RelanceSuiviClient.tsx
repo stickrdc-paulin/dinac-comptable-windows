@@ -23,6 +23,7 @@ export type SoldeSuiviLigne = {
   href: string | null;
   nom: string;
   type: string;
+  compteId: string | null;
   devise: "CDF" | "USD";
   solde: number;
   plusAncienne: string;
@@ -37,6 +38,8 @@ export type LigneRetardSuivi = {
   libelle: string;
   tiersId: string | null;
   tiersNom: string;
+  nomOccasionnel: string;
+  compteId: string | null;
   devise: "CDF" | "USD";
   montant: number;
   dateEcheance: string;
@@ -56,6 +59,8 @@ type FormulaireRelance = {
   origineId: string;
   tiersId: string;
   tiersNom: string;
+  nomOccasionnel: string;
+  compteId: string;
   montant: string;
   devise: "CDF" | "USD";
   date: string;
@@ -164,6 +169,8 @@ export function RelanceSuiviClient({
       origineId: ligne.tiersId,
       tiersId: ligne.tiersId,
       tiersNom: ligne.nom,
+      nomOccasionnel: "",
+      compteId: ligne.compteId || "",
       montant: montantSaisie(ligne.solde),
       devise: ligne.devise,
       date: jour,
@@ -188,6 +195,8 @@ export function RelanceSuiviClient({
       origineId: ligne.origineId,
       tiersId: ligne.tiersId || "",
       tiersNom: ligne.tiersNom || ligne.libelle,
+      nomOccasionnel: ligne.nomOccasionnel || (ligne.tiersId ? "" : ligne.libelle),
+      compteId: ligne.compteId || "",
       montant: montantSaisie(ligne.montant),
       devise: ligne.devise,
       date: jour,
@@ -269,6 +278,8 @@ export function RelanceSuiviClient({
         lienSaisiePrefill({
           porte: form.porte,
           tiersId: form.tiersId || undefined,
+          nomOccasionnel: form.nomOccasionnel || undefined,
+          compteId: form.compteId || undefined,
           montant: montantSaisie(Number(form.montant)),
           devise: form.devise,
           libelle: form.tiersNom

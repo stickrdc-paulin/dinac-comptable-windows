@@ -87,6 +87,8 @@ export function proposerGesteSuivi(opts: {
 export type PrefillSaisie = {
   porte: PorteReglement;
   tiersId?: string;
+  nomOccasionnel?: string;
+  compteId?: string;
   montant: string;
   devise: DeviseCode;
   libelle: string;
@@ -97,10 +99,58 @@ export type PrefillSaisie = {
   jours: number;
 };
 
+export type LigneDepenseProposee = {
+  id: string;
+  code: string;
+  libelle: string;
+  compte_prefixe?: string | null;
+  axe_projet_id?: string | null;
+  type_ligne?: string | null;
+  actif?: boolean;
+};
+
+/** Ligne d’origine si elle existe, sinon une dépense du projet. */
+export function proposerLigneDepense(opts: {
+  ligneOrigineId?: string | null;
+  projetId?: string | null;
+  prefixeCharge?: string | null;
+  lignes: LigneDepenseProposee[];
+}): LigneDepenseProposee | null {
+  const projet = String(opts.projetId || "").trim();
+  const origine = String(opts.ligneOrigineId || "").trim();
+  const duProjet = opts.lignes.filter(
+    (l) =>
+      l.actif !== false &&
+      (!projet || String(l.axe_projet_id || "") === projet)
+  );
+  if (origine) {
+    const trouvee = duProjet.find((l) => l.id === origine) || opts.lignes.find((l) => l.id === origine);
+    if (trouvee) return trouvee;
+  }
+  const depenses = duProjet.filter((l) => {
+    const type = String(l.type_ligne || "").toLowerCase();
+    if (type === "depense") return true;
+    if (type === "ressource") return false;
+    return /^[26]/.test(String(l.compte_prefixe || ""));
+  });
+  if (depenses.length === 0) return null;
+  const prefixe = String(opts.prefixeCharge || "").trim();
+  const selonCharge = prefixe
+    ? depenses.filter((l) => {
+        const p = String(l.compte_prefixe || "");
+        return p && (prefixe.startsWith(p) || p.startsWith(prefixe));
+      })
+    : [];
+  const choix = selonCharge.length ? selonCharge : depenses;
+  return choix.slice().sort((a, b) => a.code.localeCompare(b.code) || a.id.localeCompare(b.id))[0] || null;
+}
+
 export function lienSaisiePrefill(prefill: PrefillSaisie): string {
   const q = new URLSearchParams();
   q.set("porte", prefill.porte);
   if (prefill.tiersId) q.set("tiersId", prefill.tiersId);
+  if (prefill.nomOccasionnel) q.set("nomOccasionnel", prefill.nomOccasionnel);
+  if (prefill.compteId) q.set("compteId", prefill.compteId);
   q.set("montant", prefill.montant);
   q.set("devise", prefill.devise);
   q.set("libelle", prefill.libelle);
@@ -120,10 +170,14 @@ export function lirePrefillSaisie(sp: Record<string, string | undefined>): Prefi
   const montant = montantSaisie(Number(sp.montant || 0));
   const plafond = montantSaisie(Number(sp.plafond || sp.montant || 0));
   if (!(Number(montant) > 0)) return null;
+  const montantBorne =
+    Number(plafond) > 0 && Number(montant) > Number(plafond) ? plafond : montant;
   return {
     porte,
     tiersId: String(sp.tiersId || "").trim() || undefined,
-    montant,
+    nomOccasionnel: String(sp.nomOccasionnel || "").trim() || undefined,
+    compteId: String(sp.compteId || "").trim() || undefined,
+    montant: montantBorne,
     devise,
     libelle: String(sp.libelle || "").trim(),
     date: String(sp.date || "").trim(),

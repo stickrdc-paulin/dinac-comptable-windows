@@ -66,6 +66,8 @@ export type ContextePiece = {
   tiersId: string | null;
   projetId: string | null;
   budgetLigneId: string | null;
+  compteContrepartieId: string | null;
+  prefixeCharge: string | null;
 };
 
 export async function contextePieces(
@@ -79,6 +81,8 @@ export async function contextePieces(
     tiers_id: string | null;
     projet_id: string | null;
     budget_id: string | null;
+    compte_contrepartie_id: string | null;
+    prefixe_charge: string | null;
   }>(
     `SELECT e.id::text AS ecriture_id,
             (SELECT l.tiers_id::text FROM lignes_ecriture l
@@ -86,7 +90,17 @@ export async function contextePieces(
             (SELECT l.axe_projet_id::text FROM lignes_ecriture l
               WHERE l.ecriture_id = e.id AND l.axe_projet_id IS NOT NULL LIMIT 1) AS projet_id,
             (SELECT l.budget_ligne_id::text FROM lignes_ecriture l
-              WHERE l.ecriture_id = e.id AND l.budget_ligne_id IS NOT NULL LIMIT 1) AS budget_id
+              WHERE l.ecriture_id = e.id AND l.budget_ligne_id IS NOT NULL LIMIT 1) AS budget_id,
+            (SELECT l.compte_id::text FROM lignes_ecriture l
+              JOIN comptes c ON c.id = l.compte_id
+              WHERE l.ecriture_id = e.id
+                AND (c.numero LIKE '40%' OR c.numero LIKE '41%')
+              ORDER BY CASE WHEN l.credit > 0 THEN 0 ELSE 1 END
+              LIMIT 1) AS compte_contrepartie_id,
+            (SELECT c.numero FROM lignes_ecriture l
+              JOIN comptes c ON c.id = l.compte_id
+              WHERE l.ecriture_id = e.id AND l.debit > 0 AND c.classe IN (2, 6)
+              LIMIT 1) AS prefixe_charge
      FROM ecritures e
      WHERE e.id = ANY($1::uuid[])`,
     [ids]
@@ -97,6 +111,8 @@ export async function contextePieces(
       tiersId: row.tiers_id,
       projetId: row.projet_id,
       budgetLigneId: row.budget_id,
+      compteContrepartieId: row.compte_contrepartie_id,
+      prefixeCharge: row.prefixe_charge,
     });
   }
   return out;

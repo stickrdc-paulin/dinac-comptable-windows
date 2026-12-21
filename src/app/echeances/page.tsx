@@ -24,6 +24,7 @@ import {
   texteRelance,
   texteRelanceEcheance,
 } from "@/lib/relances-tiers";
+import { porteDepuisNature, proposerLigneDepense } from "@/lib/relances-suivi";
 import { EcheancesClient } from "./EcheancesClient";
 import {
   RelanceSuiviClient,
@@ -55,15 +56,33 @@ export default async function EcheancesPage() {
   );
   const parBudget = new Map(budget.map((b) => [b.id, b]));
   const contextes = await contextePieces(
-    suivi.echeances.map((e) => e.ecriture_id || "").filter(Boolean)
+    suivi.echeances
+      .flatMap((e) => [e.ecriture_id || "", e.ecriture_constatation_id || ""])
+      .filter(Boolean)
   );
 
   const retards: LigneRetardSuivi[] = [];
   for (const e of suivi.echeances) {
     if (e.suiviLibelle !== "En retard" && e.suiviLibelle !== "Dû") continue;
-    const ctx = e.ecriture_id ? contextes.get(e.ecriture_id) : undefined;
+    const pieceId = e.ecriture_id || e.ecriture_constatation_id || "";
+    const ctx = pieceId ? contextes.get(pieceId) : undefined;
     const projetId = e.axe_projet_id || ctx?.projetId || null;
-    const budgetId = e.budget_ligne_id || ctx?.budgetLigneId || null;
+    const budgetOrigine = e.budget_ligne_id || ctx?.budgetLigneId || null;
+    const proposee = proposerLigneDepense({
+      ligneOrigineId: budgetOrigine,
+      projetId,
+      prefixeCharge: ctx?.prefixeCharge || null,
+      lignes: budget,
+    });
+    const budgetId = proposee?.id || budgetOrigine;
+    const porte = porteDepuisNature({
+      typeEcheance: e.type_echeance,
+      suiviPaiement: Boolean(e.suiviPaiement),
+    });
+    const compteId =
+      (porte === "ENTREE" ? e.compte_principal_id : e.compte_dette_id) ||
+      ctx?.compteContrepartieId ||
+      null;
     const tiersDepuisLibelle = (() => {
       if (ctx?.tiersId) return null;
       const texte = String(e.libelle || "").toLowerCase();
@@ -74,18 +93,27 @@ export default async function EcheancesPage() {
       );
       return trouves.length === 1 ? trouves[0] : null;
     })();
-    const tiersId = ctx?.tiersId || tiersDepuisLibelle?.id || null;
+    const tiersDepuisCompte = (() => {
+      if (ctx?.tiersId || tiersDepuisLibelle || !compteId) return null;
+      const trouves = tiers.filter((cand) => cand.compte_id === compteId);
+      return trouves.length === 1 ? trouves[0] : null;
+    })();
+    const tiersId =
+      ctx?.tiersId || tiersDepuisLibelle?.id || tiersDepuisCompte?.id || null;
     const t = tiersId ? parTiers.get(tiersId) : undefined;
     const projet = projetId ? parProjet.get(projetId) : undefined;
     const ligne = budgetId ? parBudget.get(budgetId) : undefined;
     const jours = joursRetardEcheance(e.date_echeance, jour);
     const tiersNom = t ? `${t.code} — ${t.nom}` : e.libelle;
+    const nomOccasionnel = t ? "" : e.libelle;
     retards.push({
       origine: e.suiviPaiement ? "achat_credit" : "echeance",
       origineId: e.id,
       libelle: e.libelle,
       tiersId,
       tiersNom,
+      nomOccasionnel,
+      compteId,
       devise: e.devise,
       montant: Number(e.montant_principal || 0),
       dateEcheance: e.date_echeance,
@@ -119,6 +147,8 @@ export default async function EcheancesPage() {
       libelle: s.libelle,
       tiersId: null,
       tiersNom: s.libelle,
+      nomOccasionnel: s.libelle,
+      compteId: null,
       devise: "CDF",
       montant: s.montant,
       dateEcheance: s.dateEcheance || "",
@@ -172,6 +202,7 @@ export default async function EcheancesPage() {
             href: t ? `/auxiliaire?tiersId=${t.id}` : null,
             nom: t ? `${t.code} — ${t.nom}` : s.tiersId,
             type: t?.type_tiers || "",
+            compteId: t?.compte_id || null,
             devise: s.devise,
             solde: s.solde,
             plusAncienne: s.plusAncienne,
