@@ -49,7 +49,7 @@ export function montantPieceAffiche(totaux: TotauxPieceDevise): string {
   const montantCdf = montantDevisePiece(totaux.debitCdf, totaux.creditCdf);
   const montantUsd = montantDevisePiece(totaux.debitUsd, totaux.creditUsd);
   if (cdf && usd) {
-    return `${formatMontantDevise(montantCdf, "CDF")} · ${formatMontantDevise(montantUsd, "USD")}`;
+    return `${formatMontantDevise(montantUsd, "USD")} · ${formatMontantDevise(montantCdf, "CDF")}`;
   }
   if (usd) return formatMontantDevise(montantUsd, "USD");
   return formatMontantDevise(montantCdf, "CDF");

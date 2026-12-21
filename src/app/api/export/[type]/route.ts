@@ -152,10 +152,10 @@ export async function GET(
   } else if (type === "emplois-ressources") {
     const er = await getEmploisRessources({ ...periodSyce, strictDates: true });
     const rows: Array<Array<string | number>> = [
-      ["cote", "numero", "libelle", "nature", "cdf_natif", "usd_natif"],
-      ["total_ressources", "", "", "", er.ressourcesCdf, er.ressourcesUsd],
-      ["total_emplois", "", "", "", er.emploisCdf, er.emploisUsd],
-      ["solde", "", "", "", er.soldeCdf, er.soldeUsd],
+      ["cote", "numero", "libelle", "nature", "usd_natif", "cdf_natif"],
+      ["total_ressources", "", "", "", er.ressourcesUsd, er.ressourcesCdf],
+      ["total_emplois", "", "", "", er.emploisUsd, er.emploisCdf],
+      ["solde", "", "", "", er.soldeUsd, er.soldeCdf],
     ];
     for (const l of er.lignesRessources) {
       rows.push([
@@ -163,8 +163,8 @@ export async function GET(
         l.numero,
         l.libelle,
         l.nature || "",
-        l.montantCdf,
         l.montantUsd,
+        l.montantCdf,
       ]);
     }
     for (const l of er.lignesEmplois) {
@@ -173,8 +173,8 @@ export async function GET(
         l.numero,
         l.libelle,
         l.nature || "",
-        l.montantCdf,
         l.montantUsd,
+        l.montantCdf,
       ]);
     }
     csv = toCsv(rows[0] as string[], rows.slice(1));
@@ -182,25 +182,25 @@ export async function GET(
   } else if (type === "compte-exploitation") {
     const ce = await getCompteExploitation({ ...periodSyce, strictDates: true });
     const rows: Array<Array<string | number>> = [
-      ["cote", "numero", "libelle", "cdf_natif", "usd_natif"],
-      ["total_charges", "", "", ce.totalChargesCdf, ce.totalChargesUsd],
-      ["total_ressources", "", "", ce.totalRessourcesCdf, ce.totalRessourcesUsd],
-      ["solde_operations", "", "", ce.soldeOperationsCdf, ce.soldeOperationsUsd],
+      ["cote", "numero", "libelle", "usd_natif", "cdf_natif"],
+      ["total_charges", "", "", ce.totalChargesUsd, ce.totalChargesCdf],
+      ["total_ressources", "", "", ce.totalRessourcesUsd, ce.totalRessourcesCdf],
+      ["solde_operations", "", "", ce.soldeOperationsUsd, ce.soldeOperationsCdf],
       ["equilibre", "", "", ce.equilibre ? "oui" : "non", ""],
     ];
     for (const l of ce.lignesCharges) {
-      rows.push(["charge", l.numero, l.libelle, l.montantCdf, l.montantUsd]);
+      rows.push(["charge", l.numero, l.libelle, l.montantUsd, l.montantCdf]);
     }
     for (const l of ce.lignesRessources) {
-      rows.push(["ressource", l.numero, l.libelle, l.montantCdf, l.montantUsd]);
+      rows.push(["ressource", l.numero, l.libelle, l.montantUsd, l.montantCdf]);
     }
     for (const l of ce.lignesChargesExclues) {
       rows.push([
         "exclu_amort_deprec",
         l.numero,
         l.libelle,
-        l.montantCdf,
         l.montantUsd,
+        l.montantCdf,
       ]);
     }
     csv = toCsv(rows[0] as string[], rows.slice(1));
@@ -212,27 +212,27 @@ export async function GET(
         "numero",
         "libelle",
         "famille",
-        "ouverture_cdf",
         "ouverture_usd",
-        "debits_cdf",
+        "ouverture_cdf",
         "debits_usd",
-        "credits_cdf",
+        "debits_cdf",
         "credits_usd",
-        "cloture_cdf",
+        "credits_cdf",
         "cloture_usd",
+        "cloture_cdf",
       ],
       rt.lignes.map((l) => [
         l.numero,
         l.libelle,
         l.famille,
-        l.ouvertureCdf,
         l.ouvertureUsd,
-        l.debitsCdf,
+        l.ouvertureCdf,
         l.debitsUsd,
-        l.creditsCdf,
+        l.debitsCdf,
         l.creditsUsd,
-        l.clotureCdf,
+        l.creditsCdf,
         l.clotureUsd,
+        l.clotureCdf,
       ])
     );
     filename = "reco-tresorerie-sycebnl.csv";
@@ -247,27 +247,39 @@ export async function GET(
         "libelle",
         "projet",
         "compte_prefixe",
+        "type",
+        "budget_usd",
         "budget_cdf",
-        "decaissement_cdf",
         "decaissement_usd",
+        "decaissement_cdf",
         "engagement_cdf",
-        "realisation_cdf",
         "realisation_usd",
+        "realisation_cdf",
+        "disponible_usd",
         "disponible_cdf",
-        "taux_pct",
+        "taux_usd_pct",
+        "taux_cdf_pct",
       ],
       eb.lignes.map((l) => [
         l.code,
         l.libelle,
         l.axe_code || "",
         l.compte_prefixe,
+        l.type_ligne === "ressource"
+          ? "Ressource"
+          : l.type_ligne === "depense"
+            ? "Dépense"
+            : "Type à préciser",
+        l.previsionnelUsd,
         l.previsionnel,
-        l.decaissementCdf,
         l.decaissementUsd,
+        l.decaissementCdf,
         l.engagement,
-        l.realisationCdf,
         l.realisationUsd,
+        l.realisationCdf,
+        l.disponibleUsd,
         l.disponible,
+        l.tauxExecutionUsd == null ? "" : l.tauxExecutionUsd,
         l.tauxExecution == null ? "" : l.tauxExecution,
       ])
     );
@@ -314,12 +326,12 @@ export async function GET(
     const resultatUsd = Math.round((produitsUsd - chargesUsd) * 100) / 100;
     const lines = [
       "etat;cote;numero;libelle;devise;montant",
-      `cdr;charges;;;CDF;${Math.round(chargesCdf * 100) / 100}`,
       `cdr;charges;;;USD;${Math.round(chargesUsd * 100) / 100}`,
-      `cdr;produits;;;CDF;${Math.round(produitsCdf * 100) / 100}`,
+      `cdr;charges;;;CDF;${Math.round(chargesCdf * 100) / 100}`,
       `cdr;produits;;;USD;${Math.round(produitsUsd * 100) / 100}`,
-      `cdr;resultat_produits_moins_charges;;;CDF;${resultatCdf}`,
+      `cdr;produits;;;CDF;${Math.round(produitsCdf * 100) / 100}`,
       `cdr;resultat_produits_moins_charges;;;USD;${resultatUsd}`,
+      `cdr;resultat_produits_moins_charges;;;CDF;${resultatCdf}`,
     ];
     for (const r of lignes) {
       const cote = Number(r.classe) === 6 ? "charges" : "produits";
@@ -392,26 +404,26 @@ export async function GET(
       [
         "compte",
         "libelle",
-        "ouverture_cdf",
-        "debit_cdf",
-        "credit_cdf",
-        "cloture_cdf",
         "ouverture_usd",
         "debit_usd",
         "credit_usd",
         "cloture_usd",
+        "ouverture_cdf",
+        "debit_cdf",
+        "credit_cdf",
+        "cloture_cdf",
       ],
       [...parCompte.values()].map((r) => [
         r.numero,
         r.libelle,
-        r.ouvCdf,
-        r.debitCdf,
-        r.creditCdf,
-        r.clotureCdf,
         r.ouvUsd,
         r.debitUsd,
         r.creditUsd,
         r.clotureUsd,
+        r.ouvCdf,
+        r.debitCdf,
+        r.creditCdf,
+        r.clotureCdf,
       ])
     );
     filename = "balance.csv";

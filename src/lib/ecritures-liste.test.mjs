@@ -130,7 +130,7 @@ test("tri défaut : date puis saisie la plus récente, pièce 20:08 avant OD du 
   );
 });
 
-test("tri Débit : CDF puis USD, sans comparer 1 000 USD à 2 300 CDF", () => {
+test("tri Débit : USD puis CDF, sans comparer 1 000 USD à 2 300 CDF", () => {
   const cdf = {
     ...OD_24,
     id: "cdf-2300",
@@ -148,12 +148,12 @@ test("tri Débit : CDF puis USD, sans comparer 1 000 USD à 2 300 CDF", () => {
   const asc = trierEcrituresListe([usd, cdf], { cle: "debit", sens: "asc" });
   assert.deepEqual(
     asc.map((e) => e.id),
-    ["cdf-2300", "usd-1000"]
+    ["usd-1000", "cdf-2300"]
   );
   const desc = trierEcrituresListe([usd, cdf], { cle: "debit", sens: "desc" });
   assert.deepEqual(
     desc.map((e) => e.id),
-    ["usd-1000", "cdf-2300"]
+    ["cdf-2300", "usd-1000"]
   );
 });
 

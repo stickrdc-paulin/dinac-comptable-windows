@@ -6,6 +6,7 @@ import {
   type LigneBudgetRattachement,
   type MouvementPiece,
 } from "./budget-rattachement-regles";
+import { typeLigneDepuisCompte } from "./budget-saisie-regles";
 
 export type PieceNonRattachee = {
   ecritureId: string;
@@ -132,8 +133,9 @@ export async function creerLignesBudgetPourPiecesSansLigne(
       const code = await codeLibre(exerciceId, projetId, ligne.code);
       const inserted = await query<{ id: string }>(
         `INSERT INTO budget_lignes
-           (exercice_id, code, libelle, compte_prefixe, montant_previsionnel, axe_projet_id)
-         SELECT $1, $2, $3, $4, 0, $5
+           (exercice_id, code, libelle, compte_prefixe, montant_previsionnel,
+            montant_previsionnel_usd, type_ligne, axe_projet_id)
+         SELECT $1, $2, $3, $4, 0, 0, $6, $5
          WHERE NOT EXISTS (
            SELECT 1 FROM budget_lignes
            WHERE exercice_id = $1
@@ -141,7 +143,14 @@ export async function creerLignesBudgetPourPiecesSansLigne(
              AND compte_prefixe = $4
          )
          RETURNING id`,
-        [exerciceId, code, ligne.libelle, ligne.comptePrefixe, projetId]
+        [
+          exerciceId,
+          code,
+          ligne.libelle,
+          ligne.comptePrefixe,
+          projetId,
+          typeLigneDepuisCompte(ligne.comptePrefixe),
+        ]
       );
       const id = inserted.rows[0]?.id;
       if (!id) continue;

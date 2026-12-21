@@ -1143,19 +1143,19 @@ export function AuxiliaireClient({
             </tbody>
             <tfoot>
               <tr>
-                <th colSpan={7}>Totaux CDF</th>
-                <th className="num">{formatMontantDevise(totauxAux.debitCdf, "CDF")}</th>
-                <th className="num">{formatMontantDevise(totauxAux.creditCdf, "CDF")}</th>
-                <th className="num">
-                  {formatMontantDevise(totauxAux.debitCdf - totauxAux.creditCdf, "CDF")}
-                </th>
-              </tr>
-              <tr>
                 <th colSpan={7}>Totaux USD</th>
                 <th className="num">{formatMontantDevise(totauxAux.debitUsd, "USD")}</th>
                 <th className="num">{formatMontantDevise(totauxAux.creditUsd, "USD")}</th>
                 <th className="num">
                   {formatMontantDevise(totauxAux.debitUsd - totauxAux.creditUsd, "USD")}
+                </th>
+              </tr>
+              <tr>
+                <th colSpan={7}>Totaux CDF</th>
+                <th className="num">{formatMontantDevise(totauxAux.debitCdf, "CDF")}</th>
+                <th className="num">{formatMontantDevise(totauxAux.creditCdf, "CDF")}</th>
+                <th className="num">
+                  {formatMontantDevise(totauxAux.debitCdf - totauxAux.creditCdf, "CDF")}
                 </th>
               </tr>
             </tfoot>

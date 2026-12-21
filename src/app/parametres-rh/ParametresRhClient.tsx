@@ -314,8 +314,8 @@ export function ParametresRhClient({
                 value={smigDevise}
                 onChange={(e) => setSmigDevise(e.target.value)}
               >
-                <option value="CDF">CDF</option>
                 <option value="USD">USD</option>
+                <option value="CDF">CDF</option>
               </select>
             </label>
             <label>

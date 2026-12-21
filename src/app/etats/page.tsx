@@ -252,7 +252,7 @@ export default async function EtatsPage({
       <p className="page-sub">
         {sousTitre}
         {exercice ? ` · exercice ${exercice.code}` : ""}
-        {" · soldes natifs CDF | USD · même source que Balance, bilan et projets"}
+        {" · soldes natifs USD | CDF · même source que Balance, bilan et projets"}
       </p>
       <EtatsClient
         type={type}

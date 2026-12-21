@@ -34,10 +34,12 @@ export default async function ParametresBudgetPage({
     <AppFrame>
       <h1>Budget prévisionnel</h1>
       <p className="page-sub">
-        Chaque ligne budgétaire appartient à un <strong>projet</strong> ou à un{" "}
-        <strong>financement</strong> (fonds / bailleur). Le réalisé vient des
-        écritures ; les soldes fonds reçus (décaissés / utilisés / disponibles) se
-        lisent par projet dans Paramètres → Projets.
+        Chaque ligne budgétaire est une <strong>Ressource</strong> ou une{" "}
+        <strong>Dépense</strong>, et appartient à un <strong>projet</strong> ou à
+        un <strong>financement</strong> (fonds / bailleur). Les montants USD
+        passent avant les montants CDF, sans conversion. Le réalisé vient des
+        écritures ; les soldes fonds reçus se lisent par projet dans Paramètres →
+        Projets.
         {exercice ? ` · Exercice ${exercice.code}` : ""}
       </p>
       <p className="page-sub">

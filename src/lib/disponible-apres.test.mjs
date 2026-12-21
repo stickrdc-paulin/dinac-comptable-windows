@@ -61,8 +61,8 @@ test("paiement qui vide l’USD laisse 0,00 USD", () => {
   assert.equal(apres.cdf, 0);
   assert.equal(apres.usd, 0);
   assert.equal(
-    `${formatMontantDevise(apres.cdf, "CDF")} · ${formatMontantDevise(apres.usd, "USD")}`,
-    "0,00 CDF · 0,00 USD"
+    `${formatMontantDevise(apres.usd, "USD")} · ${formatMontantDevise(apres.cdf, "CDF")}`,
+    "0,00 USD · 0,00 CDF"
   );
 });
 

@@ -54,14 +54,14 @@ export function expliquerSoldeExploitation(opts: {
   const chargesHorsNeutralisationUsd = roundMoney(chargesUsd - quotePart702Usd);
   const messages: string[] = [];
 
-  if (Math.abs(opts.soldeCdf) >= 0.005) {
-    messages.push(
-      `Solde CDF ${opts.soldeCdf.toFixed(2)} = ressources ${ressourcesCdf.toFixed(2)} − charges ${chargesCdf.toFixed(2)}.`
-    );
-  }
   if (Math.abs(opts.soldeUsd) >= 0.005) {
     messages.push(
       `Solde USD ${opts.soldeUsd.toFixed(2)} = ressources ${ressourcesUsd.toFixed(2)} − charges ${chargesUsd.toFixed(2)}.`
+    );
+  }
+  if (Math.abs(opts.soldeCdf) >= 0.005) {
+    messages.push(
+      `Solde CDF ${opts.soldeCdf.toFixed(2)} = ressources ${ressourcesCdf.toFixed(2)} − charges ${chargesCdf.toFixed(2)}.`
     );
   }
   if (Math.abs(quotePart702Cdf) >= 0.005 && Math.abs(chargesCdf) < 0.005) {
@@ -85,7 +85,7 @@ export function expliquerSoldeExploitation(opts: {
         autresRes
           .map(
             (l) =>
-              `${l.numero} ${l.montantCdf.toFixed(2)} CDF / ${l.montantUsd.toFixed(2)} USD`
+              `${l.numero} ${l.montantUsd.toFixed(2)} USD / ${l.montantCdf.toFixed(2)} CDF`
           )
           .join(" · ")
     );
@@ -96,7 +96,7 @@ export function expliquerSoldeExploitation(opts: {
         opts.charges
           .map(
             (l) =>
-              `${l.numero} ${l.montantCdf.toFixed(2)} CDF / ${l.montantUsd.toFixed(2)} USD`
+              `${l.numero} ${l.montantUsd.toFixed(2)} USD / ${l.montantCdf.toFixed(2)} CDF`
           )
           .join(" · ")
     );

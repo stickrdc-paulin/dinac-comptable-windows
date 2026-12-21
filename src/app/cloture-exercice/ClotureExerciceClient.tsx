@@ -195,8 +195,8 @@ export function ClotureExerciceClient({
                       <th>Pièce</th>
                       <th>Journal</th>
                       <th>Date</th>
-                      <th className="num">Écart CDF</th>
                       <th className="num">Écart USD</th>
+                      <th className="num">Écart CDF</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -221,8 +221,8 @@ export function ClotureExerciceClient({
                           </Link>
                         </td>
                         <td>{p.date}</td>
-                        <td className="num">{fmt(p.ecartCdf, "CDF")}</td>
                         <td className="num">{fmt(p.ecartUsd, "USD")}</td>
+                        <td className="num">{fmt(p.ecartCdf, "CDF")}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -483,9 +483,9 @@ export function ClotureExerciceClient({
           <>
             <p>
               Résultat de l’exercice :{" "}
-              <strong>{fmt(assistant.resultatCdf, "CDF")}</strong>
-              {" · "}
               <strong>{fmt(assistant.resultatUsd, "USD")}</strong>
+              {" · "}
+              <strong>{fmt(assistant.resultatCdf, "CDF")}</strong>
               {assistant.compteResultat
                 ? ` — reporté sur ${assistant.compteResultat.numero} ${assistant.compteResultat.libelle} si le résultat n’est pas nul.`
                 : ""}
