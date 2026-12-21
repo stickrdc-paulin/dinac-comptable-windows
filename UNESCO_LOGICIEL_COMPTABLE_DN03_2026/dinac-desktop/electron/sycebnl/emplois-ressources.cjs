@@ -16,6 +16,19 @@ function isRessourceApp21(numero) {
   return /^(101|161|162|163|164|165|462|463|464|707|77|701|751)/.test(n);
 }
 
+function isCompteFondsHorsChange(numero) {
+  const n = String(numero || "");
+  if (/^702/.test(n)) return false;
+  return /^(101|161|162|163|164|165|462|463|464|701|751|707)/.test(n);
+}
+
+function pieceToucheQuotePart(e, byId) {
+  return (e.lignes || []).some((l) => {
+    const c = byId.get(l.compte_id || l.compteId);
+    return /^702/.test(String((c && c.numero) || l.numero || ""));
+  });
+}
+
 function natureRessource(numero) {
   const n = String(numero || "");
   if (/^(101|161|162|165|462)/.test(n)) return "fonds bailleurs (101/161/162/165/462)";
@@ -52,6 +65,7 @@ function computeEmploisRessources(ecritures, comptes) {
   const res = new Map();
 
   for (const e of ecritures || []) {
+    const quotePart = pieceToucheQuotePart(e, byId);
     for (const l of e.lignes || []) {
       const c = byId.get(l.compte_id || l.compteId);
       if (!c) continue;
@@ -63,6 +77,7 @@ function computeEmploisRessources(ecritures, comptes) {
 
       if (isRessourceApp21(num)) {
         if (/^702/.test(num)) continue;
+        if (quotePart && isCompteFondsHorsChange(num)) continue;
         const m = cr - d;
         if (!m) continue;
         const row = res.get(c.numero) || ligneVide(c, natureRessource(num));
