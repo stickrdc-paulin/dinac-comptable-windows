@@ -1123,7 +1123,7 @@ function moduleBody(): string {
       };
     };
     return `<h2>Budget prévisionnel</h2>
-      <p class="hint">Le libellé, le projet, le type Ressource ou Dépense et les montants suffisent. Aucun code de compte n’est demandé. Saisir l’USD en premier, le CDF ensuite. Les deux montants restent séparés, sans conversion.</p>
+      <p class="hint">Dès qu’un projet est créé, deux lignes de ressources existent : fonds reçus du bailleur, et ressources propres de l’organisation. Ensuite, on n’ajoute que des dépenses. Les montants des deux ressources restent modifiables. Aucun code de compte n’est demandé. Saisir l’USD en premier, le CDF ensuite, sans conversion.</p>
       ${(() => {
         const n = lignes.filter((l) => !typeLigneEnregistre(l)).length;
         return n > 0
@@ -1168,7 +1168,7 @@ function moduleBody(): string {
               `<option value="${esc(a.id)}" data-type="${esc(a.type_axe)}">${esc(a.code)} — ${esc(a.libelle)}</option>`
           )
           .join("")}</select>
-        <label>Type</label><select name="typeLigne" id="budget-type" required><option value="">— Choisir —</option><option value="ressource">Ressource</option><option value="depense">Dépense</option></select>
+        <label>Type</label><select name="typeLigne" id="budget-type" required><option value="depense">Dépense</option></select>
         <label>Montant prévisionnel (USD)</label><input name="montantPrevisionnelUsd" id="budget-montant-usd" type="number" step="0.01" min="0" required value="0"/>
         <label>Montant prévisionnel (CDF)</label><input name="montantPrevisionnel" id="budget-montant" type="number" step="0.01" min="0" required value="0"/>
         <button type="submit">Enregistrer la ligne</button>
@@ -2502,7 +2502,13 @@ function bindAlignementEvents() {
       if (libelle) libelle.value = el.getAttribute("data-libelle") || "";
       if (typeBudget) {
         const type = el.getAttribute("data-type") || "";
-        typeBudget.value = type === "ressource" || type === "depense" ? type : "";
+        if (type === "ressource") {
+          typeBudget.innerHTML = `<option value="ressource">Ressource</option>`;
+          typeBudget.value = "ressource";
+        } else {
+          typeBudget.innerHTML = `<option value="depense">Dépense</option>`;
+          typeBudget.value = "depense";
+        }
       }
       if (montantUsd) montantUsd.value = el.getAttribute("data-montant-usd") || "0";
       if (montant) montant.value = el.getAttribute("data-montant") || "0";
@@ -2518,9 +2524,11 @@ function bindAlignementEvents() {
       return;
     }
     const fd = new FormData(fBudget);
-    const typeLigne = String(fd.get("typeLigne") || "");
+    const idBudget = String(fd.get("id") || "").trim();
+    const typeLu = String(fd.get("typeLigne") || "");
+    const typeLigne = idBudget && typeLu === "ressource" ? "ressource" : "depense";
     if (typeLigne !== "ressource" && typeLigne !== "depense") {
-      error = "Choisir Ressource ou Dépense.";
+      error = "Choisir une ligne de dépense.";
       render();
       return;
     }
