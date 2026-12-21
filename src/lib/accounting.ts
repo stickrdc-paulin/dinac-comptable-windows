@@ -150,7 +150,8 @@ export async function createEcritureEquilibree(input: {
     );
   }
   const poster = () => withTransaction(async (q) => {
-    const exercice = input.reportsAnouveau && input.exerciceId
+    const exercice =
+      (input.reportsAnouveau || input.reevaluationDevises) && input.exerciceId
       ? await q<{
           id: string;
           date_debut: string;

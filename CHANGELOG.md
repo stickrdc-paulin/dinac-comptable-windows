@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.103 — 21 déc. 2026
+- La clôture vise l’exercice encore ouvert le plus ancien. On peut clôturer 2025 alors que 2026 est déjà ouvert.
+- Les reports à-nouveaux s’enregistrent dans l’exercice suivant même s’il existe déjà, sans effacer ses écritures. 2026 reste utilisable.
+- La réévaluation se pose sur l’exercice en cours de clôture, pas sur l’exercice le plus récent.
+- Les pièces de reports sont présentées USD puis CDF, soldes natifs. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.102 — 21 déc. 2026
 - Le bilan affiche les soldes natifs USD puis CDF, y compris en comparatif N / N−1. La contrevaleur n’est plus montrée comme un montant CDF. Un compte fournisseurs débiteur en CDF et créditeur en USD reste visible des deux côtés, avec les devises natives.
 - Une écriture est refusée si un compte est inactif, hors plan, ou hors classes 1–7. Le contrôle des états signale un compte mouvementé qui ne peut pas atteindre le bilan.

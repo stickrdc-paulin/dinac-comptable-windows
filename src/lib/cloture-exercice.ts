@@ -170,7 +170,7 @@ export function construireAssistantReports(opts: {
   lignesBilan.sort((a, b) => {
     const n = a.numero.localeCompare(b.numero, "fr");
     if (n !== 0) return n;
-    if (a.devise !== b.devise) return a.devise === "CDF" ? -1 : 1;
+    if (a.devise !== b.devise) return a.devise === "USD" ? -1 : 1;
     const p = String(a.projetCode || "").localeCompare(String(b.projetCode || ""), "fr");
     if (p !== 0) return p;
     return String(a.tiersId || "").localeCompare(String(b.tiersId || ""));
@@ -180,7 +180,7 @@ export function construireAssistantReports(opts: {
   const resultatUsd = resultatGestion(opts.soldes, "USD");
 
   const pieces: PieceReports[] = [];
-  for (const devise of ["CDF", "USD"] as DeviseCode[]) {
+  for (const devise of ["USD", "CDF"] as DeviseCode[]) {
     const lignes = lignesBilan.filter((l) => l.devise === devise).map((l) => ({ ...l }));
     const resultat = devise === "CDF" ? resultatCdf : resultatUsd;
     if (Math.abs(resultat) >= SEUIL_SOLDE) {
@@ -395,6 +395,15 @@ export function messageConfirmationReevaluation(code: string): string {
   return `réévaluer les devises ${code}`;
 }
 
+export function messageConfirmationReports(
+  source: string,
+  suivant: string,
+  suivantExiste: boolean
+): string {
+  if (suivantExiste) return `reporter à-nouveau ${source} vers ${suivant}`;
+  return `ouvrir l’exercice ${suivant} avec les reports`;
+}
+
 /** Lignes CDF de la pièce de réévaluation. Le solde USD n’est pas touché. */
 export function lignesEcritureReevaluation(opts: {
   lignes: LigneReevaluation[];
@@ -541,6 +550,8 @@ export type EtatClotureExercice = {
     dateFin: string;
     libelle: string;
     existe: boolean;
+    cloture: boolean;
+    reportsEnregistres: boolean;
   } | null;
   controles: ControlesCloture | null;
 };

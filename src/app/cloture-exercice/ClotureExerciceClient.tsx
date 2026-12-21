@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { formatMontantDevise, type DeviseCode } from "@/lib/currency";
-import type { EtatClotureExercice } from "@/lib/cloture-exercice";
+import {
+  messageConfirmationReports,
+  type EtatClotureExercice,
+} from "@/lib/cloture-exercice";
 import { codeJournalAffiche } from "@/lib/saisie-journal";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonCsv } from "@/components/BoutonCsv";
@@ -23,9 +26,11 @@ function fmtSoldeUsd(n: number) {
 export function ClotureExerciceClient({
   initial,
   canClose,
+  exercices = [],
 }: {
   initial: EtatClotureExercice;
   canClose: boolean;
+  exercices?: { code: string; cloture: boolean }[];
 }) {
   const router = useRouter();
   const [etat, setEtat] = useState(initial);
@@ -100,7 +105,10 @@ export function ClotureExerciceClient({
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ confirmation }),
+        body: JSON.stringify({
+          confirmation,
+          exercice: etat.exercice?.code || "",
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -146,7 +154,11 @@ export function ClotureExerciceClient({
           <p>
             <strong>
               Exercice {exercice.code} ·{" "}
-              {exercice.journauxClotures ? "journaux clos" : "ouvert"}
+              {exercice.cloture
+                ? "clôturé"
+                : exercice.journauxClotures
+                  ? "journaux clos"
+                  : "ouvert"}
             </strong>
             <span className="muted">
               {" "}
@@ -156,6 +168,21 @@ export function ClotureExerciceClient({
         ) : (
           <p>Aucun exercice ouvert.</p>
         )}
+        {exercices.length > 1 ? (
+          <p>
+            Exercice à clôturer :{" "}
+            {exercices.map((e) => (
+              <Link
+                key={e.code}
+                href={`/cloture-exercice?exercice=${encodeURIComponent(e.code)}`}
+                style={{ marginRight: "0.75rem" }}
+              >
+                {e.code}
+                {e.cloture ? " (clôturé)" : ""}
+              </Link>
+            ))}
+          </p>
+        ) : null}
         <p className="muted" style={{ marginBottom: 0 }}>
           Référentiel SYCEBNL. Soldes natifs CDF et USD, sans conversion. Pas de
           FEC ni de liasse française. Le volet Clôture de la saisie reste une
@@ -503,6 +530,8 @@ export function ClotureExerciceClient({
                   <li key={a}>{a}</li>
                 ))}
               </ul>
+            ) : suivant?.reportsEnregistres ? (
+              <p>Reports enregistrés dans l’exercice suivant.</p>
             ) : (
               <p>Reports prêts. Rien n’est encore écrit dans les livres.</p>
             )}
@@ -568,7 +597,11 @@ export function ClotureExerciceClient({
           <p>
             Exercice suivant proposé : <strong>{suivant.code}</strong> (
             {suivant.dateDebut} → {suivant.dateFin})
-            {suivant.existe ? " — déjà présent." : "."}
+            {suivant.existe
+              ? suivant.reportsEnregistres
+                ? " — déjà présent, reports enregistrés."
+                : " — déjà présent, les reports s’y ajouteront."
+              : "."}
           </p>
         ) : (
           <p>Impossible de proposer l’exercice suivant.</p>
@@ -581,9 +614,11 @@ export function ClotureExerciceClient({
         </p>
         {canClose &&
         exercice?.journauxClotures &&
+        !exercice.cloture &&
         assistant?.pret &&
         suivant &&
-        !suivant.existe ? (
+        !suivant.reportsEnregistres &&
+        !(suivant.existe && suivant.cloture) ? (
           <form
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
@@ -591,8 +626,12 @@ export function ClotureExerciceClient({
             }}
           >
             <label>
-              Pour confirmer, saisir : ouvrir l’exercice {suivant.code} avec les
-              reports
+              Pour confirmer, saisir :{" "}
+              {messageConfirmationReports(
+                exercice.code,
+                suivant.code,
+                suivant.existe
+              )}
               <input
                 value={confirmOuverture}
                 onChange={(e) => setConfirmOuverture(e.target.value)}
@@ -601,14 +640,17 @@ export function ClotureExerciceClient({
             </label>
             <div style={{ marginTop: "0.75rem" }}>
               <button className="btn" type="submit" disabled={busy}>
-                Ouvrir l’exercice suivant avec ces reports
+                {suivant.existe
+                  ? `Reporter à-nouveau vers ${suivant.code}`
+                  : "Ouvrir l’exercice suivant avec ces reports"}
               </button>
             </div>
           </form>
         ) : (
           <p className="muted">
-            L’ouverture n’est proposée qu’après la clôture des journaux, avec des
-            reports équilibrés dans chaque devise.
+            {suivant?.reportsEnregistres
+              ? "Les reports à-nouveaux sont enregistrés dans l’exercice suivant."
+              : "Les reports ne sont proposés qu’après la clôture des journaux, avec des soldes équilibrés dans chaque devise."}
           </p>
         )}
       </div>
