@@ -4,6 +4,7 @@ import { canWriteRh } from "@/lib/roles";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { buildSmigFromParams } from "@/lib/rh-smig";
+import { filtrerAxesProjet, idsProjetsRestriction } from "@/lib/droits-projets";
 import { RhClient } from "./RhClient";
 
 export const dynamic = "force-dynamic";
@@ -115,6 +116,10 @@ export default async function RhPage({
   ]);
 
   const smig = buildSmigFromParams(params.rows);
+  const axesVisibles = filtrerAxesProjet(
+    axes.rows,
+    await idsProjetsRestriction()
+  );
 
   return (
     <AppFrame>
@@ -129,7 +134,7 @@ export default async function RhPage({
         agents={agents.rows}
         paiements={paiements.rows}
         comptes={comptes.rows}
-        axes={axes.rows}
+        axes={axesVisibles}
         bareme={bareme.rows}
         smig={smig}
         periode={periode}

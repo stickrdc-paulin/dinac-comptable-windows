@@ -1,5 +1,6 @@
 import { AppFrame } from "@/components/AppFrame";
 import { getCurrentUser } from "@/lib/auth";
+import { listAxes } from "@/lib/axes";
 import { query } from "@/lib/db";
 import { canManageUsers, type Role } from "@/lib/roles";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
@@ -57,6 +58,21 @@ export default async function UtilisateursPage() {
     ];
   }
 
+  const projets = await listAxes({ typeAxe: "projet", actifsSeuls: true });
+  const affectations = await query<{
+    utilisateur_id: string;
+    axe_projet_id: string;
+  }>(
+    `SELECT utilisateur_id::text, axe_projet_id::text FROM utilisateur_projets`
+  );
+  const projetsParUser: Record<string, string[]> = {};
+  for (const row of affectations.rows) {
+    projetsParUser[row.utilisateur_id] = [
+      ...(projetsParUser[row.utilisateur_id] || []),
+      row.axe_projet_id,
+    ];
+  }
+
   return (
     <AppFrame>
       <h1>Droits / utilisateurs</h1>
@@ -79,6 +95,12 @@ export default async function UtilisateursPage() {
         currentUserId={user?.id || ""}
         journauxParUser={journauxParUser}
         journaux={journauxVisiblesSaisie(journaux.rows)}
+        projetsParUser={projetsParUser}
+        projets={projets.map((p) => ({
+          id: p.id,
+          code: p.code,
+          libelle: p.libelle,
+        }))}
       />
     </AppFrame>
   );

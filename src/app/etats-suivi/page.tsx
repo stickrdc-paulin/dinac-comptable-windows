@@ -18,6 +18,11 @@ import {
   soldesParProjet,
   type MouvementSuivi,
 } from "@/lib/etats-suivi";
+import {
+  idsProjetsRestriction,
+  projetAutorise,
+  sqlLigneProjetAutorise,
+} from "@/lib/droits-projets";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +51,7 @@ export default async function EtatsSuiviPage({
   const tiersId = String(sp.tiersId || "").trim();
   const aujourdhui = dateDuJourLubumbashi();
   await ensureSycebnlSchema();
+  const projetsAutorises = await idsProjetsRestriction();
 
   const [tiers, mouvementsBruts, projets, mouvementsProjet, axesFonds, mouvementsFonds, axesBailleur, mouvementsBailleur, echeances] = await Promise.all([
     query<{ id: string; code: string; nom: string; type_tiers: string }>(
@@ -91,7 +97,9 @@ export default async function EtatsSuiviPage({
        JOIN journaux j ON j.id = e.journal_id
        JOIN comptes c ON c.id = l.compte_id
        WHERE t.actif = TRUE
-       ORDER BY t.code, e.date_ecriture, e.numero, l.id`
+         AND ${sqlLigneProjetAutorise("l", 1)}
+       ORDER BY t.code, e.date_ecriture, e.numero, l.id`,
+      [projetsAutorises]
     ),
     query<{ id: string; code: string; libelle: string }>(
       `SELECT id, code, libelle FROM axes_analytiques
@@ -106,7 +114,9 @@ export default async function EtatsSuiviPage({
     }>(
       `SELECT l.axe_projet_id::text AS projet_id, l.debit::text, l.credit::text,
               COALESCE(NULLIF(l.devise, ''), 'CDF') AS devise
-       FROM lignes_ecriture l`
+       FROM lignes_ecriture l
+       WHERE ${sqlLigneProjetAutorise("l", 1)}`,
+      [projetsAutorises]
     ),
     query<{ id: string; code: string; libelle: string }>(
       `SELECT id, code, libelle FROM axes_analytiques
@@ -121,7 +131,9 @@ export default async function EtatsSuiviPage({
     }>(
       `SELECT l.axe_fonds_id::text AS axe_id, l.debit::text, l.credit::text,
               COALESCE(NULLIF(l.devise, ''), 'CDF') AS devise
-       FROM lignes_ecriture l`
+       FROM lignes_ecriture l
+       WHERE ${sqlLigneProjetAutorise("l", 1)}`,
+      [projetsAutorises]
     ),
     query<{ id: string; code: string; libelle: string }>(
       `SELECT id, code, libelle FROM axes_analytiques
@@ -136,7 +148,9 @@ export default async function EtatsSuiviPage({
     }>(
       `SELECT l.axe_bailleur_id::text AS axe_id, l.debit::text, l.credit::text,
               COALESCE(NULLIF(l.devise, ''), 'CDF') AS devise
-       FROM lignes_ecriture l`
+       FROM lignes_ecriture l
+       WHERE ${sqlLigneProjetAutorise("l", 1)}`,
+      [projetsAutorises]
     ),
     query<{
       id: string;
@@ -181,7 +195,13 @@ export default async function EtatsSuiviPage({
     const t = parId.get(id);
     return t ? `${t.code} — ${t.nom}` : id;
   };
-  const projetNom = new Map(projets.rows.map((p) => [p.id, `${p.code} — ${p.libelle}`]));
+  const projetsVisibles =
+    projetsAutorises == null
+      ? projets.rows
+      : projets.rows.filter((p) => projetAutorise(projetsAutorises, p.id));
+  const projetNom = new Map(
+    projetsVisibles.map((p) => [p.id, `${p.code} — ${p.libelle}`])
+  );
   const fondsNom = new Map(axesFonds.rows.map((p) => [p.id, `${p.code} — ${p.libelle}`]));
   const bailleurNom = new Map(axesBailleur.rows.map((p) => [p.id, `${p.code} — ${p.libelle}`]));
 

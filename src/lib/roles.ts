@@ -108,6 +108,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
       "Consulter plan, écritures, journaux, grand livre, balance",
       "Consulter tiers, banque, RH, états, budget et traçabilité",
       "Télécharger les exports CSV (lecture)",
+      "Lire uniquement les projets affectés par l’ordonnateur",
     ],
     nePeutPas: [
       "Saisir ou modifier une écriture",
@@ -115,6 +116,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
       "Modifier le budget prévisionnel",
       "Préparer ou valider les paiements RH",
       "Modifier le plan comptable",
+      "Lire un projet qui ne lui est pas affecté",
     ],
   },
 };

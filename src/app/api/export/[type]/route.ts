@@ -14,6 +14,10 @@ import { getExercicePourPeriode } from "@/lib/exercice";
 import { getControlesEtats } from "@/lib/etats-controles";
 import { query } from "@/lib/db";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
+import {
+  idsProjetsRestriction,
+  sqlLigneProjetAutorise,
+} from "@/lib/droits-projets";
 
 const EXPORTS_ETATS_BLOQUANTS = new Set([
   "bilan",
@@ -92,6 +96,7 @@ export async function GET(
     );
     filename = "comptes.csv";
   } else if (type === "ecritures") {
+    const projetsAutorises = await idsProjetsRestriction();
     const res = await query<{
       date_ecriture: string;
       journal: string;
@@ -113,8 +118,9 @@ export async function GET(
        WHERE ($1::date IS NULL OR e.date_ecriture >= $1::date)
          AND ($2::date IS NULL OR e.date_ecriture <= $2::date)
          AND ($3::uuid IS NULL OR e.exercice_id = $3)
+         AND ${sqlLigneProjetAutorise("l", 4)}
        ORDER BY e.date_ecriture, j.code, e.numero, l.id`,
-      [debut || null, fin || null, exercice?.id || null]
+      [debut || null, fin || null, exercice?.id || null, projetsAutorises]
     );
     csv = toCsv(
       ["date", "journal", "numero", "piece", "libelle", "compte", "debit", "credit", "devise"],

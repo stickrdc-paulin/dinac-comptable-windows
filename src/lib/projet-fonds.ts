@@ -1,4 +1,8 @@
 import { query } from "@/lib/db";
+import {
+  idsProjetsRestriction,
+  sqlLigneProjetAutorise,
+} from "@/lib/droits-projets";
 
 function roundMoney(n: number) {
   return Math.round(Number(n || 0) * 100) / 100;
@@ -87,6 +91,7 @@ export async function getSoldesFondsParProjets(
     axeBailleurId?: string | null;
   }
 ): Promise<Record<string, SoldesFondsProjet>> {
+  const projetsAutorises = await idsProjetsRestriction();
   const mvt = await query<{
     axe_projet_id: string;
     numero: string;
@@ -130,6 +135,7 @@ export async function getSoldesFondsParProjets(
        AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
        AND ($4::uuid IS NULL OR l.axe_fonds_id = $4)
        AND ($5::uuid IS NULL OR l.axe_bailleur_id = $5)
+       AND ${sqlLigneProjetAutorise("l", 6)}
      GROUP BY l.axe_projet_id, c.numero, c.classe,
               COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF')`,
     [
@@ -138,6 +144,7 @@ export async function getSoldesFondsParProjets(
       opts?.dateFin || null,
       opts?.axeFondsId || null,
       opts?.axeBailleurId || null,
+      projetsAutorises,
     ]
   );
 
@@ -218,6 +225,7 @@ export async function mouvementsQuotePartFonds(opts: {
     total_credit: number;
   }>
 > {
+  const projetsAutorises = await idsProjetsRestriction();
   const res = await query<{
     numero: string;
     devise: string;
@@ -252,6 +260,7 @@ export async function mouvementsQuotePartFonds(opts: {
        AND ($4::uuid IS NULL OR l.axe_projet_id = $4)
        AND ($5::uuid IS NULL OR l.axe_fonds_id = $5)
        AND ($6::uuid IS NULL OR l.axe_bailleur_id = $6)
+       AND ${sqlLigneProjetAutorise("l", 8)}
      GROUP BY c.numero,
               COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF')`,
     [
@@ -262,6 +271,7 @@ export async function mouvementsQuotePartFonds(opts: {
       opts.axeFondsId || null,
       opts.axeBailleurId || null,
       !opts.exerciceId || opts.strictDates !== false,
+      projetsAutorises,
     ]
   );
   return res.rows.map((r) => ({
