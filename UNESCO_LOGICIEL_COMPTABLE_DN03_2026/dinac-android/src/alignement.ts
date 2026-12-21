@@ -1,4 +1,4 @@
-/** Alignement Android 0.1.78 : export balance après charge USD, création de journal visible en Saisie assistée. */
+/** Alignement Android 0.1.79 : le Validateur écrit dans les livres ou place au brouillard. Le Préparateur reste au brouillard. */
 
 export const LIBELLES_JOURNAUX: Record<string, string> = {
   BQ: "Banque",

@@ -262,6 +262,10 @@ function canSaisirEcritures(role: string | undefined) {
   return role === "administrateur" || role === "validateur" || role === "saisie";
 }
 
+function canEcrireDirectement(role: string | undefined) {
+  return role === "administrateur" || role === "validateur";
+}
+
 function typeListeCompte(autoriseSaisie?: boolean) {
   return autoriseSaisie === false ? "Total" : "Détail";
 }
@@ -587,8 +591,15 @@ function moduleBody(): string {
         .join("");
     };
     const peutSaisir = canSaisirEcritures(user?.role);
+    const peutEcrireDirect = canEcrireDirectement(user?.role);
     return `<h2>Saisie assistée · SYCEBNL</h2>
-      <p class="hint">Choisir le journal, saisir la pièce, placer au brouillard. CDF et USD restent séparés.</p>
+      <p class="hint">${
+        peutEcrireDirect
+          ? "Choisir le journal, saisir la pièce, puis écrire dans les livres ou placer au brouillard. CDF et USD restent séparés."
+          : peutSaisir
+            ? "Choisir le journal, saisir la pièce, placer au brouillard. CDF et USD restent séparés."
+            : "Consultation seule. Le Lecteur ne saisit pas."
+      }</p>
       <div class="actions">${porteJournaux}</div>
       ${
         peutSaisir
@@ -620,7 +631,11 @@ function moduleBody(): string {
         <select name="axeFondsId"><option value="">—</option>${axeOpts("fonds")}</select>
         <label>Axe bailleur</label>
         <select name="axeBailleurId"><option value="">—</option>${axeOpts("bailleur")}</select>
-        <p class="hint">Compte, contrepartie, somme, puis Placer au brouillard. CDF et USD restent séparés.</p>
+        <p class="hint">${
+          peutEcrireDirect
+            ? "Compte, contrepartie, somme, puis Écrire dans les livres ou Placer au brouillard. CDF et USD restent séparés."
+            : "Compte, contrepartie, somme, puis Placer au brouillard. CDF et USD restent séparés."
+        }</p>
         <label>Compte D</label>
         <input id="c1" list="dl-comptes-saisie" placeholder="Numéro de compte" autocomplete="off" />
         ${datalistNumerosComptes("dl-comptes-saisie")}
@@ -632,7 +647,14 @@ function moduleBody(): string {
         <input id="c2amt" type="number" step="0.01" value="0" />
         <label>Devise</label>
         <select id="devise-saisie"><option value="CDF">CDF</option><option value="USD">USD</option></select>
-        <button type="submit" style="margin-top:.75rem">Placer au brouillard</button>
+        <div style="margin-top:.75rem">
+          ${
+            peutEcrireDirect
+              ? `<button type="submit" id="btn-livres-ecriture">Écrire dans les livres</button> `
+              : ""
+          }
+          <button type="submit" id="btn-save-ecriture">Placer au brouillard</button>
+        </div>
       </form>`
           : `<p class="hint">Choisir un journal pour ouvrir la pièce.</p>`
       }
@@ -1417,6 +1439,9 @@ function renderApp() {
   if (fEcr) {
     fEcr.addEventListener("submit", async (ev) => {
       ev.preventDefault();
+      const submitter = (ev as SubmitEvent).submitter as HTMLButtonElement | null;
+      const versLivres =
+        canEcrireDirectement(user?.role) && submitter?.id === "btn-livres-ecriture";
       const fd = new FormData(fEcr as HTMLFormElement);
       const d1 = Number((document.getElementById("d1") as HTMLInputElement).value || 0);
       const c2 = Number((document.getElementById("c2amt") as HTMLInputElement).value || 0);
@@ -1452,11 +1477,13 @@ function renderApp() {
         snap?.journaux || []
       );
       if (!online) {
-        error = "Le brouillard demande la connexion. La pièce n’entre pas dans les livres.";
+        error = versLivres
+          ? "L’écriture dans les livres demande la connexion."
+          : "Le brouillard demande la connexion. La pièce n’entre pas dans les livres.";
         render();
         return;
       }
-      const res = await api.request("/api/saisie-assistee/brouillard", {
+      const res = await api.request(versLivres ? "/api/ecritures" : "/api/saisie-assistee/brouillard", {
         method: "POST",
         body: JSON.stringify({
           journalCode,
@@ -1485,11 +1512,13 @@ function renderApp() {
         }),
       });
       if (!res.ok) {
-        error = (res.data && res.data.erreur) || "Pièce refusée au brouillard.";
+        error = (res.data && res.data.erreur) || (versLivres ? "Écriture refusée." : "Pièce refusée au brouillard.");
         render();
         return;
       }
-      message = "Pièce placée au brouillard. Les livres ne sont pas modifiés.";
+      message = versLivres
+        ? "Écriture enregistrée dans les livres."
+        : "Pièce placée au brouillard. Les livres ne sont pas modifiés.";
       assisteeCache = null;
       await loadAssistee(false);
     });
