@@ -1045,7 +1045,7 @@ function moduleBody(): string {
       };
     };
     return `<h2>Budget prévisionnel</h2>
-      <p class="hint">Chaque ligne est une Ressource ou une Dépense. Saisir l’USD en premier, le CDF ensuite. Les deux montants restent séparés, sans conversion. Une ligne peut valoir 0,00 USD, 0,00 CDF, ou les deux.</p>
+      <p class="hint">Le libellé, le projet, le type Ressource ou Dépense et les montants suffisent. Aucun code de compte n’est demandé. Saisir l’USD en premier, le CDF ensuite. Les deux montants restent séparés, sans conversion.</p>
       ${(() => {
         const n = lignes.filter((l) => !typeLigneEnregistre(l)).length;
         return n > 0
@@ -1083,18 +1083,16 @@ function moduleBody(): string {
         canWrite && online
           ? `<form id="f-budget" style="margin-top:.75rem">
         <input type="hidden" name="id" id="budget-id" value=""/>
-        <label>Code</label><input name="code" id="budget-code" required placeholder="ACH"/>
         <label>Libellé</label><input name="libelle" id="budget-libelle" required placeholder="Achats"/>
-        <label>Préfixe compte</label><input name="comptePrefixe" id="budget-prefixe" required placeholder="601"/>
-        <label>Type</label><select name="typeLigne" id="budget-type" required><option value="">— Ressource ou Dépense —</option><option value="ressource">Ressource</option><option value="depense">Dépense</option></select>
-        <label>Montant prévisionnel (USD)</label><input name="montantPrevisionnelUsd" id="budget-montant-usd" type="number" step="0.01" min="0" required value="0"/>
-        <label>Montant prévisionnel (CDF)</label><input name="montantPrevisionnel" id="budget-montant" type="number" step="0.01" min="0" required value="0"/>
         <label>Projet ou financement</label><select name="axeFinancementId" id="budget-axe" required><option value="">—</option>${axesBudget
           .map(
             (a: { id: string; code: string; libelle: string; type_axe: string }) =>
               `<option value="${esc(a.id)}" data-type="${esc(a.type_axe)}">${esc(a.code)} — ${esc(a.libelle)}</option>`
           )
           .join("")}</select>
+        <label>Type</label><select name="typeLigne" id="budget-type" required><option value="">— Choisir —</option><option value="ressource">Ressource</option><option value="depense">Dépense</option></select>
+        <label>Montant prévisionnel (USD)</label><input name="montantPrevisionnelUsd" id="budget-montant-usd" type="number" step="0.01" min="0" required value="0"/>
+        <label>Montant prévisionnel (CDF)</label><input name="montantPrevisionnel" id="budget-montant" type="number" step="0.01" min="0" required value="0"/>
         <button type="submit">Enregistrer la ligne</button>
       </form>`
           : `<p class="hint">${online ? "Consultation seule pour ce rôle." : "Hors ligne — budget en cache local."}</p>`
@@ -2295,18 +2293,17 @@ function bindAlignementEvents() {
     btn.addEventListener("click", () => {
       const el = btn as HTMLElement;
       const id = document.getElementById("budget-id") as HTMLInputElement | null;
-      const code = document.getElementById("budget-code") as HTMLInputElement | null;
       const libelle = document.getElementById("budget-libelle") as HTMLInputElement | null;
-      const prefixe = document.getElementById("budget-prefixe") as HTMLInputElement | null;
       const typeBudget = document.getElementById("budget-type") as HTMLSelectElement | null;
       const montantUsd = document.getElementById("budget-montant-usd") as HTMLInputElement | null;
       const montant = document.getElementById("budget-montant") as HTMLInputElement | null;
       const axe = document.getElementById("budget-axe") as HTMLSelectElement | null;
       if (id) id.value = el.getAttribute("data-id") || "";
-      if (code) code.value = el.getAttribute("data-code") || "";
       if (libelle) libelle.value = el.getAttribute("data-libelle") || "";
-      if (prefixe) prefixe.value = el.getAttribute("data-prefixe") || "";
-      if (typeBudget) typeBudget.value = el.getAttribute("data-type") || "";
+      if (typeBudget) {
+        const type = el.getAttribute("data-type") || "";
+        typeBudget.value = type === "ressource" || type === "depense" ? type : "";
+      }
       if (montantUsd) montantUsd.value = el.getAttribute("data-montant-usd") || "0";
       if (montant) montant.value = el.getAttribute("data-montant") || "0";
       if (axe) axe.value = el.getAttribute("data-axe") || "";
@@ -2332,9 +2329,7 @@ function bindAlignementEvents() {
       body: JSON.stringify({
         action: "upsert",
         id: String(fd.get("id") || "").trim() || undefined,
-        code: String(fd.get("code") || ""),
         libelle: String(fd.get("libelle") || ""),
-        comptePrefixe: String(fd.get("comptePrefixe") || ""),
         typeLigne,
         montantPrevisionnelUsd: Number(fd.get("montantPrevisionnelUsd") || 0),
         montantPrevisionnel: Number(fd.get("montantPrevisionnel") || 0),

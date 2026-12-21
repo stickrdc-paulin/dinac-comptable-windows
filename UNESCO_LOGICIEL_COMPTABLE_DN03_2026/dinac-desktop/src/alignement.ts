@@ -862,13 +862,23 @@ export function estCompteFondsOuSubvention(numero: string): boolean {
   return /^(101|161|162|163|164|165|462|463|464|701|707|751)/.test(n);
 }
 
-/** 7xx et fonds 701, 707, 162, 462, 165 = Ressource. 6xx, 2xx, 8xx = Dépense. Sinon vide. */
+export function harmoniserPrefixeBudget(prefixe: string | null | undefined): string {
+  const p = String(prefixe || "").trim();
+  if (/^421?/.test(p) || p === "42") return "641";
+  return p;
+}
+
+function estPrefixeFondsRessource(prefixe: string): boolean {
+  return /^(101|161|162|163|164|165|462|463|464)/.test(prefixe);
+}
+
+/** Type déduit du compte OHADA : fonds et classe 7 = Ressource ; classes 2, 6, 8 = Dépense. */
 export function typeLigneDepuisCompte(
   prefixe: string | null | undefined
 ): TypeLigneBudget | null {
-  const p = String(prefixe || "").trim();
+  const p = harmoniserPrefixeBudget(prefixe);
   if (!p) return null;
-  if (/^7/.test(p) || /^(162|462|165)/.test(p)) return "ressource";
+  if (estPrefixeFondsRessource(p) || /^7/.test(p)) return "ressource";
   if (/^[268]/.test(p)) return "depense";
   return null;
 }
@@ -879,11 +889,6 @@ export function typeLigneEnregistre(ligne: {
   compte_prefixe?: string | null;
   comptePrefixe?: string | null;
 }): TypeLigneBudget | null {
-  const brut = String(ligne.type_ligne || ligne.typeLigne || "")
-    .trim()
-    .toLowerCase();
-  if (brut === "ressource" || brut === "depense") return brut;
-  if (brut) return null;
   return typeLigneDepuisCompte(ligne.compte_prefixe || ligne.comptePrefixe);
 }
 

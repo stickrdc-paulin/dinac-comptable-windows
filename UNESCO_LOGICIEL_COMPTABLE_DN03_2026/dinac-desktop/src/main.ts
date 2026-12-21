@@ -893,7 +893,7 @@ function moduleBody(): string {
       (a) => a.type_axe === "projet" || a.type_axe === "fonds" || a.type_axe === "bailleur"
     );
     return `<h2>Budget prévisionnel</h2>
-      <p class="page-sub">Chaque projet peut avoir son propre budget. Chaque ligne est une Ressource ou une Dépense. Exercice : <strong>${esc(b.exercice?.libelle || b.exercice?.code || "—")}</strong></p>
+      <p class="page-sub">Chaque projet peut avoir son propre budget. Le libellé, le projet, le type Ressource ou Dépense et les montants suffisent. Le compte OHADA est posé automatiquement. Les anciennes lignes restent lisibles par leur libellé. Exercice : <strong>${esc(b.exercice?.libelle || b.exercice?.code || "—")}</strong></p>
       ${(() => {
         const n = lignes.filter((l) => !typeLigneEnregistre(l)).length;
         return n > 0
@@ -923,15 +923,13 @@ function moduleBody(): string {
         canWrite && online
           ? `<form id="f-budget" class="grid-2" style="margin-top:.75rem">
         <input type="hidden" name="id" id="budget-id" value=""/>
-        <div><label>Code</label><input name="code" id="budget-code" required placeholder="ACH"/></div>
         <div><label>Libellé</label><input name="libelle" id="budget-libelle" required placeholder="Achats"/></div>
-        <div><label>Préfixe compte</label><input name="comptePrefixe" id="budget-prefixe" required placeholder="60"/></div>
-        <div><label>Type</label><select name="typeLigne" id="budget-type" required><option value="">— Ressource ou Dépense —</option><option value="ressource">Ressource</option><option value="depense">Dépense</option></select></div>
-        <div><label>Montant prévisionnel (USD)</label><input name="montantPrevisionnelUsd" id="budget-montant-usd" type="number" step="0.01" min="0" required value="0"/></div>
-        <div><label>Montant prévisionnel (CDF)</label><input name="montantPrevisionnel" id="budget-montant" type="number" step="0.01" min="0" required value="0"/></div>
         <div><label>Projet ou financement</label><select name="axeFinancementId" id="budget-axe" required><option value="">—</option>${axesBudget
           .map((a) => `<option value="${esc(a.id)}" data-type="${esc(a.type_axe)}">${esc(a.code)} — ${esc(a.libelle)}</option>`)
           .join("")}</select></div>
+        <div><label>Type</label><select name="typeLigne" id="budget-type" required><option value="">— Choisir —</option><option value="ressource">Ressource</option><option value="depense">Dépense</option></select></div>
+        <div><label>Montant prévisionnel (USD)</label><input name="montantPrevisionnelUsd" id="budget-montant-usd" type="number" step="0.01" min="0" required value="0"/></div>
+        <div><label>Montant prévisionnel (CDF)</label><input name="montantPrevisionnel" id="budget-montant" type="number" step="0.01" min="0" required value="0"/></div>
         <div style="display:flex;align-items:flex-end"><button type="submit">Enregistrer la ligne</button></div>
       </form>`
           : `<p class="hint">${online ? "Consultation seule pour ce rôle." : "Hors ligne — budget en cache local."}</p>`
@@ -3805,14 +3803,13 @@ function bindWebParityEvents() {
       const el = btn as HTMLElement;
       (document.getElementById("budget-id") as HTMLInputElement | null)!.value =
         el.getAttribute("data-id") || "";
-      (document.getElementById("budget-code") as HTMLInputElement | null)!.value =
-        el.getAttribute("data-code") || "";
       (document.getElementById("budget-libelle") as HTMLInputElement | null)!.value =
         el.getAttribute("data-libelle") || "";
-      (document.getElementById("budget-prefixe") as HTMLInputElement | null)!.value =
-        el.getAttribute("data-prefixe") || "";
       const typeBudget = document.getElementById("budget-type") as HTMLSelectElement | null;
-      if (typeBudget) typeBudget.value = el.getAttribute("data-type") || "";
+      if (typeBudget) {
+        const type = el.getAttribute("data-type") || "";
+        typeBudget.value = type === "ressource" || type === "depense" ? type : "";
+      }
       (document.getElementById("budget-montant-usd") as HTMLInputElement | null)!.value =
         el.getAttribute("data-montant-usd") || "0";
       (document.getElementById("budget-montant") as HTMLInputElement | null)!.value =
@@ -3832,16 +3829,21 @@ function bindWebParityEvents() {
     try {
       const fd = new FormData(fBudget);
       const id = String(fd.get("id") || "").trim();
+      const typeLigne = String(fd.get("typeLigne") || "");
+      if (typeLigne !== "ressource" && typeLigne !== "depense") {
+        error = "Choisir Ressource ou Dépense.";
+        actionBusy = false;
+        render();
+        return;
+      }
       const res = await window.dinac.apiRequest({
         method: "POST",
         path: "/api/budget",
         body: {
           action: "upsert",
           id: id || undefined,
-          code: String(fd.get("code") || ""),
           libelle: String(fd.get("libelle") || ""),
-          comptePrefixe: String(fd.get("comptePrefixe") || ""),
-          typeLigne: String(fd.get("typeLigne") || ""),
+          typeLigne,
           montantPrevisionnelUsd: Number(fd.get("montantPrevisionnelUsd") || 0),
           montantPrevisionnel: Number(fd.get("montantPrevisionnel")),
           axeFinancementId: String(fd.get("axeFinancementId") || "") || undefined,
