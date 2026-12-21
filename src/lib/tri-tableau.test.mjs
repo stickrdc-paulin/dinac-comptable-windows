@@ -24,14 +24,14 @@ test("montants CDF et USD se groupent par devise, puis par montant natif", () =>
   const desc = trierTableau(lignes, { cle: "montant", sens: "desc" }, lire);
   assert.deepEqual(
     desc.map((l) => l.id),
-    ["a", "c", "b"]
+    ["c", "b", "a"]
   );
-  assert.equal(desc[0].devise, "USD");
-  assert.equal(desc[2].montant, 0);
+  assert.equal(desc[2].devise, "USD");
+  assert.equal(desc[1].montant, 0);
   const asc = trierTableau(lignes, { cle: "montant", sens: "asc" }, lire);
   assert.deepEqual(
     asc.map((l) => l.id),
-    ["b", "c", "a"]
+    ["a", "b", "c"]
   );
 });
 
@@ -45,14 +45,14 @@ test("1 000 USD ne passe pas avant 2 300 CDF par le seul nombre", () => {
   const asc = trierTableau(lignes, { cle: "montant", sens: "asc" }, lire);
   assert.deepEqual(
     asc.map((l) => l.id),
-    ["petit", "cdf", "usd"]
+    ["usd", "petit", "cdf"]
   );
   const desc = trierTableau(lignes, { cle: "montant", sens: "desc" }, lire);
   assert.deepEqual(
     desc.map((l) => l.id),
-    ["usd", "cdf", "petit"]
+    ["cdf", "petit", "usd"]
   );
-  assert.equal(comparerValeursTri("1 000,00 USD", "2 300,00 CDF") > 0, true);
+  assert.equal(comparerValeursTri("1 000,00 USD", "2 300,00 CDF") < 0, true);
   assert.equal(comparerValeursTri("0,00 CDF", "1 000,00 CDF") < 0, true);
 });
 

@@ -466,8 +466,8 @@ export function EcheancesClient({
               }
               disabled={!canWrite}
             >
-              <option value="CDF">CDF</option>
               <option value="USD">USD</option>
+              <option value="CDF">CDF</option>
             </select>
           </label>
           <label>
@@ -961,13 +961,13 @@ export function EcheancesClient({
                 <td>{b.prefixe}</td>
                 <td>
                   {formatMontantDevise(
-                    b.devise === "CDF" ? Number(b.montant || 0) : 0,
-                    "CDF"
+                    b.devise === "USD" ? Number(b.montant || 0) : 0,
+                    "USD"
                   )}
                   {" · "}
                   {formatMontantDevise(
-                    b.devise === "USD" ? Number(b.montant || 0) : 0,
-                    "USD"
+                    b.devise === "CDF" ? Number(b.montant || 0) : 0,
+                    "CDF"
                   )}
                 </td>
                 <td>{b.dateEcheance || "À programmer"}</td>

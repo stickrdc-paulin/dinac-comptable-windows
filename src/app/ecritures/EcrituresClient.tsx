@@ -90,7 +90,10 @@ import {
   sensReglementEffectif,
   type ModeJournal,
 } from "@/lib/saisie-journal";
-import { lignesProposeesPourSaisie } from "@/lib/budget-saisie-regles";
+import {
+  lignesProposeesPourSaisie,
+  typeLigneEnregistre,
+} from "@/lib/budget-saisie-regles";
 
 type Compte = {
   id: string;
@@ -135,8 +138,8 @@ function DispoTresoLignes({
     >
       <div>
         {treso ? "Disponible actuel" : "Solde actuel"}{" "}
-        {formatMontantDevise(actuelCdf, "CDF")} ·{" "}
-        {formatMontantDevise(actuelUsd, "USD")}
+        {formatMontantDevise(actuelUsd, "USD")} ·{" "}
+        {formatMontantDevise(actuelCdf, "CDF")}
       </div>
       {montrerApres ? (
         <div
@@ -145,8 +148,8 @@ function DispoTresoLignes({
           }
         >
           {treso ? "Après opération" : "Solde après enregistrement"}{" "}
-          {formatMontantDevise(apresCdf, "CDF")} ·{" "}
-          {formatMontantDevise(apresUsd, "USD")}
+          {formatMontantDevise(apresUsd, "USD")} ·{" "}
+          {formatMontantDevise(apresCdf, "CDF")}
         </div>
       ) : null}
     </div>
@@ -187,8 +190,8 @@ function MontantListeCell({
   if (listeMixteDevises(totaux)) {
     return (
       <span className="montant-stack">
-        <span>{formatMontantDevise(cdf, "CDF")}</span>
         <span>{formatMontantDevise(usd, "USD")}</span>
+        <span>{formatMontantDevise(cdf, "CDF")}</span>
       </span>
     );
   }
@@ -254,6 +257,7 @@ export function EcrituresClient({
     libelle: string;
     compte_prefixe: string;
     axe_projet_id: string | null;
+    type_ligne?: string | null;
   }[];
   tauxAchatUsdInitial?: number | null;
   tauxVenteUsdInitial?: number | null;
@@ -323,7 +327,7 @@ export function EcrituresClient({
   const [compteDebitId, setCompteDebitId] = useState("");
   const [compteCreditId, setCompteCreditId] = useState("");
   const [montantUnique, setMontantUnique] = useState("");
-  const [deviseSaisie, setDeviseSaisie] = useState<DeviseCode>("CDF");
+  const [deviseSaisie, setDeviseSaisie] = useState<DeviseCode>("USD");
   const [tauxAchatUsd, setTauxAchatUsd] = useState(
     tauxAchatUsdInitial && tauxAchatUsdInitial > 0
       ? String(tauxAchatUsdInitial)
@@ -351,7 +355,7 @@ export function EcrituresClient({
   const [triListe, setTriListe] = useState<TriListeEcritures>(TRI_LISTE_DEFAUT);
   const [compteTresoReglementId, setCompteTresoReglementId] = useState("");
   const [montantObligation, setMontantObligation] = useState("");
-  const [deviseObligation, setDeviseObligation] = useState<DeviseCode>("CDF");
+  const [deviseObligation, setDeviseObligation] = useState<DeviseCode>("USD");
   const [montantRegleCdf, setMontantRegleCdf] = useState("");
   const [montantRegleUsd, setMontantRegleUsd] = useState("");
   const [modeReglementDevise, setModeReglementDevise] = useState<
@@ -362,8 +366,8 @@ export function EcrituresClient({
   const sensPiece = sensReglementEffectif(journalCode, sensReglement);
   const libellesPiece = libellesChoixComptes(journalCode, sensReglement);
   const [lignes, setLignes] = useState<Ligne[]>([
-    { compteId: "", debit: "", credit: "", devise: "CDF" },
-    { compteId: "", debit: "", credit: "", devise: "CDF" },
+    { compteId: "", debit: "", credit: "", devise: "USD" },
+    { compteId: "", debit: "", credit: "", devise: "USD" },
   ]);
   const lignesSaisie = useMemo(
     () => lignes.map((l, idx) => ({ ...l, idx })),
@@ -458,6 +462,7 @@ export function EcrituresClient({
           libelle: l.libelle,
           compte_prefixe: l.compte_prefixe,
           axe_projet_id: l.axe_projet_id,
+          type_ligne: l.type_ligne,
           actif: true,
         })),
         axeProjetId,
@@ -1201,8 +1206,8 @@ export function EcrituresClient({
     setCompteCreditId("");
     setMontantUnique("");
     setLignes([
-      { compteId: "", debit: "", credit: "", devise: "CDF" },
-      { compteId: "", debit: "", credit: "", devise: "CDF" },
+      { compteId: "", debit: "", credit: "", devise: "USD" },
+      { compteId: "", debit: "", credit: "", devise: "USD" },
     ]);
     setCompteChangeId("");
     setMontantChange("");
@@ -1790,6 +1795,11 @@ export function EcrituresClient({
                   {lignesBudgetProjet.map((l) => (
                     <option key={l.id} value={l.id}>
                       {l.code} — {l.libelle}
+                      {typeLigneEnregistre(l) === "ressource"
+                        ? " · Ressource"
+                        : typeLigneEnregistre(l) === "depense"
+                          ? " · Dépense"
+                          : " · Type à préciser"}
                     </option>
                   ))}
                 </select>
@@ -1804,10 +1814,14 @@ export function EcrituresClient({
                     {receptionRessources
                       ? `${lignesBudgetProjet.length} ligne${
                           lignesBudgetProjet.length > 1 ? "s" : ""
-                        } de ressources de ce projet`
-                      : `${lignesBudgetProjet.length} ligne${
-                          lignesBudgetProjet.length > 1 ? "s" : ""
-                        } de ce projet`}
+                        } Ressource de ce projet`
+                      : achatCredit || porteSaisie === "SORTIE"
+                        ? `${lignesBudgetProjet.length} ligne${
+                            lignesBudgetProjet.length > 1 ? "s" : ""
+                          } Dépense de ce projet`
+                        : `${lignesBudgetProjet.length} ligne${
+                            lignesBudgetProjet.length > 1 ? "s" : ""
+                          } de ce projet`}
                   </span>
                 ) : null}
               </label>
@@ -1971,8 +1985,8 @@ export function EcrituresClient({
                     }
                     disabled={modeSaisie !== "simple"}
                   >
-                    <option value="CDF">CDF</option>
                     <option value="USD">USD</option>
+                    <option value="CDF">CDF</option>
                   </select>
                 </label>
                 <p className="muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
@@ -2404,23 +2418,6 @@ export function EcrituresClient({
                         {modeReglementDevise === "mixte" ? (
                           <>
                             <label>
-                              Montant CDF
-                              <input
-                                className="num"
-                                inputMode="decimal"
-                                placeholder="0,00"
-                                value={src.montantCdf}
-                                onChange={(e) => {
-                                  const next = [...sourcesExtra];
-                                  next[idx] = {
-                                    ...src,
-                                    montantCdf: e.target.value,
-                                  };
-                                  setSourcesExtra(next);
-                                }}
-                              />
-                            </label>
-                            <label>
                               Montant USD
                               <input
                                 className="num"
@@ -2432,6 +2429,23 @@ export function EcrituresClient({
                                   next[idx] = {
                                     ...src,
                                     montantUsd: e.target.value,
+                                  };
+                                  setSourcesExtra(next);
+                                }}
+                              />
+                            </label>
+                            <label>
+                              Montant CDF
+                              <input
+                                className="num"
+                                inputMode="decimal"
+                                placeholder="0,00"
+                                value={src.montantCdf}
+                                onChange={(e) => {
+                                  const next = [...sourcesExtra];
+                                  next[idx] = {
+                                    ...src,
+                                    montantCdf: e.target.value,
                                   };
                                   setSourcesExtra(next);
                                 }}
@@ -2481,8 +2495,8 @@ export function EcrituresClient({
                   }
                   disabled={modeSaisie !== "reglement"}
                 >
-                  <option value="CDF">CDF</option>
                   <option value="USD">USD</option>
+                  <option value="CDF">CDF</option>
                 </select>
               </label>
               <label>
@@ -2498,7 +2512,7 @@ export function EcrituresClient({
                 >
                   <option value="meme">Dans la même devise</option>
                   <option value="autre">Dans l’autre devise</option>
-                  <option value="mixte">Mixte CDF + USD</option>
+                  <option value="mixte">Mixte USD + CDF</option>
                 </select>
               </label>
               {modeReglementDevise === "mixte" ? (
@@ -2603,8 +2617,8 @@ export function EcrituresClient({
                   <p>
                     Pièce unique · {(lignesReglementEffectives || previewReglement.lignes).length} lignes ·
                     règlement{" "}
-                    {formatMontantDevise(previewReglement.montantCdf, "CDF")} +{" "}
-                    {formatMontantDevise(previewReglement.montantUsd, "USD")} ·
+                    {formatMontantDevise(previewReglement.montantUsd, "USD")} +{" "}
+                    {formatMontantDevise(previewReglement.montantCdf, "CDF")} ·
                     taux {previewReglement.tauxDirectionUsd} FC / 1 USD · sans
                     776
                   </p>
@@ -2743,8 +2757,8 @@ export function EcrituresClient({
                               setLignes(next);
                             }}
                           >
-                            <option value="CDF">CDF</option>
                             <option value="USD">USD</option>
+                            <option value="CDF">CDF</option>
                           </select>
                         </td>
                         <td>
@@ -2881,7 +2895,7 @@ export function EcrituresClient({
                   onClick={() =>
                     setLignes([
                       ...lignes,
-                      { compteId: "", debit: "", credit: "", devise: "CDF" },
+                      { compteId: "", debit: "", credit: "", devise: "USD" },
                     ])
                   }
                 >
@@ -2980,14 +2994,14 @@ export function EcrituresClient({
             lignes={ecrituresFiltrees.map((e) => {
               const totaux = totauxListeDepuisRow(e);
               const debit = [
-                totaux.debitCdf ? formatMontantDevise(totaux.debitCdf, "CDF") : "",
                 totaux.debitUsd ? formatMontantDevise(totaux.debitUsd, "USD") : "",
+                totaux.debitCdf ? formatMontantDevise(totaux.debitCdf, "CDF") : "",
               ]
                 .filter(Boolean)
                 .join(" · ");
               const credit = [
-                totaux.creditCdf ? formatMontantDevise(totaux.creditCdf, "CDF") : "",
                 totaux.creditUsd ? formatMontantDevise(totaux.creditUsd, "USD") : "",
+                totaux.creditCdf ? formatMontantDevise(totaux.creditCdf, "CDF") : "",
               ]
                 .filter(Boolean)
                 .join(" · ");

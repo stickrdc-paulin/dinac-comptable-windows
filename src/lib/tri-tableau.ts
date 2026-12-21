@@ -118,10 +118,10 @@ function dateDepuisTexte(valeur: string): string | null {
 }
 
 function rangDevise(devise: string): number {
-  return String(devise || "").toUpperCase() === "USD" ? 1 : 0;
+  return String(devise || "").toUpperCase() === "USD" ? 0 : 1;
 }
 
-/** CDF avant USD ; dans chaque devise, le montant natif. */
+/** USD avant CDF ; dans chaque devise, le montant natif. */
 export function comparerMontantsDevise(
   a: MontantDeviseTri,
   b: MontantDeviseTri

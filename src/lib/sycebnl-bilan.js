@@ -575,8 +575,8 @@ export function bilanToCsv(bilan) {
   const withN1 = !!(bilan && bilan.comparatif);
   const lines = [
     withN1
-      ? "cote;poste;numero;libelle;montant_n;montant_cdf;montant_usd;montant_n1;variation"
-      : "cote;poste;numero;libelle;montant;montant_cdf;montant_usd",
+      ? "cote;poste;numero;libelle;montant_n;montant_usd;montant_cdf;montant_n1;variation"
+      : "cote;poste;numero;libelle;montant;montant_usd;montant_cdf",
   ];
   const pushPoste = (cote, p) => {
     if (withN1) {
@@ -585,16 +585,16 @@ export function bilanToCsv(bilan) {
       );
       for (const l of p.lignes || []) {
         lines.push(
-          `${cote};${p.code};${l.numero};${l.libelle};${l.montant};${l.montantCdf ?? ""};${l.montantUsd ?? ""};${l.montantN1 ?? ""};${l.variation ?? ""}`
+          `${cote};${p.code};${l.numero};${l.libelle};${l.montant};${l.montantUsd ?? ""};${l.montantCdf ?? ""};${l.montantN1 ?? ""};${l.variation ?? ""}`
         );
       }
     } else {
       lines.push(
-        `${cote};${p.code};;${p.libelle};${p.montant};;${p.montantUsd ?? ""}`
+        `${cote};${p.code};;${p.libelle};${p.montant};${p.montantUsd ?? ""};`
       );
       for (const l of p.lignes || []) {
         lines.push(
-          `${cote};${p.code};${l.numero};${l.libelle};${l.montant};${l.montantCdf ?? ""};${l.montantUsd ?? ""}`
+          `${cote};${p.code};${l.numero};${l.libelle};${l.montant};${l.montantUsd ?? ""};${l.montantCdf ?? ""}`
         );
       }
     }
@@ -606,7 +606,7 @@ export function bilanToCsv(bilan) {
     );
   } else {
     lines.push(
-      `ACTIF;TOTAL;;Total actif;${bilan.actif.total};;${bilan.actif.totalUsd ?? ""}`
+      `ACTIF;TOTAL;;Total actif;${bilan.actif.total};${bilan.actif.totalUsd ?? ""};`
     );
   }
   for (const p of bilan.passif.postes) pushPoste("PASSIF", p);
@@ -616,7 +616,7 @@ export function bilanToCsv(bilan) {
     );
   } else {
     lines.push(
-      `PASSIF;TOTAL;;Total passif;${bilan.passif.total};;${bilan.passif.totalUsd ?? ""}`
+      `PASSIF;TOTAL;;Total passif;${bilan.passif.total};${bilan.passif.totalUsd ?? ""};`
     );
   }
   return lines.join("\n");

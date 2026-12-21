@@ -150,13 +150,13 @@ function montantsTri(
     : { cdf: t.creditCdf, usd: t.creditUsd };
 }
 
-/** CDF seul, puis pièces mixtes, puis USD seul. Jamais 1 000 USD comparé à 2 300 CDF. */
+/** USD seul, puis pièces mixtes, puis CDF seul. Jamais 1 000 USD comparé à 2 300 CDF. */
 function rangGroupeMontant(m: { cdf: number; usd: number }): number {
   const cdf = m.cdf !== 0;
   const usd = m.usd !== 0;
   if (cdf && usd) return 1;
-  if (usd) return 2;
-  return 0;
+  if (usd) return 0;
+  return 2;
 }
 
 function comparerMontantsListe(
@@ -166,9 +166,9 @@ function comparerMontantsListe(
   const ga = rangGroupeMontant(a);
   const gb = rangGroupeMontant(b);
   if (ga !== gb) return ga < gb ? -1 : 1;
-  if (ga === 2) return comparerNombre(a.usd, b.usd);
-  const cdf = comparerNombre(a.cdf, b.cdf);
-  return cdf !== 0 ? cdf : comparerNombre(a.usd, b.usd);
+  if (ga === 0) return comparerNombre(a.usd, b.usd);
+  const usd = comparerNombre(a.usd, b.usd);
+  return usd !== 0 ? usd : comparerNombre(a.cdf, b.cdf);
 }
 
 function comparerCle(a: LigneTriListe, b: LigneTriListe, cle: CleTriListe): number {

@@ -641,7 +641,7 @@ export function PlanComptableClient({
               {fiche.actif ? "Compte actif" : "Compte mis en sommeil"}
             </p>
             <p>
-              Solde {soldeAffiche(fiche.id, "CDF")} · {soldeAffiche(fiche.id, "USD")}
+              Solde {soldeAffiche(fiche.id, "USD")} · {soldeAffiche(fiche.id, "CDF")}
             </p>
             <p className="actions">
               <button
@@ -721,20 +721,20 @@ export function PlanComptableClient({
                 Lettrable
               </ThTri>
               <ThTri
-                cle="soldeCdf"
-                tri={triPlan.tri}
-                onTri={triPlan.changerTri}
-                className="num"
-              >
-                Solde CDF
-              </ThTri>
-              <ThTri
                 cle="soldeUsd"
                 tri={triPlan.tri}
                 onTri={triPlan.changerTri}
                 className="num"
               >
                 Solde USD
+              </ThTri>
+              <ThTri
+                cle="soldeCdf"
+                tri={triPlan.tri}
+                onTri={triPlan.changerTri}
+                className="num"
+              >
+                Solde CDF
               </ThTri>
               <th>Interroger</th>
               {canWrite ? <th>Actions</th> : null}
@@ -831,8 +831,8 @@ export function PlanComptableClient({
                     <td>{c.actif ? "Oui" : "Non"}</td>
                     <td>{reportCompte(c.classe)}</td>
                     <td>{lettrableCompte(c.classe)}</td>
-                    <td className="num">{soldeAffiche(c.id, "CDF")}</td>
                     <td className="num">{soldeAffiche(c.id, "USD")}</td>
+                    <td className="num">{soldeAffiche(c.id, "CDF")}</td>
                     <td>
                       <Link
                         className="btn secondary"
@@ -896,8 +896,8 @@ export function PlanComptableClient({
                     <td>{c.actif ? "Oui" : "Non"}</td>
                     <td>{reportCompte(c.classe)}</td>
                     <td>{lettrableCompte(c.classe)}</td>
-                    <td className="num">{soldeAffiche(c.id, "CDF")}</td>
                     <td className="num">{soldeAffiche(c.id, "USD")}</td>
+                    <td className="num">{soldeAffiche(c.id, "CDF")}</td>
                     <td>
                       <Link
                         className="btn secondary"

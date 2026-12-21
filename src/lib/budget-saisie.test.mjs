@@ -1,13 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  estLigneDepenseBudget,
   estLigneRessourceBudget,
   impactCdfPieceSurPrefixe,
+  impactUsdPieceSurPrefixe,
   ligneAppartientAuProjet,
   lignesProposeesPourProjet,
   lignesProposeesPourSaisie,
   messageAlerteDepassement,
   receptionFondsExigeLigneRessource,
+  typeLigneDepuisCompte,
+  typeLigneEnregistre,
+  prefixeBudgetAutomatique,
+  codeBudgetDepuisLibelle,
 } from "./budget-saisie-regles.ts";
 
 const lignes = [
@@ -35,6 +41,18 @@ test("la ligne proposée appartient au projet choisi", () => {
   assert.equal(proposees[0].id, "a1");
   assert.equal(ligneAppartientAuProjet(lignes[1], "prj-a"), false);
   assert.equal(ligneAppartientAuProjet(lignes[0], "prj-a"), true);
+});
+
+test("l’impact USD ignore le CDF et suit le préfixe", () => {
+  const impact = impactUsdPieceSurPrefixe(
+    [
+      { compteNumero: "601000", debit: 50, credit: 0, devise: "USD" },
+      { compteNumero: "521000", debit: 0, credit: 50, devise: "USD" },
+      { compteNumero: "601000", debit: 10, credit: 0, devise: "CDF" },
+    ],
+    "601"
+  );
+  assert.equal(impact, 50);
 });
 
 test("l’impact CDF ignore l’USD et suit le préfixe", () => {
@@ -124,12 +142,11 @@ const lignesProjet = [
   },
 ];
 
-test("après le projet, toutes les lignes actives du projet restent proposées", () => {
+test("Diverses et Report gardent toutes les lignes actives du projet", () => {
   const proposees = lignesProposeesPourSaisie({
     lignes: lignesProjet,
     axeProjetId: "prj-a",
-    porteSaisie: "SORTIE",
-    compteContrepartie: "401100",
+    porteSaisie: "DIVERSES",
   });
   assert.equal(proposees.length, lignesProjet.length);
   assert.equal(
@@ -142,8 +159,53 @@ test("après le projet, toutes les lignes actives du projet restent proposées",
   );
 });
 
-test("Entrée : seules les lignes de ressources du projet", () => {
-  assert.equal(estLigneRessourceBudget({ code: "QPAD", compte_prefixe: "702" }), false);
+test("le type suit le compte OHADA, sans inventer", () => {
+  assert.equal(typeLigneDepuisCompte("701"), "ressource");
+  assert.equal(typeLigneDepuisCompte("707"), "ressource");
+  assert.equal(typeLigneDepuisCompte("162"), "ressource");
+  assert.equal(typeLigneDepuisCompte("462"), "ressource");
+  assert.equal(typeLigneDepuisCompte("16500"), "ressource");
+  assert.equal(typeLigneDepuisCompte("164"), "ressource");
+  assert.equal(typeLigneDepuisCompte("702"), "ressource");
+  assert.equal(typeLigneDepuisCompte("601"), "depense");
+  assert.equal(typeLigneDepuisCompte("211"), "depense");
+  assert.equal(typeLigneDepuisCompte("81"), "depense");
+  assert.equal(typeLigneDepuisCompte("42"), "depense");
+  assert.equal(typeLigneDepuisCompte("401"), null);
+  assert.equal(typeLigneDepuisCompte("467"), null);
+  assert.equal(typeLigneDepuisCompte("521"), null);
+  assert.equal(typeLigneDepuisCompte("5"), null);
+  assert.equal(
+    typeLigneDepuisCompte("164", [
+      { numero: "164000", classe: 1, type_compte: "passif" },
+    ]),
+    "ressource"
+  );
+  assert.equal(
+    typeLigneDepuisCompte("401", [
+      { numero: "401000", classe: 4, type_compte: "passif" },
+    ]),
+    null
+  );
+  assert.equal(
+    typeLigneDepuisCompte("888", [
+      { numero: "601000", classe: 6, type_compte: "charge" },
+    ]),
+    null
+  );
+  assert.equal(
+    typeLigneEnregistre({ type_ligne: "depense", compte_prefixe: "701" }),
+    "ressource"
+  );
+  assert.equal(
+    typeLigneEnregistre({ type_ligne: null, compte_prefixe: "164" }),
+    "ressource"
+  );
+});
+
+test("Entrée : seules les lignes Ressource ; Sortie et achat : Dépense", () => {
+  assert.equal(estLigneRessourceBudget({ code: "QPAD", compte_prefixe: "702" }), true);
+  assert.equal(estLigneDepenseBudget({ compte_prefixe: "601" }), true);
   const ressources = lignesProposeesPourSaisie({
     lignes: lignesProjet,
     axeProjetId: "prj-a",
@@ -157,9 +219,16 @@ test("Entrée : seules les lignes de ressources du projet", () => {
     "16500",
     "164",
     "ARES",
+    "QPAD",
   ]);
   assert.equal(ressources.includes("ACH"), false);
-  assert.equal(ressources.includes("QPAD"), false);
+  assert.equal(ressources.includes("164"), true);
+  const sortie = lignesProposeesPourSaisie({
+    lignes: lignesProjet,
+    axeProjetId: "prj-a",
+    porteSaisie: "SORTIE",
+  }).map((l) => l.code);
+  assert.deepEqual(sortie, ["ACH"]);
   const achat = lignesProposeesPourSaisie({
     lignes: lignesProjet,
     axeProjetId: "prj-a",
@@ -167,6 +236,7 @@ test("Entrée : seules les lignes de ressources du projet", () => {
     compteContrepartie: "401100",
   }).map((l) => l.code);
   assert.equal(achat.includes("ACH"), true);
+  assert.equal(achat.includes("FINV"), false);
   assert.equal(
     receptionFondsExigeLigneRessource({
       porteSaisie: "ENTREE",
@@ -179,6 +249,25 @@ test("Entrée : seules les lignes de ressources du projet", () => {
     }),
     false
   );
+});
+
+test("le libellé et le type posent le compte OHADA, sans code saisi", () => {
+  const plan = [
+    { numero: "601000", libelle: "Achats et fournitures", classe: 6, type_compte: "charge" },
+    { numero: "611000", libelle: "Services extérieurs", classe: 6, type_compte: "charge" },
+    { numero: "641000", libelle: "Rémunérations du personnel", classe: 6, type_compte: "charge" },
+    { numero: "651000", libelle: "Autres charges / emplois du projet", classe: 6, type_compte: "charge" },
+    { numero: "164000", libelle: "Autres fonds reçus", classe: 1, type_compte: "passif" },
+    { numero: "462000", libelle: "Fonds d’administration", classe: 4, type_compte: "passif" },
+    { numero: "401000", libelle: "Fournisseurs", classe: 4, type_compte: "passif" },
+  ];
+  assert.equal(prefixeBudgetAutomatique("Achats et fournitures", "depense", plan), "601");
+  assert.equal(prefixeBudgetAutomatique("Rémunérations du personnel", "depense", plan), "641");
+  assert.equal(prefixeBudgetAutomatique("Fonds d’administration", "ressource", plan), "462");
+  assert.equal(prefixeBudgetAutomatique("Autres fonds reçus", "ressource", plan), "164");
+  assert.equal(prefixeBudgetAutomatique("Frais divers", "depense", plan), "651");
+  assert.equal(prefixeBudgetAutomatique("Don exceptionnel", "ressource", plan), "164");
+  assert.equal(codeBudgetDepuisLibelle("Achats et fournitures"), "ACHATSET");
 });
 
 test("le dépassement alerte sans formule bloquante", () => {

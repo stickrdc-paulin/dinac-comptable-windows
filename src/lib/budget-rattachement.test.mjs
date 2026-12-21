@@ -103,13 +103,20 @@ test("ACH d’un autre projet n’est pas utilisé", () => {
   if (choix.ok) assert.equal(choix.ligneId, "ach-b");
 });
 
-test("une pièce de trésorerie seule crée une ligne 5 à 0,00", () => {
+test("une pièce de trésorerie seule ne crée pas de ligne budget", () => {
   const manquantes = lignesBudgetManquantesPourPiece({
     projetId: "prj-a",
     comptes: ["521000", "531000"],
     lignesBudget: lignes,
   });
-  assert.equal(manquantes.length, 1);
-  assert.equal(manquantes[0].comptePrefixe, "5");
-  assert.equal(manquantes[0].montantPrevisionnel, 0);
+  assert.equal(manquantes.length, 0);
+});
+
+test("un fournisseur 401 ne crée pas de ligne budget", () => {
+  const manquantes = lignesBudgetManquantesPourPiece({
+    projetId: "prj-a",
+    comptes: ["401000", "521000"],
+    lignesBudget: lignes,
+  });
+  assert.equal(manquantes.length, 0);
 });
