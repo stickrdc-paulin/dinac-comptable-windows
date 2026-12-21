@@ -3,9 +3,11 @@ import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { getExerciceCourant } from "./exercice";
 import { getExecutionBudgetaire } from "./etats-sycebnl";
 import {
+  estLigneRessourceBudget,
   impactCdfPieceSurPrefixe,
   ligneAppartientAuProjet,
   messageAlerteDepassement,
+  receptionFondsExigeLigneRessource,
   type LigneBudgetSaisie,
   type MouvementPieceBudget,
 } from "./budget-saisie-regles";
@@ -21,6 +23,8 @@ export type PieceBudgetSaisie = {
   }>;
   /** Extourne / pièce déjà au brouillard avant cette version : ligne facultative. */
   ligneFacultative?: boolean;
+  /** Porte Entrée : une réception de fonds exige une ligne de ressources. */
+  porteSaisie?: string;
 };
 
 async function lireLigneBudget(id: string) {
@@ -54,6 +58,20 @@ export async function assertLigneBudgetSaisie(piece: PieceBudgetSaisie) {
     throw new Error(
       "La ligne budgétaire doit appartenir au budget du projet choisi."
     );
+  }
+  if (!piece.ligneFacultative && piece.porteSaisie === "ENTREE") {
+    const mouvements = await mouvementsPiece(piece.lignes);
+    if (
+      receptionFondsExigeLigneRessource({
+        porteSaisie: piece.porteSaisie,
+        lignes: mouvements,
+      }) &&
+      !estLigneRessourceBudget(ligne)
+    ) {
+      throw new Error(
+        "Pour une réception de fonds, choisir une ligne de ressources du projet."
+      );
+    }
   }
   return ligne;
 }

@@ -159,6 +159,7 @@ export async function POST(req: Request) {
         ? String(body.axeBailleurId)
         : undefined,
       budgetLigneId,
+      porteSaisie: body?.porteSaisie ? String(body.porteSaisie) : undefined,
       requireBudgetLigne: true,
       pieceJointeNom: pieceJointeNom || undefined,
       pieceJointeBase64: pieceJointeBase64 || undefined,

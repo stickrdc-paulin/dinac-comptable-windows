@@ -35,6 +35,7 @@ export type PieceAssistee = {
   axeFondsId?: string;
   axeBailleurId?: string;
   budgetLigneId?: string;
+  porteSaisie?: string;
   /** Extourne d’une pièce ancienne sans ligne : ne pas bloquer. */
   ligneBudgetFacultative?: boolean;
   motifAbsence?: string;
@@ -140,6 +141,7 @@ export async function insererBrouillard(
     budgetLigneId: piece.budgetLigneId,
     lignes: piece.lignes,
     ligneFacultative: Boolean(piece.ligneBudgetFacultative),
+    porteSaisie: piece.porteSaisie,
   });
   const justificatif = motifJustificatifRequis(piece);
   if (justificatif && opts.origine === "manuel") throw new Error(justificatif);

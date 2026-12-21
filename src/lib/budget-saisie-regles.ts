@@ -30,6 +30,68 @@ export function lignesProposeesPourProjet(
   );
 }
 
+const CODES_LIGNE_RESSOURCE = new Set([
+  "FINV",
+  "FADM",
+  "SUB",
+  "701",
+  "16500",
+  "164",
+  "ARES",
+  "RES",
+  "751",
+]);
+
+/** Compte de fonds ou de subvention, contrepartie d’une réception de projet. */
+export function estCompteFondsOuSubvention(numero: string): boolean {
+  const n = String(numero || "").trim();
+  if (!n || /^702/.test(n)) return false;
+  return /^(101|161|162|163|164|165|462|463|464|701|707|751)/.test(n);
+}
+
+/** Ligne de ressources du projet, distincte des lignes de dépenses. */
+export function estLigneRessourceBudget(ligne: {
+  code?: string | null;
+  compte_prefixe?: string | null;
+}): boolean {
+  const code = String(ligne.code || "")
+    .trim()
+    .toUpperCase();
+  const prefixe = String(ligne.compte_prefixe || "").trim();
+  if (code === "QPAD" || /^702/.test(prefixe)) return false;
+  if (CODES_LIGNE_RESSOURCE.has(code)) return true;
+  return /^(101|161|162|163|164|165|462|463|464|701|707|751)/.test(prefixe);
+}
+
+export function lignesProposeesPourSaisie(opts: {
+  lignes: LigneBudgetSaisie[];
+  axeProjetId: string;
+  porteSaisie?: string | null;
+  compteContrepartie?: string | null;
+}): LigneBudgetSaisie[] {
+  const duProjet = lignesProposeesPourProjet(opts.lignes, opts.axeProjetId);
+  const porte = String(opts.porteSaisie || "").trim().toUpperCase();
+  if (porte !== "ENTREE") return duProjet;
+  if (!estCompteFondsOuSubvention(String(opts.compteContrepartie || ""))) {
+    return duProjet;
+  }
+  return duProjet.filter((l) => estLigneRessourceBudget(l));
+}
+
+export function receptionFondsExigeLigneRessource(opts: {
+  porteSaisie?: string | null;
+  lignes: Array<{ compteNumero?: string | null; credit?: number | null }>;
+}): boolean {
+  if (String(opts.porteSaisie || "").trim().toUpperCase() !== "ENTREE") {
+    return false;
+  }
+  return opts.lignes.some(
+    (l) =>
+      Number(l.credit || 0) > 0 &&
+      estCompteFondsOuSubvention(String(l.compteNumero || ""))
+  );
+}
+
 export function ligneAppartientAuProjet(
   ligne: LigneBudgetSaisie | null | undefined,
   axeProjetId: string

@@ -13,6 +13,7 @@ import {
   portesSaisieVisibles,
   type PorteSaisie,
 } from "@/lib/saisie-journal";
+import { lignesProposeesPourProjet } from "@/lib/budget-saisie-regles";
 import { EcrituresClient } from "@/app/ecritures/EcrituresClient";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonCsv } from "@/components/BoutonCsv";
@@ -220,7 +221,18 @@ export function SaisieAssisteeClient({
 
   const projetDefaut = useMemo(() => axeProjetId || projets[0]?.id || "", [axeProjetId, projets]);
   const lignesProjet = useMemo(
-    () => budgetLignes.filter((l) => l.axe_projet_id === projetDefaut),
+    () =>
+      lignesProposeesPourProjet(
+        budgetLignes.map((l) => ({
+          id: l.id,
+          code: l.code,
+          libelle: l.libelle,
+          compte_prefixe: l.compte_prefixe,
+          axe_projet_id: l.axe_projet_id,
+          actif: true,
+        })),
+        projetDefaut
+      ),
     [budgetLignes, projetDefaut]
   );
   const ligneDefaut = lignesProjet.some((l) => l.id === budgetLigneId)

@@ -85,6 +85,7 @@ export async function createEcritureEquilibree(input: {
   axeFondsId?: string;
   axeBailleurId?: string;
   budgetLigneId?: string;
+  porteSaisie?: string;
   /** Saisie utilisateur : la ligne budgétaire est obligatoire. */
   requireBudgetLigne?: boolean;
   pieceJointeNom?: string;
@@ -462,6 +463,7 @@ export async function createEcritureEquilibree(input: {
           devise: l.devise,
         })),
         ligneFacultative: !input.requireBudgetLigne,
+        porteSaisie: input.porteSaisie,
       });
     }
 

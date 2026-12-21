@@ -90,6 +90,10 @@ import {
   sensReglementEffectif,
   type ModeJournal,
 } from "@/lib/saisie-journal";
+import {
+  estCompteFondsOuSubvention,
+  lignesProposeesPourSaisie,
+} from "@/lib/budget-saisie-regles";
 
 type Compte = {
   id: string;
@@ -448,6 +452,32 @@ export function EcrituresClient({
     comptes.find((c) => c.numero === numero)?.id || "";
   const compteContrepartie =
     comptes.find((c) => c.id === (achatCredit ? compteCreditId : compteReglementId)) || null;
+  const lignesBudgetProjet = useMemo(
+    () =>
+      lignesProposeesPourSaisie({
+        lignes: budgetLignes.map((l) => ({
+          id: l.id,
+          code: l.code,
+          libelle: l.libelle,
+          compte_prefixe: l.compte_prefixe,
+          axe_projet_id: l.axe_projet_id,
+          actif: true,
+        })),
+        axeProjetId,
+        porteSaisie: achatCredit ? "ACHAT" : porteSaisie,
+        compteContrepartie: compteContrepartie?.numero || "",
+      }),
+    [
+      budgetLignes,
+      axeProjetId,
+      achatCredit,
+      porteSaisie,
+      compteContrepartie,
+    ]
+  );
+  const receptionRessources =
+    porteSaisie === "ENTREE" &&
+    estCompteFondsOuSubvention(String(compteContrepartie?.numero || ""));
   const typeTiersContrepartie = String(compteContrepartie?.numero || "").startsWith("40")
     ? "fournisseur"
     : String(compteContrepartie?.numero || "").startsWith("41")
@@ -471,10 +501,6 @@ export function EcrituresClient({
   const axesProjet = useMemo(
     () => axes.filter((a) => a.type_axe === "projet"),
     [axes]
-  );
-  const lignesBudgetProjet = useMemo(
-    () => budgetLignes.filter((l) => l.axe_projet_id === axeProjetId),
-    [budgetLignes, axeProjetId]
   );
   const axesFonds = useMemo(
     () => axes.filter((a) => a.type_axe === "fonds"),
@@ -529,6 +555,15 @@ export function EcrituresClient({
     setBeneficiairesExtra([]);
     setMontantTresoReglement("");
   }
+
+  useEffect(() => {
+    if (
+      budgetLigneId &&
+      !lignesBudgetProjet.some((l) => l.id === budgetLigneId)
+    ) {
+      setBudgetLigneId("");
+    }
+  }, [budgetLigneId, lignesBudgetProjet]);
 
   useEffect(() => {
     if (achatCredit) {
@@ -1519,6 +1554,7 @@ export function EcrituresClient({
               : libelle,
           axeProjetId: axeProjetId || undefined,
           budgetLigneId: budgetLigneId || undefined,
+          porteSaisie: achatCredit ? "ACHAT" : porteSaisie || undefined,
           axeFondsId: axeFondsId || undefined,
           axeBailleurId: axeBailleurId || undefined,
           pieceJointeNom: pieceJointeNom || undefined,
@@ -1773,6 +1809,17 @@ export function EcrituresClient({
                   <span className="page-sub">
                     Aucune ligne pour ce projet —{" "}
                     <Link href="/parametres-budget">Paramètres → Budget</Link>
+                  </span>
+                ) : null}
+                {axeProjetId && lignesBudgetProjet.length > 0 ? (
+                  <span className="page-sub" data-testid="lignes-budget-projet">
+                    {receptionRessources
+                      ? `${lignesBudgetProjet.length} ligne${
+                          lignesBudgetProjet.length > 1 ? "s" : ""
+                        } de ressources de ce projet`
+                      : `${lignesBudgetProjet.length} ligne${
+                          lignesBudgetProjet.length > 1 ? "s" : ""
+                        } de ce projet`}
                   </span>
                 ) : null}
               </label>

@@ -77,6 +77,7 @@ export function lirePiece(body: Record<string, unknown> | null) {
     lignes,
     axeProjetId: body?.axeProjetId ? String(body.axeProjetId) : undefined,
     budgetLigneId: body?.budgetLigneId ? String(body.budgetLigneId) : undefined,
+    porteSaisie: body?.porteSaisie ? String(body.porteSaisie) : undefined,
     ligneBudgetFacultative: false,
     axeFondsId: body?.axeFondsId ? String(body.axeFondsId) : undefined,
     axeBailleurId: body?.axeBailleurId ? String(body.axeBailleurId) : undefined,

@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.93 — 21 déc. 2026
+- Saisie assistée : après le choix du projet, la liste propose de nouveau les lignes actives de ce projet, sur Entrée, Sortie, Diverses, Report et Achats à crédit.
+- Porte Entrée : quand la contrepartie est un compte de fonds ou de subvention, la liste ne propose que les lignes de ressources actives du projet (FINV, FADM, SUB, 701, 16500, 164, ARES, et les autres lignes de ressources). Les lignes de dépenses restent pour les sorties, les achats à crédit et les autres emplois. Les autres portes gardent toutes les lignes actives du projet.
+- Cette version ne reclasse pas les réceptions 2025, ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas `main`.
+
 ### 0.1.92 — 21 déc. 2026
 - Saisie assistée : **Achats à crédit** est placé à côté des portes Entrée, Sortie, Diverses et Report. Un achat à crédit n’est pas une sortie de trésorerie : charge ou immobilisation contre fournisseur. Projet et ligne budgétaire restent obligatoires. CDF et USD restent séparés. Fournisseur enregistré ou nom occasionnel.
 - Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas `main`.
@@ -529,6 +534,11 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.88 — 21 déc. 2026
+- Saisie assistée : après le choix du projet, la liste propose les lignes actives de ce projet.
+- Porte Entrée : si la contrepartie est un compte de fonds ou de subvention, seules les lignes de ressources du projet sont proposées. Les autres portes et les achats à crédit gardent toutes les lignes actives.
+- Aligné sur le web 0.1.93. CDF et USD restent séparés.
+
 ### 0.1.87 — 21 déc. 2026
 - Saisie assistée : **Achats à crédit** est placé à côté des portes. Charge ou immobilisation contre fournisseur, sans trésorerie. Projet et ligne budgétaire obligatoires. CDF et USD restent séparés.
 - Aligné sur le web 0.1.92. CDF et USD restent séparés.
@@ -608,6 +618,11 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.88 — 21 déc. 2026
+- Saisie assistée : après le choix du projet, la liste propose les lignes actives de ce projet.
+- Porte Entrée : si la contrepartie est un compte de fonds ou de subvention, seules les lignes de ressources du projet sont proposées. Les autres portes et les achats à crédit gardent toutes les lignes actives.
+- Aligné sur le web 0.1.93. CDF et USD restent séparés.
 
 ### 0.1.87 — 21 déc. 2026
 - Saisie assistée : **Achats à crédit** est placé à côté des portes. Charge ou immobilisation contre fournisseur, sans trésorerie. Projet et ligne budgétaire obligatoires. CDF et USD restent séparés.
