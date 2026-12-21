@@ -1,5 +1,6 @@
 import { query } from "./db";
 import { AXE_PROJET_SEED_CODE } from "./axes-constants";
+import { rattacherEcrituresSansLigneBudget } from "./budget-rattachement";
 
 export type BudgetLigne = {
   id: string;
@@ -135,7 +136,7 @@ export async function listBudgetLignes(exerciceId: string) {
      LEFT JOIN axes_analytiques af ON af.id = b.axe_fonds_id
      LEFT JOIN axes_analytiques ab ON ab.id = b.axe_bailleur_id
      WHERE b.exercice_id = $1
-     ORDER BY b.code`,
+     ORDER BY COALESCE(ap.code, af.code, ab.code), b.code`,
     [exerciceId]
   );
   return res.rows.map(
@@ -167,24 +168,43 @@ async function projetSeedId() {
   return res.rows[0]?.id || null;
 }
 
-/** Crée les lignes budget type plan SMT si l’exercice n’en a aucune. */
-export async function ensureBudgetSeed(exerciceId: string) {
+async function seedBudgetPourProjet(exerciceId: string, projetId: string) {
   const existing = await query<{ n: string }>(
-    `SELECT COUNT(*)::text AS n FROM budget_lignes WHERE exercice_id = $1`,
-    [exerciceId]
+    `SELECT COUNT(*)::text AS n FROM budget_lignes
+     WHERE exercice_id = $1 AND axe_projet_id = $2`,
+    [exerciceId, projetId]
   );
   if (Number(existing.rows[0]?.n || 0) > 0) return;
-
-  const seedProjet = await projetSeedId();
   for (const s of SEED_LIGNES) {
     await query(
       `INSERT INTO budget_lignes
          (exercice_id, code, libelle, compte_prefixe, montant_previsionnel, axe_projet_id)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (exercice_id, code) DO NOTHING`,
-      [exerciceId, s.code, s.libelle, s.compte_prefixe, s.montant, seedProjet]
+       SELECT $1, $2, $3, $4, $5, $6
+       WHERE NOT EXISTS (
+         SELECT 1 FROM budget_lignes
+         WHERE exercice_id = $1 AND code = $2 AND axe_projet_id = $6
+       )`,
+      [exerciceId, s.code, s.libelle, s.compte_prefixe, s.montant, projetId]
     );
   }
+}
+
+/** Chaque projet actif reçoit son budget s’il n’en a pas encore. */
+export async function ensureBudgetSeed(exerciceId: string) {
+  const projets = await query<{ id: string }>(
+    `SELECT id FROM axes_analytiques
+     WHERE type_axe = 'projet' AND actif = TRUE
+     ORDER BY code`
+  );
+  if (projets.rows.length === 0) {
+    const seedProjet = await projetSeedId();
+    if (seedProjet) await seedBudgetPourProjet(exerciceId, seedProjet);
+  } else {
+    for (const projet of projets.rows) {
+      await seedBudgetPourProjet(exerciceId, projet.id);
+    }
+  }
+  await rattacherEcrituresSansLigneBudget(exerciceId);
 }
 
 async function assertAxeType(
@@ -311,21 +331,27 @@ export async function upsertBudgetLigne(input: {
     return res.rows[0].id;
   }
 
+  const existante = await query<{ id: string }>(
+    `SELECT id FROM budget_lignes
+     WHERE exercice_id = $1 AND code = $2
+       AND COALESCE(axe_projet_id, '00000000-0000-0000-0000-000000000000'::uuid)
+           = COALESCE($3::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+       AND COALESCE(axe_fonds_id, '00000000-0000-0000-0000-000000000000'::uuid)
+           = COALESCE($4::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+       AND COALESCE(axe_bailleur_id, '00000000-0000-0000-0000-000000000000'::uuid)
+           = COALESCE($5::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+     LIMIT 1`,
+    [input.exerciceId, code, projet, fonds, bailleur]
+  );
+  if (existante.rows[0]) {
+    return upsertBudgetLigne({ ...input, id: existante.rows[0].id });
+  }
+
   const res = await query<{ id: string }>(
     `INSERT INTO budget_lignes
        (exercice_id, code, libelle, compte_prefixe, montant_previsionnel,
         montant_engagement, axe_projet_id, axe_fonds_id, axe_bailleur_id, actif)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE($10, TRUE))
-     ON CONFLICT (exercice_id, code) DO UPDATE SET
-       libelle = EXCLUDED.libelle,
-       compte_prefixe = EXCLUDED.compte_prefixe,
-       montant_previsionnel = EXCLUDED.montant_previsionnel,
-       montant_engagement = EXCLUDED.montant_engagement,
-       axe_projet_id = EXCLUDED.axe_projet_id,
-       axe_fonds_id = EXCLUDED.axe_fonds_id,
-       axe_bailleur_id = EXCLUDED.axe_bailleur_id,
-       actif = EXCLUDED.actif,
-       modifie_le = NOW()
      RETURNING id`,
     [
       input.exerciceId,

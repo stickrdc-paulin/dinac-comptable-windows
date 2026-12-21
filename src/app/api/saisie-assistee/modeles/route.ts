@@ -33,12 +33,15 @@ export async function POST(req: Request) {
   if (!piece.axeProjetId) {
     return NextResponse.json({ erreur: "Axe projet obligatoire sur chaque écriture." }, { status: 400 });
   }
+  if (!piece.budgetLigneId) {
+    return NextResponse.json({ erreur: "Ligne budgétaire obligatoire sur chaque écriture." }, { status: 400 });
+  }
   try {
     await ensureSycebnlSchema();
     const res = await query<{ id: string }>(
       `INSERT INTO modeles_ecriture (
-         code, libelle, journal_code, lignes, axe_projet_id, axe_fonds_id, axe_bailleur_id, motif_absence, cree_par
-       ) VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,$9)
+         code, libelle, journal_code, lignes, axe_projet_id, axe_fonds_id, axe_bailleur_id, budget_ligne_id, motif_absence, cree_par
+       ) VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,$9,$10)
        RETURNING id`,
       [
         code,
@@ -48,6 +51,7 @@ export async function POST(req: Request) {
         piece.axeProjetId || null,
         piece.axeFondsId || null,
         piece.axeBailleurId || null,
+        piece.budgetLigneId || null,
         piece.motifAbsence || null,
         acces.user.id,
       ]

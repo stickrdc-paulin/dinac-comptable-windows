@@ -55,6 +55,7 @@ export function lirePiece(body: Record<string, unknown> | null) {
       devise: deviseNative(String(l.devise || "CDF")),
       tiersId: l.tiersId ? String(l.tiersId) : undefined,
       axeProjetId: l.axeProjetId ? String(l.axeProjetId) : undefined,
+      budgetLigneId: l.budgetLigneId ? String(l.budgetLigneId) : undefined,
       taux_cdf:
         l.taux_cdf != null && Number(l.taux_cdf) > 0 ? Number(l.taux_cdf) : undefined,
       montant_saisi: l.montant_saisi != null ? Number(l.montant_saisi) : undefined,
@@ -75,6 +76,8 @@ export function lirePiece(body: Record<string, unknown> | null) {
     libelle: String(body?.libelle || ""),
     lignes,
     axeProjetId: body?.axeProjetId ? String(body.axeProjetId) : undefined,
+    budgetLigneId: body?.budgetLigneId ? String(body.budgetLigneId) : undefined,
+    ligneBudgetFacultative: false,
     axeFondsId: body?.axeFondsId ? String(body.axeFondsId) : undefined,
     axeBailleurId: body?.axeBailleurId ? String(body.axeBailleurId) : undefined,
     motifAbsence: motif || undefined,

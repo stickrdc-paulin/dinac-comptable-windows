@@ -547,6 +547,10 @@ export async function applyEcritureOp(
       axeBailleurId: p.axeBailleurId || p.axe_bailleur_id
         ? asString(p.axeBailleurId || p.axe_bailleur_id)
         : undefined,
+      budgetLigneId: p.budgetLigneId || p.budget_ligne_id
+        ? asString(p.budgetLigneId || p.budget_ligne_id)
+        : undefined,
+      requireBudgetLigne: true,
     });
     await recordOp(clientOpId, user.id, "ecritures", "create", created.id);
     return {

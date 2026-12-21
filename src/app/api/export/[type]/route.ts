@@ -239,6 +239,7 @@ export async function GET(
       [
         "code",
         "libelle",
+        "projet",
         "compte_prefixe",
         "budget_cdf",
         "decaissement_cdf",
@@ -252,6 +253,7 @@ export async function GET(
       eb.lignes.map((l) => [
         l.code,
         l.libelle,
+        l.axe_code || "",
         l.compte_prefixe,
         l.previsionnel,
         l.decaissementCdf,

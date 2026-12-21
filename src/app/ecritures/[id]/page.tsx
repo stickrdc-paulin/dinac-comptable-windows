@@ -67,6 +67,10 @@ export default async function EcritureDetailPage({
           axeProjetId={premiere.axe_projet_id}
           axeFondsId={premiere.axe_fonds_id || ""}
           axeBailleurId={premiere.axe_bailleur_id || ""}
+          budgetLigneId={
+            lignes.find((l) => l.budget_ligne_id)?.budget_ligne_id || ""
+          }
+          ecritureId={entete.id}
           lignes={lignes.map((l) => ({
             compteId: l.compte_id,
             libelle: l.libelle || undefined,

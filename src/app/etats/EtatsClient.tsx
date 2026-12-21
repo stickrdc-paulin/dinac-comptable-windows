@@ -249,6 +249,7 @@ type BudgetExecLigne = {
   code: string;
   libelle: string;
   compte_prefixe: string;
+  axe_code?: string | null;
   previsionnel: number;
   decaissement?: number;
   engagement?: number;
@@ -1285,6 +1286,8 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
           return l.code;
         case "libelle":
           return l.libelle;
+        case "projet":
+          return l.axe_code || "";
         case "prefixe":
           return l.compte_prefixe;
         case "budget":
@@ -1335,6 +1338,13 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
               onTri={triBudget.changerTri}
             >
               Ligne budgétaire
+            </ThTri>
+            <ThTri
+              cle="projet"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+            >
+              Projet
             </ThTri>
             <ThTri
               cle="prefixe"
@@ -1400,6 +1410,7 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
               <tr key={l.id}>
                 <td>{l.code}</td>
                 <td>{l.libelle}</td>
+                <td>{l.axe_code || "—"}</td>
                 <td>{l.compte_prefixe}</td>
                 <td className="num">{money(l.previsionnel)}</td>
                 <td className="num">{money(decaissement)}</td>
@@ -1417,7 +1428,7 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
         </tbody>
         <tfoot>
           <tr>
-            <th colSpan={3}>Totaux</th>
+            <th colSpan={4}>Totaux</th>
             <th className="num">{money(data.totalPrevisionnel)}</th>
             <th className="num">
               {money(data.totalDecaissement ?? data.totalRealise)}

@@ -1,0 +1,109 @@
+import { query } from "./db";
+import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
+import { getExerciceCourant } from "./exercice";
+import { getExecutionBudgetaire } from "./etats-sycebnl";
+import {
+  impactCdfPieceSurPrefixe,
+  ligneAppartientAuProjet,
+  messageAlerteDepassement,
+  type LigneBudgetSaisie,
+  type MouvementPieceBudget,
+} from "./budget-saisie-regles";
+
+export type PieceBudgetSaisie = {
+  axeProjetId?: string;
+  budgetLigneId?: string;
+  lignes: Array<{
+    compteId: string;
+    debit: number;
+    credit: number;
+    devise?: string;
+  }>;
+  /** Extourne / pièce déjà au brouillard avant cette version : ligne facultative. */
+  ligneFacultative?: boolean;
+};
+
+async function lireLigneBudget(id: string) {
+  const res = await query<
+    LigneBudgetSaisie & {
+      montant_previsionnel: string;
+      exercice_id: string;
+    }
+  >(
+    `SELECT id, code, libelle, compte_prefixe, axe_projet_id, actif,
+            montant_previsionnel::text, exercice_id
+     FROM budget_lignes WHERE id = $1`,
+    [id]
+  );
+  return res.rows[0] || null;
+}
+
+export async function assertLigneBudgetSaisie(piece: PieceBudgetSaisie) {
+  await ensureSycebnlSchema();
+  const budgetLigneId = String(piece.budgetLigneId || "").trim();
+  if (!budgetLigneId) {
+    if (piece.ligneFacultative) return null;
+    throw new Error("Ligne budgétaire obligatoire sur chaque écriture.");
+  }
+  if (!piece.axeProjetId) {
+    throw new Error("Axe projet obligatoire sur chaque écriture.");
+  }
+  const ligne = await lireLigneBudget(budgetLigneId);
+  if (!ligne) throw new Error("Ligne budgétaire introuvable.");
+  if (!ligneAppartientAuProjet(ligne, piece.axeProjetId)) {
+    throw new Error(
+      "La ligne budgétaire doit appartenir au budget du projet choisi."
+    );
+  }
+  return ligne;
+}
+
+async function mouvementsPiece(
+  lignes: PieceBudgetSaisie["lignes"]
+): Promise<MouvementPieceBudget[]> {
+  const ids = [...new Set(lignes.map((l) => l.compteId).filter(Boolean))];
+  if (!ids.length) return [];
+  const res = await query<{ id: string; numero: string }>(
+    `SELECT id, numero FROM comptes WHERE id = ANY($1::uuid[])`,
+    [ids]
+  );
+  const numeros = new Map(res.rows.map((r) => [r.id, r.numero]));
+  return lignes.map((l) => ({
+    compteNumero: numeros.get(l.compteId) || "",
+    debit: Number(l.debit || 0),
+    credit: Number(l.credit || 0),
+    devise: String(l.devise || "CDF"),
+  }));
+}
+
+export async function alerteDepassementBudget(
+  piece: PieceBudgetSaisie
+): Promise<string | null> {
+  const ligne = await assertLigneBudgetSaisie({
+    ...piece,
+    ligneFacultative: true,
+  });
+  if (!ligne) return null;
+  const exercice = await getExerciceCourant();
+  if (!exercice?.id) return null;
+  const execution = await getExecutionBudgetaire({
+    exerciceId: exercice.id,
+    dateDebut: exercice.dateDebut,
+    dateFin: exercice.dateFin,
+    axeProjetId: piece.axeProjetId,
+    strictDates: true,
+  });
+  const actuelle = execution.lignes.find((l) => l.id === ligne.id);
+  const deja = Number(actuelle?.realisationCdf || 0);
+  const impact = impactCdfPieceSurPrefixe(
+    await mouvementsPiece(piece.lignes),
+    ligne.compte_prefixe
+  );
+  if (impact <= 0) return null;
+  return messageAlerteDepassement({
+    code: ligne.code,
+    libelle: ligne.libelle,
+    previsionnel: Number(ligne.montant_previsionnel || 0),
+    realisationApres: Math.round((deja + impact) * 100) / 100,
+  });
+}

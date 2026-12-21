@@ -3,6 +3,7 @@ import { assertJournalAutorise } from "./droits-journaux";
 import type { Role } from "./roles";
 import { assertCanalJournal, type CanalEcriture } from "./canal-journal";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
+import { assertLigneBudgetSaisie } from "./budget-saisie";
 import {
   isBalanced as sycebnlIsBalanced,
   roundMoney as sycebnlRoundMoney,
@@ -60,6 +61,7 @@ export type LigneSaisie = {
   devise_saisie?: string;
   /** Projet d’origine de la ligne. Sinon, le projet de la pièce. */
   axeProjetId?: string;
+  budgetLigneId?: string;
 };
 
 export function roundMoney(n: number) {
@@ -82,6 +84,9 @@ export async function createEcritureEquilibree(input: {
   axeProjetId?: string;
   axeFondsId?: string;
   axeBailleurId?: string;
+  budgetLigneId?: string;
+  /** Saisie utilisateur : la ligne budgétaire est obligatoire. */
+  requireBudgetLigne?: boolean;
   pieceJointeNom?: string;
   pieceJointeBase64?: string;
   pieceJointeChemin?: string;
@@ -442,6 +447,20 @@ export async function createEcritureEquilibree(input: {
     }) as { ok: boolean; code?: string };
     if (!syceCheck.ok) throw new Error(syceCheck.code || "ECRITURE_INVALIDE");
 
+    if (input.requireBudgetLigne || input.budgetLigneId) {
+      await assertLigneBudgetSaisie({
+        axeProjetId: input.axeProjetId,
+        budgetLigneId: input.budgetLigneId,
+        lignes: lignesEnrichies.map((l) => ({
+          compteId: l.compteId,
+          debit: Number(l.debit || 0),
+          credit: Number(l.credit || 0),
+          devise: l.devise,
+        })),
+        ligneFacultative: !input.requireBudgetLigne,
+      });
+    }
+
     const refusDiverse = refusOperationDiverse(
       input.journalCode,
       lignesEnrichies.map((l) => {
@@ -595,10 +614,10 @@ export async function createEcritureEquilibree(input: {
       await q(
         `INSERT INTO lignes_ecriture (
            ecriture_id, compte_id, libelle, debit, credit, tiers_id,
-           axe_projet_id, axe_fonds_id, axe_bailleur_id,
+           axe_projet_id, axe_fonds_id, axe_bailleur_id, budget_ligne_id,
            devise, taux_cdf, montant_saisi, devise_saisie
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
         [
           ecriture.rows[0].id,
           l.compteId,
@@ -609,6 +628,7 @@ export async function createEcritureEquilibree(input: {
           l.axeProjetId || input.axeProjetId || null,
           input.axeFondsId || null,
           input.axeBailleurId || null,
+          l.budgetLigneId || input.budgetLigneId || null,
           l.devise || "CDF",
           Number(l.taux_cdf || 1),
           l.montant_saisi != null ? roundMoney(l.montant_saisi) : null,
@@ -1372,10 +1392,11 @@ export async function getEcritureDetail(ecritureId: string) {
     axe_projet_id: string | null;
     axe_fonds_id: string | null;
     axe_bailleur_id: string | null;
+    budget_ligne_id: string | null;
   }>(
     `SELECT l.id, l.compte_id, c.numero, c.libelle AS compte_libelle, l.libelle,
             l.debit::text, l.credit::text, l.tiers_id,
-            l.axe_projet_id, l.axe_fonds_id, l.axe_bailleur_id,
+            l.axe_projet_id, l.axe_fonds_id, l.axe_bailleur_id, l.budget_ligne_id,
             COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF') AS devise
      FROM lignes_ecriture l
      JOIN comptes c ON c.id = l.compte_id

@@ -734,6 +734,8 @@ export type BudgetExecLigne = {
   code: string;
   libelle: string;
   compte_prefixe: string;
+  axe_projet_id: string | null;
+  axe_code: string | null;
   previsionnel: number;
   decaissement: number;
   engagement: number;
@@ -755,6 +757,7 @@ export type BudgetExecLigne = {
 export async function getExecutionBudgetaire(opts: PeriodeOpts) {
   const p = periodeEtats(opts);
   const exerciceId = p.exerciceId || null;
+  const applyDates = !p.exerciceId || p.strictDates === true;
   const lignesBudget = await query<{
     id: string;
     code: string;
@@ -763,36 +766,100 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
     montant_previsionnel: string;
     montant_engagement: string | null;
     axe_projet_id: string | null;
+    axe_fonds_id: string | null;
+    axe_bailleur_id: string | null;
+    axe_code: string | null;
   }>(
-    `SELECT id, code, libelle, compte_prefixe, montant_previsionnel::text,
-            COALESCE(montant_engagement, 0)::text AS montant_engagement,
-            axe_projet_id
-     FROM budget_lignes
-     WHERE actif = TRUE
-       AND ($1::uuid IS NULL OR exercice_id = $1)
-       AND ($2::uuid IS NULL OR axe_projet_id IS NULL OR axe_projet_id = $2)
-     ORDER BY code`,
-    [exerciceId, p.axeProjetId || null]
+    `SELECT b.id, b.code, b.libelle, b.compte_prefixe, b.montant_previsionnel::text,
+            COALESCE(b.montant_engagement, 0)::text AS montant_engagement,
+            b.axe_projet_id, b.axe_fonds_id, b.axe_bailleur_id,
+            COALESCE(ap.code, af.code, ab.code) AS axe_code
+     FROM budget_lignes b
+     LEFT JOIN axes_analytiques ap ON ap.id = b.axe_projet_id
+     LEFT JOIN axes_analytiques af ON af.id = b.axe_fonds_id
+     LEFT JOIN axes_analytiques ab ON ab.id = b.axe_bailleur_id
+     WHERE b.actif = TRUE
+       AND ($1::uuid IS NULL OR b.exercice_id = $1)
+       AND ($2::uuid IS NULL OR b.axe_projet_id = $2)
+       AND ($3::uuid IS NULL OR b.axe_fonds_id = $3)
+       AND ($4::uuid IS NULL OR b.axe_bailleur_id = $4)
+     ORDER BY COALESCE(ap.code, af.code, ab.code), b.code`,
+    [
+      exerciceId,
+      p.axeProjetId || null,
+      p.axeFondsId || null,
+      p.axeBailleurId || null,
+    ]
   );
 
-  const mvt = await mouvementsNatifPivot({
-    ...p,
-    classes: [1, 2, 4, 6, 7],
-  });
+  const mvt = await query<{
+    numero: string;
+    devise: string;
+    debit: string;
+    credit: string;
+    axe_projet_id: string | null;
+    axe_fonds_id: string | null;
+    axe_bailleur_id: string | null;
+    budget_ligne_id: string | null;
+  }>(
+    `SELECT c.numero,
+            COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF') AS devise,
+            l.debit::text, l.credit::text,
+            l.axe_projet_id, l.axe_fonds_id, l.axe_bailleur_id, l.budget_ligne_id
+     FROM lignes_ecriture l
+     JOIN ecritures e ON e.id = l.ecriture_id
+     JOIN comptes c ON c.id = l.compte_id
+     WHERE c.actif = TRUE
+       AND c.classe = ANY(ARRAY[1, 2, 4, 6, 7])
+       AND ($1::uuid IS NULL OR e.exercice_id = $1)
+       AND (
+         $2::boolean = FALSE
+         OR (
+           ($3::date IS NULL OR e.date_ecriture >= $3::date)
+           AND ($4::date IS NULL OR e.date_ecriture <= $4::date)
+         )
+       )
+       AND ($5::uuid IS NULL OR l.axe_projet_id = $5)
+       AND ($6::uuid IS NULL OR l.axe_fonds_id = $6)
+       AND ($7::uuid IS NULL OR l.axe_bailleur_id = $7)`,
+    [
+      p.exerciceId,
+      applyDates,
+      p.dateDebut,
+      p.dateFin,
+      p.axeProjetId,
+      p.axeFondsId,
+      p.axeBailleurId,
+    ]
+  );
 
-  const brutPourPrefixe = (prefixe: string) => {
-    const pref = String(prefixe || "").trim();
+  const brutPourLigne = (b: (typeof lignesBudget.rows)[0]) => {
+    const pref = String(b.compte_prefixe || "").trim();
     let cdf = 0;
     let usd = 0;
     if (!pref) return { cdf, usd };
-    for (const r of mvt) {
+    for (const r of mvt.rows) {
       if (!r.numero.startsWith(pref)) continue;
+      const ligneChoisie = r.budget_ligne_id;
+      if (ligneChoisie) {
+        if (ligneChoisie !== b.id) continue;
+      } else if (b.axe_projet_id) {
+        if (r.axe_projet_id !== b.axe_projet_id) continue;
+      } else if (b.axe_fonds_id) {
+        if (r.axe_fonds_id !== b.axe_fonds_id) continue;
+      } else if (b.axe_bailleur_id) {
+        if (r.axe_bailleur_id !== b.axe_bailleur_id) continue;
+      }
+      const debit = Number(r.debit || 0);
+      const credit = Number(r.credit || 0);
+      const usdLigne = String(r.devise || "CDF").toUpperCase() === "USD";
       if (isPrefixeRessourceEmploisRessources(r.numero) || /^7/.test(r.numero)) {
-        cdf += r.creditCdf - r.debitCdf;
-        usd += r.creditUsd - r.debitUsd;
+        if (usdLigne) usd += credit - debit;
+        else cdf += credit - debit;
+      } else if (usdLigne) {
+        usd += debit - credit;
       } else {
-        cdf += r.debitCdf - r.creditCdf;
-        usd += r.debitUsd - r.creditUsd;
+        cdf += debit - credit;
       }
     }
     return { cdf: roundMoney(cdf), usd: roundMoney(usd) };
@@ -802,23 +869,37 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
     string,
     { cloture: number; hausse: number; hausseUsd: number }
   >();
-  const ensureFamille = async (key: string, prefixeLike: string[]) => {
+  const ensureFamille = async (
+    key: string,
+    prefixeLike: string[],
+    axes: {
+      axeProjetId: string | null;
+      axeFondsId: string | null;
+      axeBailleurId: string | null;
+    }
+  ) => {
     if (famillesEngagement.has(key)) return famillesEngagement.get(key)!;
     if (!prefixeLike.length) {
       const z = { cloture: 0, hausse: 0, hausseUsd: 0 };
       famillesEngagement.set(key, z);
       return z;
     }
-    const exclure = key === "481" ? /^4813/ : undefined;
+    const exclure = prefixeLike.join("|") === "481" ? /^4813/ : undefined;
     const [h, hUsd] = await Promise.all([
       hausseDettesCrediteures({
         ...p,
+        axeProjetId: axes.axeProjetId,
+        axeFondsId: axes.axeFondsId,
+        axeBailleurId: axes.axeBailleurId,
         prefixeLike,
         devise: "CDF",
         exclure,
       }),
       hausseDettesCrediteures({
         ...p,
+        axeProjetId: axes.axeProjetId,
+        axeFondsId: axes.axeFondsId,
+        axeBailleurId: axes.axeBailleurId,
         prefixeLike,
         devise: "USD",
         exclure,
@@ -832,10 +913,19 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
   const lignes: BudgetExecLigne[] = [];
   for (const b of lignesBudget.rows) {
     const previsionnel = roundMoney(Number(b.montant_previsionnel));
-    const brut = brutPourPrefixe(b.compte_prefixe);
+    const brut = brutPourLigne(b);
     const engPrefixes = prefixeEngagementPourBudget(b.compte_prefixe);
-    const famKey = engPrefixes.join("|") || "none";
-    const fam = await ensureFamille(famKey, engPrefixes);
+    const famKey = [
+      engPrefixes.join("|") || "none",
+      b.axe_projet_id || "",
+      b.axe_fonds_id || "",
+      b.axe_bailleur_id || "",
+    ].join(":");
+    const fam = await ensureFamille(famKey, engPrefixes, {
+      axeProjetId: b.axe_projet_id,
+      axeFondsId: b.axe_fonds_id,
+      axeBailleurId: b.axe_bailleur_id,
+    });
     const manuel = roundMoney(Number(b.montant_engagement || 0));
     const engagement = roundMoney(Math.max(0, fam.cloture) + Math.max(0, manuel));
     const isRessource =
@@ -862,6 +952,8 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
       code: b.code,
       libelle: b.libelle,
       compte_prefixe: b.compte_prefixe,
+      axe_projet_id: b.axe_projet_id,
+      axe_code: b.axe_code,
       previsionnel,
       decaissement: decaissementCdf,
       engagement,
@@ -910,7 +1002,7 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
     tauxGlobal,
     sansBudget: lignes.length === 0,
     notes:
-      "Budget saisi en CDF. Réalisé : colonnes CDF et USD natives (pas de contrevaleur). Engagement dettes lu en CDF natif.",
+      "Budget saisi en CDF. Le réalisé suit le projet et la ligne budgétaire choisie à la saisie. Les pièces déjà dans les livres sans ligne restent rattachées par projet et préfixe. CDF et USD restent séparés. Engagement dettes lu en CDF natif.",
   };
 }
 

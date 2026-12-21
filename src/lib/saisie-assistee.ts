@@ -17,6 +17,7 @@ export type LigneAssistee = {
   devise: DeviseNative;
   tiersId?: string;
   axeProjetId?: string;
+  budgetLigneId?: string;
   taux_cdf?: number;
   montant_saisi?: number;
   devise_saisie?: string;
