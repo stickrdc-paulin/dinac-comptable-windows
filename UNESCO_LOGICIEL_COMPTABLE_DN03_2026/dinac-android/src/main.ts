@@ -16,6 +16,7 @@ import * as update from "./update";
 import {
   computeEmploisRessources,
   computeBilanSycebnl,
+  appliquerComparatifN1,
   buildAnnexesSycebnl,
 } from "./sycebnl";
 import {
@@ -1323,45 +1324,92 @@ function moduleBody(): string {
   }
 
   if (moduleId === "etats") {
-    const ecritures = ecrituresFiltrees(s);
+    const axesEcritures = ecrituresFiltrees(s);
+    const exercices = [...(s.exercices || [])].sort((a: any, b: any) =>
+      String(b.date_debut || b.dateDebut || "").localeCompare(
+        String(a.date_debut || a.dateDebut || "")
+      )
+    );
+    const courant = exercices.find((e: any) => !e.cloture) || exercices[0] || null;
+    const n1 = courant
+      ? exercices.find(
+          (e: any) =>
+            e.id !== courant.id &&
+            String(e.date_debut || e.dateDebut || "") <
+              String(courant.date_debut || courant.dateDebut || "")
+        ) || null
+      : null;
+    const filtrerExercice = (exercice: any) => {
+      if (!exercice) return axesEcritures;
+      const id = exercice.id;
+      const debut = exercice.date_debut || exercice.dateDebut;
+      const fin = exercice.date_fin || exercice.dateFin;
+      return axesEcritures.filter((e: any) => {
+        if (id && e.exercice_id === id) return true;
+        const date = e.date_ecriture || e.date || "";
+        if (debut && fin && date) return date >= debut && date <= fin;
+        return !id;
+      });
+    };
+    const ecritures = filtrerExercice(courant);
     const er = computeEmploisRessources(ecritures, s.comptes);
     const profil = s.profil;
-    const bilan = computeBilanSycebnl(ecritures, s.comptes, {
-      date: new Date().toISOString().slice(0, 10),
+    const bilanN = computeBilanSycebnl(ecritures, s.comptes, {
+      date: (courant && (courant.date_fin || courant.dateFin)) || new Date().toISOString().slice(0, 10),
       libelleEntite: profil?.libelle || "DINAC",
-      exercice:
-        (s.exercices || []).find((e: any) => !e.cloture)?.libelle ||
-        (s.exercices || [])[0]?.code ||
-        "",
+      exercice: (courant && (courant.libelle || courant.code)) || "",
+      exerciceN1: (n1 && (n1.libelle || n1.code)) || "",
     });
+    const bilanN1 = n1
+      ? computeBilanSycebnl(filtrerExercice(n1), s.comptes, {
+          date: n1.date_fin || n1.dateFin || "",
+          libelleEntite: profil?.libelle || "DINAC",
+          exercice: n1.libelle || n1.code || "",
+        })
+      : null;
+    const bilan = appliquerComparatifN1(bilanN, bilanN1);
+    const cmp = !!bilan.comparatif;
     const annexes = buildAnnexesSycebnl({
-      comparatif: false,
+      comparatif: cmp,
+      exerciceN1: bilan.exerciceN1,
       axesResume: `Axes : ${(s.axes || []).map((a: any) => a.code).join(", ") || "—"}`,
     });
     const posteHtml = (cote: any) =>
       (cote.postes || [])
         .map(
           (p: any) =>
-            `<tr><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${moneyDev(p.montantUsd || 0, "USD")}</strong></td><td class="num"><strong>${moneyDev(p.montantCdf || 0, "CDF")}</strong></td></tr>` +
+            `<tr><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${moneyDev(p.montantUsd || 0, "USD")}</strong></td><td class="num"><strong>${moneyDev(p.montantCdf || 0, "CDF")}</strong></td>${
+              cmp
+                ? `<td class="num"><strong>${moneyDev(p.montantUsdN1 || 0, "USD")}</strong></td><td class="num"><strong>${moneyDev(p.montantCdfN1 || 0, "CDF")}</strong></td>`
+                : ""
+            }</tr>` +
             (p.lignes || [])
               .map(
                 (l: any) =>
-                  `<tr><td class="num">${esc(l.numero)} ${boutonInterroger("", l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${moneyDev(l.montantUsd || 0, "USD")}</td><td class="num">${moneyDev(l.montantCdf || 0, "CDF")}</td></tr>`
+                  `<tr><td class="num">${esc(l.numero)} ${boutonInterroger("", l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${moneyDev(l.montantUsd || 0, "USD")}</td><td class="num">${moneyDev(l.montantCdf || 0, "CDF")}</td>${
+                    cmp
+                      ? `<td class="num">${moneyDev(l.montantUsdN1 || 0, "USD")}</td><td class="num">${moneyDev(l.montantCdfN1 || 0, "CDF")}</td>`
+                      : ""
+                  }</tr>`
               )
               .join("")
         )
         .join("");
+    const headBilan = cmp
+      ? `<th>N°</th><th>Poste</th><th>USD</th><th>CDF</th><th>USD N−1</th><th>CDF N−1</th>`
+      : `<th>N°</th><th>Poste</th><th>USD</th><th>CDF</th>`;
+    const spanBilan = cmp ? 6 : 4;
     return `<h2>États · OHADA SYCEBNL</h2>
-      <p class="hint">Bilan professionnel + CDR / Emplois–ressources. CDF et USD restent séparés. Filtres projet, fonds et bailleur.</p>
+      <p class="hint">Bilan professionnel + CDR / Emplois–ressources. USD puis CDF natifs, y compris le comparatif. Filtres projet, fonds et bailleur.</p>
       ${htmlFiltresAxes(s, "eta")}
       <h3 class="subh">Bilan</h3>
       <p class="${bilan.equilibre ? "okmsg" : "err"}">${bilan.equilibre ? "Bilan équilibré" : `Écart ${money(bilan.ecart)}`}</p>
       <h4>ACTIF · ${moneyCdfUsd(bilan.actif.totalCdf || 0, bilan.actif.totalUsd || 0)}</h4>
-      <table><thead><tr><th>N°</th><th>Poste</th><th>USD</th><th>CDF</th></tr></thead>
-      <tbody>${posteHtml(bilan.actif) || "<tr><td colspan=4>—</td></tr>"}</tbody></table>
+      <table><thead><tr>${headBilan}</tr></thead>
+      <tbody>${posteHtml(bilan.actif) || `<tr><td colspan=${spanBilan}>—</td></tr>`}</tbody></table>
       <h4>PASSIF · ${moneyCdfUsd(bilan.passif.totalCdf || 0, bilan.passif.totalUsd || 0)}</h4>
-      <table><thead><tr><th>N°</th><th>Poste</th><th>USD</th><th>CDF</th></tr></thead>
-      <tbody>${posteHtml(bilan.passif) || "<tr><td colspan=4>—</td></tr>"}</tbody></table>
+      <table><thead><tr>${headBilan}</tr></thead>
+      <tbody>${posteHtml(bilan.passif) || `<tr><td colspan=${spanBilan}>—</td></tr>`}</tbody></table>
       <h3 class="subh">CDR / Emplois–ressources</h3>
       <table><tbody>
         <tr><td>Emplois / charges</td><td class="num">${moneyCdfUsd(er.emploisCdf ?? er.emplois, er.emploisUsd || 0)}</td></tr>

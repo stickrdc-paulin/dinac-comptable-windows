@@ -85,6 +85,17 @@ function validateEcritureSycebnl(input) {
         message: `Compte ${c.numero} non autorisé à la saisie SYCEBNL.`,
       };
     }
+    if (
+      c.type_compte === "hors_bilan" ||
+      Number(c.classe) < 1 ||
+      Number(c.classe) > 7
+    ) {
+      return {
+        ok: false,
+        code: "COMPTE_HORS_BILAN",
+        message: `Compte ${c.numero} hors classes 1–7 : il ne peut pas entrer au bilan.`,
+      };
+    }
   }
 
   const needPiece =

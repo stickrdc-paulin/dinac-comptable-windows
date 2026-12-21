@@ -101,9 +101,10 @@ fs.writeFileSync(
   notesFile,
   `DINAC Comptable Android ${version}
 
-Aligné sur le web 0.1.96 (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.102 (https://dinac.stickrdc.cd).
 
-- Hors ligne, tout rôle sauf l’administrateur ne garde que les projets affectés. Sans affectation, aucun projet ne reste dans le cache local.
+- Le bilan affiche USD puis CDF natifs, y compris le comparatif N / N−1.
+- Une écriture est refusée si un compte est hors classes 1–7.
 - Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas main.
 - APK de mise à jour retiré après installation
 
