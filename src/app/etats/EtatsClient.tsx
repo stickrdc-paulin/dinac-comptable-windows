@@ -335,13 +335,10 @@ function fmtBilanCell(
 function BilanTable({
   titre,
   postes,
-  total,
   totalCdf,
   totalUsd,
-  totalN1,
   totalCdfN1,
   totalUsdN1,
-  variation,
   comparatif,
 }: {
   titre: string;
