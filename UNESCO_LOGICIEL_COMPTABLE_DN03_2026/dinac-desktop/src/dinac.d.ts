@@ -140,7 +140,8 @@ export type DinacApi = {
       libelle?: string;
       code_projet?: string;
     } | null;
-    axes?: { id: string; code: string; libelle: string; type_axe: string }[];
+    axes?: { id: string; code: string; libelle: string; type_axe: string; actif?: boolean }[];
+    projet_bailleurs?: { axe_projet_id: string; axe_bailleur_id: string }[] | null;
     balance: unknown[];
     taux?: {
       date?: string | null;

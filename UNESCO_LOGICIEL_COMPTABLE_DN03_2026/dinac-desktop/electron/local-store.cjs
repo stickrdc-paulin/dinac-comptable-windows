@@ -85,6 +85,7 @@ function createLocalStore(getRoot) {
       audit: path.join(root, "snapshot-audit.json"),
       profil: path.join(root, "snapshot-profil.json"),
       axes: path.join(root, "snapshot-axes.json"),
+      projetBailleurs: path.join(root, "snapshot-projet-bailleurs.json"),
       taux: path.join(root, "cache-taux-change.json"),
       budget: path.join(root, "cache-budget.json"),
       rhAgents: path.join(root, "cache-rh-agents.json"),
@@ -197,6 +198,7 @@ function createLocalStore(getRoot) {
         tiers: p.tiers,
         audit: p.audit,
         axes: p.axes,
+        projetBailleurs: p.projetBailleurs,
         rhAgents: p.rhAgents,
       }[name];
       writeJson(file, { serveur_heure: serveurHeure || null, records });
@@ -227,6 +229,10 @@ function createLocalStore(getRoot) {
     if (bundle.profil) saveEntity("profil", bundle.profil, serveurHeure);
     if (bundle.axes) saveEntity("axes", bundle.axes, serveurHeure);
     const meta = readJson(paths().meta, {});
+    if (Array.isArray(bundle.projet_bailleurs)) {
+      saveEntity("projetBailleurs", bundle.projet_bailleurs, serveurHeure);
+      meta.projet_bailleurs_connus = true;
+    }
     writeJson(paths().meta, {
       ...meta,
       serveur_heure: serveurHeure,

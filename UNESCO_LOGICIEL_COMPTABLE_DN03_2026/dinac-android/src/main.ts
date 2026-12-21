@@ -3,6 +3,14 @@ import { App as CapApp } from "@capacitor/app";
 import { Share } from "@capacitor/share";
 import * as api from "./api";
 import * as store from "./store";
+import {
+  bailleursPourProjet,
+  codesBailleursProjet,
+  idBailleurSiUnique,
+  liensConnus,
+  messageProjetSansBailleur,
+  projetsPourSaisie,
+} from "./projet-bailleurs";
 import type { Snapshot, User } from "./store";
 import * as update from "./update";
 import {
@@ -85,6 +93,7 @@ const NAV_GROUPS = [
       { id: "parametres-change", label: "Taux de change" },
       { id: "parametres-budget", label: "Budget prévisionnel" },
       { id: "parametres-projets", label: "Projets (fonds)" },
+      { id: "parametres-bailleurs", label: "Bailleurs" },
       { id: "a-propos", label: "À propos" },
     ],
   },
@@ -116,6 +125,7 @@ type ModuleId =
   | "parametres-change"
   | "parametres-budget"
   | "parametres-projets"
+  | "parametres-bailleurs"
   | "a-propos"
   | "ecritures"
   | "saisie-assistee"
@@ -143,6 +153,7 @@ const MODULE_LABEL: Record<ModuleId, string> = {
   "parametres-change": "Taux de change",
   "parametres-budget": "Budget prévisionnel",
   "parametres-projets": "Projets (fonds)",
+  "parametres-bailleurs": "Bailleurs",
   "a-propos": "À propos",
   ecritures: "Saisie des écritures",
   "saisie-assistee": "Saisie des écritures",
@@ -274,6 +285,10 @@ function canSaisirEcritures(role: string | undefined) {
 }
 
 function canEcrireDirectement(role: string | undefined) {
+  return role === "administrateur" || role === "validateur";
+}
+
+function canWriteAxes(role: string | undefined) {
   return role === "administrateur" || role === "validateur";
 }
 
@@ -590,7 +605,67 @@ function moduleBody(): string {
           };
           return `<tr><td>${esc(a.code)}</td><td>${esc(a.libelle)}</td><td class="num">${moneyDev(sol.fondsDecaisses)}</td><td class="num">${moneyDev(sol.fondsUtilises)}</td><td class="num">${moneyDev(sol.fondsDisponible)}</td></tr>`;
         })
-        .join("") || `<tr><td colspan="5">Aucun projet — sync en ligne.</td></tr>`}</tbody></table>`;
+        .join("") || `<tr><td colspan="5">Aucun projet — sync en ligne.</td></tr>`}</tbody></table>
+      <p class="hint">Un projet actif doit avoir au moins un bailleur. Les fonds propres passent par BAIL-DINAC.</p>
+      <table><thead><tr><th>Projet</th><th>Bailleurs</th></tr></thead>
+      <tbody>${axes
+        .map(
+          (a: any) =>
+            `<tr><td>${esc(a.code)}</td><td>${esc(codesBailleursProjet(s.axes || [], liensConnus(s.projet_bailleurs), a.id))}</td></tr>`
+        )
+        .join("")}</tbody></table>
+      ${
+        canWriteAxes(user?.role)
+          ? `<form id="f-projet-bailleurs">
+        <label>Projet</label>
+        <select name="projetId" id="projet-bailleurs-projet" required><option value="">—</option>${axes
+          .map((a: any) => `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`)
+          .join("")}</select>
+        <label>Bailleurs du projet</label>
+        ${(s.axes || [])
+          .filter((a: any) => a.type_axe === "bailleur" && a.actif !== false)
+          .map(
+            (b: any) =>
+              `<label style="display:block"><input type="checkbox" name="bailleurIds" value="${esc(b.id)}"/> ${esc(b.code)} — ${esc(b.libelle)}</label>`
+          )
+          .join("") || `<p class="hint">Aucun bailleur actif.</p>`}
+        <button type="submit" ${online ? "" : "disabled"}>Enregistrer les bailleurs du projet</button>
+      </form>`
+          : `<p class="hint">Le rattachement des bailleurs est réservé à l’ordonnateur et au validateur.</p>`
+      }`;
+  }
+
+  if (moduleId === "parametres-bailleurs") {
+    const bailleurs = (s.axes || []).filter((a: any) => a.type_axe === "bailleur");
+    const liens = liensConnus(s.projet_bailleurs);
+    const canWrite = canWriteAxes(user?.role);
+    return `<h2>Bailleurs</h2>
+      <p class="hint">DINAC est un bailleur parmi les autres. Les fonds propres passent par BAIL-DINAC. Un bailleur peut être rattaché à un ou plusieurs projets.</p>
+      <table><thead><tr><th>Code</th><th>Libellé</th><th>Projets</th><th>Actif</th></tr></thead>
+      <tbody>${bailleurs
+        .map((b: any) => {
+          const projets = !liens
+            ? "—"
+            : (s.axes || [])
+                .filter((p: any) => p.type_axe === "projet" && liens.some((l) => l.axe_bailleur_id === b.id && l.axe_projet_id === p.id))
+                .map((p: any) => p.code)
+                .join(", ") || "aucun";
+          return `<tr><td>${esc(b.code)}</td><td>${esc(b.libelle)}</td><td>${esc(projets)}</td><td>${b.actif === false ? "non" : "oui"}</td></tr>
+            ${canWrite ? `<tr><td colspan="4"><button type="button" class="secondary btn-edit-bailleur" data-id="${esc(b.id)}" data-code="${esc(b.code)}" data-libelle="${esc(b.libelle)}" data-actif="${b.actif === false ? "0" : "1"}">Modifier ${esc(b.code)}</button></td></tr>` : ""}`;
+        })
+        .join("") || `<tr><td colspan="4">Aucun bailleur — sync en ligne.</td></tr>`}</tbody></table>
+      ${
+        canWrite
+          ? `<form id="f-bailleur">
+        <input type="hidden" name="id" id="bailleur-id" value=""/>
+        <label>Code</label><input name="code" id="bailleur-code" required maxlength="40" placeholder="BAIL-EXEMPLE"/>
+        <label>Libellé</label><input name="libelle" id="bailleur-libelle" required maxlength="200"/>
+        <label><input type="checkbox" name="actif" id="bailleur-actif" checked/> Actif</label>
+        <button type="submit" ${online ? "" : "disabled"}>Enregistrer le bailleur</button>
+      </form>
+      <p class="hint">BAIL-UNESCO et BAIL-DINAC gardent leur code. L’enregistrement demande la connexion.</p>`
+          : `<p class="hint">La création des bailleurs est réservée à l’ordonnateur et au validateur.</p>`
+      }`;
   }
 
   if (moduleId === "a-propos") {
@@ -689,7 +764,9 @@ function moduleBody(): string {
           <input name="motifAbsencePiece" placeholder="ex. reçu oral en attente" />
         </details>
         <label>Axe projet</label>
-        <select name="axeProjetId" id="saisie-projet"><option value="">—</option>${axeOpts("projet")}</select>
+        <select name="axeProjetId" id="saisie-projet"><option value="">—</option>${projetsPourSaisie(s.axes || [], liensConnus(s.projet_bailleurs))
+          .map((a) => `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`)
+          .join("")}</select>
         <label>Ligne budgétaire</label>
         <select name="budgetLigneId" id="saisie-budget" required>
           <option value="">— choisir une ligne du projet —</option>
@@ -702,7 +779,8 @@ function moduleBody(): string {
         <label>Axe fonds</label>
         <select name="axeFondsId"><option value="">—</option>${axeOpts("fonds")}</select>
         <label>Axe bailleur</label>
-        <select name="axeBailleurId"><option value="">—</option>${axeOpts("bailleur")}</select>
+        <select name="axeBailleurId" id="saisie-bailleur" required><option value="">— choisir d’abord un projet —</option></select>
+        <p class="hint" id="saisie-bailleur-hint"></p>
         <p class="hint">${
           peutEcrireDirect
             ? "Compte, contrepartie, somme, puis Écrire dans les livres ou Placer au brouillard. CDF et USD restent séparés."
@@ -1539,6 +1617,28 @@ function renderApp() {
       const versLivres =
         canEcrireDirectement(user?.role) && submitter?.id === "btn-livres-ecriture";
       const fd = new FormData(fEcr as HTMLFormElement);
+      const projetSaisi = String(fd.get("axeProjetId") || "");
+      const bailleurSaisi = String(fd.get("axeBailleurId") || "");
+      const liensSaisie = liensConnus(snap?.projet_bailleurs);
+      if (
+        liensSaisie &&
+        projetSaisi &&
+        bailleursPourProjet(snap?.axes || [], liensSaisie, projetSaisi).length === 0
+      ) {
+        error = messageProjetSansBailleur();
+        render();
+        return;
+      }
+      if (!projetSaisi) {
+        error = "Axe projet obligatoire sur chaque écriture.";
+        render();
+        return;
+      }
+      if (!bailleurSaisi) {
+        error = "Le bailleur du projet est obligatoire sur chaque écriture.";
+        render();
+        return;
+      }
       const d1 = Number((document.getElementById("d1") as HTMLInputElement).value || 0);
       const c2 = Number((document.getElementById("c2amt") as HTMLInputElement).value || 0);
       const piece = String(fd.get("piece") || "").trim();
@@ -2202,6 +2302,106 @@ function bindAlignementEvents() {
   document.getElementById("btn-load-budget")?.addEventListener("click", () => {
     void loadBudget(true);
   });
+  document.querySelectorAll(".btn-edit-bailleur").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const el = btn as HTMLElement;
+      const id = document.getElementById("bailleur-id") as HTMLInputElement | null;
+      const code = document.getElementById("bailleur-code") as HTMLInputElement | null;
+      const libelle = document.getElementById("bailleur-libelle") as HTMLInputElement | null;
+      const actif = document.getElementById("bailleur-actif") as HTMLInputElement | null;
+      if (id) id.value = el.getAttribute("data-id") || "";
+      if (code) {
+        code.value = el.getAttribute("data-code") || "";
+        code.readOnly = code.value === "BAIL-UNESCO" || code.value === "BAIL-DINAC";
+      }
+      if (libelle) libelle.value = el.getAttribute("data-libelle") || "";
+      if (actif) actif.checked = el.getAttribute("data-actif") !== "0";
+    });
+  });
+  const projetBailleursSelect = document.getElementById("projet-bailleurs-projet") as HTMLSelectElement | null;
+  const cocherBailleursProjet = () => {
+    const liens = liensConnus(snap?.projet_bailleurs) || [];
+    const projetId = projetBailleursSelect?.value || "";
+    document.querySelectorAll('input[name="bailleurIds"]').forEach((input) => {
+      const box = input as HTMLInputElement;
+      box.checked = liens.some((l) => l.axe_projet_id === projetId && l.axe_bailleur_id === box.value);
+    });
+  };
+  projetBailleursSelect?.addEventListener("change", cocherBailleursProjet);
+  const fBailleur = document.getElementById("f-bailleur") as HTMLFormElement | null;
+  fBailleur?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!online) {
+      error = "L’enregistrement d’un bailleur demande la connexion.";
+      render();
+      return;
+    }
+    const fd = new FormData(fBailleur);
+    const res = await api.request("/api/axes", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "upsert",
+        typeAxe: "bailleur",
+        id: String(fd.get("id") || "") || undefined,
+        code: String(fd.get("code") || ""),
+        libelle: String(fd.get("libelle") || ""),
+        actif: (document.getElementById("bailleur-actif") as HTMLInputElement | null)?.checked !== false,
+      }),
+    });
+    if (!res.ok) {
+      error = res.data?.erreur || "Enregistrement du bailleur refusé.";
+      render();
+      return;
+    }
+    message = "Bailleur enregistré.";
+    await api.pullAll();
+    await refreshSnap();
+    render();
+  });
+  const fProjetBailleurs = document.getElementById("f-projet-bailleurs") as HTMLFormElement | null;
+  fProjetBailleurs?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!online) {
+      error = "Le rattachement d’un bailleur demande la connexion.";
+      render();
+      return;
+    }
+    const fd = new FormData(fProjetBailleurs);
+    const projetId = String(fd.get("projetId") || "");
+    const bailleurIds = fd.getAll("bailleurIds").map((v) => String(v));
+    const projet = (snap?.axes || []).find((a: any) => a.id === projetId);
+    if (!projet) {
+      error = "Choisir un projet.";
+      render();
+      return;
+    }
+    if (projet.actif !== false && bailleurIds.length === 0) {
+      error = "Un projet sans bailleur n’est pas opérationnel. Rattachez au moins un bailleur.";
+      render();
+      return;
+    }
+    const res = await api.request("/api/axes", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "upsert",
+        typeAxe: "projet",
+        id: projet.id,
+        code: projet.code,
+        libelle: projet.libelle,
+        actif: projet.actif !== false,
+        bailleurIds,
+      }),
+    });
+    if (!res.ok) {
+      error = res.data?.erreur || "Rattachement refusé.";
+      render();
+      return;
+    }
+    message = "Bailleurs du projet enregistrés.";
+    await api.pullAll();
+    await refreshSnap();
+    render();
+  });
   if (moduleId === "parametres-budget" && online && !budgetCache) void loadBudget(false);
   if (moduleId === "saisie-assistee" && online && !budgetSaisiePret) {
     budgetSaisiePret = true;
@@ -2253,8 +2453,37 @@ function bindAlignementEvents() {
           : `${proposees.length} ligne${proposees.length > 1 ? "s" : ""} de ce projet`;
     }
   };
-  saisieProjet?.addEventListener("change", filtrerLignesBudget);
+  const filtrerBailleursSaisie = () => {
+    const select = document.getElementById("saisie-bailleur") as HTMLSelectElement | null;
+    if (!saisieProjet || !select || !snap) return;
+    const liens = liensConnus(snap.projet_bailleurs);
+    const proposes = bailleursPourProjet(snap.axes || [], liens, saisieProjet.value);
+    const choisi = select.value;
+    const unique = liens ? idBailleurSiUnique(proposes) : "";
+    select.innerHTML =
+      `<option value="">${saisieProjet.value ? "— choisir un bailleur du projet —" : "— choisir d’abord un projet —"}</option>` +
+      proposes
+        .map((b) => `<option value="${esc(b.id)}">${esc(b.code)} — ${esc(b.libelle)}</option>`)
+        .join("");
+    if (proposes.some((b) => b.id === choisi)) select.value = choisi;
+    else select.value = unique;
+    const hint = document.getElementById("saisie-bailleur-hint");
+    if (hint) {
+      hint.textContent = !saisieProjet.value
+        ? ""
+        : proposes.length === 0
+          ? messageProjetSansBailleur()
+          : proposes.length === 1
+            ? "Bailleur unique de ce projet, déjà proposé."
+            : `${proposes.length} bailleurs de ce projet.`;
+    }
+  };
+  saisieProjet?.addEventListener("change", () => {
+    filtrerLignesBudget();
+    filtrerBailleursSaisie();
+  });
   filtrerLignesBudget();
+  filtrerBailleursSaisie();
   document.getElementById("btn-rh-smig")?.addEventListener("click", () => {
     void loadSmig();
   });

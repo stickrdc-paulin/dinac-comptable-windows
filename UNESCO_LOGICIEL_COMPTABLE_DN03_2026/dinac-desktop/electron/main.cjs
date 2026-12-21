@@ -1351,6 +1351,12 @@ ipcMain.handle("modules:snapshot", () => {
     audit: store.loadEntity("audit"),
     profil: store.loadEntity("profil"),
     axes: store.loadEntity("axes"),
+    projet_bailleurs: (() => {
+      const meta = readJson(userDataPaths().meta, {});
+      return meta.projet_bailleurs_connus === true
+        ? store.loadEntity("projetBailleurs")
+        : null;
+    })(),
     taux: store.loadEntity("taux"),
     budget: store.loadEntity("budget"),
     rhAgents: store.loadEntity("rhAgents"),
