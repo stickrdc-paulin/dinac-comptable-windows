@@ -13,6 +13,14 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.100 — 21 déc. 2026
+- Dès qu’un projet est créé, le budget reçoit deux lignes de ressources : « Ressources reçues du bailleur » et « Ressources propres de l’organisation ». Pour un projet déjà existant, ces deux lignes sont ajoutées si elles manquent.
+- Les autres lignes, dont ARES, FADM, FINV et QPAD, deviennent des dépenses. Les montants CDF déjà saisis restent sur leur ligne. L’USD reste à 0,00, sans conversion.
+- L’écran Budget n’ajoute plus que des dépenses. Une troisième ligne de ressource est refusée. Le décideur peut encore modifier les montants des deux ressources.
+- Porte Entrée : seules ces deux lignes sont proposées. Le libellé de la pièce reste saisi à la main. Sortie et Achats à crédit ne montrent que des dépenses.
+- Les écritures déjà rattachées à ARES, FADM, FINV ou QPAD restent sur la même ligne. Les montants comptables ne changent pas.
+- Part du live 0.1.98, branche `cursor/dinac-web-budget-bailleurs-b5e3`. `main` n’est pas fusionné. Rien n’est publié. La pièce 290888, l’exercice 2026 et les comptes démo ne sont pas touchés.
+
 ### 0.1.98 — 21 déc. 2026
 - Regroupe le web 0.1.97 (bailleurs, affectation des projets hors administrateur) et le budget : USD puis CDF, formulaire sans code de compte, codification automatique.
 - La création d’une ligne demande le libellé, le projet, Ressource ou Dépense, et les montants. Aucun code de compte n’est demandé.
@@ -564,6 +572,11 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.95 — 21 déc. 2026
+- Budget : deux lignes de ressources par projet, créées avec le projet. L’écran n’ajoute plus que des dépenses. Les montants des deux ressources restent modifiables.
+- Porte Entrée : seulement ces deux lignes. Sortie et Achats à crédit : seulement des dépenses. Le libellé de la pièce reste manuel.
+- Aligné sur le web 0.1.100. Aucun installateur n’est publié.
+
 ### 0.1.93 — 21 déc. 2026
 - Regroupe les apps 0.1.92 (bailleurs, projets affectés hors administrateur) et le budget : USD puis CDF, formulaire sans code de compte. Le serveur pose le compte. Une ligne sans type reste lisible par son libellé.
 - Aligné sur le web 0.1.98. Le titre Saisie des écritures est conservé. Rien n’est publié.
@@ -671,6 +684,11 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.95 — 21 déc. 2026
+- Budget : deux lignes de ressources par projet, créées avec le projet. L’écran n’ajoute plus que des dépenses. Les montants des deux ressources restent modifiables.
+- Porte Entrée : seulement ces deux lignes. Sortie et Achats à crédit : seulement des dépenses. Le libellé de la pièce reste manuel.
+- Aligné sur le web 0.1.100. Aucun APK n’est publié.
 
 ### 0.1.93 — 21 déc. 2026
 - Regroupe les apps 0.1.92 (bailleurs, projets affectés hors administrateur) et le budget : USD puis CDF, formulaire sans code de compte. Le serveur pose le compte. Une ligne sans type reste lisible par son libellé.

@@ -89,6 +89,8 @@ export async function POST(req: Request) {
       TYPE_LIGNE_REQUIS: "Choisissez Ressource ou Dépense.",
       COMPTE_BUDGET_SANS_TYPE:
         "Le compte OHADA n’a pas pu être posé pour ce type. La ligne n’est pas enregistrée.",
+      RESSOURCE_LIMITEE:
+        "Chaque projet n’a que deux lignes de ressources : les fonds reçus du bailleur, et les ressources propres de l’organisation. Ajoutez seulement des lignes de dépenses. Les montants des deux ressources restent modifiables.",
       LIGNE_INTROUVABLE: "Ligne budgétaire introuvable.",
       AXE_FINANCEMENT_REQUIS:
         "Chaque ligne budgétaire doit appartenir à un projet ou un financement (fonds / bailleur).",

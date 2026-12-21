@@ -1,19 +1,25 @@
 /**
  * Rattachement des pièces déjà saisies : une ligne du budget du projet,
  * d’après les comptes déjà comptabilisés.
- * Si aucune ligne ne correspond, la ligne manquante est créée à 0,00
- * dans le budget de ce projet, puis la pièce est rattachée.
- * Montants, devises, comptes et libellés des écritures restent inchangés.
+ * Une réception de fonds va sur l’une des deux ressources du projet.
+ * Une dépense manquante peut créer une ligne à 0,00. Une troisième
+ * ressource n’est pas créée. Montants, devises, comptes et libellés
+ * des écritures déjà rattachées restent inchangés.
  */
 
 import {
   harmoniserPrefixeBudget,
   typeLigneDepuisCompte,
 } from "./budget-saisie-regles";
+import {
+  estLigneRessourceBailleur,
+  estLigneRessourcePropre,
+} from "./budget-deux-ressources";
 
 export type LigneBudgetRattachement = {
   id: string;
   code: string;
+  libelle?: string | null;
   compte_prefixe: string;
   axe_projet_id: string | null;
   actif?: boolean;
@@ -67,6 +73,22 @@ function comptesRetenus(comptes: string[]): string[] {
   const propres = comptes.map((c) => String(c || "").trim()).filter(Boolean);
   const horsTresorerie = propres.filter((c) => !estCompteTresorerie(c));
   return horsTresorerie.length ? horsTresorerie : propres;
+}
+
+function estCompteFondsProjet(numero: string): boolean {
+  const n = String(numero || "").trim();
+  if (!n || /^702/.test(n)) return false;
+  return /^(101|161|162|163|164|165|462|463|464|701|707|751)/.test(n);
+}
+
+function ligneRessourceDuCompte(
+  numero: string,
+  lignes: LigneBudgetRattachement[]
+): LigneBudgetRattachement | null {
+  if (/^101/.test(numero)) {
+    return lignes.find((l) => estLigneRessourcePropre(l)) || null;
+  }
+  return lignes.find((l) => estLigneRessourceBailleur(l)) || null;
 }
 
 function prefixeLePlusLong(
@@ -126,7 +148,26 @@ export function choisirLigneBudgetPourPiece(opts: {
     { ligne: LigneBudgetRattachement; montant: number; credit: number; prefixe: number }
   >();
   for (const numero of retenus) {
-    const ligne = prefixeLePlusLong(numero, lignesProjet);
+    const mvtCompte = mouvementDuCompte(numero, opts.mouvements);
+    let ligne = prefixeLePlusLong(numero, lignesProjet);
+    if (estCompteFondsProjet(numero)) {
+      const sortie = mvtCompte.debit > mvtCompte.credit;
+      if (!sortie) {
+        ligne = ligneRessourceDuCompte(numero, lignesProjet) || ligne;
+      } else if (
+        ligne &&
+        (estLigneRessourceBailleur(ligne) || estLigneRessourcePropre(ligne))
+      ) {
+        const depense = prefixeLePlusLong(
+          numero,
+          lignesProjet.filter(
+            (l) =>
+              !estLigneRessourceBailleur(l) && !estLigneRessourcePropre(l)
+          )
+        );
+        if (depense) ligne = depense;
+      }
+    }
     if (!ligne) continue;
     const mvt = mouvementDuCompte(numero, opts.mouvements);
     const courant = parLigne.get(ligne.id) || {
@@ -140,6 +181,19 @@ export function choisirLigneBudgetPourPiece(opts: {
     parLigne.set(ligne.id, courant);
   }
   if (parLigne.size === 0) {
+    const fondsPropres = retenus.some((c) => /^101/.test(c));
+    const fondsBailleur = retenus.some(
+      (c) =>
+        /^(161|162|163|164|165|462|463|464|701|707|751)/.test(c) && !/^702/.test(c)
+    );
+    const secours = fondsPropres
+      ? lignesProjet.find((l) => estLigneRessourcePropre(l))
+      : fondsBailleur
+        ? lignesProjet.find((l) => estLigneRessourceBailleur(l))
+        : null;
+    if (secours) {
+      return { ok: true, ligneId: secours.id, code: secours.code };
+    }
     return {
       ok: false,
       raison:
@@ -195,7 +249,7 @@ export function lignesBudgetManquantesPourPiece(opts: {
   for (const compte of retenus) {
     if (prefixeLePlusLong(compte, lignesProjet)) continue;
     const prefixe = harmoniserPrefixeBudget(prefixeLignePourCompte(compte));
-    if (!typeLigneDepuisCompte(prefixe)) continue;
+    if (typeLigneDepuisCompte(prefixe) !== "depense") continue;
     proposer(prefixe);
   }
   return manquantes;

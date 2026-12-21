@@ -34,12 +34,11 @@ export default async function ParametresBudgetPage({
     <AppFrame>
       <h1>Budget prévisionnel</h1>
       <p className="page-sub">
-        Chaque ligne budgétaire est une <strong>Ressource</strong> ou une{" "}
-        <strong>Dépense</strong>, et appartient à un <strong>projet</strong> ou à
-        un <strong>financement</strong> (fonds / bailleur). Le libellé, le
-        projet, le type et les montants suffisent. Le compte OHADA est posé
-        automatiquement. Les anciennes lignes restent lisibles par leur
-        libellé. Les montants USD passent avant les montants CDF, sans
+        Chaque projet a deux lignes de ressources, créées avec le projet :
+        les fonds reçus du bailleur, et les ressources propres de
+        l’organisation. Les autres lignes sont des dépenses. Le libellé, le
+        projet et les montants suffisent. Le compte OHADA est posé
+        automatiquement. Les montants USD passent avant les montants CDF, sans
         conversion. Le réalisé vient des écritures ; les soldes fonds reçus se
         lisent par projet dans Paramètres → Projets.
         {exercice ? ` · Exercice ${exercice.code}` : ""}

@@ -195,7 +195,7 @@ test("le type suit le compte OHADA, sans inventer", () => {
   );
   assert.equal(
     typeLigneEnregistre({ type_ligne: "depense", compte_prefixe: "701" }),
-    "ressource"
+    "depense"
   );
   assert.equal(
     typeLigneEnregistre({ type_ligne: null, compte_prefixe: "164" }),
@@ -203,40 +203,75 @@ test("le type suit le compte OHADA, sans inventer", () => {
   );
 });
 
-test("Entrée : seules les lignes Ressource ; Sortie et achat : Dépense", () => {
-  assert.equal(estLigneRessourceBudget({ code: "QPAD", compte_prefixe: "702" }), true);
-  assert.equal(estLigneDepenseBudget({ compte_prefixe: "601" }), true);
+test("Entrée : seulement les deux ressources ; Sortie et achat : Dépense", () => {
+  assert.equal(
+    estLigneRessourceBudget({
+      code: "QPAD",
+      compte_prefixe: "702",
+      type_ligne: "ressource",
+    }),
+    false
+  );
+  assert.equal(
+    estLigneRessourceBudget({
+      code: "RBAIL",
+      libelle: "Ressources reçues du bailleur",
+      compte_prefixe: "462",
+      type_ligne: "ressource",
+    }),
+    true
+  );
+  assert.equal(estLigneDepenseBudget({ compte_prefixe: "601", type_ligne: "depense" }), true);
+  const lignesDeux = [
+    ...lignesProjet.map((l) => ({
+      ...l,
+      type_ligne:
+        l.code === "ACH" ? "depense" : l.code === "QPAD" ? "depense" : "depense",
+    })),
+    {
+      id: "rbail",
+      code: "RBAIL",
+      libelle: "Ressources reçues du bailleur",
+      compte_prefixe: "462",
+      axe_projet_id: "prj-a",
+      type_ligne: "ressource",
+      actif: true,
+    },
+    {
+      id: "rprop",
+      code: "RPROP",
+      libelle: "Ressources propres de l’organisation",
+      compte_prefixe: "101",
+      axe_projet_id: "prj-a",
+      type_ligne: "ressource",
+      actif: true,
+    },
+  ];
   const ressources = lignesProposeesPourSaisie({
-    lignes: lignesProjet,
+    lignes: lignesDeux,
     axeProjetId: "prj-a",
     porteSaisie: "ENTREE",
   }).map((l) => l.code);
-  assert.deepEqual(ressources, [
-    "FINV",
-    "FADM",
-    "SUB",
-    "701",
-    "16500",
-    "164",
-    "ARES",
-    "QPAD",
-  ]);
+  assert.deepEqual(ressources, ["RBAIL", "RPROP"]);
   assert.equal(ressources.includes("ACH"), false);
-  assert.equal(ressources.includes("164"), true);
+  assert.equal(ressources.includes("FADM"), false);
   const sortie = lignesProposeesPourSaisie({
-    lignes: lignesProjet,
+    lignes: lignesDeux,
     axeProjetId: "prj-a",
     porteSaisie: "SORTIE",
   }).map((l) => l.code);
-  assert.deepEqual(sortie, ["ACH"]);
+  assert.equal(sortie.includes("ACH"), true);
+  assert.equal(sortie.includes("FADM"), true);
+  assert.equal(sortie.includes("RBAIL"), false);
+  assert.equal(sortie.includes("RPROP"), false);
   const achat = lignesProposeesPourSaisie({
-    lignes: lignesProjet,
+    lignes: lignesDeux,
     axeProjetId: "prj-a",
     porteSaisie: "ACHAT",
     compteContrepartie: "401100",
   }).map((l) => l.code);
   assert.equal(achat.includes("ACH"), true);
-  assert.equal(achat.includes("FINV"), false);
+  assert.equal(achat.includes("RBAIL"), false);
   assert.equal(
     receptionFondsExigeLigneRessource({
       porteSaisie: "ENTREE",
@@ -259,11 +294,19 @@ test("le libellé et le type posent le compte OHADA, sans code saisi", () => {
     { numero: "651000", libelle: "Autres charges / emplois du projet", classe: 6, type_compte: "charge" },
     { numero: "164000", libelle: "Autres fonds reçus", classe: 1, type_compte: "passif" },
     { numero: "462000", libelle: "Fonds d’administration", classe: 4, type_compte: "passif" },
+    { numero: "101000", libelle: "Fonds propres du projet", classe: 1, type_compte: "passif" },
     { numero: "401000", libelle: "Fournisseurs", classe: 4, type_compte: "passif" },
   ];
   assert.equal(prefixeBudgetAutomatique("Achats et fournitures", "depense", plan), "601");
   assert.equal(prefixeBudgetAutomatique("Rémunérations du personnel", "depense", plan), "641");
-  assert.equal(prefixeBudgetAutomatique("Fonds d’administration", "ressource", plan), "462");
+  assert.equal(
+    prefixeBudgetAutomatique("Ressources reçues du bailleur", "ressource", plan),
+    "462"
+  );
+  assert.equal(
+    prefixeBudgetAutomatique("Ressources propres de l’organisation", "ressource", plan),
+    "101"
+  );
   assert.equal(prefixeBudgetAutomatique("Autres fonds reçus", "ressource", plan), "164");
   assert.equal(prefixeBudgetAutomatique("Frais divers", "depense", plan), "651");
   assert.equal(prefixeBudgetAutomatique("Don exceptionnel", "ressource", plan), "164");

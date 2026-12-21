@@ -12,6 +12,20 @@ import {
   type CompteOhadaBudget,
   type TypeLigneBudget,
 } from "./budget-saisie-regles";
+import {
+  CODE_RESSOURCE_BAILLEUR,
+  CODE_RESSOURCE_PROPRE,
+  LIBELLE_RESSOURCE_BAILLEUR,
+  LIBELLE_RESSOURCE_PROPRE,
+  PREFIXE_RESSOURCE_BAILLEUR,
+  PREFIXE_RESSOURCE_PROPRE,
+  messageRessourceRefusee,
+  roleRessourceBudget,
+} from "./budget-deux-ressources";
+import {
+  appliquerDeuxLignesRessources,
+  ressourceDemandeeAutorisee,
+} from "./budget-deux-ressources-db";
 
 export type BudgetLigne = {
   id: string;
@@ -60,27 +74,15 @@ const SEED_LIGNES = [
     montant: 0,
   },
   {
-    code: "FINV",
-    libelle: "Fonds affectés aux investissements (162)",
-    compte_prefixe: "162",
+    code: CODE_RESSOURCE_BAILLEUR,
+    libelle: LIBELLE_RESSOURCE_BAILLEUR,
+    compte_prefixe: PREFIXE_RESSOURCE_BAILLEUR,
     montant: 0,
   },
   {
-    code: "FADM",
-    libelle: "Fonds d’administration (462)",
-    compte_prefixe: "462",
-    montant: 0,
-  },
-  {
-    code: "QPAD",
-    libelle: "Quote-part fonds admin transférés (702)",
-    compte_prefixe: "702",
-    montant: 0,
-  },
-  {
-    code: "ARES",
-    libelle: "Autres ressources / produits accessoires (707)",
-    compte_prefixe: "707",
+    code: CODE_RESSOURCE_PROPRE,
+    libelle: LIBELLE_RESSOURCE_PROPRE,
+    compte_prefixe: PREFIXE_RESSOURCE_PROPRE,
     montant: 0,
   },
 ] as const;
@@ -224,9 +226,22 @@ async function seedBudgetPourProjet(exerciceId: string, projetId: string) {
         s.compte_prefixe,
         s.montant,
         projetId,
-        typeLigneDepuisCompte(s.compte_prefixe),
+        s.code === CODE_RESSOURCE_BAILLEUR || s.code === CODE_RESSOURCE_PROPRE
+          ? "ressource"
+          : "depense",
       ]
     );
+  }
+}
+
+/** Dès qu’un projet est créé, chaque exercice ouvert reçoit son budget. */
+export async function preparerBudgetNouveauProjet(projetId: string) {
+  const exercices = await query<{ id: string }>(
+    `SELECT id FROM exercices WHERE cloture = FALSE ORDER BY date_debut`
+  );
+  for (const exercice of exercices.rows) {
+    await seedBudgetPourProjet(exercice.id, projetId);
+    await appliquerDeuxLignesRessources(exercice.id);
   }
 }
 
@@ -246,6 +261,7 @@ export async function ensureBudgetSeed(exerciceId: string) {
     }
   }
   await harmoniserLignesBudgetOhada(exerciceId);
+  await appliquerDeuxLignesRessources(exerciceId);
   await rattacherEcrituresSansLigneBudget(exerciceId);
 }
 
@@ -289,16 +305,22 @@ export async function harmoniserLignesBudgetOhada(exerciceId: string) {
       );
       if (conflit) prefixe = prefixeActuel;
     }
-    const type = typeLigneDepuisCompte(prefixe, comptes);
-    if (prefixe === prefixeActuel && (ligne.type_ligne || null) === type) continue;
+    const typeOhada = typeLigneDepuisCompte(prefixe, comptes);
+    const typeGarde =
+      ligne.type_ligne === "ressource" || ligne.type_ligne === "depense"
+        ? ligne.type_ligne
+        : typeOhada;
+    if (prefixe === prefixeActuel && (ligne.type_ligne || null) === typeGarde) {
+      continue;
+    }
     await query(
       `UPDATE budget_lignes
        SET compte_prefixe = $2, type_ligne = $3, modifie_le = NOW()
        WHERE id = $1`,
-      [ligne.id, prefixe, type]
+      [ligne.id, prefixe, typeGarde]
     );
     ligne.compte_prefixe = prefixe;
-    ligne.type_ligne = type;
+    ligne.type_ligne = typeGarde;
   }
 }
 
@@ -437,32 +459,56 @@ export async function upsertBudgetLigne(input: {
     ? (
         await query<{
           code: string;
+          libelle: string;
           compte_prefixe: string;
+          type_ligne: string | null;
         }>(
-          `SELECT code, compte_prefixe FROM budget_lignes WHERE id = $1`,
+          `SELECT code, libelle, compte_prefixe, type_ligne FROM budget_lignes WHERE id = $1`,
           [input.id]
         )
       ).rows[0]
     : null;
   if (input.id && !existanteLigne) throw new Error("LIGNE_INTROUVABLE");
+  if (
+    !ressourceDemandeeAutorisee({
+      typeLigne: typeChoisi,
+      ligneExistante: existanteLigne,
+    })
+  ) {
+    throw new Error("RESSOURCE_LIMITEE");
+  }
+  if (
+    existanteLigne &&
+    roleRessourceBudget(existanteLigne) &&
+    typeChoisi !== "ressource"
+  ) {
+    throw new Error("RESSOURCE_LIMITEE");
+  }
 
   const prefixeSaisi = harmoniserPrefixeBudget(input.comptePrefixe);
   const typePrefixeSaisi = prefixeSaisi
     ? typeLigneDepuisCompte(prefixeSaisi, comptes)
     : null;
   let prefixe = "";
-  if (prefixeSaisi && typePrefixeSaisi === typeChoisi) {
-    prefixe = prefixeSaisi;
-  } else if (
-    existanteLigne &&
-    typeLigneDepuisCompte(existanteLigne.compte_prefixe, comptes) === typeChoisi
-  ) {
+  if (existanteLigne && roleRessourceBudget(existanteLigne)) {
     prefixe = String(existanteLigne.compte_prefixe || "").trim();
+  } else if (existanteLigne) {
+    // Une ancienne ressource devenue dépense garde son préfixe :
+    // les écritures déjà rattachées et les montants restent lisibles.
+    prefixe = String(existanteLigne.compte_prefixe || "").trim();
+  } else if (prefixeSaisi && typePrefixeSaisi === typeChoisi) {
+    prefixe = prefixeSaisi;
   } else {
-    prefixe = prefixeBudgetAutomatique(libelle, typeChoisi, comptes) || "";
+    prefixe = prefixeBudgetAutomatique(libelle, "depense", comptes) || "";
   }
   const typeLigne = typeChoisi;
-  if (!prefixe || typeLigneDepuisCompte(prefixe, comptes) !== typeLigne) {
+  if (!prefixe) {
+    throw new Error("COMPTE_BUDGET_SANS_TYPE");
+  }
+  if (
+    !existanteLigne &&
+    typeLigneDepuisCompte(prefixe, comptes) !== "depense"
+  ) {
     throw new Error("COMPTE_BUDGET_SANS_TYPE");
   }
 
@@ -560,5 +606,14 @@ export async function upsertBudgetLigne(input: {
 }
 
 export async function deleteBudgetLigne(id: string) {
+  const ligne = await query<{ code: string; libelle: string }>(
+    `SELECT code, libelle FROM budget_lignes WHERE id = $1`,
+    [id]
+  );
+  if (ligne.rows[0] && roleRessourceBudget(ligne.rows[0])) {
+    throw new Error("RESSOURCE_LIMITEE");
+  }
   await query(`DELETE FROM budget_lignes WHERE id = $1`, [id]);
 }
+
+export { messageRessourceRefusee };
