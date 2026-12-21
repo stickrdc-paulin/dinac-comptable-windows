@@ -1,8 +1,9 @@
 import { AppFrame } from "@/components/AppFrame";
 import { getCurrentUser } from "@/lib/auth";
-import { listAxesProjetAll } from "@/lib/axes";
+import { listAxesBailleurAll, listAxesProjetAll } from "@/lib/axes";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { getExerciceParCode, listExercices } from "@/lib/exercice";
+import { listProjetBailleurs } from "@/lib/projet-bailleurs";
 import { getSoldesFondsParProjets } from "@/lib/projet-fonds";
 import { canWriteAxes } from "@/lib/roles";
 import { ParametresProjetsClient } from "./ParametresProjetsClient";
@@ -19,12 +20,14 @@ export default async function ParametresProjetsPage({
   const sp = await searchParams;
   const exercice = await getExerciceParCode(sp.exercice || "");
   const exercices = await listExercices();
-  const [axes, soldes] = await Promise.all([
+  const [axes, soldes, bailleurs, liens] = await Promise.all([
     listAxesProjetAll(),
     getSoldesFondsParProjets(exercice?.id || null, {
       dateDebut: exercice?.dateDebut,
       dateFin: exercice?.dateFin,
     }),
+    listAxesBailleurAll(),
+    listProjetBailleurs(),
   ]);
 
   return (
@@ -32,7 +35,8 @@ export default async function ParametresProjetsPage({
       <h1>Projets (axes analytiques)</h1>
       <p className="page-sub">
         Créez et activez les projets utilisés à la saisie, au budget et dans les
-        états SYCEBNL. Pour chaque projet :{" "}
+        états SYCEBNL. Un projet actif doit avoir au moins un bailleur, y
+        compris DINAC pour les fonds propres. Pour chaque projet :{" "}
         <strong>fonds reçus</strong>, <strong>fonds utilisés</strong>
         , <strong>fonds disponibles</strong> (écritures ; CDF | USD natifs ;
         disponible ≥ 0).
@@ -49,6 +53,8 @@ export default async function ParametresProjetsPage({
       <ParametresProjetsClient
         axes={axes}
         soldes={soldes}
+        bailleurs={bailleurs}
+        liens={liens}
         canWrite={!!user && canWriteAxes(user.role)}
         exerciceCode={exercice?.code || ""}
       />

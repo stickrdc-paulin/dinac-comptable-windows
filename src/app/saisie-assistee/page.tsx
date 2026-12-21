@@ -20,6 +20,7 @@ import {
   idsProjetsRestriction,
   sqlPieceProjetAutorise,
 } from "@/lib/droits-projets";
+import { listProjetBailleurs } from "@/lib/projet-bailleurs";
 import { SaisieAssisteeClient } from "./SaisieAssisteeClient";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +40,7 @@ export default async function SaisieAssisteePage({
   const exercice = await getExerciceCourant();
   if (exercice?.id) await ensureBudgetSeed(exercice.id);
   const budgetLignes = exercice?.id ? await listBudgetLignes(exercice.id) : [];
+  const projetBailleurs = await listProjetBailleurs();
   const projetsAutorises = await idsProjetsRestriction();
   const journauxClotures = Boolean(exercice?.journauxClotures);
   const peutSaisir = Boolean(user && canSaisirEcritures(user.role) && !journauxClotures);
@@ -280,6 +282,7 @@ export default async function SaisieAssisteePage({
         role={user?.role || ""}
         comptesPiece={comptes.rows}
         axes={axesVisibles}
+        projetBailleurs={projetBailleurs}
         ecritures={ecritures.rows}
         tiers={tiers.rows}
         tauxAchatUsdInitial={tauxPair.tauxAchatUsd}

@@ -2,6 +2,7 @@ import { query } from "./db";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { createEcritureEquilibree } from "./accounting";
 import { assertLigneBudgetSaisie } from "./budget-saisie";
+import { assertSaisieProjetBailleur } from "./projet-bailleurs";
 import { assertJournalAutorise } from "./droits-journaux";
 import type { Role } from "./roles";
 import { CANAL_JOURNAL } from "./canal-journal";
@@ -118,6 +119,11 @@ export async function insererBrouillard(
   if (!piece.libelle.trim()) throw new Error("Le libellé est obligatoire.");
   if (!dateIsoValide(piece.dateEcriture)) throw new Error("La date de la pièce est obligatoire.");
   if (!piece.axeProjetId) throw new Error("Axe projet obligatoire sur chaque écriture.");
+  await assertSaisieProjetBailleur({
+    axeProjetId: piece.axeProjetId,
+    axeBailleurId: piece.axeBailleurId,
+    exigerBailleur: true,
+  });
   if (piece.achatCredit) {
     const ids = [...new Set(piece.lignes.map((l) => l.compteId).filter(Boolean))];
     const comptesAchat = ids.length
@@ -346,7 +352,7 @@ export async function validerBrouillard(
       axeFondsId: row.axe_fonds_id || undefined,
       axeBailleurId: row.axe_bailleur_id || undefined,
       budgetLigneId: row.budget_ligne_id || undefined,
-      requireBudgetLigne: Boolean(row.budget_ligne_id),
+      requireBudgetLigne: true,
       pieceJustifieeAbsence: !row.piece_jointe_nom,
       motifAbsencePiece: row.piece_jointe_nom ? undefined : row.motif_absence || "Brouillard de saisie",
       pieceJointeNom: row.piece_jointe_nom || undefined,

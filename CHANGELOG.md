@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.97 — 21 déc. 2026
+- Paramètres → Bailleurs : créer, modifier et lister les bailleurs. DINAC existe comme bailleur (BAIL-DINAC), au même titre que les autres, même s’il est l’exécutant. Les fonds propres passent par DINAC.
+- Un bailleur peut être rattaché à un ou plusieurs projets. Un projet peut avoir un ou plusieurs bailleurs. Un projet actif sans bailleur n’est pas opérationnel : aucune écriture n’y est acceptée.
+- Saisie des écritures : le choix du projet propose uniquement ses bailleurs. S’il n’y en a qu’un, il est prérempli. BAIL-UNESCO n’est plus prérempli pour tous les projets.
+- Les projets déjà en base, dont PRJ-DN03, sont rattachés à un bailleur existant ou à DINAC. Aucun fonds n’est inventé. La pièce 290888, l’exercice 2026 et les comptes démo restent inchangés. L’affectation des projets hors administrateur et le titre Saisie des écritures sont conservés. `main` n’est pas fusionné.
+
 ### 0.1.96 — 21 déc. 2026
 - L’affectation des projets s’applique à tous les rôles sauf l’administrateur : préparateur, validateur, vérificateur, Lecteur, et tout autre rôle hors admin.
 - Sans projet affecté, le compte ne voit aucun projet. Un projet non affecté ne sort pas, même en demandant son identifiant.
@@ -552,6 +558,12 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.92 — 21 déc. 2026
+- Paramètres → Bailleurs : créer, modifier et lister les bailleurs lorsque le poste est en ligne. DINAC figure parmi les bailleurs. Les fonds propres passent par BAIL-DINAC.
+- Paramètres → Projets : rattacher un ou plusieurs bailleurs à un projet. Un projet actif sans bailleur n’est pas opérationnel.
+- Saisie des écritures : le choix du projet propose ses bailleurs. S’il n’y en a qu’un, il est prérempli. BAIL-UNESCO n’est plus prérempli pour tous les projets.
+- Aligné sur le web 0.1.97. Le filtre des projets affectés et le titre Saisie des écritures sont conservés. CDF et USD restent séparés.
+
 ### 0.1.91 — 21 déc. 2026
 - Hors ligne, tout rôle sauf l’administrateur ne garde que les projets affectés. Sans affectation, aucun projet ne reste dans le cache local.
 - Aligné sur le web 0.1.96. Le titre Saisie des écritures est conservé. CDF et USD restent séparés.
@@ -649,6 +661,12 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.92 — 21 déc. 2026
+- Paramètres → Bailleurs : créer, modifier et lister les bailleurs lorsque le téléphone est en ligne. DINAC figure parmi les bailleurs. Les fonds propres passent par BAIL-DINAC.
+- Paramètres → Projets : rattacher un ou plusieurs bailleurs à un projet. Un projet actif sans bailleur n’est pas opérationnel.
+- Saisie des écritures : le choix du projet propose ses bailleurs. S’il n’y en a qu’un, il est prérempli. BAIL-UNESCO n’est plus prérempli pour tous les projets.
+- Aligné sur le web 0.1.97. Le filtre des projets affectés et le titre Saisie des écritures sont conservés. CDF et USD restent séparés.
 
 ### 0.1.91 — 21 déc. 2026
 - Hors ligne, tout rôle sauf l’administrateur ne garde que les projets affectés. Sans affectation, aucun projet ne reste dans le cache local.

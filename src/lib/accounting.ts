@@ -11,6 +11,7 @@ import type { Role } from "./roles";
 import { assertCanalJournal, type CanalEcriture } from "./canal-journal";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { assertLigneBudgetSaisie } from "./budget-saisie";
+import { assertSaisieProjetBailleur } from "./projet-bailleurs";
 import {
   isBalanced as sycebnlIsBalanced,
   roundMoney as sycebnlRoundMoney,
@@ -187,6 +188,14 @@ export async function createEcritureEquilibree(input: {
       throw new Error(
         `DATE_HORS_EXERCICE:${ex.code}:${ex.date_debut}:${ex.date_fin}`
       );
+    }
+
+    if (!input.reportsAnouveau && !input.reevaluationDevises) {
+      await assertSaisieProjetBailleur({
+        axeProjetId: input.axeProjetId,
+        axeBailleurId: input.axeBailleurId,
+        exigerBailleur: Boolean(input.requireBudgetLigne),
+      });
     }
 
     let lignesSource = input.lignes;
@@ -458,6 +467,12 @@ export async function createEcritureEquilibree(input: {
       reportsAnouveau: !!input.reportsAnouveau,
     }) as { ok: boolean; code?: string };
     if (!syceCheck.ok) throw new Error(syceCheck.code || "ECRITURE_INVALIDE");
+
+    await assertSaisieProjetBailleur({
+      axeProjetId: input.axeProjetId,
+      axeBailleurId: input.axeBailleurId,
+      exigerBailleur: Boolean(input.requireBudgetLigne),
+    });
 
     if (input.requireBudgetLigne || input.budgetLigneId) {
       await assertLigneBudgetSaisie({
