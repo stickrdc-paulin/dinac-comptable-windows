@@ -130,7 +130,7 @@ export function journalPorteOuvert(
   if (role === "administrateur") return true;
   if (!droits) return false;
   if (!droits.restreint) return true;
-  const ouverte = journalSaisieDepuisCode(porte);
+  const porteSaisie = porteSaisieDepuisCode(porte);
   const ouverts = new Set<string>();
   for (const brut of droits.journaux || []) {
     const code = journalSaisieDepuisCode(brut);
@@ -142,7 +142,12 @@ export function journalPorteOuvert(
       ouverts.add(code);
     }
   }
-  return ouverts.has(ouverte);
+  if (porteSaisie === "ENTREE" || porteSaisie === "SORTIE") {
+    return ouverts.has("BQ") || ouverts.has("CA") || ouverts.has("MM");
+  }
+  if (porteSaisie === "DIVERSES") return ouverts.has("OD");
+  if (porteSaisie === "REPORT") return ouverts.has("AN");
+  return ouverts.has(journalSaisieDepuisCode(porte));
 }
 
 export function journalEnregistrementTreso(numeroCompte: string): "BQ" | "CA" | "MM" | null {
@@ -153,13 +158,60 @@ export function journalEnregistrementTreso(numeroCompte: string): "BQ" | "CA" | 
   return null;
 }
 
+export type PorteSaisie = "ENTREE" | "SORTIE" | "DIVERSES" | "REPORT";
+
+export const PORTES_SAISIE: { id: PorteSaisie; label: string; aide: string }[] = [
+  { id: "ENTREE", label: "Entrée", aide: "Réception de fonds. Contrepartie hors trésorerie, puis banque, caisse ou mobile money." },
+  { id: "SORTIE", label: "Sortie", aide: "Paiement. Compte à payer, puis banque, caisse ou mobile money." },
+  { id: "DIVERSES", label: "Diverses", aide: "Opération diverse. Les comptes restent ceux du plan autorisé." },
+  { id: "REPORT", label: "Report", aide: "Reports à-nouveaux. Réservé au Validateur." },
+];
+
+export function porteSaisieDepuisCode(code: string): PorteSaisie | "" {
+  const c = codeJournal(code);
+  if (c === "ENTREE" || c === "ET" || c === "VE") return "ENTREE";
+  if (c === "SORTIE" || c === "ST" || c === "AC") return "SORTIE";
+  if (c === "DIVERSES" || c === "OD") return "DIVERSES";
+  if (c === "REPORT" || c === "AN") return "REPORT";
+  return "";
+}
+
+export function portesSaisieVisibles(
+  journauxAutorises: string[],
+  role?: string
+): PorteSaisie[] {
+  const ouverts = new Set(journauxAutorises.map((c) => codeJournal(c)));
+  const portes: PorteSaisie[] = [];
+  if (ouverts.has("BQ") || ouverts.has("CA") || ouverts.has("MM")) portes.push("ENTREE", "SORTIE");
+  if (ouverts.has("OD")) portes.push("DIVERSES");
+  if ((role === "validateur" || role === "administrateur") && ouverts.has("AN")) portes.push("REPORT");
+  return portes;
+}
+
+export function compteAutorisePorte(
+  compte: { numero?: string; classe?: number },
+  porte: string
+): boolean {
+  const p = porteSaisieDepuisCode(porte);
+  if (!p || p === "DIVERSES" || p === "REPORT") return true;
+  const n = String(compte.numero || "");
+  const classe = Number(compte.classe || n[0] || 0);
+  if (classe === 5) return /^(52|53|57)/.test(n);
+  if (n === "478100" || n === "478200" || n === "676000" || n === "776000" || /^702/.test(n)) return false;
+  if (p === "ENTREE") return classe === 1 || classe === 4 || classe === 7;
+  return classe === 1 || classe === 4 || classe === 6;
+}
+
 export function journalPourEnregistrement(
   porte: string,
   numeroDebit: string,
   numeroCredit: string,
   journaux: { code: string }[]
 ): string {
-  const p = journalSaisieDepuisCode(porte);
+  const porteSaisie = porteSaisieDepuisCode(porte);
+  if (porteSaisie === "DIVERSES") return "OD";
+  if (porteSaisie === "REPORT") return "AN";
+  const p = porteSaisie === "ENTREE" || porteSaisie === "SORTIE" ? "TR" : journalSaisieDepuisCode(porte);
   if (p !== "TR") return p || "OD";
   const choisi =
     journalEnregistrementTreso(numeroDebit) ||

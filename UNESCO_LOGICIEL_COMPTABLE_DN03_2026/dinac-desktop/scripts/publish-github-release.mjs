@@ -153,8 +153,9 @@ Sans certificat **EV Code Signing**, Windows affiche **éditeur inconnu** malgr�
 
   const notes = `DINAC Comptable Windows ${version}
 
-Aligné sur le web 0.1.88 (https://dinac.stickrdc.cd).
+Aligné sur le web 0.1.89 (https://dinac.stickrdc.cd).
 
+- La Saisie assistée s’ouvre sur Entrée, Sortie, Diverses et Report. La porte filtre les comptes et le parcours.
 - L’exécution budgétaire montre aussi une ligne inactive dès qu’elle porte des écritures comptabilisées.
 - Les montants restent ceux du journal. CDF et USD restent séparés. Les états SYCEBNL restent en place.
 - Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas main.

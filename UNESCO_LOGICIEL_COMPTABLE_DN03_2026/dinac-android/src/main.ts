@@ -20,6 +20,10 @@ import {
   journauxAutorisesSaisie,
   journauxVisiblesConsultation,
   journauxVisiblesSaisie,
+  PORTES_SAISIE,
+  compteAutorisePorte,
+  porteSaisieDepuisCode,
+  portesSaisieVisibles,
   libelleJournalAffiche,
   mouvementsTiers,
   piecesDuPorte,
@@ -283,9 +287,10 @@ function idCompteDepuisSaisie(valeur: string) {
   return comptes.find((c) => c.id === q)?.id || comptes.find((c) => c.numero === q)?.id || "";
 }
 
-function datalistNumerosComptes(id: string) {
-  const opts = ((snap?.comptes || []) as { numero: string; libelle: string; actif?: boolean; autorise_saisie?: boolean }[])
+function datalistNumerosComptes(id: string, porte = "") {
+  const opts = ((snap?.comptes || []) as { numero: string; libelle: string; classe?: number; actif?: boolean; autorise_saisie?: boolean }[])
     .filter((c) => c.actif !== false && c.autorise_saisie !== false)
+    .filter((c) => !porte || compteAutorisePorte(c, porte))
     .map((c) => `<option value="${esc(c.numero)}">${esc(c.libelle)}</option>`)
     .join("");
   return `<datalist id="${id}">${opts}</datalist>`;
@@ -568,19 +573,23 @@ function moduleBody(): string {
     const journauxOuverts = droitsPrets
       ? journauxAutorisesSaisie(s.journaux || [], journauxDroitsCache, user?.role)
       : [];
-    if (journalPorteSaisie && !journauxOuverts.some((j) => j.code === journalPorteSaisie)) {
+    const portesOuvertes = portesSaisieVisibles(
+      journauxOuverts.map((j) => j.code),
+      user?.role
+    );
+    if (journalPorteSaisie && !portesOuvertes.includes(porteSaisieDepuisCode(journalPorteSaisie) as (typeof portesOuvertes)[number])) {
       journalPorteSaisie = "";
     }
     const porteJournaux = !droitsPrets
       ? `<p class="hint">Droits de journal non chargés.</p>`
-      : journauxOuverts.length
-        ? journauxOuverts
-            .map(
-              (j) =>
-                `<button type="button" class="${j.code === journalPorteSaisie ? "" : "secondary"} btn-journal-porte" data-journal="${esc(j.code)}">${esc(journalLibelleAvecCode(j.code, j.libelle))}</button>`
-            )
+      : portesOuvertes.length
+        ? portesOuvertes
+            .map((porte) => {
+              const info = PORTES_SAISIE.find((p) => p.id === porte);
+              return `<button type="button" class="${porte === journalPorteSaisie ? "" : "secondary"} btn-journal-porte" data-journal="${esc(porte)}">${esc(info?.label || porte)}</button>`;
+            })
             .join("")
-        : `<p class="hint">Aucun journal ouvert.</p>`;
+        : `<p class="hint">Aucune porte ouverte.</p>`;
     const axeOpts = (type: string) => {
       const liste = (s.axes || []).filter((a: any) => a.type_axe === type);
       const unique = liste.length === 1 ? liste[0].id : "";
@@ -596,9 +605,9 @@ function moduleBody(): string {
     return `<h2>Saisie assistée · SYCEBNL</h2>
       <p class="hint">${
         peutEcrireDirect
-          ? "Choisir le journal, saisir la pièce, puis écrire dans les livres ou placer au brouillard. CDF et USD restent séparés."
+          ? "Choisir la porte, saisir la pièce, puis écrire dans les livres ou placer au brouillard. CDF et USD restent séparés."
           : peutSaisir
-            ? "Choisir le journal, saisir la pièce, placer au brouillard. CDF et USD restent séparés."
+            ? "Choisir la porte, saisir la pièce, placer au brouillard. CDF et USD restent séparés."
             : "Consultation seule. Le Lecteur ne saisit pas."
       }</p>
       <div class="actions">${porteJournaux}</div>
@@ -610,9 +619,10 @@ function moduleBody(): string {
       ${
         journalPorteSaisie && peutSaisir
           ? `<form id="f-ecriture">
-        <label>Journal</label>
+        <label>Porte</label>
         <input name="journalCode" type="hidden" value="${esc(journalPorteSaisie)}" />
-        <p><strong>${esc(journalLibelleAvecCode(journalPorteSaisie))}</strong></p>
+        <p><strong>${esc(PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.label || journalPorteSaisie)}</strong></p>
+        <p class="hint">${esc(PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.aide || "")}</p>
         <label>Date</label>
         <input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}" />
         <label>Réf. pièce</label>
@@ -647,7 +657,7 @@ function moduleBody(): string {
         }</p>
         <label>Compte D</label>
         <input id="c1" list="dl-comptes-saisie" placeholder="Numéro de compte" autocomplete="off" />
-        ${datalistNumerosComptes("dl-comptes-saisie")}
+        ${datalistNumerosComptes("dl-comptes-saisie", journalPorteSaisie)}
         <label>Débit</label>
         <input id="d1" type="number" step="0.01" value="0" />
         <label>Compte C</label>
@@ -665,7 +675,7 @@ function moduleBody(): string {
           <button type="submit" id="btn-save-ecriture">Placer au brouillard</button>
         </div>
       </form>`
-          : `<p class="hint">Choisir un journal pour ouvrir la pièce.</p>`
+          : `<p class="hint">Choisir une porte pour ouvrir la pièce.</p>`
       }
       <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Libellé</th><th>Journal</th></tr></thead>
       <tbody>${

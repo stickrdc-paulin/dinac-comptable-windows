@@ -9,6 +9,10 @@ import {
   journauxAutorisesSaisie,
   journauxVisiblesConsultation,
   journauxVisiblesSaisie,
+  PORTES_SAISIE,
+  compteAutorisePorte,
+  porteSaisieDepuisCode,
+  portesSaisieVisibles,
   libelleJournalAffiche,
   mouvementsTiers,
   piecesDuPorte,
@@ -322,9 +326,10 @@ function idCompteDepuisSaisie(valeur: string) {
   return comptes.find((c) => c.id === q)?.id || comptes.find((c) => c.numero === q)?.id || "";
 }
 
-function datalistNumerosComptes(id: string) {
-  const opts = ((snap?.comptes || []) as { numero: string; libelle: string; actif?: boolean; autorise_saisie?: boolean }[])
+function datalistNumerosComptes(id: string, porte = "") {
+  const opts = ((snap?.comptes || []) as { numero: string; libelle: string; classe?: number; actif?: boolean; autorise_saisie?: boolean }[])
     .filter((c) => c.actif !== false && c.autorise_saisie !== false)
+    .filter((c) => !porte || compteAutorisePorte(c, porte))
     .map((c) => `<option value="${esc(c.numero)}">${esc(c.libelle)}</option>`)
     .join("");
   return `<datalist id="${id}">${opts}</datalist>`;
@@ -1024,19 +1029,23 @@ function moduleBody(): string {
           user?.role
         )
       : [];
-    if (journalPorteSaisie && !journauxOuverts.some((j) => j.code === journalPorteSaisie)) {
+    const portesOuvertes = portesSaisieVisibles(
+      journauxOuverts.map((j) => j.code),
+      user?.role
+    );
+    if (journalPorteSaisie && !portesOuvertes.includes(porteSaisieDepuisCode(journalPorteSaisie) as typeof portesOuvertes[number])) {
       journalPorteSaisie = "";
     }
     const porteJournaux = !droitsPrets
       ? `<p class="hint">Droits de journal non chargés.</p>`
-      : journauxOuverts.length
-        ? journauxOuverts
-            .map(
-              (j) =>
-                `<button type="button" class="${j.code === journalPorteSaisie ? "" : "secondary"} btn-journal-porte" data-journal="${esc(j.code)}">${esc(journalLibelleAvecCode(j.code, j.libelle))}</button>`
-            )
+      : portesOuvertes.length
+        ? portesOuvertes
+            .map((porte) => {
+              const info = PORTES_SAISIE.find((p) => p.id === porte);
+              return `<button type="button" class="${porte === journalPorteSaisie ? "" : "secondary"} btn-journal-porte" data-journal="${esc(porte)}">${esc(info?.label || porte)}</button>`;
+            })
             .join("")
-        : `<p class="hint">Aucun journal ouvert.</p>`;
+        : `<p class="hint">Aucune porte ouverte.</p>`;
     const axes = ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string }[] }).axes || []);
     const axeOpts = (type: string) => {
       const liste = axes.filter((a) => a.type_axe === type);
@@ -1053,18 +1062,18 @@ function moduleBody(): string {
     return `<h2>Saisie assistée · SYCEBNL</h2>
       <p class="page-sub">${
         peutEcrireDirect
-          ? "Choisir le journal, saisir la pièce, puis écrire dans les livres ou placer au brouillard. CDF et USD restent séparés."
+          ? "Choisir la porte, saisir la pièce, puis écrire dans les livres ou placer au brouillard. CDF et USD restent séparés."
           : peutSaisir
-            ? "Choisir le journal, saisir la pièce, placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation."
+            ? "Choisir la porte, saisir la pièce, placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation."
             : "Consultation seule. Le Lecteur ne saisit pas."
       }</p>
       <div class="actions">${porteJournaux}</div>
-      <p class="hint">${peutSaisir ? "Le journal choisi ouvre la pièce. Un journal créé ensuite apparaît ici." : "Consultation seule. La saisie assistée est réservée à l’Ordonnateur, au Validateur et au Préparateur."}</p>
+      <p class="hint">${peutSaisir ? (PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.aide || "Choisir Entrée, Sortie, Diverses ou Report. La porte filtre les comptes et le parcours.") : "Consultation seule. La saisie assistée est réservée à l’Ordonnateur, au Validateur et au Préparateur."}</p>
       ${
         journalPorteSaisie && peutSaisir
           ? `<form id="f-ecriture">
         <div class="grid-2">
-          <div><label>Journal</label><input name="journalCode" type="hidden" value="${esc(journalPorteSaisie)}"/><strong>${esc(journalLibelleAvecCode(journalPorteSaisie))}</strong></div>
+          <div><label>Porte</label><input name="journalCode" type="hidden" value="${esc(journalPorteSaisie)}"/><strong>${esc(PORTES_SAISIE.find((p) => p.id === journalPorteSaisie)?.label || journalPorteSaisie)}</strong></div>
           <div><label>Date</label><input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}"/></div>
           <div><label>Réf. pièce</label><input name="piece" placeholder="n° facture / reçu"/></div>
           <div><label>Libellé</label><input name="libelle" required/></div>
@@ -1094,7 +1103,7 @@ function moduleBody(): string {
             : "Compte, contrepartie, somme, puis Placer au brouillard. CDF et USD restent séparés."
         }</p>
         <div class="grid-2">
-          <div><label>Compte à débiter</label><input id="c1" list="dl-comptes-saisie" required placeholder="Numéro de compte" autocomplete="off"/>${datalistNumerosComptes("dl-comptes-saisie")}</div>
+          <div><label>Compte à débiter</label><input id="c1" list="dl-comptes-saisie" required placeholder="Numéro de compte" autocomplete="off"/>${datalistNumerosComptes("dl-comptes-saisie", journalPorteSaisie)}</div>
           <div><label>Compte à créditer (contrepartie)</label><input id="c2" list="dl-comptes-saisie" required placeholder="Numéro de compte" autocomplete="off"/></div>
           <div><label>Devise de la somme</label><select id="devise-saisie"><option value="CDF">CDF</option><option value="USD">USD</option></select></div>
           <div><label>Somme</label><input id="montant" type="number" step="0.01" min="0.01" required placeholder="0,00"/></div>
@@ -1114,7 +1123,7 @@ function moduleBody(): string {
           <button type="submit" id="btn-save-ecriture" class="${peutEcrireDirect ? "secondary" : ""}">Placer au brouillard</button>
         </div>
       </form>`
-          : `<p class="hint">Choisir un journal pour ouvrir la pièce.</p>`
+          : `<p class="hint">Choisir une porte pour ouvrir la pièce.</p>`
       }
       <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Journal</th><th>N°</th><th>Libellé</th><th>Pièce</th></tr></thead>
       <tbody>${(s.ecritures || []).slice().reverse().slice(0, 40).map((e: { date_ecriture: string; journal_code: string; numero: number; libelle: string; piece?: string; piece_jointe_nom?: string }) =>
