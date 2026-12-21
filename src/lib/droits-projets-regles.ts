@@ -1,7 +1,8 @@
 /** Règles pures d’affectation des projets. Sans accès base ni session. */
 
-export function lecteurLimiteAuxProjets(role: string | null | undefined) {
-  return role === "consultation";
+/** Seul l’administrateur voit tous les projets sans affectation. */
+export function roleLimiteAuxProjets(role: string | null | undefined) {
+  return role !== "administrateur";
 }
 
 export function projetAutorise(

@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.96 — 21 déc. 2026
+- L’affectation des projets s’applique à tous les rôles sauf l’administrateur : préparateur, validateur, vérificateur, Lecteur, et tout autre rôle hors admin.
+- Sans projet affecté, le compte ne voit aucun projet. Un projet non affecté ne sort pas, même en demandant son identifiant.
+- L’administrateur voit et contrôle tous les projets, sans affectation. L’affectation se fait sur Droits / utilisateurs.
+- Part du live 0.1.95. Le titre Saisie des écritures est conservé. Cette version ne clôture pas 2026, ne change pas la pièce 290888 et ne fusionne pas `main`.
+
 ### 0.1.95 — 21 déc. 2026
 - L’ordonnateur affecte un ou plusieurs projets à un Lecteur. Sans projet affecté, le Lecteur ne voit aucun projet : listes, saisie, journaux, grand livre, balance, états, budgets, exports et synchronisation.
 - Un projet non affecté ne sort pas, même en demandant son identifiant. Une pièce n’est visible que si toutes ses lignes portent un projet affecté.
@@ -546,6 +552,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.91 — 21 déc. 2026
+- Hors ligne, tout rôle sauf l’administrateur ne garde que les projets affectés. Sans affectation, aucun projet ne reste dans le cache local.
+- Aligné sur le web 0.1.96. Le titre Saisie des écritures est conservé. CDF et USD restent séparés.
+
 ### 0.1.90 — 21 déc. 2026
 - Le Lecteur ne garde, hors ligne, que les projets qui lui sont affectés. Sans affectation, aucun projet ne reste dans le cache local.
 - Aligné sur le web 0.1.95. CDF et USD restent séparés.
@@ -639,6 +649,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.91 — 21 déc. 2026
+- Hors ligne, tout rôle sauf l’administrateur ne garde que les projets affectés. Sans affectation, aucun projet ne reste dans le cache local.
+- Aligné sur le web 0.1.96. Le titre Saisie des écritures est conservé. CDF et USD restent séparés.
 
 ### 0.1.90 — 21 déc. 2026
 - Le Lecteur ne garde, hors ligne, que les projets qui lui sont affectés. Sans affectation, aucun projet ne reste dans le cache local.

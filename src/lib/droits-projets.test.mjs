@@ -3,16 +3,17 @@ import assert from "node:assert/strict";
 import {
   ecritureVisiblePourProjets,
   filtrerAxesProjet,
-  lecteurLimiteAuxProjets,
   projetAutorise,
+  roleLimiteAuxProjets,
 } from "./droits-projets-regles.ts";
 
-test("seul le lecteur est limité aux projets affectés", () => {
-  assert.equal(lecteurLimiteAuxProjets("consultation"), true);
-  assert.equal(lecteurLimiteAuxProjets("administrateur"), false);
-  assert.equal(lecteurLimiteAuxProjets("validateur"), false);
-  assert.equal(lecteurLimiteAuxProjets("saisie"), false);
-  assert.equal(lecteurLimiteAuxProjets("tresorerie"), false);
+test("tout rôle sauf l’administrateur est limité aux projets affectés", () => {
+  assert.equal(roleLimiteAuxProjets("administrateur"), false);
+  assert.equal(roleLimiteAuxProjets("consultation"), true);
+  assert.equal(roleLimiteAuxProjets("validateur"), true);
+  assert.equal(roleLimiteAuxProjets("saisie"), true);
+  assert.equal(roleLimiteAuxProjets("tresorerie"), true);
+  assert.equal(roleLimiteAuxProjets("autre"), true);
 });
 
 test("un projet non affecté reste invisible, même par identifiant", () => {

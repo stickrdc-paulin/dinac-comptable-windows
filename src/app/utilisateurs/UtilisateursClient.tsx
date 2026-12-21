@@ -564,11 +564,12 @@ export function UtilisateursClient({
       <div className="panel">
         <h2>Projets affectés</h2>
         <p className="page-sub" style={{ marginTop: 0 }}>
-          Cochez les projets qu’un Lecteur peut lire. Aucune case cochée : le
-          Lecteur ne voit aucun projet, même en demandant son identifiant. Les
-          autres rôles gardent tous les projets. L’affectation se fait ici,
-          puis se lit aussi dans la Saisie des écritures, les journaux, le
-          grand livre, la balance, les états, le budget et les exports.
+          Cochez les projets de chaque compte, sauf l’administrateur. Aucune
+          case cochée : le compte ne voit aucun projet, même en demandant son
+          identifiant. L’administrateur voit et contrôle tous les projets, sans
+          affectation. L’affectation se fait ici, puis se lit aussi dans la
+          Saisie des écritures, les journaux, le grand livre, la balance, les
+          états, le budget et les exports.
         </p>
         <table className="table">
           <thead>
@@ -588,7 +589,7 @@ export function UtilisateursClient({
               .filter((u) => u.actif)
               .map((u) => {
                 const choisis = projetsChoisis[u.id] || [];
-                const lecteur = u.role === "consultation";
+                const limite = u.role !== "administrateur";
                 return (
                   <tr key={`p-${u.id}`}>
                     <td>
@@ -597,7 +598,7 @@ export function UtilisateursClient({
                     </td>
                     {projets.map((p) => (
                       <td key={p.id}>
-                        {lecteur ? (
+                        {limite ? (
                           <input
                             type="checkbox"
                             aria-label={`${p.code} pour ${u.login}`}
@@ -623,7 +624,7 @@ export function UtilisateursClient({
                         <button
                           type="button"
                           className="btn secondary"
-                          disabled={pendingId === u.id || !lecteur}
+                          disabled={pendingId === u.id || !limite}
                           onClick={() => void enregistrerProjets(u.id)}
                         >
                           Enregistrer

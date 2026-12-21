@@ -1,20 +1,20 @@
 /**
- * Affectation des projets. Seul le Lecteur est limité aux projets pointés.
- * Les autres rôles gardent la lecture de tous les projets.
- * Sans projet affecté, le Lecteur ne voit aucun projet.
+ * Affectation des projets. Tout rôle sauf l’administrateur est limité
+ * aux projets pointés. Sans projet affecté, aucun projet n’est visible.
+ * L’administrateur voit et contrôle tous les projets, sans affectation.
  */
 
 import { getCurrentUser } from "./auth";
 import { query, withTransaction } from "./db";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
-import { lecteurLimiteAuxProjets } from "./droits-projets-regles";
+import { roleLimiteAuxProjets } from "./droits-projets-regles";
 
 export {
   ecritureVisiblePourProjets,
   filtrerAxesProjet,
   filtrerBrouillardPourProjets,
-  lecteurLimiteAuxProjets,
   projetAutorise,
+  roleLimiteAuxProjets,
   sqlLigneProjetAutorise,
   sqlPieceProjetAutorise,
 } from "./droits-projets-regles";
@@ -41,7 +41,7 @@ export async function lireProjetsAffectes(
 export async function idsProjetsRestriction(): Promise<string[] | null> {
   try {
     const user = await getCurrentUser();
-    if (!user || !lecteurLimiteAuxProjets(user.role)) return null;
+    if (!user || !roleLimiteAuxProjets(user.role)) return null;
     return lireProjetsAffectes(user.id);
   } catch {
     return null;

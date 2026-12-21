@@ -47,6 +47,15 @@ export async function POST(req: Request) {
   if (!cible.rows[0]) {
     return NextResponse.json({ erreur: "Compte introuvable." }, { status: 404 });
   }
+  if (cible.rows[0].role === "administrateur") {
+    return NextResponse.json(
+      {
+        erreur:
+          "L’administrateur voit tous les projets, sans affectation.",
+      },
+      { status: 400 }
+    );
+  }
   const projets = Array.isArray(body?.projets) ? body.projets.map(String) : [];
   const enregistres = await enregistrerProjetsAffectes(userId, projets);
   return NextResponse.json({

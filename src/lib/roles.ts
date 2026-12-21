@@ -45,6 +45,8 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
       "Valider / refuser les demandes d’enregistrement (Gmail) et attribuer le rôle",
       "Paramétrer le budget prévisionnel",
       "Créer / activer les projets (axes analytiques)",
+      "Voir et contrôler tous les projets, sans affectation",
+      "Affecter un ou plusieurs projets aux autres comptes",
       "Module RH bonus (agents / paiements)",
       "Exporter et consulter toute la traçabilité",
     ],
@@ -64,10 +66,12 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
       "Créer / activer les projets (axes analytiques)",
       "Gérer tiers, banque, états et exports métier",
       "Module RH bonus (agents / paiements)",
+      "Lire uniquement les projets affectés par l’administrateur",
     ],
     nePeutPas: [
       "Changer le rôle d’un autre utilisateur",
       "Administrer la liste des comptes nominatifs",
+      "Lire un projet qui ne lui est pas affecté",
     ],
   },
   saisie: {
@@ -78,12 +82,14 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
       "Créer / modifier des tiers",
       "Module RH bonus : agents et préparation des paiements (uniquement ce module)",
       "Consulter journaux, grand livre, balance, états, budget (lecture)",
+      "Lire uniquement les projets affectés par l’administrateur",
     ],
     nePeutPas: [
       "Modifier le plan comptable",
       "Modifier le budget prévisionnel",
       "Pointer ou importer un relevé bancaire (rôle Vérificateur)",
       "Changer les rôles ou droits des utilisateurs",
+      "Lire un projet qui ne lui est pas affecté",
     ],
   },
   tresorerie: {
@@ -93,6 +99,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
       "Créer un compte bancaire, importer un relevé CSV",
       "Pointer / dépointer les mouvements bancaires",
       "Consulter journaux, grand livre, balance, états, budget, tiers et RH (lecture)",
+      "Lire uniquement les projets affectés par l’administrateur",
     ],
     nePeutPas: [
       "Saisir ou modifier une écriture comptable",
@@ -100,6 +107,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
       "Modifier le budget prévisionnel",
       "Préparer les paiements RH (Préparateur / Validateur / Ordonnateur)",
       "Changer les rôles utilisateurs",
+      "Lire un projet qui ne lui est pas affecté",
     ],
   },
   consultation: {
@@ -108,7 +116,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
       "Consulter plan, écritures, journaux, grand livre, balance",
       "Consulter tiers, banque, RH, états, budget et traçabilité",
       "Télécharger les exports CSV (lecture)",
-      "Lire uniquement les projets affectés par l’ordonnateur",
+      "Lire uniquement les projets affectés par l’administrateur",
     ],
     nePeutPas: [
       "Saisir ou modifier une écriture",
