@@ -634,7 +634,7 @@ function moduleBody(): string {
           ${(((budgetCache as { lignes?: { id?: string; code?: string; libelle?: string; axe_projet_id?: string | null; actif?: boolean }[] } | null)?.lignes || [])
             .filter((l) => l.actif !== false && l.axe_projet_id && l.id)
             .map((l) => `<option value="${esc(l.id || "")}" data-projet="${esc(l.axe_projet_id || "")}">${esc(l.code || "")} — ${esc(l.libelle || "")}</option>`)
-            .join("")}
+            .join(""))}
         </select>
         <label>Axe fonds</label>
         <select name="axeFondsId"><option value="">—</option>${axeOpts("fonds")}</select>
