@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.114 — 22 déc. 2026
+- Une ligne de dépense déjà enregistrée ne change plus de montant, de phase, de projet ou de préfixe sans un avenant.
+- L’avenant est validé par le bailleur ou par le décideur. Le préparateur ne valide pas. Tant que l’avenant n’est pas validé, l’ancienne ligne reste en vigueur.
+- La création initiale d’une ligne de dépense reste possible selon les droits déjà en place. Une ligne de ressource se modifie encore sans avenant, sauf si la modification change une dépense.
+- Part de la 0.1.113. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.113 — 22 déc. 2026
 - Les écrans RH disent personnel. Une fiche est personnel de l’organisation, sans projet, ou personnel d’un projet.
 - La liste, le bulletin, l’ordre et les paiements montrent l’affectation. Les totaux de projet ne mélangent plus le personnel de l’organisation.

@@ -13,6 +13,10 @@ import {
   type CompteOhadaBudget,
   type TypeLigneBudget,
 } from "./budget-saisie-regles";
+import {
+  assertModificationDepenseAutorisee,
+  assertSuppressionDepenseAutorisee,
+} from "./budget-avenant-db";
 
 export type BudgetLigne = {
   id: string;
@@ -308,6 +312,12 @@ export async function harmoniserLignesBudgetOhada(exerciceId: string) {
     }
     const type = typeLigneDepuisCompte(prefixe, comptes);
     if (prefixe === prefixeActuel && (ligne.type_ligne || null) === type) continue;
+    if (
+      ligne.type_ligne === "depense" ||
+      typeLigneDepuisCompte(prefixeActuel, comptes) === "depense"
+    ) {
+      continue;
+    }
     await query(
       `UPDATE budget_lignes
        SET compte_prefixe = $2, type_ligne = $3, modifie_le = NOW()
@@ -490,6 +500,18 @@ export async function upsertBudgetLigne(input: {
   if (!prefixe || typeLigneDepuisCompte(prefixe, comptes) !== typeLigne) {
     throw new Error("COMPTE_BUDGET_SANS_TYPE");
   }
+  if (input.id) {
+    await assertModificationDepenseAutorisee(input.id, {
+      typeLigne,
+      comptePrefixe: prefixe,
+      montantPrevisionnel: montant,
+      montantPrevisionnelUsd: montantUsd,
+      phaseProjet,
+      axeProjetId: projet,
+      axeFondsId: fonds,
+      axeBailleurId: bailleur,
+    });
+  }
 
   const codeDemande = String(input.code || "").trim().toUpperCase();
   const code = codeDemande
@@ -588,5 +610,6 @@ export async function upsertBudgetLigne(input: {
 }
 
 export async function deleteBudgetLigne(id: string) {
+  await assertSuppressionDepenseAutorisee(id);
   await query(`DELETE FROM budget_lignes WHERE id = $1`, [id]);
 }

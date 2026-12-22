@@ -753,6 +753,41 @@ SET valeur_num = 0.005, modifie_le = NOW()
 WHERE cle = 'onem'
   AND valeur_num = 0.01
   AND notes ILIKE '%0,5 %';
+
+CREATE TABLE IF NOT EXISTS budget_avenants (
+  id                                UUID PRIMARY KEY DEFAULT dinac_uuid(),
+  budget_ligne_id                   UUID NOT NULL REFERENCES budget_lignes(id),
+  statut                            TEXT NOT NULL DEFAULT 'propose'
+                                      CHECK (statut IN ('propose', 'valide', 'refuse')),
+  motif                             TEXT NOT NULL,
+  ancien_montant_previsionnel       NUMERIC(18,2) NOT NULL,
+  ancien_montant_previsionnel_usd   NUMERIC(18,2) NOT NULL DEFAULT 0,
+  ancien_phase_projet               TEXT,
+  ancien_compte_prefixe             TEXT NOT NULL,
+  ancien_type_ligne                 TEXT,
+  ancien_axe_projet_id              UUID REFERENCES axes_analytiques(id),
+  ancien_axe_fonds_id               UUID REFERENCES axes_analytiques(id),
+  ancien_axe_bailleur_id            UUID REFERENCES axes_analytiques(id),
+  montant_previsionnel              NUMERIC(18,2) NOT NULL,
+  montant_previsionnel_usd          NUMERIC(18,2) NOT NULL DEFAULT 0,
+  phase_projet                      TEXT,
+  compte_prefixe                    TEXT NOT NULL,
+  type_ligne                        TEXT,
+  axe_projet_id                     UUID REFERENCES axes_analytiques(id),
+  axe_fonds_id                      UUID REFERENCES axes_analytiques(id),
+  axe_bailleur_id                   UUID REFERENCES axes_analytiques(id),
+  valide_par                        TEXT
+                                      CHECK (valide_par IS NULL OR valide_par IN ('bailleur', 'ordonnateur')),
+  propose_par                       UUID REFERENCES utilisateurs(id),
+  decide_par                        UUID REFERENCES utilisateurs(id),
+  cree_le                           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  decide_le                         TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_budget_avenants_propose
+  ON budget_avenants (budget_ligne_id)
+  WHERE statut = 'propose';
+CREATE INDEX IF NOT EXISTS idx_budget_avenants_ligne
+  ON budget_avenants (budget_ligne_id, cree_le);
 `;
 
 export async function ensureSycebnlSchema(): Promise<void> {

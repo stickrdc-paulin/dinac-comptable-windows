@@ -6,9 +6,51 @@ import {
   listBudgetLignes,
   upsertBudgetLigne,
 } from "@/lib/budget";
+import {
+  listAvenantsBudget,
+  proposerAvenantDepense,
+  refuserAvenantDepense,
+  validerAvenantDepense,
+} from "@/lib/budget-avenant-db";
+import {
+  REFUS_AVENANT_DEPENSE,
+  REFUS_VALIDATION_AVENANT,
+} from "@/lib/budget-avenant-regles";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { getExerciceParCode } from "@/lib/exercice";
-import { canWriteBudget } from "@/lib/roles";
+import {
+  canProposerAvenantDepense,
+  canValiderAvenantDepense,
+  canWriteBudget,
+} from "@/lib/roles";
+
+const erreursBudget: Record<string, string> = {
+  LIBELLE_REQUIS: "Le libellé est requis.",
+  MONTANT_INVALIDE: "Montant prévisionnel invalide (≥ 0).",
+  TYPE_LIGNE_REQUIS: "Choisissez Ressource ou Dépense.",
+  PHASE_PROJET_REQUISE:
+    "Une ligne de dépense doit indiquer Préparation ou Exécution.",
+  COMPTE_BUDGET_SANS_TYPE:
+    "Le compte OHADA n’a pas pu être posé pour ce type. La ligne n’est pas enregistrée.",
+  LIGNE_INTROUVABLE: "Ligne budgétaire introuvable.",
+  AXE_FINANCEMENT_REQUIS:
+    "Chaque ligne budgétaire doit appartenir à un projet ou un financement (fonds / bailleur).",
+  AXE_INTROUVABLE: "Axe projet / financement introuvable.",
+  AXE_TYPE_INVALIDE: "Type d’axe invalide pour ce rattachement.",
+  AXE_INACTIF: "Cet axe est inactif — réactivez-le ou choisissez-en un autre.",
+  PROJET_CLOS:
+    "Ce projet est clos. Le budget ne peut plus être modifié. La consultation reste ouverte.",
+  MOTIF_AVENANT_REQUIS: "Le motif de l’avenant est obligatoire.",
+  AVENANT_SANS_CHANGEMENT:
+    "Cet avenant ne change ni le montant, ni la phase, ni le projet, ni le préfixe.",
+  AVENANT_DEJA_PROPOSE:
+    "Un avenant est déjà proposé pour cette ligne. L’ancienne ligne reste en vigueur.",
+  AVENANT_INTROUVABLE: "Avenant introuvable.",
+  AVENANT_PLUS_PROPOSE: "Cet avenant n’est plus en proposition.",
+  VALIDEUR_AVENANT_REQUIS:
+    "Indiquez si l’avenant est validé par le bailleur ou par le décideur.",
+  [REFUS_AVENANT_DEPENSE]: REFUS_AVENANT_DEPENSE,
+};
 
 export async function GET(req: Request) {
   const user = await getCurrentUser();
@@ -22,22 +64,17 @@ export async function GET(req: Request) {
     return NextResponse.json({ erreur: "Aucun exercice ouvert." }, { status: 400 });
   }
   await ensureBudgetSeed(exercice.id);
-  const lignes = await listBudgetLignes(exercice.id);
-  return NextResponse.json({ exercice, lignes });
+  const [lignes, avenants] = await Promise.all([
+    listBudgetLignes(exercice.id),
+    listAvenantsBudget(exercice.id),
+  ]);
+  return NextResponse.json({ exercice, lignes, avenants });
 }
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
-  }
-  // Ordonnateur / Validateur paramètrent ; Préparateur/Vérificateur/Lecteur : lecture seule.
-  // Le budget ne bloque jamais la saisie d’écritures (contrôle uniquement ici).
-  if (!canWriteBudget(user.role)) {
-    return NextResponse.json(
-      { erreur: "Droits insuffisants pour modifier le budget." },
-      { status: 403 }
-    );
   }
   await ensureSycebnlSchema();
   const body = await req.json().catch(() => null);
@@ -48,6 +85,79 @@ export async function POST(req: Request) {
   const action = String(body?.action || "upsert");
 
   try {
+    if (action === "proposer_avenant") {
+      if (!canProposerAvenantDepense(user.role)) {
+        return NextResponse.json(
+          { erreur: "Droits insuffisants pour proposer un avenant." },
+          { status: 403 }
+        );
+      }
+      const id = await proposerAvenantDepense({
+        ligneId: String(body?.id || ""),
+        motif: String(body?.motif || ""),
+        typeLigne: body?.typeLigne ?? body?.type_ligne ?? null,
+        phaseProjet: body?.phaseProjet ?? body?.phase_projet ?? null,
+        comptePrefixe: body?.comptePrefixe || body?.compte_prefixe || null,
+        montantPrevisionnel: Number(
+          body?.montantPrevisionnel ?? body?.montant_previsionnel
+        ),
+        montantPrevisionnelUsd: Number(
+          body?.montantPrevisionnelUsd ?? body?.montant_previsionnel_usd ?? 0
+        ),
+        axeFinancementId:
+          body?.axeFinancementId ||
+          body?.axe_financement_id ||
+          body?.axeProjetId ||
+          body?.axe_projet_id ||
+          null,
+        utilisateurId: user.id,
+      });
+      const [lignes, avenants] = await Promise.all([
+        listBudgetLignes(exercice.id),
+        listAvenantsBudget(exercice.id),
+      ]);
+      return NextResponse.json({ ok: true, id, lignes, avenants }, { status: 201 });
+    }
+
+    if (action === "valider_avenant" || action === "refuser_avenant") {
+      if (!canValiderAvenantDepense(user.role)) {
+        return NextResponse.json(
+          { erreur: REFUS_VALIDATION_AVENANT },
+          { status: 403 }
+        );
+      }
+      const avenantId = String(body?.avenantId || body?.id || "");
+      if (!avenantId) {
+        return NextResponse.json({ erreur: "Identifiant requis." }, { status: 400 });
+      }
+      if (action === "valider_avenant") {
+        await validerAvenantDepense({
+          avenantId,
+          validePar: String(body?.validePar || body?.valide_par || ""),
+          utilisateurId: user.id,
+        });
+      } else {
+        await refuserAvenantDepense({
+          avenantId,
+          utilisateurId: user.id,
+        });
+      }
+      const [lignes, avenants] = await Promise.all([
+        listBudgetLignes(exercice.id),
+        listAvenantsBudget(exercice.id),
+      ]);
+      return NextResponse.json({ ok: true, lignes, avenants });
+    }
+
+    // Ordonnateur / Validateur paramètrent ; Préparateur/Vérificateur/Lecteur : lecture seule.
+    // Le budget ne bloque jamais la saisie d’écritures (contrôle uniquement ici).
+    if (!canWriteBudget(user.role)) {
+      return NextResponse.json(
+        { erreur: "Droits insuffisants pour modifier le budget." },
+        { status: 403 }
+      );
+    }
+
     if (action === "delete") {
       const id = String(body?.id || "");
       if (!id) {
@@ -80,29 +190,15 @@ export async function POST(req: Request) {
       axeType: body?.axeType || body?.axe_type || null,
       actif: body?.actif !== false,
     });
-    const lignes = await listBudgetLignes(exercice.id);
-    return NextResponse.json({ ok: true, id, lignes }, { status: 201 });
+    const [lignes, avenants] = await Promise.all([
+      listBudgetLignes(exercice.id),
+      listAvenantsBudget(exercice.id),
+    ]);
+    return NextResponse.json({ ok: true, id, lignes, avenants }, { status: 201 });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Erreur";
-    const map: Record<string, string> = {
-      LIBELLE_REQUIS: "Le libellé est requis.",
-      MONTANT_INVALIDE: "Montant prévisionnel invalide (≥ 0).",
-      TYPE_LIGNE_REQUIS: "Choisissez Ressource ou Dépense.",
-      PHASE_PROJET_REQUISE:
-        "Une ligne de dépense doit indiquer Préparation ou Exécution.",
-      COMPTE_BUDGET_SANS_TYPE:
-        "Le compte OHADA n’a pas pu être posé pour ce type. La ligne n’est pas enregistrée.",
-      LIGNE_INTROUVABLE: "Ligne budgétaire introuvable.",
-      AXE_FINANCEMENT_REQUIS:
-        "Chaque ligne budgétaire doit appartenir à un projet ou un financement (fonds / bailleur).",
-      AXE_INTROUVABLE: "Axe projet / financement introuvable.",
-      AXE_TYPE_INVALIDE: "Type d’axe invalide pour ce rattachement.",
-      AXE_INACTIF: "Cet axe est inactif — réactivez-le ou choisissez-en un autre.",
-      PROJET_CLOS:
-        "Ce projet est clos. Le budget ne peut plus être modifié. La consultation reste ouverte.",
-    };
     return NextResponse.json(
-      { erreur: map[msg] || msg },
+      { erreur: erreursBudget[msg] || msg },
       { status: 400 }
     );
   }
