@@ -1,6 +1,6 @@
 /** Règles de clôture de projet : rapport d’exécution, reliquat, choix de l’ordonnateur. */
 
-import { formatMontantDevise, roundMoney } from "./currency";
+import { formatMoneyNumber, formatMontantDevise, roundMoney } from "./currency";
 import {
   dateJourLubumbashi,
   refusEcriturePeriodeProjet,
@@ -37,7 +37,7 @@ export type ReliquatFondsCloture = {
   aReliquat: boolean;
 };
 
-export type LigneRapportCloture = {
+export type LigneRapportClotureBrute = {
   code: string;
   libelle: string;
   nature: "depense" | "produit";
@@ -47,6 +47,28 @@ export type LigneRapportCloture = {
   realiseCdf: number;
 };
 
+export type LigneRapportCloture = LigneRapportClotureBrute & {
+  disponibleUsd: number;
+  disponibleCdf: number;
+  pourcentageUsd: number | null;
+  pourcentageCdf: number | null;
+  depassementUsd: boolean;
+  depassementCdf: boolean;
+};
+
+export type TotauxSectionRapportCloture = {
+  budgetUsd: number;
+  budgetCdf: number;
+  realiseUsd: number;
+  realiseCdf: number;
+  disponibleUsd: number;
+  disponibleCdf: number;
+  pourcentageUsd: number | null;
+  pourcentageCdf: number | null;
+  depassementUsd: boolean;
+  depassementCdf: boolean;
+};
+
 export type RapportExecutionCloture = {
   titre: string;
   projetCode: string;
@@ -54,10 +76,13 @@ export type RapportExecutionCloture = {
   dateCloture: string;
   depenses: LigneRapportCloture[];
   produits: LigneRapportCloture[];
+  totauxDepenses: TotauxSectionRapportCloture;
+  totauxProduits: TotauxSectionRapportCloture;
   totalDepensesUsd: number;
   totalDepensesCdf: number;
   totalProduitsUsd: number;
   totalProduitsCdf: number;
+  depassement: boolean;
   fondsNonUtilisesUsd: number;
   fondsNonUtilisesCdf: number;
 };
@@ -147,10 +172,96 @@ export function messageConfirmationClotureProjet(code: string) {
   return `clôturer le projet ${code}`;
 }
 
+/** Même seuil que l’alerte de saisie : au-delà de 0,009, le réalisé dépasse le budget. */
+const SEUIL_DEPASSEMENT = 0.009;
+
+export function pourcentageExecutionBudget(
+  budget: number,
+  realise: number
+): number | null {
+  const prevu = roundMoney(budget);
+  const fait = roundMoney(realise);
+  if (prevu !== 0) return roundMoney((fait / prevu) * 100);
+  if (fait !== 0) return null;
+  return 0;
+}
+
+export function depasseBudget(budget: number, realise: number): boolean {
+  return roundMoney(realise) > roundMoney(budget) + SEUIL_DEPASSEMENT;
+}
+
+export function completerLigneRapportCloture(
+  ligne: LigneRapportClotureBrute
+): LigneRapportCloture {
+  const budgetUsd = roundMoney(Number(ligne.budgetUsd || 0));
+  const budgetCdf = roundMoney(Number(ligne.budgetCdf || 0));
+  const realiseUsd = roundMoney(Number(ligne.realiseUsd || 0));
+  const realiseCdf = roundMoney(Number(ligne.realiseCdf || 0));
+  return {
+    code: String(ligne.code || ""),
+    libelle: String(ligne.libelle || ""),
+    nature: ligne.nature === "produit" ? "produit" : "depense",
+    budgetUsd,
+    budgetCdf,
+    realiseUsd,
+    realiseCdf,
+    disponibleUsd: roundMoney(budgetUsd - realiseUsd),
+    disponibleCdf: roundMoney(budgetCdf - realiseCdf),
+    pourcentageUsd: pourcentageExecutionBudget(budgetUsd, realiseUsd),
+    pourcentageCdf: pourcentageExecutionBudget(budgetCdf, realiseCdf),
+    depassementUsd: depasseBudget(budgetUsd, realiseUsd),
+    depassementCdf: depasseBudget(budgetCdf, realiseCdf),
+  };
+}
+
+export function totauxSectionRapportCloture(
+  lignes: LigneRapportCloture[]
+): TotauxSectionRapportCloture {
+  const budgetUsd = roundMoney(
+    lignes.reduce((s, l) => s + Number(l.budgetUsd || 0), 0)
+  );
+  const budgetCdf = roundMoney(
+    lignes.reduce((s, l) => s + Number(l.budgetCdf || 0), 0)
+  );
+  const realiseUsd = roundMoney(
+    lignes.reduce((s, l) => s + Number(l.realiseUsd || 0), 0)
+  );
+  const realiseCdf = roundMoney(
+    lignes.reduce((s, l) => s + Number(l.realiseCdf || 0), 0)
+  );
+  return {
+    budgetUsd,
+    budgetCdf,
+    realiseUsd,
+    realiseCdf,
+    disponibleUsd: roundMoney(budgetUsd - realiseUsd),
+    disponibleCdf: roundMoney(budgetCdf - realiseCdf),
+    pourcentageUsd: pourcentageExecutionBudget(budgetUsd, realiseUsd),
+    pourcentageCdf: pourcentageExecutionBudget(budgetCdf, realiseCdf),
+    depassementUsd: depasseBudget(budgetUsd, realiseUsd),
+    depassementCdf: depasseBudget(budgetCdf, realiseCdf),
+  };
+}
+
+export function libelleDepassementRapport(
+  usd: boolean,
+  cdf: boolean
+): string {
+  if (usd && cdf) return "Dépassement USD et CDF";
+  if (usd) return "Dépassement USD";
+  if (cdf) return "Dépassement CDF";
+  return "";
+}
+
+export function formatPourcentageRapport(p: number | null | undefined): string {
+  if (p == null || !Number.isFinite(Number(p))) return "—";
+  return `${formatMoneyNumber(p)} %`;
+}
+
 function ligneVide(
   nature: "depense" | "produit",
   libelle: string
-): LigneRapportCloture {
+): LigneRapportClotureBrute {
   return {
     code: "",
     libelle,
@@ -166,31 +277,30 @@ export function construireRapportExecutionCloture(opts: {
   projetCode: string;
   projetLibelle: string;
   dateCloture: string;
-  depenses: LigneRapportCloture[];
-  produits: LigneRapportCloture[];
+  depenses: LigneRapportClotureBrute[];
+  produits: LigneRapportClotureBrute[];
   fondsNonUtilisesUsd: number;
   fondsNonUtilisesCdf: number;
 }): RapportExecutionCloture {
-  const depenses =
+  const depenses = (
     opts.depenses.length > 0
       ? opts.depenses
-      : [ligneVide("depense", "Aucune dépense comptabilisée")];
-  const produits =
+      : [ligneVide("depense", "Aucune dépense comptabilisée")]
+  ).map(completerLigneRapportCloture);
+  const produits = (
     opts.produits.length > 0
       ? opts.produits
-      : [ligneVide("produit", "Aucun produit comptabilisé")];
-  const totalDepensesUsd = roundMoney(
-    depenses.reduce((s, l) => s + Number(l.realiseUsd || 0), 0)
-  );
-  const totalDepensesCdf = roundMoney(
-    depenses.reduce((s, l) => s + Number(l.realiseCdf || 0), 0)
-  );
-  const totalProduitsUsd = roundMoney(
-    produits.reduce((s, l) => s + Number(l.realiseUsd || 0), 0)
-  );
-  const totalProduitsCdf = roundMoney(
-    produits.reduce((s, l) => s + Number(l.realiseCdf || 0), 0)
-  );
+      : [ligneVide("produit", "Aucun produit comptabilisé")]
+  ).map(completerLigneRapportCloture);
+  const totauxDepenses = totauxSectionRapportCloture(depenses);
+  const totauxProduits = totauxSectionRapportCloture(produits);
+  const depassement =
+    depenses.some((l) => l.depassementUsd || l.depassementCdf) ||
+    produits.some((l) => l.depassementUsd || l.depassementCdf) ||
+    totauxDepenses.depassementUsd ||
+    totauxDepenses.depassementCdf ||
+    totauxProduits.depassementUsd ||
+    totauxProduits.depassementCdf;
   return {
     titre: "Rapport d’exécution en dépenses et produits",
     projetCode: opts.projetCode,
@@ -198,20 +308,38 @@ export function construireRapportExecutionCloture(opts: {
     dateCloture: opts.dateCloture,
     depenses,
     produits,
-    totalDepensesUsd,
-    totalDepensesCdf,
-    totalProduitsUsd,
-    totalProduitsCdf,
+    totauxDepenses,
+    totauxProduits,
+    totalDepensesUsd: totauxDepenses.realiseUsd,
+    totalDepensesCdf: totauxDepenses.realiseCdf,
+    totalProduitsUsd: totauxProduits.realiseUsd,
+    totalProduitsCdf: totauxProduits.realiseCdf,
+    depassement,
     fondsNonUtilisesUsd: roundMoney(opts.fondsNonUtilisesUsd),
     fondsNonUtilisesCdf: roundMoney(opts.fondsNonUtilisesCdf),
   };
 }
 
+/** Recalcule disponible, pourcentage et dépassement d’un rapport déjà enregistré. */
+export function normaliserRapportExecutionCloture(
+  rapport: RapportExecutionCloture
+): RapportExecutionCloture {
+  return construireRapportExecutionCloture({
+    projetCode: rapport.projetCode,
+    projetLibelle: rapport.projetLibelle,
+    dateCloture: rapport.dateCloture,
+    depenses: rapport.depenses || [],
+    produits: rapport.produits || [],
+    fondsNonUtilisesUsd: rapport.fondsNonUtilisesUsd,
+    fondsNonUtilisesCdf: rapport.fondsNonUtilisesCdf,
+  });
+}
+
 export function lignesRapportDepuisSoldes(
   soldes: SoldeClotureProjet[]
-): { depenses: LigneRapportCloture[]; produits: LigneRapportCloture[] } {
-  const depensesMap = new Map<string, LigneRapportCloture>();
-  const produitsMap = new Map<string, LigneRapportCloture>();
+): { depenses: LigneRapportClotureBrute[]; produits: LigneRapportClotureBrute[] } {
+  const depensesMap = new Map<string, LigneRapportClotureBrute>();
+  const produitsMap = new Map<string, LigneRapportClotureBrute>();
   for (const s of soldes) {
     const n = String(s.numero || "");
     const nature: "depense" | "produit" | null = /^6/.test(n)
@@ -238,7 +366,7 @@ export function lignesRapportDepuisSoldes(
     else actuel.realiseCdf = roundMoney(actuel.realiseCdf + montant);
     map.set(n, actuel);
   }
-  const tri = (a: LigneRapportCloture, b: LigneRapportCloture) =>
+  const tri = (a: LigneRapportClotureBrute, b: LigneRapportClotureBrute) =>
     a.code.localeCompare(b.code);
   return {
     depenses: [...depensesMap.values()].sort(tri),
@@ -255,10 +383,16 @@ export function lignesCsvRapportExecutionCloture(
     "libelle",
     "budget_usd",
     "realise_usd",
+    "disponible_usd",
+    "pourcentage_usd",
     "budget_cdf",
     "realise_cdf",
+    "disponible_cdf",
+    "pourcentage_cdf",
+    "signalement",
   ];
   const lignes: string[][] = [];
+  const normalise = normaliserRapportExecutionCloture(rapport);
   const pousser = (section: string, l: LigneRapportCloture) => {
     lignes.push([
       section,
@@ -266,39 +400,69 @@ export function lignesCsvRapportExecutionCloture(
       l.libelle,
       formatMontantDevise(l.budgetUsd, "USD"),
       formatMontantDevise(l.realiseUsd, "USD"),
+      formatMontantDevise(l.disponibleUsd, "USD"),
+      formatPourcentageRapport(l.pourcentageUsd),
       formatMontantDevise(l.budgetCdf, "CDF"),
       formatMontantDevise(l.realiseCdf, "CDF"),
+      formatMontantDevise(l.disponibleCdf, "CDF"),
+      formatPourcentageRapport(l.pourcentageCdf),
+      libelleDepassementRapport(l.depassementUsd, l.depassementCdf),
     ]);
   };
-  for (const l of rapport.produits) pousser("produit", l);
-  lignes.push([
-    "total_produits",
-    "",
-    "Total produits",
-    formatMontantDevise(0, "USD"),
-    formatMontantDevise(rapport.totalProduitsUsd, "USD"),
-    formatMontantDevise(0, "CDF"),
-    formatMontantDevise(rapport.totalProduitsCdf, "CDF"),
-  ]);
-  for (const l of rapport.depenses) pousser("depense", l);
-  lignes.push([
-    "total_depenses",
-    "",
-    "Total dépenses",
-    formatMontantDevise(0, "USD"),
-    formatMontantDevise(rapport.totalDepensesUsd, "USD"),
-    formatMontantDevise(0, "CDF"),
-    formatMontantDevise(rapport.totalDepensesCdf, "CDF"),
-  ]);
+  const pousserTotal = (
+    section: string,
+    libelle: string,
+    totaux: TotauxSectionRapportCloture
+  ) => {
+    lignes.push([
+      section,
+      "",
+      libelle,
+      formatMontantDevise(totaux.budgetUsd, "USD"),
+      formatMontantDevise(totaux.realiseUsd, "USD"),
+      formatMontantDevise(totaux.disponibleUsd, "USD"),
+      formatPourcentageRapport(totaux.pourcentageUsd),
+      formatMontantDevise(totaux.budgetCdf, "CDF"),
+      formatMontantDevise(totaux.realiseCdf, "CDF"),
+      formatMontantDevise(totaux.disponibleCdf, "CDF"),
+      formatPourcentageRapport(totaux.pourcentageCdf),
+      libelleDepassementRapport(totaux.depassementUsd, totaux.depassementCdf),
+    ]);
+  };
+  for (const l of normalise.produits) pousser("produit", l);
+  pousserTotal("total_produits", "Total produits", normalise.totauxProduits);
+  for (const l of normalise.depenses) pousser("depense", l);
+  pousserTotal("total_depenses", "Total dépenses", normalise.totauxDepenses);
   lignes.push([
     "fonds_non_utilises",
     "",
     "Fonds non utilisés",
     formatMontantDevise(0, "USD"),
-    formatMontantDevise(rapport.fondsNonUtilisesUsd, "USD"),
+    formatMontantDevise(normalise.fondsNonUtilisesUsd, "USD"),
+    formatMontantDevise(0, "USD"),
+    "",
     formatMontantDevise(0, "CDF"),
-    formatMontantDevise(rapport.fondsNonUtilisesCdf, "CDF"),
+    formatMontantDevise(normalise.fondsNonUtilisesCdf, "CDF"),
+    formatMontantDevise(0, "CDF"),
+    "",
+    "",
   ]);
+  if (normalise.depassement) {
+    lignes.push([
+      "depassement",
+      "",
+      "Dépassement budgétaire signalé. La clôture n’est pas bloquée. Aucune pièce n’est écrite pour ce motif.",
+      formatMontantDevise(0, "USD"),
+      formatMontantDevise(0, "USD"),
+      formatMontantDevise(0, "USD"),
+      "",
+      formatMontantDevise(0, "CDF"),
+      formatMontantDevise(0, "CDF"),
+      formatMontantDevise(0, "CDF"),
+      "",
+      "Dépassement budgétaire",
+    ]);
+  }
   return { entetes, lignes };
 }
 

@@ -16,6 +16,7 @@ import {
   construireRapportExecutionCloture,
   isChoixFondsCloture,
   lignesRapportDepuisSoldes,
+  normaliserRapportExecutionCloture,
   messageConfirmationClotureProjet,
   refusProjetCibleTransfert,
   reliquatDepuisFonds,
@@ -23,7 +24,7 @@ import {
   type ChoixFondsCloture,
   type ClotureEnregistree,
   type EtatClotureProjet,
-  type LigneRapportCloture,
+  type LigneRapportClotureBrute,
   type PieceProposeeCloture,
   type ProjetCibleCloture,
   type RapportExecutionCloture,
@@ -73,7 +74,7 @@ async function lireClotureEnregistree(
     : [];
   const rapport =
     row.rapport && typeof row.rapport === "object"
-      ? (row.rapport as RapportExecutionCloture)
+      ? normaliserRapportExecutionCloture(row.rapport as RapportExecutionCloture)
       : null;
   return {
     dateCloture: row.date_cloture,
@@ -135,8 +136,8 @@ async function construireRapportProjet(opts: {
   reliquatUsd: number;
   reliquatCdf: number;
 }): Promise<RapportExecutionCloture> {
-  let depenses: LigneRapportCloture[] = [];
-  let produits: LigneRapportCloture[] = [];
+  let depenses: LigneRapportClotureBrute[] = [];
+  let produits: LigneRapportClotureBrute[] = [];
   try {
     const exec = await getExecutionBudgetaire({
       axeProjetId: opts.axeId,
@@ -145,7 +146,7 @@ async function construireRapportProjet(opts: {
       strictDates: true,
     });
     for (const l of exec.lignes) {
-      const ligne: LigneRapportCloture = {
+      const ligne: LigneRapportClotureBrute = {
         code: l.code,
         libelle: l.libelle,
         nature: l.type_ligne === "ressource" ? "produit" : "depense",

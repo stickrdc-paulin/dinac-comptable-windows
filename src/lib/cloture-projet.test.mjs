@@ -61,6 +61,12 @@ test("rapport de clôture : dépenses et produits, 0,00 USD puis CDF", () => {
   const iUsd = csv.indexOf("budget_usd");
   const iCdf = csv.indexOf("budget_cdf");
   assert.ok(iUsd >= 0 && iCdf > iUsd);
+  assert.equal(rapport.depenses[0].disponibleUsd, 0);
+  assert.equal(rapport.depenses[0].pourcentageUsd, 100);
+  assert.equal(rapport.depenses[0].depassementUsd, false);
+  assert.equal(rapport.depassement, false);
+  assert.match(csv, /disponible_usd/);
+  assert.match(csv, /100,00 %/);
 });
 
 test("rapport vide : totaux 0,00, rapport quand même produit", () => {
@@ -229,9 +235,140 @@ test("CSV : un libellé avec point-virgule reste une seule cellule", () => {
   const depense = brut.lignes.find((l) => l[0] === "depense");
   assert.ok(depense);
   assert.equal(depense[2], "Achat; panneaux\nLumumba");
-  assert.equal(depense.length, 7);
+  assert.equal(depense.length, 12);
   const csv = csvRapportExecutionCloture(rapport);
   assert.match(csv, /"Achat; panneaux\nLumumba"/);
+});
+
+test("dépassement : ligne signalée, disponible négatif, sans pièce", () => {
+  const rapport = construireRapportExecutionCloture({
+    projetCode: "PRJ-DEP",
+    projetLibelle: "Dépassement",
+    dateCloture: "2026-12-29",
+    depenses: [
+      {
+        code: "RH",
+        libelle: "Rémunération",
+        nature: "depense",
+        budgetUsd: 1500,
+        budgetCdf: 0,
+        realiseUsd: 1550,
+        realiseCdf: 0,
+      },
+      {
+        code: "ACH",
+        libelle: "Achat",
+        nature: "depense",
+        budgetUsd: 2500,
+        budgetCdf: 0,
+        realiseUsd: 2400,
+        realiseCdf: 0,
+      },
+    ],
+    produits: [
+      {
+        code: "RES",
+        libelle: "Ressource",
+        nature: "produit",
+        budgetUsd: 5000,
+        budgetCdf: 0,
+        realiseUsd: 5000,
+        realiseCdf: 0,
+      },
+    ],
+    fondsNonUtilisesUsd: 0,
+    fondsNonUtilisesCdf: 0,
+  });
+  const rh = rapport.depenses.find((l) => l.code === "RH");
+  assert.ok(rh);
+  assert.equal(rh.disponibleUsd, -50);
+  assert.equal(rh.pourcentageUsd, 103.33);
+  assert.equal(rh.depassementUsd, true);
+  assert.equal(rh.depassementCdf, false);
+  assert.equal(rapport.totauxDepenses.budgetUsd, 4000);
+  assert.equal(rapport.totauxDepenses.realiseUsd, 3950);
+  assert.equal(rapport.totauxDepenses.disponibleUsd, 50);
+  assert.equal(rapport.totauxDepenses.depassementUsd, false);
+  assert.equal(rapport.depassement, true);
+  const csv = csvRapportExecutionCloture(rapport);
+  assert.match(csv, /-50,00 USD/);
+  assert.match(csv, /103,33 %/);
+  assert.match(csv, /Dépassement USD/);
+  assert.match(csv, /Dépassement budgétaire signalé/);
+  const pieces = construirePiecesChoixFonds({
+    choix: null,
+    fondsNonConsommes: fondsZero,
+    tresorerie: treso,
+    projetSourceId: "src",
+  });
+  assert.equal(pieces.pieces.length, 0);
+});
+
+test("dépassement du total des dépenses, même si une ligne reste sous le budget", () => {
+  const rapport = construireRapportExecutionCloture({
+    projetCode: "PRJ-TOT",
+    projetLibelle: "Total",
+    dateCloture: "2026-12-29",
+    depenses: [
+      {
+        code: "RH",
+        libelle: "Rémunération",
+        nature: "depense",
+        budgetUsd: 1000,
+        budgetCdf: 0,
+        realiseUsd: 1200,
+        realiseCdf: 0,
+      },
+      {
+        code: "ACH",
+        libelle: "Achat",
+        nature: "depense",
+        budgetUsd: 1000,
+        budgetCdf: 0,
+        realiseUsd: 900,
+        realiseCdf: 0,
+      },
+    ],
+    produits: [],
+    fondsNonUtilisesUsd: 0,
+    fondsNonUtilisesCdf: 0,
+  });
+  assert.equal(rapport.totauxDepenses.depassementUsd, true);
+  assert.equal(rapport.totauxDepenses.disponibleUsd, -100);
+  assert.equal(rapport.totauxDepenses.pourcentageUsd, 105);
+  const csv = lignesCsvRapportExecutionCloture(rapport);
+  const total = csv.lignes.find((l) => l[0] === "total_depenses");
+  assert.ok(total);
+  assert.equal(total[11], "Dépassement USD");
+});
+
+test("budget 0,00 et réalisé : dépassement, pourcentage indisponible", () => {
+  const rapport = construireRapportExecutionCloture({
+    projetCode: "PRJ-ZERO",
+    projetLibelle: "Zéro",
+    dateCloture: "2026-12-29",
+    depenses: [
+      {
+        code: "MEN",
+        libelle: "Menues dépenses",
+        nature: "depense",
+        budgetUsd: 0,
+        budgetCdf: 0,
+        realiseUsd: 50,
+        realiseCdf: 0,
+      },
+    ],
+    produits: [],
+    fondsNonUtilisesUsd: 0,
+    fondsNonUtilisesCdf: 0,
+  });
+  assert.equal(rapport.depenses[0].depassementUsd, true);
+  assert.equal(rapport.depenses[0].disponibleUsd, -50);
+  assert.equal(rapport.depenses[0].pourcentageUsd, null);
+  assert.equal(rapport.depenses[0].pourcentageCdf, 0);
+  const csv = csvRapportExecutionCloture(rapport);
+  assert.match(csv, /0,00 USD/);
+  assert.match(csv, /—/);
 });
 
 test("transfert : projet cible hors période ou clos est refusé avant écriture", () => {

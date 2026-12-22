@@ -9,26 +9,34 @@ import { formatMontantDevise, formatPaireMontants } from "@/lib/currency";
 import {
   CHOIX_FONDS_CLOTURE,
   construirePiecesChoixFonds,
+  formatPourcentageRapport,
+  libelleDepassementRapport,
   lignesCsvRapportExecutionCloture,
+  normaliserRapportExecutionCloture,
   type ChoixFondsCloture,
   type EtatClotureProjet,
   type LigneRapportCloture,
+  type TotauxSectionRapportCloture,
 } from "@/lib/cloture-projet";
 
 function money(n: number, devise: "USD" | "CDF") {
   return formatMontantDevise(n, devise);
 }
 
+function styleDepassement(usd: boolean, cdf: boolean) {
+  return usd || cdf
+    ? { background: "#fde8e8", fontWeight: 650 as const }
+    : undefined;
+}
+
 function TableauRapport({
   titre,
   lignes,
-  totalUsd,
-  totalCdf,
+  totaux,
 }: {
   titre: string;
   lignes: LigneRapportCloture[];
-  totalUsd: number;
-  totalCdf: number;
+  totaux: TotauxSectionRapportCloture;
 }) {
   const tri = useTriTableau(lignes, (l, cle) => {
     switch (cle) {
@@ -40,14 +48,28 @@ function TableauRapport({
         return l.budgetUsd;
       case "realiseUsd":
         return l.realiseUsd;
+      case "disponibleUsd":
+        return l.disponibleUsd;
+      case "pourcentageUsd":
+        return l.pourcentageUsd ?? Number.NEGATIVE_INFINITY;
       case "budgetCdf":
         return l.budgetCdf;
       case "realiseCdf":
         return l.realiseCdf;
+      case "disponibleCdf":
+        return l.disponibleCdf;
+      case "pourcentageCdf":
+        return l.pourcentageCdf ?? Number.NEGATIVE_INFINITY;
+      case "signalement":
+        return libelleDepassementRapport(l.depassementUsd, l.depassementCdf);
       default:
         return "";
     }
   });
+  const signalTotal = libelleDepassementRapport(
+    totaux.depassementUsd,
+    totaux.depassementCdf
+  );
   return (
     <>
       <h3>{titre}</h3>
@@ -58,33 +80,59 @@ function TableauRapport({
             <ThTri cle="libelle" tri={tri.tri} onTri={tri.changerTri}>Libellé</ThTri>
             <ThTri cle="budgetUsd" tri={tri.tri} onTri={tri.changerTri} className="num">Budget USD</ThTri>
             <ThTri cle="realiseUsd" tri={tri.tri} onTri={tri.changerTri} className="num">Réalisé USD</ThTri>
+            <ThTri cle="disponibleUsd" tri={tri.tri} onTri={tri.changerTri} className="num">Disponible USD</ThTri>
+            <ThTri cle="pourcentageUsd" tri={tri.tri} onTri={tri.changerTri} className="num">% USD</ThTri>
             <ThTri cle="budgetCdf" tri={tri.tri} onTri={tri.changerTri} className="num">Budget CDF</ThTri>
             <ThTri cle="realiseCdf" tri={tri.tri} onTri={tri.changerTri} className="num">Réalisé CDF</ThTri>
+            <ThTri cle="disponibleCdf" tri={tri.tri} onTri={tri.changerTri} className="num">Disponible CDF</ThTri>
+            <ThTri cle="pourcentageCdf" tri={tri.tri} onTri={tri.changerTri} className="num">% CDF</ThTri>
+            <ThTri cle="signalement" tri={tri.tri} onTri={tri.changerTri}>Signalement</ThTri>
           </tr>
         </thead>
         <tbody>
-          {tri.lignesTriees.map((l, i) => (
-            <tr key={`${l.code}-${l.libelle}-${i}`}>
-              <td>{l.code || "—"}</td>
-              <td>{l.libelle}</td>
-              <td className="num">{money(l.budgetUsd, "USD")}</td>
-              <td className="num">{money(l.realiseUsd, "USD")}</td>
-              <td className="num">{money(l.budgetCdf, "CDF")}</td>
-              <td className="num">{money(l.realiseCdf, "CDF")}</td>
-            </tr>
-          ))}
-          <tr>
+          {tri.lignesTriees.map((l, i) => {
+            const signal = libelleDepassementRapport(
+              l.depassementUsd,
+              l.depassementCdf
+            );
+            return (
+              <tr
+                key={`${l.code}-${l.libelle}-${i}`}
+                style={styleDepassement(l.depassementUsd, l.depassementCdf)}
+              >
+                <td>{l.code || "—"}</td>
+                <td>{l.libelle}</td>
+                <td className="num">{money(l.budgetUsd, "USD")}</td>
+                <td className="num">{money(l.realiseUsd, "USD")}</td>
+                <td className="num">{money(l.disponibleUsd, "USD")}</td>
+                <td className="num">{formatPourcentageRapport(l.pourcentageUsd)}</td>
+                <td className="num">{money(l.budgetCdf, "CDF")}</td>
+                <td className="num">{money(l.realiseCdf, "CDF")}</td>
+                <td className="num">{money(l.disponibleCdf, "CDF")}</td>
+                <td className="num">{formatPourcentageRapport(l.pourcentageCdf)}</td>
+                <td>{signal || "—"}</td>
+              </tr>
+            );
+          })}
+          <tr style={styleDepassement(totaux.depassementUsd, totaux.depassementCdf)}>
             <td />
             <td>
               <strong>Total</strong>
             </td>
-            <td className="num">{money(0, "USD")}</td>
+            <td className="num">{money(totaux.budgetUsd, "USD")}</td>
             <td className="num">
-              <strong>{money(totalUsd, "USD")}</strong>
+              <strong>{money(totaux.realiseUsd, "USD")}</strong>
             </td>
-            <td className="num">{money(0, "CDF")}</td>
+            <td className="num">{money(totaux.disponibleUsd, "USD")}</td>
+            <td className="num">{formatPourcentageRapport(totaux.pourcentageUsd)}</td>
+            <td className="num">{money(totaux.budgetCdf, "CDF")}</td>
             <td className="num">
-              <strong>{money(totalCdf, "CDF")}</strong>
+              <strong>{money(totaux.realiseCdf, "CDF")}</strong>
+            </td>
+            <td className="num">{money(totaux.disponibleCdf, "CDF")}</td>
+            <td className="num">{formatPourcentageRapport(totaux.pourcentageCdf)}</td>
+            <td>
+              <strong>{signalTotal || "—"}</strong>
             </td>
           </tr>
         </tbody>
@@ -170,10 +218,16 @@ export function ClotureProjetClient({
     }).pieces;
   }, [choix, etat, projetCibleId]);
 
+  const rapport = useMemo(
+    () =>
+      etat.rapport ? normaliserRapportExecutionCloture(etat.rapport) : null,
+    [etat.rapport]
+  );
+
   const csvRapport = useMemo(() => {
-    if (!etat.rapport) return { entetes: [] as string[], lignes: [] as string[][] };
-    return lignesCsvRapportExecutionCloture(etat.rapport);
-  }, [etat.rapport]);
+    if (!rapport) return { entetes: [] as string[], lignes: [] as string[][] };
+    return lignesCsvRapportExecutionCloture(rapport);
+  }, [rapport]);
 
   async function charger(id: string, date: string) {
     const res = await fetch(
@@ -220,7 +274,6 @@ export function ClotureProjetClient({
     }
   }
 
-  const rapport = etat.rapport;
   const besoinChoix = Boolean(etat.projet && !etat.projet.clos && etat.reliquat.aReliquat);
 
   return (
@@ -282,8 +335,16 @@ export function ClotureProjetClient({
           </p>
           <p className="muted">
             Montants natifs, USD puis CDF. Aucune conversion. Les zéros
-            s’affichent 0,00 avec la devise.
+            s’affichent 0,00 avec la devise. Disponible = budget − réalisé.
+            Pourcentage = réalisé / budget.
           </p>
+          {rapport.depassement ? (
+            <p>
+              <strong>Dépassement budgétaire.</strong> Le réalisé dépasse le
+              budget sur au moins une ligne ou un total. La clôture n’est pas
+              bloquée. Aucune pièce n’est écrite pour ce motif.
+            </p>
+          ) : null}
           <p className="no-print">
             <BoutonImprimer label="Imprimer le rapport" />{" "}
             <BoutonCsv
@@ -296,14 +357,12 @@ export function ClotureProjetClient({
           <TableauRapport
             titre="Produits"
             lignes={rapport.produits}
-            totalUsd={rapport.totalProduitsUsd}
-            totalCdf={rapport.totalProduitsCdf}
+            totaux={rapport.totauxProduits}
           />
           <TableauRapport
             titre="Dépenses"
             lignes={rapport.depenses}
-            totalUsd={rapport.totalDepensesUsd}
-            totalCdf={rapport.totalDepensesCdf}
+            totaux={rapport.totauxDepenses}
           />
           <p>
             Fonds non utilisés :{" "}

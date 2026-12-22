@@ -13,6 +13,10 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.123 — 22 déc. 2026
+- Rapport de clôture de projet : chaque ligne et chaque total affichent budget, réalisé, disponible et pourcentage, USD puis CDF. Montants 0,00 avec la devise. Si le réalisé dépasse le budget, la ligne et le total le signalent. La clôture n’est pas bloquée. Aucune pièce n’est écrite pour ce motif. Le choix de l’ordonnateur sur les fonds non utilisés est inchangé.
+- Web seulement. Part de la 0.1.122. `main` n’est pas fusionné. Rien n’est publié. Les données live ne sont pas modifiées.
+
 ### 0.1.122 — 22 déc. 2026
 - Clôture de projet : le logiciel produit le rapport d’exécution en dépenses et produits. Le rapport est consultable, exportable en CSV et imprimable. Montants natifs, 0,00 avec USD puis CDF, sans conversion.
 - S’il reste des fonds non utilisés sur 162000 ou 462000, l’ordonnateur choisit le retour au bailleur, la réaffectation aux fonds propres avec accord du bailleur, ou le transfert vers un autre projet. Le passage automatique vers 165000 n’est plus proposé.
