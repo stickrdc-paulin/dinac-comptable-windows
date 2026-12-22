@@ -1250,9 +1250,12 @@ export function RhClient({
                   — <strong>Sorties de trésorerie</strong>, opération{" "}
                   <strong>Paiement</strong> :
                   salaire CDF payable en USD (ou mixte) si les fonds sont
-                  disponibles, au taux direction, sans 776. La pièce doit porter
-                  le projet, la ligne et la devise du salaire, ou les deux devises
-                  en cas de paiement mixte.
+                  disponibles, au taux direction, sans 776. L’ordonnateur et le
+                  validateur posent et lient le paiement. Le préparateur ne le
+                  fait pas. La pièce de projet porte le projet de la fiche. La
+                  pièce du personnel de l’organisation reste sans projet. La
+                  ligne et la devise du salaire restent obligatoires, ou les deux
+                  devises en cas de paiement mixte.
                 </p>
                 <form className="grid-form" onSubmit={lierEcriture}>
                   <label>

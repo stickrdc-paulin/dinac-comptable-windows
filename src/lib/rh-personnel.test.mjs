@@ -7,6 +7,7 @@ import {
   pieceSalaireOrganisation,
   refusPaiementPersonnel,
   refusPaiementsMelanges,
+  REFUS_POSE_PAIEMENT_ORGANISATION,
 } from "./rh-personnel.ts";
 
 test("sans projet, l’affectation est le personnel de l’organisation", () => {
@@ -92,6 +93,12 @@ test("le paiement d’organisation n’est pas imputé à un projet", () => {
     ),
     /organisation/
   );
+});
+
+test("le refus de pose du personnel d’organisation nomme l’ordonnateur et le validateur", () => {
+  assert.match(REFUS_POSE_PAIEMENT_ORGANISATION, /ordonnateur/);
+  assert.match(REFUS_POSE_PAIEMENT_ORGANISATION, /validateur/);
+  assert.match(REFUS_POSE_PAIEMENT_ORGANISATION, /préparateur/);
 });
 
 test("un paiement ne mélange pas deux affectations", () => {

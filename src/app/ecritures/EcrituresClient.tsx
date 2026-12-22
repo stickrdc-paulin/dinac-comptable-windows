@@ -2063,7 +2063,9 @@ export function EcrituresClient({
                   }}
                 >
                   <option value="">— choisir un projet —</option>
-                  <option value="__organisation__">Personnel de l’organisation</option>
+                  {peutEcrireDirect ? (
+                    <option value="__organisation__">Personnel de l’organisation</option>
+                  ) : null}
                   {axesProjet.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.code} — {a.libelle}

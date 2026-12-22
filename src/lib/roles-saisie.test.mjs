@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   canEcrireDirectement,
+  canPayerPersonnelOrganisation,
   canSaisirEcritures,
   canValiderBrouillard,
   canValiderPaie,
@@ -24,6 +25,14 @@ test("seul l’ordonnateur et le validateur valident le brouillard et la paie", 
   assert.equal(canValiderPaie("saisie"), false);
   assert.equal(canValiderPaie("validateur"), true);
   assert.equal(canValiderPaie("consultation"), false);
+});
+
+test("l’ordonnateur et le validateur paient le personnel de l’organisation, pas le préparateur", () => {
+  assert.equal(canPayerPersonnelOrganisation("administrateur"), true);
+  assert.equal(canPayerPersonnelOrganisation("validateur"), true);
+  assert.equal(canPayerPersonnelOrganisation("saisie"), false);
+  assert.equal(canPayerPersonnelOrganisation("tresorerie"), false);
+  assert.equal(canPayerPersonnelOrganisation("consultation"), false);
 });
 
 test("le lecteur et le vérificateur ne saisissent pas", () => {

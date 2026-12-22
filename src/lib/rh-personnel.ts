@@ -25,6 +25,9 @@ export function personnelVisible(
   return ids.includes(id);
 }
 
+export const REFUS_POSE_PAIEMENT_ORGANISATION =
+  "Le paiement du personnel de l’organisation est réservé à l’ordonnateur et au validateur. Le préparateur ne le pose pas.";
+
 /** Pièce de salaire sans projet : trésorerie et comptes 641 ou 421. */
 export function pieceSalaireOrganisation(opts: {
   axeProjetId?: string | null;

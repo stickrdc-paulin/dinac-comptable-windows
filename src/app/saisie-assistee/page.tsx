@@ -21,6 +21,7 @@ import {
   sqlPieceProjetAutorise,
 } from "@/lib/droits-projets";
 import { listProjetBailleurs } from "@/lib/projet-bailleurs";
+import { completerComptesBrouillard } from "@/lib/saisie-assistee-db";
 import { lirePrefillSaisie } from "@/lib/relances-suivi";
 import { SaisieAssisteeClient } from "./SaisieAssisteeClient";
 
@@ -269,8 +270,9 @@ export default async function SaisieAssisteePage({
     ]);
 
   const axesVisibles = filtrerAxesProjet(axes.rows, projetsAutorises);
+  const brouillardComplet = await completerComptesBrouillard(brouillard.rows);
   const brouillardVisible = filtrerBrouillardPourProjets(
-    brouillard.rows,
+    brouillardComplet,
     projetsAutorises
   );
 
@@ -333,7 +335,7 @@ export default async function SaisieAssisteePage({
           (a) => a.type_axe === "projet" && !a.clos
         )}
         budgetLignes={budgetLignes
-          .filter((l) => l.actif && l.axe_projet_id)
+          .filter((l) => l.actif)
           .map((l) => ({
             id: l.id,
             code: l.code,

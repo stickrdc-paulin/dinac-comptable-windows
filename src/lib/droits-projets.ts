@@ -13,6 +13,7 @@ export {
   ecritureVisiblePourProjets,
   filtrerAxesProjet,
   filtrerBrouillardPourProjets,
+  pieceSalaireOrganisationVisible,
   projetAutorise,
   roleLimiteAuxProjets,
   salaireSuiviVisible,

@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
-import { insererBrouillard } from "@/lib/saisie-assistee-db";
+import {
+  completerComptesBrouillard,
+  insererBrouillard,
+} from "@/lib/saisie-assistee-db";
 import { erreurJson, exigerJournalSaisie, exigerSaisie, lirePiece } from "@/lib/saisie-assistee-api";
 import { alerteDepassementBudget } from "@/lib/budget-saisie";
 import {
@@ -22,11 +25,11 @@ export async function GET(req: Request) {
      ORDER BY date_ecriture, cree_le`
   );
   const ids = await idsProjetsRestriction();
+  const lignes = await completerComptesBrouillard(
+    res.rows as { lignes?: { axeProjetId?: string | null; axe_projet_id?: string | null }[] }[]
+  );
   return NextResponse.json({
-    brouillard: filtrerBrouillardPourProjets(
-      res.rows as { lignes?: { axeProjetId?: string | null; axe_projet_id?: string | null }[] }[],
-      ids
-    ),
+    brouillard: filtrerBrouillardPourProjets(lignes, ids),
   });
 }
 

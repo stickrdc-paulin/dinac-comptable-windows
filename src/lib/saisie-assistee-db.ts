@@ -6,13 +6,20 @@ import { assertSaisieProjetBailleur } from "./projet-bailleurs";
 import { assertEcriturePeriodeProjet } from "./projet-periode-db";
 import { assertJournalAutorise } from "./droits-journaux";
 import { assertProjetEcritureAutorise } from "./droits-projets";
-import { canValiderBrouillard, type Role } from "./roles";
+import {
+  canPayerPersonnelOrganisation,
+  canValiderBrouillard,
+  type Role,
+} from "./roles";
 import { porteARejouer, typeLigneEnregistre } from "./budget-saisie-regles";
 import { CANAL_JOURNAL } from "./canal-journal";
 import { savePieceJointeLocale } from "./pieces";
 import { journalEnregistrementTreso, refusAchatCredit } from "./saisie-journal";
 import { pieceEstAchatCredit, refusDateEcheanceAchat } from "./achat-credit-echeance";
-import { pieceSalaireOrganisation } from "./rh-personnel";
+import {
+  pieceSalaireOrganisation,
+  REFUS_POSE_PAIEMENT_ORGANISATION,
+} from "./rh-personnel";
 import {
   enregistrerEcheanceAchatCredit,
   lierEcheanceAchatValide,
@@ -101,6 +108,40 @@ function lireLignes(value: unknown): LigneAssistee[] {
   });
 }
 
+/** Complète les lignes du brouillard avec le numéro et la classe, pour reconnaître un salaire d’organisation. */
+export async function completerComptesBrouillard<
+  T extends { lignes?: unknown },
+>(rows: T[]): Promise<T[]> {
+  const ids = new Set<string>();
+  for (const row of rows) {
+    const lignes = Array.isArray(row.lignes) ? row.lignes : [];
+    for (const raw of lignes) {
+      const ligne = raw as { compteId?: string; compte_id?: string };
+      const id = String(ligne.compteId || ligne.compte_id || "").trim();
+      if (id) ids.add(id);
+    }
+  }
+  if (!ids.size) return rows;
+  const comptes = await query<{ id: string; numero: string; classe: number }>(
+    `SELECT id::text, numero, classe FROM comptes WHERE id = ANY($1::uuid[])`,
+    [[...ids]]
+  );
+  const parId = new Map(comptes.rows.map((c) => [c.id, c]));
+  return rows.map((row) => ({
+    ...row,
+    lignes: (Array.isArray(row.lignes) ? row.lignes : []).map((raw) => {
+      const ligne = raw as Record<string, unknown>;
+      const compte = parId.get(String(ligne.compteId || ligne.compte_id || ""));
+      return {
+        ...ligne,
+        compteNumero: ligne.compteNumero || compte?.numero,
+        numero: ligne.numero || compte?.numero,
+        classe: ligne.classe ?? compte?.classe,
+      };
+    }),
+  }));
+}
+
 export async function carteComptes(): Promise<Map<string, string>> {
   const res = await query<{ id: string; numero: string }>(
     `SELECT id, numero FROM comptes WHERE actif = TRUE`
@@ -165,9 +206,14 @@ export async function insererBrouillard(
       piece.axeProjetId,
       ...piece.lignes.map((l) => l.axeProjetId),
     ]);
-  } else if (auteur.rows[0].role !== "administrateur") {
+  } else if (!canPayerPersonnelOrganisation(auteur.rows[0].role)) {
+    throw new Error(REFUS_POSE_PAIEMENT_ORGANISATION);
+  } else if (
+    String(piece.axeProjetId || "").trim() ||
+    piece.lignes.some((l) => String(l.axeProjetId || "").trim())
+  ) {
     throw new Error(
-      "Le paiement du personnel de l’organisation est réservé à l’administrateur."
+      "Le paiement du personnel de l’organisation n’est pas imputé à un projet."
     );
   }
   await assertSaisieProjetBailleur({
@@ -245,7 +291,12 @@ export async function insererBrouillard(
       piece.dateEcriture,
       piece.piece || null,
       piece.libelle.trim(),
-      JSON.stringify(piece.lignes),
+      JSON.stringify(
+        piece.lignes.map((l) => ({
+          ...l,
+          compteNumero: l.compteNumero || parCompte.get(l.compteId)?.numero,
+        }))
+      ),
       piece.axeProjetId,
       piece.axeFondsId || null,
       piece.axeBailleurId || null,
@@ -412,7 +463,44 @@ export async function validerBrouillard(
       "La validation du brouillard est réservée à l’ordonnateur et au validateur."
     );
   }
-  await assertProjetEcritureAutorise(utilisateurId, [row.axe_projet_id]);
+  const lignes = lireLignes(row.lignes);
+  const idsComptesSalaire = [
+    ...new Set(lignes.map((l) => l.compteId).filter(Boolean)),
+  ];
+  const comptesSalaire = idsComptesSalaire.length
+    ? (
+        await query<{ id: string; numero: string; classe: number }>(
+          `SELECT id::text, numero, classe FROM comptes WHERE id = ANY($1::uuid[])`,
+          [idsComptesSalaire]
+        )
+      ).rows
+    : [];
+  const comptesSalaireParId = new Map(comptesSalaire.map((c) => [c.id, c]));
+  const salaireOrganisation = pieceSalaireOrganisation({
+    axeProjetId: row.axe_projet_id,
+    lignes: lignes.map((l) => {
+      const compte = comptesSalaireParId.get(l.compteId);
+      return {
+        numero: l.compteNumero || compte?.numero,
+        classe: compte?.classe,
+      };
+    }),
+  });
+  if (salaireOrganisation) {
+    if (!canPayerPersonnelOrganisation(auteur.rows[0].role)) {
+      throw new Error(REFUS_POSE_PAIEMENT_ORGANISATION);
+    }
+    if (
+      String(row.axe_projet_id || "").trim() ||
+      lignes.some((l) => String(l.axeProjetId || "").trim())
+    ) {
+      throw new Error(
+        "Le paiement du personnel de l’organisation n’est pas imputé à un projet."
+      );
+    }
+  } else {
+    await assertProjetEcritureAutorise(utilisateurId, [row.axe_projet_id]);
+  }
   const prise = await query<{ id: string }>(
     `UPDATE brouillard_ecritures
      SET statut = 'en_cours'
@@ -421,7 +509,6 @@ export async function validerBrouillard(
     [id]
   );
   if (!prise.rows[0]) throw new Error("Cette pièce n’est plus au brouillard.");
-  const lignes = lireLignes(row.lignes);
   try {
     const idsAchat = [...new Set(lignes.map((l) => l.compteId).filter(Boolean))];
     const comptesAchat = idsAchat.length

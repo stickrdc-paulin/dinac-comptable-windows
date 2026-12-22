@@ -200,14 +200,18 @@ export async function pullEcritures(sinceIso: string | null) {
       axe_fonds_id: string | null;
       axe_bailleur_id: string | null;
       budget_ligne_id: string | null;
+      numero: string;
+      classe: number;
     }>(
-      `SELECT id, ecriture_id, compte_id, libelle, debit::float8 AS debit,
-              credit::float8 AS credit, tiers_id, lettrage, pointe,
-              COALESCE(NULLIF(devise, ''), 'CDF') AS devise,
-              axe_projet_id, axe_fonds_id, axe_bailleur_id, budget_ligne_id
-       FROM lignes_ecriture
-       WHERE ecriture_id = ANY($1::uuid[])
-       ORDER BY id`,
+      `SELECT l.id, l.ecriture_id, l.compte_id, l.libelle, l.debit::float8 AS debit,
+              l.credit::float8 AS credit, l.tiers_id, l.lettrage, l.pointe,
+              COALESCE(NULLIF(l.devise, ''), 'CDF') AS devise,
+              l.axe_projet_id, l.axe_fonds_id, l.axe_bailleur_id, l.budget_ligne_id,
+              c.numero, c.classe
+       FROM lignes_ecriture l
+       JOIN comptes c ON c.id = l.compte_id
+       WHERE l.ecriture_id = ANY($1::uuid[])
+       ORDER BY l.id`,
       [ids]
     )
   ).rows;

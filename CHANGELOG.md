@@ -19,6 +19,7 @@ Aucune fusion vers `main` sans accord.
 - Un paiement de personnel de projet exige le projet de la fiche. Un paiement de personnel d’organisation n’est pas imputé à un projet, et reste sur une ligne sans projet.
 - L’ordre d’un salaire de projet suit les fonds de ce projet. Un salaire d’organisation suit la trésorerie de l’organisation, hors lignes de projet.
 - Les rappels affichent le projet, ou « Personnel de l’organisation ».
+- L’ordonnateur et le validateur posent et lient le paiement du personnel de l’organisation. Le préparateur ne le fait pas. L’écriture d’organisation reste sans projet.
 - Part de la 0.1.112. `main` n’est pas fusionné. Rien n’est publié.
 
 ### 0.1.112 — 22 déc. 2026
