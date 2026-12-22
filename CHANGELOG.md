@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.116 — 22 déc. 2026
+- Au chargement, le schéma crée s’ils manquent la table des engagements autorisés, la table des avenants de budget, et la colonne de projet des ordres de salaire.
+- Ces créations se jouent même si le rattachement initial des bailleurs est déjà marqué. Rien n’est supprimé. Les écritures ne sont pas réécrites.
+- Part de la 0.1.115. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.115 — 22 déc. 2026
 - Le personnel s’ajoute et se modifie dans Paramètres RH et dans RH — paiements des salaires.
 - L’Auxiliaire ne propose plus le type Agent. Fournisseurs, clients, prestataires et autres tiers restent.

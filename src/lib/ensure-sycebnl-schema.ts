@@ -540,6 +540,63 @@ CREATE TABLE IF NOT EXISTS relances_finalisees (
 );
 CREATE INDEX IF NOT EXISTS idx_relances_finalisees_origine
   ON relances_finalisees(origine, origine_id, devise);
+
+-- Toujours joué, même si la marque projet_bailleurs_init existe déjà.
+-- Aucune suppression, aucune réécriture des écritures.
+CREATE TABLE IF NOT EXISTS projet_engagements_autorises (
+  id              UUID PRIMARY KEY DEFAULT dinac_uuid(),
+  axe_projet_id   UUID NOT NULL REFERENCES axes_analytiques(id),
+  devise          TEXT NOT NULL CHECK (devise IN ('CDF', 'USD')),
+  montant         NUMERIC(18,2) NOT NULL CHECK (montant > 0),
+  source          TEXT NOT NULL CHECK (source IN ('facture_bailleur', 'somme_decidee')),
+  motif           TEXT NOT NULL,
+  utilisateur_id  UUID REFERENCES utilisateurs(id),
+  cree_le         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS budget_avenants (
+  id                                UUID PRIMARY KEY DEFAULT dinac_uuid(),
+  budget_ligne_id                   UUID NOT NULL REFERENCES budget_lignes(id),
+  statut                            TEXT NOT NULL DEFAULT 'propose'
+                                      CHECK (statut IN ('propose', 'valide', 'refuse')),
+  motif                             TEXT NOT NULL,
+  ancien_montant_previsionnel       NUMERIC(18,2) NOT NULL,
+  ancien_montant_previsionnel_usd   NUMERIC(18,2) NOT NULL DEFAULT 0,
+  ancien_phase_projet               TEXT,
+  ancien_compte_prefixe             TEXT NOT NULL,
+  ancien_type_ligne                 TEXT,
+  ancien_axe_projet_id              UUID REFERENCES axes_analytiques(id),
+  ancien_axe_fonds_id               UUID REFERENCES axes_analytiques(id),
+  ancien_axe_bailleur_id            UUID REFERENCES axes_analytiques(id),
+  montant_previsionnel              NUMERIC(18,2) NOT NULL,
+  montant_previsionnel_usd          NUMERIC(18,2) NOT NULL DEFAULT 0,
+  phase_projet                      TEXT,
+  compte_prefixe                    TEXT NOT NULL,
+  type_ligne                        TEXT,
+  axe_projet_id                     UUID REFERENCES axes_analytiques(id),
+  axe_fonds_id                      UUID REFERENCES axes_analytiques(id),
+  axe_bailleur_id                   UUID REFERENCES axes_analytiques(id),
+  valide_par                        TEXT
+                                      CHECK (valide_par IS NULL OR valide_par IN ('bailleur', 'ordonnateur')),
+  propose_par                       UUID REFERENCES utilisateurs(id),
+  decide_par                        UUID REFERENCES utilisateurs(id),
+  cree_le                           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  decide_le                         TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS rh_ordres_paiement (
+  id              UUID PRIMARY KEY DEFAULT dinac_uuid(),
+  periode         TEXT NOT NULL,
+  total_usd       NUMERIC(18,2) NOT NULL DEFAULT 0,
+  total_cdf       NUMERIC(18,2) NOT NULL DEFAULT 0,
+  statut          TEXT NOT NULL DEFAULT 'prepare'
+                    CHECK (statut IN ('prepare', 'envoye', 'lie')),
+  lignes          JSONB NOT NULL DEFAULT '[]'::jsonb,
+  cree_par        UUID REFERENCES utilisateurs(id),
+  cree_le         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE rh_ordres_paiement
+  ADD COLUMN IF NOT EXISTS axe_projet_id UUID REFERENCES axes_analytiques(id);
 `;
 
 /** Rattachement initial, une seule fois. N’invente aucun fonds. */
