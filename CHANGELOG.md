@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.111 — 22 déc. 2026
+- L’ordonnateur ou le validateur autorise un plafond d’engagement par projet et par devise, sur une facture bailleur encore impayée ou sur une somme décidée.
+- Sans autorisation, ou au-delà du plafond, une livraison, un travail d’agent ou une facture fournisseur avant fonds est refusé. Si les fonds de la devise sont déjà reçus, l’achat à crédit reste permis.
+- Le plafond n’augmente pas les fonds disponibles et ne solde pas la facture bailleur. La réception en trésorerie solde cette facture. Le paiement reste bloqué sans fonds reçus.
+- Part de la 0.1.110. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.110 — 22 déc. 2026
 - Une facture bailleur, une livraison fournisseur ou un travail d’agent peut être constaté avant l’arrivée des fonds. L’écriture va au bilan en créance ou dette, sans trésorerie fictive. CDF et USD restent séparés.
 - La constatation sans caisse ne change pas les fonds disponibles. Le paiement reste bloqué tant que les fonds et la trésorerie de la devise ne sont pas là. Il ne solde la facture que s’il est dans les livres.

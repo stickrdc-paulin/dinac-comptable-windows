@@ -54,6 +54,7 @@ import {
   impactPieceFondsProjet,
   messageFondsProjetInsuffisants,
 } from "./projet-fonds";
+import { assertEngagementAvantFonds } from "./engagement-avant-fonds-db";
 import {
   montantsReglementAuto,
   ouvrirChangeSurPiece,
@@ -795,6 +796,20 @@ export async function createEcritureEquilibree(input: {
       if (!projetCheck.ok) {
         throw new Error(messageFondsProjetInsuffisants(projetCheck.detail));
       }
+      await assertEngagementAvantFonds({
+        exerciceId: exercice.rows[0].id,
+        mouvements: lignesEnrichies.map((l) => {
+          const meta = comptesMeta.get(l.compteId);
+          return {
+            axeProjetId: input.axeProjetId || "",
+            numero: meta?.numero || "",
+            classe: Number(meta?.classe || 0),
+            devise: l.devise || "CDF",
+            debit: Number(l.debit || 0),
+            credit: Number(l.credit || 0),
+          };
+        }),
+      });
     }
 
     const num = await q<{ n: number }>(
