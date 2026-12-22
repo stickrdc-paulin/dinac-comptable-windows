@@ -54,7 +54,7 @@ const EXPORTS = [
   {
     type: "tiers",
     titre: "Tiers",
-    desc: "Fournisseurs, clients, agents, prestataires et compte collectif.",
+    desc: "Fournisseurs, clients, prestataires, autres tiers et compte collectif. Les anciens tiers Agent restent dans la liste.",
   },
   {
     type: "audit",

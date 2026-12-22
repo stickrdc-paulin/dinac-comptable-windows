@@ -53,8 +53,10 @@ export default async function AuxiliairePage({
     <AppFrame>
       <h1>Auxiliaire (tiers)</h1>
       <p className="page-sub">
-        Fournisseurs, clients, agents, prestataires — compte collectif et
-        lettrage manuel, pré-lettrage et lettrage automatique
+        Fournisseurs, clients, prestataires et autres tiers — compte collectif et
+        lettrage manuel, pré-lettrage et lettrage automatique. Le personnel se
+        crée dans Paramètres RH ou dans RH — paiements des salaires. Les anciens
+        tiers Agent restent consultables.
       </p>
       <AuxiliaireClient
         comptes={comptes.rows}

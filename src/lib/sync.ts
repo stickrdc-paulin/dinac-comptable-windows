@@ -16,7 +16,7 @@ import { createEcritureEquilibree } from "./accounting";
 import { insererBrouillard } from "./saisie-assistee-db";
 import { deviseNative, type LigneAssistee } from "./saisie-assistee";
 import { CANAL_JOURNAL } from "./canal-journal";
-import { prochainCodeTiers } from "./tiers";
+import { prochainCodeTiers, refusTypeTiersEcriture } from "./tiers";
 import { listProjetBailleurs } from "./projet-bailleurs";
 
 export type SyncOp = {
@@ -700,6 +700,14 @@ export async function applyTiersOp(
           message: "nom requis.",
         };
       }
+      const refusAgent = refusTypeTiersEcriture(typeTiers);
+      if (refusAgent) {
+        return {
+          client_op_id: clientOpId,
+          status: "rejected",
+          message: refusAgent,
+        };
+      }
       if (!code) {
         const existants = await query<{ code: string; type_tiers: string }>(
           `SELECT code, type_tiers FROM tiers`
@@ -766,6 +774,23 @@ export async function applyTiersOp(
       const id = asString(p.id);
       if (!id) {
         return { client_op_id: clientOpId, status: "rejected", message: "id requis." };
+      }
+      if (p.type_tiers != null) {
+        const actuel = await query<{ type_tiers: string }>(
+          `SELECT type_tiers FROM tiers WHERE id = $1`,
+          [id]
+        );
+        const refusAgent = refusTypeTiersEcriture(
+          asString(p.type_tiers),
+          actuel.rows[0]?.type_tiers
+        );
+        if (refusAgent) {
+          return {
+            client_op_id: clientOpId,
+            status: "rejected",
+            message: refusAgent,
+          };
+        }
       }
       await query(
         `UPDATE tiers

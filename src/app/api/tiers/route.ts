@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { canWriteMetier } from "@/lib/roles";
 import { query } from "@/lib/db";
-import { isTiersType, prochainCodeTiers } from "@/lib/tiers";
+import {
+  isTiersType,
+  prochainCodeTiers,
+  refusTypeTiersEcriture,
+} from "@/lib/tiers";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -39,6 +43,10 @@ export async function POST(req: Request) {
       { erreur: "Champs incomplets ou type de tiers invalide." },
       { status: 400 }
     );
+  }
+  const refusAgent = refusTypeTiersEcriture(typeTiers);
+  if (refusAgent) {
+    return NextResponse.json({ erreur: refusAgent }, { status: 400 });
   }
 
   for (let essai = 0; essai < 8; essai += 1) {
