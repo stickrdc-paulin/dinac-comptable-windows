@@ -17,7 +17,9 @@ Aucune fusion vers `main` sans accord.
 - À la saisie, au brouillard, à la validation, au lot et à la sync, chaque charge, immobilisation ou produit de la pièce doit porter le préfixe de la ligne budgétaire choisie. Une pièce mixte 601 et 641 sur ACH est refusée. Même règle pour une ressource et pour une dépense.
 - La trésorerie de classe 5 et la contrepartie de règlement déjà prévue peuvent accompagner. Le paiement 401/521 d’un achat à crédit déjà saisi sur ACH reste possible.
 - Le message nomme la ligne et le compte. L’exécution budgétaire et les statistiques ne comptent un mouvement sur une ligne que si le préfixe correspond.
-- Part du web 0.1.107. `main` n’est pas fusionné. Rien n’est publié.
+- Une dépense ou un règlement dans une devise, alors que la trésorerie ou les fonds projet sont dans l’autre, ouvre tout seul les positions 478100 / 478200 au taux admin. L’utilisateur n’a plus à choisir le mode pour que la pièce passe.
+- Le plafond des fonds projet ne convertit plus en contrevaleur CDF. Une dépense USD exige des fonds USD reçus ; une dépense CDF exige des fonds CDF reçus. Après le change ouvert sur la pièce, le contrôle porte sur la devise réellement décaissée.
+- Les disponibles affichés restent natifs. Ces deux corrections ont d’abord été préparées séparément en 0.1.108. Part du web 0.1.107. `main` n’est pas fusionné. Rien n’est publié.
 
 ### 0.1.107 — 22 déc. 2026
 - Le cycle du projet est regroupé dans Paramètres → Projets : dates, préparation, prorogation, suivi et clôture de projet.
