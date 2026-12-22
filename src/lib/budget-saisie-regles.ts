@@ -222,7 +222,7 @@ export function prefixesContrepartieReglementBudget(
   if (/^64/.test(p) || /^66/.test(p)) return ["42", "43", "44"];
   if (/^65/.test(p)) return ["401", "404", "467"];
   if (/^6/.test(p)) return ["401", "404", "408"];
-  if (/^(162|163|164|462|463|464|161|707|70|75)/.test(p)) return [];
+  if (/^(162|163|164|462|463|464|161|707|70|75)/.test(p)) return ["408", "41"];
   if (/^(401|404)/.test(p)) return [];
   return ["401", "404"];
 }

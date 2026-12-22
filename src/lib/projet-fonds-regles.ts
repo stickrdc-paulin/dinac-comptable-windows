@@ -40,6 +40,16 @@ export function isCompteQuotePartFonds(numero: string): boolean {
   return /^702/.test(String(numero || ""));
 }
 
+/** Créance constatée avant l’encaissement : bailleur 408, client 41. */
+export function isCompteCreanceAvantFonds(numero: string): boolean {
+  return /^(408|41)/.test(String(numero || ""));
+}
+
+/** Dette constatée avant le paiement : fournisseur, personnel, immobilisation. */
+export function isCompteDetteAvantFonds(numero: string): boolean {
+  return /^(401|404|42|43|44|481)/.test(String(numero || ""));
+}
+
 export type SoldesFondsNatif = {
   recusCdf: number;
   recusUsd: number;
@@ -130,10 +140,48 @@ function ajouterDevise(
   }
 }
 
+function piecePorteTresorerie(mouvements: MouvementFondsPiece[]): boolean {
+  return mouvements.some(
+    (m) =>
+      Number(m.classe) === 5 &&
+      (Math.abs(roundMoney(m.debit)) > 0.009 || Math.abs(roundMoney(m.credit)) > 0.009)
+  );
+}
+
+function entreeTresoreriePiece(mouvements: MouvementFondsPiece[]): {
+  cdf: number;
+  usd: number;
+  devise: DeviseCode | null;
+} {
+  let cdf = 0;
+  let usd = 0;
+  for (const m of mouvements) {
+    if (Number(m.classe) !== 5) continue;
+    const entree = roundMoney(Number(m.debit || 0) - Number(m.credit || 0));
+    if (!(entree > 0.009)) continue;
+    if (normalizeDevise(m.devise) === "USD") usd = roundMoney(usd + entree);
+    else cdf = roundMoney(cdf + entree);
+  }
+  const devise: DeviseCode | null =
+    usd > 0.009 && !(cdf > 0.009)
+      ? "USD"
+      : cdf > 0.009 && !(usd > 0.009)
+        ? "CDF"
+        : usd > 0.009
+          ? "USD"
+          : cdf > 0.009
+            ? "CDF"
+            : null;
+  return { cdf, usd, devise };
+}
+
 /**
  * Impute reçus et utilisés d’une pièce, devise native par native.
- * Si le change 478 est ouvert et que la trésorerie sort dans l’autre devise,
- * les emplois sont imputés à la devise réellement décaissée.
+ * Une constatation sans trésorerie (facture, livraison, travail d’agent)
+ * ne change ni les reçus ni les utilisés : les disponibles restent inchangés.
+ * Le paiement d’une dette consomme les fonds. L’encaissement d’une créance
+ * les fait entrer. Si le change 478 est ouvert et que la trésorerie sort
+ * dans l’autre devise, les emplois suivent la devise réellement décaissée.
  */
 export function imputerMouvementsPiece(
   mouvements: MouvementFondsPiece[]
@@ -159,8 +207,10 @@ export function imputerMouvementsPiece(
   }
 
   const pieceQuotePart = mouvements.some((m) => isCompteQuotePartFonds(m.numero));
+  const aTresorerie = piecePorteTresorerie(mouvements);
   const changeOuvert = piecePortePositionsChange(lignes, comptesById);
   const sortie = sortieTresoreriePiece(lignes, comptesById);
+  const entree = entreeTresoreriePiece(mouvements);
 
   let utiliseCdf = 0;
   let utiliseUsd = 0;
@@ -170,8 +220,12 @@ export function imputerMouvementsPiece(
     const c = roundMoney(m.credit);
     if (isCompteFondsRecus(m.numero)) {
       if (pieceQuotePart) continue;
+      // Facture bailleur 408/701 : le produit est au bilan, les fonds ne sont pas reçus.
+      if (!aTresorerie) continue;
       ajouterDevise(impact, "deltaRecus", devise, c - d);
     } else if (isCompteFondsUtilises(m.classe)) {
+      // Achat à crédit ou travail d’agent : la charge est au bilan, pas encore un emploi de caisse.
+      if (!aTresorerie) continue;
       if (devise === "USD") utiliseUsd = roundMoney(utiliseUsd + (d - c));
       else utiliseCdf = roundMoney(utiliseCdf + (d - c));
     }
@@ -198,6 +252,25 @@ export function imputerMouvementsPiece(
 
   if (utiliseCdf) ajouterDevise(impact, "deltaUtilises", "CDF", utiliseCdf);
   if (utiliseUsd) ajouterDevise(impact, "deltaUtilises", "USD", utiliseUsd);
+
+  const dejaUtilise =
+    impact.deltaUtilisesCdf > 0.009 || impact.deltaUtilisesUsd > 0.009;
+  const dejaRecu = impact.deltaRecusCdf > 0.009 || impact.deltaRecusUsd > 0.009;
+  const dettePayee = mouvements.some(
+    (m) => isCompteDetteAvantFonds(m.numero) && roundMoney(m.debit) > 0.009
+  );
+  const creanceEncaissee = mouvements.some(
+    (m) => isCompteCreanceAvantFonds(m.numero) && roundMoney(m.credit) > 0.009
+  );
+
+  if (!dejaUtilise && dettePayee && sortie.devise) {
+    const montant = sortie.devise === "USD" ? sortie.usd : sortie.cdf;
+    ajouterDevise(impact, "deltaUtilises", sortie.devise, montant);
+  }
+  if (!dejaRecu && !pieceQuotePart && creanceEncaissee && entree.devise) {
+    const montant = entree.devise === "USD" ? entree.usd : entree.cdf;
+    ajouterDevise(impact, "deltaRecus", entree.devise, montant);
+  }
   return impact;
 }
 
