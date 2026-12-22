@@ -367,6 +367,27 @@ test("un achat à crédit 601 contre 401 sur ACH est accepté", () => {
   );
 });
 
+test("une facture bailleur 408/701 et son encaissement 521/408 restent sur la ligne 701", () => {
+  assert.deepEqual(prefixesContrepartieReglementBudget("701"), ["408", "41"]);
+  assert.equal(
+    pieceCorrespondPrefixeLigne(["408000", "701000"], "701"),
+    true
+  );
+  assert.equal(
+    messageLigneComptesIncompatibles({
+      code: "SUB",
+      libelle: "Subvention",
+      prefixe: "701",
+      comptes: ["408000", "701000"],
+    }),
+    null
+  );
+  assert.equal(
+    pieceCorrespondPrefixeLigne(["521000", "408000"], "701"),
+    true
+  );
+});
+
 test("le règlement fournisseur 401/521 d’une charge ACH reste accepté", () => {
   assert.deepEqual(prefixesContrepartieReglementBudget("601"), [
     "401",

@@ -87,16 +87,17 @@ test("un règlement sans fonds de trésorerie est refusé", () => {
   }
 });
 
-test("un paiement fournisseur ne reconsomme pas les fonds projet", () => {
+test("un paiement fournisseur reste bloqué tant que les fonds projet de la devise manquent", () => {
   const controle = controleReglement({
     montant: 50,
     soldeOuvert: 80,
     devise: "CDF",
     tresorerieDisponible: 200,
     projetDisponible: 0,
-    consommeFondsProjet: false,
+    consommeFondsProjet: true,
   });
-  assert.equal(controle.ok, true);
+  assert.equal(controle.ok, false);
+  if (!controle.ok) assert.match(controle.erreur, /Fonds projet insuffisants/);
 });
 
 test("une pièce qui consommerait le projet sans disponible est refusée", () => {

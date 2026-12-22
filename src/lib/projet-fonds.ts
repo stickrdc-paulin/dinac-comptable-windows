@@ -31,9 +31,10 @@ function roundMoney(n: number) {
 
 /**
  * Soldes fonds par axe projet pour un exercice.
- * Décaissés (= reçus) : mouvements des comptes 101/161/162/462/701… rattachés au projet,
- * hors quote-part 702. La quote-part ne réduit pas les fonds reçus.
- * Utilisés : emplois cl.6 + acquisitions cl.2, en devise native.
+ * Décaissés (= reçus) : fonds 101/161/162/462/701… seulement si la pièce touche la trésorerie,
+ * ou encaissement 521/408 d’une créance déjà constatée. Hors quote-part 702.
+ * Utilisés : emplois cl.6 + acquisitions cl.2 seulement avec sortie de trésorerie,
+ * ou paiement 401/521 d’une dette déjà constatée. Une pièce sans caisse ne change pas le disponible.
  * Après un change ouvert sur la pièce, l’emploi suit la devise décaissée.
  * Pas de repli budget : le budget n’est pas un fonds reçu.
  */
@@ -68,6 +69,7 @@ export async function getSoldesFondsParProjets(
        AND (
          c.classe IN (2, 5, 6)
          OR c.numero IN ('478100', '478200')
+         OR c.numero ~ '^(401|404|408|41|42|43|44|481)'
          OR (
            c.numero ~ '^(101|161|162|163|164|165|462|463|464|701|751|707)'
            AND c.numero !~ '^702'

@@ -221,9 +221,9 @@ export function refusFondsCompte(
 }
 
 /**
- * Un paiement de fournisseur (classe 4) ne consomme pas à nouveau les fonds
- * du projet : la charge a déjà été utilisée à l’achat. Le blocage projet
- * s’applique seulement si la pièce ferait passer les disponibles sous zéro.
+ * Un paiement de fournisseur consomme les fonds du projet : la constatation
+ * avant caisse n’avait pas diminué le disponible. Le blocage projet
+ * s’applique tant que les fonds de la devise ne sont pas reçus.
  */
 export function refusFondsProjet(opts: {
   disponible: number;

@@ -131,7 +131,8 @@ export async function listEcheancesSuivi(exerciceId: string | null) {
         montantPenalite: Number(r.montant_penalite || 0),
       }),
       porteAuBilan:
-        !!r.ecriture_constatation_id || r.origine === "achat_credit",
+        !!r.ecriture_constatation_id ||
+        (r.origine === "achat_credit" && !!r.ecriture_id),
       suiviPaiement: r.origine === "achat_credit",
     };
   });

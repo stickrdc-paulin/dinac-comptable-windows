@@ -113,10 +113,11 @@ describe("achat à crédit : refus de gestion", () => {
     );
   });
 
-  it("refuse un achat CDF sans fonds CDF reçus, même si des USD sont reçus", () => {
+  it("accepte un achat CDF avant les fonds : la dette est constatée, le disponible ne bouge pas", () => {
     const impact = impactPieceFondsProjet(achatCdf, comptesImpact, "prj");
-    assert.equal(impact.prj.deltaUtilisesCdf, 230000);
+    assert.equal(impact.prj.deltaUtilisesCdf, 0);
     assert.equal(impact.prj.deltaUtilisesUsd, 0);
+    assert.equal(impact.prj.deltaRecusCdf, 0);
     const check = controlerFondsProjetApresPiece({
       soldesAvant: soldesProjet({
         recusCdf: 0,
@@ -128,8 +129,7 @@ describe("achat à crédit : refus de gestion", () => {
       }),
       impact,
     });
-    assert.equal(check.ok, false);
-    assert.equal(check.detail.devise, "CDF");
+    assert.equal(check.ok, true);
   });
 
   it("refuse une dépense hors période et un projet clos", () => {
@@ -328,15 +328,27 @@ describe("achat à crédit : parcours accepté puis règlement", () => {
       "prj"
     );
     assert.equal(impactReglement.prj.deltaUtilisesCdf, 0);
-    assert.equal(impactReglement.prj.deltaUtilisesUsd, 0);
-    const plafond = controlerFondsProjetApresPiece({
+    assert.ok(impactReglement.prj.deltaUtilisesUsd > 0);
+    const sansFonds = controlerFondsProjetApresPiece({
       soldesAvant: soldesProjet({
-        recusCdf: 230000,
+        recusCdf: 0,
         recusUsd: 0,
-        utilisesCdf: 230000,
+        utilisesCdf: 0,
         utilisesUsd: 0,
         disponibleCdf: 0,
         disponibleUsd: 0,
+      }),
+      impact: impactReglement,
+    });
+    assert.equal(sansFonds.ok, false);
+    const plafond = controlerFondsProjetApresPiece({
+      soldesAvant: soldesProjet({
+        recusCdf: 0,
+        recusUsd: 200,
+        utilisesCdf: 0,
+        utilisesUsd: 0,
+        disponibleCdf: 0,
+        disponibleUsd: 200,
       }),
       impact: impactReglement,
     });

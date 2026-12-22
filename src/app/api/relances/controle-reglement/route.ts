@@ -44,7 +44,7 @@ export async function POST(req: Request) {
     devise,
     tresorerieDisponible: porte === "ENTREE" ? Number.POSITIVE_INFINITY : tresorerie[devise],
     projetDisponible,
-    consommeFondsProjet: false,
+    consommeFondsProjet: porte === "SORTIE" && Boolean(projetId),
   });
   if (!controle.ok) {
     return NextResponse.json({ erreur: controle.erreur, ok: false }, { status: 400 });

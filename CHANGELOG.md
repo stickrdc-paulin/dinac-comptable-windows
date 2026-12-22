@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.110 — 22 déc. 2026
+- Une facture bailleur, une livraison fournisseur ou un travail d’agent peut être constaté avant l’arrivée des fonds. L’écriture va au bilan en créance ou dette, sans trésorerie fictive. CDF et USD restent séparés.
+- La constatation sans caisse ne change pas les fonds disponibles. Le paiement reste bloqué tant que les fonds et la trésorerie de la devise ne sont pas là. Il ne solde la facture que s’il est dans les livres.
+- La ligne de ressource accepte 408 et 41, puis l’encaissement 521/408. L’achat à crédit, le change automatique et les lignes budgétaires restent en place.
+- Part de la 0.1.109. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.109 — 22 déc. 2026
 - Réunit la liaison ligne budgétaire / comptes et le change automatique avec plafond natif des fonds projet.
 - L’achat à crédit refuse une ligne incompatible, une pièce mixte, un projet sans fonds reçus dans la devise de la charge, une dépense hors période et un projet clos. Il n’ouvre pas de change : ce n’est pas une sortie de trésorerie.

@@ -150,7 +150,7 @@ export function RelanceSuiviClient({
       tresorerieDisponible:
         porte === "ENTREE" ? Number.POSITIVE_INFINITY : tresorerie[ligne.devise],
       projetDisponible: projetDispo(ligne.projetId || "", ligne.devise),
-      consommeFondsProjet: false,
+      consommeFondsProjet: porte === "SORTIE" && Boolean(ligne.projetId),
     });
     return proposerGesteSuivi({
       suiviLibelle: ligne.suiviLibelle,
@@ -312,7 +312,7 @@ export function RelanceSuiviClient({
               ? Number.POSITIVE_INFINITY
               : tresorerie[form.devise],
           projetDisponible: projetDispo(form.projetId, form.devise),
-          consommeFondsProjet: false,
+          consommeFondsProjet: form.porte === "SORTIE" && Boolean(form.projetId),
         }).ok,
       })
     : "aucun";
