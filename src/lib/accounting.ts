@@ -506,6 +506,7 @@ export async function createEcritureEquilibree(input: {
         budgetLigneId: input.budgetLigneId,
         lignes: lignesEnrichies.map((l) => ({
           compteId: l.compteId,
+          compteNumero: comptesById.get(l.compteId)?.numero,
           debit: Number(l.debit || 0),
           credit: Number(l.credit || 0),
           devise: l.devise,

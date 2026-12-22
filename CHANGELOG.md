@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.108 — 22 déc. 2026
+- À la saisie, au brouillard, à la validation, au lot et à la sync, chaque charge, immobilisation ou produit de la pièce doit porter le préfixe de la ligne budgétaire choisie. Une pièce mixte 601 et 641 sur ACH est refusée. Même règle pour une ressource et pour une dépense.
+- La trésorerie de classe 5 et la contrepartie de règlement déjà prévue peuvent accompagner. Le paiement 401/521 d’un achat à crédit déjà saisi sur ACH reste possible.
+- Le message nomme la ligne et le compte. L’exécution budgétaire et les statistiques ne comptent un mouvement sur une ligne que si le préfixe correspond.
+- Part du web 0.1.107. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.107 — 22 déc. 2026
 - Le cycle du projet est regroupé dans Paramètres → Projets : dates, préparation, prorogation, suivi et clôture de projet.
 - L’entrée séparée « Clôture de projet » est retirée du menu Saisie. L’ancienne adresse `/cloture-projet` ouvre Projets.

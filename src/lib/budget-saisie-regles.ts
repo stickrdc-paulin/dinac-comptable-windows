@@ -192,6 +192,149 @@ export function ligneAppartientAuProjet(
   return Boolean(projet) && String(ligne.axe_projet_id || "") === projet;
 }
 
+/** Même règle que l’exécution budgétaire : le numéro commence par le préfixe. */
+export function compteCorrespondPrefixeLigne(
+  numero: string | null | undefined,
+  prefixe: string | null | undefined
+): boolean {
+  const n = String(numero || "").trim();
+  const p = String(prefixe || "").trim();
+  if (!n || !p) return false;
+  return n.startsWith(p);
+}
+
+export function estCompteTresorerieBudget(numero: string | null | undefined): boolean {
+  return String(numero || "").trim().startsWith("5");
+}
+
+/**
+ * Contreparties de règlement déjà prévues pour le préfixe de la ligne.
+ * Aligné sur prefixeEngagementPourBudget : 401/408 pour les charges 6,
+ * 42/43/44 pour le personnel, 481 pour les immobilisations.
+ * 404 suit 401 : le plan fournisseur d’achat à crédit accepte 401 et 404.
+ */
+export function prefixesContrepartieReglementBudget(
+  prefixe: string | null | undefined
+): string[] {
+  const p = String(prefixe || "").trim();
+  if (!p) return [];
+  if (/^2/.test(p) || /^481/.test(p)) return ["481"];
+  if (/^64/.test(p) || /^66/.test(p)) return ["42", "43", "44"];
+  if (/^65/.test(p)) return ["401", "404", "467"];
+  if (/^6/.test(p)) return ["401", "404", "408"];
+  if (/^(162|163|164|462|463|464|161|707|70|75)/.test(p)) return [];
+  if (/^(401|404)/.test(p)) return [];
+  return ["401", "404"];
+}
+
+export function compteEstContrepartieReglementBudget(
+  numero: string | null | undefined,
+  prefixe: string | null | undefined
+): boolean {
+  const n = String(numero || "").trim();
+  if (!n) return false;
+  return prefixesContrepartieReglementBudget(prefixe).some((p) => n.startsWith(p));
+}
+
+/** Positions 478 ajoutées par le règlement croisé ou mixte, sans charge ni produit. */
+export function estComptePositionChangeBudget(
+  numero: string | null | undefined
+): boolean {
+  return /^478/.test(String(numero || "").trim());
+}
+
+export function compteAccompagneLigneBudget(
+  numero: string | null | undefined,
+  prefixe: string | null | undefined
+): boolean {
+  const n = String(numero || "").trim();
+  if (!n) return false;
+  if (compteCorrespondPrefixeLigne(n, prefixe)) return true;
+  if (estCompteTresorerieBudget(n)) return true;
+  if (compteEstContrepartieReglementBudget(n, prefixe)) return true;
+  if (estComptePositionChangeBudget(n)) return true;
+  return false;
+}
+
+export function numerosMouvementesPiece(
+  mouvements: Array<{
+    compteNumero?: string | null;
+    debit?: number | null;
+    credit?: number | null;
+  }>
+): string[] {
+  const vus = new Set<string>();
+  const numeros: string[] = [];
+  for (const m of mouvements) {
+    const debit = Number(m.debit || 0);
+    const credit = Number(m.credit || 0);
+    if (debit === 0 && credit === 0) continue;
+    const numero = String(m.compteNumero || "").trim();
+    if (!numero || vus.has(numero)) continue;
+    vus.add(numero);
+    numeros.push(numero);
+  }
+  return numeros;
+}
+
+/**
+ * Chaque charge, immobilisation ou produit doit porter le préfixe.
+ * La trésorerie de classe 5 et la contrepartie de règlement déjà prévue
+ * peuvent accompagner. Un règlement 401/521 d’une charge déjà saisie
+ * sur ACH reste possible : la pièce de paiement n’a pas à rouvrir le 601.
+ */
+export function pieceCorrespondPrefixeLigne(
+  comptes: Array<string | null | undefined>,
+  prefixe: string | null | undefined
+): boolean {
+  const pref = String(prefixe || "").trim();
+  const numeros = [
+    ...new Set(comptes.map((c) => String(c || "").trim()).filter(Boolean)),
+  ];
+  if (!pref || numeros.length === 0) return false;
+  if (numeros.some((n) => !compteAccompagneLigneBudget(n, pref))) return false;
+  if (numeros.some((n) => compteCorrespondPrefixeLigne(n, pref))) return true;
+  return numeros.some((n) => compteEstContrepartieReglementBudget(n, pref));
+}
+
+export function messageLigneComptesIncompatibles(opts: {
+  code: string;
+  libelle?: string | null;
+  prefixe: string;
+  comptes: Array<string | null | undefined>;
+}): string | null {
+  const prefixe = String(opts.prefixe || "").trim();
+  const comptes = [
+    ...new Set(
+      opts.comptes.map((c) => String(c || "").trim()).filter(Boolean)
+    ),
+  ];
+  if (prefixe && pieceCorrespondPrefixeLigne(comptes, prefixe)) return null;
+  const refuse = comptes.find((c) => !compteAccompagneLigneBudget(c, prefixe));
+  const horsTreso = comptes.filter((c) => !estCompteTresorerieBudget(c));
+  const compte = refuse || horsTreso[0] || comptes[0] || "sans numéro";
+  const code = String(opts.code || "").trim() || "choisie";
+  const libelle = String(opts.libelle || "").trim();
+  const nomLigne = libelle ? `${code} — ${libelle}` : code;
+  const prefixeAffiche = prefixe || "absent";
+  return `La ligne budgétaire ${nomLigne} (préfixe ${prefixeAffiche}) ne correspond pas au compte ${compte}.`;
+}
+
+/** Un mouvement n’entre dans le réalisé d’une ligne que si le préfixe correspond. */
+export function mouvementRetenuPourLigneBudget(opts: {
+  compteNumero: string;
+  prefixe: string;
+  budgetLigneIdMouvement?: string | null;
+  ligneId: string;
+}): boolean {
+  if (!compteCorrespondPrefixeLigne(opts.compteNumero, opts.prefixe)) {
+    return false;
+  }
+  const choisie = String(opts.budgetLigneIdMouvement || "").trim();
+  if (choisie && choisie !== opts.ligneId) return false;
+  return true;
+}
+
 export function impactCdfPieceSurPrefixe(
   mouvements: MouvementPieceBudget[],
   prefixe: string

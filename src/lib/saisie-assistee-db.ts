@@ -371,6 +371,12 @@ export async function validerBrouillard(
     if (pieceEstAchatCredit(lignes, comptesAchat) && !row.date_echeance) {
       throw new Error(refusDateEcheanceAchat("") || "La date d’échéance est obligatoire pour un achat à crédit.");
     }
+    await assertLigneBudgetSaisie({
+      axeProjetId: row.axe_projet_id || undefined,
+      budgetLigneId: row.budget_ligne_id || undefined,
+      lignes,
+      porteSaisie: undefined,
+    });
     const journalCode = await journalLivres(row.journal_code, lignes);
     const created = await createEcritureEquilibree({
       canal: CANAL_JOURNAL,
