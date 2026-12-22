@@ -42,6 +42,17 @@ type LienProjetBailleur = {
   axe_bailleur_id: string;
 };
 
+type AutorisationEngagement = {
+  id: string;
+  axe_projet_id: string;
+  devise: "CDF" | "USD";
+  montant: number;
+  source: "facture_bailleur" | "somme_decidee";
+  motif: string;
+  utilisateur_nom: string | null;
+  cree_le: string;
+};
+
 type SoldesFonds = {
   axeId: string;
   fondsDecaisses: number;
@@ -96,6 +107,7 @@ export function ParametresProjetsClient({
   bailleurs,
   liens: liensInit,
   prorogations: prorogationsInit,
+  autorisations: autorisationsInit,
   canWrite,
   exerciceCode,
   aujourdhui,
@@ -105,6 +117,7 @@ export function ParametresProjetsClient({
   bailleurs: AxeProjet[];
   liens: LienProjetBailleur[];
   prorogations: ProrogationProjet[];
+  autorisations: AutorisationEngagement[];
   canWrite: boolean;
   exerciceCode: string;
   aujourdhui: string;
@@ -114,6 +127,14 @@ export function ParametresProjetsClient({
   const [soldes, setSoldes] = useState(soldesInitial);
   const [liens, setLiens] = useState(liensInit);
   const [prorogations, setProrogations] = useState(prorogationsInit);
+  const [autorisations, setAutorisations] = useState(autorisationsInit);
+  const [engagementProjetId, setEngagementProjetId] = useState("");
+  const [engagementDevise, setEngagementDevise] = useState<"CDF" | "USD">("CDF");
+  const [engagementMontant, setEngagementMontant] = useState("");
+  const [engagementSource, setEngagementSource] = useState<
+    "facture_bailleur" | "somme_decidee"
+  >("somme_decidee");
+  const [engagementMotif, setEngagementMotif] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [libelle, setLibelle] = useState("");
@@ -226,6 +247,10 @@ export function ParametresProjetsClient({
   useEffect(() => {
     setProrogations(prorogationsInit);
   }, [prorogationsInit]);
+
+  useEffect(() => {
+    setAutorisations(autorisationsInit);
+  }, [autorisationsInit]);
 
   const bailleursActifs = bailleurs.filter((b) => b.actif);
 
@@ -380,6 +405,43 @@ export function ParametresProjetsClient({
       setProrogerId(null);
       setNouvelleDateFin("");
       setMotifProrogation("");
+      router.refresh();
+    } catch {
+      setErreur("Erreur réseau.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function soumettreEngagement(e: FormEvent) {
+    e.preventDefault();
+    if (!canWrite || busy) return;
+    setBusy(true);
+    setMsg("");
+    setErreur("");
+    try {
+      const res = await fetch("/api/projets/engagements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          axeProjetId: engagementProjetId,
+          devise: engagementDevise,
+          montant: Number(String(engagementMontant).replace(",", ".")),
+          source: engagementSource,
+          motif: engagementMotif,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErreur(data.erreur || "Autorisation refusée.");
+        return;
+      }
+      if (Array.isArray(data.autorisations)) setAutorisations(data.autorisations);
+      setMsg(
+        "Plafond d’engagement autorisé. Il ne reçoit pas les fonds et ne solde pas la facture bailleur."
+      );
+      setEngagementMontant("");
+      setEngagementMotif("");
       router.refresh();
     } catch {
       setErreur("Erreur réseau.");
@@ -917,6 +979,136 @@ export function ParametresProjetsClient({
           </tbody>
         </table>
       </div>
+
+      <section className="panel" id="engagement-avant-fonds">
+        <h2>Engagement avant fonds</h2>
+        <p className="page-sub">
+          L’ordonnateur ou le validateur autorise un plafond par projet et par
+          devise, sur une facture bailleur encore impayée ou sur une somme
+          décidée. Tant que ce plafond couvre la pièce, une livraison, un
+          travail d’agent ou une facture fournisseur peut passer au bilan, sans
+          trésorerie. Les fonds disponibles ne bougent pas. La facture bailleur
+          reste impayée jusqu’à l’encaissement. Le paiement reste bloqué sans
+          fonds reçus.
+        </p>
+        {canWrite ? (
+          <form onSubmit={soumettreEngagement}>
+            <div className="grid-form">
+              <label>
+                Projet
+                <select
+                  value={engagementProjetId}
+                  onChange={(e) => setEngagementProjetId(e.target.value)}
+                  required
+                >
+                  <option value="">Choisir</option>
+                  {axes
+                    .filter((a) => a.actif && !a.clos)
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.code} — {a.libelle}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label>
+                Devise
+                <select
+                  value={engagementDevise}
+                  onChange={(e) =>
+                    setEngagementDevise(e.target.value === "USD" ? "USD" : "CDF")
+                  }
+                >
+                  <option value="CDF">CDF</option>
+                  <option value="USD">USD</option>
+                </select>
+              </label>
+              <label>
+                Plafond
+                <input
+                  value={engagementMontant}
+                  onChange={(e) => setEngagementMontant(e.target.value)}
+                  required
+                  inputMode="decimal"
+                />
+              </label>
+              <label>
+                Base
+                <select
+                  value={engagementSource}
+                  onChange={(e) =>
+                    setEngagementSource(
+                      e.target.value === "facture_bailleur"
+                        ? "facture_bailleur"
+                        : "somme_decidee"
+                    )
+                  }
+                >
+                  <option value="somme_decidee">Somme décidée</option>
+                  <option value="facture_bailleur">Facture bailleur impayée</option>
+                </select>
+              </label>
+              <label>
+                Motif
+                <input
+                  value={engagementMotif}
+                  onChange={(e) => setEngagementMotif(e.target.value)}
+                  required
+                  maxLength={400}
+                />
+              </label>
+            </div>
+            <div style={{ marginTop: "0.75rem" }}>
+              <button type="submit" disabled={busy}>
+                Autoriser le plafond
+              </button>
+            </div>
+          </form>
+        ) : (
+          <p className="muted">
+            Lecture seule. L’autorisation est réservée à l’ordonnateur et au
+            validateur.
+          </p>
+        )}
+        <table>
+          <thead>
+            <tr>
+              <th>Projet</th>
+              <th>Devise</th>
+              <th>Plafond</th>
+              <th>Base</th>
+              <th>Motif</th>
+              <th>Par</th>
+            </tr>
+          </thead>
+          <tbody>
+            {autorisations.map((a) => {
+              const projet = axes.find((x) => x.id === a.axe_projet_id);
+              return (
+                <tr key={a.id}>
+                  <td>{projet ? `${projet.code}` : a.axe_projet_id}</td>
+                  <td>{a.devise}</td>
+                  <td>{money(a.montant, a.devise)}</td>
+                  <td>
+                    {a.source === "facture_bailleur"
+                      ? "Facture bailleur impayée"
+                      : "Somme décidée"}
+                  </td>
+                  <td>{a.motif}</td>
+                  <td>{a.utilisateur_nom || "—"}</td>
+                </tr>
+              );
+            })}
+            {autorisations.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="muted">
+                  Aucun plafond d’engagement autorisé.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </section>
 
       {canWrite && prorogerId ? (
         <form className="panel" onSubmit={soumettreProrogation}>

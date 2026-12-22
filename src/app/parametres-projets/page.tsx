@@ -7,6 +7,7 @@ import { listProjetBailleurs } from "@/lib/projet-bailleurs";
 import { getSoldesFondsParProjets } from "@/lib/projet-fonds";
 import { dateJourLubumbashi } from "@/lib/projet-periode";
 import { listProrogationsProjet } from "@/lib/projet-prorogation";
+import { listAutorisationsEngagement } from "@/lib/engagement-avant-fonds-db";
 import {
   lireEtatClotureProjet,
   listProjetsCloture,
@@ -32,7 +33,7 @@ export default async function ParametresProjetsPage({
   const sp = await searchParams;
   const exercice = await getExerciceParCode(sp.exercice || "");
   const exercices = await listExercices();
-  const [axes, soldes, bailleurs, liens, prorogations, projetsCloture] =
+  const [axes, soldes, bailleurs, liens, prorogations, projetsCloture, autorisations] =
     await Promise.all([
       listAxesProjetAll(),
       getSoldesFondsParProjets(exercice?.id || null, {
@@ -43,6 +44,7 @@ export default async function ParametresProjetsPage({
       listProjetBailleurs(),
       listProrogationsProjet(),
       listProjetsCloture(),
+      listAutorisationsEngagement(),
     ]);
   const projetClotureId =
     sp.projet ||
@@ -89,6 +91,7 @@ export default async function ParametresProjetsPage({
         bailleurs={bailleurs}
         liens={liens}
         prorogations={prorogations}
+        autorisations={autorisations}
         canWrite={!!user && canWriteAxes(user.role)}
         exerciceCode={exercice?.code || ""}
         aujourdhui={dateJourLubumbashi()}

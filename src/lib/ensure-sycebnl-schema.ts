@@ -618,6 +618,19 @@ CREATE TABLE IF NOT EXISTS projet_prorogations (
 CREATE INDEX IF NOT EXISTS idx_projet_prorogations_projet
   ON projet_prorogations(axe_projet_id, cree_le);
 
+CREATE TABLE IF NOT EXISTS projet_engagements_autorises (
+  id              UUID PRIMARY KEY DEFAULT dinac_uuid(),
+  axe_projet_id   UUID NOT NULL REFERENCES axes_analytiques(id),
+  devise          TEXT NOT NULL CHECK (devise IN ('CDF', 'USD')),
+  montant         NUMERIC(18,2) NOT NULL CHECK (montant > 0),
+  source          TEXT NOT NULL CHECK (source IN ('facture_bailleur', 'somme_decidee')),
+  motif           TEXT NOT NULL,
+  utilisateur_id  UUID REFERENCES utilisateurs(id),
+  cree_le         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_projet_engagements_autorises_projet
+  ON projet_engagements_autorises(axe_projet_id, devise, cree_le);
+
 CREATE TABLE IF NOT EXISTS projet_clotures (
   id                  UUID PRIMARY KEY DEFAULT dinac_uuid(),
   axe_projet_id       UUID NOT NULL REFERENCES axes_analytiques(id),

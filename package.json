@@ -1,6 +1,6 @@
 {
   "name": "dinac-comptable",
-  "version": "0.1.110",
+  "version": "0.1.111",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -16,6 +16,7 @@
     "test:change-fonds": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/change-fonds-natifs.test.mjs",
     "test:achat-credit-gestion": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/achat-credit-gestion.test.mjs",
     "test:factures-impayees": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/factures-impayees-bilan.test.mjs",
+    "test:engagement-avant-fonds": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/engagement-avant-fonds.test.mjs",
     "test:ecritures-liste": "node --test src/lib/ecritures-liste.test.mjs",
     "test:disponible-apres": "node --test src/lib/disponible-apres.test.mjs",
     "test:fonds-prealables": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/fonds-prealables.test.mjs",

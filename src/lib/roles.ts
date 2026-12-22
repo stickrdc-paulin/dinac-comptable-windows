@@ -166,6 +166,11 @@ export function canWriteAxes(role: Role) {
   return role === "administrateur" || role === "validateur";
 }
 
+/** Plafond d’engagement avant fonds : Ordonnateur / Validateur. */
+export function canAutoriserEngagement(role: Role) {
+  return role === "administrateur" || role === "validateur";
+}
+
 /** Tiers / lettrage (hors banque) */
 export function canWriteMetier(role: Role) {
   return (

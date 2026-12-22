@@ -113,7 +113,7 @@ describe("achat à crédit : refus de gestion", () => {
     );
   });
 
-  it("accepte un achat CDF avant les fonds : la dette est constatée, le disponible ne bouge pas", () => {
+  it("constate un achat CDF avant les fonds sans bouger le disponible, sous plafond autorisé", () => {
     const impact = impactPieceFondsProjet(achatCdf, comptesImpact, "prj");
     assert.equal(impact.prj.deltaUtilisesCdf, 0);
     assert.equal(impact.prj.deltaUtilisesUsd, 0);
