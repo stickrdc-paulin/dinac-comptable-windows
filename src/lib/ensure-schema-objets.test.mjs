@@ -29,6 +29,23 @@ test("le SQL toujours joué crée les objets manquants sans rien effacer", () =>
     ajout,
     /ALTER TABLE rh_ordres_paiement\s+ADD COLUMN IF NOT EXISTS axe_projet_id/
   );
+  assert.match(ajout, /CREATE TABLE IF NOT EXISTS projet_clotures/);
+  assert.match(
+    ajout,
+    /ALTER TABLE projet_clotures\s+ADD COLUMN IF NOT EXISTS rapport JSONB/
+  );
+  assert.match(
+    ajout,
+    /ALTER TABLE projet_clotures\s+ADD COLUMN IF NOT EXISTS choix_fonds TEXT/
+  );
+  assert.match(
+    ajout,
+    /ALTER TABLE projet_clotures\s+ADD COLUMN IF NOT EXISTS accord_bailleur TEXT/
+  );
+  assert.match(
+    ajout,
+    /ALTER TABLE projet_clotures\s+ADD COLUMN IF NOT EXISTS projet_cible_id UUID REFERENCES axes_analytiques/
+  );
   assert.doesNotMatch(ajout, /\bDROP\b/);
   assert.doesNotMatch(ajout, /\bDELETE\b/);
   assert.doesNotMatch(ajout, /\bUPDATE\b/);
@@ -41,4 +58,9 @@ test("ces objets ne restent pas seulement dans le SQL joué une fois", () => {
   assert.match(ensure, /CREATE TABLE IF NOT EXISTS projet_engagements_autorises/);
   assert.match(ensure, /CREATE TABLE IF NOT EXISTS budget_avenants/);
   assert.match(ensure, /ADD COLUMN IF NOT EXISTS axe_projet_id UUID REFERENCES axes_analytiques/);
+  assert.match(backfill, /ALTER TABLE projet_clotures\s+ADD COLUMN IF NOT EXISTS choix_fonds TEXT/);
+  assert.match(ensure, /ALTER TABLE projet_clotures\s+ADD COLUMN IF NOT EXISTS choix_fonds TEXT/);
+  assert.match(ensure, /ALTER TABLE projet_clotures\s+ADD COLUMN IF NOT EXISTS rapport JSONB/);
+  assert.match(ensure, /ALTER TABLE projet_clotures\s+ADD COLUMN IF NOT EXISTS accord_bailleur TEXT/);
+  assert.match(ensure, /ALTER TABLE projet_clotures\s+ADD COLUMN IF NOT EXISTS projet_cible_id UUID REFERENCES axes_analytiques/);
 });

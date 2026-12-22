@@ -13,6 +13,28 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.125 — 23 déc. 2026
+- Build web : les symboles inutilisés de la clôture de projet sont retirés. Les pièces restent écrites dans la transaction.
+- Le contrôle de types du build web n’inclut plus les sources Android et Windows. Les sources web n’importent pas ces dossiers. Le build réussit sans `@capacitor/cli`.
+- Le signalement du dépassement budgétaire et l’ajout des colonnes de clôture, même si `projet_bailleurs_init` existe déjà, sont conservés.
+- Web seulement. Part de la 0.1.124. `main` n’est pas fusionné. Rien n’est publié. Les données live ne sont pas modifiées.
+
+### 0.1.124 — 22 déc. 2026
+- Ouverture d’un projet déjà clos : les colonnes `rapport`, `choix_fonds`, `accord_bailleur` et `projet_cible_id` de `projet_clotures` sont ajoutées même si la marque `projet_bailleurs_init` existe déjà. L’ajout est idempotent. L’enregistrement d’une nouvelle clôture écrit `choix_fonds` et `rapport`.
+- Le signalement du dépassement budgétaire dans le rapport de clôture est conservé.
+- Web seulement. Part de la 0.1.123. `main` n’est pas fusionné. Rien n’est publié. Les données live ne sont pas modifiées.
+
+### 0.1.123 — 22 déc. 2026
+- Rapport de clôture de projet : chaque ligne et chaque total affichent budget, réalisé, disponible et pourcentage, USD puis CDF. Montants 0,00 avec la devise. Si le réalisé dépasse le budget, la ligne et le total le signalent. La clôture n’est pas bloquée. Aucune pièce n’est écrite pour ce motif. Le choix de l’ordonnateur sur les fonds non utilisés est inchangé.
+- Web seulement. Part de la 0.1.122. `main` n’est pas fusionné. Rien n’est publié. Les données live ne sont pas modifiées.
+
+### 0.1.122 — 22 déc. 2026
+- Clôture de projet : le logiciel produit le rapport d’exécution en dépenses et produits. Le rapport est consultable, exportable en CSV et imprimable. Montants natifs, 0,00 avec USD puis CDF, sans conversion.
+- S’il reste des fonds non utilisés sur 162000 ou 462000, l’ordonnateur choisit le retour au bailleur, la réaffectation aux fonds propres avec accord du bailleur, ou le transfert vers un autre projet. Le passage automatique vers 165000 n’est plus proposé.
+- Sans reliquat, le rapport est quand même produit et aucun choix de fonds n’est exigé.
+- L’export du rapport de clôture refuse un projet hors de l’affectation. Le transfert valide le projet cible, dates comprises, avant toute écriture. Les pièces de clôture sont atomiques. L’export CSV de l’écran conserve un libellé qui contient un point-virgule.
+- Web seulement. Part de la 0.1.121. `main` n’est pas fusionné. Rien n’est publié. Les données live ne sont pas modifiées.
+
 ### 0.1.121 — 22 déc. 2026
 - Compte d’exploitation : les subventions legacy 701/751 restent visibles, hors solde des opérations. La quote-part 702 n’est plus additionnée à 701. Le solde des opérations reste nul hors amortissements lorsque charges et quote-part s’équilibrent.
 - Contrôle de recoupement : le résultat du bilan est ramené à la même base (hors 701/751). L’export CSV et l’impression restent bloqués tant qu’un écart réel subsiste.

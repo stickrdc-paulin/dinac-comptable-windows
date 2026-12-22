@@ -606,6 +606,28 @@ CREATE TABLE IF NOT EXISTS rh_ordres_paiement (
 );
 ALTER TABLE rh_ordres_paiement
   ADD COLUMN IF NOT EXISTS axe_projet_id UUID REFERENCES axes_analytiques(id);
+
+-- Toujours joué, même si la marque projet_bailleurs_init existe déjà.
+-- La table a pu être créée à 7 colonnes avant le rapport et le choix des fonds.
+CREATE TABLE IF NOT EXISTS projet_clotures (
+  id                  UUID PRIMARY KEY DEFAULT dinac_uuid(),
+  axe_projet_id       UUID NOT NULL REFERENCES axes_analytiques(id),
+  date_cloture        DATE NOT NULL,
+  utilisateur_id      UUID REFERENCES utilisateurs(id),
+  motif               TEXT,
+  pieces              JSONB NOT NULL DEFAULT '[]'::jsonb,
+  cree_le             TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_projet_clotures_projet
+  ON projet_clotures(axe_projet_id, cree_le);
+ALTER TABLE projet_clotures
+  ADD COLUMN IF NOT EXISTS rapport JSONB;
+ALTER TABLE projet_clotures
+  ADD COLUMN IF NOT EXISTS choix_fonds TEXT;
+ALTER TABLE projet_clotures
+  ADD COLUMN IF NOT EXISTS accord_bailleur TEXT;
+ALTER TABLE projet_clotures
+  ADD COLUMN IF NOT EXISTS projet_cible_id UUID REFERENCES axes_analytiques(id);
 `;
 
 /** Rattachement initial, une seule fois. N’invente aucun fonds. */
@@ -714,6 +736,14 @@ CREATE TABLE IF NOT EXISTS projet_clotures (
 );
 CREATE INDEX IF NOT EXISTS idx_projet_clotures_projet
   ON projet_clotures(axe_projet_id, cree_le);
+ALTER TABLE projet_clotures
+  ADD COLUMN IF NOT EXISTS rapport JSONB;
+ALTER TABLE projet_clotures
+  ADD COLUMN IF NOT EXISTS choix_fonds TEXT;
+ALTER TABLE projet_clotures
+  ADD COLUMN IF NOT EXISTS accord_bailleur TEXT;
+ALTER TABLE projet_clotures
+  ADD COLUMN IF NOT EXISTS projet_cible_id UUID REFERENCES axes_analytiques(id);
 
 ALTER TABLE rh_parametres
   ALTER COLUMN valeur_num TYPE NUMERIC(18,6);

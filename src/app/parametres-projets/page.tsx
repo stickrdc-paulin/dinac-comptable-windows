@@ -99,10 +99,14 @@ export default async function ParametresProjetsPage({
       <section id="cloture-projet">
         <h2>Clôture de projet</h2>
         <p className="page-sub">
-          Distincte de la clôture d’exercice. Soldes natifs USD puis CDF, fonds
-          non consommés, engagements ouverts. Les pièces passent par le journal
-          unique, sans conversion. Un projet clos n’accepte plus d’écriture. La
-          consultation reste ouverte.
+          Distincte de la clôture d’exercice. Le logiciel produit d’abord le
+          rapport d’exécution en dépenses et produits, consultable, exportable
+          et imprimable. Soldes natifs USD puis CDF. S’il reste des fonds non
+          utilisés, l’ordonnateur choisit le retour au bailleur, la
+          réaffectation aux fonds propres avec accord du bailleur, ou le
+          transfert vers un autre projet. Sans reliquat, aucun choix n’est
+          exigé. Un projet clos n’accepte plus d’écriture. La consultation
+          reste ouverte.
         </p>
         <ClotureProjetClient
           key={`${projetClotureId}-${dateClotureInitiale}`}

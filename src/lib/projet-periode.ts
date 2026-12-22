@@ -281,6 +281,22 @@ export function messageErreurPeriode(code: string): string {
       return "Le motif de la prorogation est obligatoire.";
     case "DATE_INVALIDE":
       return "Date invalide.";
+    case "CHOIX_FONDS_REQUIS":
+      return "Des fonds non utilisés restent. L’ordonnateur doit choisir : retour au bailleur, réaffectation aux fonds propres, ou transfert vers un autre projet.";
+    case "CHOIX_FONDS_INVALIDE":
+      return "Le choix des fonds non utilisés est invalide.";
+    case "ACCORD_BAILLEUR_REQUIS":
+      return "La réaffectation aux fonds propres exige l’accord du bailleur.";
+    case "PROJET_CIBLE_REQUIS":
+      return "Le transfert exige un projet destinataire.";
+    case "PROJET_CIBLE_INVALIDE":
+      return "Le projet destinataire est invalide, déjà clos, ou hors de sa période à la date de clôture.";
+    case "TRESORERIE_RELIQUAT_INSUFFISANTE":
+      return "La trésorerie native du projet ne couvre pas les fonds non utilisés. Aucune conversion n’est faite.";
+    case "CONFIRMATION_CLOTURE_PROJET":
+      return "Pour confirmer, recopier la phrase demandée.";
+    case "RAPPORT_CLOTURE_ABSENT":
+      return "Le rapport d’exécution en dépenses et produits n’a pas pu être produit.";
     default:
       return code;
   }

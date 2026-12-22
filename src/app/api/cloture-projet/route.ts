@@ -6,6 +6,7 @@ import {
   lireEtatClotureProjet,
   listProjetsCloture,
 } from "@/lib/cloture-projet-db";
+import { messageErreurClotureProjet } from "@/lib/cloture-projet";
 import { messageErreurPeriode } from "@/lib/projet-periode";
 
 export const dynamic = "force-dynamic";
@@ -43,14 +44,15 @@ export async function POST(req: Request) {
       confirmation: String(body?.confirmation || ""),
       utilisateurId: user.id,
       motif: String(body?.motif || ""),
+      choixFonds: String(body?.choixFonds || ""),
+      accordBailleur: String(body?.accordBailleur || ""),
+      projetCibleId: String(body?.projetCibleId || ""),
     });
     return NextResponse.json({ ok: true, etat });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Erreur";
     const erreur =
-      msg === "CONFIRMATION_CLOTURE_PROJET"
-        ? "Pour confirmer, recopier la phrase demandée."
-        : messageErreurPeriode(msg);
+      messageErreurClotureProjet(msg) || messageErreurPeriode(msg);
     return NextResponse.json({ erreur }, { status: 400 });
   }
 }

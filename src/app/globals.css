@@ -1570,6 +1570,9 @@ a.func-card:hover,
   body.print-rh .panel:not(#bulletin-paie) {
     display: none !important;
   }
+  #cloture-projet .no-print {
+    display: none !important;
+  }
 }
 
 /* Statistiques et évolutions — évaluation de projet */
