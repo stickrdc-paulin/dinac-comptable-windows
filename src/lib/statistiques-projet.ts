@@ -15,8 +15,8 @@ import {
 } from "@/lib/etats-sycebnl";
 import {
   getSoldesFondsParProjets,
-  isCompteFondsRecus,
-  isCompteFondsUtilises,
+  imputerMouvementsPiece,
+  type MouvementFondsPiece,
   type SoldesFondsNatif,
 } from "@/lib/projet-fonds";
 import {
@@ -88,24 +88,28 @@ async function mouvementsMensuelsFonds(
   const projetsAutorises = await idsProjetsRestriction();
   const mvt = await query<{
     periode: string;
+    ecriture_id: string;
+    axe_projet_id: string;
     numero: string;
     classe: number;
     devise: string;
-    total_debit: string;
-    total_credit: string;
+    debit: string;
+    credit: string;
   }>(
     `SELECT to_char(date_trunc('month', e.date_ecriture), 'YYYY-MM') AS periode,
+            l.ecriture_id::text, l.axe_projet_id,
             c.numero, c.classe,
             COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF') AS devise,
-            COALESCE(SUM(l.debit), 0)::text AS total_debit,
-            COALESCE(SUM(l.credit), 0)::text AS total_credit
+            COALESCE(l.debit, 0)::text AS debit,
+            COALESCE(l.credit, 0)::text AS credit
      FROM lignes_ecriture l
      JOIN comptes c ON c.id = l.compte_id
      JOIN ecritures e ON e.id = l.ecriture_id
      WHERE l.axe_projet_id IS NOT NULL
        AND c.actif = TRUE
        AND (
-         c.classe IN (2, 6)
+         c.classe IN (2, 5, 6)
+         OR c.numero IN ('478100', '478200')
          OR (
            c.numero ~ '^(101|161|162|163|164|165|462|463|464|701|751|707)'
            AND c.numero !~ '^702'
@@ -126,8 +130,6 @@ async function mouvementsMensuelsFonds(
        AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
        AND ($4::uuid IS NULL OR l.axe_projet_id = $4)
        AND ${sqlLigneProjetAutorise("l", 5)}
-     GROUP BY 1, c.numero, c.classe,
-              COALESCE(NULLIF(TRIM(l.devise), ''), COALESCE(NULLIF(TRIM(c.devise), ''), 'CDF'), 'CDF')
      ORDER BY 1`,
     [
       opts.exerciceId,
@@ -149,30 +151,42 @@ async function mouvementsMensuelsFonds(
     }
   >();
 
+  const parPiece = new Map<string, { periode: string; mouvements: MouvementFondsPiece[] }>();
   for (const r of mvt.rows) {
     const periode = String(r.periode || "");
     if (!periode) continue;
-    let bucket = byPeriode.get(periode);
+    const cle = `${periode}:${r.axe_projet_id}:${r.ecriture_id}`;
+    const cur = parPiece.get(cle) || { periode, mouvements: [] };
+    cur.mouvements.push({
+      axeProjetId: r.axe_projet_id,
+      ecritureId: r.ecriture_id,
+      periode,
+      numero: r.numero,
+      classe: Number(r.classe),
+      devise: r.devise,
+      debit: Number(r.debit),
+      credit: Number(r.credit),
+    });
+    parPiece.set(cle, cur);
+  }
+
+  for (const piece of parPiece.values()) {
+    let bucket = byPeriode.get(piece.periode);
     if (!bucket) {
       bucket = {
-        periode,
+        periode: piece.periode,
         recusUsd: 0,
         recusCdf: 0,
         utilisesUsd: 0,
         utilisesCdf: 0,
       };
-      byPeriode.set(periode, bucket);
+      byPeriode.set(piece.periode, bucket);
     }
-    const d = Number(r.total_debit);
-    const c = Number(r.total_credit);
-    const usd = String(r.devise || "CDF").toUpperCase() === "USD";
-    if (isCompteFondsRecus(r.numero)) {
-      if (usd) bucket.recusUsd = roundMoney(bucket.recusUsd + (c - d));
-      else bucket.recusCdf = roundMoney(bucket.recusCdf + (c - d));
-    } else if (isCompteFondsUtilises(r.classe)) {
-      if (usd) bucket.utilisesUsd = roundMoney(bucket.utilisesUsd + (d - c));
-      else bucket.utilisesCdf = roundMoney(bucket.utilisesCdf + (d - c));
-    }
+    const impact = imputerMouvementsPiece(piece.mouvements);
+    bucket.recusUsd = roundMoney(bucket.recusUsd + impact.deltaRecusUsd);
+    bucket.recusCdf = roundMoney(bucket.recusCdf + impact.deltaRecusCdf);
+    bucket.utilisesUsd = roundMoney(bucket.utilisesUsd + impact.deltaUtilisesUsd);
+    bucket.utilisesCdf = roundMoney(bucket.utilisesCdf + impact.deltaUtilisesCdf);
   }
 
   return [...byPeriode.values()].sort((a, b) =>

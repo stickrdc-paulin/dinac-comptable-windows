@@ -1,6 +1,6 @@
 {
   "name": "dinac-comptable",
-  "version": "0.1.107",
+  "version": "0.1.108",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -13,6 +13,7 @@
     "test:canal-journal": "node --test src/lib/canal-journal.test.mjs",
     "test:garde-fous": "node --test src/lib/garde-fous-ecarts.test.mjs",
     "test:reglement-croise": "node --test src/lib/reglement-croise.test.mjs",
+    "test:change-fonds": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/change-fonds-natifs.test.mjs",
     "test:ecritures-liste": "node --test src/lib/ecritures-liste.test.mjs",
     "test:disponible-apres": "node --test src/lib/disponible-apres.test.mjs",
     "test:fonds-prealables": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/fonds-prealables.test.mjs",

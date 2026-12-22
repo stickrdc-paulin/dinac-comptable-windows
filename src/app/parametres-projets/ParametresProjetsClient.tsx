@@ -406,7 +406,9 @@ export function ParametresProjetsClient({
             <strong>701/751</strong>. La quote-part 702 ne diminue pas ce
             montant. Affichage en soldes natifs{" "}
             <strong>USD</strong> et <strong>CDF</strong> (pas de contrevaleur).
-            Le garde-fou de saisie reste en contrevaleur CDF. Le budget
+            Le garde-fou de saisie lit ces mêmes disponibles natifs : une
+            dépense USD exige des fonds USD reçus, une dépense CDF exige des
+            fonds CDF reçus. Le budget
             n’alimente pas ce solde.
           </li>
           <li>
