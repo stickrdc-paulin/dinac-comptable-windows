@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.107 — 22 déc. 2026
+- Le cycle du projet est regroupé dans Paramètres → Projets : dates, préparation, prorogation, suivi et clôture de projet.
+- L’entrée séparée « Clôture de projet » est retirée du menu Saisie. L’ancienne adresse `/cloture-projet` ouvre Projets.
+- La clôture d’exercice reste distincte. Tableaux triables. Montants 0,00 avec USD ou CDF. Part du web 0.1.106. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.106 — 22 déc. 2026
 - Paie RDC : CNSS 5 % / 13 % (décret 18/041), ONEM 0,5 % (arrêté 028/2025), IRPP barème DGI 2026, assiette hors logement et transport. INPP paramétrable.
 - Bulletin figé à la validation, rééditable tel quel. Clôture du mois de paie distincte de l’exercice.

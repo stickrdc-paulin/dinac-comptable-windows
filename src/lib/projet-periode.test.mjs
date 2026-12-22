@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   messageDatesProjet,
+  phaseCouranteProjet,
   refusEcriturePeriodeProjet,
   refusProrogation,
 } from "./projet-periode.ts";
@@ -140,6 +141,21 @@ test("prorogation seulement avant ou le jour de la fin, nouvelle fin postérieur
       aujourdhui: "2026-06-01",
     }),
     "PROROGATION_FIN_NON_POSTERIEURE:PRJ-DN03:2026-12-31"
+  );
+});
+
+test("suivi : phase courante selon le jour", () => {
+  assert.equal(
+    phaseCouranteProjet({ ...projet, aujourdhui: "2026-01-20" }),
+    "Préparation"
+  );
+  assert.equal(
+    phaseCouranteProjet({ ...projet, aujourdhui: "2026-03-01" }),
+    "Exécution"
+  );
+  assert.equal(
+    phaseCouranteProjet({ ...projet, clos: true, aujourdhui: "2026-06-01" }),
+    "Clos"
   );
 });
 
