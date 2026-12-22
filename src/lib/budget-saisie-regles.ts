@@ -192,6 +192,87 @@ export function ligneAppartientAuProjet(
   return Boolean(projet) && String(ligne.axe_projet_id || "") === projet;
 }
 
+/** Même règle que l’exécution budgétaire : le numéro commence par le préfixe. */
+export function compteCorrespondPrefixeLigne(
+  numero: string | null | undefined,
+  prefixe: string | null | undefined
+): boolean {
+  const n = String(numero || "").trim();
+  const p = String(prefixe || "").trim();
+  if (!n || !p) return false;
+  return n.startsWith(p);
+}
+
+export function numerosMouvementesPiece(
+  mouvements: Array<{
+    compteNumero?: string | null;
+    debit?: number | null;
+    credit?: number | null;
+  }>
+): string[] {
+  const vus = new Set<string>();
+  const numeros: string[] = [];
+  for (const m of mouvements) {
+    const debit = Number(m.debit || 0);
+    const credit = Number(m.credit || 0);
+    if (debit === 0 && credit === 0) continue;
+    const numero = String(m.compteNumero || "").trim();
+    if (!numero || vus.has(numero)) continue;
+    vus.add(numero);
+    numeros.push(numero);
+  }
+  return numeros;
+}
+
+/**
+ * Au moins un compte mouvementé doit porter le préfixe de la ligne.
+ * La trésorerie et les contreparties (401, 42, 478) peuvent accompagner
+ * ce compte. Une charge 641 sur une ligne 601 n’a aucun compte du préfixe.
+ */
+export function pieceCorrespondPrefixeLigne(
+  comptes: Array<string | null | undefined>,
+  prefixe: string | null | undefined
+): boolean {
+  return comptes.some((numero) => compteCorrespondPrefixeLigne(numero, prefixe));
+}
+
+export function messageLigneComptesIncompatibles(opts: {
+  code: string;
+  libelle?: string | null;
+  prefixe: string;
+  comptes: Array<string | null | undefined>;
+}): string | null {
+  const prefixe = String(opts.prefixe || "").trim();
+  const comptes = [
+    ...new Set(
+      opts.comptes.map((c) => String(c || "").trim()).filter(Boolean)
+    ),
+  ];
+  if (prefixe && pieceCorrespondPrefixeLigne(comptes, prefixe)) return null;
+  const horsTreso = comptes.filter((c) => !c.startsWith("5"));
+  const compte = horsTreso[0] || comptes[0] || "sans numéro";
+  const code = String(opts.code || "").trim() || "choisie";
+  const libelle = String(opts.libelle || "").trim();
+  const nomLigne = libelle ? `${code} — ${libelle}` : code;
+  const prefixeAffiche = prefixe || "absent";
+  return `La ligne budgétaire ${nomLigne} (préfixe ${prefixeAffiche}) ne correspond pas au compte ${compte}.`;
+}
+
+/** Un mouvement n’entre dans le réalisé d’une ligne que si le préfixe correspond. */
+export function mouvementRetenuPourLigneBudget(opts: {
+  compteNumero: string;
+  prefixe: string;
+  budgetLigneIdMouvement?: string | null;
+  ligneId: string;
+}): boolean {
+  if (!compteCorrespondPrefixeLigne(opts.compteNumero, opts.prefixe)) {
+    return false;
+  }
+  const choisie = String(opts.budgetLigneIdMouvement || "").trim();
+  if (choisie && choisie !== opts.ligneId) return false;
+  return true;
+}
+
 export function impactCdfPieceSurPrefixe(
   mouvements: MouvementPieceBudget[],
   prefixe: string

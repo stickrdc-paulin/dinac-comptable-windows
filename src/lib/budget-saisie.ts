@@ -9,6 +9,8 @@ import {
   impactUsdPieceSurPrefixe,
   ligneAppartientAuProjet,
   messageAlerteDepassement,
+  messageLigneComptesIncompatibles,
+  numerosMouvementesPiece,
   receptionFondsExigeLigneRessource,
   type LigneBudgetSaisie,
   type MouvementPieceBudget,
@@ -19,6 +21,7 @@ export type PieceBudgetSaisie = {
   budgetLigneId?: string;
   lignes: Array<{
     compteId: string;
+    compteNumero?: string;
     debit: number;
     credit: number;
     devise?: string;
@@ -83,6 +86,15 @@ export async function assertLigneBudgetSaisie(piece: PieceBudgetSaisie) {
       "Sur Sortie et achats à crédit, choisir une ligne Dépense du projet."
     );
   }
+  const mouvements = await mouvementsPiece(piece.lignes);
+  const comptes = numerosMouvementesPiece(mouvements);
+  const refusPrefixe = messageLigneComptesIncompatibles({
+    code: ligne.code,
+    libelle: ligne.libelle,
+    prefixe: ligne.compte_prefixe,
+    comptes,
+  });
+  if (refusPrefixe) throw new Error(refusPrefixe);
   return ligne;
 }
 
@@ -90,14 +102,16 @@ async function mouvementsPiece(
   lignes: PieceBudgetSaisie["lignes"]
 ): Promise<MouvementPieceBudget[]> {
   const ids = [...new Set(lignes.map((l) => l.compteId).filter(Boolean))];
-  if (!ids.length) return [];
-  const res = await query<{ id: string; numero: string }>(
-    `SELECT id, numero FROM comptes WHERE id = ANY($1::uuid[])`,
-    [ids]
-  );
-  const numeros = new Map(res.rows.map((r) => [r.id, r.numero]));
+  const numeros = new Map<string, string>();
+  if (ids.length) {
+    const res = await query<{ id: string; numero: string }>(
+      `SELECT id, numero FROM comptes WHERE id = ANY($1::uuid[])`,
+      [ids]
+    );
+    for (const r of res.rows) numeros.set(r.id, r.numero);
+  }
   return lignes.map((l) => ({
-    compteNumero: numeros.get(l.compteId) || "",
+    compteNumero: numeros.get(l.compteId) || String(l.compteNumero || ""),
     debit: Number(l.debit || 0),
     credit: Number(l.credit || 0),
     devise: String(l.devise || "CDF"),

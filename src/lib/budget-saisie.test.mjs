@@ -14,6 +14,9 @@ import {
   typeLigneEnregistre,
   prefixeBudgetAutomatique,
   codeBudgetDepuisLibelle,
+  messageLigneComptesIncompatibles,
+  mouvementRetenuPourLigneBudget,
+  pieceCorrespondPrefixeLigne,
 } from "./budget-saisie-regles.ts";
 
 const lignes = [
@@ -268,6 +271,94 @@ test("le libellé et le type posent le compte OHADA, sans code saisi", () => {
   assert.equal(prefixeBudgetAutomatique("Frais divers", "depense", plan), "651");
   assert.equal(prefixeBudgetAutomatique("Don exceptionnel", "ressource", plan), "164");
   assert.equal(codeBudgetDepuisLibelle("Achats et fournitures"), "ACHATSET");
+});
+
+test("une charge 641 sur la ligne ACH de préfixe 601 est refusée", () => {
+  const comptes = ["641000", "521000"];
+  assert.equal(pieceCorrespondPrefixeLigne(comptes, "601"), false);
+  const msg = messageLigneComptesIncompatibles({
+    code: "ACH",
+    libelle: "Achats",
+    prefixe: "601",
+    comptes,
+  });
+  assert.match(String(msg), /ACH/);
+  assert.match(String(msg), /601/);
+  assert.match(String(msg), /641000/);
+  assert.equal(
+    mouvementRetenuPourLigneBudget({
+      compteNumero: "641000",
+      prefixe: "601",
+      budgetLigneIdMouvement: "ach",
+      ligneId: "ach",
+    }),
+    false
+  );
+});
+
+test("une ressource 701 sur une ligne de préfixe 462 est refusée", () => {
+  const msg = messageLigneComptesIncompatibles({
+    code: "SUB",
+    libelle: "Subvention",
+    prefixe: "462",
+    comptes: ["521000", "701000"],
+  });
+  assert.match(String(msg), /SUB/);
+  assert.match(String(msg), /462/);
+  assert.match(String(msg), /701000/);
+});
+
+test("une charge 601000 sur la ligne ACH de préfixe 601 est acceptée", () => {
+  const comptes = ["601000", "521000"];
+  assert.equal(pieceCorrespondPrefixeLigne(comptes, "601"), true);
+  assert.equal(
+    messageLigneComptesIncompatibles({
+      code: "ACH",
+      libelle: "Achats",
+      prefixe: "601",
+      comptes,
+    }),
+    null
+  );
+  assert.equal(
+    mouvementRetenuPourLigneBudget({
+      compteNumero: "601000",
+      prefixe: "601",
+      budgetLigneIdMouvement: "ach",
+      ligneId: "ach",
+    }),
+    true
+  );
+  assert.equal(
+    mouvementRetenuPourLigneBudget({
+      compteNumero: "521000",
+      prefixe: "601",
+      budgetLigneIdMouvement: "ach",
+      ligneId: "ach",
+    }),
+    false
+  );
+});
+
+test("une ressource 462000 sur la ligne SUB de préfixe 462 est acceptée", () => {
+  assert.equal(
+    messageLigneComptesIncompatibles({
+      code: "SUB",
+      libelle: "Subvention",
+      prefixe: "462",
+      comptes: ["521000", "462000"],
+    }),
+    null
+  );
+  assert.equal(
+    mouvementRetenuPourLigneBudget({
+      compteNumero: "462000",
+      prefixe: "462",
+      budgetLigneIdMouvement: "sub",
+      ligneId: "sub",
+    }),
+    true
+  );
 });
 
 test("le dépassement alerte sans formule bloquante", () => {

@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.108 — 22 déc. 2026
+- À la saisie, au brouillard, à la validation, au lot et à la sync, une pièce est refusée si aucun compte ne porte le préfixe de la ligne budgétaire choisie. Même règle pour une ressource et pour une dépense.
+- Le message nomme la ligne et le compte. L’exécution budgétaire et les statistiques ne comptent un mouvement sur une ligne que si le préfixe correspond.
+- Part du web 0.1.107. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.107 — 22 déc. 2026
 - Le cycle du projet est regroupé dans Paramètres → Projets : dates, préparation, prorogation, suivi et clôture de projet.
 - L’entrée séparée « Clôture de projet » est retirée du menu Saisie. L’ancienne adresse `/cloture-projet` ouvre Projets.

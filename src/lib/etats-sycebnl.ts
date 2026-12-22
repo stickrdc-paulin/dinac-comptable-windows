@@ -22,7 +22,10 @@ import {
 } from "./etats-source";
 import { query } from "./db";
 import { isCompteFondsRecus, mouvementsQuotePartFonds } from "./projet-fonds";
-import { typeLigneEnregistre } from "./budget-saisie-regles";
+import {
+  mouvementRetenuPourLigneBudget,
+  typeLigneEnregistre,
+} from "./budget-saisie-regles";
 import {
   idsProjetsRestriction,
   projetAutorise,
@@ -899,8 +902,17 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
     let usd = 0;
     if (!pref) return { cdf, usd };
     for (const r of mvt.rows) {
-      if (!r.numero.startsWith(pref)) continue;
       const ligneChoisie = r.budget_ligne_id;
+      if (
+        !mouvementRetenuPourLigneBudget({
+          compteNumero: r.numero,
+          prefixe: pref,
+          budgetLigneIdMouvement: ligneChoisie,
+          ligneId: b.id,
+        })
+      ) {
+        continue;
+      }
       if (ligneChoisie) {
         if (ligneChoisie !== b.id) continue;
       } else if (b.axe_projet_id) {
