@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { canValiderPaie, canWriteRh } from "@/lib/roles";
 import { query } from "@/lib/db";
-import { refusLiaisonSalaire } from "@/lib/rh-paie-rdc";
+import { refusLiaisonSalaire, refusPieceSalaireUsd } from "@/lib/rh-paie-rdc";
 import { assertProjetEcritureAutorise } from "@/lib/droits-projets";
 import { refusPaiementsMelanges } from "@/lib/rh-personnel";
 
@@ -71,10 +71,13 @@ export async function POST(req: Request) {
     numero: string;
     classe: number;
     devise: string;
+    debit: string;
+    credit: string;
     axe_projet_id: string | null;
     budget_ligne_id: string | null;
   }>(
     `SELECT c.numero, c.classe, COALESCE(NULLIF(TRIM(l.devise), ''), 'CDF') AS devise,
+            l.debit::text, l.credit::text,
             l.axe_projet_id::text, l.budget_ligne_id::text
      FROM lignes_ecriture l
      JOIN comptes c ON c.id = l.compte_id
@@ -134,7 +137,10 @@ export async function POST(req: Request) {
       const b = await query<{
         statut: string;
         net_a_payer: string;
-        snapshot: { netPaiementUsd?: number | null } | null;
+        snapshot: {
+          netPaiementUsd?: number | null;
+          residuPaiementCdf?: number | null;
+        } | null;
       }>(
         `SELECT statut, net_a_payer::text, snapshot FROM rh_bulletins
          WHERE paiement_id = $1 OR (agent_id = (SELECT agent_id FROM rh_paiements WHERE id = $1) AND periode = $2)
@@ -183,22 +189,75 @@ export async function POST(req: Request) {
   }
 
   const total = rows.rows.reduce((s, r) => s + Number(r.montant), 0);
-  const charge = Number(piece.rows[0].total_641);
-  const netDu = Number(piece.rows[0].total_421);
-  const debit = Number(piece.rows[0].total_debit);
-  const montantPiece =
-    Math.abs(netDu) > 0.009
-      ? netDu
-      : Math.abs(charge) > 0.009
-        ? charge
-        : debit;
-  if (Math.abs(montantPiece - total) > 0.009) {
-    return NextResponse.json(
-      {
-        erreur: `Le montant de l’écriture (${montantPiece}) ne correspond pas au total des nets (${total}).`,
-      },
-      { status: 400 }
-    );
+  const salairesUsd = rows.rows.filter(
+    (r) => r.type_element === "salaire" && r.devise === "USD"
+  );
+  if (salairesUsd.length === rows.rows.length && salairesUsd.length > 0) {
+    let netCdf = 0;
+    let montantUsd = 0;
+    let residuCdf = 0;
+    for (const r of salairesUsd) {
+      const b = await query<{
+        net_a_payer: string;
+        snapshot: {
+          netPaiementUsd?: number | null;
+          residuPaiementCdf?: number | null;
+        } | null;
+      }>(
+        `SELECT net_a_payer::text, snapshot FROM rh_bulletins
+         WHERE paiement_id = $1 OR (agent_id = (SELECT agent_id FROM rh_paiements WHERE id = $1) AND periode = $2)
+         ORDER BY valide_le DESC NULLS LAST LIMIT 1`,
+        [r.id, r.periode]
+      );
+      netCdf += Number(b.rows[0]?.net_a_payer || 0);
+      montantUsd += Number(r.montant || 0);
+      residuCdf += Number(b.rows[0]?.snapshot?.residuPaiementCdf || 0);
+    }
+    const debit421Cdf = lignesPiece.rows
+      .filter(
+        (l) =>
+          String(l.numero || "").startsWith("421") &&
+          String(l.devise || "CDF").toUpperCase() !== "USD"
+      )
+      .reduce((s, l) => s + Number(l.debit || 0), 0);
+    const sortie = (devise: "USD" | "CDF") =>
+      lignesPiece.rows
+        .filter(
+          (l) =>
+            (Number(l.classe) === 5 || String(l.numero || "").startsWith("5")) &&
+            (String(l.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF") ===
+              devise
+        )
+        .reduce((s, l) => s + Number(l.credit || 0), 0);
+    const refusPiece = refusPieceSalaireUsd({
+      netCdf,
+      montantUsd,
+      residuCdf,
+      debit421Cdf,
+      sortieTresoUsd: sortie("USD"),
+      sortieTresoCdf: sortie("CDF"),
+    });
+    if (refusPiece) {
+      return NextResponse.json({ erreur: refusPiece }, { status: 400 });
+    }
+  } else {
+    const charge = Number(piece.rows[0].total_641);
+    const netDu = Number(piece.rows[0].total_421);
+    const debit = Number(piece.rows[0].total_debit);
+    const montantPiece =
+      Math.abs(netDu) > 0.009
+        ? netDu
+        : Math.abs(charge) > 0.009
+          ? charge
+          : debit;
+    if (Math.abs(montantPiece - total) > 0.009) {
+      return NextResponse.json(
+        {
+          erreur: `Le montant de l’écriture (${montantPiece}) ne correspond pas au total des nets (${total}).`,
+        },
+        { status: 400 }
+      );
+    }
   }
 
   await query(

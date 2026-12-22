@@ -1257,11 +1257,9 @@ export function RhClient({
                   — <strong>Sorties de trésorerie</strong>, opération{" "}
                   <strong>Paiement</strong> :
                   taxes calculées en CDF, paiement proposé en USD au taux de
-                  vente USD du jour. Un paiement seulement en USD arrondi est
-                  refusé par le journal. Le résidu CDF doit sortir avec l’USD.
-                  Les positions 478 équilibrent alors chaque devise native, sans
-                  contrevaleur fictive. La saisie du journal applique encore le
-                  taux direction, pas le taux de vente : cette RH ne poste pas. L’ordonnateur et le
+                  vente USD du jour, plus le résidu CDF d’arrondi. Les positions
+                  478 équilibrent chaque devise native, sans contrevaleur
+                  fictive. Les autres saisies gardent le taux direction. L’ordonnateur et le
                   validateur posent et lient le paiement. Le préparateur ne le
                   fait pas. La pièce de projet porte le projet de la fiche. La
                   pièce du personnel de l’organisation reste sans projet. La

@@ -10,6 +10,7 @@ import {
   motifsFondsOrdre,
   motifsFondsPersonnel,
   refusLiaisonSalaire,
+  refusPieceSalaireUsd,
   refusSmigControle,
   ficheSousSmig,
   equivalentUsdAuTauxVente,
@@ -409,4 +410,31 @@ test("USD plus résidu CDF au taux de vente équilibre chaque devise", () => {
     montantUsd: 65.78,
   });
   assert.equal(isBalancedNatifParDevise(built.lignes), true);
+});
+
+test("le lien accepte le paiement USD et le résidu CDF", () => {
+  assert.equal(
+    refusPieceSalaireUsd({
+      netCdf: 150_000,
+      montantUsd: 65.78,
+      residuCdf: 21.6,
+      debit421Cdf: 150_000,
+      sortieTresoUsd: 65.78,
+      sortieTresoCdf: 21.6,
+    }),
+    null
+  );
+  assert.match(
+    String(
+      refusPieceSalaireUsd({
+        netCdf: 150_000,
+        montantUsd: 65.78,
+        residuCdf: 21.6,
+        debit421Cdf: 65.78,
+        sortieTresoUsd: 65.78,
+        sortieTresoCdf: 0,
+      })
+    ),
+    /421/
+  );
 });

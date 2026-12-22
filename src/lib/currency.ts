@@ -475,6 +475,13 @@ export function contrevaleurAuTauxDirection(
  * USD nécessaires pour couvrir un montant CDF, avec résidu CDF d’arrondi
  * (centimes USD × taux).
  */
+/** Paiement de salaire : contrepartie 421. Les autres règlements gardent le taux direction. */
+export function estContrepartieSalaire(numero: string | null | undefined) {
+  return String(numero || "")
+    .trim()
+    .startsWith("421");
+}
+
 export function usdPourCouvrirCdf(
   montantCdf: number,
   tauxDirectionUsd: number

@@ -8,6 +8,7 @@ import {
   buildLignesReglement,
   buildLignesSommeUnique,
   cdfPourCouvrirUsd,
+  estContrepartieSalaire,
   DeviseCode,
   formatMontantDevise,
   montantChampSaisie,
@@ -519,6 +520,12 @@ export function EcrituresClient({
     comptes.find((c) => c.numero === numero)?.id || "";
   const compteContrepartie =
     comptes.find((c) => c.id === (achatCredit ? compteCreditId : compteReglementId)) || null;
+  const paiementSalaire =
+    sensPiece === "PAIEMENT" &&
+    estContrepartieSalaire(compteContrepartie?.numero);
+  const tauxReglementPaiement = paiementSalaire
+    ? Number(tauxVenteUsd) || 0
+    : Number(tauxDirectionUsd) || 0;
   const lignesBudgetProjet = useMemo(() => {
     if (personnelOrganisation) {
       const porte = String(achatCredit ? "ACHAT" : porteSaisie || "")
@@ -926,7 +933,7 @@ export function EcrituresClient({
 
   const montantsReglementEffectifs = useMemo(() => {
     const obligation = roundMoney(nombreMontantSaisi(montantObligation));
-    const taux = Number(tauxDirectionUsd) || 0;
+    const taux = tauxReglementPaiement;
     if (!(obligation > 0) || !(taux > 0)) {
       return { cdf: 0, usd: 0 };
     }
@@ -958,7 +965,7 @@ export function EcrituresClient({
     return { cdf: cdfPourCouvrirUsd(obligation, taux), usd: 0 };
   }, [
     montantObligation,
-    tauxDirectionUsd,
+    tauxReglementPaiement,
     modeReglementDevise,
     deviseObligation,
     montantRegleCdf,
@@ -969,7 +976,7 @@ export function EcrituresClient({
     if (modeSaisie !== "reglement") return null;
     if (!compteReglementId || !compteTresoReglementId) return null;
     if (!(nombreMontantSaisi(montantObligation) > 0)) return null;
-    if (!(Number(tauxDirectionUsd) > 0)) return null;
+    if (!(tauxReglementPaiement > 0)) return null;
     try {
       return buildLignesReglement({
         compteContrepartieId: compteReglementId,
@@ -981,7 +988,7 @@ export function EcrituresClient({
         deviseObligation,
         montantCdf: montantsReglementEffectifs.cdf,
         montantUsd: montantsReglementEffectifs.usd,
-        tauxDirectionUsd: Number(tauxDirectionUsd),
+        tauxDirectionUsd: tauxReglementPaiement,
       });
     } catch {
       return null;
@@ -993,7 +1000,7 @@ export function EcrituresClient({
     montantObligation,
     deviseObligation,
     montantsReglementEffectifs,
-    tauxDirectionUsd,
+    tauxReglementPaiement,
     sensPiece,
     comptes,
   ]);
@@ -1097,12 +1104,21 @@ export function EcrituresClient({
     if (!soldesTresoPrets) return;
     if (!compteTresoReglementId) return;
     const obligation = roundMoney(nombreMontantSaisi(montantObligation));
-    const taux = Number(tauxDirectionUsd) || 0;
+    const taux = tauxReglementPaiement;
     if (!(obligation > 0) || !(taux > 0)) return;
     const soldes = soldesCompteTreso(compteTresoReglementId);
     const projet = axeProjetId ? fondsProjet[axeProjetId] : undefined;
     const contre = comptes.find((c) => c.id === compteReglementId);
     const classeContre = Number(contre?.classe || 0);
+    if (
+      paiementSalaire &&
+      sensPiece === "PAIEMENT" &&
+      deviseObligation === "CDF"
+    ) {
+      setChangeOuvertAuto(true);
+      setModeReglementDevise("autre");
+      return;
+    }
     const choisi = montantsReglementAuto({
       sens: sensPiece,
       deviseObligation,
@@ -1124,7 +1140,8 @@ export function EcrituresClient({
     compteReglementId,
     montantObligation,
     deviseObligation,
-    tauxDirectionUsd,
+    tauxReglementPaiement,
+    paiementSalaire,
     soldesTreso,
     fondsProjet,
     axeProjetId,
@@ -2597,6 +2614,10 @@ export function EcrituresClient({
                     setCompteReglementId(id);
                     setTiersChoisiId("");
                     setNomOccasionnel("");
+                    const choisi = comptes.find((c) => c.id === id);
+                    if (estContrepartieSalaire(choisi?.numero)) {
+                      setDeviseObligation("CDF");
+                    }
                   }}
                   required={modeSaisie === "reglement"}
                   disabled={modeSaisie !== "reglement"}
@@ -2883,18 +2904,21 @@ export function EcrituresClient({
               {changeOuvertAuto ? (
                 <p className="muted" data-testid="change-ouvert-auto">
                   Change ouvert automatiquement : positions 478100 / 478200 au
-                  taux admin {tauxDirectionUsd} FC / 1 USD. La devise décaissée
-                  est contrôlée sur la trésorerie et les fonds projet natifs.
+                  taux {paiementSalaire ? "de vente USD" : "direction"}{" "}
+                  {paiementSalaire ? tauxVenteUsd : tauxDirectionUsd} FC / 1 USD.
+                  {paiementSalaire
+                    ? " Le paiement de salaire emporte l’USD et le résidu CDF."
+                    : " La devise décaissée est contrôlée sur la trésorerie et les fonds projet natifs."}
                 </p>
               ) : null}
               {modeReglementDevise === "meme" ? null : (
               <label>
-                Taux direction (admin)
+                {paiementSalaire ? "Taux de vente USD (admin)" : "Taux direction (admin)"}
                 <input
                   className="num"
                   readOnly
                   tabIndex={-1}
-                  value={tauxDirectionUsd}
+                  value={paiementSalaire ? tauxVenteUsd : tauxDirectionUsd}
                   aria-readonly="true"
                 />
                 <span className="muted" style={{ fontSize: "0.85em" }}>

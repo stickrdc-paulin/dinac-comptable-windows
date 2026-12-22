@@ -541,6 +541,27 @@ export function refusLiaisonSalaire(opts: {
   return null;
 }
 
+/** Le lien accepte un salaire payé en USD plus le résidu CDF du bulletin. */
+export function refusPieceSalaireUsd(opts: {
+  netCdf: number;
+  montantUsd: number;
+  residuCdf: number;
+  debit421Cdf: number;
+  sortieTresoUsd: number;
+  sortieTresoCdf: number;
+}): string | null {
+  if (Math.abs(opts.debit421Cdf - opts.netCdf) > 0.009) {
+    return `Le débit 421 (${opts.debit421Cdf}) ne correspond pas au net CDF (${opts.netCdf}).`;
+  }
+  if (Math.abs(opts.sortieTresoUsd - opts.montantUsd) > 0.009) {
+    return `La sortie USD (${opts.sortieTresoUsd}) ne correspond pas au paiement USD (${opts.montantUsd}).`;
+  }
+  if (Math.abs(opts.sortieTresoCdf - opts.residuCdf) > 0.009) {
+    return `Le résidu CDF sorti (${opts.sortieTresoCdf}) ne correspond pas au résidu (${opts.residuCdf}).`;
+  }
+  return null;
+}
+
 export function pieceATresorerie(lignes: Array<{ classe?: number | null; numero?: string | null }>) {
   return lignes.some(
     (l) => Number(l.classe) === 5 || String(l.numero || "").trim().startsWith("5")

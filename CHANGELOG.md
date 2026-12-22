@@ -17,7 +17,8 @@ Aucune fusion vers `main` sans accord.
 - Le SMIG reste enregistré en CDF. L’écran l’affiche en CDF et montre l’équivalent USD au taux de vente USD validé par l’admin.
 - Les taxes de paie (CNSS, IRPP et retenues) se calculent en CDF. Le paiement de salaire est proposé en USD à ce même taux de vente.
 - Le taux retenu est le taux de vente USD, parce que payer en USD un montant calculé en CDF est une conversion CDF vers USD. Le taux d’achat et le taux direction ne sont pas utilisés. Aucun troisième taux n’est créé.
-- La RH ne poste pas l’écriture. Un paiement seulement en USD arrondi ne couvre pas toujours le net CDF : le journal refuse alors l’écriture. Avec le résidu CDF, les positions 478 équilibrent chaque devise native au taux de vente. La saisie du journal applique encore le taux direction : aucune écriture de salaire n’est postée tant que ce taux n’est pas le taux de vente.
+- Le paiement de salaire utilise le taux de vente USD et emporte l’USD plus le résidu CDF d’arrondi. Les positions 478 équilibrent chaque devise native. Le lien RH accepte ce paiement USD et ce résidu CDF. Les autres saisies gardent le taux direction.
+- La RH ne poste pas l’écriture. La version reste 0.1.118 : le changement reste dans la même demande, non déployée.
 - Web seulement. Part de la 0.1.117. `main` n’est pas fusionné. Rien n’est publié.
 
 ### 0.1.117 — 22 déc. 2026
