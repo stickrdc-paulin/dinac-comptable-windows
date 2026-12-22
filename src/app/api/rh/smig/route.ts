@@ -106,7 +106,8 @@ export async function POST(req: Request) {
   }
   await ensureSycebnlSchema();
   const body = await req.json().catch(() => null);
-  const devise = normalizeDevise(body?.devise || "CDF");
+  const smigActuel = await loadSmig();
+  const devise = normalizeDevise(body?.devise || smigActuel.devise || "USD");
   const notes = body?.notes != null ? String(body.notes).trim() : null;
   const convertirBareme =
     body?.convertirBareme !== false && body?.convertir_bareme !== false;

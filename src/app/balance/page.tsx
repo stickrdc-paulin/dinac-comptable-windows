@@ -41,7 +41,7 @@ export default async function BalancePage({
     <AppFrame>
       <h1>Balance</h1>
       <p className="page-sub">
-        Ouverture, mouvements et clôture, CDF et USD séparés (natifs, sans contrevaleur).
+        Ouverture, mouvements et clôture, USD et CDF séparés (natifs, sans contrevaleur).
         Trésorerie : 2 soldes possibles sur le même compte
         {exercice ? ` — exercice ${exercice.code}` : ""}
         . Filtres projet, fonds et bailleur.

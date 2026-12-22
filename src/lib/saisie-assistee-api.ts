@@ -95,7 +95,7 @@ export function lirePiece(body: Record<string, unknown> | null) {
           compteTresoId: String(reglementBrut.compteTresoId || ""),
           montantObligation: Number(reglementBrut.montantObligation || 0),
           deviseObligation:
-            String(reglementBrut.deviseObligation || "CDF") === "USD"
+            String(reglementBrut.deviseObligation || "USD") === "USD"
               ? ("USD" as const)
               : ("CDF" as const),
           montantCdf: Number(reglementBrut.montantCdf || 0),

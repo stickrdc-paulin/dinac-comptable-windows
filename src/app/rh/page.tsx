@@ -149,7 +149,7 @@ export default async function RhPage({
         préparateur prépare. L’ordonnateur ou le validateur valide le bulletin
         et l’ordre. L’ordre du personnel de projet suit les fonds de ce projet.
         L’ordre du personnel de l’organisation suit la trésorerie de
-        l’organisation. L’écriture de salaire (CDF, USD ou mixte, au taux
+        l’organisation. L’écriture de salaire (USD, CDF ou mixte, au taux
         direction) se saisit dans le journal unique, pas ici. Barème et SMIG → menu{" "}
         <a href="/parametres-rh">Paramètres RH</a>.
       </p>

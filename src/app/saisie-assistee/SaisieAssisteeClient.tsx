@@ -618,15 +618,6 @@ export function SaisieAssisteeClient({
       <fieldset className="saisie-groupe" data-testid="portes-saisie">
         <legend>Portes de saisie</legend>
         <div className="saisie-journaux">
-          {portesOuvertes.map((porte) => (
-            <a
-              key={porte}
-              href={`/saisie-assistee?porte=${encodeURIComponent(porte)}`}
-              className={!achatCredit && porteChoisie === porte ? "btn" : "btn secondary"}
-            >
-              {libellePorteSaisie(porte)}
-            </a>
-          ))}
           {canWrite ? (
             <a
               href="/saisie-assistee?parcours=achat-credit"
@@ -636,13 +627,22 @@ export function SaisieAssisteeClient({
               Achats à crédit
             </a>
           ) : null}
+          {portesOuvertes.map((porte) => (
+            <a
+              key={porte}
+              href={`/saisie-assistee?porte=${encodeURIComponent(porte)}`}
+              className={!achatCredit && porteChoisie === porte ? "btn" : "btn secondary"}
+            >
+              {libellePorteSaisie(porte)}
+            </a>
+          ))}
         </div>
         <p className="muted">
           {achatCredit
-            ? "Achat à crédit : charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Fournisseur, projet, ligne budgétaire de dépense et date d’échéance obligatoires. CDF et USD restent séparés."
+            ? "Achat à crédit : charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Fournisseur, projet, ligne budgétaire de dépense et date d’échéance obligatoires. USD et CDF restent séparés."
             : porteChoisie
               ? aidePorteSaisie(porteChoisie)
-              : "Choisir Entrée, Sortie, Diverses ou Report. La porte filtre les comptes et le parcours. Le journal suit la pièce, sans devenir l’écran d’entrée."}
+              : "Choisir Achats à crédit, Sortie, Entrée, Interne ou Report. La porte filtre les comptes et le parcours. Le journal suit la pièce, sans devenir l’écran d’entrée."}
         </p>
       </fieldset>
       {achatCredit && canWrite ? (

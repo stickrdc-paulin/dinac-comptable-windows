@@ -64,7 +64,7 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           erreur:
-            "Un lettrage reste dans une seule devise. CDF avec CDF, USD avec USD, sans conversion.",
+            "Un lettrage reste dans une seule devise. USD avec USD, CDF avec CDF, sans conversion.",
         },
         { status: 400 }
       );

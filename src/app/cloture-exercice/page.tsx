@@ -24,7 +24,7 @@ export default async function ClotureExercicePage({
         les reports à-nouveaux, puis les enregistrer dans l’exercice suivant.
         Si l’exercice suivant est déjà ouvert, les reports s’y ajoutent sans
         effacer ses écritures. Chaque report garde le projet d’origine. Soldes
-        CDF et USD natifs, sans conversion. Référentiel SYCEBNL.
+        USD et CDF natifs, sans conversion. Référentiel SYCEBNL.
       </p>
       <ClotureExerciceClient
         initial={etat}

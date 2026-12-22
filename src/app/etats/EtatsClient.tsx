@@ -601,7 +601,7 @@ function BilanBlock({
           }}
         >
           {bilan.equilibre
-            ? "Bilan équilibré (actif = passif en CDF et en USD)"
+            ? "Bilan équilibré (actif = passif en USD et en CDF)"
             : `Bilan déséquilibré — écart USD : ${money(bilan.ecartUsd ?? 0, "USD")} · écart CDF : ${money(bilan.ecartCdf ?? bilan.ecart, "CDF")}. Vérifiez les écritures (chaque devise doit équilibrer) et les comptes inactifs avec solde.`}
         </p>
         {bilan.multiDevises && bilan.tresorerie ? (
@@ -767,7 +767,7 @@ function EmploisRessourcesBlock({ data }: { data: EmploisRessources }) {
           }}
         >
           {data.controleEquilibre
-            ? "VII. Contrôle OK : total V = total VI (CDF et USD)."
+            ? "VII. Contrôle OK : total V = total VI (USD et CDF)."
             : "VII. Écart de contrôle V ≠ VI — vérifier trésorerie / axes / devises."}
         </p>
       ) : null}
@@ -958,7 +958,7 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
         }}
       >
         {data.equilibre
-          ? "Solde des opérations de l’exercice = 0 en CDF et en USD (conforme SYCEBNL projet)."
+          ? "Solde des opérations de l’exercice = 0 en USD et en CDF (conforme SYCEBNL projet)."
           : `Alerte : solde des opérations = ${money(sU, "USD")} · ${money(sC, "CDF")}. Détail ci-dessous — le chiffre n’est pas isolé.`}
       </p>
       {!data.equilibre && data.detailSolde?.messages?.length ? (
@@ -1921,7 +1921,7 @@ function CdrBlock({
         DINAC · Comptabilité OHADA SYCEBNL
       </div>
       <h2>Compte de résultat (CDR) — classes 6 et 7</h2>
-      <p className="muted">CDF et USD restent séparés. Aucun total ne mélange les deux devises.</p>
+      <p className="muted">USD et CDF restent séparés. Aucun total ne mélange les deux devises.</p>
       <table className="table">
         <thead>
           <tr>

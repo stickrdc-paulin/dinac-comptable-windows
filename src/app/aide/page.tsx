@@ -16,11 +16,11 @@ const FAQ = [
       <>
         <p>
           <strong>Modèle Stick</strong> : une caisse, une banque ou un mobile
-          money = <em>un numéro</em> avec <strong>deux soldes</strong> (CDF et
-          USD) — pas de sous-comptes ni de numéros séparés. Au{" "}
+          money = <em>un numéro</em> avec <strong>deux soldes</strong> (USD et
+          CDF) — pas de sous-comptes ni de numéros séparés. Au{" "}
           <Link href="/plan-comptable">plan</Link>, choisir « Trésorerie
           bi-devises ». En saisie, la devise de la somme cible le bon solde. La{" "}
-          <Link href="/balance">balance</Link> montre CDF | USD sur la même
+          <Link href="/balance">balance</Link> montre USD | CDF sur la même
           ligne (sans contrevaleur).
         </p>
       </>
@@ -39,7 +39,7 @@ const FAQ = [
           un montant est saisi. Principal, intérêts et pénalités restent
           séparés. Les comptes viennent du plan. Rien n’est écrit avant
           l’échéance ; le jour dû, <strong>Porter au bilan</strong> constate
-          en CDF ou USD natifs. Les salaires dont la date prévue est dépassée
+          en USD ou CDF natifs. Les salaires dont la date prévue est dépassée
           apparaissent en retard. Une ligne budgétisée 611 / 641 / 601 se lie
           à une échéance pour le même suivi. Un achat à crédit demande une
           date d’échéance ; elle apparaît ici pour le suivi des paiements.
@@ -68,14 +68,13 @@ const FAQ = [
             Ordonnateur, Validateur ou Préparateur).
           </li>
           <li>
-            Choisir d’abord un journal réel : Banque, Caisse, Mobile Money,
-            Opérations diverses ou Reports à-nouveaux. Un journal créé ensuite
-            apparaît seul. Le journal choisi ouvre la pièce.
-            Banque, Caisse et Mobile Money servent aux paiements, aux
-            encaissements et aux virements internes. Opérations diverses doit
-            contenir au moins un virement interne et au moins une
-            entrée ou une sortie de fonds. Sinon, la pièce n’est pas
-            une opération diverse. Sous le
+            Choisir d’abord une porte : Achats à crédit, Sortie, Entrée,
+            Interne ou Report. La porte filtre les comptes et le parcours.
+            Le journal suit la pièce, sans devenir l’écran d’entrée.
+            Achats à crédit n’est pas une sortie de trésorerie.
+            Sortie sert aux paiements. Entrée sert aux réceptions de fonds.
+            Interne garde les comptes du plan autorisé. Report est réservé
+            au Validateur. Sous le
             formulaire, Change USD↔CDF et Clôture restent repliés.
             Ajouter une ligne
             conserve comptes, montants, libellé, date et axes, et
@@ -86,8 +85,8 @@ const FAQ = [
             Une ligne vide ne bloque pas si la pièce est
             déjà équilibrée. Si la pièce n’est pas équilibrée, le montant
             manquant s’affiche avec la devise. Sur une trésorerie
-            bi-devises, la devise de la somme choisit le solde CDF ou
-            USD.
+            bi-devises, la devise de la somme choisit le solde USD ou
+            CDF.
           </li>
           <li>
             Si USD et CDF sont mélangés, la conversion utilise le{" "}
@@ -126,7 +125,7 @@ const FAQ = [
           même montant, est signalée avant d’être placée une seconde fois.
           Une extourne se prépare au brouillard, sans toucher aux livres
           tant qu’elle n’est pas validée.
-          Chaque devise CDF ou USD s’équilibre seule, sans conversion.
+          Chaque devise USD ou CDF s’équilibre seule, sans conversion.
           Les journaux s’affichent avec leur code réel. Un journal créé
           ensuite apparaît dans la même porte.
         </p>
@@ -141,8 +140,8 @@ const FAQ = [
         <p>
           Menu <Link href="/lettrage-comptes">Lettrage des comptes</Link> :
           choisir un compte, puis lettrer ses mouvements à la main, proposer
-          un pré-lettrage, ou proposer les rapprochements. CDF avec CDF, USD
-          avec USD, sans conversion. Le pré-lettrage reste provisoire tant
+          un pré-lettrage, ou proposer les rapprochements. USD avec USD, CDF
+          avec CDF, sans conversion. Le pré-lettrage reste provisoire tant
           qu’il n’est pas passé en lettrage définitif. Un écart de règlement
           dans la même devise, sous le seuil, peut proposer une écriture
           d’écart. Rien n’est lettré tant que les rapprochements cochés ne
@@ -162,7 +161,7 @@ const FAQ = [
         <p>
           Le menu <Link href="/relances">Relances</Link> ouvre le même
           suivi que <Link href="/echeances">Échéances et retards</Link>,
-          à la liste des soldes tiers encore ouverts. CDF et USD restent
+          à la liste des soldes tiers encore ouverts. USD et CDF restent
           séparés. Un solde ancien de 30 jours ou plus propose de relancer.
           Le texte est préparé, puis finalisé sans envoi. Si un règlement
           est nécessaire, la saisie s’ouvre préremplie et attend la
@@ -181,7 +180,7 @@ const FAQ = [
           des tiers, balance des tiers, balance âgée, échéancier,
           justificatif de solde et soldes par projet. Les mouvements du
           tiers ou de son compte collectif sont repris, lorsque ce compte
-          n’est utilisé que par ce tiers. CDF et USD restent
+          n’est utilisé que par ce tiers. USD et CDF restent
           séparés. L’écran n’écrit aucune pièce et ne lettre rien. La
           balance âgée range les montants encore ouverts selon l’âge de la
           date d’échéance, lorsqu’une échéance ouverte est liée à
@@ -220,7 +219,7 @@ const FAQ = [
           puis clôturer les journaux (plus aucune pièce ensuite), puis
           lire l’assistant de reports à-nouveaux, puis ouvrir l’exercice
           suivant avec ces reports. Chaque report garde le projet d’origine.
-          Les soldes CDF restent en CDF, les soldes USD restent en USD.
+          Les soldes USD restent en USD, les soldes CDF restent en CDF.
           Chaque pièce de reports équilibre sa devise. Référentiel SYCEBNL :
           pas de FEC ni de liasse française.
           Le volet Clôture de la saisie reste une pièce de fonds, distincte

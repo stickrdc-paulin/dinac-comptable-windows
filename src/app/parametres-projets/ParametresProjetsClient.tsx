@@ -129,7 +129,7 @@ export function ParametresProjetsClient({
   const [prorogations, setProrogations] = useState(prorogationsInit);
   const [autorisations, setAutorisations] = useState(autorisationsInit);
   const [engagementProjetId, setEngagementProjetId] = useState("");
-  const [engagementDevise, setEngagementDevise] = useState<"CDF" | "USD">("CDF");
+  const [engagementDevise, setEngagementDevise] = useState<"CDF" | "USD">("USD");
   const [engagementMontant, setEngagementMontant] = useState("");
   const [engagementSource, setEngagementSource] = useState<
     "facture_bailleur" | "somme_decidee"
@@ -1019,8 +1019,8 @@ export function ParametresProjetsClient({
                     setEngagementDevise(e.target.value === "USD" ? "USD" : "CDF")
                   }
                 >
-                  <option value="CDF">CDF</option>
                   <option value="USD">USD</option>
+                  <option value="CDF">CDF</option>
                 </select>
               </label>
               <label>

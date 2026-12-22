@@ -160,7 +160,7 @@ export async function POST(req: Request) {
             compteTresoId: String(reglementBody.compteTresoId || ""),
             montantObligation: Number(reglementBody.montantObligation || 0),
             deviseObligation:
-              String(reglementBody.deviseObligation || "CDF") === "USD"
+              String(reglementBody.deviseObligation || "USD") === "USD"
                 ? "USD"
                 : "CDF",
             montantCdf: Number(reglementBody.montantCdf || 0),
@@ -247,7 +247,7 @@ export async function POST(req: Request) {
       REGLEMENT_INCOMPLET:
         "Règlement incomplet : indiquer le compte à régler, la trésorerie, le montant et les devises.",
       REGLEMENT_MONTANTS_INCOHERENTS:
-        "Les montants CDF et USD ne couvrent pas l’obligation au taux direction.",
+        "Les montants USD et CDF ne couvrent pas l’obligation au taux direction.",
       REGLEMENT_SANS_776:
         "Un règlement croisé n’utilise pas les comptes de gain ou perte de change (776 / 676).",
       REGLEMENT_TRESORERIE_REQUISE:
@@ -270,7 +270,7 @@ export async function POST(req: Request) {
       QUOTE_PART_SANS_EMPLOI:
         "Quote-part 702 refusée : elle dépasserait les charges encore en compte. Contrepasser d’abord les emplois, ou lier 702 aux charges.",
       SOUS_COMPTE_DEVISE_MANQUANT:
-        "Compte parent sans sous-compte pour cette devise — créez CDF et USD au plan.",
+        "Compte parent sans sous-compte pour cette devise — créez USD et CDF au plan.",
       PIECE_REQUISE:
         "Pièce jointe obligatoire (ou motif d’absence) pour trésorerie / dépense.",
       RESSOURCE_AU_DEBIT:
@@ -308,10 +308,10 @@ export async function POST(req: Request) {
       erreur = msg;
     } else if (msg.startsWith("SOUS_COMPTE_DEVISE_MANQUANT")) {
       erreur =
-        "Compte parent sans sous-compte pour cette devise — créez CDF et USD au plan.";
+        "Compte parent sans sous-compte pour cette devise — créez USD et CDF au plan.";
     } else if (msg.startsWith("DEVISE_COMPTE_INCOMPATIBLE")) {
       erreur =
-        "La devise de la ligne doit être CDF ou USD. Un numéro de compte porte les deux devises ; le change reste une écriture de conversion.";
+        "La devise de la ligne doit être USD ou CDF. Un numéro de compte porte les deux devises ; le change reste une écriture de conversion.";
     }
     return NextResponse.json({ erreur }, { status: 400 });
   }

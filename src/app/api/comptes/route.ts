@@ -86,7 +86,7 @@ export async function POST(req: Request) {
             mode: "treso_multi",
             numero,
             libelle,
-            note: "Même compte — soldes CDF et USD séparés",
+            note: "Même compte — soldes USD et CDF séparés",
           }),
         ]
       );

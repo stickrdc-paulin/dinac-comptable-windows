@@ -289,17 +289,19 @@ export default async function SaisieAssisteePage({
       <h1>Saisie des écritures</h1>
       <p className="page-sub">
         {achatCreditDemande && peutSaisir
-          ? "Achat à crédit : charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Fournisseur, projet, ligne budgétaire de dépense et date d’échéance obligatoires. CDF et USD restent séparés."
+          ? "Achat à crédit : charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Fournisseur, projet, ligne budgétaire de dépense et date d’échéance obligatoires. USD et CDF restent séparés."
           : peutEcrireDirect
-          ? "Choisir la porte, saisir la pièce, puis écrire dans les livres ou placer au brouillard. CDF et USD restent séparés."
+          ? "Choisir la porte, saisir la pièce, puis écrire dans les livres ou placer au brouillard. USD et CDF restent séparés."
           : peutSaisir
-            ? "Choisir la porte, saisir la pièce, placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation par l’ordonnateur ou le validateur."
+            ? "Choisir la porte, saisir la pièce, placer au brouillard. USD et CDF restent séparés. Les livres ne changent qu’après validation par l’ordonnateur ou le validateur."
             : "Consultation seule. Le Lecteur ne saisit pas."}
       </p>
       <p className="page-sub">
         Portes ouvertes :{" "}
-        {portesOuvertes.map((porte) => libellePorteSaisie(porte)).join(" · ") ||
-          "aucune"}
+        {[
+          ...(peutSaisir ? ["Achats à crédit"] : []),
+          ...portesOuvertes.map((porte) => libellePorteSaisie(porte)),
+        ].join(" · ") || "aucune"}
         .
       </p>
       {journauxClotures ? (

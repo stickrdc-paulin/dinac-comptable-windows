@@ -13,6 +13,14 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.117 — 22 déc. 2026
+- Saisie des écritures : les portes s’affichent dans l’ordre Achats à crédit, Sortie, Entrée, Interne, Report.
+- La porte Diverses s’appelle Interne. Le comportement comptable de cette porte reste le même. L’identifiant interne reste DIVERSES.
+- Les textes d’aide de la saisie nomment Interne et suivent ce même ordre.
+- Les journaux de consultation gardent leurs noms, dont Opérations diverses et Opérations internes.
+- L’USD est le premier choix et la première devise affichée sur les opérations. Le CDF reste choisissable. Pas de conversion automatique. Les deux devises restent natives.
+- Web seulement. Windows et Android n’ont pas ces écrans dans ce dépôt. Part de la 0.1.116. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.116 — 22 déc. 2026
 - Au chargement, le schéma crée s’ils manquent la table des engagements autorisés, la table des avenants de budget, et la colonne de projet des ordres de salaire.
 - Ces créations se jouent même si le rattachement initial des bailleurs est déjà marqué. Rien n’est supprimé. Les écritures ne sont pas réécrites.

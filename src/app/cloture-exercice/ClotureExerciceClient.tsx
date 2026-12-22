@@ -184,7 +184,7 @@ export function ClotureExerciceClient({
           </p>
         ) : null}
         <p className="muted" style={{ marginBottom: 0 }}>
-          Référentiel SYCEBNL. Soldes natifs CDF et USD, sans conversion. Pas de
+          Référentiel SYCEBNL. Soldes natifs USD et CDF, sans conversion. Pas de
           FEC ni de liasse française. Le volet Clôture de la saisie reste une
           pièce de fonds, distincte de cette clôture d’exercice.
         </p>
@@ -503,8 +503,8 @@ export function ClotureExerciceClient({
           Les comptes de bilan (classes 1 à 5) sont reportés dans leur devise
           native. Chaque ligne garde le projet d’origine. Les charges et les
           produits ne sont pas reportés. Un résultat non nul est porté au
-          compte SYCEBNL de fin d’exercice, dans la même devise. Une pièce CDF
-          et une pièce USD, chacune équilibrée.
+          compte SYCEBNL de fin d’exercice, dans la même devise. Une pièce USD
+          et une pièce CDF, chacune équilibrée.
         </p>
         {assistant ? (
           <>
@@ -609,8 +609,8 @@ export function ClotureExerciceClient({
         <p className="muted">
           L’ouverture clôt l’exercice en cours et enregistre les reports
           à-nouveaux au premier jour du nouvel exercice, journal Reports
-          à-nouveaux. Chaque ligne reprend le projet d’origine. Les soldes CDF
-          restent en CDF, les soldes USD restent en USD.
+          à-nouveaux. Chaque ligne reprend le projet d’origine. Les soldes USD
+          restent en USD, les soldes CDF restent en CDF.
         </p>
         {canClose &&
         exercice?.journauxClotures &&

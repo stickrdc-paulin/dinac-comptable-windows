@@ -39,6 +39,7 @@ import {
   porteSaisieDepuisCode,
   journalImposePorte,
   modesPrincipauxPorte,
+  libellePorteSaisie,
   libelleJournalAffiche,
   journalVirementInterne,
   journalOdMouvementsMixtes,
@@ -415,7 +416,7 @@ test("ligne ajoutée : bénéficiaire suit l’obligation, source suit Comment r
   assert.deepEqual(devisesSourceLigneAjoutee("USD", "meme"), ["USD"]);
   assert.deepEqual(devisesSourceLigneAjoutee("USD", "autre"), ["CDF"]);
   assert.deepEqual(devisesSourceLigneAjoutee("CDF", "autre"), ["USD"]);
-  assert.deepEqual(devisesSourceLigneAjoutee("USD", "mixte"), ["CDF", "USD"]);
+  assert.deepEqual(devisesSourceLigneAjoutee("USD", "mixte"), ["USD", "CDF"]);
 });
 
 test("notes de rôle du journal", () => {
@@ -489,17 +490,22 @@ test("opération diverse : interne et externe ensemble, sinon refus", () => {
 
 test("les quatre portes filtrent l’opération sans lister les journaux", () => {
   assert.deepEqual(portesSaisieVisibles(["BQ", "CA", "MM", "OD"], "preparateur"), [
-    "ENTREE",
     "SORTIE",
+    "ENTREE",
     "DIVERSES",
   ]);
   assert.deepEqual(portesSaisieVisibles(["BQ", "OD", "AN"], "validateur"), [
-    "ENTREE",
     "SORTIE",
+    "ENTREE",
     "DIVERSES",
     "REPORT",
   ]);
+  assert.equal(libellePorteSaisie("DIVERSES"), "Interne");
+  assert.equal(libellePorteSaisie("SORTIE"), "Sortie");
+  assert.equal(libellePorteSaisie("ENTREE"), "Entrée");
+  assert.equal(libellePorteSaisie("REPORT"), "Report");
   assert.equal(porteSaisieDepuisCode("OD"), "DIVERSES");
+  assert.equal(journalImposePorte("DIVERSES"), "OD");
   assert.equal(journalImposePorte("REPORT"), "AN");
   assert.deepEqual(modesPrincipauxPorte("ENTREE"), ["encaissement"]);
   assert.deepEqual(modesPrincipauxPorte("SORTIE"), ["paiement"]);
@@ -555,6 +561,6 @@ test("un achat à crédit est une charge contre fournisseur, sans trésorerie", 
         comptes
       )
     ),
-    /CDF et USD/
+    /USD et CDF/
   );
 });

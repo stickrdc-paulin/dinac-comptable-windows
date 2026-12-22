@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     const id = await proposerReleve({
       releveId: String(body?.releveId || ""),
       compteContrepartieId: String(body?.compteContrepartieId || ""),
-      devise: deviseNative(body?.devise),
+      devise: deviseNative(body?.devise || "USD"),
       axeProjetId: String(body?.axeProjetId || ""),
       budgetLigneId: String(body?.budgetLigneId || ""),
       utilisateurId: acces.user.id,

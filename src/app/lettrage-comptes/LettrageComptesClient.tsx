@@ -441,7 +441,7 @@ export function LettrageComptesClient({
             <h3 style={{ marginTop: 0 }}>Pré-lettrage</h3>
             <p className="muted" style={{ marginTop: 0 }}>
               Propose un rapprochement provisoire des mouvements ouverts de ce
-              compte, en CDF ou en USD, sans convertir une devise dans l’autre.
+              compte, en USD ou en CDF, sans convertir une devise dans l’autre.
               Le pré-lettrage reste distinct du lettrage définitif. Rien n’est
               pré-lettré ni lettré tant que vous n’agissez pas.
             </p>
@@ -552,7 +552,7 @@ export function LettrageComptesClient({
             <h3 style={{ marginTop: 0 }}>Lettrage automatique</h3>
             <p className="muted" style={{ marginTop: 0 }}>
               Propose le rapprochement des mouvements ouverts de ce compte
-              quand les montants se compensent, en CDF ou en USD, sans
+              quand les montants se compensent, en USD ou en CDF, sans
               convertir une devise dans l’autre. Un écart dans la même devise,
               sous le seuil, peut proposer une écriture d’écart. Rien n’est
               lettré tant que vous ne validez pas.

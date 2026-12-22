@@ -424,7 +424,7 @@ export function RhClient({
         indemniteLogement: fd.get("indemniteLogement") || 0,
         indemniteTransport: fd.get("indemniteTransport") || 0,
         joursOuvrablesDefaut: fd.get("joursOuvrables") || 26,
-        devise: fd.get("devise") || "CDF",
+        devise: fd.get("devise") || "USD",
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -743,7 +743,7 @@ export function RhClient({
             </label>
             <label>
               Devise de paie
-              <select name="devise" defaultValue="CDF">
+              <select name="devise" defaultValue="USD">
                 <option value="USD">USD</option>
                 <option value="CDF">CDF</option>
               </select>

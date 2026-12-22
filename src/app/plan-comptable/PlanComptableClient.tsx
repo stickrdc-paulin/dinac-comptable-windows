@@ -308,7 +308,7 @@ export function PlanComptableClient({
         );
       }
       setOk(
-        `Compte ${payload.numero} « ${payload.libelle} » ajouté (CDF + USD).`
+        `Compte ${payload.numero} « ${payload.libelle} » ajouté (USD + CDF).`
       );
       viderFormulaire();
       router.refresh();
@@ -370,7 +370,7 @@ export function PlanComptableClient({
       setEditId(null);
       setEditDraft(null);
       setOk(
-        `Compte ${payload.numero} enregistré (CDF + USD).`
+        `Compte ${payload.numero} enregistré (USD + CDF).`
       );
       router.refresh();
     } catch (err) {
@@ -417,7 +417,7 @@ export function PlanComptableClient({
         <form className="panel" onSubmit={creer}>
           <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Nouveau compte</h2>
           <p className="muted" style={{ marginTop: 0 }}>
-            Un numéro de compte porte CDF et USD. La devise de la ligne
+            Un numéro de compte porte USD et CDF. La devise de la ligne
             décide. Pas de sous-comptes séparés. Le change reste sur la
             trésorerie.
           </p>
@@ -492,7 +492,7 @@ export function PlanComptableClient({
               Soldes
               <input
                 readOnly
-                value="CDF + USD sur ce numéro (pas de sous-compte)"
+                value="USD + CDF sur ce numéro (pas de sous-compte)"
               />
             </label>
           </div>
@@ -825,7 +825,7 @@ export function PlanComptableClient({
                     <td>
                       {c.autorise_saisie === false
                         ? "Regroupement"
-                        : "CDF + USD"}
+                        : "USD + CDF"}
                     </td>
                     <td>{c.autorise_saisie === false ? "Non" : "Oui"}</td>
                     <td>{c.actif ? "Oui" : "Non"}</td>

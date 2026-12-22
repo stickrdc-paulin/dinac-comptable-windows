@@ -147,7 +147,7 @@ const lignesProjet = [
   },
 ];
 
-test("Diverses et Report gardent toutes les lignes actives du projet", () => {
+test("Interne et Report gardent toutes les lignes actives du projet", () => {
   const proposees = lignesProposeesPourSaisie({
     lignes: lignesProjet,
     axeProjetId: "prj-a",
