@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     const exercice = await getExerciceCourant();
     const autorisation = await autoriserEngagement({
       axeProjetId: String(body?.axeProjetId || body?.projetId || ""),
-      devise: String(body?.devise || "CDF"),
+      devise: String(body?.devise || "USD"),
       montant: Number(body?.montant || 0),
       source: String(body?.source || ""),
       motif: String(body?.motif || ""),

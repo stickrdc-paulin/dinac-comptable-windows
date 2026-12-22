@@ -34,7 +34,7 @@ export async function POST(req: Request) {
     const created = await creerEcheance({
       type: String(body?.type || ""),
       libelle: String(body?.libelle || "").trim(),
-      devise: String(body?.devise || "CDF"),
+      devise: String(body?.devise || "USD"),
       montantPrincipal: Number(body?.montantPrincipal || 0),
       avecInteret: !!body?.avecInteret,
       montantInteret: Number(body?.montantInteret || 0),

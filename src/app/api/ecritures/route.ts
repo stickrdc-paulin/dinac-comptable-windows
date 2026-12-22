@@ -160,7 +160,7 @@ export async function POST(req: Request) {
             compteTresoId: String(reglementBody.compteTresoId || ""),
             montantObligation: Number(reglementBody.montantObligation || 0),
             deviseObligation:
-              String(reglementBody.deviseObligation || "CDF") === "USD"
+              String(reglementBody.deviseObligation || "USD") === "USD"
                 ? "USD"
                 : "CDF",
             montantCdf: Number(reglementBody.montantCdf || 0),

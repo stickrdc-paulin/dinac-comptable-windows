@@ -83,7 +83,7 @@ export async function POST(req: Request) {
   const joursOuvrables = Number(
     body?.joursOuvrablesDefaut ?? body?.jours_ouvrables_defaut ?? 26
   );
-  const devise = String(body?.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF";
+  const devise = String(body?.devise || "USD").toUpperCase() === "USD" ? "USD" : "CDF";
   const axeDemande = body?.axeProjetId || body?.axe_projet_id
     ? String(body?.axeProjetId || body?.axe_projet_id).trim()
     : null;
