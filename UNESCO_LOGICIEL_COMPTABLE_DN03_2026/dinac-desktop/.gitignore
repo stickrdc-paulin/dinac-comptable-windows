@@ -1,0 +1,10 @@
+node_modules/
+dist/
+release/
+certs/
+*.pfx
+*.p12
+codesign.env
+_nas-test/
+.DS_Store
+*.log

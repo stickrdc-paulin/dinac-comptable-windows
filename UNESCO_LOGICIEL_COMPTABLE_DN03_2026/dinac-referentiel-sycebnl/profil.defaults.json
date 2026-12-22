@@ -1,0 +1,10 @@
+{
+  "referentiel": "SYCEBNL",
+  "type_entite": "projet_developpement",
+  "regime": "smt",
+  "libelle": "Projet DINAC — OHADA SYCEBNL SMT",
+  "code_projet": "DN03-2026",
+  "bailleur_defaut": "UNESCO",
+  "devise": "CDF",
+  "notes": "Plan légal OHADA SYCEBNL SMT v1.0.0-legal. Héritages convertis 13 déc 2026."
+}
