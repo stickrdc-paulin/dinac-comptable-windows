@@ -4,6 +4,7 @@ import { canValiderPaie, canWriteRh } from "@/lib/roles";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { buildSmigFromParams } from "@/lib/rh-smig";
+import { getTauxVenteUsd } from "@/lib/taux-change";
 import { filtrerAxesProjet, idsProjetsRestriction } from "@/lib/droits-projets";
 import { personnelVisible } from "@/lib/rh-personnel";
 import { RhClient } from "./RhClient";
@@ -129,6 +130,7 @@ export default async function RhPage({
   ]);
 
   const smig = buildSmigFromParams(params.rows);
+  const tauxVenteUsd = await getTauxVenteUsd(new Date().toISOString().slice(0, 10));
   const idsRestriction = await idsProjetsRestriction();
   const axesVisibles = filtrerAxesProjet(axes.rows, idsRestriction);
   const agentsVisibles = agents.rows.filter((a) =>
@@ -149,8 +151,9 @@ export default async function RhPage({
         préparateur prépare. L’ordonnateur ou le validateur valide le bulletin
         et l’ordre. L’ordre du personnel de projet suit les fonds de ce projet.
         L’ordre du personnel de l’organisation suit la trésorerie de
-        l’organisation. L’écriture de salaire (USD, CDF ou mixte, au taux
-        direction) se saisit dans le journal unique, pas ici. Barème et SMIG → menu{" "}
+        l’organisation. Les taxes restent en CDF. Le paiement est proposé en
+        USD au taux de vente USD du jour. L’écriture se saisit dans le journal
+        unique, pas ici. Barème et SMIG → menu{" "}
         <a href="/parametres-rh">Paramètres RH</a>.
       </p>
       <RhPaieMois
@@ -158,6 +161,7 @@ export default async function RhPage({
           periode ||
           `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`
         }
+        tauxVenteUsd={tauxVenteUsd}
         canWrite={user ? canWriteRh(user.role) : false}
         canValidate={user ? canValiderPaie(user.role) : false}
       />
@@ -168,6 +172,7 @@ export default async function RhPage({
         axes={axesVisibles}
         bareme={bareme.rows}
         smig={smig}
+        tauxVenteUsd={tauxVenteUsd}
         periode={periode}
         statut={statut}
         initialAgentId={agentId}

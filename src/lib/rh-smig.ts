@@ -57,7 +57,7 @@ export function buildSmigFromParams(
   return {
     montantMois,
     montantJour,
-    devise: moisRow?.devise || jourRow?.devise || "USD",
+    devise: moisRow?.devise || jourRow?.devise || "CDF",
     notes: moisRow?.notes || jourRow?.notes || null,
     modifieLe: moisRow?.modifie_le || jourRow?.modifie_le || null,
     montantJourEffectif: deriveSmigJour(montantMois, montantJour),

@@ -11,6 +11,8 @@ import {
   type RhSmig,
 } from "@/lib/rh-smig";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { formatMontantDevise } from "@/lib/currency";
+import { equivalentUsdAuTauxVente } from "@/lib/rh-paie-rdc";
 
 type BaremeEchelon = {
   id: string;
@@ -41,10 +43,12 @@ function resetFormFields() {
 export function ParametresRhClient({
   bareme: initialBareme,
   smig: initialSmig,
+  tauxVenteUsd,
   canWrite,
 }: {
   bareme: BaremeEchelon[];
   smig: RhSmig;
+  tauxVenteUsd: number | null;
   canWrite: boolean;
 }) {
   const router = useRouter();
@@ -57,7 +61,6 @@ export function ParametresRhClient({
   const [smigJour, setSmigJour] = useState(
     initialSmig.montantJour != null ? String(initialSmig.montantJour) : ""
   );
-  const [smigDevise, setSmigDevise] = useState(initialSmig.devise || "USD");
   const [smigNotes, setSmigNotes] = useState(initialSmig.notes || "");
   const [convertirBareme, setConvertirBareme] = useState(true);
   const [editId, setEditId] = useState<string | null>(null);
@@ -159,7 +162,7 @@ export function ParametresRhClient({
       body: JSON.stringify({
         montantMois: smigMois === "" ? 0 : Number(smigMois),
         montantJour: smigJour === "" ? 0 : Number(smigJour),
-        devise: smigDevise,
+        devise: "CDF",
         notes: smigNotes || undefined,
         convertirBareme,
       }),
@@ -264,14 +267,23 @@ export function ParametresRhClient({
             <strong>Consultation</strong>
             <p className="muted" style={{ margin: "0.25rem 0 0" }}>
               Mensuel :{" "}
-              {smig.montantMois != null
-                ? `${money(smig.montantMois)} ${smig.devise}`
-                : "non défini"}
+              {formatMontantDevise(smig.montantMois ?? 0, "CDF")}
+              {" · "}
+              {formatMontantDevise(
+                equivalentUsdAuTauxVente(smig.montantMois ?? 0, tauxVenteUsd) ?? 0,
+                "USD"
+              )}
               <br />
               Journalier :{" "}
-              {smig.montantJourEffectif != null
-                ? `${money(smig.montantJourEffectif)} ${smig.devise}`
-                : "non défini"}
+              {formatMontantDevise(smig.montantJourEffectif ?? 0, "CDF")}
+              {" · "}
+              {formatMontantDevise(
+                equivalentUsdAuTauxVente(
+                  smig.montantJourEffectif ?? 0,
+                  tauxVenteUsd
+                ) ?? 0,
+                "USD"
+              )}
               {smig.montantJour == null && smig.montantMois != null
                 ? " (dérivé ÷ 26)"
                 : ""}
@@ -308,16 +320,14 @@ export function ParametresRhClient({
                 placeholder="sinon mensuel ÷ 26"
               />
             </label>
-            <label>
-              Devise
-              <select
-                value={smigDevise}
-                onChange={(e) => setSmigDevise(e.target.value)}
-              >
-                <option value="USD">USD</option>
-                <option value="CDF">CDF</option>
-              </select>
-            </label>
+            <p className="muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
+              Le SMIG reste enregistré en CDF. Équivalent USD au taux de vente
+              USD du jour
+              {tauxVenteUsd != null && tauxVenteUsd > 0
+                ? ` : ${tauxVenteUsd.toLocaleString("fr-FR")} CDF pour 1 USD`
+                : " : taux de vente USD absent"}
+              . Ce n’est pas un changement de devise du SMIG.
+            </p>
             <label>
               Notes
               <input
@@ -558,7 +568,7 @@ export function ParametresRhClient({
                 {apercuCoeff.baseMois != null
                   ? money(apercuCoeff.baseMois)
                   : "—"}{" "}
-                {smig.devise}
+                CDF
               </p>
             ) : null}
             <label

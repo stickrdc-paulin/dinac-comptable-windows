@@ -33,8 +33,10 @@ import {
 } from "./taux-change";
 import {
   buildLignesReglement,
+  estContrepartieSalaire,
   isBalancedNatifParDevise,
   normalizeDevise,
+  usdPourCouvrirCdf,
   type DeviseCode,
   type SensReglement,
 } from "./currency";
@@ -241,6 +243,7 @@ export async function createEcritureEquilibree(input: {
       throw new Error("JOURNAUX_CLOTURES");
     }
 
+    let tauxUsdReglementJour = 0;
     const dateEcriture = String(input.dateEcriture || "").trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateEcriture)) {
       throw new Error("DATE_INVALIDE");
@@ -318,8 +321,6 @@ export async function createEcritureEquilibree(input: {
 
     if (input.ecritureReglement) {
       if (!input.reglement) throw new Error("REGLEMENT_INCOMPLET");
-      const tauxDir = await getTauxDirectionUsd(dateEcriture);
-      if (!(tauxDir && tauxDir > 0)) throw new Error("TAUX_MANQUANT");
       const idsDemandes = [
         String(input.reglement.compteContrepartieId || "").trim(),
         String(input.reglement.compteTresoId || "").trim(),
@@ -343,33 +344,59 @@ export async function createEcritureEquilibree(input: {
         throw new Error("COMPTE_HORS_PLAN");
       }
       if (!id478100Auto || !id478200Auto) throw new Error("COMPTES_CHANGE_MANQUANTS");
+      const contreSalaire = await q<{ numero: string; classe: number }>(
+        `SELECT numero, classe FROM comptes WHERE id = $1`,
+        [input.reglement.compteContrepartieId]
+      );
+      const paiementSalaire =
+        input.reglement.sens === "PAIEMENT" &&
+        estContrepartieSalaire(contreSalaire.rows[0]?.numero);
+      let tauxReglement = 0;
+      if (paiementSalaire) {
+        const tv = await getTauxVenteUsd(dateEcriture);
+        if (!(tv && tv > 0)) throw new Error("TAUX_MANQUANT");
+        tauxReglement = tv;
+      } else {
+        const tauxDir = await getTauxDirectionUsd(dateEcriture);
+        if (!(tauxDir && tauxDir > 0)) throw new Error("TAUX_MANQUANT");
+        tauxReglement = tauxDir;
+      }
+      tauxUsdReglementJour = tauxReglement;
       let montantCdf = Number(input.reglement.montantCdf || 0);
       let montantUsd = Number(input.reglement.montantUsd || 0);
-      const memeDeviseReglement =
-        (input.reglement.deviseObligation === "CDF" && !(montantUsd > 0.009)) ||
-        (input.reglement.deviseObligation === "USD" && !(montantCdf > 0.009));
-      if (input.reglement.sens === "PAIEMENT" && memeDeviseReglement) {
-        const soldesTreso = await soldesTresoCompte(input.reglement.compteTresoId);
-        const projet = await disponiblesProjetPiece();
-        const contre = await q<{ classe: number }>(
-          `SELECT classe FROM comptes WHERE id = $1`,
-          [input.reglement.compteContrepartieId]
+      if (
+        paiementSalaire &&
+        input.reglement.deviseObligation === "CDF"
+      ) {
+        const couverture = usdPourCouvrirCdf(
+          input.reglement.montantObligation,
+          tauxReglement
         );
-        const classeContre = Number(contre.rows[0]?.classe || 0);
-        const choisi = montantsReglementAuto({
-          sens: "PAIEMENT",
-          deviseObligation: input.reglement.deviseObligation,
-          montantObligation: input.reglement.montantObligation,
-          tauxDirectionUsd: tauxDir,
-          soldeTresoCdf: soldesTreso.cdf,
-          soldeTresoUsd: soldesTreso.usd,
-          disponibleProjetCdf: projet.cdf,
-          disponibleProjetUsd: projet.usd,
-          controlerFondsProjet:
-            projet.controler && (classeContre === 2 || classeContre === 6),
-        });
-        montantCdf = choisi.montantCdf;
-        montantUsd = choisi.montantUsd;
+        montantUsd = couverture.montantUsd;
+        montantCdf = couverture.residuCdf;
+      } else {
+        const memeDeviseReglement =
+          (input.reglement.deviseObligation === "CDF" && !(montantUsd > 0.009)) ||
+          (input.reglement.deviseObligation === "USD" && !(montantCdf > 0.009));
+        if (input.reglement.sens === "PAIEMENT" && memeDeviseReglement) {
+          const soldesTreso = await soldesTresoCompte(input.reglement.compteTresoId);
+          const projet = await disponiblesProjetPiece();
+          const classeContre = Number(contreSalaire.rows[0]?.classe || 0);
+          const choisi = montantsReglementAuto({
+            sens: "PAIEMENT",
+            deviseObligation: input.reglement.deviseObligation,
+            montantObligation: input.reglement.montantObligation,
+            tauxDirectionUsd: tauxReglement,
+            soldeTresoCdf: soldesTreso.cdf,
+            soldeTresoUsd: soldesTreso.usd,
+            disponibleProjetCdf: projet.cdf,
+            disponibleProjetUsd: projet.usd,
+            controlerFondsProjet:
+              projet.controler && (classeContre === 2 || classeContre === 6),
+          });
+          montantCdf = choisi.montantCdf;
+          montantUsd = choisi.montantUsd;
+        }
       }
       const built = buildLignesReglement({
         compteContrepartieId: input.reglement.compteContrepartieId,
@@ -381,7 +408,7 @@ export async function createEcritureEquilibree(input: {
         deviseObligation: input.reglement.deviseObligation,
         montantCdf,
         montantUsd,
-        tauxDirectionUsd: tauxDir,
+        tauxDirectionUsd: tauxReglement,
         libelle: input.libelle,
       });
       lignesSource = built.lignes.map((l) => {
@@ -519,7 +546,7 @@ export async function createEcritureEquilibree(input: {
       let taux = 1;
       if (devise === "USD") {
         taux = input.ecritureReglement
-          ? tauxDirectionUsdJour
+          ? tauxUsdReglementJour || tauxDirectionUsdJour
           : tauxAchatUsdJour;
       }
       return {

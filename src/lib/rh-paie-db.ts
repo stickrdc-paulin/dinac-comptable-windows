@@ -5,7 +5,7 @@
 
 import { query } from "./db";
 import { normalizeDevise, roundMoney } from "./currency";
-import { getTauxDirectionUsd } from "./taux-change";
+import { getTauxVenteUsd } from "./taux-change";
 import { buildSmigFromParams, isSmigDefined, type RhSmig } from "./rh-smig";
 import {
   ficheSousSmig,
@@ -172,7 +172,7 @@ export async function calculerPourAgent(opts: {
     extrasAgent(opts.agentId, opts.periode),
   ]);
   const dateIso = finPeriode(opts.periode);
-  const tauxDir = await getTauxDirectionUsd(dateIso);
+  const tauxVente = await getTauxVenteUsd(dateIso);
   const jours =
     opts.joursPointes != null
       ? opts.joursPointes
@@ -197,7 +197,7 @@ export async function calculerPourAgent(opts: {
     acomptes: extras.acomptes,
     taux,
     smig,
-    tauxDirectionFcParUsd: tauxDir,
+    tauxVenteUsd: tauxVente,
   });
 }
 
@@ -289,13 +289,13 @@ export async function preparerMois(periode: string, userId: string) {
           a.id,
           periode,
           `Salaire ${periode} — ${a.code}`,
-          calc.netAPayer,
+          calc.netPaiementUsd ?? 0,
           calc.joursPointes,
           calc.brut,
           calc.cnssSalarie,
           calc.irpp,
           bulletinId,
-          calc.devise,
+          calc.devisePaiement,
           userId,
           a.axe_projet_id,
         ]
@@ -310,13 +310,13 @@ export async function preparerMois(periode: string, userId: string) {
          WHERE id = $1`,
         [
           paiementId,
-          calc.netAPayer,
+          calc.netPaiementUsd ?? 0,
           calc.joursPointes,
           calc.brut,
           calc.cnssSalarie,
           calc.irpp,
           bulletinId,
-          calc.devise,
+          calc.devisePaiement,
           a.axe_projet_id,
         ]
       );
@@ -384,12 +384,12 @@ export async function majPointage(opts: {
      WHERE bulletin_id = $1 AND statut = 'prepare'`,
     [
       opts.bulletinId,
-      calc.netAPayer,
+      calc.netPaiementUsd ?? 0,
       calc.joursPointes,
       calc.brut,
       calc.cnssSalarie,
       calc.irpp,
-      calc.devise,
+      calc.devisePaiement,
     ]
   );
   return calc;
@@ -431,7 +431,7 @@ export async function validerBulletin(bulletinId: string) {
   if (!(calc.netAPayer > 0) && !(calc.brut > 0)) {
     throw new Error("Bulletin vide : rien à valider.");
   }
-  if (calc.devise === "USD" && calc.note.includes("taux direction")) {
+  if (calc.netPaiementUsd == null || calc.note.includes("taux de vente USD absent")) {
     throw new Error(calc.note);
   }
   await query(
@@ -452,12 +452,12 @@ export async function validerBulletin(bulletinId: string) {
        WHERE id = $1`,
       [
         cur.rows[0].paiement_id,
-        calc.netAPayer,
+        calc.netPaiementUsd ?? 0,
         calc.joursPointes,
         calc.brut,
         calc.cnssSalarie,
         calc.irpp,
-        calc.devise,
+        calc.devisePaiement,
         agent.axe_projet_id,
       ]
     );
@@ -560,27 +560,39 @@ async function controleFicheSmig(agent: {
   devise?: string | null;
 }, smig: RhSmig, periode: string) {
   const devise = agent.devise === "USD" ? "USD" : "CDF";
-  const tauxDir = await getTauxDirectionUsd(finPeriode(periode));
+  const tauxVente = await getTauxVenteUsd(finPeriode(periode));
   const refus = refusSmigControle({
     smigDefini: isSmigDefined(smig),
-    deviseSmig: smig.devise,
-    devisePaie: devise,
-    tauxDirectionFcParUsd: tauxDir,
+    deviseSmig: smig.devise === "USD" ? "USD" : "CDF",
+    devisePaie: "CDF",
+    tauxDirectionFcParUsd: tauxVente,
   });
   if (refus) return { refus, sousSmig: false };
-  const plancher = smigMensuelPourControle(smig, devise, tauxDir);
+  const plancher = smigMensuelPourControle(smig, "CDF", tauxVente);
   if (plancher == null) {
     return {
       refus: "SMIG non saisi. La validation et l’ordre sont bloqués.",
       sousSmig: false,
     };
   }
-  const base =
+  const baseFiche =
     agent.salaire_base_mois != null && Number(agent.salaire_base_mois) > 0
       ? Number(agent.salaire_base_mois)
       : agent.salaire_base_jour != null
         ? Number(agent.salaire_base_jour) * 26
         : 0;
+  const base =
+    devise === "USD"
+      ? tauxVente != null && tauxVente > 0
+        ? baseFiche * tauxVente
+        : 0
+      : baseFiche;
+  if (devise === "USD" && !(tauxVente != null && tauxVente > 0)) {
+    return {
+      refus: "Taux de vente USD manquant : la fiche en USD ne peut pas être comparée au SMIG en CDF.",
+      sousSmig: false,
+    };
+  }
   return { refus: null, sousSmig: ficheSousSmig(base, plancher) };
 }
 
@@ -611,8 +623,9 @@ export async function controlerEtablirOrdre(periode: string, userId: string) {
     montant: string;
     statut: string;
     type_element: string;
+    devise: string;
   }>(
-    `SELECT id, agent_id, montant::text, statut, type_element
+    `SELECT id, agent_id, montant::text, statut, type_element, COALESCE(devise, 'USD') AS devise
      FROM rh_paiements
      WHERE periode = $1 AND type_element = 'salaire' AND statut <> 'annule'`,
     [periode]
@@ -646,7 +659,7 @@ export async function controlerEtablirOrdre(periode: string, userId: string) {
       return {
         agentId: a.id,
         statut: b?.statut === "valide" || b?.statut === "paye" ? "valide" : b?.statut || "",
-        netAPayer: Number(b?.net_a_payer || 0),
+        netAPayer: Number(p?.montant || 0),
         montantPaiement: Number(p?.montant || 0),
       };
     }),
@@ -663,21 +676,32 @@ export async function controlerEtablirOrdre(periode: string, userId: string) {
   const lignes = bulletins
     .filter((b) => b.statut === "valide" || b.statut === "paye")
     .map((b) => {
-      const net = Number(b.net_a_payer);
-      if (b.devise === "USD") totalUsd += net;
-      else totalCdf += net;
+      const paiement = payByAgent.get(b.agent_id);
+      const devisePaiement = paiement?.devise === "CDF" ? "CDF" : "USD";
+      const net = Number(paiement?.montant || 0);
+      const snap = b.snapshot as { residuPaiementCdf?: number | null } | null;
+      const residu =
+        devisePaiement === "USD" ? Number(snap?.residuPaiementCdf || 0) : 0;
+      if (devisePaiement === "USD") {
+        totalUsd += net;
+        totalCdf += residu;
+      } else totalCdf += net;
       const projetId = String(b.axe_projet_id || "").trim();
       if (!projetId) {
-        if (b.devise === "USD") orgUsd += net;
-        else orgCdf += net;
+        if (devisePaiement === "USD") {
+          orgUsd += net;
+          orgCdf += residu;
+        } else orgCdf += net;
       } else {
         const cur = parProjet.get(projetId) || {
           libelle: libelleAffectationPersonnel(b.projet_libelle),
           usd: 0,
           cdf: 0,
         };
-        if (b.devise === "USD") cur.usd += net;
-        else cur.cdf += net;
+        if (devisePaiement === "USD") {
+          cur.usd += net;
+          cur.cdf += residu;
+        } else cur.cdf += net;
         parProjet.set(projetId, cur);
       }
       return {
@@ -687,7 +711,7 @@ export async function controlerEtablirOrdre(periode: string, userId: string) {
         agent: `${b.agent_code} — ${b.agent_nom}`,
         affectation: libelleAffectationPersonnel(b.projet_libelle),
         axeProjetId: projetId || null,
-        devise: b.devise,
+        devise: devisePaiement,
         net,
       };
     });
@@ -913,28 +937,26 @@ export async function modeleEcritureMois(periode: string) {
     lignes: modeleEcriturePaie({ ...t, devise: t.devise }),
   }));
   if (!modeles.length) {
-    for (const devise of ["USD", "CDF"]) {
-      modeles.push({
-        devise,
-        affectation: libelleAffectationPersonnel(""),
-        axeProjetId: null,
-        lignes: modeleEcriturePaie({
-          brut: 0,
-          cnssSalarie: 0,
-          irpp: 0,
-          net: 0,
-          cnssEmployeur: 0,
-          inpp: 0,
-          onem: 0,
-          acomptes: 0,
-          devise,
-        }),
-      });
-    }
+    modeles.push({
+      devise: "CDF",
+      affectation: libelleAffectationPersonnel(""),
+      axeProjetId: null,
+      lignes: modeleEcriturePaie({
+        brut: 0,
+        cnssSalarie: 0,
+        irpp: 0,
+        net: 0,
+        cnssEmployeur: 0,
+        inpp: 0,
+        onem: 0,
+        acomptes: 0,
+        devise: "CDF",
+      }),
+    });
   }
   return {
     periode,
-    note: "Modèle préparé pour la saisie journal, séparé par affectation. La RH ne poste aucune écriture. Les comptes 431 et 447 sont à créer dans le plan s’ils n’existent pas.",
+    note: "Modèle de constatation en CDF, non posté. Le paiement de salaire emporte l’USD et le résidu CDF au taux de vente. Les positions 478 équilibrent chaque devise native. Les autres saisies gardent le taux direction. La RH ne poste aucune écriture.",
     modeles,
   };
 }
