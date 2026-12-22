@@ -203,6 +203,59 @@ export function compteCorrespondPrefixeLigne(
   return n.startsWith(p);
 }
 
+export function estCompteTresorerieBudget(numero: string | null | undefined): boolean {
+  return String(numero || "").trim().startsWith("5");
+}
+
+/**
+ * Contreparties de règlement déjà prévues pour le préfixe de la ligne.
+ * Aligné sur prefixeEngagementPourBudget : 401/408 pour les charges 6,
+ * 42/43/44 pour le personnel, 481 pour les immobilisations.
+ * 404 suit 401 : le plan fournisseur d’achat à crédit accepte 401 et 404.
+ */
+export function prefixesContrepartieReglementBudget(
+  prefixe: string | null | undefined
+): string[] {
+  const p = String(prefixe || "").trim();
+  if (!p) return [];
+  if (/^2/.test(p) || /^481/.test(p)) return ["481"];
+  if (/^64/.test(p) || /^66/.test(p)) return ["42", "43", "44"];
+  if (/^65/.test(p)) return ["401", "404", "467"];
+  if (/^6/.test(p)) return ["401", "404", "408"];
+  if (/^(162|163|164|462|463|464|161|707|70|75)/.test(p)) return [];
+  if (/^(401|404)/.test(p)) return [];
+  return ["401", "404"];
+}
+
+export function compteEstContrepartieReglementBudget(
+  numero: string | null | undefined,
+  prefixe: string | null | undefined
+): boolean {
+  const n = String(numero || "").trim();
+  if (!n) return false;
+  return prefixesContrepartieReglementBudget(prefixe).some((p) => n.startsWith(p));
+}
+
+/** Positions 478 ajoutées par le règlement croisé ou mixte, sans charge ni produit. */
+export function estComptePositionChangeBudget(
+  numero: string | null | undefined
+): boolean {
+  return /^478/.test(String(numero || "").trim());
+}
+
+export function compteAccompagneLigneBudget(
+  numero: string | null | undefined,
+  prefixe: string | null | undefined
+): boolean {
+  const n = String(numero || "").trim();
+  if (!n) return false;
+  if (compteCorrespondPrefixeLigne(n, prefixe)) return true;
+  if (estCompteTresorerieBudget(n)) return true;
+  if (compteEstContrepartieReglementBudget(n, prefixe)) return true;
+  if (estComptePositionChangeBudget(n)) return true;
+  return false;
+}
+
 export function numerosMouvementesPiece(
   mouvements: Array<{
     compteNumero?: string | null;
@@ -225,15 +278,23 @@ export function numerosMouvementesPiece(
 }
 
 /**
- * Au moins un compte mouvementé doit porter le préfixe de la ligne.
- * La trésorerie et les contreparties (401, 42, 478) peuvent accompagner
- * ce compte. Une charge 641 sur une ligne 601 n’a aucun compte du préfixe.
+ * Chaque charge, immobilisation ou produit doit porter le préfixe.
+ * La trésorerie de classe 5 et la contrepartie de règlement déjà prévue
+ * peuvent accompagner. Un règlement 401/521 d’une charge déjà saisie
+ * sur ACH reste possible : la pièce de paiement n’a pas à rouvrir le 601.
  */
 export function pieceCorrespondPrefixeLigne(
   comptes: Array<string | null | undefined>,
   prefixe: string | null | undefined
 ): boolean {
-  return comptes.some((numero) => compteCorrespondPrefixeLigne(numero, prefixe));
+  const pref = String(prefixe || "").trim();
+  const numeros = [
+    ...new Set(comptes.map((c) => String(c || "").trim()).filter(Boolean)),
+  ];
+  if (!pref || numeros.length === 0) return false;
+  if (numeros.some((n) => !compteAccompagneLigneBudget(n, pref))) return false;
+  if (numeros.some((n) => compteCorrespondPrefixeLigne(n, pref))) return true;
+  return numeros.some((n) => compteEstContrepartieReglementBudget(n, pref));
 }
 
 export function messageLigneComptesIncompatibles(opts: {
@@ -249,8 +310,9 @@ export function messageLigneComptesIncompatibles(opts: {
     ),
   ];
   if (prefixe && pieceCorrespondPrefixeLigne(comptes, prefixe)) return null;
-  const horsTreso = comptes.filter((c) => !c.startsWith("5"));
-  const compte = horsTreso[0] || comptes[0] || "sans numéro";
+  const refuse = comptes.find((c) => !compteAccompagneLigneBudget(c, prefixe));
+  const horsTreso = comptes.filter((c) => !estCompteTresorerieBudget(c));
+  const compte = refuse || horsTreso[0] || comptes[0] || "sans numéro";
   const code = String(opts.code || "").trim() || "choisie";
   const libelle = String(opts.libelle || "").trim();
   const nomLigne = libelle ? `${code} — ${libelle}` : code;

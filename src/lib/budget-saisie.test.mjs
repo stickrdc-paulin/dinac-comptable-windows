@@ -17,6 +17,7 @@ import {
   messageLigneComptesIncompatibles,
   mouvementRetenuPourLigneBudget,
   pieceCorrespondPrefixeLigne,
+  prefixesContrepartieReglementBudget,
 } from "./budget-saisie-regles.ts";
 
 const lignes = [
@@ -337,6 +338,66 @@ test("une charge 601000 sur la ligne ACH de préfixe 601 est acceptée", () => {
       ligneId: "ach",
     }),
     false
+  );
+});
+
+test("une pièce mixte 601 et 641 sur ACH est refusée", () => {
+  const comptes = ["601000", "641000", "521000"];
+  assert.equal(pieceCorrespondPrefixeLigne(comptes, "601"), false);
+  const msg = messageLigneComptesIncompatibles({
+    code: "ACH",
+    libelle: "Achats",
+    prefixe: "601",
+    comptes,
+  });
+  assert.match(String(msg), /ACH/);
+  assert.match(String(msg), /601/);
+  assert.match(String(msg), /641000/);
+});
+
+test("un achat à crédit 601 contre 401 sur ACH est accepté", () => {
+  assert.equal(
+    messageLigneComptesIncompatibles({
+      code: "ACH",
+      libelle: "Achats",
+      prefixe: "601",
+      comptes: ["601000", "401000"],
+    }),
+    null
+  );
+});
+
+test("le règlement fournisseur 401/521 d’une charge ACH reste accepté", () => {
+  assert.deepEqual(prefixesContrepartieReglementBudget("601"), [
+    "401",
+    "404",
+    "408",
+  ]);
+  assert.equal(
+    pieceCorrespondPrefixeLigne(["401000", "521000"], "601"),
+    true
+  );
+  assert.equal(
+    messageLigneComptesIncompatibles({
+      code: "ACH",
+      libelle: "Achats",
+      prefixe: "601",
+      comptes: ["401000", "521000"],
+    }),
+    null
+  );
+  assert.equal(
+    pieceCorrespondPrefixeLigne(["401000", "521000", "478100", "478200"], "601"),
+    true
+  );
+  assert.equal(
+    messageLigneComptesIncompatibles({
+      code: "ACH",
+      libelle: "Achats",
+      prefixe: "601",
+      comptes: ["401000", "521000", "641000"],
+    })?.includes("641000"),
+    true
   );
 });
 
