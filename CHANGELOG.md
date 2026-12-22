@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.121 — 22 déc. 2026
+- Compte d’exploitation : les subventions legacy 701/751 restent visibles, hors solde des opérations. La quote-part 702 n’est plus additionnée à 701. Le solde des opérations reste nul hors amortissements lorsque charges et quote-part s’équilibrent.
+- Contrôle de recoupement : le résultat du bilan est ramené à la même base (hors 701/751). L’export CSV et l’impression restent bloqués tant qu’un écart réel subsiste.
+- Web seulement. Part de la 0.1.120. `main` n’est pas fusionné. Rien n’est publié. Les données live ne sont pas modifiées.
+
 ### 0.1.120 — 22 déc. 2026
 - Paramètres RH est découpé en quatre blocs visibles dès l’ouverture : 1. Personnel, 2. SMIG, 3. Barème, 4. Références.
 - Le bouton **Ajouter une fiche** est en tête du personnel. **Modifier** reste sur chaque ligne. Une nouvelle fiche propose l’USD. Les fiches déjà enregistrées gardent leur devise et leurs montants.

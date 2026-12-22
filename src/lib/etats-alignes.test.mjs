@@ -4,7 +4,12 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { expliquerSoldeExploitation } from "./etats-detail.ts";
+import {
+  calculerSoldeOperationsExploitation,
+  estSubventionLegacyHorsSolde,
+  expliquerSoldeExploitation,
+  resultatBilanPourSoldeOperations,
+} from "./etats-detail.ts";
 import { isPrefixeRessourceEmploisRessources } from "./sycebnl-projet.ts";
 
 describe("fonds reçus alignés ER / projets", () => {
@@ -55,5 +60,93 @@ describe("solde exploitation non nul", () => {
       ressources: [],
     });
     assert.ok(d.messages.some((m) => /neutralisation/i.test(m)));
+  });
+});
+
+describe("PRJ-ESSAI-LOGICIEL — 701 et 702 ne se cumulent pas", () => {
+  const charges = [
+    { numero: "601000", montantCdf: 0, montantUsd: 2500 },
+    { numero: "641000", montantCdf: 0, montantUsd: 1500 },
+    { numero: "651000", montantCdf: 0, montantUsd: 1000 },
+  ];
+  const ressourcesOperations = [
+    { numero: "702000", montantCdf: 0, montantUsd: 5000 },
+  ];
+  const legacy = [{ numero: "701000", montantCdf: 0, montantUsd: 5000 }];
+
+  it("reconnaît 701 et 751 comme fonds reçus hors solde", () => {
+    assert.equal(estSubventionLegacyHorsSolde("701000"), true);
+    assert.equal(estSubventionLegacyHorsSolde("751000"), true);
+    assert.equal(estSubventionLegacyHorsSolde("702000"), false);
+    assert.equal(estSubventionLegacyHorsSolde("707000"), false);
+  });
+
+  it("équilibre ressources et charges à 5 000,00 USD, solde nul", () => {
+    const avant = calculerSoldeOperationsExploitation({
+      charges,
+      ressources: [...ressourcesOperations, ...legacy],
+    });
+    assert.equal(avant.chargesUsd, 5000);
+    assert.equal(avant.ressourcesUsd, 5000);
+    assert.equal(avant.soldeUsd, 0);
+    assert.equal(avant.equilibre, true);
+  });
+
+  it("retient 5 000,00 USD de ressources, hors cumul 701 + 702", () => {
+    const cumul = [...ressourcesOperations, ...legacy].reduce(
+      (s, l) => s + l.montantUsd,
+      0
+    );
+    assert.equal(cumul, 10000);
+    const corrige = calculerSoldeOperationsExploitation({
+      charges,
+      ressources: [...ressourcesOperations, ...legacy],
+    });
+    assert.equal(corrige.ressourcesUsd, 5000);
+  });
+
+  it("aligne le résultat du bilan sur le solde d’opérations", () => {
+    const bilan = resultatBilanPourSoldeOperations({
+      resultatCdf: 0,
+      resultatUsd: 5000,
+      amortCdf: 0,
+      amortUsd: 0,
+      changeCdf: 0,
+      changeUsd: 0,
+      subventionsLegacyCdf: 0,
+      subventionsLegacyUsd: 5000,
+    });
+    assert.equal(bilan.usd, 0);
+    assert.equal(bilan.cdf, 0);
+  });
+
+  it("laisse un écart réel bloquant si la quote-part 702 manque", () => {
+    const operations = calculerSoldeOperationsExploitation({
+      charges,
+      ressources: legacy,
+    });
+    const bilan = resultatBilanPourSoldeOperations({
+      resultatCdf: 0,
+      resultatUsd: 0,
+      amortCdf: 0,
+      amortUsd: 0,
+      changeCdf: 0,
+      changeUsd: 0,
+      subventionsLegacyCdf: 0,
+      subventionsLegacyUsd: 5000,
+    });
+    assert.equal(operations.soldeUsd, -5000);
+    assert.equal(operations.equilibre, false);
+    assert.equal(bilan.usd, -5000);
+  });
+
+  it("garde le schéma officiel 462 → 702 à solde nul, sans 701", () => {
+    const operations = calculerSoldeOperationsExploitation({
+      charges,
+      ressources: ressourcesOperations,
+    });
+    assert.equal(operations.ressourcesUsd, 5000);
+    assert.equal(operations.soldeUsd, 0);
+    assert.equal(operations.equilibre, true);
   });
 });

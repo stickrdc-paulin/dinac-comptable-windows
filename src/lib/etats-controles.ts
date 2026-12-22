@@ -4,6 +4,7 @@
 
 import { getBilanSycebnl } from "./bilan";
 import { roundMoney } from "./currency";
+import { resultatBilanPourSoldeOperations } from "./etats-detail";
 import {
   getCompteExploitation,
   getEmploisRessources,
@@ -92,20 +93,28 @@ export async function getControlesEtats(
         .filter((l) => /^67/.test(l.numero))
         .reduce((s, l) => s + l.montantUsd, 0)
   );
-  const resultatBilanCdf = roundMoney(
-    Number(
+  const subventionsLegacyCdf = roundMoney(
+    Number(expl.totalRessourcesHorsSoldeCdf || 0)
+  );
+  const subventionsLegacyUsd = roundMoney(
+    Number(expl.totalRessourcesHorsSoldeUsd || 0)
+  );
+  const resultatAligne = resultatBilanPourSoldeOperations({
+    resultatCdf: Number(
       (bilan as { resultatCdf?: number; resultat?: number }).resultatCdf ??
         bilan.resultat ??
         0
-    ) +
-      amortCdf -
-      changeCdf
-  );
-  const resultatBilanUsd = roundMoney(
-    Number((bilan as { resultatUsd?: number }).resultatUsd ?? 0) +
-      amortUsd -
-      changeUsd
-  );
+    ),
+    resultatUsd: Number((bilan as { resultatUsd?: number }).resultatUsd ?? 0),
+    amortCdf,
+    amortUsd,
+    changeCdf,
+    changeUsd,
+    subventionsLegacyCdf,
+    subventionsLegacyUsd,
+  });
+  const resultatBilanCdf = resultatAligne.cdf;
+  const resultatBilanUsd = resultatAligne.usd;
   const soldeExploitationCdf = roundMoney(expl.soldeOperationsCdf);
   const soldeExploitationUsd = roundMoney(expl.soldeOperationsUsd);
   const ressourcesErCdf = roundMoney(er.ressourcesCdf);
@@ -140,7 +149,8 @@ export async function getControlesEtats(
   alertes.push({
     ok: okExplCdf && okExplUsd,
     code: "EXPLOITATION_BILAN",
-    titre: "Résultat d’exploitation = résultat du bilan hors amort./dépréc. et hors change",
+    titre:
+      "Résultat d’exploitation = résultat du bilan hors amort./dépréc., hors change et hors subventions legacy 701/751",
     detail: okExplCdf && okExplUsd
       ? `USD ${soldeExploitationUsd.toFixed(2)} · CDF ${soldeExploitationCdf.toFixed(2)}`
       : `Écart USD ${ecart(resultatBilanUsd, soldeExploitationUsd).toFixed(2)} (bilan ${resultatBilanUsd.toFixed(2)} / exploitation ${soldeExploitationUsd.toFixed(2)}) · écart CDF ${ecart(resultatBilanCdf, soldeExploitationCdf).toFixed(2)} (bilan ${resultatBilanCdf.toFixed(2)} / exploitation ${soldeExploitationCdf.toFixed(2)}).`,

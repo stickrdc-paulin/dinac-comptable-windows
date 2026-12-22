@@ -194,6 +194,15 @@ export async function GET(
     for (const l of ce.lignesRessources) {
       rows.push(["ressource", l.numero, l.libelle, l.montantUsd, l.montantCdf]);
     }
+    for (const l of ce.lignesRessourcesHorsSolde || []) {
+      rows.push([
+        "ressource_hors_solde_legacy",
+        l.numero,
+        l.libelle,
+        l.montantUsd,
+        l.montantCdf,
+      ]);
+    }
     for (const l of ce.lignesChargesExclues) {
       rows.push([
         "exclu_amort_deprec",

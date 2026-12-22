@@ -180,6 +180,7 @@ type CompteExploitation = {
   equilibre: boolean;
   lignesCharges: LigneMontant[];
   lignesRessources: LigneMontant[];
+  lignesRessourcesHorsSolde?: LigneMontant[];
   lignesChargesExclues: LigneMontant[];
   totalChargesExclues: number;
   totalChargesCdf?: number;
@@ -1037,6 +1038,18 @@ function CompteExploitationBlock({ data }: { data: CompteExploitation }) {
           </tr>
         </tfoot>
       </table>
+      {(data.lignesRessourcesHorsSolde || []).length > 0 ? (
+        <p className="page-sub" style={{ marginTop: "0.75rem" }}>
+          Fonds reçus legacy hors solde des opérations (701/751 — pas une
+          seconde ressource à ajouter à la quote-part 702) :{" "}
+          {(data.lignesRessourcesHorsSolde || [])
+            .map(
+              (l) =>
+                `${l.numero} ${l.libelle} ${money(usdOf(l), "USD")} / ${money(cdfOf(l), "CDF")}`
+            )
+            .join(" · ")}
+        </p>
+      ) : null}
       {data.lignesChargesExclues.length > 0 ? (
         <p className="page-sub" style={{ marginTop: "0.75rem" }}>
           Exclus (amortissements / dépréciations) :{" "}

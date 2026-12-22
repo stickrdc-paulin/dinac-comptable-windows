@@ -11,6 +11,8 @@ import {
 } from "./sycebnl-retraitements";
 import { roundMoney } from "./currency";
 import {
+  calculerSoldeOperationsExploitation,
+  estSubventionLegacyHorsSolde,
   expliquerSoldeExploitation,
   type DetailSoldeExploitation,
 } from "./etats-detail";
@@ -482,13 +484,16 @@ export { expliquerSoldeExploitation };
 
 /**
  * Compte d’exploitation : charges hors amortissements / dépréciations,
- * ressources cl.7 (dont 702 quote-part) ; soldes natifs USD | CDF.
+ * ressources d’opérations = quote-part 702 et autres produits, hors
+ * subventions legacy 701/751 (fonds reçus, pas une seconde ressource).
+ * Soldes natifs USD | CDF.
  */
 export async function getCompteExploitation(opts: PeriodeOpts) {
   const res = await mouvementsNatifPivot({ ...periodeEtats(opts), classes: [6, 7] });
   const lignesCharges: LigneMontant[] = [];
   const lignesChargesExclues: LigneMontant[] = [];
   const lignesRessources: LigneMontant[] = [];
+  const lignesRessourcesHorsSolde: LigneMontant[] = [];
 
   for (const r of res) {
     if (r.classe === 6) {
@@ -512,7 +517,11 @@ export async function getCompteExploitation(opts: PeriodeOpts) {
         r.creditUsd - r.debitUsd
       );
       if (!nonzero(row)) continue;
-      lignesRessources.push(row);
+      if (estSubventionLegacyHorsSolde(r.numero)) {
+        lignesRessourcesHorsSolde.push(row);
+      } else {
+        lignesRessources.push(row);
+      }
     }
   }
 
@@ -528,30 +537,19 @@ export async function getCompteExploitation(opts: PeriodeOpts) {
   const totalRessourcesUsd = roundMoney(
     lignesRessources.reduce((s, l) => s + l.montantUsd, 0)
   );
-  const ressourcesOperationsCdf = roundMoney(
-    lignesRessources
-      .filter((l) => !/^77/.test(l.numero))
-      .reduce((s, l) => s + l.montantCdf, 0)
+  const totalRessourcesHorsSoldeCdf = roundMoney(
+    lignesRessourcesHorsSolde.reduce((s, l) => s + l.montantCdf, 0)
   );
-  const ressourcesOperationsUsd = roundMoney(
-    lignesRessources
-      .filter((l) => !/^77/.test(l.numero))
-      .reduce((s, l) => s + l.montantUsd, 0)
+  const totalRessourcesHorsSoldeUsd = roundMoney(
+    lignesRessourcesHorsSolde.reduce((s, l) => s + l.montantUsd, 0)
   );
-  const chargesOperationsCdf = roundMoney(
-    lignesCharges
-      .filter((l) => !/^67/.test(l.numero))
-      .reduce((s, l) => s + l.montantCdf, 0)
-  );
-  const chargesOperationsUsd = roundMoney(
-    lignesCharges
-      .filter((l) => !/^67/.test(l.numero))
-      .reduce((s, l) => s + l.montantUsd, 0)
-  );
-  const soldeCdf = roundMoney(ressourcesOperationsCdf - chargesOperationsCdf);
-  const soldeUsd = roundMoney(ressourcesOperationsUsd - chargesOperationsUsd);
-  const equilibre =
-    Math.abs(soldeCdf) < 0.005 && Math.abs(soldeUsd) < 0.005;
+  const operations = calculerSoldeOperationsExploitation({
+    charges: lignesCharges,
+    ressources: [...lignesRessources, ...lignesRessourcesHorsSolde],
+  });
+  const soldeCdf = operations.soldeCdf;
+  const soldeUsd = operations.soldeUsd;
+  const equilibre = operations.equilibre;
   const detail = expliquerSoldeExploitation({
     soldeCdf,
     soldeUsd,
@@ -562,7 +560,7 @@ export async function getCompteExploitation(opts: PeriodeOpts) {
   return {
     titre: "Compte d’exploitation",
     norme:
-      "OHADA SYCEBNL — hors amort./dépréc. ; neutralité via 462 → 702 (App. 8). Les gains et pertes de change 77/67 restent visibles, hors solde des opérations. Montants natifs USD | CDF.",
+      "OHADA SYCEBNL — hors amort./dépréc. ; neutralité via 462 → 702 (App. 8). Les subventions legacy 701/751 restent visibles hors solde : ce sont des fonds reçus, pas une seconde ressource à ajouter à la quote-part 702. Les gains et pertes de change 77/67 restent visibles, hors solde des opérations. Montants natifs USD | CDF.",
     totalCharges: totalChargesCdf,
     totalRessources: totalRessourcesCdf,
     soldeOperations: soldeCdf,
@@ -570,11 +568,14 @@ export async function getCompteExploitation(opts: PeriodeOpts) {
     totalChargesUsd,
     totalRessourcesCdf,
     totalRessourcesUsd,
+    totalRessourcesHorsSoldeCdf,
+    totalRessourcesHorsSoldeUsd,
     soldeOperationsCdf: soldeCdf,
     soldeOperationsUsd: soldeUsd,
     equilibre,
     lignesCharges,
     lignesRessources,
+    lignesRessourcesHorsSolde,
     lignesChargesExclues,
     totalChargesExclues: roundMoney(
       lignesChargesExclues.reduce((s, l) => s + l.montantCdf, 0)
