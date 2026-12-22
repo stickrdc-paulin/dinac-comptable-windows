@@ -56,7 +56,7 @@ function soldeCrediteur(n: number) {
   return n < 0 ? -n : 0;
 }
 
-/** Une ligne = un compte ; soldes CDF et USD côte à côte (pas de contrevaleur). */
+/** Une ligne = un compte ; soldes USD et CDF côte à côte (pas de contrevaleur). */
 function pivotParCompte(lignes: Ligne[]): LigneUnite[] {
   const map = new Map<string, LigneUnite>();
   for (const l of lignes) {

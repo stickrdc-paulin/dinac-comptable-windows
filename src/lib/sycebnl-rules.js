@@ -171,7 +171,7 @@ export function validateEcritureSycebnl(input) {
       code: isBalancedContrevaleur(lignes)
         ? "ECRITURE_NON_EQUILIBREE_NATIF"
         : "ECRITURE_NON_EQUILIBREE",
-      message: "Débit ≠ crédit dans chaque devise (CDF et USD).",
+      message: "Débit ≠ crédit dans chaque devise (USD et CDF).",
     };
   }
 

@@ -58,7 +58,7 @@ export function texteRelance(opts: {
     `Plus ancienne écriture non lettrée : ${opts.plusAncienne} (${opts.jours} jours)`,
     "",
     "Ce texte prépare la relance. Il n’envoie rien, ne lettre aucun mouvement et ne ferme pas la dette.",
-    "Les montants CDF et USD restent séparés.",
+    "Les montants USD et CDF restent séparés.",
   ].join("\n");
 }
 
@@ -89,7 +89,7 @@ export function texteRelanceEcheance(opts: {
   lignes.push(
     "",
     "Ce texte prépare la relance. Il n’envoie rien, n’écrit aucune pièce et ne ferme pas la dette.",
-    "Les montants CDF et USD restent séparés."
+    "Les montants USD et CDF restent séparés."
   );
   return lignes.join("\n");
 }

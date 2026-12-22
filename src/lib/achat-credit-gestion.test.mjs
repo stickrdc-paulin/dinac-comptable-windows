@@ -109,7 +109,7 @@ describe("achat à crédit : refus de gestion", () => {
           comptesAchat
         )
       ),
-      /CDF et USD/
+      /USD et CDF/
     );
   });
 

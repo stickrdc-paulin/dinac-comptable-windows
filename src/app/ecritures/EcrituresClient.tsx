@@ -1011,13 +1011,13 @@ export function EcrituresClient({
         return [
           {
             compteId: s.compteId,
-            montant: Number(s.montantCdf || 0),
-            devise: "CDF",
+            montant: Number(s.montantUsd || 0),
+            devise: "USD",
           },
           {
             compteId: s.compteId,
-            montant: Number(s.montantUsd || 0),
-            devise: "USD",
+            montant: Number(s.montantCdf || 0),
+            devise: "CDF",
           },
         ];
       }
@@ -1920,10 +1920,10 @@ export function EcrituresClient({
           <div className="saisie-aide">
             <p>
               {achatCredit
-                ? "Charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Fournisseur, projet, ligne budgétaire de dépense et date d’échéance obligatoires. L’échéance part au suivi des paiements. CDF et USD restent séparés."
+                ? "Charge ou immobilisation contre fournisseur. Ce n’est pas une sortie de trésorerie. Fournisseur, projet, ligne budgétaire de dépense et date d’échéance obligatoires. L’échéance part au suivi des paiements. USD et CDF restent séparés."
                 : peutEcrireDirect
-                ? "Date, pièce, libellé, montant, puis Écrire dans les livres ou Placer au brouillard. CDF et USD restent séparés."
-                : "Date, pièce, libellé, montant, puis Placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation."}
+                ? "Date, pièce, libellé, montant, puis Écrire dans les livres ou Placer au brouillard. USD et CDF restent séparés."
+                : "Date, pièce, libellé, montant, puis Placer au brouillard. USD et CDF restent séparés. Les livres ne changent qu’après validation."}
             </p>
             <details>
               <summary>Rappel SYCEBNL</summary>
@@ -2326,7 +2326,7 @@ export function EcrituresClient({
                 </label>
                 <p className="muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
                   La devise de la somme s’applique aux deux comptes. Un numéro
-                  accepte CDF et USD.
+                  accepte USD et CDF.
                 </p>
                 <label>
                   Somme
@@ -3325,7 +3325,7 @@ export function EcrituresClient({
           Cliquez une ligne pour ouvrir le détail (lignes débit / crédit).
           Cliquez un en-tête pour changer l’ordre. Par défaut, la date la plus
           récente d’abord ; à date égale, la saisie la plus récente.
-          Montants en devise native CDF ou USD.
+          Montants en devise native USD ou CDF.
         </p>
         <div className="liste-ecritures-toolbar no-print">
           <BoutonImprimer label="Imprimer les écritures" />{" "}

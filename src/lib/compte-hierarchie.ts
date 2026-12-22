@@ -93,13 +93,13 @@ export function libelleDeviseCompte(devise: string | null | undefined): string {
   return normalizeDevise(devise);
 }
 
-/** Affichage plan : un numéro saisissable porte CDF et USD. */
+/** Affichage plan : un numéro saisissable porte USD et CDF. */
 export function libelleDevisesCompte(c: {
   devise?: string | null;
   autorise_saisie?: boolean | null;
 }): string {
   if (c.autorise_saisie === false) return "Regroupement";
-  return "CDF + USD";
+  return "USD + CDF";
 }
 
 /** Libellé de choix : numéro et nom, sans coller une devise au compte. */

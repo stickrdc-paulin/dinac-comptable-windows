@@ -57,7 +57,7 @@ export function ParametresRhClient({
   const [smigJour, setSmigJour] = useState(
     initialSmig.montantJour != null ? String(initialSmig.montantJour) : ""
   );
-  const [smigDevise, setSmigDevise] = useState(initialSmig.devise || "CDF");
+  const [smigDevise, setSmigDevise] = useState(initialSmig.devise || "USD");
   const [smigNotes, setSmigNotes] = useState(initialSmig.notes || "");
   const [convertirBareme, setConvertirBareme] = useState(true);
   const [editId, setEditId] = useState<string | null>(null);

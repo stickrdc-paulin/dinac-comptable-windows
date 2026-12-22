@@ -191,7 +191,7 @@ export default async function EcheancesPage() {
       <h1>Échéances et retards</h1>
       <p className="page-sub">
         Un seul suivi : dates dues, soldes tiers encore ouverts, relances et
-        règlements. CDF et USD restent séparés ; l’USD s’affiche avant le CDF,
+        règlements. USD et CDF restent séparés ; l’USD s’affiche avant le CDF,
         avec la devise à côté du montant, zéro {formatMontantDevise(0, "USD")}
         {" / "}
         {formatMontantDevise(0, "CDF")}. Le logiciel propose le geste suivant,

@@ -84,7 +84,7 @@ export async function PUT(req: Request, ctx: Ctx) {
       ? Boolean(body.autorise_saisie)
       : Boolean(current.autorise_saisie);
 
-  // Parent de regroupement : pas de saisie. Compte saisissable : CDF + USD (devise NULL).
+  // Parent de regroupement : pas de saisie. Compte saisissable : USD + CDF (devise NULL).
   if (resteParent) {
     devise = null;
     autoriseSaisie = false;

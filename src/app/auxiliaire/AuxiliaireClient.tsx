@@ -684,7 +684,7 @@ export function AuxiliaireClient({
               <h3 style={{ marginTop: 0 }}>Pré-lettrage</h3>
               <p className="muted" style={{ marginTop: 0 }}>
                 Propose un rapprochement provisoire des mouvements ouverts de
-                ce tiers, en CDF ou en USD, sans convertir une devise dans
+                ce tiers, en USD ou en CDF, sans convertir une devise dans
                 l’autre. Le pré-lettrage reste distinct du lettrage définitif.
                 Rien n’est pré-lettré ni lettré tant que vous n’agissez pas.
               </p>
@@ -794,7 +794,7 @@ export function AuxiliaireClient({
               <h3 style={{ marginTop: 0 }}>Lettrage automatique</h3>
               <p className="muted" style={{ marginTop: 0 }}>
                 Propose le rapprochement des mouvements de ce tiers quand les
-                montants se compensent, en CDF ou en USD, sans convertir une
+                montants se compensent, en USD ou en CDF, sans convertir une
                 devise dans l’autre. Rien n’est lettré tant que vous ne validez
                 pas.
               </p>

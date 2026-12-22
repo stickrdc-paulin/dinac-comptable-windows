@@ -68,7 +68,7 @@ export default async function GrandLivrePage({
       <p className="page-sub">
         Mouvements par compte avec solde cumulé
         {exercice ? ` — exercice ${exercice.code}` : ""}
-        . Filtres projet, fonds et bailleur : CDF et USD restent séparés.
+        . Filtres projet, fonds et bailleur : USD et CDF restent séparés.
       </p>
       <GrandLivreClient
         comptes={comptesListe.rows}

@@ -40,7 +40,7 @@ export default async function EcritureDetailPage({
   const devises = [
     ...new Set(lignes.map((l) => normalizeDevise(l.devise))),
   ] as DeviseCode[];
-  const devisePiece = devises.length === 1 ? devises[0] : "CDF";
+  const devisePiece = devises.length === 1 ? devises[0] : "USD";
   const montant = montantPieceAffiche(totauxPiece);
 
   return (

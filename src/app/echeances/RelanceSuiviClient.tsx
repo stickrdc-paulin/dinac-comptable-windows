@@ -325,7 +325,7 @@ export function RelanceSuiviClient({
       <div className="panel" id="soldes-tiers" data-testid="soldes-tiers">
         <h2>Soldes tiers encore ouverts</h2>
         <p className="muted">
-          Même liste que l’ancien écran Relances. CDF et USD restent séparés.
+          Même liste que l’ancien écran Relances. USD et CDF restent séparés.
           Zéro s’affiche 0,00 avec la devise. Au {jour}.
         </p>
         <p className="muted">

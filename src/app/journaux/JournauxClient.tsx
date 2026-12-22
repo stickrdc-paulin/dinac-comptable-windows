@@ -335,7 +335,7 @@ export function JournauxClient({
         <p className="muted" style={{ marginTop: 0 }}>
           Liste résumé des pièces : un montant par écriture. Ouvrez le détail
           pour voir les comptes en débit et crédit. Cliquez un en-tête pour
-          trier. Un second clic inverse l’ordre. Montants en CDF ou USD.
+          trier. Un second clic inverse l’ordre. Montants en USD ou CDF.
         </p>
         <table className="table">
           <thead>

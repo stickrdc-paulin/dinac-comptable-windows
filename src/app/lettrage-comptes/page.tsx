@@ -29,7 +29,7 @@ export default async function LettrageComptesPage({
       <h1>Lettrage des comptes</h1>
       <p className="page-sub">
         Lettrage manuel, pré-lettrage et lettrage automatique d’un compte du
-        plan. CDF avec CDF, USD avec USD, sans conversion. Un écart de
+        plan. USD avec USD, CDF avec CDF, sans conversion. Un écart de
         règlement dans la même devise peut être proposé. Le lettrage des tiers
         reste dans Auxiliaire.
       </p>

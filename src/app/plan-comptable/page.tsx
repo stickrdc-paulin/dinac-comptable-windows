@@ -36,7 +36,7 @@ export default async function PlanComptablePage() {
       <h1>Plan SYCEBNL</h1>
       <p className="page-sub">
         Référentiel OHADA SYCEBNL — numéro libre. Un numéro de compte porte
-        CDF et USD ; la devise de la ligne décide. Pas de sous-comptes
+        USD et CDF ; la devise de la ligne décide. Pas de sous-comptes
         séparés. Le change reste sur la trésorerie.
       </p>
       <PlanComptableClient

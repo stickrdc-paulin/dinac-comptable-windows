@@ -91,7 +91,7 @@ async function retraitementsDeuxDevises(opts: PeriodeOpts) {
 
 /**
  * Tableau emplois–ressources — App. 21 + fonds reçus 101/165.
- * Montants natifs CDF | USD (pas de contrevaleur).
+ * Montants natifs USD | CDF (pas de contrevaleur).
  */
 export async function getEmploisRessources(opts: PeriodeOpts) {
   const p = periodeEtats(opts);
@@ -427,7 +427,7 @@ export async function getEmploisRessources(opts: PeriodeOpts) {
   return {
     titre: "Tableau emplois–ressources",
     norme:
-      "OHADA SYCEBNL — App. 21 (ressources 101/161/162/165/462… ; emplois cl.2+cl.6 + notes 2–8 ; FU–GZ). Montants natifs CDF | USD.",
+      "OHADA SYCEBNL — App. 21 (ressources 101/161/162/165/462… ; emplois cl.2+cl.6 + notes 2–8 ; FU–GZ). Montants natifs USD | CDF.",
     emplois: emploisCdf,
     ressources: ressourcesCdf,
     solde: soldeCdf,
@@ -473,7 +473,7 @@ export async function getEmploisRessources(opts: PeriodeOpts) {
       Math.abs(montantNetEncaisseCdf - fondsDisponibleFinCdf) < 0.005 &&
       Math.abs(montantNetEncaisseUsd - fondsDisponibleFinUsd) < 0.005,
     notes:
-      "Colonnes CDF et USD = soldes natifs (pas de contrevaleur). 101 et 165 inclus comme fonds reçus projet. 702 hors ressources. La quote-part 702 ne diminue pas les fonds reçus. Trésorerie début/fin = cl.5 native.",
+      "Colonnes USD et CDF = soldes natifs (pas de contrevaleur). 101 et 165 inclus comme fonds reçus projet. 702 hors ressources. La quote-part 702 ne diminue pas les fonds reçus. Trésorerie début/fin = cl.5 native.",
   };
 }
 
@@ -482,7 +482,7 @@ export { expliquerSoldeExploitation };
 
 /**
  * Compte d’exploitation : charges hors amortissements / dépréciations,
- * ressources cl.7 (dont 702 quote-part) ; soldes natifs CDF | USD.
+ * ressources cl.7 (dont 702 quote-part) ; soldes natifs USD | CDF.
  */
 export async function getCompteExploitation(opts: PeriodeOpts) {
   const res = await mouvementsNatifPivot({ ...periodeEtats(opts), classes: [6, 7] });
@@ -562,7 +562,7 @@ export async function getCompteExploitation(opts: PeriodeOpts) {
   return {
     titre: "Compte d’exploitation",
     norme:
-      "OHADA SYCEBNL — hors amort./dépréc. ; neutralité via 462 → 702 (App. 8). Les gains et pertes de change 77/67 restent visibles, hors solde des opérations. Montants natifs CDF | USD.",
+      "OHADA SYCEBNL — hors amort./dépréc. ; neutralité via 462 → 702 (App. 8). Les gains et pertes de change 77/67 restent visibles, hors solde des opérations. Montants natifs USD | CDF.",
     totalCharges: totalChargesCdf,
     totalRessources: totalRessourcesCdf,
     soldeOperations: soldeCdf,
@@ -748,7 +748,7 @@ export async function getRecoTresorerie(opts: PeriodeOpts) {
 
   return {
     titre: "Tableau de réconciliation de trésorerie",
-    norme: "OHADA SYCEBNL — disponibilités (classe 5), soldes natifs CDF | USD",
+    norme: "OHADA SYCEBNL — disponibilités (classe 5), soldes natifs USD | CDF",
     lignes,
     totalOuverture: totalOuvertureCdf,
     totalDebits: totalDebitsCdf,

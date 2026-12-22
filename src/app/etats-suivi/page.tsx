@@ -213,7 +213,7 @@ export default async function EtatsSuiviPage({
         justificatif de solde et soldes analytiques par projet, fonds et
         bailleur. Les mouvements du tiers
         ou de son compte collectif sont repris, lorsque ce compte n’est
-        utilisé que par ce tiers. CDF et USD restent séparés.
+        utilisé que par ce tiers. USD et CDF restent séparés.
         Cet écran n’écrit aucune pièce. Au {aujourdhui}.
         L’âge part de la date d’échéance lorsqu’une échéance ouverte est liée
         à l’écriture, sinon de la date d’écriture. Les remises à zéro de

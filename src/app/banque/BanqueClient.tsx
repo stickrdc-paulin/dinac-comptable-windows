@@ -401,7 +401,7 @@ export function BanqueClient({
               <p className="muted">
                 {propositions.length} paire(s) relevé / écriture, même montant,
                 dates à {Math.max(...propositions.map((p) => p.jours))} jour(s)
-                près. CDF et USD restent séparés.
+                près. USD et CDF restent séparés.
               </p>
             ) : null}
             {canWrite ? (
@@ -562,7 +562,7 @@ export function BanqueClient({
             <h2>Import relevé (CSV)</h2>
             <p className="page-sub" style={{ marginTop: 0 }}>
               Une ligne = <code>date;libellé;montant;devise</code> (montant positif =
-              crédit banque). La devise CDF ou USD est facultative : sans elle,
+              crédit banque). La devise USD ou CDF est facultative : sans elle,
               le rapprochement automatique n’est proposé que si une seule devise
               est possible.
             </p>

@@ -1,7 +1,8 @@
 /**
- * Parcours de saisie : la Saisie assistée s’ouvre sur quatre portes.
- * Entrée, Sortie, Diverses et Report filtrent l’opération, les comptes
- * et le parcours. Le journal reste un attribut de la pièce, pas l’écran d’entrée.
+ * Parcours de saisie : la Saisie des écritures s’ouvre sur les portes.
+ * Sortie, Entrée, Interne et Report filtrent l’opération, les comptes
+ * et le parcours. Achats à crédit s’affiche avant ces portes.
+ * Le journal reste un attribut de la pièce, pas l’écran d’entrée.
  * VE, AC et TR ne sont plus des portes.
  */
 
@@ -9,19 +10,19 @@ export const CODE_JOURNAL_TRESORERIE_SAISIE = "TR";
 
 export const PORTES_SAISIE = [
   {
-    id: "ENTREE",
-    label: "Entrée",
-    aide: "Réception de fonds. Contrepartie hors trésorerie, puis banque, caisse ou mobile money.",
-  },
-  {
     id: "SORTIE",
     label: "Sortie",
     aide: "Paiement. Compte à payer, puis banque, caisse ou mobile money.",
   },
   {
+    id: "ENTREE",
+    label: "Entrée",
+    aide: "Réception de fonds. Contrepartie hors trésorerie, puis banque, caisse ou mobile money.",
+  },
+  {
     id: "DIVERSES",
-    label: "Diverses",
-    aide: "Opération diverse. Les comptes restent ceux du plan autorisé.",
+    label: "Interne",
+    aide: "Porte Interne. Les comptes restent ceux du plan autorisé.",
   },
   {
     id: "REPORT",
@@ -103,7 +104,7 @@ export function compteFournisseurAchat(compte: { numero?: string | null }): bool
 export const MSG_ACHAT_CREDIT =
   "Un achat à crédit n’est pas une sortie de trésorerie : charge ou immobilisation contre fournisseur.";
 
-/** Refuse un achat à crédit mal formé. CDF et USD restent séparés. */
+/** Refuse un achat à crédit mal formé. USD et CDF restent séparés. */
 export function refusAchatCredit(
   lignes: {
     compteId: string;
@@ -124,7 +125,7 @@ export function refusAchatCredit(
     utiles.map((l) => (String(l.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF"))
   );
   if (devises.size !== 1) {
-    return "CDF et USD restent séparés. Un achat à crédit se saisit dans une seule devise.";
+    return "USD et CDF restent séparés. Un achat à crédit se saisit dans une seule devise.";
   }
   const debit = utiles.find((l) => Number(l.debit) > 0.009);
   const credit = utiles.find((l) => Number(l.credit) > 0.009);
@@ -170,7 +171,7 @@ export function portesSaisieVisibles(
     (role === "validateur" || role === "administrateur") &&
     (sansRestriction || ouverts.has("AN"));
   const portes: PorteSaisie[] = [];
-  if (treso) portes.push("ENTREE", "SORTIE");
+  if (treso) portes.push("SORTIE", "ENTREE");
   if (diverses) portes.push("DIVERSES");
   if (report) portes.push("REPORT");
   return portes;
@@ -516,8 +517,8 @@ export function libellesChoixComptes(
     return {
       legend: "Choix des comptes — réception de fonds",
       aide: journalOdMouvementsMixtes(code)
-        ? "Réception de fonds. Une opération diverse doit aussi contenir un virement interne, banque, caisse ou mobile money. Sinon, utilisez Banque, Caisse ou Mobile Money. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour le virement interne."
-        : "Compte de contrepartie, montant, puis enregistrer. CDF et USD restent séparés.",
+        ? "Réception de fonds. Une opération diverse doit aussi contenir un virement interne, banque, caisse ou mobile money. Sinon, utilisez Banque, Caisse ou Mobile Money. USD, CDF ou mixte, au taux direction. Ajouter une ligne pour le virement interne."
+        : "Compte de contrepartie, montant, puis enregistrer. USD et CDF restent séparés.",
       compteContrepartie: "Compte de contrepartie",
       montant: "Montant reçu",
       devise: "Devise de la réception",
@@ -533,8 +534,8 @@ export function libellesChoixComptes(
   return {
     legend: "Choix des comptes — sortie de fonds",
     aide: journalOdMouvementsMixtes(code)
-      ? "Sortie de fonds. Une opération diverse doit aussi contenir un virement interne, banque, caisse ou mobile money. Sinon, utilisez Sorties de trésorerie. CDF, USD ou mixte, au taux direction. Ajouter une ligne pour le virement interne."
-      : "Compte à payer, montant, puis enregistrer. CDF et USD restent séparés.",
+      ? "Sortie de fonds. Une opération diverse doit aussi contenir un virement interne, banque, caisse ou mobile money. Sinon, utilisez Sorties de trésorerie. USD, CDF ou mixte, au taux direction. Ajouter une ligne pour le virement interne."
+      : "Compte à payer, montant, puis enregistrer. USD et CDF restent séparés.",
     compteContrepartie: "Compte à payer",
     montant: "Montant de la sortie",
     devise: "Devise de la sortie",
@@ -791,7 +792,7 @@ export function lignesMultiDepuisReglement(
   }[],
   extra?: { compteId: string; devise: string } | null
 ): LigneSaisieUi[] {
-  const deviseDefaut = String(lignes[0]?.devise || extra?.devise || "CDF");
+  const deviseDefaut = String(lignes[0]?.devise || extra?.devise || "USD");
   const out: LigneSaisieUi[] = lignes.map((l) => ({
     compteId: l.compteId,
     debit: Number(l.debit) > 0 ? String(l.debit) : "",
@@ -832,14 +833,14 @@ export function deviseBeneficiaireLigneAjoutee(deviseObligation: string): "CDF" 
 
 /**
  * Source ajoutée : Comment régler décide.
- * Même devise → obligation ; autre devise → l’autre ; mixte → CDF et USD.
+ * Même devise → obligation ; autre devise → l’autre ; mixte → USD et CDF.
  */
 export function devisesSourceLigneAjoutee(
   deviseObligation: string,
   mode: ModeReglementDevise
 ): Array<"CDF" | "USD"> {
   const obligation = deviseNormee(deviseObligation);
-  if (mode === "mixte") return ["CDF", "USD"];
+  if (mode === "mixte") return ["USD", "CDF"];
   if (mode === "autre") return [obligation === "USD" ? "CDF" : "USD"];
   if (mode === "meme") return [obligation];
   const _jamais: never = mode;

@@ -47,7 +47,7 @@ export default async function JournauxPage({
       <h1>Journaux</h1>
       <p className="page-sub">
         Consultation des écritures par journal et période. Un journal créé
-        apparaît ensuite dans la Saisie des écritures. CDF et USD restent séparés.
+        apparaît ensuite dans la Saisie des écritures. USD et CDF restent séparés.
       </p>
       <JournauxClient
         journaux={journauxVisiblesConsultation(journaux.rows)}

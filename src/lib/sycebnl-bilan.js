@@ -363,7 +363,7 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     poste("AI", "Actif immobilisé", immoPos),
     poste("AC-ST", "Stocks et en-cours", stocksPos),
     poste("AC-CR", "Créances et emplois assimilés", creances),
-    poste("AC-TR", "Trésorerie (CDF | USD natifs)", tresorerie),
+    poste("AC-TR", "Trésorerie (USD | CDF natifs)", tresorerie),
   ];
   const passifPostes = [
     poste("CP", "Fonds propres / ressources stables", fondsPos),
@@ -436,7 +436,7 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     norme: "OHADA SYCEBNL (EBNL)",
     titre: "Bilan",
     sousTitre:
-      "Situation financière — Actif = Passif en CDF et en USD (soldes natifs, sans contrevaleur fictive)",
+      "Situation financière — Actif = Passif en USD et en CDF (soldes natifs, sans contrevaleur fictive)",
     date: (meta && meta.date) || new Date().toISOString().slice(0, 10),
     libelleEntite: (meta && meta.libelleEntite) || "",
     exercice: (meta && meta.exercice) || "",
@@ -664,7 +664,7 @@ export function buildAnnexesSycebnl(meta) {
         code: "A2",
         libelle: "Méthode de présentation",
         texte:
-          "Soldes de clôture par compte. Trésorerie bi-devises : soldes natifs CDF et USD sur le même numéro (pas de sous-comptes, pas de contrevaleur fictive pour remplir une colonne). Totaux Actif = Passif en devise principale. Les soldes contraires sont reclassés (ex. découvert bancaire au passif).",
+          "Soldes de clôture par compte. Trésorerie bi-devises : soldes natifs USD et CDF sur le même numéro (pas de sous-comptes, pas de contrevaleur fictive pour remplir une colonne). Totaux Actif = Passif en devise principale. Les soldes contraires sont reclassés (ex. découvert bancaire au passif).",
       },
       {
         code: "A3",
