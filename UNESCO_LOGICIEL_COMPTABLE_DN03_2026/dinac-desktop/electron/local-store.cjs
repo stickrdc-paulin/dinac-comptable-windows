@@ -575,7 +575,14 @@ function createLocalStore(getRoot) {
     const journal = journaux.find((j) => j.code === journalCode);
     if (!journal) throw new Error("JOURNAL_INCONNU");
     const exercices = loadEntity("exercices");
-    const exercice = exercices.find((e) => !e.cloture) || exercices[0];
+    const exercice =
+      [...exercices]
+        .sort((a, b) =>
+          String(b.date_debut || b.dateDebut || "").localeCompare(
+            String(a.date_debut || a.dateDebut || "")
+          )
+        )
+        .find((e) => !e.cloture) || exercices[0];
     if (!exercice) throw new Error("AUCUN_EXERCICE");
 
     const ecritures = loadEntity("ecritures");

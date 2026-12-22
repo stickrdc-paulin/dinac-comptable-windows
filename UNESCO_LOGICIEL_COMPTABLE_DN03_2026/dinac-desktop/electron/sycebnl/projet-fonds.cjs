@@ -56,6 +56,14 @@ function getSoldesFondsParProjetsLocal(ecritures, comptes, exerciceId) {
         fondsDisponible: 0,
         sourceDecaisses: "aucun",
         devise: "CDF",
+        natif: {
+          recusCdf: 0,
+          recusUsd: 0,
+          utilisesCdf: 0,
+          utilisesUsd: 0,
+          disponibleCdf: 0,
+          disponibleUsd: 0,
+        },
       };
     }
     return byId[id];
@@ -71,12 +79,19 @@ function getSoldesFondsParProjetsLocal(ecritures, comptes, exerciceId) {
       if (!compte || compte.actif === false) continue;
       const { d, c } = montantCv(l.debit, l.credit, l.taux_cdf);
       const s = ensure(axe);
+      const devise = String(l.devise || compte.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF";
+      const debitNatif = roundMoney(Number(l.debit || 0));
+      const creditNatif = roundMoney(Number(l.credit || 0));
       if (isCompteFondsRecus(compte.numero)) {
         if (quotePart) continue;
         s.fondsDecaisses = roundMoney(s.fondsDecaisses + (c - d));
         if (s.fondsDecaisses !== 0) s.sourceDecaisses = "ecritures";
+        if (devise === "USD") s.natif.recusUsd = roundMoney(s.natif.recusUsd + (creditNatif - debitNatif));
+        else s.natif.recusCdf = roundMoney(s.natif.recusCdf + (creditNatif - debitNatif));
       } else if (isCompteFondsUtilises(compte.classe)) {
         s.fondsUtilises = roundMoney(s.fondsUtilises + (d - c));
+        if (devise === "USD") s.natif.utilisesUsd = roundMoney(s.natif.utilisesUsd + (debitNatif - creditNatif));
+        else s.natif.utilisesCdf = roundMoney(s.natif.utilisesCdf + (debitNatif - creditNatif));
       }
     }
   }
@@ -86,6 +101,10 @@ function getSoldesFondsParProjetsLocal(ecritures, comptes, exerciceId) {
     s.fondsUtilises = roundMoney(s.fondsUtilises);
     s.fondsDisponible = roundMoney(s.fondsDecaisses - s.fondsUtilises);
     if (s.fondsDecaisses > 0) s.sourceDecaisses = "ecritures";
+    s.natif.recusUsd = roundMoney(Math.max(0, s.natif.recusUsd));
+    s.natif.recusCdf = roundMoney(Math.max(0, s.natif.recusCdf));
+    s.natif.disponibleUsd = roundMoney(s.natif.recusUsd - s.natif.utilisesUsd);
+    s.natif.disponibleCdf = roundMoney(s.natif.recusCdf - s.natif.utilisesCdf);
   }
   return byId;
 }
@@ -93,7 +112,14 @@ function getSoldesFondsParProjetsLocal(ecritures, comptes, exerciceId) {
 function impactPieceFondsProjet(lignes, comptesById, axeProjetIdGlobal) {
   const out = {};
   function ensure(id) {
-    if (!out[id]) out[id] = { deltaRecus: 0, deltaUtilises: 0 };
+    if (!out[id]) {
+      out[id] = {
+        deltaRecusUsd: 0,
+        deltaRecusCdf: 0,
+        deltaUtilisesUsd: 0,
+        deltaUtilisesCdf: 0,
+      };
+    }
     return out[id];
   }
   const quotePart = pieceToucheQuotePart(lignes, comptesById);
@@ -106,25 +132,30 @@ function impactPieceFondsProjet(lignes, comptesById, axeProjetIdGlobal) {
       l.classe != null
         ? Number(l.classe)
         : Number((meta && meta.classe) || 0);
-    const { d, c } = montantCv(l.debit, l.credit, l.taux_cdf);
+    const devise = String(l.devise || (meta && meta.devise) || "CDF").toUpperCase() === "USD" ? "USD" : "CDF";
+    const debit = roundMoney(Number(l.debit || 0));
+    const credit = roundMoney(Number(l.credit || 0));
     const s = ensure(axe);
     if (isCompteFondsRecus(numero)) {
       if (quotePart) continue;
-      s.deltaRecus = roundMoney(s.deltaRecus + (c - d));
+      if (devise === "USD") s.deltaRecusUsd = roundMoney(s.deltaRecusUsd + (credit - debit));
+      else s.deltaRecusCdf = roundMoney(s.deltaRecusCdf + (credit - debit));
     } else if (isCompteFondsUtilises(classe)) {
-      s.deltaUtilises = roundMoney(s.deltaUtilises + (d - c));
+      if (devise === "USD") s.deltaUtilisesUsd = roundMoney(s.deltaUtilisesUsd + (debit - credit));
+      else s.deltaUtilisesCdf = roundMoney(s.deltaUtilisesCdf + (debit - credit));
     }
   }
   return out;
 }
 
 function messageFondsProjetInsuffisants(d) {
+  const devise = d.devise === "USD" ? "USD" : "CDF";
   return (
     `Fonds projet insuffisants : disponibles ne peuvent pas être négatifs. ` +
-    `Reçus (décaissés) ${Number(d.fondsDecaisses).toFixed(2)} CDF, ` +
-    `déjà utilisés ${roundMoney(d.fondsUtilises - d.pieceUtilises).toFixed(2)} CDF, ` +
-    `cette pièce +${Number(d.pieceUtilises).toFixed(2)} CDF ` +
-    `(manque ${Number(d.manque).toFixed(2)} CDF). ` +
+    `Reçus (décaissés) ${Number(d.fondsDecaisses).toFixed(2)} ${devise}, ` +
+    `déjà utilisés ${roundMoney(d.fondsUtilises - d.pieceUtilises).toFixed(2)} ${devise}, ` +
+    `cette pièce +${Number(d.pieceUtilises).toFixed(2)} ${devise} ` +
+    `(manque ${Number(d.manque).toFixed(2)} ${devise}). ` +
     `Saisir d’abord un reçu de fonds (ex. D banque/caisse · C 101000 / 162000 / 462000 / 701000) avec l’axe projet.`
   );
 }
@@ -133,26 +164,30 @@ function controlerFondsProjetApresPiece(opts) {
   const soldesAvant = opts.soldesAvant || {};
   const impact = opts.impact || {};
   for (const [axeId, delta] of Object.entries(impact)) {
-    if (!(delta.deltaUtilises > 0.009)) continue;
     const avant = soldesAvant[axeId];
-    const recus = roundMoney(
-      Math.max(0, Number((avant && avant.fondsDecaisses) || 0) + delta.deltaRecus)
-    );
-    const utilises = roundMoney(
-      Number((avant && avant.fondsUtilises) || 0) + delta.deltaUtilises
-    );
-    if (utilises <= recus + 0.009) continue;
-    return {
-      ok: false,
-      detail: {
-        code: "FONDS_PROJET_INSUFFISANTS",
-        axeProjetId: axeId,
-        fondsDecaisses: recus,
-        fondsUtilises: utilises,
-        pieceUtilises: roundMoney(delta.deltaUtilises),
-        manque: roundMoney(utilises - recus),
-      },
-    };
+    for (const devise of ["USD", "CDF"]) {
+      const deltaUtilises = devise === "USD" ? delta.deltaUtilisesUsd : delta.deltaUtilisesCdf;
+      const deltaRecus = devise === "USD" ? delta.deltaRecusUsd : delta.deltaRecusCdf;
+      if (!(deltaUtilises > 0.009)) continue;
+      const natif = (avant && avant.natif) || {};
+      const recusAvant = devise === "USD" ? natif.recusUsd : natif.recusCdf;
+      const utilisesAvant = devise === "USD" ? natif.utilisesUsd : natif.utilisesCdf;
+      const recus = roundMoney(Math.max(0, Number(recusAvant || 0) + Number(deltaRecus || 0)));
+      const utilises = roundMoney(Number(utilisesAvant || 0) + Number(deltaUtilises || 0));
+      if (utilises <= recus + 0.009) continue;
+      return {
+        ok: false,
+        detail: {
+          code: "FONDS_PROJET_INSUFFISANTS",
+          axeProjetId: axeId,
+          devise,
+          fondsDecaisses: recus,
+          fondsUtilises: utilises,
+          pieceUtilises: roundMoney(deltaUtilises),
+          manque: roundMoney(utilises - recus),
+        },
+      };
+    }
   }
   return { ok: true };
 }

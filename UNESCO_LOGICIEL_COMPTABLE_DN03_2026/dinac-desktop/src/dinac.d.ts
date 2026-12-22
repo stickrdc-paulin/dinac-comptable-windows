@@ -149,7 +149,7 @@ export type DinacApi = {
       tauxVenteUsd?: number | null;
       historique?: unknown[];
     };
-    budget?: { exercice?: unknown; lignes?: unknown[] };
+    budget?: { exercice?: unknown; lignes?: unknown[]; parts?: unknown[] };
     rhAgents?: unknown[];
     etats: {
       charges: number;

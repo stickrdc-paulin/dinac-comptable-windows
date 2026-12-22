@@ -11,6 +11,7 @@ import {
   filtrerEcrituresLocales,
   type RestrictionProjets,
 } from "./droits-projets-local";
+import { exerciceCourantDepuisListe } from "./cycle-projet";
 
 export type User = {
   id: string;
@@ -208,8 +209,7 @@ export function soldesFondsProjets(
 ) {
   const ex =
     exerciceId ||
-    snapData.exercices?.find((e: any) => !e.cloture)?.id ||
-    snapData.exercices?.[0]?.id ||
+    exerciceCourantDepuisListe(snapData.exercices)?.id ||
     null;
   return getSoldesFondsParProjetsLocal(snapData.ecritures, snapData.comptes, ex);
 }
@@ -244,7 +244,7 @@ export async function createEcritureLocal(
     const journal = journaux.find((j: any) => j.code === journalCode);
     if (!journal) return { ok: false, erreur: "JOURNAL_INCONNU" };
     const exercices = await loadEntity("exercices", []);
-    const exercice = exercices.find((e: any) => !e.cloture) || exercices[0];
+    const exercice = exerciceCourantDepuisListe(exercices);
     if (!exercice) return { ok: false, erreur: "AUCUN_EXERCICE" };
 
     const ecritures = await loadEntity("ecritures", []);

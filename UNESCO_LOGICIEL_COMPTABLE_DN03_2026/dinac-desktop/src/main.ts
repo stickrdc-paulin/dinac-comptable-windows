@@ -8,6 +8,7 @@ import {
   libellePhaseApp,
   moneyDevApp,
   phraseClotureProjet,
+  exerciceCourantDepuisListe,
   soldesNatifOf,
   typesTiersSansAgent,
   type AutorisationEngagementApp,
@@ -23,6 +24,18 @@ import {
   messageProjetSansBailleur,
   projetsPourSaisie,
 } from "./projet-bailleurs";
+import {
+  bailleursDuProjetTries,
+  complementDernierBailleur,
+  formatPourcentage,
+  htmlPartDesBailleurs,
+  nombreMontantSaisi,
+  pourcentageDuTotal,
+  preparerEnvoiParts,
+  totalRessourceProjet,
+  type DevisePart,
+  type PartBailleurApp,
+} from "./bailleur-complement";
 import {
   bindTableSort,
   htmlAuxiliaireLettrage,
@@ -166,6 +179,7 @@ let ficheCompteId = "";
 let actionBusy = false;
 let syncBusy = false;
 let budgetSaisiePret = false;
+let budgetModuleCharge = false;
 let personnelCache: PersonnelApp[] = [];
 let engagementsCache: AutorisationEngagementApp[] = [];
 let projetEditionId = "";
@@ -174,6 +188,10 @@ let clotureProjetDate = "";
 let clotureProjetEtat: EtatClotureApp | null = null;
 let cycleCharge = false;
 let personnelCharge = false;
+let complementProjetId = "";
+let complementSaisie: Record<string, string> = {};
+let complementMsg = "";
+let complementErr = "";
 
 const ROLE_LABELS: Record<string, string> = {
   administrateur: "Ordonnateur",
@@ -319,9 +337,9 @@ function esc(s: string) {
     .replace(/"/g, "&quot;");
 }
 
-function exerciceCourant(): { code?: string; libelle?: string; cloture?: boolean } | null {
-  const list = (snap?.exercices || []) as { code?: string; libelle?: string; cloture?: boolean }[];
-  return list.find((e) => !e.cloture) || list[0] || null;
+function exerciceCourant(): { id?: string; code?: string; libelle?: string; cloture?: boolean; date_debut?: string; dateDebut?: string } | null {
+  const list = (snap?.exercices || []) as { id?: string; code?: string; libelle?: string; cloture?: boolean; date_debut?: string; dateDebut?: string }[];
+  return exerciceCourantDepuisListe(list);
 }
 
 function navHtml() {
@@ -924,10 +942,7 @@ function moduleBody(): string {
     const bailleurIds = edition
       ? liens.filter((l) => l.axe_projet_id === edition.id).map((l) => l.axe_bailleur_id)
       : [];
-    const exId =
-      (s.exercices || []).find((e: { cloture?: boolean }) => !e.cloture)?.id ||
-      (s.exercices || [])[0]?.id ||
-      null;
+    const exId = exerciceCourant()?.id || (s.exercices || [])[0]?.id || null;
     const soldes = getSoldesFondsParProjetsLocal(s.ecritures || [], s.comptes || [], exId);
     const dateCloture =
       clotureProjetDate ||
@@ -1009,7 +1024,7 @@ function moduleBody(): string {
   }
 
   if (moduleId === "parametres-budget") {
-    const b = (s as { budget?: { exercice?: { code?: string; libelle?: string }; lignes?: { id: string; code: string; libelle: string; compte_prefixe?: string; comptePrefixe?: string; montant_previsionnel?: number; montantPrevisionnel?: number; montant_previsionnel_usd?: number; montantPrevisionnelUsd?: number; type_ligne?: string | null; typeLigne?: string | null; phase_projet?: string | null; phaseProjet?: string | null; axe_projet_id?: string | null; axe_code?: string | null }[] } }).budget || {};
+    const b = (s as { budget?: { exercice?: { code?: string; libelle?: string }; lignes?: { id: string; code: string; libelle: string; compte_prefixe?: string; comptePrefixe?: string; montant_previsionnel?: number; montantPrevisionnel?: number; montant_previsionnel_usd?: number; montantPrevisionnelUsd?: number; type_ligne?: string | null; typeLigne?: string | null; phase_projet?: string | null; phaseProjet?: string | null; axe_projet_id?: string | null; axe_code?: string | null; actif?: boolean }[]; parts?: PartBailleurApp[] } }).budget || {};
     const lignes = b.lignes || [];
     const canWrite = canWriteBudget(user?.role);
     const axesBudget = ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string }[] }).axes || []).filter(
@@ -1058,7 +1073,20 @@ function moduleBody(): string {
         <div style="display:flex;align-items:flex-end"><button type="submit">Enregistrer la ligne</button></div>
       </form>`
           : `<p class="hint">${online ? "Consultation seule pour ce rôle." : "Hors ligne — budget en cache local."}</p>`
-      }`;
+      }
+      ${htmlPartDesBailleurs({
+        canWrite,
+        online,
+        projets: axesBudget.filter((a) => a.type_axe === "projet"),
+        bailleurs: axesBudget.filter((a) => a.type_axe === "bailleur"),
+        liens: liensConnus((s as { projet_bailleurs?: unknown }).projet_bailleurs) || [],
+        lignes,
+        parts: Array.isArray(b.parts) ? b.parts : [],
+        projetId: complementProjetId,
+        saisie: complementSaisie,
+        message: complementMsg,
+        erreur: complementErr,
+      })}`;
   }
 
   if (moduleId === "rh") {
@@ -2089,7 +2117,7 @@ function moduleBody(): string {
     ];
     return `<h2>Droits / utilisateurs · SYCEBNL</h2>
       <p class="page-sub">Session locale : <strong>${esc(user?.nomComplet || "")}</strong> · <strong>${esc(ROLE_LABELS[user?.role || ""] || user?.role || "")}</strong> (${esc(user?.role || "")})</p>
-      <p>Exercice ouvert : ${esc((s.exercices || []).find((e: { cloture: boolean }) => !e.cloture)?.libelle || "—")}</p>
+      <p>Exercice ouvert : ${esc(exerciceCourant()?.libelle || exerciceCourant()?.code || "—")}</p>
       <table class="bilan-table"><thead><tr><th>Clé</th><th>Libellé métier</th><th>Périmètre</th></tr></thead>
       <tbody>${roles.map(([k, l, p]) =>
         `<tr${k === user?.role ? ' class="bilan-poste"' : ""}><td>${esc(k)}</td><td>${esc(l)}</td><td>${esc(p)}</td></tr>`
@@ -2572,6 +2600,168 @@ function bindCompteRowActions() {
         error = e instanceof Error ? e.message : "Suppression impossible.";
         render();
       }
+    });
+  });
+}
+
+function contexteComplementDesktop() {
+  const s = snap || ({} as NonNullable<typeof snap>);
+  const b =
+    (s as {
+      budget?: {
+        exercice?: { code?: string };
+        lignes?: {
+          id?: string;
+          actif?: boolean;
+          axe_projet_id?: string | null;
+          type_ligne?: string | null;
+          typeLigne?: string | null;
+          compte_prefixe?: string | null;
+          comptePrefixe?: string | null;
+          montant_previsionnel?: number | null;
+          montantPrevisionnel?: number | null;
+          montant_previsionnel_usd?: number | null;
+          montantPrevisionnelUsd?: number | null;
+        }[];
+        parts?: PartBailleurApp[];
+      };
+    }).budget || {};
+  const axes = ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string }[] }).axes || []);
+  return {
+    lignes: b.lignes || [],
+    parts: Array.isArray(b.parts) ? b.parts : [],
+    bailleurs: axes.filter((a) => a.type_axe === "bailleur"),
+    liens: liensConnus((s as { projet_bailleurs?: unknown }).projet_bailleurs) || [],
+    exercice: String(b.exercice?.code || exerciceCourant()?.code || ""),
+  };
+}
+
+function saisieComplementDepuisDom(): Record<string, string> {
+  const next = { ...complementSaisie };
+  document.querySelectorAll<HTMLInputElement>("[data-part-bailleur]").forEach((input) => {
+    if (input.readOnly) return;
+    const id = input.getAttribute("data-part-bailleur") || "";
+    const devise = input.getAttribute("data-part-devise") || "";
+    if (!id || (devise !== "USD" && devise !== "CDF")) return;
+    next[`${id}:${devise}`] = input.value;
+  });
+  return next;
+}
+
+function majResteComplement(devise: DevisePart) {
+  const ctx = contexteComplementDesktop();
+  const bailleursProjet = bailleursDuProjetTries(ctx.bailleurs, ctx.liens, complementProjetId);
+  if (bailleursProjet.length < 2) return;
+  const dernier = bailleursProjet[bailleursProjet.length - 1];
+  const saufDernier = bailleursProjet.slice(0, -1);
+  const saisie = saisieComplementDepuisDom();
+  complementSaisie = saisie;
+  const deja = ctx.parts.some((p) => p.axe_projet_id === complementProjetId);
+  const pret = saufDernier.every((b) => saisie[`${b.id}:${devise}`] != null || deja);
+  const total = totalRessourceProjet(ctx.lignes, complementProjetId, devise);
+  const valeur = (bailleurId: string) => {
+    const key = `${bailleurId}:${devise}`;
+    if (saisie[key] != null) return nombreMontantSaisi(saisie[key]);
+    const actuel = ctx.parts.find(
+      (p) => p.axe_projet_id === complementProjetId && p.axe_bailleur_id === bailleurId
+    );
+    return devise === "USD" ? Number(actuel?.montant_usd || 0) : Number(actuel?.montant_cdf || 0);
+  };
+  const complement = complementDernierBailleur({
+    nombreBailleurs: bailleursProjet.length,
+    totalRessource: total,
+    montantsSaufDernier: saufDernier.map((b) => valeur(b.id)),
+  });
+  const ecart = document.getElementById(`part-ecart-${devise}`);
+  if (ecart) {
+    if (pret && complement.statut === "depasse") {
+      ecart.style.display = "";
+      ecart.textContent = `La somme des bailleurs déjà saisis dépasse le total Ressource de ${moneyDevApp(complement.ecart, devise)}. Le dernier bailleur n’est pas mis à un montant négatif.`;
+    } else {
+      ecart.style.display = "none";
+      ecart.textContent = "";
+    }
+  }
+  for (const b of bailleursProjet) {
+    const estDernier = b.id === dernier.id;
+    let montant = valeur(b.id);
+    const input = document.querySelector<HTMLInputElement>(
+      `[data-part-bailleur="${b.id}"][data-part-devise="${devise}"]`
+    );
+    if (estDernier && pret && complement.statut === "complete" && input) {
+      montant = complement.montantDernier;
+      input.value = montant.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    const span = document.querySelector<HTMLElement>(
+      `[data-part-affiche="${b.id}"][data-part-devise="${devise}"]`
+    );
+    if (!span) continue;
+    const pct = total === 0 ? null : pourcentageDuTotal(montant, total);
+    const montrePct = pct != null && (!estDernier || (pret && complement.statut === "complete"));
+    span.textContent = `${moneyDevApp(montant, devise)}${montrePct && pct != null ? ` · ${formatPourcentage(pct)}` : ""}`;
+  }
+}
+
+async function enregistrerPartsComplement(devise: DevisePart) {
+  if (!canWriteBudget(user?.role) || !online || !window.dinac.apiRequest) return;
+  complementSaisie = saisieComplementDepuisDom();
+  const ctx = contexteComplementDesktop();
+  const prep = preparerEnvoiParts({
+    bailleurs: ctx.bailleurs,
+    liens: ctx.liens,
+    lignes: ctx.lignes,
+    parts: ctx.parts,
+    projetId: complementProjetId,
+    saisie: complementSaisie,
+    devise,
+  });
+  if (!prep.pret) return;
+  if (!prep.complet) {
+    render();
+    return;
+  }
+  complementErr = "";
+  const res = await window.dinac.apiRequest({
+    method: "POST",
+    path: "/api/budget",
+    body: {
+      action: "parts_bailleurs",
+      exercice: ctx.exercice,
+      projetId: complementProjetId,
+      parts: prep.parts,
+    },
+  });
+  if (!res.ok) {
+    complementErr = res.erreur || "Les parts n’ont pas été enregistrées.";
+    render();
+    return;
+  }
+  complementMsg =
+    "Montants enregistrés. Seul le dernier bailleur reçoit le reste. Les pourcentages restent un affichage.";
+  complementSaisie = {};
+  await refreshBudgetFromApi();
+  render();
+}
+
+function bindPartDesBailleurs() {
+  const sel = document.getElementById("complement-projet") as HTMLSelectElement | null;
+  sel?.addEventListener("change", () => {
+    complementProjetId = sel.value;
+    complementSaisie = {};
+    complementMsg = "";
+    complementErr = "";
+    render();
+  });
+  document.querySelectorAll<HTMLInputElement>("[data-part-bailleur]").forEach((input) => {
+    if (input.disabled || input.readOnly) return;
+    input.addEventListener("input", () => {
+      const devise = (input.getAttribute("data-part-devise") || "CDF") as DevisePart;
+      complementMsg = "";
+      majResteComplement(devise === "USD" ? "USD" : "CDF");
+    });
+    input.addEventListener("blur", () => {
+      const devise = input.getAttribute("data-part-devise") === "USD" ? "USD" : "CDF";
+      void enregistrerPartsComplement(devise);
     });
   });
 }
@@ -4457,8 +4647,10 @@ function bindWebParityEvents() {
         return;
       }
       if (res.data?.lignes) {
+        const budget = (snap as { budget?: Record<string, unknown> })?.budget || {};
         await window.dinac.saveBudgetCache?.({
-          exercice: (snap as { budget?: { exercice?: unknown } })?.budget?.exercice || null,
+          ...budget,
+          exercice: budget.exercice || null,
           lignes: res.data.lignes,
         });
       } else {
@@ -4471,6 +4663,12 @@ function bindWebParityEvents() {
       actionBusy = false;
     }
   });
+
+  bindPartDesBailleurs();
+  if (moduleId === "parametres-budget" && online && !budgetModuleCharge) {
+    budgetModuleCharge = true;
+    void refreshBudgetFromApi().then(() => render());
+  }
 
   document.getElementById("btn-rh-smig")?.addEventListener("click", async () => {
     if (!window.dinac.apiRequest) return;

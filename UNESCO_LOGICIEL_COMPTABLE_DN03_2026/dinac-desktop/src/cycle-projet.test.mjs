@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  exerciceCourantDepuisListe,
   htmlClotureProjet,
   htmlEngagementAvantFonds,
   htmlNouveauProjet,
@@ -11,7 +12,11 @@ import {
   soldesNatifOf,
   typesTiersSansAgent,
 } from "./cycle-projet.ts";
-import { getSoldesFondsParProjetsLocal } from "./projet-fonds.ts";
+import {
+  controlerFondsProjetPourSaisie,
+  getSoldesFondsParProjetsLocal,
+  messageFondsProjetInsuffisants,
+} from "./projet-fonds.ts";
 
 test("nouveau projet porte les quatre dates et les bailleurs", () => {
   const html = htmlNouveauProjet({
@@ -106,4 +111,56 @@ test("fonds projet natifs USD puis CDF, zéro avec devise", () => {
   assert.equal(moneyDevApp(0, "USD"), "0,00 USD");
   assert.equal(moneyDevApp(0, "CDF"), "0,00 CDF");
   assert.equal(moneyDevApp(n.disponibleUsd, "USD").replace(/\s/g, " "), "5 000,00 USD");
+});
+
+test("exercice courant : 2026 si 2025 et 2026 sont ouverts", () => {
+  const courant = exerciceCourantDepuisListe([
+    { id: "e25", code: "2025", date_debut: "2025-01-01", cloture: false },
+    { id: "e26", code: "2026", date_debut: "2026-01-01", cloture: false },
+  ]);
+  assert.equal(courant?.code, "2026");
+});
+
+test("saisie refuse une sortie hors fonds natifs de la même devise", () => {
+  const comptes = [
+    { id: "c701", numero: "701000", classe: 7, actif: true, devise: "USD" },
+    { id: "c60c", numero: "601000", classe: 6, actif: true, devise: "CDF" },
+    { id: "c60u", numero: "601100", classe: 6, actif: true, devise: "USD" },
+  ];
+  const recu = [
+    {
+      id: "e1",
+      axe_projet_id: "p1",
+      lignes: [
+        { compte_id: "c701", axe_projet_id: "p1", debit: 0, credit: 5000, devise: "USD", taux_cdf: 2300 },
+      ],
+    },
+  ];
+  const cdf = controlerFondsProjetPourSaisie({
+    comptes,
+    ecritures: recu,
+    exerciceId: null,
+    axeProjetId: "p1",
+    lignes: [{ compteId: "c60c", debit: 100, credit: 0, devise: "CDF" }],
+  });
+  assert.equal(cdf.ok, false);
+  assert.equal(cdf.detail.devise, "CDF");
+  assert.match(messageFondsProjetInsuffisants(cdf.detail), /100\.00 CDF/);
+  const usdOk = controlerFondsProjetPourSaisie({
+    comptes,
+    ecritures: recu,
+    exerciceId: null,
+    axeProjetId: "p1",
+    lignes: [{ compteId: "c60u", debit: 100, credit: 0, devise: "USD" }],
+  });
+  assert.equal(usdOk.ok, true);
+  const usdTrop = controlerFondsProjetPourSaisie({
+    comptes,
+    ecritures: recu,
+    exerciceId: null,
+    axeProjetId: "p1",
+    lignes: [{ compteId: "c60u", debit: 6000, credit: 0, devise: "USD" }],
+  });
+  assert.equal(usdTrop.ok, false);
+  assert.equal(usdTrop.detail.devise, "USD");
 });

@@ -707,6 +707,9 @@ Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’a
 - Budget prévisionnel : une ligne de dépense indique Préparation ou Exécution.
 - Paramètres RH et RH — paiements des salaires : Ajouter le personnel, fonction libre, affectation au projet. L’Auxiliaire ne propose plus le type agent.
 - États financiers : le bouton s’appelle Export exécution CSV.
+- Saisie : une sortie est refusée au-delà des fonds natifs de la même devise. USD et CDF restent séparés, sans équivalent CDF.
+- En-tête : si 2025 et 2026 sont ouverts, l’exercice courant est 2026, comme le web.
+- Budget prévisionnel : panneau Part des bailleurs. Chaque bailleur sauf le dernier reçoit un montant. Seul le dernier reçoit le reste, dans la même devise.
 - Sources alignées sur le web 0.1.119 pour ces gestes. Installateur non publié. `main` n’est pas fusionné. Rien n’est déployé.
 
 ### 0.1.94 — 21 déc. 2026
@@ -827,6 +830,9 @@ Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release 
 - Engagement avant fonds et clôture de projet, même vocabulaire que le web. Lire les soldes ne confirme pas la clôture.
 - Budget prévisionnel : phase Préparation ou Exécution sur chaque dépense. Export exécution CSV.
 - Paramètres RH et RH — paiements des salaires : Ajouter le personnel. L’Auxiliaire ne propose plus le type agent.
+- Saisie : une sortie est refusée au-delà des fonds natifs de la même devise. USD et CDF restent séparés, sans équivalent CDF.
+- En-tête : si 2025 et 2026 sont ouverts, l’exercice courant est 2026, comme le web.
+- Budget prévisionnel : panneau Part des bailleurs. Chaque bailleur sauf le dernier reçoit un montant. Seul le dernier reçoit le reste, dans la même devise.
 - Sources alignées sur le web 0.1.119 pour ces gestes. APK non publié. `main` n’est pas fusionné. Rien n’est déployé.
 
 ### 0.1.94 — 21 déc. 2026

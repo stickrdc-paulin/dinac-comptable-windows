@@ -11,6 +11,18 @@ import {
   messageProjetSansBailleur,
   projetsPourSaisie,
 } from "./projet-bailleurs";
+import {
+  bailleursDuProjetTries,
+  complementDernierBailleur,
+  formatPourcentage,
+  htmlPartDesBailleurs,
+  nombreMontantSaisi,
+  pourcentageDuTotal,
+  preparerEnvoiParts,
+  totalRessourceProjet,
+  type DevisePart,
+  type PartBailleurApp,
+} from "./bailleur-complement";
 import type { Snapshot, User } from "./store";
 import * as update from "./update";
 import {
@@ -63,6 +75,7 @@ import {
   libellePhaseApp,
   moneyDevApp,
   phraseClotureProjet,
+  exerciceCourantDepuisListe,
   soldesNatifOf,
   typesTiersSansAgent,
   type AutorisationEngagementApp,
@@ -257,6 +270,10 @@ let clotureProjetDate = "";
 let clotureProjetEtat: EtatClotureApp | null = null;
 let cycleCharge = false;
 let personnelCharge = false;
+let complementProjetId = "";
+let complementSaisie: Record<string, string> = {};
+let complementMsg = "";
+let complementErr = "";
 let assisteeCache: { brouillard?: unknown[]; modeles?: unknown[]; abonnements?: unknown[] } | null = null;
 let journauxDroitsCache: { restreint?: boolean; journaux?: string[] } | null = null;
 let compteBanqueChoisi = "";
@@ -502,8 +519,7 @@ function startSyncLoop(sec: number) {
 }
 
 function exerciceLabel() {
-  const list = snap?.exercices || [];
-  const ex = list.find((e: any) => !e.cloture) || list[0];
+  const ex = exerciceCourantDepuisListe(snap?.exercices || []);
   if (!ex) return "Aucun exercice ouvert";
   return `Exercice ${esc(ex.code || ex.libelle || "—")} · ouvert`;
 }
@@ -1262,7 +1278,22 @@ function moduleBody(): string {
         <button type="submit">Enregistrer la ligne</button>
       </form>`
           : `<p class="hint">${online ? "Consultation seule pour ce rôle." : "Hors ligne — budget en cache local."}</p>`
-      }`;
+      }
+      ${htmlPartDesBailleurs({
+        canWrite,
+        online,
+        projets: axesBudget.filter((a: { type_axe?: string }) => a.type_axe === "projet"),
+        bailleurs: (s.axes || []).filter((a: { type_axe?: string }) => a.type_axe === "bailleur"),
+        liens: liensConnus(s.projet_bailleurs) || [],
+        lignes,
+        parts: Array.isArray((budgetCache as { parts?: PartBailleurApp[] } | null)?.parts)
+          ? ((budgetCache as { parts?: PartBailleurApp[] }).parts as PartBailleurApp[])
+          : [],
+        projetId: complementProjetId,
+        saisie: complementSaisie,
+        message: complementMsg,
+        erreur: complementErr,
+      })}`;
   }
 
   if (moduleId === "aide") {
@@ -1389,7 +1420,7 @@ function moduleBody(): string {
         String(a.date_debut || a.dateDebut || "")
       )
     );
-    const courant = exercices.find((e: any) => !e.cloture) || exercices[0] || null;
+    const courant = exerciceCourantDepuisListe(s.exercices || []);
     const n1 = courant
       ? exercices.find(
           (e: any) =>
@@ -2255,6 +2286,164 @@ async function loadAssistee(force: boolean) {
   render();
 }
 
+function contexteComplementAndroid() {
+  const axes = (snap?.axes || []) as { id: string; code: string; libelle: string; type_axe?: string }[];
+  const budget = (budgetCache || {}) as {
+    exercice?: { code?: string };
+    lignes?: {
+      id?: string;
+      actif?: boolean;
+      axe_projet_id?: string | null;
+      type_ligne?: string | null;
+      typeLigne?: string | null;
+      compte_prefixe?: string | null;
+      comptePrefixe?: string | null;
+      montant_previsionnel?: number | null;
+      montantPrevisionnel?: number | null;
+      montant_previsionnel_usd?: number | null;
+      montantPrevisionnelUsd?: number | null;
+    }[];
+    parts?: PartBailleurApp[];
+  };
+  return {
+    lignes: budget.lignes || [],
+    parts: Array.isArray(budget.parts) ? budget.parts : [],
+    bailleurs: axes
+      .filter((a) => a.type_axe === "bailleur")
+      .map((a) => ({ id: a.id, code: a.code, libelle: a.libelle })),
+    liens: liensConnus(snap?.projet_bailleurs) || [],
+    exercice: String(budget.exercice?.code || exerciceCourantDepuisListe(snap?.exercices || [])?.code || ""),
+  };
+}
+
+function saisieComplementDepuisDom(): Record<string, string> {
+  const next = { ...complementSaisie };
+  document.querySelectorAll<HTMLInputElement>("[data-part-bailleur]").forEach((input) => {
+    if (input.readOnly) return;
+    const id = input.getAttribute("data-part-bailleur") || "";
+    const devise = input.getAttribute("data-part-devise") || "";
+    if (!id || (devise !== "USD" && devise !== "CDF")) return;
+    next[`${id}:${devise}`] = input.value;
+  });
+  return next;
+}
+
+function majResteComplement(devise: DevisePart) {
+  const ctx = contexteComplementAndroid();
+  const bailleursProjet = bailleursDuProjetTries(ctx.bailleurs, ctx.liens, complementProjetId);
+  if (bailleursProjet.length < 2) return;
+  const dernier = bailleursProjet[bailleursProjet.length - 1];
+  const saufDernier = bailleursProjet.slice(0, -1);
+  const saisie = saisieComplementDepuisDom();
+  complementSaisie = saisie;
+  const deja = ctx.parts.some((p) => p.axe_projet_id === complementProjetId);
+  const pret = saufDernier.every((b) => saisie[`${b.id}:${devise}`] != null || deja);
+  const total = totalRessourceProjet(ctx.lignes, complementProjetId, devise);
+  const valeur = (bailleurId: string) => {
+    const key = `${bailleurId}:${devise}`;
+    if (saisie[key] != null) return nombreMontantSaisi(saisie[key]);
+    const actuel = ctx.parts.find(
+      (p) => p.axe_projet_id === complementProjetId && p.axe_bailleur_id === bailleurId
+    );
+    return devise === "USD" ? Number(actuel?.montant_usd || 0) : Number(actuel?.montant_cdf || 0);
+  };
+  const complement = complementDernierBailleur({
+    nombreBailleurs: bailleursProjet.length,
+    totalRessource: total,
+    montantsSaufDernier: saufDernier.map((b) => valeur(b.id)),
+  });
+  const ecart = document.getElementById(`part-ecart-${devise}`);
+  if (ecart) {
+    if (pret && complement.statut === "depasse") {
+      ecart.style.display = "";
+      ecart.textContent = `La somme des bailleurs déjà saisis dépasse le total Ressource de ${moneyDevApp(complement.ecart, devise)}. Le dernier bailleur n’est pas mis à un montant négatif.`;
+    } else {
+      ecart.style.display = "none";
+      ecart.textContent = "";
+    }
+  }
+  for (const b of bailleursProjet) {
+    const estDernier = b.id === dernier.id;
+    let montant = valeur(b.id);
+    const input = document.querySelector<HTMLInputElement>(
+      `[data-part-bailleur="${b.id}"][data-part-devise="${devise}"]`
+    );
+    if (estDernier && pret && complement.statut === "complete" && input) {
+      montant = complement.montantDernier;
+      input.value = montant.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    const span = document.querySelector<HTMLElement>(
+      `[data-part-affiche="${b.id}"][data-part-devise="${devise}"]`
+    );
+    if (!span) continue;
+    const pct = total === 0 ? null : pourcentageDuTotal(montant, total);
+    const montrePct = pct != null && (!estDernier || (pret && complement.statut === "complete"));
+    span.textContent = `${moneyDevApp(montant, devise)}${montrePct && pct != null ? ` · ${formatPourcentage(pct)}` : ""}`;
+  }
+}
+
+async function enregistrerPartsComplement(devise: DevisePart) {
+  if (!canWriteBudget(user?.role) || !online) return;
+  complementSaisie = saisieComplementDepuisDom();
+  const ctx = contexteComplementAndroid();
+  const prep = preparerEnvoiParts({
+    bailleurs: ctx.bailleurs,
+    liens: ctx.liens,
+    lignes: ctx.lignes,
+    parts: ctx.parts,
+    projetId: complementProjetId,
+    saisie: complementSaisie,
+    devise,
+  });
+  if (!prep.pret) return;
+  if (!prep.complet) {
+    render();
+    return;
+  }
+  complementErr = "";
+  const res = await api.request("/api/budget", {
+    method: "POST",
+    body: JSON.stringify({
+      action: "parts_bailleurs",
+      exercice: ctx.exercice,
+      projetId: complementProjetId,
+      parts: prep.parts,
+    }),
+  });
+  if (!res.ok) {
+    complementErr = (res.data && res.data.erreur) || "Les parts n’ont pas été enregistrées.";
+    render();
+    return;
+  }
+  complementMsg =
+    "Montants enregistrés. Seul le dernier bailleur reçoit le reste. Les pourcentages restent un affichage.";
+  complementSaisie = {};
+  await loadBudget(false);
+}
+
+function bindPartDesBailleurs() {
+  const sel = document.getElementById("complement-projet") as HTMLSelectElement | null;
+  sel?.addEventListener("change", () => {
+    complementProjetId = sel.value;
+    complementSaisie = {};
+    complementMsg = "";
+    complementErr = "";
+    render();
+  });
+  document.querySelectorAll<HTMLInputElement>("[data-part-bailleur]").forEach((input) => {
+    if (input.disabled || input.readOnly) return;
+    input.addEventListener("input", () => {
+      const devise = input.getAttribute("data-part-devise") === "USD" ? "USD" : "CDF";
+      complementMsg = "";
+      majResteComplement(devise);
+    });
+    input.addEventListener("blur", () => {
+      const devise = input.getAttribute("data-part-devise") === "USD" ? "USD" : "CDF";
+      void enregistrerPartsComplement(devise);
+    });
+  });
+}
+
 function bindAlignementEvents() {
   document.querySelectorAll(".btn-suivi-vue").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -2907,6 +3096,7 @@ function bindAlignementEvents() {
     message = "Ligne budgétaire enregistrée. USD et CDF restent séparés.";
     await loadBudget(false);
   });
+  bindPartDesBailleurs();
   if (moduleId === "parametres-budget" && online && !budgetCache) void loadBudget(false);
   if (moduleId === "saisie-assistee" && online && !budgetSaisiePret) {
     budgetSaisiePret = true;

@@ -94,6 +94,21 @@ export function dateAffichee(raw: string | null | undefined): string {
   return raw || "à saisir";
 }
 
+/** Comme le web : exercice ouvert le plus récent par date de début. */
+export function exerciceCourantDepuisListe<T extends {
+  id?: string;
+  code?: string;
+  libelle?: string;
+  cloture?: boolean;
+  date_debut?: string | null;
+  dateDebut?: string | null;
+}>(list: T[] | null | undefined): T | null {
+  const tries = [...(list || [])].sort((a, b) =>
+    String(b.date_debut || b.dateDebut || "").localeCompare(String(a.date_debut || a.dateDebut || ""))
+  );
+  return tries.find((e) => !e.cloture) || tries[0] || null;
+}
+
 export function libellePhaseApp(phase: string | null | undefined): string {
   if (phase === "preparation") return "Préparation";
   if (phase === "execution") return "Exécution";
