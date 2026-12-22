@@ -6,8 +6,9 @@ import Link from "next/link";
 import {
   TIERS_COMPTE_SUGGERE,
   TIERS_TYPE_LABELS,
-  TIERS_TYPES,
+  TIERS_TYPES_AJOUT,
   type TiersType,
+  type TiersTypeAjout,
   prochainCodeTiers,
 } from "@/lib/tiers";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
@@ -75,7 +76,7 @@ export function AuxiliaireClient({
   const submitLock = useRef(false);
   const [selectedLignes, setSelectedLignes] = useState<string[]>([]);
   const [codeLettrage, setCodeLettrage] = useState("A");
-  const [typeTiers, setTypeTiers] = useState<TiersType>("fournisseur");
+  const [typeTiers, setTypeTiers] = useState<TiersTypeAjout>("fournisseur");
   const codeSuivant = prochainCodeTiers(typeTiers, tiers);
   const [seuilEcart, setSeuilEcart] = useState(String(SEUIL_ECART_DEFAUT));
   const [propositions, setPropositions] = useState<GroupeLettrage[] | null>(
@@ -522,9 +523,9 @@ export function AuxiliaireClient({
               <select
                 name="typeTiers"
                 value={typeTiers}
-                onChange={(e) => setTypeTiers(e.target.value as TiersType)}
+                onChange={(e) => setTypeTiers(e.target.value as TiersTypeAjout)}
               >
-                {TIERS_TYPES.map((t) => (
+                {TIERS_TYPES_AJOUT.map((t) => (
                   <option key={t} value={t}>
                     {TIERS_TYPE_LABELS[t]}
                   </option>

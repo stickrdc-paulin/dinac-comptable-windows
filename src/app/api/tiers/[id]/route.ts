@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { canWriteMetier } from "@/lib/roles";
 import { query } from "@/lib/db";
-import { isTiersType } from "@/lib/tiers";
+import { isTiersType, refusTypeTiersEcriture } from "@/lib/tiers";
 
 export async function PUT(
   req: Request,
@@ -29,6 +29,18 @@ export async function PUT(
       { erreur: "Champs incomplets ou type de tiers invalide." },
       { status: 400 }
     );
+  }
+
+  const actuel = await query<{ type_tiers: string }>(
+    `SELECT type_tiers FROM tiers WHERE id = $1`,
+    [id]
+  );
+  if (!actuel.rows[0]) {
+    return NextResponse.json({ erreur: "Tiers introuvable." }, { status: 404 });
+  }
+  const refusAgent = refusTypeTiersEcriture(typeTiers, actuel.rows[0].type_tiers);
+  if (refusAgent) {
+    return NextResponse.json({ erreur: refusAgent }, { status: 400 });
   }
 
   const res = await query(

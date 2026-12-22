@@ -8,6 +8,19 @@ export const TIERS_TYPES = [
 
 export type TiersType = (typeof TIERS_TYPES)[number];
 
+/** Types encore proposés à l’ajout. Le personnel se crée dans la RH, plus dans l’Auxiliaire. */
+export const TIERS_TYPES_AJOUT = [
+  "fournisseur",
+  "client",
+  "prestataire",
+  "autre",
+] as const;
+
+export type TiersTypeAjout = (typeof TIERS_TYPES_AJOUT)[number];
+
+export const REFUS_AJOUT_TIERS_AGENT =
+  "L’Auxiliaire n’ajoute plus de personnel. La fiche se crée dans Paramètres RH ou dans RH — paiements des salaires.";
+
 export const TIERS_TYPE_LABELS: Record<TiersType, string> = {
   fournisseur: "Fournisseur",
   client: "Client",
@@ -27,6 +40,20 @@ export const TIERS_COMPTE_SUGGERE: Record<TiersType, string> = {
 
 export function isTiersType(value: string): value is TiersType {
   return (TIERS_TYPES as readonly string[]).includes(value);
+}
+
+export function isTiersTypeAjout(value: string): value is TiersTypeAjout {
+  return (TIERS_TYPES_AJOUT as readonly string[]).includes(value);
+}
+
+/** Un tiers Agent déjà enregistré reste lisible. Un nouveau type Agent est refusé. */
+export function refusTypeTiersEcriture(
+  typeDemande: string,
+  typeActuel?: string | null
+): string | null {
+  if (typeDemande !== "agent") return null;
+  if (String(typeActuel || "") === "agent") return null;
+  return REFUS_AJOUT_TIERS_AGENT;
 }
 
 /** Préfixe de la série automatique, séparée pour chaque type. */

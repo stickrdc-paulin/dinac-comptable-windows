@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.115 — 22 déc. 2026
+- Le personnel s’ajoute et se modifie dans Paramètres RH et dans RH — paiements des salaires.
+- L’Auxiliaire ne propose plus le type Agent. Fournisseurs, clients, prestataires et autres tiers restent.
+- Les tiers Agent déjà enregistrés restent consultables : écritures, lettrage et soldes 467. Ils ne s’ajoutent plus.
+- La paie reste la fiche RH, le bulletin, l’ordre et les comptes 641 et 421. Les fournisseurs restent les tiers, le compte 401, les achats et les échéances.
+- Web seulement. Windows et Android ne sont pas portés. Part de la 0.1.114. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.114 — 22 déc. 2026
 - Une ligne de dépense déjà enregistrée ne change plus de montant, de phase, de projet ou de préfixe sans un avenant.
 - L’avenant est validé par le bailleur ou par le décideur. Le préparateur ne valide pas. Tant que l’avenant n’est pas validé, l’ancienne ligne reste en vigueur.

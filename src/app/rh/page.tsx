@@ -142,7 +142,9 @@ export default async function RhPage({
     <AppFrame>
       <h1>RH — paiements salaires</h1>
       <p className="page-sub">
-        Fiches du personnel, pointage, bulletins et paiements. Chaque fiche est
+        Fiches du personnel, pointage, bulletins et paiements. La fiche
+        s’ajoute aussi dans Paramètres RH. L’Auxiliaire ne crée pas de
+        personnel. Chaque fiche est
         personnel de l’organisation, sans projet, ou personnel d’un projet. Le
         préparateur prépare. L’ordonnateur ou le validateur valide le bulletin
         et l’ordre. L’ordre du personnel de projet suit les fonds de ce projet.
