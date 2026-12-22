@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.106 — 22 déc. 2026
+- Paie RDC : CNSS 5 % / 13 % (décret 18/041), ONEM 0,5 % (arrêté 028/2025), IRPP barème DGI 2026, assiette hors logement et transport. INPP paramétrable.
+- Bulletin figé à la validation, rééditable tel quel. Clôture du mois de paie distincte de l’exercice.
+- Ordre de paiement = nets des bulletins validés. Blocage si fiche sous SMIG, montant ≠ net, ou bulletin non validé. Fonds USD puis CDF affichés.
+- « Marquer payé » sans écriture liée interdit. Livre de paie, cumuls, historique des bases, modèle d’écriture SYCEBNL non posté.
+- Acomptes et rappels du même mois. Part du web 0.1.105. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.105 — 22 déc. 2026
 - Menu Consultation → Statistiques et évolutions : graphiques et tableaux pour l’évaluation de projet (ressources reçues, dépenses, fonds disponibles, exécution budgétaire).
 - Tout sort des écritures comptabilisées ; USD puis CDF natifs, montants 0,00 avec la devise ; filtres exercice / période / projet ; tableaux triables par clic sur le titre de colonne.

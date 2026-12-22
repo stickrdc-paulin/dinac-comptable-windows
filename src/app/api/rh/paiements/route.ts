@@ -3,6 +3,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { canWriteRh } from "@/lib/roles";
 import { isPeriodeRh, isRhElementType } from "@/lib/rh";
 import { query } from "@/lib/db";
+import { periodeEstClose, recalculerBulletinPrepare } from "@/lib/rh-paie-db";
+import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 
 export async function GET(req: Request) {
   const user = await getCurrentUser();
@@ -58,6 +60,36 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
+  if (typeElement === "salaire") {
+    return NextResponse.json(
+      {
+        erreur:
+          "Un salaire se prépare depuis le mois de paie : le montant est le net du bulletin, pas une saisie libre.",
+      },
+      { status: 400 }
+    );
+  }
+
+  await ensureSycebnlSchema();
+  if (await periodeEstClose(periode)) {
+    return NextResponse.json(
+      { erreur: `Le mois de paie ${periode} est clôturé.` },
+      { status: 400 }
+    );
+  }
+  const bulletin = await query<{ statut: string }>(
+    `SELECT statut FROM rh_bulletins WHERE agent_id = $1 AND periode = $2`,
+    [agentId, periode]
+  );
+  if (bulletin.rows[0] && bulletin.rows[0].statut !== "prepare") {
+    return NextResponse.json(
+      {
+        erreur:
+          "Le bulletin de ce mois est déjà validé. Un acompte, un rappel ou une prime ne peut plus modifier le net figé.",
+      },
+      { status: 400 }
+    );
+  }
 
   const agent = await query(`SELECT id FROM rh_agents WHERE id = $1 AND actif`, [
     agentId,
@@ -82,5 +114,6 @@ export async function POST(req: Request) {
       JSON.stringify({ periode, typeElement, montant, agentId }),
     ]
   );
+  await recalculerBulletinPrepare(agentId, periode);
   return NextResponse.json({ paiement: res.rows[0] }, { status: 201 });
 }

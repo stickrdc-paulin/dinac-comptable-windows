@@ -9,7 +9,7 @@ const AGENT_SELECT = `id, code, nom, type_agent, matricule, telephone, actif,
   fonction, departement, bareme_id,
   salaire_base_jour::text, salaire_base_mois::text,
   indemnite_logement::text, indemnite_transport::text,
-  jours_ouvrables_defaut`;
+  jours_ouvrables_defaut, COALESCE(devise, 'CDF') AS devise`;
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -61,6 +61,7 @@ export async function POST(req: Request) {
   const joursOuvrables = Number(
     body?.joursOuvrablesDefaut ?? body?.jours_ouvrables_defaut ?? 26
   );
+  const devise = String(body?.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF";
 
   if (!code || !nom || !isRhAgentType(typeAgent)) {
     return NextResponse.json(
@@ -75,9 +76,9 @@ export async function POST(req: Request) {
          code, nom, type_agent, matricule, telephone,
          fonction, departement,
          salaire_base_jour, salaire_base_mois,
-         indemnite_logement, indemnite_transport, jours_ouvrables_defaut
+         indemnite_logement, indemnite_transport, jours_ouvrables_defaut, devise
        )
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
        RETURNING ${AGENT_SELECT}`,
       [
         code,
@@ -92,6 +93,7 @@ export async function POST(req: Request) {
         indemniteLogement || 0,
         indemniteTransport || 0,
         joursOuvrables > 0 ? joursOuvrables : 26,
+        devise,
       ]
     );
     await query(

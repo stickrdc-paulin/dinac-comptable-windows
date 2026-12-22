@@ -6,6 +6,7 @@ import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { buildSmigFromParams } from "@/lib/rh-smig";
 import { filtrerAxesProjet, idsProjetsRestriction } from "@/lib/droits-projets";
 import { RhClient } from "./RhClient";
+import { RhPaieMois } from "./RhPaieMois";
 
 export const dynamic = "force-dynamic";
 
@@ -38,12 +39,14 @@ export default async function RhPage({
       indemnite_logement: string | null;
       indemnite_transport: string | null;
       jours_ouvrables_defaut: number;
+      devise: string;
     }>(
       `SELECT id, code, nom, type_agent, matricule, telephone, actif,
               fonction, departement, bareme_id,
               salaire_base_jour::text, salaire_base_mois::text,
               indemnite_logement::text, indemnite_transport::text,
-              COALESCE(jours_ouvrables_defaut, 26) AS jours_ouvrables_defaut
+              COALESCE(jours_ouvrables_defaut, 26) AS jours_ouvrables_defaut,
+              COALESCE(devise, 'CDF') AS devise
        FROM rh_agents
        ORDER BY code`
     ),
@@ -64,11 +67,13 @@ export default async function RhPage({
       type_agent: string;
       jours_pointes: string | null;
       net_a_payer: string | null;
+      devise: string | null;
     }>(
       `SELECT p.id, p.agent_id, p.periode, p.type_element, p.libelle,
               p.montant::text, p.statut, p.date_prevue::text, p.date_paiement::text,
               p.notes, p.ecriture_id,
               p.jours_pointes::text, p.net_a_payer::text,
+              COALESCE(p.devise, a.devise, 'CDF') AS devise,
               a.code AS agent_code, a.nom AS agent_nom, a.type_agent
        FROM rh_paiements p
        JOIN rh_agents a ON a.id = p.agent_id
@@ -130,6 +135,13 @@ export default async function RhPage({
         unique, pas ici. Barème et SMIG → menu{" "}
         <a href="/parametres-rh">Paramètres RH</a>.
       </p>
+      <RhPaieMois
+        periodeInitiale={
+          periode ||
+          `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`
+        }
+        canWrite={user ? canWriteRh(user.role) : false}
+      />
       <RhClient
         agents={agents.rows}
         paiements={paiements.rows}

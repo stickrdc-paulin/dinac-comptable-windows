@@ -1,0 +1,102 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  RH_TAUX_DEFAUT,
+  calculerBulletinRdc,
+  calculerIrppAnnuel,
+  calculerIrppMensuel,
+  controlerOrdrePaiement,
+  modeleEcriturePaie,
+} from "./rh-paie-rdc.ts";
+
+test("IRPP annuel DGI : première tranche 3 %", () => {
+  const impot = calculerIrppAnnuel(1_944_000, RH_TAUX_DEFAUT.irppBaremeAnnuel, 0.3);
+  assert.equal(impot, 58_320);
+});
+
+test("IRPP annuel plafonné à 30 %", () => {
+  const impot = calculerIrppAnnuel(100_000_000, RH_TAUX_DEFAUT.irppBaremeAnnuel, 0.3);
+  assert.ok(impot <= 30_000_000 + 0.01);
+});
+
+test("IRPP mensuel CDF : barème annuel / 12", () => {
+  const r = calculerIrppMensuel({
+    baseMensuelle: 200_000,
+    devise: "CDF",
+    tauxDirectionFcParUsd: null,
+    taux: RH_TAUX_DEFAUT,
+  });
+  // 200 000 × 12 = 2 400 000 → 3 % × 1 944 000 + 15 % × 456 000 = 126 720 / 12
+  assert.equal(r.irpp, 10_560);
+});
+
+test("CNSS hors logement et transport", () => {
+  const b = calculerBulletinRdc({
+    agent: {
+      salaire_base_mois: 1_000_000,
+      indemnite_logement: 200_000,
+      indemnite_transport: 50_000,
+      jours_ouvrables_defaut: 26,
+      devise: "CDF",
+    },
+    periode: "2026-12",
+    joursPointes: 26,
+    taux: RH_TAUX_DEFAUT,
+  });
+  assert.equal(b.brut, 1_250_000);
+  assert.equal(b.assietteSociale, 1_000_000);
+  assert.equal(b.cnssSalarie, 50_000);
+  assert.equal(b.cnssEmployeur, 130_000);
+  assert.equal(b.onem, 5_000);
+  assert.ok(b.netAPayer < b.brut);
+});
+
+test("ordre bloqué si bulletin non validé ou montant ≠ net", () => {
+  const r = controlerOrdrePaiement({
+    agentsActifs: [
+      { id: "a1", code: "A1", sousSmig: false },
+      { id: "a2", code: "A2", sousSmig: true },
+    ],
+    bulletins: [
+      { agentId: "a1", statut: "prepare", netAPayer: 100, montantPaiement: 90 },
+    ],
+  });
+  assert.equal(r.ok, false);
+  assert.ok(r.motifs.some((m) => /SMIG/.test(m)));
+  assert.ok(r.motifs.some((m) => /non validé/.test(m)));
+});
+
+test("modèle d’écriture : charges, dettes, net, sans poster", () => {
+  const lignes = modeleEcriturePaie({
+    brut: 1000,
+    cnssSalarie: 50,
+    irpp: 30,
+    net: 920,
+    cnssEmployeur: 130,
+    inpp: 20,
+    onem: 5,
+    devise: "CDF",
+  });
+  const debit = lignes.reduce((s, l) => s + l.debit, 0);
+  const credit = lignes.reduce((s, l) => s + l.credit, 0);
+  assert.equal(Math.round(debit * 100), Math.round(credit * 100));
+  assert.ok(lignes.some((l) => l.compte === "421000" && l.credit === 920));
+});
+
+test("modèle d’écriture avec acompte reste équilibré", () => {
+  const lignes = modeleEcriturePaie({
+    brut: 1000,
+    cnssSalarie: 50,
+    irpp: 30,
+    net: 820,
+    cnssEmployeur: 130,
+    inpp: 20,
+    onem: 5,
+    acomptes: 100,
+    devise: "CDF",
+  });
+  const debit = lignes.reduce((s, l) => s + l.debit, 0);
+  const credit = lignes.reduce((s, l) => s + l.credit, 0);
+  assert.equal(Math.round(debit * 100), Math.round(credit * 100));
+  assert.ok(lignes.some((l) => l.libelle === "Acomptes déjà versés" && l.credit === 100));
+});
