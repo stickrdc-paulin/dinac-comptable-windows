@@ -13,6 +13,14 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.120 — 22 déc. 2026
+- Paramètres RH est découpé en quatre blocs visibles dès l’ouverture : 1. Personnel, 2. SMIG, 3. Barème, 4. Références.
+- Le bouton **Ajouter une fiche** est en tête du personnel. **Modifier** reste sur chaque ligne. Une nouvelle fiche propose l’USD. Les fiches déjà enregistrées gardent leur devise et leurs montants.
+- Le salaire du mois s’affiche en 0,00 avec la devise. Le SMIG reste en CDF et montre l’équivalent USD en premier. Les montants du barème s’affichent avec deux décimales et la devise CDF.
+- Sur RH — paiements des salaires, une base jour ou mois vide s’affiche 0,00 avec la devise, plus en tiret.
+- La page indique que la paie se fait dans RH — paiements des salaires, et que le personnel s’ajoute hors Auxiliaire.
+- Web seulement. Part de la 0.1.119. `main` n’est pas fusionné. Rien n’est publié. Les données ne sont pas modifiées.
+
 ### 0.1.119 — 22 déc. 2026
 - Budget prévisionnel : pour un projet à plusieurs bailleurs, chaque bailleur sauf le dernier reçoit un montant saisi à la main. Le pourcentage s’affiche à côté. Aucun autre montant n’est écrit tout seul.
 - Seul le dernier bailleur reçoit le montant restant, pour que la somme fasse le total des lignes Ressource actives du projet, dans la même devise. Le montant enregistré reste un montant. USD et CDF restent séparés, sans conversion.

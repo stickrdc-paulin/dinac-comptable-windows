@@ -11,7 +11,7 @@ import {
   type RhSmig,
 } from "@/lib/rh-smig";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
-import { formatMontantDevise } from "@/lib/currency";
+import { formatMontantDevise, formatPaireMontants } from "@/lib/currency";
 import { equivalentUsdAuTauxVente } from "@/lib/rh-paie-rdc";
 
 type BaremeEchelon = {
@@ -24,11 +24,8 @@ type BaremeEchelon = {
   salaire_base_mois: string | null;
 };
 
-function money(v: number) {
-  return v.toLocaleString("fr-FR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+function montantBareme(v: string | number | null | undefined) {
+  return formatMontantDevise(v ?? 0, "CDF");
 }
 
 function resetFormFields() {
@@ -248,13 +245,12 @@ export function ParametresRhClient({
       {erreur ? <p className="error">{erreur}</p> : null}
       {msg ? <p className="okmsg">{msg}</p> : null}
 
-      <div className="panel">
-        <h2>SMIG</h2>
+      <div className="panel" id="smig">
+        <h2>2. SMIG</h2>
         <p className="muted">
-          Salaire minimum interprofessionnel garanti — <strong>base de calcul</strong>{" "}
-          du barème. Journalier = saisie optionnelle, sinon mensuel ÷ 26. Les
-          paiements se gèrent dans{" "}
-          <Link href="/rh">RH — paiements salaires</Link>.
+          Salaire minimum, base du barème. Le SMIG reste enregistré en CDF.
+          L’équivalent USD s’affiche au taux de vente du jour. La paie se fait
+          dans <Link href="/rh">RH — paiements des salaires</Link>.
         </p>
         {!smigOk ? (
           <p className="error">
@@ -267,22 +263,18 @@ export function ParametresRhClient({
             <strong>Consultation</strong>
             <p className="muted" style={{ margin: "0.25rem 0 0" }}>
               Mensuel :{" "}
-              {formatMontantDevise(smig.montantMois ?? 0, "CDF")}
-              {" · "}
-              {formatMontantDevise(
+              {formatPaireMontants(
                 equivalentUsdAuTauxVente(smig.montantMois ?? 0, tauxVenteUsd) ?? 0,
-                "USD"
+                smig.montantMois ?? 0
               )}
               <br />
               Journalier :{" "}
-              {formatMontantDevise(smig.montantJourEffectif ?? 0, "CDF")}
-              {" · "}
-              {formatMontantDevise(
+              {formatPaireMontants(
                 equivalentUsdAuTauxVente(
                   smig.montantJourEffectif ?? 0,
                   tauxVenteUsd
                 ) ?? 0,
-                "USD"
+                smig.montantJourEffectif ?? 0
               )}
               {smig.montantJour == null && smig.montantMois != null
                 ? " (dérivé ÷ 26)"
@@ -363,12 +355,14 @@ export function ParametresRhClient({
         )}
       </div>
 
-      <div className="panel">
-        <h2>Barème salarial</h2>
+      <div className="panel" id="bareme">
+        <div className="panel-head">
+          <h2>3. Barème salarial</h2>
+        </div>
         <p className="muted">
-          Classification / échelon → <strong>coefficient × SMIG</strong>. Bouton{" "}
-          <strong>Modifier</strong> : préremplit le formulaire pour une mise à
-          jour ciblée sans tout retaper.
+          Classification et échelon = coefficient × SMIG.{" "}
+          <strong>Modifier</strong> est sur chaque ligne. Les montants
+          s’affichent avec deux décimales et la devise CDF, y compris 0,00 CDF.
         </p>
         {!smigOk ? (
           <p className="error">
@@ -461,16 +455,8 @@ export function ParametresRhClient({
                         ? "à convertir"
                         : "—"}
                   </td>
-                  <td>
-                    {b.salaire_base_jour != null
-                      ? money(Number(b.salaire_base_jour))
-                      : "—"}
-                  </td>
-                  <td>
-                    {b.salaire_base_mois != null
-                      ? money(Number(b.salaire_base_mois))
-                      : "—"}
-                  </td>
+                  <td className="num">{montantBareme(b.salaire_base_jour)}</td>
+                  <td className="num">{montantBareme(b.salaire_base_mois)}</td>
                   {canWrite ? (
                     <td>
                       <button
@@ -560,15 +546,8 @@ export function ParametresRhClient({
             </label>
             {apercuCoeff ? (
               <p className="muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
-                Aperçu : jour{" "}
-                {apercuCoeff.baseJour != null
-                  ? money(apercuCoeff.baseJour)
-                  : "—"}{" "}
-                · mois{" "}
-                {apercuCoeff.baseMois != null
-                  ? money(apercuCoeff.baseMois)
-                  : "—"}{" "}
-                CDF
+                Aperçu : jour {montantBareme(apercuCoeff.baseJour)} · mois{" "}
+                {montantBareme(apercuCoeff.baseMois)}
               </p>
             ) : null}
             <label
@@ -595,9 +574,6 @@ export function ParametresRhClient({
         ) : null}
       </div>
 
-      <p className="muted">
-        <Link href="/rh">→ Aller aux paiements salaires (RH)</Link>
-      </p>
     </>
   );
 }

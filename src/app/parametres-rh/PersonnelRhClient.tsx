@@ -1,10 +1,11 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { libelleAffectationPersonnel } from "@/lib/rh-personnel";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { formatMontantDevise } from "@/lib/currency";
 
 type Axe = { id: string; code: string; libelle: string; type_axe: string };
 
@@ -33,6 +34,10 @@ function affectation(projetId: string | null, axes: Axe[]) {
   );
 }
 
+function deviseFiche(devise: string | null | undefined) {
+  return devise === "USD" ? "USD" : "CDF";
+}
+
 export function PersonnelRhClient({
   personnel: initial,
   axes,
@@ -43,26 +48,55 @@ export function PersonnelRhClient({
   canWrite: boolean;
 }) {
   const router = useRouter();
+  const ajoutRef = useRef<HTMLFormElement>(null);
+  const editionRef = useRef<HTMLFormElement>(null);
   const [fiches, setFiches] = useState(initial);
   const [edition, setEdition] = useState<Personnel | null>(null);
+  const [ajoutOuvert, setAjoutOuvert] = useState(false);
   const [erreur, setErreur] = useState("");
   const [msg, setMsg] = useState("");
-  const tri = useTriTableau(fiches, (f, cle) => {
-    switch (cle) {
-      case "code":
-        return f.code;
-      case "nom":
-        return f.nom;
-      case "fonction":
-        return f.fonction || "";
-      case "affectation":
-        return affectation(f.axe_projet_id, axes);
-      case "devise":
-        return f.devise || "CDF";
-      default:
-        return f.code;
-    }
-  });
+  const tri = useTriTableau(
+    fiches,
+    (f, cle) => {
+      switch (cle) {
+        case "code":
+          return f.code;
+        case "nom":
+          return f.nom;
+        case "fonction":
+          return f.fonction || "";
+        case "affectation":
+          return affectation(f.axe_projet_id, axes);
+        case "salaire":
+          return Number(f.salaire_base_mois || 0);
+        case "devise":
+          return deviseFiche(f.devise);
+        default:
+          return f.code;
+      }
+    },
+    { salaire: "nombre" }
+  );
+
+  function ouvrirAjout() {
+    setErreur("");
+    setMsg("");
+    setEdition(null);
+    setAjoutOuvert(true);
+    requestAnimationFrame(() => {
+      ajoutRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  function ouvrirModification(f: Personnel) {
+    setErreur("");
+    setMsg("");
+    setAjoutOuvert(false);
+    setEdition(f);
+    requestAnimationFrame(() => {
+      editionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
 
   async function creer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -101,6 +135,7 @@ export function PersonnelRhClient({
         [...prev, data.agent].sort((a, b) => a.code.localeCompare(b.code))
       );
     }
+    setAjoutOuvert(false);
     setMsg("Personnel enregistré.");
     router.refresh();
   }
@@ -151,13 +186,21 @@ export function PersonnelRhClient({
   const projets = axes.filter((a) => a.type_axe === "projet");
 
   return (
-    <div className="panel">
-      <h2>Personnel — fiches</h2>
+    <div className="panel" id="personnel">
+      <div className="panel-head">
+        <h2>1. Personnel</h2>
+        {canWrite ? (
+          <button className="btn" type="button" onClick={ouvrirAjout}>
+            Ajouter une fiche
+          </button>
+        ) : null}
+      </div>
       <p className="muted">
-        Ajouter ou modifier une fiche de personnel se fait ici, ou dans{" "}
-        <Link href="/rh">RH — paiements des salaires</Link>. L’Auxiliaire ne
-        crée plus de personnel. La paie reste le bulletin, l’ordre et les
-        comptes 641 et 421.
+        Liste des fiches. <strong>Modifier</strong> est sur chaque ligne.{" "}
+        <strong>Ajouter une fiche</strong> est en tête. Devise d’une nouvelle
+        fiche : USD. Les fiches déjà en CDF restent en CDF. La paie se fait
+        dans <Link href="/rh">RH — paiements des salaires</Link>. Le personnel
+        ne s’ajoute pas dans l’Auxiliaire.
       </p>
       {erreur ? <p className="error">{erreur}</p> : null}
       {msg ? <p className="okmsg">{msg}</p> : null}
@@ -176,6 +219,9 @@ export function PersonnelRhClient({
             <ThTri cle="affectation" tri={tri.tri} onTri={tri.changerTri}>
               Affectation
             </ThTri>
+            <ThTri cle="salaire" tri={tri.tri} onTri={tri.changerTri}>
+              Salaire / mois
+            </ThTri>
             <ThTri cle="devise" tri={tri.tri} onTri={tri.changerTri}>
               Devise
             </ThTri>
@@ -185,24 +231,38 @@ export function PersonnelRhClient({
         <tbody>
           {tri.lignesTriees.length === 0 ? (
             <tr>
-              <td colSpan={6} className="muted">
-                Aucun personnel — créez la première fiche ci-dessous.
+              <td colSpan={7} className="muted">
+                Aucun personnel — utilisez Ajouter une fiche, en tête de ce
+                bloc.
               </td>
             </tr>
           ) : (
             tri.lignesTriees.map((f) => (
-              <tr key={f.id}>
+              <tr
+                key={f.id}
+                style={
+                  edition?.id === f.id
+                    ? { outline: "2px solid #2f6fed", outlineOffset: "-2px" }
+                    : undefined
+                }
+              >
                 <td>{f.code}</td>
                 <td>{f.nom}</td>
                 <td>{f.fonction || "—"}</td>
                 <td>{affectation(f.axe_projet_id, axes)}</td>
-                <td>{f.devise === "USD" ? "USD" : "CDF"}</td>
+                <td className="num">
+                  {formatMontantDevise(
+                    f.salaire_base_mois,
+                    deviseFiche(f.devise)
+                  )}
+                </td>
+                <td>{deviseFiche(f.devise)}</td>
                 <td>
                   {canWrite ? (
                     <button
                       type="button"
                       className="btn secondary"
-                      onClick={() => setEdition(f)}
+                      onClick={() => ouvrirModification(f)}
                     >
                       Modifier
                     </button>
@@ -216,11 +276,15 @@ export function PersonnelRhClient({
 
       {canWrite && edition ? (
         <form
+          ref={editionRef}
           className="grid-form"
           onSubmit={sauver}
           style={{ marginTop: "0.75rem" }}
           key={edition.id}
         >
+          <h3 style={{ gridColumn: "1 / -1", margin: "0.25rem 0 0" }}>
+            Modifier la fiche {edition.code} — {edition.nom}
+          </h3>
           <label>
             Code
             <input value={edition.code} readOnly />
@@ -275,7 +339,7 @@ export function PersonnelRhClient({
             Devise de paie
             <select
               name="devise"
-              defaultValue={edition.devise === "USD" ? "USD" : "CDF"}
+              defaultValue={deviseFiche(edition.devise)}
             >
               <option value="USD">USD</option>
               <option value="CDF">CDF</option>
@@ -333,12 +397,16 @@ export function PersonnelRhClient({
         </form>
       ) : null}
 
-      {canWrite ? (
+      {canWrite && ajoutOuvert ? (
         <form
+          ref={ajoutRef}
           className="grid-form"
           onSubmit={creer}
           style={{ marginTop: "0.75rem" }}
         >
+          <h3 style={{ gridColumn: "1 / -1", margin: "0.25rem 0 0" }}>
+            Ajouter une fiche
+          </h3>
           <label>
             Code
             <input name="code" required placeholder="AG001" />
@@ -373,7 +441,7 @@ export function PersonnelRhClient({
               type="number"
               step="0.01"
               min="0"
-              placeholder="manuel"
+              placeholder="0,00"
             />
           </label>
           <label>
@@ -383,7 +451,7 @@ export function PersonnelRhClient({
               type="number"
               step="0.01"
               min="0"
-              placeholder="manuel"
+              placeholder="0,00"
             />
           </label>
           <label>
@@ -432,7 +500,14 @@ export function PersonnelRhClient({
           </label>
           <div className="actions">
             <button className="btn" type="submit">
-              Ajouter le personnel
+              Enregistrer la nouvelle fiche
+            </button>
+            <button
+              className="btn secondary"
+              type="button"
+              onClick={() => setAjoutOuvert(false)}
+            >
+              Annuler
             </button>
           </div>
         </form>

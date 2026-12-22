@@ -41,11 +41,22 @@ export function ParametresRhTaux({ canAdmin }: { canAdmin: boolean }) {
     setMsg("Taux enregistrés.");
   }
 
-  if (!taux) return <p className="muted">Chargement des taux…</p>;
+  if (!taux) {
+    return (
+      <div className="panel" id="references">
+        <h2>4. Références — taux et barèmes RDC</h2>
+        <p className="muted">Chargement des taux…</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="panel">
-      <h2>Taux et barèmes RDC</h2>
+    <div className="panel" id="references">
+      <h2>4. Références — taux et barèmes RDC</h2>
+      <p className="muted">
+        CNSS, INPP, ONEM et IRPP. Ces références servent au calcul de la paie.
+        La paie se fait dans RH — paiements des salaires.
+      </p>
       {erreur ? <p className="error">{erreur}</p> : null}
       {msg ? <p className="okmsg">{msg}</p> : null}
       <p className="muted">
