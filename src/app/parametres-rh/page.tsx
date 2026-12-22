@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AppFrame } from "@/components/AppFrame";
 import { getCurrentUser } from "@/lib/auth";
 import { canWriteRh } from "@/lib/roles";
@@ -89,22 +90,34 @@ export default async function ParametresRhPage() {
     <AppFrame>
       <h1>Paramètres RH</h1>
       <p className="page-sub">
-        Fiches du personnel, SMIG, barème (classification / échelon) et
-        références salariales. Les bulletins, l’ordre et les paiements sont dans
-        RH — paiements des salaires. L’Auxiliaire ne crée pas de personnel.
+        Quatre blocs : personnel, SMIG, barème, références. La paie se fait dans{" "}
+        <Link href="/rh">RH — paiements des salaires</Link>. Le personnel
+        s’ajoute ici, hors Auxiliaire.
       </p>
+      <nav className="rh-sommaire" aria-label="Blocs Paramètres RH">
+        <a href="#personnel">1. Personnel</a>
+        <a href="#smig">2. SMIG</a>
+        <a href="#bareme">3. Barème</a>
+        <a href="#references">4. Références</a>
+        <Link href="/rh">Paie : RH — paiements des salaires</Link>
+      </nav>
       <PersonnelRhClient
         personnel={personnelVisibleListe}
         axes={axesVisibles}
         canWrite={peutEcrire}
       />
-      <ParametresRhTaux canAdmin={user?.role === "administrateur"} />
       <ParametresRhClient
         bareme={bareme.rows}
         smig={smig}
         tauxVenteUsd={tauxVenteUsd}
         canWrite={peutEcrire}
       />
+      <ParametresRhTaux canAdmin={user?.role === "administrateur"} />
+      <p className="muted">
+        La paie se fait dans{" "}
+        <Link href="/rh">RH — paiements des salaires</Link>. Les bulletins,
+        l’ordre et les comptes 641 et 421 restent sur cet écran RH.
+      </p>
     </AppFrame>
   );
 }

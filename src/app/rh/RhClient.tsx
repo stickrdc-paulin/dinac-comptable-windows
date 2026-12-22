@@ -678,14 +678,10 @@ export function RhClient({
                   <td>{a.fonction || "—"}</td>
                   <td>{affectationFiche(a.axe_projet_id, axes)}</td>
                   <td>
-                    {a.salaire_base_jour != null
-                      ? money(Number(a.salaire_base_jour), a.devise || smig.devise)
-                      : "—"}
+                    {money(Number(a.salaire_base_jour || 0), a.devise || smig.devise)}
                   </td>
                   <td>
-                    {a.salaire_base_mois != null
-                      ? money(Number(a.salaire_base_mois), a.devise || smig.devise)
-                      : "—"}
+                    {money(Number(a.salaire_base_mois || 0), a.devise || smig.devise)}
                   </td>
                   <td>
                     {a.actif ? (
