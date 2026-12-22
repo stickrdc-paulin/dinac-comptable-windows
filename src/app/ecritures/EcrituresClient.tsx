@@ -21,6 +21,7 @@ import {
   type SensChange,
   type SensReglement,
 } from "@/lib/currency";
+import { montantsReglementAuto } from "@/lib/change-auto";
 import {
   isCompteTresorerieDisponible,
   sortieNettePiece,
@@ -419,6 +420,11 @@ export function EcrituresClient({
   >("meme");
   const [soldesTreso, setSoldesTreso] = useState<Record<string, number>>({});
   const [soldesTresoPrets, setSoldesTresoPrets] = useState(false);
+  const [fondsProjet, setFondsProjet] = useState<
+    Record<string, { disponibleUsd: number; disponibleCdf: number }>
+  >({});
+  const modeReglementManuel = useRef(false);
+  const [changeOuvertAuto, setChangeOuvertAuto] = useState(false);
   const modeSaisie: ModeSaisie = modeSaisieDepuisJournal(modeJournal);
   const sensPiece = sensReglementEffectif(journalCode, sensReglement);
   const libellesPiece = libellesChoixComptes(journalCode, sensReglement);
@@ -653,6 +659,9 @@ export function EcrituresClient({
       setJournalCode(journalImposePorte(porteSaisie));
       setModeJournal(modePorteSaisie(porteSaisie));
       setSensReglement(sensPorteSaisie(porteSaisie));
+      modeReglementManuel.current = false;
+      setChangeOuvertAuto(false);
+      setModeReglementDevise("meme");
       if (!prefillRelance) setCompteReglementId("");
       setReglementEtendu(false);
       setSourcesExtra([]);
@@ -769,6 +778,23 @@ export function EcrituresClient({
       cancelled = true;
     };
   }, [ok]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/projets/fonds");
+        const data = await res.json().catch(() => ({}));
+        if (cancelled || !data?.fonds || typeof data.fonds !== "object") return;
+        setFondsProjet(data.fonds);
+      } catch {
+        /* ignore */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ok, axeProjetId]);
 
   useEffect(() => {
     if (!prefillRelance) return;
@@ -1049,6 +1075,47 @@ export function EcrituresClient({
       usd: Number(soldesTreso[`${compteId}:USD`] || 0),
     };
   }
+
+  useEffect(() => {
+    if (modeSaisie !== "reglement") return;
+    if (modeReglementManuel.current) return;
+    if (!soldesTresoPrets) return;
+    if (!compteTresoReglementId) return;
+    const obligation = roundMoney(nombreMontantSaisi(montantObligation));
+    const taux = Number(tauxDirectionUsd) || 0;
+    if (!(obligation > 0) || !(taux > 0)) return;
+    const soldes = soldesCompteTreso(compteTresoReglementId);
+    const projet = axeProjetId ? fondsProjet[axeProjetId] : undefined;
+    const contre = comptes.find((c) => c.id === compteReglementId);
+    const classeContre = Number(contre?.classe || 0);
+    const choisi = montantsReglementAuto({
+      sens: sensPiece,
+      deviseObligation,
+      montantObligation: obligation,
+      tauxDirectionUsd: taux,
+      soldeTresoCdf: soldes.cdf,
+      soldeTresoUsd: soldes.usd,
+      disponibleProjetCdf: projet?.disponibleCdf,
+      disponibleProjetUsd: projet?.disponibleUsd,
+      controlerFondsProjet:
+        Boolean(axeProjetId) && (classeContre === 2 || classeContre === 6),
+    });
+    setChangeOuvertAuto(choisi.ouvertAuto);
+    setModeReglementDevise(choisi.ouvertAuto ? "autre" : "meme");
+  }, [
+    modeSaisie,
+    soldesTresoPrets,
+    compteTresoReglementId,
+    compteReglementId,
+    montantObligation,
+    deviseObligation,
+    tauxDirectionUsd,
+    soldesTreso,
+    fondsProjet,
+    axeProjetId,
+    sensPiece,
+    comptes,
+  ]);
 
   function passerReglementEnMultiLignes() {
     setErreur("");
@@ -2751,11 +2818,13 @@ export function EcrituresClient({
                 {libellesPiece.comment}
                 <select
                   value={modeReglementDevise}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    modeReglementManuel.current = true;
+                    setChangeOuvertAuto(false);
                     setModeReglementDevise(
                       e.target.value as "meme" | "autre" | "mixte"
-                    )
-                  }
+                    );
+                  }}
                   disabled={modeSaisie !== "reglement"}
                 >
                   <option value="meme">Dans la même devise</option>
@@ -2786,6 +2855,13 @@ export function EcrituresClient({
                     />
                   </label>
                 </>
+              ) : null}
+              {changeOuvertAuto ? (
+                <p className="muted" data-testid="change-ouvert-auto">
+                  Change ouvert automatiquement : positions 478100 / 478200 au
+                  taux admin {tauxDirectionUsd} FC / 1 USD. La devise décaissée
+                  est contrôlée sur la trésorerie et les fonds projet natifs.
+                </p>
               ) : null}
               {modeReglementDevise === "meme" ? null : (
               <label>
