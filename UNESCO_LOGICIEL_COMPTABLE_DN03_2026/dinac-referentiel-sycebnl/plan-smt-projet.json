@@ -1,0 +1,139 @@
+{
+  "referentiel": "SYCEBNL",
+  "regime": "smt",
+  "type_entite": "projet_developpement",
+  "norme": "OHADA SYCEBNL",
+  "version": "1.0.0-legal",
+  "statut": "legal_applicable",
+  "notes": "Plan légal applicable DINAC — régime SMT projet de développement (OHADA SYCEBNL). Validé pour usage opérationnel Stick 13 déc 2026. Subdivisions 401100 / 411000 = comptes collectifs auxiliaires OHADA.",
+  "comptes": [
+    {
+      "numero": "101000",
+      "libelle": "Fonds propres du projet",
+      "classe": 1,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "401000",
+      "libelle": "Fournisseurs",
+      "classe": 4,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "401100",
+      "libelle": "Fournisseurs — prestataires de services",
+      "classe": 4,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "408000",
+      "libelle": "Bailleurs — ressources à recevoir",
+      "classe": 4,
+      "type_compte": "actif",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "411000",
+      "libelle": "Clients et usagers",
+      "classe": 4,
+      "type_compte": "actif",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "421000",
+      "libelle": "Personnel — rémunérations dues",
+      "classe": 4,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "467000",
+      "libelle": "Débiteurs et créditeurs divers",
+      "classe": 4,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "521000",
+      "libelle": "Banque locale",
+      "classe": 5,
+      "type_compte": "actif",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "531000",
+      "libelle": "Caisse",
+      "classe": 5,
+      "type_compte": "actif",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "571000",
+      "libelle": "Mobile Money",
+      "classe": 5,
+      "type_compte": "actif",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "601000",
+      "libelle": "Achats et fournitures",
+      "classe": 6,
+      "type_compte": "charge",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "611000",
+      "libelle": "Services extérieurs",
+      "classe": 6,
+      "type_compte": "charge",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "641000",
+      "libelle": "Rémunérations du personnel",
+      "classe": 6,
+      "type_compte": "charge",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "651000",
+      "libelle": "Autres charges / emplois du projet",
+      "classe": 6,
+      "type_compte": "charge",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "701000",
+      "libelle": "Subventions et ressources du projet",
+      "classe": 7,
+      "type_compte": "produit",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "751000",
+      "libelle": "Autres ressources",
+      "classe": 7,
+      "type_compte": "produit",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    }
+  ]
+}

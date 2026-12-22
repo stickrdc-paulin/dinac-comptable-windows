@@ -1,0 +1,20 @@
+{
+  "referentiel": "SYCEBNL",
+  "axes": [
+    {
+      "code": "PRJ-DN03",
+      "libelle": "Projet logiciel comptable DINAC",
+      "type_axe": "projet"
+    },
+    {
+      "code": "FDS-UNESCO",
+      "libelle": "Fonds UNESCO DN03",
+      "type_axe": "fonds"
+    },
+    {
+      "code": "BAIL-UNESCO",
+      "libelle": "UNESCO",
+      "type_axe": "bailleur"
+    }
+  ]
+}

@@ -44,3 +44,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Apps Windows / Android
+UNESCO_LOGICIEL_COMPTABLE_DN03_2026/**/node_modules/
+UNESCO_LOGICIEL_COMPTABLE_DN03_2026/**/dist/
+UNESCO_LOGICIEL_COMPTABLE_DN03_2026/**/release/
+UNESCO_LOGICIEL_COMPTABLE_DN03_2026/dinac-android/android/app/build/
+UNESCO_LOGICIEL_COMPTABLE_DN03_2026/dinac-android/android/.gradle/

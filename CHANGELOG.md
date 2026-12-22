@@ -700,6 +700,18 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.98 — 22 déc. 2026
+- Paramètres → Projets : formulaire Nouveau projet, quatre dates (ouverture, début de préparation, début d’exécution, fin), bailleurs. Fonds reçus, utilisés et disponibles en USD puis CDF, montants 0,00 avec la devise.
+- Engagement avant fonds : projet, devise USD puis CDF, plafond, base Somme décidée ou Facture bailleur impayée, motif obligatoire.
+- Clôture de projet : lire les soldes sans confirmer. La confirmation reprend la phrase du web. Distincte de la clôture d’exercice.
+- Budget prévisionnel : une ligne de dépense indique Préparation ou Exécution.
+- Paramètres RH et RH — paiements des salaires : Ajouter le personnel, fonction libre, affectation au projet. L’Auxiliaire ne propose plus le type agent.
+- États financiers : le bouton s’appelle Export exécution CSV.
+- Saisie : une sortie est refusée au-delà des fonds natifs de la même devise. USD et CDF restent séparés, sans équivalent CDF.
+- En-tête : si 2025 et 2026 sont ouverts, l’exercice courant est 2026, comme le web.
+- Budget prévisionnel : panneau Part des bailleurs. Chaque bailleur sauf le dernier reçoit un montant. Seul le dernier reçoit le reste, dans la même devise.
+- Sources alignées sur le web 0.1.119 pour ces gestes. Installateur non publié. `main` n’est pas fusionné. Rien n’est déployé.
+
 ### 0.1.94 — 21 déc. 2026
 - Achats à crédit : la date d’échéance est obligatoire, avec le fournisseur, le projet et la ligne budgétaire de dépense. Elle part au suivi des paiements.
 - Échéances et retards : un achat déjà présent sans date reste visible, avec « Échéance à préciser ». Aucune date n’est inventée. Une échéance payée ou soldée sort des retards.
@@ -812,6 +824,16 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.98 — 22 déc. 2026
+- Paramètres → Projets : formulaire Nouveau projet, quatre dates, bailleurs. Fonds en USD puis CDF, montants 0,00 avec la devise.
+- Engagement avant fonds et clôture de projet, même vocabulaire que le web. Lire les soldes ne confirme pas la clôture.
+- Budget prévisionnel : phase Préparation ou Exécution sur chaque dépense. Export exécution CSV.
+- Paramètres RH et RH — paiements des salaires : Ajouter le personnel. L’Auxiliaire ne propose plus le type agent.
+- Saisie : une sortie est refusée au-delà des fonds natifs de la même devise. USD et CDF restent séparés, sans équivalent CDF.
+- En-tête : si 2025 et 2026 sont ouverts, l’exercice courant est 2026, comme le web.
+- Budget prévisionnel : panneau Part des bailleurs. Chaque bailleur sauf le dernier reçoit un montant. Seul le dernier reçoit le reste, dans la même devise.
+- Sources alignées sur le web 0.1.119 pour ces gestes. APK non publié. `main` n’est pas fusionné. Rien n’est déployé.
 
 ### 0.1.94 — 21 déc. 2026
 - Achats à crédit : la date d’échéance est obligatoire, avec le fournisseur, le projet et la ligne budgétaire de dépense. Elle part au suivi des paiements.

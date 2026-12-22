@@ -1,0 +1,10 @@
+{
+  "referentiel": "SYCEBNL",
+  "journaux": [
+    { "code": "OD", "libelle": "Opérations diverses", "type_journal": "OD", "tresorerie": false },
+    { "code": "AC", "libelle": "Achats / dépenses", "type_journal": "ACHAT", "tresorerie": false },
+    { "code": "BQ", "libelle": "Banque", "type_journal": "BANQUE", "tresorerie": true },
+    { "code": "CA", "libelle": "Caisse", "type_journal": "CAISSE", "tresorerie": true },
+    { "code": "MM", "libelle": "Mobile Money", "type_journal": "MOBILE_MONEY", "tresorerie": true }
+  ]
+}
