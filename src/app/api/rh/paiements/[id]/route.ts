@@ -51,8 +51,14 @@ export async function PATCH(
         { status: 400 }
       );
     }
-    if (statut === "paye" && !cur.rows[0].ecriture_id && !datePaiement) {
-      // paiement manuel sans écriture : date du jour
+    if (statut === "paye" && !cur.rows[0].ecriture_id) {
+      return NextResponse.json(
+        {
+          erreur:
+            "Marquer payé est interdit sans écriture liée. Saisissez la pièce dans le journal, puis liez-la.",
+        },
+        { status: 400 }
+      );
     }
   }
 

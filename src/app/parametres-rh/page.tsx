@@ -5,6 +5,7 @@ import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { buildSmigFromParams } from "@/lib/rh-smig";
 import { ParametresRhClient } from "./ParametresRhClient";
+import { ParametresRhTaux } from "./ParametresRhTaux";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,7 @@ export default async function ParametresRhPage() {
         SMIG, barème (classification / échelon) et références salariales. Les
         paiements et bulletins sont dans la section RH.
       </p>
+      <ParametresRhTaux canAdmin={user?.role === "administrateur"} />
       <ParametresRhClient
         bareme={bareme.rows}
         smig={smig}

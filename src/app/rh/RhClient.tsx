@@ -48,6 +48,7 @@ type Agent = {
   indemnite_logement?: string | null;
   indemnite_transport?: string | null;
   jours_ouvrables_defaut?: number;
+  devise?: string | null;
 };
 
 type Paiement = {
@@ -67,6 +68,7 @@ type Paiement = {
   type_agent: string;
   jours_pointes?: string | null;
   net_a_payer?: string | null;
+  devise?: string | null;
 };
 
 type Compte = { id: string; numero: string; libelle: string };
@@ -285,12 +287,15 @@ export function RhClient({
 
   const alerteFicheSmig = useMemo(() => {
     if (!smigOk) return null;
+    const deviseFiche = fiche?.devise === "USD" ? "USD" : "CDF";
+    const deviseSmig = smig.devise === "USD" ? "USD" : "CDF";
+    if (deviseFiche !== deviseSmig) return null;
     return alerteSousSmig({
       baseJour: ficheBaseJour ? Number(ficheBaseJour) : null,
       baseMois: ficheBaseMois ? Number(ficheBaseMois) : null,
       smig,
     });
-  }, [ficheBaseJour, ficheBaseMois, smig, smigOk]);
+  }, [fiche, ficheBaseJour, ficheBaseMois, smig, smigOk]);
 
   const triAgents = useTriTableau(
     agents,
@@ -396,6 +401,7 @@ export function RhClient({
         indemniteLogement: fd.get("indemniteLogement") || 0,
         indemniteTransport: fd.get("indemniteTransport") || 0,
         joursOuvrablesDefaut: fd.get("joursOuvrables") || 26,
+        devise: fd.get("devise") || "CDF",
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -431,6 +437,7 @@ export function RhClient({
         indemniteLogement: Number(fd.get("indemniteLogement") || 0),
         indemniteTransport: Number(fd.get("indemniteTransport") || 0),
         joursOuvrablesDefaut: Number(fd.get("joursOuvrables") || 26),
+        devise: fd.get("devise") || fiche.devise || "CDF",
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -634,12 +641,12 @@ export function RhClient({
                   <td>{a.fonction || "—"}</td>
                   <td>
                     {a.salaire_base_jour != null
-                      ? money(Number(a.salaire_base_jour), smig.devise)
+                      ? money(Number(a.salaire_base_jour), a.devise || smig.devise)
                       : "—"}
                   </td>
                   <td>
                     {a.salaire_base_mois != null
-                      ? money(Number(a.salaire_base_mois), smig.devise)
+                      ? money(Number(a.salaire_base_mois), a.devise || smig.devise)
                       : "—"}
                   </td>
                   <td>
@@ -696,6 +703,13 @@ export function RhClient({
             <label>
               Salaire base / mois
               <input name="salaireBaseMois" type="number" step="0.01" min="0" placeholder="manuel" />
+            </label>
+            <label>
+              Devise de paie
+              <select name="devise" defaultValue="CDF">
+                <option value="USD">USD</option>
+                <option value="CDF">CDF</option>
+              </select>
             </label>
             <label>
               Jours ouvrables (défaut)
@@ -800,6 +814,13 @@ export function RhClient({
                   />
                 </label>
                 <label>
+                  Devise de paie
+                  <select name="devise" defaultValue={fiche.devise === "USD" ? "USD" : "CDF"} key={`dev-${fiche.id}`}>
+                    <option value="USD">USD</option>
+                    <option value="CDF">CDF</option>
+                  </select>
+                </label>
+                <label>
                   Jours ouvrables
                   <input
                     name="joursOuvrables"
@@ -901,27 +922,30 @@ export function RhClient({
                 ] || fiche.type_agent}{" "}
                 · Pointage {bulletin.joursPointes} / {bulletin.joursOuvrables}{" "}
                 jours · Base jour{" "}
-                {money(bulletin.salaireBaseJour, smig.devise)} · Base mois{" "}
-                {money(bulletin.salaireBaseMois, smig.devise)}
+                {money(bulletin.salaireBaseJour, fiche.devise || smig.devise)} · Base mois{" "}
+                {money(bulletin.salaireBaseMois, fiche.devise || smig.devise)}
               </p>
               <TableauBulletin
                 titre="Gains"
                 lignes={bulletin.lignesGain}
-                devise={smig.devise}
+                devise={fiche.devise || smig.devise}
                 totalLibelle="Brut"
                 totalMontant={bulletin.brut}
               />
               <TableauBulletin
                 titre="Retenues"
                 lignes={bulletin.lignesRetenue}
-                devise={smig.devise}
+                devise={fiche.devise || smig.devise}
                 extraLibelle="Base imposable"
                 extraMontant={bulletin.baseImposable}
                 totalLibelle="Net à payer"
                 totalMontant={bulletin.netAPayer}
                 style={{ marginTop: "0.75rem" }}
               />
-              <p className="etat-formel-foot">{bulletin.note}</p>
+              <p className="etat-formel-foot">
+                {bulletin.note} Le bulletin validé se réédite tel quel depuis
+                Paie du mois.
+              </p>
             </div>
           ) : null}
         </>
@@ -1034,7 +1058,7 @@ export function RhClient({
                     ] || p.type_element}
                   </td>
                   <td>{p.libelle}</td>
-                  <td>{money(Number(p.montant), smig.devise)}</td>
+                  <td>{money(Number(p.montant), p.devise || smig.devise)}</td>
                   <td>
                     <span
                       className={`badge ${
@@ -1064,14 +1088,8 @@ export function RhClient({
                         Valider
                       </button>
                     ) : null}
-                    {canWrite && p.statut === "valide" && !p.ecriture_id ? (
-                      <button
-                        type="button"
-                        className="btn secondary"
-                        onClick={() => changerStatut(p.id, "paye")}
-                      >
-                        Marquer payé
-                      </button>
+                    {p.statut === "valide" && !p.ecriture_id ? (
+                      <span className="muted">Paiement par liaison d’écriture</span>
                     ) : null}
                     {canWrite &&
                     (p.statut === "prepare" || p.statut === "valide") ? (
@@ -1130,10 +1148,11 @@ export function RhClient({
               </label>
               <label>
                 Type
-                <select name="typeElement" defaultValue="salaire">
-                  <option value="salaire">Salaire</option>
+                <select name="typeElement" defaultValue="prime">
                   <option value="prime">Prime</option>
                   <option value="autre">Autre</option>
+                  <option value="acompte">Acompte</option>
+                  <option value="rappel">Rappel</option>
                 </select>
               </label>
               <label>

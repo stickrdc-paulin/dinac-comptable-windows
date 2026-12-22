@@ -34,12 +34,16 @@ export async function POST(req: Request) {
     date_ecriture: string;
     total_debit: string;
     total_641: string;
+    total_421: string;
   }>(
     `SELECT e.id, e.numero, e.date_ecriture::text,
             COALESCE(SUM(l.debit), 0)::text AS total_debit,
             COALESCE(SUM(
               CASE WHEN c.numero LIKE '641%' THEN l.debit - l.credit ELSE 0 END
-            ), 0)::text AS total_641
+            ), 0)::text AS total_641,
+            COALESCE(SUM(
+              CASE WHEN c.numero LIKE '421%' THEN l.debit ELSE 0 END
+            ), 0)::text AS total_421
      FROM ecritures e
      LEFT JOIN lignes_ecriture l ON l.ecriture_id = e.id
      LEFT JOIN comptes c ON c.id = l.compte_id
@@ -61,8 +65,9 @@ export async function POST(req: Request) {
     statut: string;
     ecriture_id: string | null;
     periode: string;
+    type_element: string;
   }>(
-    `SELECT id, libelle, montant::text, statut, ecriture_id, periode
+    `SELECT id, libelle, montant::text, statut, ecriture_id, periode, type_element
      FROM rh_paiements
      WHERE id = ANY($1::uuid[])`,
     [ids]
@@ -80,6 +85,28 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+    if (r.type_element === "salaire") {
+      const b = await query<{ statut: string; net_a_payer: string }>(
+        `SELECT statut, net_a_payer::text FROM rh_bulletins
+         WHERE paiement_id = $1 OR (agent_id = (SELECT agent_id FROM rh_paiements WHERE id = $1) AND periode = $2)
+         ORDER BY valide_le DESC NULLS LAST LIMIT 1`,
+        [r.id, r.periode]
+      );
+      if (!b.rows[0] || (b.rows[0].statut !== "valide" && b.rows[0].statut !== "paye")) {
+        return NextResponse.json(
+          { erreur: `Bulletin du salaire « ${r.libelle} » non validé.` },
+          { status: 400 }
+        );
+      }
+      if (Math.abs(Number(b.rows[0].net_a_payer) - Number(r.montant)) > 0.009) {
+        return NextResponse.json(
+          {
+            erreur: `Le montant du paiement « ${r.libelle} » ne correspond pas au net du bulletin.`,
+          },
+          { status: 400 }
+        );
+      }
+    }
     if (r.ecriture_id) {
       return NextResponse.json(
         { erreur: `Le paiement « ${r.libelle} » est déjà lié à une écriture.` },
@@ -90,12 +117,18 @@ export async function POST(req: Request) {
 
   const total = rows.rows.reduce((s, r) => s + Number(r.montant), 0);
   const charge = Number(piece.rows[0].total_641);
+  const netDu = Number(piece.rows[0].total_421);
   const debit = Number(piece.rows[0].total_debit);
-  const montantPiece = Math.abs(charge) > 0.009 ? charge : debit;
+  const montantPiece =
+    Math.abs(netDu) > 0.009
+      ? netDu
+      : Math.abs(charge) > 0.009
+        ? charge
+        : debit;
   if (Math.abs(montantPiece - total) > 0.009) {
     return NextResponse.json(
       {
-        erreur: `Le montant de rémunération de l’écriture (${montantPiece}) ne correspond pas au total des paiements (${total}).`,
+        erreur: `Le montant de l’écriture (${montantPiece}) ne correspond pas au total des nets (${total}).`,
       },
       { status: 400 }
     );
@@ -109,6 +142,11 @@ export async function POST(req: Request) {
          modifie_le = NOW()
      WHERE id = ANY($1::uuid[])`,
     [ids, piece.rows[0].id, piece.rows[0].date_ecriture]
+  );
+  await query(
+    `UPDATE rh_bulletins SET statut = 'paye', modifie_le = NOW()
+     WHERE paiement_id = ANY($1::uuid[]) AND statut = 'valide'`,
+    [ids]
   );
 
   await query(

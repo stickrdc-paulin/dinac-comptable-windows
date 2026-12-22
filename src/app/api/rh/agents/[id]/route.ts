@@ -4,6 +4,7 @@ import { canWriteRh } from "@/lib/roles";
 import { isRhAgentType } from "@/lib/rh";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
+import { enregistrerHistoriqueBase } from "@/lib/rh-paie-db";
 import {
   alerteSousSmig,
   buildSmigFromParams,
@@ -15,7 +16,7 @@ const AGENT_RETURNING = `id, code, nom, type_agent, matricule, telephone, actif,
   fonction, departement, bareme_id,
   salaire_base_jour::text, salaire_base_mois::text,
   indemnite_logement::text, indemnite_transport::text,
-  jours_ouvrables_defaut`;
+  jours_ouvrables_defaut, COALESCE(devise, 'CDF') AS devise`;
 
 export async function GET(
   _req: Request,
@@ -110,6 +111,12 @@ export async function PATCH(
         : null
       : undefined;
   const actif = typeof body?.actif === "boolean" ? body.actif : undefined;
+  const devise =
+    body?.devise != null
+      ? String(body.devise).toUpperCase() === "USD"
+        ? "USD"
+        : "CDF"
+      : undefined;
 
   if (typeAgent != null && !isRhAgentType(typeAgent)) {
     return NextResponse.json({ erreur: "Type agent invalide." }, { status: 400 });
@@ -172,12 +179,23 @@ export async function PATCH(
           : null;
       }
     }
-    alerteSmig = alerteSousSmig({
-      baseJour: applyJour ?? null,
-      baseMois: applyMois ?? null,
-      coeffSmig: coeff,
-      smig,
-    });
+    const deviseFiche =
+      devise ||
+      (
+        await query<{ devise: string }>(
+          `SELECT COALESCE(devise, 'CDF') AS devise FROM rh_agents WHERE id = $1`,
+          [id]
+        )
+      ).rows[0]?.devise ||
+      "CDF";
+    if ((deviseFiche === "USD" ? "USD" : "CDF") === (smig.devise === "USD" ? "USD" : "CDF")) {
+      alerteSmig = alerteSousSmig({
+        baseJour: applyJour ?? null,
+        baseMois: applyMois ?? null,
+        coeffSmig: coeff,
+        smig,
+      });
+    }
   }
 
   const res = await query(
@@ -195,6 +213,7 @@ export async function PATCH(
          jours_ouvrables_defaut = CASE WHEN $20::boolean THEN $21 ELSE jours_ouvrables_defaut END,
          bareme_id = CASE WHEN $22::boolean THEN $23::uuid ELSE bareme_id END,
          actif = COALESCE($24, actif),
+         devise = CASE WHEN $25::boolean THEN $26 ELSE devise END,
          modifie_le = NOW()
      WHERE id = $1
      RETURNING ${AGENT_RETURNING}`,
@@ -223,11 +242,18 @@ export async function PATCH(
       baremeId !== undefined,
       baremeId,
       actif ?? null,
+      devise !== undefined,
+      devise ?? null,
     ]
   );
   if (!res.rows[0]) {
     return NextResponse.json({ erreur: "Agent introuvable." }, { status: 404 });
   }
+  await enregistrerHistoriqueBase({
+    agentId: id,
+    userId: user.id,
+    motif: "Modification de fiche",
+  });
   await query(
     `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
      VALUES ($1, 'modification', 'rh_agent', $2, $3::jsonb)`,

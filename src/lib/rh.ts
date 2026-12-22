@@ -6,13 +6,21 @@ export const RH_AGENT_TYPE_LABELS: Record<RhAgentType, string> = {
   fonctionnaire: "Fonctionnaire",
 };
 
-export const RH_ELEMENT_TYPES = ["salaire", "prime", "autre"] as const;
+export const RH_ELEMENT_TYPES = [
+  "salaire",
+  "prime",
+  "autre",
+  "acompte",
+  "rappel",
+] as const;
 export type RhElementType = (typeof RH_ELEMENT_TYPES)[number];
 
 export const RH_ELEMENT_TYPE_LABELS: Record<RhElementType, string> = {
   salaire: "Salaire",
   prime: "Prime",
   autre: "Autre",
+  acompte: "Acompte",
+  rappel: "Rappel",
 };
 
 export const RH_STATUTS = ["prepare", "valide", "paye", "annule"] as const;
@@ -25,10 +33,10 @@ export const RH_STATUT_LABELS: Record<RhStatut, string> = {
   annule: "Annulé",
 };
 
-/** Taux RDC de référence (bulletin type BP) — cotisations sur base pointée. */
+/** Taux RDC de départ (surchargés par Paramètres RH). Voir rh-paie-rdc. */
 export const RH_TAUX = {
-  cnssSalarie: 0.035,
-  cnssEmployeur: 0.09,
+  cnssSalarie: 0.05,
+  cnssEmployeur: 0.13,
   inpp: 0.02,
   onem: 0.005,
 } as const;
@@ -101,26 +109,27 @@ export function resolveSalaireBase(agent: RhAgentFiche) {
   return { baseJour, baseMois, joursDef };
 }
 
-/** IPR simplifié progressif RDC (barème indicative bulletin). */
+/** Conservé pour d’anciens appels : IRPP mensuel DGI, plus le barème indicatif. */
 export function estimerIpr(baseImposableMensuelle: number) {
-  const b = Math.max(0, baseImposableMensuelle);
+  const annuel = Math.max(0, baseImposableMensuelle) * 12;
   const tranches = [
-    { lim: 162000, taux: 0 },
-    { lim: 1800000, taux: 0.15 },
-    { lim: 3600000, taux: 0.3 },
+    { lim: 1_944_000, taux: 0.03 },
+    { lim: 21_600_000, taux: 0.15 },
+    { lim: 43_200_000, taux: 0.3 },
     { lim: Infinity, taux: 0.4 },
   ];
-  let reste = b;
+  let reste = annuel;
   let prev = 0;
-  let ipr = 0;
+  let impot = 0;
   for (const t of tranches) {
     const span = Math.min(reste, t.lim - prev);
     if (span <= 0) break;
-    ipr += span * t.taux;
+    impot += span * t.taux;
     reste -= span;
     prev = t.lim;
   }
-  return Math.round(ipr * 100) / 100;
+  impot = Math.min(impot, annuel * 0.3);
+  return Math.round((impot / 12) * 100) / 100;
 }
 
 export function calculerBulletin(opts: {
@@ -142,7 +151,11 @@ export function calculerBulletin(opts: {
     Math.round(
       (salairePeriode + indemniteLogement + indemniteTransport + primes) * 100
     ) / 100;
-  const cnssSalarie = Math.round(brut * RH_TAUX.cnssSalarie * 100) / 100;
+  const assiette = Math.max(
+    0,
+    Math.round((salairePeriode + primes) * 100) / 100
+  );
+  const cnssSalarie = Math.round(assiette * RH_TAUX.cnssSalarie * 100) / 100;
   const baseImposable = Math.max(0, Math.round((brut - cnssSalarie) * 100) / 100);
   const ipr = estimerIpr(baseImposable);
   const netAPayer =
@@ -173,10 +186,10 @@ export function calculerBulletin(opts: {
       ...(primes ? [{ libelle: "Primes", montant: primes }] : []),
     ],
     lignesRetenue: [
-      { libelle: "CNSS salarié (QP ouvr.)", montant: cnssSalarie },
-      { libelle: "IPR (barème)", montant: ipr },
+      { libelle: "CNSS salarié", montant: cnssSalarie },
+      { libelle: "IRPP (barème DGI)", montant: ipr },
     ],
     note:
-      "Salaire de base saisi manuellement sur la fiche agent (évolutif). Le pointage s’applique sur ce taux — pas de recalcul automatique du taux de base.",
+      "Salaire de base saisi sur la fiche. CNSS sur l’assiette hors logement et transport. IRPP selon le barème DGI. Le bulletin validé est figé et réédité tel quel.",
   };
 }
