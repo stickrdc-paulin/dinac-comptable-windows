@@ -21,7 +21,6 @@ import {
   refusProjetCibleTransfert,
   reliquatDepuisFonds,
   validerChoixFondsCloture,
-  type ChoixFondsCloture,
   type ClotureEnregistree,
   type EtatClotureProjet,
   type LigneRapportClotureBrute,
@@ -470,7 +469,7 @@ export async function cloturerProjet(opts: {
     if (refusCible) throw new Error("PROJET_CIBLE_INVALIDE");
   }
 
-  const piecesEcrites = await withTransaction(async () => {
+  await withTransaction(async () => {
     const ecrites: { devise: string; piece: string; montant: number }[] = [];
     let rang = 1;
     for (const piece of construites.pieces) {

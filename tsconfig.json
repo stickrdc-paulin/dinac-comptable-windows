@@ -23,5 +23,9 @@
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules",
+    "UNESCO_LOGICIEL_COMPTABLE_DN03_2026/dinac-android",
+    "UNESCO_LOGICIEL_COMPTABLE_DN03_2026/dinac-desktop"
+  ]
 }

@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.125 — 23 déc. 2026
+- Build web : les symboles inutilisés de la clôture de projet sont retirés. Les pièces restent écrites dans la transaction.
+- Le contrôle de types du build web n’inclut plus les sources Android et Windows. Les sources web n’importent pas ces dossiers. Le build réussit sans `@capacitor/cli`.
+- Le signalement du dépassement budgétaire et l’ajout des colonnes de clôture, même si `projet_bailleurs_init` existe déjà, sont conservés.
+- Web seulement. Part de la 0.1.124. `main` n’est pas fusionné. Rien n’est publié. Les données live ne sont pas modifiées.
+
 ### 0.1.124 — 22 déc. 2026
 - Ouverture d’un projet déjà clos : les colonnes `rapport`, `choix_fonds`, `accord_bailleur` et `projet_cible_id` de `projet_clotures` sont ajoutées même si la marque `projet_bailleurs_init` existe déjà. L’ajout est idempotent. L’enregistrement d’une nouvelle clôture écrit `choix_fonds` et `rapport`.
 - Le signalement du dépassement budgétaire dans le rapport de clôture est conservé.
