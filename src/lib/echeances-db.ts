@@ -2,6 +2,12 @@ import { query, withTransaction } from "./db";
 import { listBudgetLignes } from "./budget";
 import { listAchatsCreditSansEcheance } from "./achat-credit-echeance-db";
 import {
+  ecritureVisiblePourProjets,
+  idsProjetsRestriction,
+  projetAutorise,
+  salaireSuiviVisible,
+} from "./droits-projets";
+import {
   aujourdhuiKinshasa,
   compteDansPlan,
   interetAutorise,
@@ -82,6 +88,70 @@ export async function compteIdParNumero(numero: string) {
   return res.rows[0]?.id || null;
 }
 
+async function projetsDesEcritures(
+  ids: string[]
+): Promise<Map<string, { axe_projet_id: string | null }[]>> {
+  const uniques = [...new Set(ids.filter(Boolean))];
+  const parPiece = new Map<string, { axe_projet_id: string | null }[]>();
+  if (!uniques.length) return parPiece;
+  const res = await query<{ ecriture_id: string; axe_projet_id: string | null }>(
+    `SELECT ecriture_id::text, axe_projet_id::text
+     FROM lignes_ecriture
+     WHERE ecriture_id = ANY($1::uuid[])`,
+    [uniques]
+  );
+  for (const row of res.rows) {
+    const liste = parPiece.get(row.ecriture_id) || [];
+    liste.push({ axe_projet_id: row.axe_projet_id });
+    parPiece.set(row.ecriture_id, liste);
+  }
+  return parPiece;
+}
+
+function echeanceVisiblePourProjets(
+  row: {
+    axe_projet_id: string | null;
+    ecriture_id: string | null;
+    ecriture_constatation_id: string | null;
+  },
+  ids: string[] | null,
+  projetsPiece: Map<string, { axe_projet_id: string | null }[]>
+) {
+  if (ids == null) return true;
+  if (row.axe_projet_id) return projetAutorise(ids, row.axe_projet_id);
+  const pieceId = row.ecriture_constatation_id || row.ecriture_id;
+  if (!pieceId) return false;
+  return ecritureVisiblePourProjets(projetsPiece.get(pieceId) || [], ids);
+}
+
+function projetUniqueEcriture(
+  lignes: { axe_projet_id: string | null }[] | undefined
+) {
+  const ids = [
+    ...new Set(
+      (lignes || [])
+        .map((l) => String(l.axe_projet_id || "").trim())
+        .filter(Boolean)
+    ),
+  ];
+  return ids.length === 1 ? ids[0] : null;
+}
+
+function salaireVisiblePourProjets(
+  axeProjetId: string | null,
+  ecritureId: string | null,
+  ids: string[] | null,
+  projetsPiece: Map<string, { axe_projet_id: string | null }[]>
+) {
+  if (axeProjetId) return salaireSuiviVisible(ids, axeProjetId);
+  if (ecritureId) {
+    return ids == null
+      ? true
+      : ecritureVisiblePourProjets(projetsPiece.get(ecritureId) || [], ids);
+  }
+  return salaireSuiviVisible(ids, null);
+}
+
 function montantsDepuisRow(r: EcheanceRow): EcheanceMontants {
   return {
     type: r.type_echeance,
@@ -101,6 +171,7 @@ function montantsDepuisRow(r: EcheanceRow): EcheanceMontants {
 
 export async function listEcheancesSuivi(exerciceId: string | null) {
   const jour = aujourdhuiKinshasa();
+  const projetsAutorises = await idsProjetsRestriction();
   const achatsSansEcheance = await listAchatsCreditSansEcheance();
   const rows = await query<EcheanceRow>(
     `SELECT id, type_echeance, libelle, devise,
@@ -114,8 +185,16 @@ export async function listEcheancesSuivi(exerciceId: string | null) {
      FROM echeances
      ORDER BY CASE WHEN devise = 'USD' THEN 0 ELSE 1 END, date_echeance, cree_le`
   );
+  const projetsEcheances = await projetsDesEcritures(
+    rows.rows
+      .filter((r) => !r.axe_projet_id)
+      .flatMap((r) => [r.ecriture_constatation_id || "", r.ecriture_id || ""])
+  );
+  const rowsVisibles = rows.rows.filter((r) =>
+    echeanceVisiblePourProjets(r, projetsAutorises, projetsEcheances)
+  );
 
-  const echeances = rows.rows.map((r) => {
+  const echeances = rowsVisibles.map((r) => {
     const suivi = suiviEcheance({
       dateEcheance: r.date_echeance,
       dateRappel: r.date_rappel,
@@ -145,34 +224,76 @@ export async function listEcheancesSuivi(exerciceId: string | null) {
     date_prevue: string | null;
     agent_nom: string;
     ecriture_id: string | null;
+    devise: string;
+    axe_projet_id: string | null;
   }>(
     `SELECT p.id, p.libelle, p.montant::text, p.statut, p.date_prevue::text,
-            a.nom AS agent_nom, p.ecriture_id
+            a.nom AS agent_nom, p.ecriture_id::text,
+            COALESCE(p.devise, a.devise, 'CDF') AS devise,
+            COALESCE(
+              (
+                SELECT x.axe_projet_id::text
+                FROM echeances x
+                WHERE x.rh_paiement_id = p.id AND x.axe_projet_id IS NOT NULL
+                ORDER BY x.cree_le
+                LIMIT 1
+              ),
+              p.axe_projet_id::text,
+              a.axe_projet_id::text,
+              (
+                SELECT o.axe_projet_id::text
+                FROM rh_ordres_paiement o
+                WHERE o.axe_projet_id IS NOT NULL
+                  AND EXISTS (
+                    SELECT 1
+                    FROM jsonb_array_elements(o.lignes) ligne
+                    WHERE ligne->>'paiementId' = p.id::text
+                  )
+                ORDER BY o.cree_le DESC
+                LIMIT 1
+              )
+            ) AS axe_projet_id
      FROM rh_paiements p
      JOIN rh_agents a ON a.id = p.agent_id
      WHERE p.statut NOT IN ('paye', 'annule')
      ORDER BY p.date_prevue NULLS LAST, a.nom`
   );
+  const projetsSalaires = await projetsDesEcritures(
+    rh.rows.filter((p) => !p.axe_projet_id).map((p) => p.ecriture_id || "")
+  );
+  const salairesResolus = rh.rows.map((p) => ({
+    ...p,
+    axe_projet_id:
+      p.axe_projet_id ||
+      projetUniqueEcriture(projetsSalaires.get(p.ecriture_id || "")),
+  }));
+  const salairesVisibles = salairesResolus.filter((p) =>
+    salaireVisiblePourProjets(
+      p.axe_projet_id,
+      p.ecriture_id,
+      projetsAutorises,
+      projetsSalaires
+    )
+  );
 
-  const salaires = rh.rows.map((p) => {
-    const suivi = p.date_prevue
-      ? suiviEcheance({
-          dateEcheance: p.date_prevue,
-          dateRappel: p.date_prevue,
-          aujourdhui: jour,
-        })
-      : "programme";
+  const salaires = salairesVisibles.map((p) => {
+    const suivi = suiviEcheance({
+      dateEcheance: p.date_prevue || "",
+      dateRappel: p.date_prevue,
+      aujourdhui: jour,
+    });
     return {
       id: p.id,
       type: "salaire" as const,
       libelle: `${p.agent_nom} — ${p.libelle}`,
       montant: Number(p.montant || 0),
-      devise: "CDF" as const,
+      devise: (p.devise === "USD" ? "USD" : "CDF") as "CDF" | "USD",
       dateEcheance: p.date_prevue,
       suivi,
       suiviLibelle: libelleSuivi(suivi),
       statutRh: p.statut,
       porteAuBilan: !!p.ecriture_id,
+      axe_projet_id: p.axe_projet_id,
     };
   });
 

@@ -51,6 +51,7 @@ describe("canal journal", () => {
       "lib/saisie-assistee-db.ts",
       "lib/sync.ts",
       "lib/cloture-exercice-db.ts",
+      "lib/cloture-projet-db.ts",
     ]);
     const offenders = [];
     for (const file of walk(SRC)) {

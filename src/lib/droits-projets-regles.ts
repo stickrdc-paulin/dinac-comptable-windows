@@ -5,6 +5,15 @@ export function roleLimiteAuxProjets(role: string | null | undefined) {
   return role !== "administrateur";
 }
 
+/** Salaire du suivi : sans projet, seul l’administrateur le voit. */
+export function salaireSuiviVisible(
+  ids: string[] | null,
+  projetId: string | null | undefined
+) {
+  if (ids == null) return true;
+  return projetAutorise(ids, projetId);
+}
+
 export function projetAutorise(
   ids: string[] | null,
   projetId: string | null | undefined

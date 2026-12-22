@@ -141,6 +141,7 @@ export default async function EcheancesPage() {
   for (const s of suivi.salaires) {
     if (s.suiviLibelle !== "En retard" && s.suiviLibelle !== "Dû") continue;
     const jours = s.dateEcheance ? joursRetardEcheance(s.dateEcheance, jour) : 0;
+    const projetSalaire = s.axe_projet_id ? parProjet.get(s.axe_projet_id) : undefined;
     retards.push({
       origine: "salaire",
       origineId: s.id,
@@ -149,13 +150,17 @@ export default async function EcheancesPage() {
       tiersNom: s.libelle,
       nomOccasionnel: s.libelle,
       compteId: null,
-      devise: "CDF",
+      devise: s.devise,
       montant: s.montant,
       dateEcheance: s.dateEcheance || "",
       jours,
       suiviLibelle: s.suiviLibelle,
-      projetId: null,
-      projetLibelle: "",
+      projetId: s.axe_projet_id,
+      projetLibelle: !s.axe_projet_id
+        ? "Il manque le projet."
+        : projetSalaire
+          ? `${projetSalaire.code} — ${projetSalaire.libelle}`
+          : "Il manque le projet.",
       budgetLigneId: null,
       budgetLibelle: "",
       suiviPaiement: false,
@@ -163,7 +168,7 @@ export default async function EcheancesPage() {
       texte: texteRelanceEcheance({
         tiers: s.libelle,
         libelle: s.libelle,
-        devise: "CDF",
+        devise: s.devise,
         montant: s.montant,
         dateEcheance: s.dateEcheance || "",
         jours,
@@ -190,7 +195,8 @@ export default async function EcheancesPage() {
         {" / "}
         {formatMontantDevise(0, "CDF")}. Le logiciel propose le geste suivant,
         préremplit la relance ou la saisie, et n’écrit rien sans confirmation.
-        Rien n’est envoyé.
+        Finaliser une relance n’envoie rien et ne ferme pas la dette. La dette
+        reste ouverte tant que le paiement n’est pas dans les livres.
       </p>
       <RelanceSuiviClient
         jour={jour}

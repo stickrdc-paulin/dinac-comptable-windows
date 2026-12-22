@@ -16,6 +16,7 @@ import {
   codeBudgetDepuisLibelle,
   messageLigneComptesIncompatibles,
   mouvementRetenuPourLigneBudget,
+  porteARejouer,
   pieceCorrespondPrefixeLigne,
   prefixesContrepartieReglementBudget,
 } from "./budget-saisie-regles.ts";
@@ -441,6 +442,40 @@ test("une ressource 462000 sur la ligne SUB de préfixe 462 est acceptée", () =
     }),
     true
   );
+});
+
+test("un mouvement sans ligne choisie n’entre pas dans le réalisé", () => {
+  assert.equal(
+    mouvementRetenuPourLigneBudget({
+      compteNumero: "601000",
+      prefixe: "601",
+      budgetLigneIdMouvement: null,
+      ligneId: "ach",
+    }),
+    false
+  );
+  assert.equal(
+    mouvementRetenuPourLigneBudget({
+      compteNumero: "601000",
+      prefixe: "601",
+      budgetLigneIdMouvement: "autre",
+      ligneId: "ach",
+    }),
+    false
+  );
+});
+
+test("la validation rejoue la porte enregistrée, sinon le type de ligne", () => {
+  assert.equal(porteARejouer({ porteSaisie: "sortie" }), "SORTIE");
+  assert.equal(porteARejouer({ achatCredit: true }), "ACHAT");
+  assert.equal(porteARejouer({ ecritureChange: true }), "CHANGE");
+  assert.equal(
+    porteARejouer({ ecritureReglement: true, sensReglement: "ENCAISSEMENT" }),
+    "ENTREE"
+  );
+  assert.equal(porteARejouer({ typeLigne: "depense" }), "SORTIE");
+  assert.equal(porteARejouer({ typeLigne: "ressource" }), "ENTREE");
+  assert.equal(porteARejouer({}), null);
 });
 
 test("le dépassement alerte sans formule bloquante", () => {

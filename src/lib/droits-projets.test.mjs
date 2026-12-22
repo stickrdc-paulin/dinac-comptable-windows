@@ -5,6 +5,7 @@ import {
   filtrerAxesProjet,
   projetAutorise,
   roleLimiteAuxProjets,
+  salaireSuiviVisible,
 } from "./droits-projets-regles.ts";
 
 test("tout rôle sauf l’administrateur est limité aux projets affectés", () => {
@@ -14,6 +15,12 @@ test("tout rôle sauf l’administrateur est limité aux projets affectés", () 
   assert.equal(roleLimiteAuxProjets("saisie"), true);
   assert.equal(roleLimiteAuxProjets("tresorerie"), true);
   assert.equal(roleLimiteAuxProjets("autre"), true);
+});
+
+test("une restriction vide ne montre aucun projet", () => {
+  assert.equal(projetAutorise([], "p1"), false);
+  assert.equal(filtrerAxesProjet([{ id: "p1", type_axe: "projet" }], []).length, 0);
+  assert.equal(ecritureVisiblePourProjets([{ axe_projet_id: "p1" }], []), false);
 });
 
 test("un projet non affecté reste invisible, même par identifiant", () => {
@@ -36,6 +43,13 @@ test("la liste des axes ne garde que les projets affectés", () => {
     ["p1", "f1"]
   );
   assert.equal(filtrerAxesProjet(axes, null).length, 3);
+});
+
+test("un salaire sans projet n’est visible que pour l’administrateur", () => {
+  assert.equal(salaireSuiviVisible(null, null), true);
+  assert.equal(salaireSuiviVisible(["p1"], null), false);
+  assert.equal(salaireSuiviVisible(["p1"], "p1"), true);
+  assert.equal(salaireSuiviVisible(["p1"], "p2"), false);
 });
 
 test("une pièce qui touche un projet non affecté ne fuit pas", () => {

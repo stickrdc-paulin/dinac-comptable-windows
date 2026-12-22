@@ -7,11 +7,14 @@ import {
   idsProjetsRestriction,
 } from "./droits-projets";
 import {
+  canEcrireDirectement,
   canSaisirEcritures,
   canWriteComptes,
   canWriteMetier,
 } from "./roles";
 import { createEcritureEquilibree } from "./accounting";
+import { insererBrouillard } from "./saisie-assistee-db";
+import { deviseNative, type LigneAssistee } from "./saisie-assistee";
 import { CANAL_JOURNAL } from "./canal-journal";
 import { prochainCodeTiers } from "./tiers";
 import { listProjetBailleurs } from "./projet-bailleurs";
@@ -541,6 +544,61 @@ export async function applyEcritureOp(
   const p = op.payload || {};
   try {
     const lignesRaw = Array.isArray(p.lignes) ? p.lignes : [];
+    if (!canEcrireDirectement(user.role)) {
+      const lignes: LigneAssistee[] = lignesRaw.map((l: Record<string, unknown>) => ({
+        compteId: asString(l.compteId || l.compte_id),
+        libelle: l.libelle ? asString(l.libelle) : undefined,
+        debit: Number(l.debit || 0),
+        credit: Number(l.credit || 0),
+        devise: deviseNative(asString(l.devise || "CDF")),
+        tiersId: l.tiersId || l.tiers_id ? asString(l.tiersId || l.tiers_id) : undefined,
+        axeProjetId: l.axeProjetId || l.axe_projet_id
+          ? asString(l.axeProjetId || l.axe_projet_id)
+          : undefined,
+        budgetLigneId: l.budgetLigneId || l.budget_ligne_id
+          ? asString(l.budgetLigneId || l.budget_ligne_id)
+          : undefined,
+      }));
+      const brouillardId = await insererBrouillard(
+        {
+          journalCode: asString(p.journalCode || p.journal_code || "OD"),
+          dateEcriture: asString(p.dateEcriture || p.date_ecriture),
+          piece: p.piece ? asString(p.piece) : undefined,
+          libelle: asString(p.libelle),
+          lignes,
+          axeProjetId: p.axeProjetId || p.axe_projet_id
+            ? asString(p.axeProjetId || p.axe_projet_id)
+            : undefined,
+          axeFondsId: p.axeFondsId || p.axe_fonds_id
+            ? asString(p.axeFondsId || p.axe_fonds_id)
+            : undefined,
+          axeBailleurId: p.axeBailleurId || p.axe_bailleur_id
+            ? asString(p.axeBailleurId || p.axe_bailleur_id)
+            : undefined,
+          budgetLigneId: p.budgetLigneId || p.budget_ligne_id
+            ? asString(p.budgetLigneId || p.budget_ligne_id)
+            : undefined,
+          porteSaisie: p.porteSaisie || p.porte_saisie
+            ? asString(p.porteSaisie || p.porte_saisie)
+            : undefined,
+          motifAbsence: p.motifAbsencePiece || p.motif_absence_piece
+            ? asString(p.motifAbsencePiece || p.motif_absence_piece)
+            : "Sync préparateur — pièce au brouillard",
+          achatCredit: p.achatCredit === true || p.achat_credit === true,
+          dateEcheance: p.dateEcheance || p.date_echeance
+            ? asString(p.dateEcheance || p.date_echeance)
+            : undefined,
+        },
+        { origine: "manuel", utilisateurId: user.id }
+      );
+      await recordOp(clientOpId, user.id, "brouillard", "create", brouillardId);
+      return {
+        client_op_id: clientOpId,
+        status: "applied",
+        entite_id: brouillardId,
+        message: "Pièce placée au brouillard. Les livres ne changent qu’après validation.",
+      };
+    }
     const created = await createEcritureEquilibree({
       canal: CANAL_JOURNAL,
       journalCode: asString(p.journalCode || p.journal_code || "OD"),
@@ -582,6 +640,9 @@ export async function applyEcritureOp(
         : undefined,
       budgetLigneId: p.budgetLigneId || p.budget_ligne_id
         ? asString(p.budgetLigneId || p.budget_ligne_id)
+        : undefined,
+      porteSaisie: p.porteSaisie || p.porte_saisie
+        ? asString(p.porteSaisie || p.porte_saisie)
         : undefined,
       requireBudgetLigne: true,
     });

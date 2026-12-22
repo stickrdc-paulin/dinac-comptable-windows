@@ -1,6 +1,6 @@
 import { AppFrame } from "@/components/AppFrame";
 import { getCurrentUser } from "@/lib/auth";
-import { canWriteRh } from "@/lib/roles";
+import { canValiderPaie, canWriteRh } from "@/lib/roles";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { buildSmigFromParams } from "@/lib/rh-smig";
@@ -40,13 +40,15 @@ export default async function RhPage({
       indemnite_transport: string | null;
       jours_ouvrables_defaut: number;
       devise: string;
+      axe_projet_id: string | null;
     }>(
       `SELECT id, code, nom, type_agent, matricule, telephone, actif,
               fonction, departement, bareme_id,
               salaire_base_jour::text, salaire_base_mois::text,
               indemnite_logement::text, indemnite_transport::text,
               COALESCE(jours_ouvrables_defaut, 26) AS jours_ouvrables_defaut,
-              COALESCE(devise, 'CDF') AS devise
+              COALESCE(devise, 'CDF') AS devise,
+              axe_projet_id::text AS axe_projet_id
        FROM rh_agents
        ORDER BY code`
     ),
@@ -130,7 +132,9 @@ export default async function RhPage({
     <AppFrame>
       <h1>RH — paiements salaires</h1>
       <p className="page-sub">
-        Fiches agents, pointage, bulletins et paiements. L’écriture de salaire
+        Fiches agents, pointage, bulletins et paiements. Le préparateur prépare.
+        L’ordonnateur ou le validateur valide le bulletin et l’ordre. L’ordre
+        est bloqué si les fonds de la devise sont insuffisants. L’écriture de salaire
         (CDF, USD ou mixte, au taux direction) se saisit dans le journal
         unique, pas ici. Barème et SMIG → menu{" "}
         <a href="/parametres-rh">Paramètres RH</a>.
@@ -141,6 +145,7 @@ export default async function RhPage({
           `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`
         }
         canWrite={user ? canWriteRh(user.role) : false}
+        canValidate={user ? canValiderPaie(user.role) : false}
       />
       <RhClient
         agents={agents.rows}
@@ -153,6 +158,7 @@ export default async function RhPage({
         statut={statut}
         initialAgentId={agentId}
         canWrite={user ? canWriteRh(user.role) : false}
+        canValidate={user ? canValiderPaie(user.role) : false}
       />
     </AppFrame>
   );

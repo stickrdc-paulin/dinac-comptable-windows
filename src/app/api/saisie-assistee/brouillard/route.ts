@@ -56,7 +56,13 @@ export async function POST(req: Request) {
     if (orig.rows[0].budget_ligne_id) {
       piece.budgetLigneId = orig.rows[0].budget_ligne_id;
     } else {
-      piece.ligneBudgetFacultative = true;
+      return NextResponse.json(
+        {
+          erreur:
+            "La pièce d’origine n’a pas de ligne budgétaire. Choisissez une ligne avant de la dupliquer.",
+        },
+        { status: 400 }
+      );
     }
   }
   try {

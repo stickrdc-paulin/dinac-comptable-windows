@@ -49,6 +49,7 @@ type Agent = {
   indemnite_transport?: string | null;
   jours_ouvrables_defaut?: number;
   devise?: string | null;
+  axe_projet_id?: string | null;
 };
 
 type Paiement = {
@@ -180,12 +181,14 @@ function agentNums(a: Agent) {
 export function RhClient({
   agents: initialAgents,
   paiements,
+  axes = [],
   bareme: initialBareme,
   smig,
   periode,
   statut,
   initialAgentId,
   canWrite,
+  canValidate = false,
 }: {
   agents: Agent[];
   paiements: Paiement[];
@@ -197,6 +200,7 @@ export function RhClient({
   statut: string;
   initialAgentId?: string;
   canWrite: boolean;
+  canValidate?: boolean;
 }) {
   const router = useRouter();
   const [agents, setAgents] = useState(initialAgents);
@@ -396,6 +400,7 @@ export function RhClient({
         telephone: fd.get("telephone") || null,
         fonction: fd.get("fonction") || null,
         departement: fd.get("departement") || null,
+        axeProjetId: fd.get("axeProjetId") || null,
         salaireBaseJour: fd.get("salaireBaseJour") || null,
         salaireBaseMois: fd.get("salaireBaseMois") || null,
         indemniteLogement: fd.get("indemniteLogement") || 0,
@@ -431,6 +436,7 @@ export function RhClient({
         telephone: fd.get("telephone") || null,
         fonction: fd.get("fonction") || null,
         departement: fd.get("departement") || null,
+        axeProjetId: fd.get("axeProjetId") || null,
         baremeId: ficheBaremeId || null,
         salaireBaseJour: ficheBaseJour ? Number(ficheBaseJour) : null,
         salaireBaseMois: ficheBaseMois ? Number(ficheBaseMois) : null,
@@ -697,6 +703,19 @@ export function RhClient({
               <input name="departement" placeholder="ex. Finance" />
             </label>
             <label>
+              Projet
+              <select name="axeProjetId" defaultValue="">
+                <option value="">Sans projet</option>
+                {axes
+                  .filter((a) => a.type_axe === "projet")
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.code} — {a.libelle}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
               Salaire base / jour
               <input name="salaireBaseJour" type="number" step="0.01" min="0" placeholder="manuel" />
             </label>
@@ -766,6 +785,23 @@ export function RhClient({
                 <label>
                   Département
                   <input name="departement" defaultValue={fiche.departement || ""} key={`d-${fiche.id}`} />
+                </label>
+                <label>
+                  Projet
+                  <select
+                    name="axeProjetId"
+                    defaultValue={fiche.axe_projet_id || ""}
+                    key={`p-${fiche.id}`}
+                  >
+                    <option value="">Sans projet</option>
+                    {axes
+                      .filter((a) => a.type_axe === "projet")
+                      .map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.code} — {a.libelle}
+                        </option>
+                      ))}
+                  </select>
                 </label>
                 <label>
                   Échelon barème
@@ -1079,7 +1115,7 @@ export function RhClient({
                     ) : null}
                   </td>
                   <td>
-                    {canWrite && p.statut === "prepare" ? (
+                    {canValidate && p.statut === "prepare" ? (
                       <button
                         type="button"
                         className="btn secondary"
@@ -1184,46 +1220,57 @@ export function RhClient({
               </div>
             </form>
 
-            <h3 style={{ marginTop: "1rem" }}>
-              Lier la sélection à une écriture du journal
-            </h3>
-            <p className="muted">
-              La RH prépare et valide les paiements. L’écriture se saisit
-              uniquement dans{" "}
-              <Link href="/saisie-assistee">Saisie des écritures</Link>
-              {" "}
-              — <strong>Sorties de trésorerie</strong>, opération{" "}
-              <strong>Paiement</strong> :
-              salaire CDF payable en USD (ou mixte) si les fonds sont
-              disponibles, au taux direction, sans 776. Ensuite, liez la
-              pièce du journal.
-            </p>
-            <form className="grid-form" onSubmit={lierEcriture}>
-              <label>
-                Écriture déjà saisie dans le journal
-                <select name="ecritureId" required defaultValue="">
-                  <option value="" disabled>
-                    Choisir une pièce…
-                  </option>
-                  {ecrituresJournal.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {journalLibelleAvecCode(e.journal)} n°{e.numero} · {e.date_ecriture} — {e.libelle}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="actions">
-                <button
-                  className="btn"
-                  type="submit"
-                  disabled={!selected.length || busyCompta}
-                >
-                  {busyCompta
-                    ? "Liaison…"
-                    : `Lier l’écriture (${selected.length})`}
-                </button>
-              </div>
-            </form>
+            {canValidate ? (
+              <>
+                <h3 style={{ marginTop: "1rem" }}>
+                  Lier la sélection à une écriture du journal
+                </h3>
+                <p className="muted">
+                  Le préparateur prépare le paiement. L’ordonnateur ou le validateur
+                  le valide, puis lie une écriture de trésorerie déjà dans le journal.
+                  L’écriture se saisit uniquement dans{" "}
+                  <Link href="/saisie-assistee">Saisie des écritures</Link>
+                  {" "}
+                  — <strong>Sorties de trésorerie</strong>, opération{" "}
+                  <strong>Paiement</strong> :
+                  salaire CDF payable en USD (ou mixte) si les fonds sont
+                  disponibles, au taux direction, sans 776. La pièce doit porter
+                  le projet, la ligne et la devise du salaire, ou les deux devises
+                  en cas de paiement mixte.
+                </p>
+                <form className="grid-form" onSubmit={lierEcriture}>
+                  <label>
+                    Écriture déjà saisie dans le journal
+                    <select name="ecritureId" required defaultValue="">
+                      <option value="" disabled>
+                        Choisir une pièce…
+                      </option>
+                      {ecrituresJournal.map((e) => (
+                        <option key={e.id} value={e.id}>
+                          {journalLibelleAvecCode(e.journal)} n°{e.numero} · {e.date_ecriture} — {e.libelle}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="actions">
+                    <button
+                      className="btn"
+                      type="submit"
+                      disabled={!selected.length || busyCompta}
+                    >
+                      {busyCompta
+                        ? "Liaison…"
+                        : `Lier l’écriture (${selected.length})`}
+                    </button>
+                  </div>
+                </form>
+              </>
+            ) : (
+              <p className="muted">
+                Le préparateur prépare le paiement. La validation et la liaison
+                de l’écriture sont faites par l’ordonnateur ou le validateur.
+              </p>
+            )}
           </>
         ) : null}
       </div>

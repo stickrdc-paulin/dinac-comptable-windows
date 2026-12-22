@@ -67,6 +67,7 @@ test("le texte de relance garde la devise et n’écrit rien", () => {
   });
   assert.match(texte, /150\.00 CDF débiteur/);
   assert.match(texte, /n’envoie rien/);
+  assert.match(texte, /ne ferme pas la dette/);
   assert.match(texte, /CDF et USD restent séparés/);
 });
 

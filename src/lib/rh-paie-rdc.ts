@@ -175,6 +175,30 @@ export function calculerIrppMensuel(opts: {
   return { irpp: roundMoney(mensuelCdf) };
 }
 
+/** Bloque si le SMIG n’est pas saisi, ou si le taux manque alors que les devises diffèrent. */
+export function refusSmigControle(opts: {
+  smigDefini: boolean;
+  deviseSmig: string;
+  devisePaie: string;
+  tauxDirectionFcParUsd: number | null;
+}): string | null {
+  if (!opts.smigDefini) {
+    return "SMIG non saisi. La validation et l’ordre sont bloqués.";
+  }
+  const ds = opts.deviseSmig === "USD" ? "USD" : "CDF";
+  const dp = opts.devisePaie === "USD" ? "USD" : "CDF";
+  if (ds !== dp && !(opts.tauxDirectionFcParUsd != null && opts.tauxDirectionFcParUsd > 0)) {
+    return "Taux direction manquant : le SMIG ne peut pas être comparé, les devises diffèrent.";
+  }
+  return null;
+}
+
+/** Une base nulle, absente ou inférieure au plancher est sous le SMIG. */
+export function ficheSousSmig(base: number, plancher: number): boolean {
+  if (!(Number(base) > 0)) return true;
+  return Number(base) + 0.001 < plancher;
+}
+
 export function smigMensuelPourControle(
   smig: RhSmig,
   devisePaie: string,
@@ -364,6 +388,70 @@ export function controlerOrdrePaiement(opts: {
     }
   }
   return { ok: motifs.length === 0, motifs };
+}
+
+/** L’ordre ne part pas si la trésorerie de la devise ne couvre pas les nets. */
+export function motifsFondsOrdre(opts: {
+  totalUsd: number;
+  totalCdf: number;
+  fondsUsd: number;
+  fondsCdf: number;
+}): string[] {
+  const motifs: string[] = [];
+  const usd = roundMoney(opts.totalUsd);
+  const cdf = roundMoney(opts.totalCdf);
+  if (usd > roundMoney(opts.fondsUsd) + 0.009) {
+    motifs.push(
+      `Fonds USD insuffisants pour l’ordre : disponible ${roundMoney(opts.fondsUsd)}, nets ${usd}.`
+    );
+  }
+  if (cdf > roundMoney(opts.fondsCdf) + 0.009) {
+    motifs.push(
+      `Fonds CDF insuffisants pour l’ordre : disponible ${roundMoney(opts.fondsCdf)}, nets ${cdf}.`
+    );
+  }
+  return motifs;
+}
+
+export type LignePieceSalaire = {
+  numero: string;
+  classe: number;
+  devise: string;
+  axeProjetId: string | null;
+  budgetLigneId: string | null;
+};
+
+/** Marquer payé : trésorerie, devise du paiement, projet et ligne. */
+export function refusLiaisonSalaire(opts: {
+  devisePaiement: string;
+  lignes: LignePieceSalaire[];
+}): string | null {
+  const devise = opts.devisePaiement === "USD" ? "USD" : "CDF";
+  if (!opts.lignes.length) return "Écriture sans ligne.";
+  const tresorerie = pieceATresorerie(opts.lignes);
+  if (!tresorerie) {
+    return "Marquer payé exige une écriture de trésorerie. Une constatation sans caisse ne solde pas le salaire.";
+  }
+  const devises = new Set(
+    opts.lignes.map((l) => (String(l.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF"))
+  );
+  const mixte = devises.has("USD") && devises.has("CDF");
+  if (!devises.has(devise) && !mixte) {
+    return `La devise de l’écriture ne correspond pas à la devise du salaire (${devise}).`;
+  }
+  if (!opts.lignes.every((l) => String(l.axeProjetId || "").trim())) {
+    return "L’écriture de salaire doit porter un projet.";
+  }
+  if (!opts.lignes.every((l) => String(l.budgetLigneId || "").trim())) {
+    return "L’écriture de salaire doit porter une ligne budgétaire.";
+  }
+  return null;
+}
+
+export function pieceATresorerie(lignes: Array<{ classe?: number | null; numero?: string | null }>) {
+  return lignes.some(
+    (l) => Number(l.classe) === 5 || String(l.numero || "").trim().startsWith("5")
+  );
 }
 
 export type LigneModelePaie = {

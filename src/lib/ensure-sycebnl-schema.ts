@@ -88,6 +88,8 @@ ALTER TABLE rh_agents ADD COLUMN IF NOT EXISTS salaire_base_mois NUMERIC(18,2);
 ALTER TABLE rh_agents ADD COLUMN IF NOT EXISTS indemnite_logement NUMERIC(18,2) NOT NULL DEFAULT 0;
 ALTER TABLE rh_agents ADD COLUMN IF NOT EXISTS indemnite_transport NUMERIC(18,2) NOT NULL DEFAULT 0;
 ALTER TABLE rh_agents ADD COLUMN IF NOT EXISTS jours_ouvrables_defaut SMALLINT NOT NULL DEFAULT 26;
+ALTER TABLE rh_agents ADD COLUMN IF NOT EXISTS axe_projet_id UUID REFERENCES axes_analytiques(id);
+ALTER TABLE rh_paiements ADD COLUMN IF NOT EXISTS axe_projet_id UUID REFERENCES axes_analytiques(id);
 ALTER TABLE rh_paiements ADD COLUMN IF NOT EXISTS jours_pointes NUMERIC(8,2);
 ALTER TABLE rh_paiements ADD COLUMN IF NOT EXISTS salaire_base_applique NUMERIC(18,2);
 ALTER TABLE rh_paiements ADD COLUMN IF NOT EXISTS brut NUMERIC(18,2);
@@ -445,6 +447,10 @@ ALTER TABLE brouillard_ecritures ADD COLUMN IF NOT EXISTS ecriture_reglement BOO
 ALTER TABLE brouillard_ecritures ADD COLUMN IF NOT EXISTS reglement JSONB;
 ALTER TABLE brouillard_ecritures
   ADD COLUMN IF NOT EXISTS budget_ligne_id UUID REFERENCES budget_lignes(id);
+ALTER TABLE brouillard_ecritures
+  ADD COLUMN IF NOT EXISTS porte_saisie TEXT;
+ALTER TABLE ecritures
+  ADD COLUMN IF NOT EXISTS hors_budget BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE modeles_ecriture
   ADD COLUMN IF NOT EXISTS budget_ligne_id UUID REFERENCES budget_lignes(id);
 ALTER TABLE abonnements_ecriture
@@ -730,6 +736,8 @@ CREATE TABLE IF NOT EXISTS rh_ordres_paiement (
   cree_par        UUID REFERENCES utilisateurs(id),
   cree_le         TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE rh_ordres_paiement
+  ADD COLUMN IF NOT EXISTS axe_projet_id UUID REFERENCES axes_analytiques(id);
 
 INSERT INTO rh_parametres (cle, libelle, valeur_num, devise, notes)
 VALUES

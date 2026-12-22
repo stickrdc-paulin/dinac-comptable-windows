@@ -14,7 +14,7 @@ import {
   mouvementLettrageDepuisLigne,
 } from "@/lib/lettrage-auto";
 import { getExerciceCourant } from "@/lib/exercice";
-import { canWriteMetier } from "@/lib/roles";
+import { canEcrireDirectement, canWriteMetier } from "@/lib/roles";
 import { normalizeDevise, roundMoney } from "@/lib/currency";
 
 export async function POST(req: Request) {
@@ -22,8 +22,14 @@ export async function POST(req: Request) {
   if (!user) {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }
-  if (!canWriteMetier(user.role)) {
-    return NextResponse.json({ erreur: "Droit insuffisant." }, { status: 403 });
+  if (!canWriteMetier(user.role) || !canEcrireDirectement(user.role)) {
+    return NextResponse.json(
+      {
+        erreur:
+          "L’écart de lettrage écrit dans les livres. Il est réservé à l’ordonnateur et au validateur.",
+      },
+      { status: 403 }
+    );
   }
   const body = await req.json().catch(() => null);
   const tiersId = String(body?.tiersId || "").trim();
@@ -117,21 +123,21 @@ export async function POST(req: Request) {
      LIMIT 1`,
     [groupe.ligneIds]
   );
-  let axeProjetId = axes.rows[0]?.axe_projet_id || null;
-  if (!axeProjetId) {
-    const projet = await query<{ id: string }>(
-      `SELECT id FROM axes_analytiques
-       WHERE type_axe = 'projet' AND actif = TRUE
-       ORDER BY code LIMIT 1`
-    );
-    axeProjetId = projet.rows[0]?.id || null;
-  }
+  const axeProjetId = axes.rows[0]?.axe_projet_id || null;
   if (!axeProjetId) {
     return NextResponse.json(
       { erreur: "Axe projet obligatoire pour l’écriture d’écart." },
       { status: 400 }
     );
   }
+  const lignesBudget = await query<{ budget_ligne_id: string | null }>(
+    `SELECT DISTINCT budget_ligne_id::text
+     FROM lignes_ecriture
+     WHERE id = ANY($1::uuid[]) AND budget_ligne_id IS NOT NULL`,
+    [groupe.ligneIds]
+  );
+  const budgetLigneId =
+    lignesBudget.rows.length === 1 ? lignesBudget.rows[0].budget_ligne_id : null;
 
   const exercice = await getExerciceCourant();
   if (!exercice) {
@@ -155,8 +161,13 @@ export async function POST(req: Request) {
       libelle: `Écart de règlement — ${tiers.rows[0].code} ${tiers.rows[0].nom}`,
       utilisateurId: user.id,
       axeProjetId,
+      budgetLigneId: budgetLigneId || undefined,
+      requireBudgetLigne: Boolean(budgetLigneId),
+      horsBudget: !budgetLigneId,
       pieceJustifieeAbsence: true,
-      motifAbsencePiece: "Écart de règlement constaté au lettrage du tiers",
+      motifAbsencePiece: budgetLigneId
+        ? "Écart de règlement constaté au lettrage du tiers"
+        : "Écart de règlement hors budget — ligne non unique sur les mouvements lettrés",
       skipAutoNeutralisation: true,
       lignes: [
         {

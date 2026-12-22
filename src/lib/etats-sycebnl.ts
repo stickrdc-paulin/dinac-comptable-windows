@@ -883,6 +883,7 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
        AND ($5::uuid IS NULL OR l.axe_projet_id = $5)
        AND ($6::uuid IS NULL OR l.axe_fonds_id = $6)
        AND ($7::uuid IS NULL OR l.axe_bailleur_id = $7)
+       AND COALESCE(e.hors_budget, FALSE) = FALSE
        AND ${sqlLigneProjetAutorise("l", 8)}`,
     [
       p.exerciceId,

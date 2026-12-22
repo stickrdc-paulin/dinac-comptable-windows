@@ -2,6 +2,7 @@ import { query, withAdvisoryLock, withTransaction } from "./db";
 import { getCurrentUser } from "./auth";
 import { assertJournalAutorise } from "./droits-journaux";
 import {
+  assertProjetEcritureAutorise,
   ecritureVisiblePourProjets,
   idsProjetsRestriction,
   sqlLigneProjetAutorise,
@@ -139,6 +140,12 @@ export async function createEcritureEquilibree(input: {
   /** Pièces de clôture de projet : période encore contrôlée, projet pas encore marqué clos. */
   clotureProjet?: boolean;
   /**
+   * Pièce système hors exécution budgétaire : reports, réévaluation,
+   * clôture, quote-part, écart de lettrage sans ligne unique.
+   * Elle n’entre pas dans le réalisé d’une ligne.
+   */
+  horsBudget?: boolean;
+  /**
    * Exercice cible des reports à-nouveaux, encore fermé tant que
    * les reports ne sont pas tous écrits.
    */
@@ -146,17 +153,23 @@ export async function createEcritureEquilibree(input: {
 }) {
   assertCanalJournal(input.canal);
   await ensureSycebnlSchema();
+  const auteur = await query<{ role: Role }>(
+    `SELECT role FROM utilisateurs WHERE id = $1`,
+    [input.utilisateurId]
+  );
+  if (!auteur.rows[0]) throw new Error("UTILISATEUR_INCONNU");
   if (!input.reportsAnouveau && !input.reevaluationDevises) {
-    const auteur = await query<{ role: Role }>(
-      `SELECT role FROM utilisateurs WHERE id = $1`,
-      [input.utilisateurId]
-    );
-    if (!auteur.rows[0]) throw new Error("UTILISATEUR_INCONNU");
     await assertJournalAutorise(
       input.utilisateurId,
       auteur.rows[0].role,
       input.journalCode
     );
+  }
+  if (!input.reportsAnouveau && !input.reevaluationDevises && !input.clotureProjet) {
+    await assertProjetEcritureAutorise(input.utilisateurId, [
+      input.axeProjetId,
+      ...(input.lignes || []).map((l) => l.axeProjetId),
+    ]);
   }
   const poster = () => withTransaction(async (q) => {
     const exercice =
@@ -824,8 +837,8 @@ export async function createEcritureEquilibree(input: {
       `INSERT INTO ecritures (
          exercice_id, journal_id, numero, date_ecriture, piece, libelle, cree_par,
          piece_justifiee_absence, motif_absence_piece, piece_jointe_nom, piece_jointe_chemin,
-         ecriture_change
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         ecriture_change, hors_budget
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        RETURNING id, numero`,
       [
         exercice.rows[0].id,
@@ -840,6 +853,12 @@ export async function createEcritureEquilibree(input: {
         input.pieceJointeNom || null,
         pieceChemin,
         !!input.ecritureChange,
+        Boolean(
+          input.horsBudget ||
+            input.reportsAnouveau ||
+            input.reevaluationDevises ||
+            input.clotureProjet
+        ),
       ]
     );
     if (input.pieceJointeBase64 && input.pieceJointeNom) {
@@ -1237,8 +1256,8 @@ async function insererOdQuotePart(
   const neu = await q<{ id: string; numero: number }>(
     `INSERT INTO ecritures (
        exercice_id, journal_id, numero, date_ecriture, piece, libelle, cree_par,
-       piece_justifiee_absence, motif_absence_piece
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, $8)
+       piece_justifiee_absence, motif_absence_piece, hors_budget
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, $8, TRUE)
      RETURNING id, numero`,
     [
       opts.exerciceId,

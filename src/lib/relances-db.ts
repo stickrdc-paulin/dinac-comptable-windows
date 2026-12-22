@@ -2,6 +2,7 @@ import { query } from "./db";
 import { normalizeDevise, roundMoney } from "./currency";
 import { soldesRelance, type SoldeRelance } from "./relances-tiers";
 import { soldeDisponible } from "./fonds-prealables";
+import { idsProjetsRestriction, sqlLigneProjetAutorise } from "./droits-projets";
 
 export type TiersRelance = {
   id: string;
@@ -12,14 +13,34 @@ export type TiersRelance = {
 };
 
 export async function listTiersRelance(): Promise<TiersRelance[]> {
+  const projetsAutorises = await idsProjetsRestriction();
   const res = await query<TiersRelance>(
-    `SELECT id::text, code, nom, type_tiers, compte_id::text
-     FROM tiers WHERE actif = TRUE ORDER BY code`
+    `SELECT t.id::text, t.code, t.nom, t.type_tiers, t.compte_id::text
+     FROM tiers t
+     WHERE t.actif = TRUE
+       AND (
+         $1::uuid[] IS NULL
+         OR EXISTS (
+           SELECT 1 FROM lignes_ecriture l
+           WHERE (
+             l.tiers_id = t.id
+             OR (
+               t.compte_id IS NOT NULL
+               AND l.compte_id = t.compte_id
+               AND l.tiers_id IS NULL
+             )
+           )
+             AND l.axe_projet_id = ANY($1::uuid[])
+         )
+       )
+     ORDER BY t.code`,
+    [projetsAutorises]
   );
   return res.rows;
 }
 
 export async function listSoldesRelance(aujourdhui: string): Promise<SoldeRelance[]> {
+  const projetsAutorises = await idsProjetsRestriction();
   const mouvements = await query<{
     tiers_id: string;
     date_ecriture: string;
@@ -46,7 +67,9 @@ export async function listSoldesRelance(aujourdhui: string): Promise<SoldeRelanc
           )
      JOIN ecritures e ON e.id = l.ecriture_id
      WHERE t.actif = TRUE
-       AND COALESCE(l.lettrage, '') = ''`
+       AND COALESCE(l.lettrage, '') = ''
+       AND ${sqlLigneProjetAutorise("l", 1)}`,
+    [projetsAutorises]
   );
   return soldesRelance(
     mouvements.rows.map((m) => ({

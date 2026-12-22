@@ -7,7 +7,7 @@
 import { getCurrentUser } from "./auth";
 import { query, withTransaction } from "./db";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
-import { roleLimiteAuxProjets } from "./droits-projets-regles";
+import { projetAutorise, roleLimiteAuxProjets } from "./droits-projets-regles";
 
 export {
   ecritureVisiblePourProjets,
@@ -15,9 +15,41 @@ export {
   filtrerBrouillardPourProjets,
   projetAutorise,
   roleLimiteAuxProjets,
+  salaireSuiviVisible,
   sqlLigneProjetAutorise,
   sqlPieceProjetAutorise,
 } from "./droits-projets-regles";
+
+/**
+ * Écriture : un compte hors administrateur ne pose une pièce que sur un projet affecté.
+ * Le contrôle lit le rôle en base, pas seulement la session, pour la sync.
+ */
+export async function assertProjetEcritureAutorise(
+  utilisateurId: string,
+  projetIds: Array<string | null | undefined>
+): Promise<void> {
+  await ensureSycebnlSchema();
+  const auteur = await query<{ role: string }>(
+    `SELECT role FROM utilisateurs WHERE id = $1`,
+    [utilisateurId]
+  );
+  if (!auteur.rows[0]) throw new Error("UTILISATEUR_INCONNU");
+  if (!roleLimiteAuxProjets(auteur.rows[0].role)) return;
+  const ids = await lireProjetsAffectes(utilisateurId);
+  const uniques = [
+    ...new Set(
+      projetIds.map((id) => String(id || "").trim()).filter(Boolean)
+    ),
+  ];
+  if (!uniques.length) {
+    throw new Error("Projet non autorisé pour ce compte.");
+  }
+  for (const id of uniques) {
+    if (!projetAutorise(ids, id)) {
+      throw new Error("Projet non autorisé pour ce compte.");
+    }
+  }
+}
 
 export async function lireProjetsAffectes(
   utilisateurId: string
@@ -34,17 +66,18 @@ export async function lireProjetsAffectes(
 }
 
 /**
- * null : aucune restriction.
+ * null : aucune restriction, réservé à l’administrateur authentifié.
  * tableau : projets visibles, éventuellement vide.
- * Hors requête (scripts, tests), aucune restriction.
+ * Session absente ou lecture en échec : aucun projet, la restriction n’est pas levée.
  */
 export async function idsProjetsRestriction(): Promise<string[] | null> {
   try {
     const user = await getCurrentUser();
-    if (!user || !roleLimiteAuxProjets(user.role)) return null;
+    if (!user) return [];
+    if (!roleLimiteAuxProjets(user.role)) return null;
     return lireProjetsAffectes(user.id);
   } catch {
-    return null;
+    return [];
   }
 }
 

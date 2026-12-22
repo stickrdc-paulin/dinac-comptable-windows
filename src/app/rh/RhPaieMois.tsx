@@ -54,9 +54,11 @@ function snapshotOf(b: Bulletin): Bulletin["snapshot"] {
 export function RhPaieMois({
   periodeInitiale,
   canWrite,
+  canValidate = false,
 }: {
   periodeInitiale: string;
   canWrite: boolean;
+  canValidate?: boolean;
 }) {
   const [periode, setPeriode] = useState(periodeInitiale);
   const [bulletins, setBulletins] = useState<Bulletin[]>([]);
@@ -358,7 +360,7 @@ export function RhPaieMois({
                   >
                     Rééditer
                   </button>{" "}
-                  {canWrite && b.statut === "prepare" && !cloture ? (
+                  {canValidate && b.statut === "prepare" && !cloture ? (
                     <button
                       type="button"
                       className="btn secondary"
@@ -376,7 +378,7 @@ export function RhPaieMois({
         </tbody>
       </table>
 
-      {canWrite ? (
+      {canValidate ? (
         <div className="actions" style={{ marginTop: "0.75rem" }}>
           <button
             type="button"

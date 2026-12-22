@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { canWriteRh } from "@/lib/roles";
+import { canValiderPaie, canWriteRh } from "@/lib/roles";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { isPeriodeRh } from "@/lib/rh";
 import {
@@ -78,6 +78,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ erreur: "Action inconnue." }, { status: 400 });
   }
   const act = action as ActionPaie;
+  if (
+    (act === "valider" || act === "ordre" || act === "cloturer") &&
+    !canValiderPaie(user.role)
+  ) {
+    return NextResponse.json(
+      {
+        erreur:
+          "La validation du bulletin, l’ordre de paiement et la clôture du mois sont réservés à l’ordonnateur et au validateur.",
+      },
+      { status: 403 }
+    );
+  }
   try {
     switch (act) {
       case "preparer":

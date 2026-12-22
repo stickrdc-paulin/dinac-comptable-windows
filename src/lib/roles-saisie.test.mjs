@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   canEcrireDirectement,
   canSaisirEcritures,
+  canValiderBrouillard,
+  canValiderPaie,
 } from "./roles.ts";
 
 test("le validateur et l’ordonnateur peuvent écrire dans les livres", () => {
@@ -13,6 +15,15 @@ test("le validateur et l’ordonnateur peuvent écrire dans les livres", () => {
 test("le préparateur saisit, sans écriture directe", () => {
   assert.equal(canSaisirEcritures("saisie"), true);
   assert.equal(canEcrireDirectement("saisie"), false);
+});
+
+test("seul l’ordonnateur et le validateur valident le brouillard et la paie", () => {
+  assert.equal(canValiderBrouillard("administrateur"), true);
+  assert.equal(canValiderBrouillard("validateur"), true);
+  assert.equal(canValiderBrouillard("saisie"), false);
+  assert.equal(canValiderPaie("saisie"), false);
+  assert.equal(canValiderPaie("validateur"), true);
+  assert.equal(canValiderPaie("consultation"), false);
 });
 
 test("le lecteur et le vérificateur ne saisissent pas", () => {

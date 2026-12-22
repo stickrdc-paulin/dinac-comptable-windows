@@ -28,6 +28,12 @@ export async function POST(req: Request) {
     );
     const modele = res.rows[0];
     if (!modele) return NextResponse.json({ erreur: "Modèle introuvable." }, { status: 404 });
+    if (!modele.budget_ligne_id) {
+      return NextResponse.json(
+        { erreur: "Ligne budgétaire obligatoire sur chaque écriture." },
+        { status: 400 }
+      );
+    }
     const refusJournal = await exigerJournalSaisie(acces.user, modele.journal_code);
     if (refusJournal) return refusJournal;
     const lignes = (Array.isArray(modele.lignes) ? modele.lignes : []).map((l) => ({
@@ -44,8 +50,7 @@ export async function POST(req: Request) {
         axeProjetId: modele.axe_projet_id || undefined,
         axeFondsId: modele.axe_fonds_id || undefined,
         axeBailleurId: modele.axe_bailleur_id || undefined,
-        budgetLigneId: modele.budget_ligne_id || undefined,
-        ligneBudgetFacultative: !modele.budget_ligne_id,
+        budgetLigneId: modele.budget_ligne_id,
         motifAbsence: modele.motif_absence || "Modèle d’écriture",
       },
       { origine: "modele", origineId: modele.id, utilisateurId: acces.user.id }

@@ -6,13 +6,18 @@
 import { query } from "./db";
 import { roundMoney } from "./currency";
 import { getTauxDirectionUsd } from "./taux-change";
-import { buildSmigFromParams, type RhSmig } from "./rh-smig";
-import { smigMensuelPourControle } from "./rh-paie-rdc";
+import { buildSmigFromParams, isSmigDefined, type RhSmig } from "./rh-smig";
+import {
+  ficheSousSmig,
+  refusSmigControle,
+  smigMensuelPourControle,
+} from "./rh-paie-rdc";
 import { isPeriodeRh } from "./rh";
 import { tresorerieDisponibleParDevise } from "./relances-db";
 import {
   calculerBulletinRdc,
   controlerOrdrePaiement,
+  motifsFondsOrdre,
   modeleEcriturePaie,
   tauxDepuisParams,
   type RhBulletinFige,
@@ -373,7 +378,9 @@ export async function validerBulletin(bulletinId: string) {
   const agent = await agentFiche(cur.rows[0].agent_id);
   if (!agent) throw new Error("Agent introuvable.");
   const smig = await loadSmigPaie();
-  if (await ficheSousSmig(agent, smig, cur.rows[0].periode)) {
+  const controleSmig = await controleFicheSmig(agent, smig, cur.rows[0].periode);
+  if (controleSmig.refus) throw new Error(controleSmig.refus);
+  if (controleSmig.sousSmig) {
     throw new Error(`Fiche ${agent.code} sous le SMIG : validation refusée.`);
   }
   const calc = await calculerPourAgent({
@@ -444,22 +451,34 @@ export async function fondsSalaires() {
   };
 }
 
-async function ficheSousSmig(agent: {
+async function controleFicheSmig(agent: {
   salaire_base_jour: string | null;
   salaire_base_mois: string | null;
   devise?: string | null;
 }, smig: RhSmig, periode: string) {
   const devise = agent.devise === "USD" ? "USD" : "CDF";
   const tauxDir = await getTauxDirectionUsd(finPeriode(periode));
+  const refus = refusSmigControle({
+    smigDefini: isSmigDefined(smig),
+    deviseSmig: smig.devise,
+    devisePaie: devise,
+    tauxDirectionFcParUsd: tauxDir,
+  });
+  if (refus) return { refus, sousSmig: false };
   const plancher = smigMensuelPourControle(smig, devise, tauxDir);
-  if (plancher == null) return false;
+  if (plancher == null) {
+    return {
+      refus: "SMIG non saisi. La validation et l’ordre sont bloqués.",
+      sousSmig: false,
+    };
+  }
   const base =
     agent.salaire_base_mois != null && Number(agent.salaire_base_mois) > 0
       ? Number(agent.salaire_base_mois)
       : agent.salaire_base_jour != null
         ? Number(agent.salaire_base_jour) * 26
         : 0;
-  return base > 0 && base + 0.001 < plancher;
+  return { refus: null, sousSmig: ficheSousSmig(base, plancher) };
 }
 
 export async function controlerEtablirOrdre(periode: string, userId: string) {
@@ -490,14 +509,28 @@ export async function controlerEtablirOrdre(periode: string, userId: string) {
     [periode]
   );
   const payByAgent = new Map(paiements.rows.map((p) => [p.agent_id, p]));
-  const controle = controlerOrdrePaiement({
-    agentsActifs: await Promise.all(
-      agents.rows.map(async (a) => ({
-        id: a.id,
-        code: a.code,
-        sousSmig: await ficheSousSmig(a, smig, periode),
-      }))
+  const controlesSmig = await Promise.all(
+    agents.rows.map(async (a) => ({
+      agent: a,
+      controle: await controleFicheSmig(a, smig, periode),
+    }))
+  );
+  const refusSmig = [
+    ...new Set(
+      controlesSmig
+        .map((c) => c.controle.refus)
+        .filter((m): m is string => Boolean(m))
     ),
+  ];
+  if (refusSmig.length) {
+    return { ok: false, motifs: refusSmig, fonds: await fondsSalaires(), ordre: null };
+  }
+  const controle = controlerOrdrePaiement({
+    agentsActifs: controlesSmig.map((c) => ({
+      id: c.agent.id,
+      code: c.agent.code,
+      sousSmig: c.controle.sousSmig,
+    })),
     bulletins: agents.rows.map((a) => {
       const b = bulletins.find((x) => x.agent_id === a.id);
       const p = payByAgent.get(a.id);
@@ -510,9 +543,6 @@ export async function controlerEtablirOrdre(periode: string, userId: string) {
     }),
   });
   const fonds = await fondsSalaires();
-  if (!controle.ok) {
-    return { ok: false, motifs: controle.motifs, fonds, ordre: null };
-  }
   let totalUsd = 0;
   let totalCdf = 0;
   const lignes = bulletins
@@ -529,11 +559,48 @@ export async function controlerEtablirOrdre(periode: string, userId: string) {
         net,
       };
     });
+  const motifsFonds = motifsFondsOrdre({
+    totalUsd,
+    totalCdf,
+    fondsUsd: fonds.usd,
+    fondsCdf: fonds.cdf,
+  });
+  const motifs = [...controle.motifs, ...motifsFonds];
+  if (motifs.length) {
+    return { ok: false, motifs, fonds, ordre: null };
+  }
+  const projetsOrdre = await query<{ axe_projet_id: string | null }>(
+    `SELECT DISTINCT COALESCE(p.axe_projet_id, a.axe_projet_id)::text AS axe_projet_id
+     FROM rh_paiements p
+     JOIN rh_agents a ON a.id = p.agent_id
+     WHERE p.periode = $1 AND p.type_element = 'salaire' AND p.statut <> 'annule'`,
+    [periode]
+  );
+  const projetsUniques = [
+    ...new Set(
+      projetsOrdre.rows
+        .map((r) => String(r.axe_projet_id || "").trim())
+        .filter(Boolean)
+    ),
+  ];
+  const projetOrdre =
+    projetsOrdre.rows.length > 0 &&
+    projetsOrdre.rows.every((r) => r.axe_projet_id) &&
+    projetsUniques.length === 1
+      ? projetsUniques[0]
+      : null;
   const ins = await query(
-    `INSERT INTO rh_ordres_paiement (periode, total_usd, total_cdf, statut, lignes, cree_par)
-     VALUES ($1, $2, $3, 'envoye', $4::jsonb, $5)
+    `INSERT INTO rh_ordres_paiement (periode, total_usd, total_cdf, statut, lignes, cree_par, axe_projet_id)
+     VALUES ($1, $2, $3, 'envoye', $4::jsonb, $5, $6)
      RETURNING id, periode, total_usd::text, total_cdf::text, statut, lignes, cree_le::text`,
-    [periode, roundMoney(totalUsd), roundMoney(totalCdf), JSON.stringify(lignes), userId]
+    [
+      periode,
+      roundMoney(totalUsd),
+      roundMoney(totalCdf),
+      JSON.stringify(lignes),
+      userId,
+      projetOrdre,
+    ]
   );
   return { ok: true, motifs: [], fonds, ordre: ins.rows[0] };
 }

@@ -331,8 +331,32 @@ export function mouvementRetenuPourLigneBudget(opts: {
     return false;
   }
   const choisie = String(opts.budgetLigneIdMouvement || "").trim();
-  if (choisie && choisie !== opts.ligneId) return false;
+  if (!choisie || choisie !== opts.ligneId) return false;
   return true;
+}
+
+/** Porte à rejouer à la validation. Une pièce ancienne sans porte enregistrée ne passe pas en silence. */
+export function porteARejouer(opts: {
+  porteSaisie?: string | null;
+  achatCredit?: boolean;
+  ecritureReglement?: boolean;
+  sensReglement?: string | null;
+  ecritureChange?: boolean;
+  typeLigne?: string | null;
+}): string | null {
+  const porte = String(opts.porteSaisie || "").trim().toUpperCase();
+  if (porte) return porte;
+  if (opts.ecritureChange) return "CHANGE";
+  if (opts.achatCredit) return "ACHAT";
+  if (opts.ecritureReglement) {
+    return String(opts.sensReglement || "").trim().toUpperCase() === "ENCAISSEMENT"
+      ? "ENTREE"
+      : "SORTIE";
+  }
+  const type = String(opts.typeLigne || "").trim().toLowerCase();
+  if (type === "ressource") return "ENTREE";
+  if (type === "depense") return "SORTIE";
+  return null;
 }
 
 export function impactCdfPieceSurPrefixe(
