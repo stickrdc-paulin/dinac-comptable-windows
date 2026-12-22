@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.119 — 22 déc. 2026
+- Budget prévisionnel : pour un projet à plusieurs bailleurs, chaque bailleur sauf le dernier reçoit un montant saisi à la main. Le pourcentage s’affiche à côté. Aucun autre montant n’est écrit tout seul.
+- Seul le dernier bailleur reçoit le montant restant, pour que la somme fasse le total des lignes Ressource actives du projet, dans la même devise. Le montant enregistré reste un montant. USD et CDF restent séparés, sans conversion.
+- Si le total Ressource de la devise est encore 0,00, le reste et le pourcentage ne sont pas calculés. Si la somme des bailleurs déjà saisis dépasse le total, le dernier bailleur n’est pas mis à un montant négatif : l’écart est montré.
+- Avec un seul bailleur, aucun reste automatique. L’enregistrement des lignes budgétaires ne change pas.
+- Web seulement. Part de la 0.1.118. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.118 — 22 déc. 2026
 - Le SMIG reste enregistré en CDF. L’écran l’affiche en CDF et montre l’équivalent USD au taux de vente USD validé par l’admin.
 - Les taxes de paie (CNSS, IRPP et retenues) se calculent en CDF. Le paiement de salaire est proposé en USD à ce même taux de vente.

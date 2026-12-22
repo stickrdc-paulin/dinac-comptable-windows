@@ -23,6 +23,10 @@ import {
   canValiderAvenantDepense,
   canWriteBudget,
 } from "@/lib/roles";
+import {
+  enregistrerPartsBailleurs,
+  listPartsBailleurs,
+} from "@/lib/bailleur-parts";
 
 const erreursBudget: Record<string, string> = {
   LIBELLE_REQUIS: "Le libellé est requis.",
@@ -40,6 +44,12 @@ const erreursBudget: Record<string, string> = {
   AXE_INACTIF: "Cet axe est inactif — réactivez-le ou choisissez-en un autre.",
   PROJET_CLOS:
     "Ce projet est clos. Le budget ne peut plus être modifié. La consultation reste ouverte.",
+  PARTS_PLUSIEURS_BAILLEURS:
+    "Le reste du dernier bailleur s’applique à un projet à partir de deux bailleurs.",
+  PARTS_BAILLEURS_PROJET:
+    "Les parts doivent porter tous les bailleurs du projet.",
+  PARTS_DEPASSE:
+    "La somme des bailleurs déjà saisis dépasse le total Ressource. Le dernier bailleur n’est pas mis à un montant négatif.",
   MOTIF_AVENANT_REQUIS: "Le motif de l’avenant est obligatoire.",
   AVENANT_SANS_CHANGEMENT:
     "Cet avenant ne change ni le montant, ni la phase, ni le projet, ni le préfixe.",
@@ -64,11 +74,12 @@ export async function GET(req: Request) {
     return NextResponse.json({ erreur: "Aucun exercice ouvert." }, { status: 400 });
   }
   await ensureBudgetSeed(exercice.id);
-  const [lignes, avenants] = await Promise.all([
+  const [lignes, avenants, parts] = await Promise.all([
     listBudgetLignes(exercice.id),
     listAvenantsBudget(exercice.id),
+    listPartsBailleurs(exercice.id),
   ]);
-  return NextResponse.json({ exercice, lignes, avenants });
+  return NextResponse.json({ exercice, lignes, avenants, parts });
 }
 
 export async function POST(req: Request) {
@@ -156,6 +167,32 @@ export async function POST(req: Request) {
         { erreur: "Droits insuffisants pour modifier le budget." },
         { status: 403 }
       );
+    }
+
+    if (action === "parts_bailleurs") {
+      if (!canWriteBudget(user.role)) {
+        return NextResponse.json(
+          { erreur: "Droits insuffisants pour enregistrer les parts." },
+          { status: 403 }
+        );
+      }
+      const parts = Array.isArray(body?.parts) ? body.parts : [];
+      const enregistrees = await enregistrerPartsBailleurs({
+        exerciceId: exercice.id,
+        projetId: String(body?.projetId || ""),
+        parts: parts.map(
+          (p: {
+            bailleurId?: string;
+            montantUsd?: number;
+            montantCdf?: number;
+          }) => ({
+            bailleurId: String(p?.bailleurId || ""),
+            montantUsd: Number(p?.montantUsd || 0),
+            montantCdf: Number(p?.montantCdf || 0),
+          })
+        ),
+      });
+      return NextResponse.json({ ok: true, parts: enregistrees });
     }
 
     if (action === "delete") {

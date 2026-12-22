@@ -543,6 +543,15 @@ CREATE INDEX IF NOT EXISTS idx_relances_finalisees_origine
 
 -- Toujours joué, même si la marque projet_bailleurs_init existe déjà.
 -- Aucune suppression, aucune réécriture des écritures.
+CREATE TABLE IF NOT EXISTS projet_bailleur_parts (
+  exercice_id     UUID NOT NULL REFERENCES exercices(id),
+  axe_projet_id   UUID NOT NULL REFERENCES axes_analytiques(id),
+  axe_bailleur_id UUID NOT NULL REFERENCES axes_analytiques(id),
+  montant_usd     NUMERIC(18,2) NOT NULL DEFAULT 0 CHECK (montant_usd >= 0),
+  montant_cdf     NUMERIC(18,2) NOT NULL DEFAULT 0 CHECK (montant_cdf >= 0),
+  PRIMARY KEY (exercice_id, axe_projet_id, axe_bailleur_id)
+);
+
 CREATE TABLE IF NOT EXISTS projet_engagements_autorises (
   id              UUID PRIMARY KEY DEFAULT dinac_uuid(),
   axe_projet_id   UUID NOT NULL REFERENCES axes_analytiques(id),

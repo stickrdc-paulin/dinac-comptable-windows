@@ -6,8 +6,10 @@ import {
   listBudgetLignes,
 } from "@/lib/budget";
 import { listAvenantsBudget } from "@/lib/budget-avenant-db";
+import { listPartsBailleurs } from "@/lib/bailleur-parts";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { getExerciceParCode, listExercices } from "@/lib/exercice";
+import { listProjetBailleurs } from "@/lib/projet-bailleurs";
 import { canValiderAvenantDepense, canWriteBudget } from "@/lib/roles";
 import { ParametresBudgetClient } from "./ParametresBudgetClient";
 
@@ -26,10 +28,12 @@ export default async function ParametresBudgetPage({
   if (exercice?.id) {
     await ensureBudgetSeed(exercice.id);
   }
-  const [lignes, axes, avenants] = await Promise.all([
+  const [lignes, axes, avenants, liens, parts] = await Promise.all([
     exercice ? listBudgetLignes(exercice.id) : Promise.resolve([]),
     listAxes({ actifsSeuls: true }),
     exercice ? listAvenantsBudget(exercice.id) : Promise.resolve([]),
+    listProjetBailleurs(),
+    exercice ? listPartsBailleurs(exercice.id) : Promise.resolve([]),
   ]);
 
   return (
@@ -69,6 +73,8 @@ export default async function ParametresBudgetPage({
         canValiderAvenant={!!user && canValiderAvenantDepense(user.role)}
         avenantsInitiaux={avenants}
         exerciceCode={exercice?.code || ""}
+        liens={liens}
+        parts={parts}
       />
     </AppFrame>
   );
