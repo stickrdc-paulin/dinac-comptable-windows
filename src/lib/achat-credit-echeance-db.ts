@@ -1,4 +1,9 @@
 import { query } from "./db";
+import {
+  ecritureVisiblePourProjets,
+  idsProjetsRestriction,
+  projetAutorise,
+} from "./droits-projets";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import {
   aujourdhuiKinshasa,
@@ -22,6 +27,7 @@ type LigneDb = LigneAchatCredit & {
   compteId: string;
   debit: number;
   credit: number;
+  axe_projet_id?: string | null;
 };
 
 async function comptesParIds(ids: string[]): Promise<CompteAchatCredit[]> {
@@ -45,8 +51,24 @@ function lireLignesJson(value: unknown): LigneDb[] {
       devise: l.devise ? String(l.devise) : undefined,
       tiersId: l.tiersId || l.tiers_id ? String(l.tiersId || l.tiers_id) : undefined,
       libelle: l.libelle ? String(l.libelle) : undefined,
+      axe_projet_id:
+        l.axeProjetId || l.axe_projet_id
+          ? String(l.axeProjetId || l.axe_projet_id)
+          : null,
     };
   });
+}
+
+function achatVisiblePourProjets(
+  lignes: { axe_projet_id?: string | null }[],
+  axePiece: string | null | undefined,
+  ids: string[] | null
+) {
+  if (ids == null) return true;
+  if (lignes.some((l) => l.axe_projet_id)) {
+    return ecritureVisiblePourProjets(lignes, ids);
+  }
+  return projetAutorise(ids, axePiece);
 }
 
 export type AchatSansEcheance = {
@@ -333,6 +355,7 @@ export async function reglerEcheancesApresPaiement(input: {
 export async function listAchatsCreditSansEcheance(): Promise<AchatSansEcheance[]> {
   await ensureSycebnlSchema();
   await marquerRegleesDetectees();
+  const projetsAutorises = await idsProjetsRestriction();
   const livres = await query<{
     id: string;
     libelle: string;
@@ -349,12 +372,13 @@ export async function listAchatsCreditSansEcheance(): Promise<AchatSansEcheance[
   for (const piece of livres.rows) {
     const lignes = await query<LigneDb>(
       `SELECT compte_id::text AS "compteId", debit::float8 AS debit, credit::float8 AS credit,
-              devise, tiers_id::text AS "tiersId", libelle
+              devise, tiers_id::text AS "tiersId", libelle, axe_projet_id::text AS axe_projet_id
        FROM lignes_ecriture WHERE ecriture_id = $1`,
       [piece.id]
     );
     const comptes = await comptesParIds(lignes.rows.map((l) => l.compteId));
     if (!pieceEstAchatCredit(lignes.rows, comptes)) continue;
+    if (!achatVisiblePourProjets(lignes.rows, null, projetsAutorises)) continue;
     const fournisseur = ligneFournisseurAchat(lignes.rows, comptes);
     const dejaLettre = await query<{ n: string }>(
       `SELECT COUNT(*)::text AS n
@@ -387,8 +411,10 @@ export async function listAchatsCreditSansEcheance(): Promise<AchatSansEcheance[
     date_ecriture: string;
     date_echeance: string | null;
     lignes: unknown;
+    axe_projet_id: string | null;
   }>(
-    `SELECT id::text, libelle, date_ecriture::text, date_echeance::text, lignes
+    `SELECT id::text, libelle, date_ecriture::text, date_echeance::text, lignes,
+            axe_projet_id::text
      FROM brouillard_ecritures
      WHERE statut = 'brouillon'
      ORDER BY date_ecriture, cree_le`
@@ -398,6 +424,9 @@ export async function listAchatsCreditSansEcheance(): Promise<AchatSansEcheance[
     const lignes = lireLignesJson(piece.lignes);
     const comptes = await comptesParIds(lignes.map((l) => l.compteId));
     if (!pieceEstAchatCredit(lignes, comptes)) continue;
+    if (!achatVisiblePourProjets(lignes, piece.axe_projet_id, projetsAutorises)) {
+      continue;
+    }
     const deja = await query<{ id: string }>(
       `SELECT id FROM echeances WHERE brouillard_id = $1`,
       [piece.id]

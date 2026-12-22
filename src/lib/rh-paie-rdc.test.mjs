@@ -10,6 +10,7 @@ import {
   motifsFondsOrdre,
   refusLiaisonSalaire,
   refusSmigControle,
+  ficheSousSmig,
 } from "./rh-paie-rdc.ts";
 
 test("IRPP annuel DGI : première tranche 3 %", () => {
@@ -102,6 +103,13 @@ test("modèle d’écriture avec acompte reste équilibré", () => {
   const credit = lignes.reduce((s, l) => s + l.credit, 0);
   assert.equal(Math.round(debit * 100), Math.round(credit * 100));
   assert.ok(lignes.some((l) => l.libelle === "Acomptes déjà versés" && l.credit === 100));
+});
+
+test("une fiche à salaire de base nul est sous le SMIG", () => {
+  assert.equal(ficheSousSmig(0, 100_000), true);
+  assert.equal(ficheSousSmig(Number.NaN, 100_000), true);
+  assert.equal(ficheSousSmig(99_000, 100_000), true);
+  assert.equal(ficheSousSmig(100_000, 100_000), false);
 });
 
 test("le SMIG bloque s’il n’est pas saisi, ou si le taux manque", () => {

@@ -7,7 +7,11 @@ import { query } from "./db";
 import { roundMoney } from "./currency";
 import { getTauxDirectionUsd } from "./taux-change";
 import { buildSmigFromParams, isSmigDefined, type RhSmig } from "./rh-smig";
-import { refusSmigControle, smigMensuelPourControle } from "./rh-paie-rdc";
+import {
+  ficheSousSmig,
+  refusSmigControle,
+  smigMensuelPourControle,
+} from "./rh-paie-rdc";
 import { isPeriodeRh } from "./rh";
 import { tresorerieDisponibleParDevise } from "./relances-db";
 import {
@@ -474,7 +478,7 @@ async function controleFicheSmig(agent: {
       : agent.salaire_base_jour != null
         ? Number(agent.salaire_base_jour) * 26
         : 0;
-  return { refus: null, sousSmig: base > 0 && base + 0.001 < plancher };
+  return { refus: null, sousSmig: ficheSousSmig(base, plancher) };
 }
 
 export async function controlerEtablirOrdre(periode: string, userId: string) {

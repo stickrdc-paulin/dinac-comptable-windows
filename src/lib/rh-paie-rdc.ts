@@ -193,6 +193,12 @@ export function refusSmigControle(opts: {
   return null;
 }
 
+/** Une base nulle, absente ou inférieure au plancher est sous le SMIG. */
+export function ficheSousSmig(base: number, plancher: number): boolean {
+  if (!(Number(base) > 0)) return true;
+  return Number(base) + 0.001 < plancher;
+}
+
 export function smigMensuelPourControle(
   smig: RhSmig,
   devisePaie: string,
