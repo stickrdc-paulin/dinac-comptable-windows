@@ -624,6 +624,25 @@ textarea:focus {
   border-color: var(--danger);
 }
 
+.projet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  min-width: 12rem;
+  max-width: 16rem;
+}
+
+.projet-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  padding: 0.28rem 0.5rem;
+  min-height: 2rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
 .badge {
   display: inline-block;
   padding: 0.12rem 0.45rem;

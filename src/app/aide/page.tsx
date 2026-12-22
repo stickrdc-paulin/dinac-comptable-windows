@@ -230,11 +230,13 @@ const FAQ = [
           Réservé à l’Ordonnateur et au Validateur.
         </p>
         <p>
-          La <Link href="/cloture-projet">Clôture de projet</Link> est un
-          geste distinct. Elle lit les soldes du projet, USD puis CDF, les
-          fonds non consommés et les engagements, puis écrit les pièces de
-          clôture dans le journal unique. Un projet clos n’accepte plus
-          d’écriture. La consultation reste ouverte.
+          La clôture de projet se fait dans{" "}
+          <Link href="/parametres-projets">Paramètres → Projets</Link>, avec
+          les dates, la préparation, la prorogation et le suivi. Elle lit les
+          soldes du projet, USD puis CDF, les fonds non consommés et les
+          engagements, puis écrit les pièces de clôture dans le journal
+          unique. Un projet clos n’accepte plus d’écriture. La consultation
+          reste ouverte. La clôture d’exercice reste distincte.
         </p>
       </>
     ),
@@ -422,7 +424,8 @@ const FAQ = [
           n’a pas dépassé la date de fin. Les projets actifs apparaissent
           ensuite à la saisie, au budget et dans les filtres des états. Un
           projet clos n’apparaît plus à la saisie ; sa consultation reste
-          ouverte. Le code seed <strong>PRJ-DN03</strong> (DINAC) est protégé.
+          ouverte. La clôture du projet se fait sur le même écran, pas dans
+          un menu séparé. Le code seed <strong>PRJ-DN03</strong> (DINAC) est protégé.
         </p>
       </>
     ),

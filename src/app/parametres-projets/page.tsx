@@ -7,45 +7,72 @@ import { listProjetBailleurs } from "@/lib/projet-bailleurs";
 import { getSoldesFondsParProjets } from "@/lib/projet-fonds";
 import { dateJourLubumbashi } from "@/lib/projet-periode";
 import { listProrogationsProjet } from "@/lib/projet-prorogation";
-import { canWriteAxes } from "@/lib/roles";
+import {
+  lireEtatClotureProjet,
+  listProjetsCloture,
+} from "@/lib/cloture-projet-db";
+import { canWriteAxes, canWriteComptes } from "@/lib/roles";
 import { ParametresProjetsClient } from "./ParametresProjetsClient";
+import { ClotureProjetClient } from "../cloture-projet/ClotureProjetClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function ParametresProjetsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ exercice?: string }>;
+  searchParams: Promise<{
+    exercice?: string;
+    projet?: string;
+    date?: string;
+    cloture?: string;
+  }>;
 }) {
   const user = await getCurrentUser();
   await ensureSycebnlSchema();
   const sp = await searchParams;
   const exercice = await getExerciceParCode(sp.exercice || "");
   const exercices = await listExercices();
-  const [axes, soldes, bailleurs, liens, prorogations] = await Promise.all([
-    listAxesProjetAll(),
-    getSoldesFondsParProjets(exercice?.id || null, {
-      dateDebut: exercice?.dateDebut,
-      dateFin: exercice?.dateFin,
-    }),
-    listAxesBailleurAll(),
-    listProjetBailleurs(),
-    listProrogationsProjet(),
-  ]);
+  const [axes, soldes, bailleurs, liens, prorogations, projetsCloture] =
+    await Promise.all([
+      listAxesProjetAll(),
+      getSoldesFondsParProjets(exercice?.id || null, {
+        dateDebut: exercice?.dateDebut,
+        dateFin: exercice?.dateFin,
+      }),
+      listAxesBailleurAll(),
+      listProjetBailleurs(),
+      listProrogationsProjet(),
+      listProjetsCloture(),
+    ]);
+  const projetClotureId =
+    sp.projet ||
+    projetsCloture.find((p) => !p.clos)?.id ||
+    projetsCloture[0]?.id ||
+    "";
+  const projetCloture = projetsCloture.find((p) => p.id === projetClotureId);
+  const dateClotureInitiale =
+    sp.date ||
+    (projetCloture?.clos && projetCloture.date_cloture
+      ? projetCloture.date_cloture
+      : projetCloture?.date_fin || "");
+  const etatCloture = await lireEtatClotureProjet(
+    projetClotureId,
+    dateClotureInitiale
+  );
 
   return (
     <AppFrame>
-      <h1>Projets (axes analytiques)</h1>
+      <h1>Projets</h1>
       <p className="page-sub">
-        Créez et activez les projets utilisés à la saisie, au budget et dans les
-        états SYCEBNL. Un projet actif doit avoir au moins un bailleur, y
+        Cycle du projet au même endroit : dates, préparation, prorogation, suivi
+        et clôture. Un projet actif doit avoir au moins un bailleur, y
         compris DINAC pour les fonds propres, et quatre dates : ouverture,
         début de préparation, début d’exécution, fin. Avant l’exécution, les
         fonds peuvent être reçus et seules les dépenses de préparation sont
         permises. Pour chaque projet :{" "}
         <strong>fonds reçus</strong>, <strong>fonds utilisés</strong>
         , <strong>fonds disponibles</strong> (écritures ; USD puis CDF natifs ;
-        disponible ≥ 0).
+        disponible ≥ 0). La clôture d’exercice reste un geste distinct.
         Le seed <strong>PRJ-DN03</strong> reste protégé.
         {exercice ? ` · Exercice ${exercice.code}` : ""}
       </p>
@@ -66,6 +93,28 @@ export default async function ParametresProjetsPage({
         exerciceCode={exercice?.code || ""}
         aujourdhui={dateJourLubumbashi()}
       />
+      <section id="cloture-projet">
+        <h2>Clôture de projet</h2>
+        <p className="page-sub">
+          Distincte de la clôture d’exercice. Soldes natifs USD puis CDF, fonds
+          non consommés, engagements ouverts. Les pièces passent par le journal
+          unique, sans conversion. Un projet clos n’accepte plus d’écriture. La
+          consultation reste ouverte.
+        </p>
+        <ClotureProjetClient
+          key={`${projetClotureId}-${dateClotureInitiale}`}
+          projets={projetsCloture.map((p) => ({
+            id: p.id,
+            code: p.code,
+            libelle: p.libelle,
+            clos: Boolean(p.clos),
+            dateFin: p.date_fin || "",
+            dateCloture: p.date_cloture || "",
+          }))}
+          initial={etatCloture}
+          canClose={user ? canWriteComptes(user.role) : false}
+        />
+      </section>
     </AppFrame>
   );
 }

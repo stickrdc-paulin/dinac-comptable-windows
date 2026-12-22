@@ -76,6 +76,33 @@ export function libellePhaseProjet(phase: string | null | undefined): string {
   return "Phase à préciser";
 }
 
+/** Phase affichée pour le suivi d’un projet, au jour de Lubumbashi. */
+export function phaseCouranteProjet(opts: {
+  clos?: boolean | null;
+  dateOuverture?: string | null;
+  dateDebutPreparation?: string | null;
+  dateDebutExecution?: string | null;
+  dateFin?: string | null;
+  aujourdhui: string;
+}): string {
+  if (opts.clos) return "Clos";
+  if (
+    !dateIsoValide(opts.dateOuverture) ||
+    !dateIsoValide(opts.dateDebutPreparation) ||
+    !dateIsoValide(opts.dateDebutExecution) ||
+    !dateIsoValide(opts.dateFin)
+  ) {
+    return "Dates à saisir";
+  }
+  const jour = String(opts.aujourdhui || "").trim();
+  if (!dateIsoValide(jour)) return "Dates à saisir";
+  if (jour < String(opts.dateOuverture)) return "Avant ouverture";
+  if (jour < String(opts.dateDebutPreparation)) return "Avant préparation";
+  if (jour < String(opts.dateDebutExecution)) return "Préparation";
+  if (jour <= String(opts.dateFin)) return "Exécution";
+  return "Période terminée";
+}
+
 export function phraseDatesProjet(
   p: {
     dateOuverture?: string | null;

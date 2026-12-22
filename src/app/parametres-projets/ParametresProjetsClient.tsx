@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AXE_PROJET_SEED_CODE } from "@/lib/axes-constants";
+import { phaseCouranteProjet } from "@/lib/projet-periode";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonCsv } from "@/components/BoutonCsv";
@@ -137,6 +138,25 @@ export function ParametresProjetsClient({
       [a.code, a.libelle, a.actif ? "oui" : "non"].join(" ").toLowerCase().includes(q)
     );
   }, [axes, recherche]);
+  const triProrogations = useTriTableau(prorogations, (p, cle) => {
+    const projet = axes.find((a) => a.id === p.axe_projet_id);
+    switch (cle) {
+      case "projet":
+        return projet?.code || p.axe_projet_id;
+      case "ancienne":
+        return p.ancienne_date_fin;
+      case "nouvelle":
+        return p.nouvelle_date_fin;
+      case "motif":
+        return p.motif;
+      case "utilisateur":
+        return p.utilisateur_nom || "";
+      case "date":
+        return String(p.cree_le || "").slice(0, 10);
+      default:
+        return "";
+    }
+  });
   const triProjets = useTriTableau(
     axesFiltres,
     (a, cle) => {
@@ -166,6 +186,15 @@ export function ParametresProjetsClient({
           return a.date_debut_execution || "";
         case "fin":
           return a.date_fin || "";
+        case "phase":
+          return phaseCouranteProjet({
+            clos: a.clos,
+            dateOuverture: a.date_ouverture,
+            dateDebutPreparation: a.date_debut_preparation,
+            dateDebutExecution: a.date_debut_execution,
+            dateFin: a.date_fin,
+            aujourdhui,
+          });
         case "actif":
           return a.actif;
         default:
@@ -602,6 +631,7 @@ export function ParametresProjetsClient({
               "dispo_usd",
               "dispo_cdf",
               "actif",
+              "phase",
               "clos",
             ]}
             lignes={triProjets.lignesTriees.map((a) => {
@@ -620,6 +650,14 @@ export function ParametresProjetsClient({
                 money(n?.disponibleUsd ?? 0, "USD"),
                 money(n?.disponibleCdf ?? 0, "CDF"),
                 a.actif ? "oui" : "non",
+                phaseCouranteProjet({
+                  clos: a.clos,
+                  dateOuverture: a.date_ouverture,
+                  dateDebutPreparation: a.date_debut_preparation,
+                  dateDebutExecution: a.date_debut_execution,
+                  dateFin: a.date_fin,
+                  aujourdhui,
+                }),
                 a.clos ? "oui" : "non",
               ];
             })}
@@ -722,7 +760,14 @@ export function ParametresProjetsClient({
               >
                 Actif
               </ThTri>
-              {canWrite ? <th></th> : null}
+              <ThTri
+                cle="phase"
+                tri={triProjets.tri}
+                onTri={triProjets.changerTri}
+              >
+                Suivi
+              </ThTri>
+              <th></th>
             </tr>
           </thead>
           <tbody>
@@ -778,50 +823,90 @@ export function ParametresProjetsClient({
                     {money(n?.disponibleCdf ?? 0, "CDF")}
                   </td>
                   <td>{a.actif ? "oui" : "non"}</td>
-                  {canWrite ? (
-                    <td>
-                      <button
+                  <td>
+                    {phaseCouranteProjet({
+                      clos: a.clos,
+                      dateOuverture: a.date_ouverture,
+                      dateDebutPreparation: a.date_debut_preparation,
+                      dateDebutExecution: a.date_debut_execution,
+                      dateFin: a.date_fin,
+                      aujourdhui,
+                    })}
+                  </td>
+                  <td>
+                    <div className="projet-actions">
+                      <Link
                         className="btn secondary"
-                        type="button"
-                        onClick={() => charger(a)}
-                        disabled={busy || Boolean(a.clos)}
+                        href={`/statistiques?projet=${encodeURIComponent(a.id)}${
+                          exerciceCode
+                            ? `&exercice=${encodeURIComponent(exerciceCode)}`
+                            : ""
+                        }`}
                       >
-                        Modifier
-                      </button>{" "}
-                      {!a.clos && a.date_fin && aujourdhui <= a.date_fin ? (
-                        <button
-                          className="btn secondary"
-                          type="button"
-                          onClick={() => {
-                            setProrogerId(a.id);
-                            setNouvelleDateFin("");
-                            setMotifProrogation("");
-                            setMsg("");
-                            setErreur("");
-                          }}
-                          disabled={busy}
-                        >
-                          Proroger
-                        </button>
-                      ) : null}{" "}
-                      <button
+                        Suivi
+                      </Link>
+                      <Link
                         className="btn secondary"
-                        type="button"
-                        onClick={() => desactiverOuSupprimer(a)}
-                        disabled={busy}
+                        href={`/etats?projet=${encodeURIComponent(a.id)}`}
                       >
-                        {a.code === AXE_PROJET_SEED_CODE || !a.actif
-                          ? "Désactiver"
-                          : "Retirer"}
-                      </button>
-                    </td>
-                  ) : null}
+                        États
+                      </Link>
+                      <a
+                        className="btn secondary"
+                        href={`/parametres-projets?projet=${encodeURIComponent(a.id)}&cloture=1${
+                          exerciceCode
+                            ? `&exercice=${encodeURIComponent(exerciceCode)}`
+                            : ""
+                        }#cloture-projet`}
+                      >
+                        Clôture
+                      </a>
+                      {canWrite ? (
+                        <>
+                          <button
+                            className="btn secondary"
+                            type="button"
+                            onClick={() => charger(a)}
+                            disabled={busy || Boolean(a.clos)}
+                          >
+                            Modifier
+                          </button>
+                          {!a.clos && a.date_fin && aujourdhui <= a.date_fin ? (
+                            <button
+                              className="btn secondary"
+                              type="button"
+                              onClick={() => {
+                                setProrogerId(a.id);
+                                setNouvelleDateFin("");
+                                setMotifProrogation("");
+                                setMsg("");
+                                setErreur("");
+                              }}
+                              disabled={busy}
+                            >
+                              Proroger
+                            </button>
+                          ) : null}
+                          <button
+                            className="btn secondary"
+                            type="button"
+                            onClick={() => desactiverOuSupprimer(a)}
+                            disabled={busy}
+                          >
+                            {a.code === AXE_PROJET_SEED_CODE || !a.actif
+                              ? "Désactiver"
+                              : "Retirer"}
+                          </button>
+                        </>
+                      ) : null}
+                    </div>
+                  </td>
                 </tr>
               );
             })}
             {axes.length === 0 ? (
               <tr>
-                <td colSpan={canWrite ? 16 : 15} className="muted">
+                <td colSpan={16} className="muted">
                   Aucun projet — créez-en un ou laissez le seed PRJ-DN03 se
                   créer au démarrage.
                 </td>
@@ -880,16 +965,52 @@ export function ParametresProjetsClient({
         <table className="table">
           <thead>
             <tr>
-              <th>Projet</th>
-              <th>Ancienne fin</th>
-              <th>Nouvelle fin</th>
-              <th>Motif</th>
-              <th>Utilisateur</th>
-              <th>Date du geste</th>
+              <ThTri
+                cle="projet"
+                tri={triProrogations.tri}
+                onTri={triProrogations.changerTri}
+              >
+                Projet
+              </ThTri>
+              <ThTri
+                cle="ancienne"
+                tri={triProrogations.tri}
+                onTri={triProrogations.changerTri}
+              >
+                Ancienne fin
+              </ThTri>
+              <ThTri
+                cle="nouvelle"
+                tri={triProrogations.tri}
+                onTri={triProrogations.changerTri}
+              >
+                Nouvelle fin
+              </ThTri>
+              <ThTri
+                cle="motif"
+                tri={triProrogations.tri}
+                onTri={triProrogations.changerTri}
+              >
+                Motif
+              </ThTri>
+              <ThTri
+                cle="utilisateur"
+                tri={triProrogations.tri}
+                onTri={triProrogations.changerTri}
+              >
+                Utilisateur
+              </ThTri>
+              <ThTri
+                cle="date"
+                tri={triProrogations.tri}
+                onTri={triProrogations.changerTri}
+              >
+                Date du geste
+              </ThTri>
             </tr>
           </thead>
           <tbody>
-            {prorogations.map((p) => {
+            {triProrogations.lignesTriees.map((p) => {
               const projet = axes.find((a) => a.id === p.axe_projet_id);
               return (
                 <tr key={p.id}>
