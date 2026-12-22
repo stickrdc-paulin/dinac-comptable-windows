@@ -1,6 +1,11 @@
 /** Règles de clôture de projet : rapport d’exécution, reliquat, choix de l’ordonnateur. */
 
 import { formatMontantDevise, roundMoney } from "./currency";
+import {
+  dateJourLubumbashi,
+  refusEcriturePeriodeProjet,
+  type DatesProjet,
+} from "./projet-periode";
 
 export type SoldeClotureProjet = {
   numero: string;
@@ -241,18 +246,19 @@ export function lignesRapportDepuisSoldes(
   };
 }
 
-export function csvRapportExecutionCloture(rapport: RapportExecutionCloture) {
-  const lignes: string[][] = [
-    [
-      "section",
-      "code",
-      "libelle",
-      "budget_usd",
-      "realise_usd",
-      "budget_cdf",
-      "realise_cdf",
-    ],
+export function lignesCsvRapportExecutionCloture(
+  rapport: RapportExecutionCloture
+): { entetes: string[]; lignes: string[][] } {
+  const entetes = [
+    "section",
+    "code",
+    "libelle",
+    "budget_usd",
+    "realise_usd",
+    "budget_cdf",
+    "realise_cdf",
   ];
+  const lignes: string[][] = [];
   const pousser = (section: string, l: LigneRapportCloture) => {
     lignes.push([
       section,
@@ -293,11 +299,32 @@ export function csvRapportExecutionCloture(rapport: RapportExecutionCloture) {
     formatMontantDevise(0, "CDF"),
     formatMontantDevise(rapport.fondsNonUtilisesCdf, "CDF"),
   ]);
+  return { entetes, lignes };
+}
+
+export function csvRapportExecutionCloture(rapport: RapportExecutionCloture) {
+  const { entetes, lignes } = lignesCsvRapportExecutionCloture(rapport);
   const esc = (v: string) => {
     if (/[;"\n\r]/.test(v)) return `"${v.replace(/"/g, '""')}"`;
     return v;
   };
-  return lignes.map((r) => r.map(esc).join(";")).join("\r\n");
+  return [entetes, ...lignes].map((r) => r.map(esc).join(";")).join("\r\n");
+}
+
+export function refusProjetCibleTransfert(opts: {
+  projet: DatesProjet | null | undefined;
+  dateCloture: string;
+  aujourdhui?: string;
+}): string | null {
+  if (!opts.projet) return "PROJET_CIBLE_INVALIDE";
+  if (opts.projet.clos) return "PROJET_CIBLE_INVALIDE";
+  return refusEcriturePeriodeProjet({
+    projet: opts.projet,
+    dateEcriture: opts.dateCloture,
+    nature: "ressource",
+    aujourdhui: opts.aujourdhui || dateJourLubumbashi(),
+    clotureProjet: false,
+  });
 }
 
 export function validerChoixFondsCloture(opts: {
@@ -471,7 +498,7 @@ export function messageErreurClotureProjet(code: string): string | null {
     case "PROJET_CIBLE_REQUIS":
       return "Le transfert exige un projet destinataire.";
     case "PROJET_CIBLE_INVALIDE":
-      return "Le projet destinataire est invalide ou déjà clos.";
+      return "Le projet destinataire est invalide, déjà clos, ou hors de sa période à la date de clôture.";
     case "TRESORERIE_RELIQUAT_INSUFFISANTE":
       return "La trésorerie native du projet ne couvre pas les fonds non utilisés. Aucune conversion n’est faite.";
     case "CONFIRMATION_CLOTURE_PROJET":

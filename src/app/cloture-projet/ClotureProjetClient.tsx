@@ -9,7 +9,7 @@ import { formatMontantDevise, formatPaireMontants } from "@/lib/currency";
 import {
   CHOIX_FONDS_CLOTURE,
   construirePiecesChoixFonds,
-  csvRapportExecutionCloture,
+  lignesCsvRapportExecutionCloture,
   type ChoixFondsCloture,
   type EtatClotureProjet,
   type LigneRapportCloture,
@@ -170,10 +170,9 @@ export function ClotureProjetClient({
     }).pieces;
   }, [choix, etat, projetCibleId]);
 
-  const csvLignes = useMemo(() => {
-    if (!etat.rapport) return [];
-    const brut = csvRapportExecutionCloture(etat.rapport).split("\r\n");
-    return brut.slice(1).map((l) => l.split(";"));
+  const csvRapport = useMemo(() => {
+    if (!etat.rapport) return { entetes: [] as string[], lignes: [] as string[][] };
+    return lignesCsvRapportExecutionCloture(etat.rapport);
   }, [etat.rapport]);
 
   async function charger(id: string, date: string) {
@@ -290,16 +289,8 @@ export function ClotureProjetClient({
             <BoutonCsv
               label="Exporter le rapport CSV"
               nomFichier={`cloture-${rapport.projetCode}-execution.csv`}
-              entetes={[
-                "section",
-                "code",
-                "libelle",
-                "budget_usd",
-                "realise_usd",
-                "budget_cdf",
-                "realise_cdf",
-              ]}
-              lignes={csvLignes}
+              entetes={csvRapport.entetes}
+              lignes={csvRapport.lignes}
             />
           </p>
           <TableauRapport

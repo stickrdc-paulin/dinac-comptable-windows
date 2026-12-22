@@ -16,6 +16,7 @@ import { query } from "@/lib/db";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import {
   idsProjetsRestriction,
+  projetAutorise,
   sqlLigneProjetAutorise,
 } from "@/lib/droits-projets";
 import { csvRapportExecutionCloture } from "@/lib/cloture-projet";
@@ -488,6 +489,13 @@ export async function GET(
     );
     filename = "audit.csv";
   } else if (type === "cloture-projet-rapport") {
+    const ids = await idsProjetsRestriction();
+    if (!projet || !projetAutorise(ids, projet)) {
+      return NextResponse.json(
+        { erreur: "Projet non autorisé pour ce compte." },
+        { status: 403 }
+      );
+    }
     const rapport = await lireRapportClotureProjet(projet, fin || debut);
     if (!rapport) {
       return NextResponse.json(

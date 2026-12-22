@@ -1,10 +1,14 @@
-import { query } from "./db";
+import { query, withTransaction } from "./db";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { createEcritureEquilibree } from "./accounting";
 import { CANAL_JOURNAL } from "./canal-journal";
 import { getAxeById, listAxesProjetAll } from "./axes";
 import { idsProjetsRestriction, projetAutorise } from "./droits-projets";
-import { dateIsoValide, messageDatesProjet } from "./projet-periode";
+import {
+  dateIsoValide,
+  dateJourLubumbashi,
+  messageDatesProjet,
+} from "./projet-periode";
 import { getExecutionBudgetaire } from "./etats-sycebnl";
 import { roundMoney } from "./currency";
 import {
@@ -13,6 +17,7 @@ import {
   isChoixFondsCloture,
   lignesRapportDepuisSoldes,
   messageConfirmationClotureProjet,
+  refusProjetCibleTransfert,
   reliquatDepuisFonds,
   validerChoixFondsCloture,
   type ChoixFondsCloture,
@@ -192,6 +197,8 @@ export async function lireEtatClotureProjet(
   };
   const id = String(axeProjetId || "").trim();
   if (!id) return vide;
+  const idsLecture = await idsProjetsRestriction();
+  if (!projetAutorise(idsLecture, id)) return vide;
   const axe = await getAxeById(id);
   if (!axe || axe.type_axe !== "projet") return vide;
 
@@ -257,9 +264,25 @@ export async function lireEtatClotureProjet(
   };
 
   const tresorerie = await lireTresorerieProjet(id, date || null);
-  const ids = await idsProjetsRestriction();
+  const aujourdhui = dateJourLubumbashi();
   const projetsCibles: ProjetCibleCloture[] = (await listAxesProjetAll())
-    .filter((a) => a.id !== id && !a.clos && projetAutorise(ids, a.id))
+    .filter((a) => {
+      if (a.id === id || !projetAutorise(idsLecture, a.id)) return false;
+      return (
+        refusProjetCibleTransfert({
+          projet: {
+            code: a.code,
+            dateOuverture: a.date_ouverture,
+            dateDebutPreparation: a.date_debut_preparation,
+            dateDebutExecution: a.date_debut_execution,
+            dateFin: a.date_fin,
+            clos: Boolean(a.clos),
+          },
+          dateCloture: date,
+          aujourdhui,
+        }) == null
+      );
+    })
     .map((a) => ({ id: a.id, code: a.code, libelle: a.libelle }));
 
   const enregistree = axe.clos ? await lireClotureEnregistree(id) : null;
@@ -425,65 +448,89 @@ export async function cloturerProjet(opts: {
   });
   if (construites.erreur) throw new Error(construites.erreur);
 
-  const piecesEcrites: { devise: string; piece: string; montant: number }[] = [];
-  let rang = 1;
-  for (const piece of construites.pieces) {
-    const cible = piece.piece === "cible";
-    piecesEcrites.push(
-      await ecrirePieceCloture({
-        piece,
-        dateCloture: opts.dateCloture,
-        utilisateurId: opts.utilisateurId,
-        projetSourceId: etat.projet.id,
-        projetSourceCode: etat.projet.code,
-        clotureProjet: !cible,
-        rang,
-      })
-    );
-    rang += 1;
+  if (validation.choix === "transfert_projet") {
+    const cibleId = String(opts.projetCibleId || "").trim();
+    const ids = await idsProjetsRestriction();
+    if (!projetAutorise(ids, cibleId)) throw new Error("PROJET_CIBLE_INVALIDE");
+    const cible = await getAxeById(cibleId);
+    const refusCible = refusProjetCibleTransfert({
+      projet: cible
+        ? {
+            code: cible.code,
+            dateOuverture: cible.date_ouverture,
+            dateDebutPreparation: cible.date_debut_preparation,
+            dateDebutExecution: cible.date_debut_execution,
+            dateFin: cible.date_fin,
+            clos: Boolean(cible.clos),
+          }
+        : null,
+      dateCloture: opts.dateCloture,
+    });
+    if (refusCible) throw new Error("PROJET_CIBLE_INVALIDE");
   }
 
-  await query(
-    `UPDATE axes_analytiques
-     SET clos = TRUE, date_cloture = $2::date
-     WHERE id = $1 AND type_axe = 'projet'`,
-    [etat.projet.id, opts.dateCloture]
-  );
-  await query(
-    `INSERT INTO projet_clotures
-       (axe_projet_id, date_cloture, utilisateur_id, motif, pieces,
-        rapport, choix_fonds, accord_bailleur, projet_cible_id)
-     VALUES ($1, $2::date, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9)`,
-    [
-      etat.projet.id,
-      opts.dateCloture,
-      opts.utilisateurId,
-      String(opts.motif || "").trim() || null,
-      JSON.stringify(piecesEcrites),
-      JSON.stringify(etat.rapport),
-      validation.choix,
-      validation.choix === "fonds_propres"
-        ? String(opts.accordBailleur || "").trim()
-        : null,
-      validation.choix === "transfert_projet"
-        ? String(opts.projetCibleId || "").trim()
-        : null,
-    ]
-  );
-  await query(
-    `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
-     VALUES ($1, 'cloture_projet', 'axe_analytique', $2, $3::jsonb)`,
-    [
-      opts.utilisateurId,
-      etat.projet.id,
-      JSON.stringify({
-        code: etat.projet.code,
-        date_cloture: opts.dateCloture,
-        choix_fonds: validation.choix,
-        pieces: piecesEcrites,
-      }),
-    ]
-  );
+  const piecesEcrites = await withTransaction(async () => {
+    const ecrites: { devise: string; piece: string; montant: number }[] = [];
+    let rang = 1;
+    for (const piece of construites.pieces) {
+      const cible = piece.piece === "cible";
+      ecrites.push(
+        await ecrirePieceCloture({
+          piece,
+          dateCloture: opts.dateCloture,
+          utilisateurId: opts.utilisateurId,
+          projetSourceId: etat.projet!.id,
+          projetSourceCode: etat.projet!.code,
+          clotureProjet: !cible,
+          rang,
+        })
+      );
+      rang += 1;
+    }
+
+    await query(
+      `UPDATE axes_analytiques
+       SET clos = TRUE, date_cloture = $2::date
+       WHERE id = $1 AND type_axe = 'projet'`,
+      [etat.projet!.id, opts.dateCloture]
+    );
+    await query(
+      `INSERT INTO projet_clotures
+         (axe_projet_id, date_cloture, utilisateur_id, motif, pieces,
+          rapport, choix_fonds, accord_bailleur, projet_cible_id)
+       VALUES ($1, $2::date, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9)`,
+      [
+        etat.projet!.id,
+        opts.dateCloture,
+        opts.utilisateurId,
+        String(opts.motif || "").trim() || null,
+        JSON.stringify(ecrites),
+        JSON.stringify(etat.rapport),
+        validation.choix,
+        validation.choix === "fonds_propres"
+          ? String(opts.accordBailleur || "").trim()
+          : null,
+        validation.choix === "transfert_projet"
+          ? String(opts.projetCibleId || "").trim()
+          : null,
+      ]
+    );
+    await query(
+      `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
+       VALUES ($1, 'cloture_projet', 'axe_analytique', $2, $3::jsonb)`,
+      [
+        opts.utilisateurId,
+        etat.projet!.id,
+        JSON.stringify({
+          code: etat.projet!.code,
+          date_cloture: opts.dateCloture,
+          choix_fonds: validation.choix,
+          pieces: ecrites,
+        }),
+      ]
+    );
+    return ecrites;
+  });
   return lireEtatClotureProjet(etat.projet.id, opts.dateCloture);
 }
 

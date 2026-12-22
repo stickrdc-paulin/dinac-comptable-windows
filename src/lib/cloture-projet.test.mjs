@@ -4,6 +4,8 @@ import {
   construirePiecesChoixFonds,
   construireRapportExecutionCloture,
   csvRapportExecutionCloture,
+  lignesCsvRapportExecutionCloture,
+  refusProjetCibleTransfert,
   reliquatDepuisFonds,
   validerChoixFondsCloture,
 } from "./cloture-projet.ts";
@@ -201,4 +203,73 @@ test("retour sans trésorerie native : refus, pas de conversion", () => {
     projetSourceId: "src",
   });
   assert.equal(pieces.erreur, "TRESORERIE_RELIQUAT_INSUFFISANTE");
+});
+
+test("CSV : un libellé avec point-virgule reste une seule cellule", () => {
+  const rapport = construireRapportExecutionCloture({
+    projetCode: "PRJ-CSV",
+    projetLibelle: "CSV",
+    dateCloture: "2026-12-29",
+    depenses: [
+      {
+        code: "ACH",
+        libelle: "Achat; panneaux\nLumumba",
+        nature: "depense",
+        budgetUsd: 0,
+        budgetCdf: 0,
+        realiseUsd: 0,
+        realiseCdf: 0,
+      },
+    ],
+    produits: [],
+    fondsNonUtilisesUsd: 0,
+    fondsNonUtilisesCdf: 0,
+  });
+  const brut = lignesCsvRapportExecutionCloture(rapport);
+  const depense = brut.lignes.find((l) => l[0] === "depense");
+  assert.ok(depense);
+  assert.equal(depense[2], "Achat; panneaux\nLumumba");
+  assert.equal(depense.length, 7);
+  const csv = csvRapportExecutionCloture(rapport);
+  assert.match(csv, /"Achat; panneaux\nLumumba"/);
+});
+
+test("transfert : projet cible hors période ou clos est refusé avant écriture", () => {
+  const ouvert = {
+    code: "PRJ-CIBLE",
+    dateOuverture: "2026-01-01",
+    dateDebutPreparation: "2026-01-15",
+    dateDebutExecution: "2026-03-01",
+    dateFin: "2026-12-31",
+    clos: false,
+  };
+  assert.equal(
+    refusProjetCibleTransfert({
+      projet: ouvert,
+      dateCloture: "2026-12-29",
+      aujourdhui: "2026-12-22",
+    }),
+    null
+  );
+  assert.equal(
+    refusProjetCibleTransfert({
+      projet: { ...ouvert, dateFin: "2026-12-20" },
+      dateCloture: "2026-12-29",
+      aujourdhui: "2026-12-22",
+    })?.startsWith("DATE_HORS_PERIODE_PROJET") ||
+      refusProjetCibleTransfert({
+        projet: { ...ouvert, dateFin: "2026-12-20" },
+        dateCloture: "2026-12-29",
+        aujourdhui: "2026-12-22",
+      })?.startsWith("PROJET_PERIODE_TERMINEE"),
+    true
+  );
+  assert.equal(
+    refusProjetCibleTransfert({
+      projet: { ...ouvert, clos: true },
+      dateCloture: "2026-12-29",
+      aujourdhui: "2026-12-22",
+    }),
+    "PROJET_CIBLE_INVALIDE"
+  );
 });

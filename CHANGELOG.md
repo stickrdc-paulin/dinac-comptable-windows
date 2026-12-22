@@ -17,6 +17,7 @@ Aucune fusion vers `main` sans accord.
 - Clôture de projet : le logiciel produit le rapport d’exécution en dépenses et produits. Le rapport est consultable, exportable en CSV et imprimable. Montants natifs, 0,00 avec USD puis CDF, sans conversion.
 - S’il reste des fonds non utilisés sur 162000 ou 462000, l’ordonnateur choisit le retour au bailleur, la réaffectation aux fonds propres avec accord du bailleur, ou le transfert vers un autre projet. Le passage automatique vers 165000 n’est plus proposé.
 - Sans reliquat, le rapport est quand même produit et aucun choix de fonds n’est exigé.
+- L’export du rapport de clôture refuse un projet hors de l’affectation. Le transfert valide le projet cible, dates comprises, avant toute écriture. Les pièces de clôture sont atomiques. L’export CSV de l’écran conserve un libellé qui contient un point-virgule.
 - Web seulement. Part de la 0.1.121. `main` n’est pas fusionné. Rien n’est publié. Les données live ne sont pas modifiées.
 
 ### 0.1.121 — 22 déc. 2026
