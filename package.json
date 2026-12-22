@@ -1,6 +1,6 @@
 {
   "name": "dinac-comptable",
-  "version": "0.1.118",
+  "version": "0.1.119",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -42,6 +42,7 @@
     "test:schema-ensure": "node --test src/lib/ensure-schema-objets.test.mjs",
     "test:filtre-axes": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/filtre-axes.test.mjs",
     "test:projet-bailleurs": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/projet-bailleurs.test.mjs",
+    "test:bailleur-complement": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/bailleur-complement.test.mjs",
     "test:droits-journaux": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/droits-journaux.test.mjs",
     "test:rapprochement-bancaire": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/rapprochement-bancaire.test.mjs",
     "db:migrate": "node scripts/migrate.mjs",

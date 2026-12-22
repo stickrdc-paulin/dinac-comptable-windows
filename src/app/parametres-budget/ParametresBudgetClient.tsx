@@ -13,6 +13,8 @@ import {
 } from "@/lib/budget-saisie-regles";
 import { libellePhaseProjet } from "@/lib/projet-periode";
 import { modificationExigeAvenant } from "@/lib/budget-avenant-regles";
+import { ComplementBailleursBudget } from "./ComplementBailleursBudget";
+import type { LienProjetBailleur } from "@/lib/projet-bailleurs-regles";
 
 type AvenantBudget = {
   id: string;
@@ -85,6 +87,8 @@ export function ParametresBudgetClient({
   canValiderAvenant = false,
   avenantsInitiaux = [],
   exerciceCode,
+  liens = [],
+  parts = [],
 }: {
   lignes: BudgetLigne[];
   axes: AxeOption[];
@@ -92,6 +96,13 @@ export function ParametresBudgetClient({
   canValiderAvenant?: boolean;
   avenantsInitiaux?: AvenantBudget[];
   exerciceCode: string;
+  liens?: LienProjetBailleur[];
+  parts?: {
+    axe_projet_id: string;
+    axe_bailleur_id: string;
+    montant_usd: number;
+    montant_cdf: number;
+  }[];
 }) {
   const router = useRouter();
   const [lignes, setLignes] = useState(initial);
@@ -382,6 +393,26 @@ export function ParametresBudgetClient({
 
   return (
     <>
+      <ComplementBailleursBudget
+        projets={projets}
+        bailleurs={bailleurs}
+        liens={liens}
+        lignes={lignes}
+        parts={parts}
+        canWrite={canWrite}
+        exerciceCode={exerciceCode}
+        edition={
+          editId && ligneEditee?.type_ligne === "ressource" && ligneEditee.axe_projet_id
+            ? {
+                id: editId,
+                projetId: ligneEditee.axe_projet_id,
+                montantUsd: Number(montantUsd) || 0,
+                montantCdf: Number(montant) || 0,
+              }
+            : null
+        }
+      />
+
       <div className="panel">
         <h2>Comment saisir le budget</h2>
         <ol className="page-sub" style={{ margin: 0, paddingLeft: "1.25rem" }}>
