@@ -176,6 +176,16 @@ export function canWriteBudget(role: Role) {
   return role === "administrateur" || role === "validateur";
 }
 
+/** Proposition d’avenant de dépense : mêmes droits que la création de ligne. */
+export function canProposerAvenantDepense(role: Role) {
+  return canWriteBudget(role);
+}
+
+/** Validation d’avenant : le décideur est l’ordonnateur. Le préparateur et le validateur ne valident pas. */
+export function canValiderAvenantDepense(role: Role) {
+  return role === "administrateur";
+}
+
 /** Axes projets (paramètres) : Ordonnateur / Validateur. */
 export function canWriteAxes(role: Role) {
   return role === "administrateur" || role === "validateur";

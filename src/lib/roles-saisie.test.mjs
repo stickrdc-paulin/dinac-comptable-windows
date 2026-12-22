@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {
   canEcrireDirectement,
   canPayerPersonnelOrganisation,
+  canProposerAvenantDepense,
   canSaisirEcritures,
+  canValiderAvenantDepense,
   canValiderBrouillard,
   canValiderPaie,
 } from "./roles.ts";
@@ -33,6 +35,15 @@ test("l’ordonnateur et le validateur paient le personnel de l’organisation, 
   assert.equal(canPayerPersonnelOrganisation("saisie"), false);
   assert.equal(canPayerPersonnelOrganisation("tresorerie"), false);
   assert.equal(canPayerPersonnelOrganisation("consultation"), false);
+});
+
+test("l’ordonnateur valide l’avenant de dépense, le préparateur ne valide pas", () => {
+  assert.equal(canProposerAvenantDepense("administrateur"), true);
+  assert.equal(canProposerAvenantDepense("validateur"), true);
+  assert.equal(canProposerAvenantDepense("saisie"), false);
+  assert.equal(canValiderAvenantDepense("administrateur"), true);
+  assert.equal(canValiderAvenantDepense("validateur"), false);
+  assert.equal(canValiderAvenantDepense("saisie"), false);
 });
 
 test("le lecteur et le vérificateur ne saisissent pas", () => {

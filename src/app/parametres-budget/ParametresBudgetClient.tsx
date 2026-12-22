@@ -12,6 +12,27 @@ import {
   type TypeLigneBudget,
 } from "@/lib/budget-saisie-regles";
 import { libellePhaseProjet } from "@/lib/projet-periode";
+import { modificationExigeAvenant } from "@/lib/budget-avenant-regles";
+
+type AvenantBudget = {
+  id: string;
+  budget_ligne_id: string;
+  statut: "propose" | "valide" | "refuse";
+  motif: string;
+  code: string;
+  libelle: string;
+  ancien_montant_previsionnel: number;
+  ancien_montant_previsionnel_usd: number;
+  ancien_phase_projet: string | null;
+  ancien_compte_prefixe: string;
+  ancien_axe_code: string | null;
+  montant_previsionnel: number;
+  montant_previsionnel_usd: number;
+  phase_projet: string | null;
+  compte_prefixe: string;
+  axe_code: string | null;
+  valide_par: string | null;
+};
 
 type BudgetLigne = {
   id: string;
@@ -61,15 +82,20 @@ export function ParametresBudgetClient({
   lignes: initial,
   axes,
   canWrite,
+  canValiderAvenant = false,
+  avenantsInitiaux = [],
   exerciceCode,
 }: {
   lignes: BudgetLigne[];
   axes: AxeOption[];
   canWrite: boolean;
+  canValiderAvenant?: boolean;
+  avenantsInitiaux?: AvenantBudget[];
   exerciceCode: string;
 }) {
   const router = useRouter();
   const [lignes, setLignes] = useState(initial);
+  const [avenants, setAvenants] = useState(avenantsInitiaux);
   const [editId, setEditId] = useState<string | null>(null);
   const [libelle, setLibelle] = useState("");
   const [typeLigne, setTypeLigne] = useState("");
@@ -77,6 +103,7 @@ export function ParametresBudgetClient({
   const [montantUsd, setMontantUsd] = useState("0");
   const [montant, setMontant] = useState("0");
   const [axeId, setAxeId] = useState("");
+  const [motifAvenant, setMotifAvenant] = useState("");
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
   const [busy, setBusy] = useState(false);
@@ -134,6 +161,9 @@ export function ParametresBudgetClient({
   useEffect(() => {
     setLignes(initial);
   }, [initial]);
+  useEffect(() => {
+    setAvenants(avenantsInitiaux);
+  }, [avenantsInitiaux]);
 
   const projets = axes.filter((a) => a.type_axe === "projet");
   const fonds = axes.filter((a) => a.type_axe === "fonds");
@@ -147,7 +177,40 @@ export function ParametresBudgetClient({
     setMontantUsd("0");
     setMontant("0");
     setAxeId("");
+    setMotifAvenant("");
   }
+
+  const ligneEditee = editId ? lignes.find((l) => l.id === editId) : null;
+  const avenantRequis = Boolean(
+    ligneEditee &&
+      modificationExigeAvenant(
+        {
+          typeLigne: ligneEditee.type_ligne,
+          comptePrefixe: ligneEditee.compte_prefixe,
+          montantPrevisionnel: ligneEditee.montant_previsionnel,
+          montantPrevisionnelUsd: ligneEditee.montant_previsionnel_usd,
+          phaseProjet: ligneEditee.phase_projet,
+          axeProjetId: ligneEditee.axe_projet_id,
+          axeFondsId: ligneEditee.axe_fonds_id,
+          axeBailleurId: ligneEditee.axe_bailleur_id,
+        },
+        {
+          typeLigne,
+          comptePrefixe: ligneEditee.compte_prefixe,
+          montantPrevisionnel: Number(montant),
+          montantPrevisionnelUsd: Number(montantUsd),
+          phaseProjet: typeLigne === "depense" ? phaseProjet : null,
+          axeProjetId:
+            axes.find((a) => a.id === axeId)?.type_axe === "projet" ? axeId : null,
+          axeFondsId:
+            axes.find((a) => a.id === axeId)?.type_axe === "fonds" ? axeId : null,
+          axeBailleurId:
+            axes.find((a) => a.id === axeId)?.type_axe === "bailleur"
+              ? axeId
+              : null,
+        }
+      )
+  );
 
   function charger(l: BudgetLigne) {
     setEditId(l.id);
@@ -188,6 +251,10 @@ export function ParametresBudgetClient({
       setErreur("Choisissez un projet ou un financement (fonds / bailleur).");
       return;
     }
+    if (avenantRequis && !motifAvenant.trim()) {
+      setErreur("Le motif de l’avenant est obligatoire.");
+      return;
+    }
     const selected = axes.find((a) => a.id === axeId);
     setBusy(true);
     setMsg("");
@@ -196,18 +263,32 @@ export function ParametresBudgetClient({
       const res = await fetch("/api/budget", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "upsert",
-          id: editId || undefined,
-          libelle,
-          typeLigne,
-          phaseProjet: typeLigne === "depense" ? phaseProjet : null,
-          montantPrevisionnelUsd: Number(montantUsd),
-          montantPrevisionnel: Number(montant),
-          axeFinancementId: axeId,
-          axeType: selected?.type_axe || null,
-          exercice: exerciceCode,
-        }),
+        body: JSON.stringify(
+          avenantRequis
+            ? {
+                action: "proposer_avenant",
+                id: editId,
+                motif: motifAvenant,
+                typeLigne,
+                phaseProjet: typeLigne === "depense" ? phaseProjet : null,
+                montantPrevisionnelUsd: Number(montantUsd),
+                montantPrevisionnel: Number(montant),
+                axeFinancementId: axeId,
+                exercice: exerciceCode,
+              }
+            : {
+                action: "upsert",
+                id: editId || undefined,
+                libelle,
+                typeLigne,
+                phaseProjet: typeLigne === "depense" ? phaseProjet : null,
+                montantPrevisionnelUsd: Number(montantUsd),
+                montantPrevisionnel: Number(montant),
+                axeFinancementId: axeId,
+                axeType: selected?.type_axe || null,
+                exercice: exerciceCode,
+              }
+        ),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -215,8 +296,55 @@ export function ParametresBudgetClient({
         return;
       }
       if (Array.isArray(data.lignes)) setLignes(data.lignes);
-      setMsg(editId ? "Ligne mise à jour." : "Ligne créée.");
+      if (Array.isArray(data.avenants)) setAvenants(data.avenants);
+      setMsg(
+        avenantRequis
+          ? "Avenant proposé. L’ancienne ligne reste en vigueur jusqu’à validation."
+          : editId
+            ? "Ligne mise à jour."
+            : "Ligne créée."
+      );
       resetForm();
+      router.refresh();
+    } catch {
+      setErreur("Erreur réseau.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deciderAvenant(
+    avenantId: string,
+    action: "valider_avenant" | "refuser_avenant",
+    validePar?: "bailleur" | "ordonnateur"
+  ) {
+    if (!canValiderAvenant || busy) return;
+    setBusy(true);
+    setErreur("");
+    setMsg("");
+    try {
+      const res = await fetch("/api/budget", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          avenantId,
+          validePar,
+          exercice: exerciceCode,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErreur(data.erreur || "Échec de la décision.");
+        return;
+      }
+      if (Array.isArray(data.lignes)) setLignes(data.lignes);
+      if (Array.isArray(data.avenants)) setAvenants(data.avenants);
+      setMsg(
+        action === "valider_avenant"
+          ? "Avenant validé. La ligne reprend les valeurs de l’avenant."
+          : "Avenant refusé. L’ancienne ligne reste en vigueur."
+      );
       router.refresh();
     } catch {
       setErreur("Erreur réseau.");
@@ -290,7 +418,20 @@ export function ParametresBudgetClient({
 
       {canWrite ? (
         <form className="panel" onSubmit={soumettre}>
-          <h2>{editId ? "Modifier la ligne" : "Nouvelle ligne budgétaire"}</h2>
+          <h2>
+            {editId
+              ? avenantRequis
+                ? "Proposer un avenant"
+                : "Modifier la ligne"
+              : "Nouvelle ligne budgétaire"}
+          </h2>
+          {editId && ligneEditee?.type_ligne === "depense" ? (
+            <p className="page-sub">
+              Une ligne de dépense déjà enregistrée ne change plus de montant,
+              de phase, de projet ou de préfixe sans un avenant. Tant que
+              l’avenant n’est pas validé, l’ancienne ligne reste en vigueur.
+            </p>
+          ) : null}
           <div className="grid-form">
             <label>
               Libellé
@@ -393,6 +534,17 @@ export function ParametresBudgetClient({
                 required
               />
             </label>
+            {avenantRequis ? (
+              <label>
+                Motif de l’avenant
+                <input
+                  value={motifAvenant}
+                  onChange={(e) => setMotifAvenant(e.target.value)}
+                  required
+                  placeholder="Motif du changement"
+                />
+              </label>
+            ) : null}
           </div>
           <div style={{ marginTop: "0.75rem", display: "flex", gap: "0.5rem" }}>
             <button
@@ -402,9 +554,11 @@ export function ParametresBudgetClient({
             >
               {busy
                 ? "Enregistrement…"
-                : editId
-                  ? "Mettre à jour"
-                  : "Enregistrer"}
+                : avenantRequis
+                  ? "Proposer l’avenant"
+                  : editId
+                    ? "Mettre à jour"
+                    : "Enregistrer"}
             </button>
             {editId ? (
               <button
@@ -428,6 +582,102 @@ export function ParametresBudgetClient({
           </p>
         </div>
       )}
+
+      <div className="panel">
+        <h2>Avenants de dépense</h2>
+        <p className="page-sub">
+          L’avenant est validé par le bailleur ou par le décideur. Le
+          préparateur ne valide pas. Tant que l’avenant n’est pas validé,
+          l’ancienne ligne reste en vigueur.
+        </p>
+        {avenants.length === 0 ? (
+          <p className="muted">Aucun avenant.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Ligne</th>
+                <th>Motif</th>
+                <th>Avant</th>
+                <th>Proposé</th>
+                <th>Statut</th>
+                {canValiderAvenant ? <th></th> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {avenants.map((a) => (
+                <tr key={a.id}>
+                  <td>
+                    {a.code} — {a.libelle}
+                  </td>
+                  <td>{a.motif}</td>
+                  <td>
+                    {formatMontantDevise(a.ancien_montant_previsionnel_usd, "USD")}
+                    {" · "}
+                    {formatMontantDevise(a.ancien_montant_previsionnel, "CDF")}
+                    {" · "}
+                    {libellePhaseProjet(a.ancien_phase_projet)}
+                    {" · "}
+                    {a.ancien_compte_prefixe}
+                    {a.ancien_axe_code ? ` · ${a.ancien_axe_code}` : ""}
+                  </td>
+                  <td>
+                    {formatMontantDevise(a.montant_previsionnel_usd, "USD")}
+                    {" · "}
+                    {formatMontantDevise(a.montant_previsionnel, "CDF")}
+                    {" · "}
+                    {libellePhaseProjet(a.phase_projet)}
+                    {" · "}
+                    {a.compte_prefixe}
+                    {a.axe_code ? ` · ${a.axe_code}` : ""}
+                  </td>
+                  <td>
+                    {a.statut === "propose"
+                      ? "Proposé"
+                      : a.statut === "valide"
+                        ? `Validé par ${a.valide_par === "bailleur" ? "le bailleur" : "le décideur"}`
+                        : "Refusé"}
+                  </td>
+                  {canValiderAvenant ? (
+                    <td>
+                      {a.statut === "propose" ? (
+                        <>
+                          <button
+                            className="btn secondary"
+                            type="button"
+                            disabled={busy}
+                            onClick={() => deciderAvenant(a.id, "valider_avenant", "bailleur")}
+                          >
+                            Validé par le bailleur
+                          </button>{" "}
+                          <button
+                            className="btn secondary"
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              deciderAvenant(a.id, "valider_avenant", "ordonnateur")
+                            }
+                          >
+                            Validé par le décideur
+                          </button>{" "}
+                          <button
+                            className="btn secondary"
+                            type="button"
+                            disabled={busy}
+                            onClick={() => deciderAvenant(a.id, "refuser_avenant")}
+                          >
+                            Refuser
+                          </button>
+                        </>
+                      ) : null}
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
 
       <div className="panel">
         <h2>Lignes de l’exercice</h2>

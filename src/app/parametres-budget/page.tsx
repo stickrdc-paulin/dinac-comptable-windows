@@ -5,9 +5,10 @@ import {
   ensureBudgetSeed,
   listBudgetLignes,
 } from "@/lib/budget";
+import { listAvenantsBudget } from "@/lib/budget-avenant-db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { getExerciceParCode, listExercices } from "@/lib/exercice";
-import { canWriteBudget } from "@/lib/roles";
+import { canValiderAvenantDepense, canWriteBudget } from "@/lib/roles";
 import { ParametresBudgetClient } from "./ParametresBudgetClient";
 
 export const dynamic = "force-dynamic";
@@ -25,9 +26,10 @@ export default async function ParametresBudgetPage({
   if (exercice?.id) {
     await ensureBudgetSeed(exercice.id);
   }
-  const [lignes, axes] = await Promise.all([
+  const [lignes, axes, avenants] = await Promise.all([
     exercice ? listBudgetLignes(exercice.id) : Promise.resolve([]),
     listAxes({ actifsSeuls: true }),
+    exercice ? listAvenantsBudget(exercice.id) : Promise.resolve([]),
   ]);
 
   return (
@@ -40,9 +42,12 @@ export default async function ParametresBudgetPage({
         aussi la phase <strong>Préparation</strong> ou <strong>Exécution</strong>.
         Le libellé, le projet, le type et les montants suffisent. Le compte OHADA est posé
         automatiquement. Les anciennes lignes restent lisibles par leur
-        libellé. Les montants USD passent avant les montants CDF, sans
-        conversion. Le réalisé vient des écritures ; les soldes fonds reçus se
-        lisent par projet dans Paramètres → Projets.
+        libellé. Une ligne de dépense déjà enregistrée ne change plus de
+        montant, de phase, de projet ou de préfixe sans un avenant validé par
+        le bailleur ou par le décideur. Tant que l’avenant n’est pas validé,
+        l’ancienne ligne reste en vigueur. Les montants USD passent avant les
+        montants CDF, sans conversion. Le réalisé vient des écritures ; les
+        soldes fonds reçus se lisent par projet dans Paramètres → Projets.
         {exercice ? ` · Exercice ${exercice.code}` : ""}
       </p>
       <p className="page-sub">
@@ -61,6 +66,8 @@ export default async function ParametresBudgetPage({
           type_axe: a.type_axe,
         }))}
         canWrite={!!user && canWriteBudget(user.role)}
+        canValiderAvenant={!!user && canValiderAvenantDepense(user.role)}
+        avenantsInitiaux={avenants}
         exerciceCode={exercice?.code || ""}
       />
     </AppFrame>
