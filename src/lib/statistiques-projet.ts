@@ -21,7 +21,6 @@ import {
 } from "@/lib/projet-fonds";
 import {
   construireEvolution,
-  libelleMois,
   roundMoneyStat,
   tauxUtilisation,
   type PointEvolutionCalcule,
