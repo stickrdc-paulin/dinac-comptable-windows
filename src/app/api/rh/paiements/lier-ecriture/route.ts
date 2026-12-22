@@ -4,6 +4,7 @@ import { canValiderPaie, canWriteRh } from "@/lib/roles";
 import { query } from "@/lib/db";
 import { refusLiaisonSalaire } from "@/lib/rh-paie-rdc";
 import { assertProjetEcritureAutorise } from "@/lib/droits-projets";
+import { refusPaiementsMelanges } from "@/lib/rh-personnel";
 
 /**
  * Rattache des paiements RH validés à une écriture déjà saisie
@@ -80,16 +81,6 @@ export async function POST(req: Request) {
      WHERE l.ecriture_id = $1`,
     [ecritureId]
   );
-  try {
-    await assertProjetEcritureAutorise(
-      user.id,
-      lignesPiece.rows.map((l) => l.axe_projet_id)
-    );
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : "Projet non autorisé pour ce compte.";
-    return NextResponse.json({ erreur: msg }, { status: 403 });
-  }
-
   const rows = await query<{
     id: string;
     libelle: string;
@@ -99,9 +90,11 @@ export async function POST(req: Request) {
     periode: string;
     type_element: string;
     devise: string;
+    axe_projet_id: string | null;
   }>(
     `SELECT p.id, p.libelle, p.montant::text, p.statut, p.ecriture_id, p.periode, p.type_element,
-            COALESCE(p.devise, a.devise, 'CDF') AS devise
+            COALESCE(p.devise, a.devise, 'CDF') AS devise,
+            a.axe_projet_id::text AS axe_projet_id
      FROM rh_paiements p
      JOIN rh_agents a ON a.id = p.agent_id
      WHERE p.id = ANY($1::uuid[])`,
@@ -112,6 +105,23 @@ export async function POST(req: Request) {
       { erreur: "Un paiement est introuvable." },
       { status: 404 }
     );
+  }
+  const refusMelange = refusPaiementsMelanges(
+    rows.rows.map((r) => r.axe_projet_id)
+  );
+  if (refusMelange) {
+    return NextResponse.json({ erreur: refusMelange }, { status: 400 });
+  }
+  if (rows.rows.some((r) => r.axe_projet_id)) {
+    try {
+      await assertProjetEcritureAutorise(
+        user.id,
+        lignesPiece.rows.map((l) => l.axe_projet_id)
+      );
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Projet non autorisé pour ce compte.";
+      return NextResponse.json({ erreur: msg }, { status: 403 });
+    }
   }
   for (const r of rows.rows) {
     if (r.statut !== "valide") {
@@ -150,6 +160,7 @@ export async function POST(req: Request) {
     }
     const refus = refusLiaisonSalaire({
       devisePaiement: r.devise,
+      projetFiche: r.axe_projet_id,
       lignes: lignesPiece.rows.map((l) => ({
         numero: l.numero,
         classe: Number(l.classe || 0),

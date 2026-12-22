@@ -5,6 +5,7 @@ import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { buildSmigFromParams } from "@/lib/rh-smig";
 import { filtrerAxesProjet, idsProjetsRestriction } from "@/lib/droits-projets";
+import { personnelVisible } from "@/lib/rh-personnel";
 import { RhClient } from "./RhClient";
 import { RhPaieMois } from "./RhPaieMois";
 
@@ -70,15 +71,20 @@ export default async function RhPage({
       jours_pointes: string | null;
       net_a_payer: string | null;
       devise: string | null;
+      axe_projet_id: string | null;
+      projet_libelle: string;
     }>(
       `SELECT p.id, p.agent_id, p.periode, p.type_element, p.libelle,
               p.montant::text, p.statut, p.date_prevue::text, p.date_paiement::text,
               p.notes, p.ecriture_id,
               p.jours_pointes::text, p.net_a_payer::text,
               COALESCE(p.devise, a.devise, 'CDF') AS devise,
-              a.code AS agent_code, a.nom AS agent_nom, a.type_agent
+              a.code AS agent_code, a.nom AS agent_nom, a.type_agent,
+              a.axe_projet_id::text AS axe_projet_id,
+              COALESCE(x.code || ' — ' || x.libelle, '') AS projet_libelle
        FROM rh_paiements p
        JOIN rh_agents a ON a.id = p.agent_id
+       LEFT JOIN axes_analytiques x ON x.id = a.axe_projet_id
        WHERE ($1 = '' OR p.periode = $1)
          AND ($2 = '' OR p.statut = $2)
        ORDER BY p.periode DESC, a.code, p.cree_le DESC`,
@@ -123,20 +129,26 @@ export default async function RhPage({
   ]);
 
   const smig = buildSmigFromParams(params.rows);
-  const axesVisibles = filtrerAxesProjet(
-    axes.rows,
-    await idsProjetsRestriction()
+  const idsRestriction = await idsProjetsRestriction();
+  const axesVisibles = filtrerAxesProjet(axes.rows, idsRestriction);
+  const agentsVisibles = agents.rows.filter((a) =>
+    personnelVisible(idsRestriction, a.axe_projet_id)
+  );
+  const paiementsVisibles = paiements.rows.filter((p) =>
+    personnelVisible(idsRestriction, p.axe_projet_id)
   );
 
   return (
     <AppFrame>
       <h1>RH — paiements salaires</h1>
       <p className="page-sub">
-        Fiches agents, pointage, bulletins et paiements. Le préparateur prépare.
-        L’ordonnateur ou le validateur valide le bulletin et l’ordre. L’ordre
-        est bloqué si les fonds de la devise sont insuffisants. L’écriture de salaire
-        (CDF, USD ou mixte, au taux direction) se saisit dans le journal
-        unique, pas ici. Barème et SMIG → menu{" "}
+        Fiches du personnel, pointage, bulletins et paiements. Chaque fiche est
+        personnel de l’organisation, sans projet, ou personnel d’un projet. Le
+        préparateur prépare. L’ordonnateur ou le validateur valide le bulletin
+        et l’ordre. L’ordre du personnel de projet suit les fonds de ce projet.
+        L’ordre du personnel de l’organisation suit la trésorerie de
+        l’organisation. L’écriture de salaire (CDF, USD ou mixte, au taux
+        direction) se saisit dans le journal unique, pas ici. Barème et SMIG → menu{" "}
         <a href="/parametres-rh">Paramètres RH</a>.
       </p>
       <RhPaieMois
@@ -148,8 +160,8 @@ export default async function RhPage({
         canValidate={user ? canValiderPaie(user.role) : false}
       />
       <RhClient
-        agents={agents.rows}
-        paiements={paiements.rows}
+        agents={agentsVisibles}
+        paiements={paiementsVisibles}
         comptes={comptes.rows}
         axes={axesVisibles}
         bareme={bareme.rows}

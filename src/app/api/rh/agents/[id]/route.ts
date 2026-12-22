@@ -35,7 +35,7 @@ export async function GET(
     [id]
   );
   if (!res.rows[0]) {
-    return NextResponse.json({ erreur: "Agent introuvable." }, { status: 404 });
+    return NextResponse.json({ erreur: "Personnel introuvable." }, { status: 404 });
   }
   return NextResponse.json({ agent: res.rows[0] });
 }
@@ -125,7 +125,7 @@ export async function PATCH(
       : undefined;
 
   if (typeAgent != null && !isRhAgentType(typeAgent)) {
-    return NextResponse.json({ erreur: "Type agent invalide." }, { status: 400 });
+    return NextResponse.json({ erreur: "Fiche du personnel invalide." }, { status: 400 });
   }
 
   // Appliquer barème → coeff × SMIG (taux toujours modifiables ensuite).
@@ -273,7 +273,15 @@ export async function PATCH(
     ]
   );
   if (!res.rows[0]) {
-    return NextResponse.json({ erreur: "Agent introuvable." }, { status: 404 });
+    return NextResponse.json({ erreur: "Personnel introuvable." }, { status: 404 });
+  }
+  if (axeProjetId !== undefined) {
+    await query(
+      `UPDATE rh_paiements
+       SET axe_projet_id = $2, modifie_le = NOW()
+       WHERE agent_id = $1 AND statut NOT IN ('paye', 'annule')`,
+      [id, axeProjetId]
+    );
   }
   await enregistrerHistoriqueBase({
     agentId: id,

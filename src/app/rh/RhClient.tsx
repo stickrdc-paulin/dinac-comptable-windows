@@ -4,13 +4,13 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  RH_AGENT_TYPE_LABELS,
   RH_ELEMENT_TYPE_LABELS,
   RH_STATUT_LABELS,
   calculerBulletin,
   type RhBulletinLigne,
   type RhStatut,
 } from "@/lib/rh";
+import { libelleAffectationPersonnel } from "@/lib/rh-personnel";
 import {
   alerteSousSmig,
   isSmigDefined,
@@ -70,7 +70,21 @@ type Paiement = {
   jours_pointes?: string | null;
   net_a_payer?: string | null;
   devise?: string | null;
+  axe_projet_id?: string | null;
+  projet_libelle?: string | null;
 };
+
+function affectationFiche(
+  projetId: string | null | undefined,
+  axes: Axe[],
+  projetLibelle?: string | null
+) {
+  if (projetLibelle) return libelleAffectationPersonnel(projetLibelle);
+  const projet = axes.find((a) => a.id === projetId);
+  return libelleAffectationPersonnel(
+    projet ? `${projet.code} — ${projet.libelle}` : ""
+  );
+}
 
 type Compte = { id: string; numero: string; libelle: string };
 type Axe = { id: string; code: string; libelle: string; type_axe: string };
@@ -311,6 +325,8 @@ export function RhClient({
           return a.nom;
         case "fonction":
           return a.fonction || "";
+        case "affectation":
+          return affectationFiche(a.axe_projet_id, axes);
         case "baseJour":
           return Number(a.salaire_base_jour || 0);
         case "baseMois":
@@ -331,6 +347,8 @@ export function RhClient({
           return p.periode;
         case "agent":
           return `${p.agent_code} ${p.agent_nom}`;
+        case "affectation":
+          return affectationFiche(p.axe_projet_id, axes, p.projet_libelle);
         case "type":
           return (
             RH_ELEMENT_TYPE_LABELS[
@@ -395,7 +413,7 @@ export function RhClient({
       body: JSON.stringify({
         code: fd.get("code"),
         nom: fd.get("nom"),
-        typeAgent: fd.get("typeAgent"),
+        typeAgent: "agent",
         matricule: fd.get("matricule") || null,
         telephone: fd.get("telephone") || null,
         fonction: fd.get("fonction") || null,
@@ -411,12 +429,12 @@ export function RhClient({
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setErreur(data.erreur || "Création agent impossible.");
+      setErreur(data.erreur || "Création de la fiche impossible.");
       return;
     }
     form.reset();
     if (data.agent) setAgents((prev) => [...prev, data.agent].sort((a, b) => a.code.localeCompare(b.code)));
-    setMsg("Agent enregistré — salaire de base saisi sur la fiche.");
+    setMsg("Personnel enregistré — salaire de base saisi sur la fiche.");
     router.refresh();
   }
 
@@ -431,7 +449,6 @@ export function RhClient({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         nom: fd.get("nom"),
-        typeAgent: fd.get("typeAgent"),
         matricule: fd.get("matricule") || null,
         telephone: fd.get("telephone") || null,
         fonction: fd.get("fonction") || null,
@@ -586,7 +603,7 @@ export function RhClient({
       </div>
 
       <div className="panel no-print">
-        <h2>Agents — fiches</h2>
+        <h2>Personnel — fiches</h2>
         <p className="muted">
           Salaire de base = coefficient × SMIG (barème) + saisie manuelle sur
           fiche (évolutif). Le pointage s’applique sur le taux de la fiche pour
@@ -607,6 +624,13 @@ export function RhClient({
                 onTri={triAgents.changerTri}
               >
                 Fonction
+              </ThTri>
+              <ThTri
+                cle="affectation"
+                tri={triAgents.tri}
+                onTri={triAgents.changerTri}
+              >
+                Affectation
               </ThTri>
               <ThTri
                 cle="baseJour"
@@ -635,8 +659,8 @@ export function RhClient({
           <tbody>
             {agents.length === 0 ? (
               <tr>
-                <td colSpan={7} className="muted">
-                  Aucun agent — créez le premier ci-dessous.
+                <td colSpan={8} className="muted">
+                  Aucun personnel — créez la première fiche ci-dessous.
                 </td>
               </tr>
             ) : (
@@ -645,6 +669,7 @@ export function RhClient({
                   <td>{a.code}</td>
                   <td>{a.nom}</td>
                   <td>{a.fonction || "—"}</td>
+                  <td>{affectationFiche(a.axe_projet_id, axes)}</td>
                   <td>
                     {a.salaire_base_jour != null
                       ? money(Number(a.salaire_base_jour), a.devise || smig.devise)
@@ -688,13 +713,6 @@ export function RhClient({
               <input name="nom" required placeholder="Nom Prénom" />
             </label>
             <label>
-              Type
-              <select name="typeAgent" defaultValue="agent">
-                <option value="agent">Agent</option>
-                <option value="fonctionnaire">Fonctionnaire</option>
-              </select>
-            </label>
-            <label>
               Fonction
               <input name="fonction" placeholder="ex. Comptable" />
             </label>
@@ -703,9 +721,9 @@ export function RhClient({
               <input name="departement" placeholder="ex. Finance" />
             </label>
             <label>
-              Projet
+              Affectation
               <select name="axeProjetId" defaultValue="">
-                <option value="">Sans projet</option>
+                <option value="">Personnel de l’organisation</option>
                 {axes
                   .filter((a) => a.type_axe === "projet")
                   .map((a) => (
@@ -752,7 +770,7 @@ export function RhClient({
             </label>
             <div className="actions">
               <button className="btn" type="submit">
-                Ajouter l’agent
+                Ajouter le personnel
               </button>
             </div>
           </form>
@@ -772,13 +790,6 @@ export function RhClient({
                   <input name="nom" required defaultValue={fiche.nom} key={`n-${fiche.id}`} />
                 </label>
                 <label>
-                  Type
-                  <select name="typeAgent" defaultValue={fiche.type_agent} key={`t-${fiche.id}`}>
-                    <option value="agent">Agent</option>
-                    <option value="fonctionnaire">Fonctionnaire</option>
-                  </select>
-                </label>
-                <label>
                   Fonction
                   <input name="fonction" defaultValue={fiche.fonction || ""} key={`f-${fiche.id}`} />
                 </label>
@@ -787,13 +798,13 @@ export function RhClient({
                   <input name="departement" defaultValue={fiche.departement || ""} key={`d-${fiche.id}`} />
                 </label>
                 <label>
-                  Projet
+                  Affectation
                   <select
                     name="axeProjetId"
                     defaultValue={fiche.axe_projet_id || ""}
                     key={`p-${fiche.id}`}
                   >
-                    <option value="">Sans projet</option>
+                    <option value="">Personnel de l’organisation</option>
                     {axes
                       .filter((a) => a.type_axe === "projet")
                       .map((a) => (
@@ -952,10 +963,7 @@ export function RhClient({
                 {fiche.matricule ? ` · Mat. ${fiche.matricule}` : ""}
               </p>
               <p className="page-sub">
-                Type :{" "}
-                {RH_AGENT_TYPE_LABELS[
-                  fiche.type_agent as keyof typeof RH_AGENT_TYPE_LABELS
-                ] || fiche.type_agent}{" "}
+                {affectationFiche(fiche.axe_projet_id, axes)}{" "}
                 · Pointage {bulletin.joursPointes} / {bulletin.joursOuvrables}{" "}
                 jours · Base jour{" "}
                 {money(bulletin.salaireBaseJour, fiche.devise || smig.devise)} · Base mois{" "}
@@ -1031,7 +1039,14 @@ export function RhClient({
                 tri={triPaiements.tri}
                 onTri={triPaiements.changerTri}
               >
-                Agent
+                Personnel
+              </ThTri>
+              <ThTri
+                cle="affectation"
+                tri={triPaiements.tri}
+                onTri={triPaiements.changerTri}
+              >
+                Affectation
               </ThTri>
               <ThTri
                 cle="type"
@@ -1067,7 +1082,7 @@ export function RhClient({
           <tbody>
             {paiements.length === 0 ? (
               <tr>
-                <td colSpan={canWrite ? 8 : 7} className="muted">
+                <td colSpan={canWrite ? 9 : 8} className="muted">
                   Aucun élément pour ces filtres.
                 </td>
               </tr>
@@ -1088,6 +1103,7 @@ export function RhClient({
                   <td>
                     {p.agent_code} — {p.agent_nom}
                   </td>
+                  <td>{affectationFiche(p.axe_projet_id, axes, p.projet_libelle)}</td>
                   <td>
                     {RH_ELEMENT_TYPE_LABELS[
                       p.type_element as keyof typeof RH_ELEMENT_TYPE_LABELS
@@ -1161,7 +1177,7 @@ export function RhClient({
             <h3 style={{ marginTop: "1rem" }}>Nouvel élément</h3>
             <form className="grid-form" onSubmit={creerPaiement}>
               <label>
-                Agent
+                Personnel
                 <select name="agentId" required defaultValue="">
                   <option value="" disabled>
                     Choisir…

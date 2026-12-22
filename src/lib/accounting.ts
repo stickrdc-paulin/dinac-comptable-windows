@@ -22,6 +22,7 @@ import {
 import { savePieceJointeLocale } from "./pieces";
 import { refusAchatCredit, refusOperationDiverse } from "./saisie-journal";
 import { pieceEstAchatCredit } from "./achat-credit-echeance";
+import { pieceSalaireOrganisation } from "./rh-personnel";
 import {
   getTauxAchatUsd,
   getTauxDirectionUsd,
@@ -668,6 +669,13 @@ export async function createEcritureEquilibree(input: {
       tresorerie: ["BANQUE", "CAISSE", "MOBILE_MONEY"].includes(j.type_journal),
     }));
 
+    const salaireOrganisation = pieceSalaireOrganisation({
+      axeProjetId: input.axeProjetId,
+      lignes: lignesEnrichies.map((l) => {
+        const c = comptesById.get(l.compteId);
+        return { numero: c?.numero, classe: c?.classe };
+      }),
+    });
     const syceCheck = validateEcritureSycebnl({
       journalCode: input.journalCode,
       lignes: lignesEnrichies,
@@ -679,7 +687,7 @@ export async function createEcritureEquilibree(input: {
       motifAbsencePiece: input.motifAbsencePiece,
       pieceJointeNom: input.pieceJointeNom,
       axeProjetId: input.axeProjetId,
-      requireAxeProjet: true,
+      requireAxeProjet: !salaireOrganisation,
       ecritureChange: !!input.ecritureChange,
       reportsAnouveau: !!input.reportsAnouveau,
     }) as { ok: boolean; code?: string };

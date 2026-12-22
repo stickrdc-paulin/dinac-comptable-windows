@@ -25,6 +25,7 @@ import {
   texteRelanceEcheance,
 } from "@/lib/relances-tiers";
 import { porteDepuisNature, proposerLigneDepense } from "@/lib/relances-suivi";
+import { libelleAffectationPersonnel } from "@/lib/rh-personnel";
 import { EcheancesClient } from "./EcheancesClient";
 import {
   RelanceSuiviClient,
@@ -156,11 +157,11 @@ export default async function EcheancesPage() {
       jours,
       suiviLibelle: s.suiviLibelle,
       projetId: s.axe_projet_id,
-      projetLibelle: !s.axe_projet_id
-        ? "Il manque le projet."
-        : projetSalaire
+      projetLibelle: libelleAffectationPersonnel(
+        projetSalaire
           ? `${projetSalaire.code} — ${projetSalaire.libelle}`
-          : "Il manque le projet.",
+          : ""
+      ),
       budgetLigneId: null,
       budgetLibelle: "",
       suiviPaiement: false,

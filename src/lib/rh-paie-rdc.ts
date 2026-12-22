@@ -4,6 +4,7 @@
  */
 
 import { roundMoney } from "./currency";
+import { refusPaiementPersonnel } from "./rh-personnel";
 import { resolveSalaireBase, type RhAgentFiche, type RhBulletinLigne } from "./rh";
 import type { RhSmig } from "./rh-smig";
 import { isSmigDefined } from "./rh-smig";
@@ -396,21 +397,56 @@ export function motifsFondsOrdre(opts: {
   totalCdf: number;
   fondsUsd: number;
   fondsCdf: number;
+  libelle?: string;
 }): string[] {
   const motifs: string[] = [];
   const usd = roundMoney(opts.totalUsd);
   const cdf = roundMoney(opts.totalCdf);
+  const ou = opts.libelle ? ` (${opts.libelle})` : "";
   if (usd > roundMoney(opts.fondsUsd) + 0.009) {
     motifs.push(
-      `Fonds USD insuffisants pour l’ordre : disponible ${roundMoney(opts.fondsUsd)}, nets ${usd}.`
+      `Fonds USD insuffisants pour l’ordre${ou} : disponible ${roundMoney(opts.fondsUsd)}, nets ${usd}.`
     );
   }
   if (cdf > roundMoney(opts.fondsCdf) + 0.009) {
     motifs.push(
-      `Fonds CDF insuffisants pour l’ordre : disponible ${roundMoney(opts.fondsCdf)}, nets ${cdf}.`
+      `Fonds CDF insuffisants pour l’ordre${ou} : disponible ${roundMoney(opts.fondsCdf)}, nets ${cdf}.`
     );
   }
   return motifs;
+}
+
+/** Chaque projet est contrôlé sur ses fonds. L’organisation, sur sa trésorerie. */
+export function motifsFondsPersonnel(opts: {
+  organisation: {
+    totalUsd: number;
+    totalCdf: number;
+    fondsUsd: number;
+    fondsCdf: number;
+  };
+  projets: Array<{
+    libelle: string;
+    totalUsd: number;
+    totalCdf: number;
+    fondsUsd: number;
+    fondsCdf: number;
+  }>;
+}): string[] {
+  return [
+    ...motifsFondsOrdre({
+      ...opts.organisation,
+      libelle: "personnel de l’organisation",
+    }),
+    ...opts.projets.flatMap((p) =>
+      motifsFondsOrdre({
+        totalUsd: p.totalUsd,
+        totalCdf: p.totalCdf,
+        fondsUsd: p.fondsUsd,
+        fondsCdf: p.fondsCdf,
+        libelle: p.libelle,
+      })
+    ),
+  ];
 }
 
 export type LignePieceSalaire = {
@@ -421,10 +457,11 @@ export type LignePieceSalaire = {
   budgetLigneId: string | null;
 };
 
-/** Marquer payé : trésorerie, devise du paiement, projet et ligne. */
+/** Marquer payé : trésorerie, devise, ligne, et projet de la fiche s’il existe. */
 export function refusLiaisonSalaire(opts: {
   devisePaiement: string;
   lignes: LignePieceSalaire[];
+  projetFiche?: string | null;
 }): string | null {
   const devise = opts.devisePaiement === "USD" ? "USD" : "CDF";
   if (!opts.lignes.length) return "Écriture sans ligne.";
@@ -439,9 +476,11 @@ export function refusLiaisonSalaire(opts: {
   if (!devises.has(devise) && !mixte) {
     return `La devise de l’écriture ne correspond pas à la devise du salaire (${devise}).`;
   }
-  if (!opts.lignes.every((l) => String(l.axeProjetId || "").trim())) {
-    return "L’écriture de salaire doit porter un projet.";
-  }
+  const refusProjet = refusPaiementPersonnel({
+    projetFiche: opts.projetFiche,
+    lignes: opts.lignes,
+  });
+  if (refusProjet) return refusProjet;
   if (!opts.lignes.every((l) => String(l.budgetLigneId || "").trim())) {
     return "L’écriture de salaire doit porter une ligne budgétaire.";
   }

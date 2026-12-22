@@ -12,6 +12,7 @@ import { CANAL_JOURNAL } from "./canal-journal";
 import { savePieceJointeLocale } from "./pieces";
 import { journalEnregistrementTreso, refusAchatCredit } from "./saisie-journal";
 import { pieceEstAchatCredit, refusDateEcheanceAchat } from "./achat-credit-echeance";
+import { pieceSalaireOrganisation } from "./rh-personnel";
 import {
   enregistrerEcheanceAchatCredit,
   lierEcheanceAchatValide,
@@ -128,17 +129,47 @@ export async function insererBrouillard(
   if (refus) throw new Error(refus);
   if (!piece.libelle.trim()) throw new Error("Le libellé est obligatoire.");
   if (!dateIsoValide(piece.dateEcriture)) throw new Error("La date de la pièce est obligatoire.");
-  if (!piece.axeProjetId) throw new Error("Axe projet obligatoire sur chaque écriture.");
+  const idsComptes = [
+    ...new Set(piece.lignes.map((l) => l.compteId).filter(Boolean)),
+  ];
+  const numerosComptes = idsComptes.length
+    ? (
+        await query<{ id: string; numero: string; classe: number }>(
+          `SELECT id::text, numero, classe FROM comptes WHERE id = ANY($1::uuid[])`,
+          [idsComptes]
+        )
+      ).rows
+    : [];
+  const parCompte = new Map(numerosComptes.map((c) => [c.id, c]));
+  const salaireOrganisation = pieceSalaireOrganisation({
+    axeProjetId: piece.axeProjetId,
+    lignes: piece.lignes.map((l) => {
+      const c = parCompte.get(l.compteId);
+      return {
+        numero: l.compteNumero || c?.numero,
+        classe: c?.classe,
+      };
+    }),
+  });
+  if (!piece.axeProjetId && !salaireOrganisation) {
+    throw new Error("Axe projet obligatoire sur chaque écriture.");
+  }
   if (
     (opts.origine === "modele" || opts.origine === "abonnement" || opts.origine === "lot") &&
     !String(piece.budgetLigneId || "").trim()
   ) {
     throw new Error("Ligne budgétaire obligatoire sur chaque écriture.");
   }
-  await assertProjetEcritureAutorise(opts.utilisateurId, [
-    piece.axeProjetId,
-    ...piece.lignes.map((l) => l.axeProjetId),
-  ]);
+  if (!salaireOrganisation) {
+    await assertProjetEcritureAutorise(opts.utilisateurId, [
+      piece.axeProjetId,
+      ...piece.lignes.map((l) => l.axeProjetId),
+    ]);
+  } else if (auteur.rows[0].role !== "administrateur") {
+    throw new Error(
+      "Le paiement du personnel de l’organisation est réservé à l’administrateur."
+    );
+  }
   await assertSaisieProjetBailleur({
     axeProjetId: piece.axeProjetId,
     axeBailleurId: piece.axeBailleurId,

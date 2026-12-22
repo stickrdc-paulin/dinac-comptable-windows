@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatMontantDevise, formatPaireMontants } from "@/lib/currency";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { libelleAffectationPersonnel } from "@/lib/rh-personnel";
 
 type Bulletin = {
   id: string;
@@ -26,13 +27,22 @@ type Bulletin = {
   };
   agent_code: string;
   agent_nom: string;
+  axe_projet_id?: string | null;
+  projet_libelle?: string | null;
 };
 
 type Fonds = {
+  organisation?: { usd: number; cdf: number };
+  projets?: { id: string; libelle: string; usd: number; cdf: number }[];
   usd: number;
   cdf: number;
-  comptes: { numero: string; libelle: string; devise: string; solde: number }[];
 };
+
+function affectationBulletin(b: {
+  projet_libelle?: string | null;
+}) {
+  return libelleAffectationPersonnel(b.projet_libelle);
+}
 
 function money(v: number, devise: string) {
   return formatMontantDevise(v, devise);
@@ -69,6 +79,7 @@ export function RhPaieMois({
     {
       agent_code: string;
       agent_nom: string;
+      projet_libelle?: string | null;
       devise: string;
       brut: string;
       cnss_salarie: string;
@@ -82,6 +93,7 @@ export function RhPaieMois({
       id: string;
       agent_code: string;
       agent_nom: string;
+      projet_libelle?: string | null;
       salaire_base_mois: string | null;
       salaire_base_jour: string | null;
       devise: string | null;
@@ -93,6 +105,7 @@ export function RhPaieMois({
     note: string;
     modeles: {
       devise: string;
+      affectation?: string;
       lignes: {
         compte: string;
         libelle: string;
@@ -159,6 +172,8 @@ export function RhPaieMois({
       switch (cle) {
         case "agent":
           return `${b.agent_code} ${b.agent_nom}`;
+        case "affectation":
+          return affectationBulletin(b);
         case "pointage":
           return Number(b.jours_pointes || 0);
         case "brut":
@@ -179,6 +194,8 @@ export function RhPaieMois({
       switch (cle) {
         case "agent":
           return `${b.agent_code} ${b.agent_nom}`;
+        case "affectation":
+          return affectationBulletin(b);
         case "brut":
           return Number(b.brut || 0);
         case "net":
@@ -201,6 +218,8 @@ export function RhPaieMois({
       switch (cle) {
         case "agent":
           return `${b.agent_code} ${b.agent_nom}`;
+        case "affectation":
+          return libelleAffectationPersonnel(b.projet_libelle);
         case "brut":
           return Number(b.brut || 0);
         case "net":
@@ -221,6 +240,8 @@ export function RhPaieMois({
     switch (cle) {
       case "agent":
         return `${h.agent_code} ${h.agent_nom}`;
+      case "affectation":
+        return libelleAffectationPersonnel(h.projet_libelle);
       case "date":
         return h.cree_le;
       case "base":
@@ -230,24 +251,38 @@ export function RhPaieMois({
     }
   }, { base: "nombre" });
 
-  const totaux = useMemo(() => {
-    let usd = 0;
-    let cdf = 0;
+  const totauxAffectation = useMemo(() => {
+    const organisation = { usd: 0, cdf: 0 };
+    const projets = new Map<string, { libelle: string; usd: number; cdf: number }>();
     for (const b of bulletins) {
       if (b.statut !== "valide" && b.statut !== "paye") continue;
-      if (b.devise === "USD") usd += Number(b.net_a_payer || 0);
-      else cdf += Number(b.net_a_payer || 0);
+      const net = Number(b.net_a_payer || 0);
+      const projetId = String(b.axe_projet_id || "").trim();
+      if (!projetId) {
+        if (b.devise === "USD") organisation.usd += net;
+        else organisation.cdf += net;
+        continue;
+      }
+      const cur = projets.get(projetId) || {
+        libelle: affectationBulletin(b),
+        usd: 0,
+        cdf: 0,
+      };
+      if (b.devise === "USD") cur.usd += net;
+      else cur.cdf += net;
+      projets.set(projetId, cur);
     }
-    return { usd, cdf };
+    return { organisation, projets: [...projets.values()] };
   }, [bulletins]);
 
   return (
     <div className="panel no-print">
       <h2>Paie du mois — RDC</h2>
       <p className="muted">
-        Préparer le mois depuis les fiches, figer le bulletin à la validation,
-        ordre de paiement = nets validés. L’écriture reste dans le journal.
-        Clôture du mois distincte de la clôture d’exercice.
+        Préparer le mois depuis les fiches du personnel, figer le bulletin à la
+        validation, ordre de paiement = nets validés, séparés par affectation.
+        L’écriture reste dans le journal. Clôture du mois distincte de la
+        clôture d’exercice.
       </p>
       {erreur ? <p className="error">{erreur}</p> : null}
       {msg ? <p className="okmsg">{msg}</p> : null}
@@ -283,23 +318,46 @@ export function RhPaieMois({
       </div>
 
       <p>
-        Fonds disponibles :{" "}
+        Personnel de l’organisation — trésorerie :{" "}
         <strong>
-          {fonds
-            ? formatPaireMontants(fonds.usd, fonds.cdf)
-            : `${formatMontantDevise(0, "USD")} · ${formatMontantDevise(0, "CDF")}`}
+          {formatPaireMontants(
+            fonds?.organisation?.usd ?? fonds?.usd ?? 0,
+            fonds?.organisation?.cdf ?? fonds?.cdf ?? 0
+          )}
         </strong>
         {" · "}
-        Ordre (nets validés) :{" "}
-        <strong>{formatPaireMontants(totaux.usd, totaux.cdf)}</strong>
+        nets validés :{" "}
+        <strong>
+          {formatPaireMontants(
+            totauxAffectation.organisation.usd,
+            totauxAffectation.organisation.cdf
+          )}
+        </strong>
         {cloture ? " · Mois clôturé" : ""}
       </p>
+      {totauxAffectation.projets.map((p) => {
+        const solde = fonds?.projets?.find((f) => f.libelle === p.libelle);
+        return (
+          <p key={p.libelle}>
+            {p.libelle} — fonds du projet :{" "}
+            <strong>
+              {formatPaireMontants(solde?.usd || 0, solde?.cdf || 0)}
+            </strong>
+            {" · "}
+            nets validés :{" "}
+            <strong>{formatPaireMontants(p.usd, p.cdf)}</strong>
+          </p>
+        );
+      })}
 
       <table className="table">
         <thead>
           <tr>
             <ThTri cle="agent" tri={triB.tri} onTri={triB.changerTri}>
-              Agent
+              Personnel
+            </ThTri>
+            <ThTri cle="affectation" tri={triB.tri} onTri={triB.changerTri}>
+              Affectation
             </ThTri>
             <ThTri cle="pointage" tri={triB.tri} onTri={triB.changerTri}>
               Pointage
@@ -319,7 +377,7 @@ export function RhPaieMois({
         <tbody>
           {triB.lignesTriees.length === 0 ? (
             <tr>
-              <td colSpan={6} className="muted">
+              <td colSpan={7} className="muted">
                 Aucun bulletin. Préparez le mois.
               </td>
             </tr>
@@ -329,6 +387,7 @@ export function RhPaieMois({
                 <td>
                   {b.agent_code} — {b.agent_nom}
                 </td>
+                <td>{affectationBulletin(b)}</td>
                 <td>
                   {canWrite && b.statut === "prepare" && !cloture ? (
                     <input
@@ -404,7 +463,8 @@ export function RhPaieMois({
             Bulletin {ouvert.periode} — {ouvert.agent_nom}
           </h3>
           <p className="muted">
-            Réédition du bulletin enregistré. Statut {ouvert.statut}.
+            Réédition du bulletin enregistré. {affectationBulletin(ouvert)}.
+            Statut {ouvert.statut}.
           </p>
           <table className="table">
             <thead>
@@ -488,7 +548,10 @@ export function RhPaieMois({
         <thead>
           <tr>
             <ThTri cle="agent" tri={triL.tri} onTri={triL.changerTri}>
-              Agent
+              Personnel
+            </ThTri>
+            <ThTri cle="affectation" tri={triL.tri} onTri={triL.changerTri}>
+              Affectation
             </ThTri>
             <ThTri cle="brut" tri={triL.tri} onTri={triL.changerTri}>
               Brut
@@ -513,6 +576,7 @@ export function RhPaieMois({
               <td>
                 {b.agent_code} — {b.agent_nom}
               </td>
+              <td>{affectationBulletin(b)}</td>
               <td className="num">{money(Number(b.brut), b.devise)}</td>
               <td className="num">{money(Number(b.cnss_salarie), b.devise)}</td>
               <td className="num">{money(Number(b.irpp), b.devise)}</td>
@@ -528,7 +592,10 @@ export function RhPaieMois({
         <thead>
           <tr>
             <ThTri cle="agent" tri={triC.tri} onTri={triC.changerTri}>
-              Agent
+              Personnel
+            </ThTri>
+            <ThTri cle="affectation" tri={triC.tri} onTri={triC.changerTri}>
+              Affectation
             </ThTri>
             <ThTri cle="brut" tri={triC.tri} onTri={triC.changerTri}>
               Brut
@@ -549,10 +616,11 @@ export function RhPaieMois({
         </thead>
         <tbody>
           {triC.lignesTriees.map((c) => (
-            <tr key={`${c.agent_code}-${c.devise}`}>
+            <tr key={`${c.agent_code}-${c.devise}-${c.projet_libelle || "org"}`}>
               <td>
                 {c.agent_code} — {c.agent_nom}
               </td>
+              <td>{libelleAffectationPersonnel(c.projet_libelle)}</td>
               <td className="num">{money(Number(c.brut), c.devise)}</td>
               <td className="num">{money(Number(c.cnss_salarie), c.devise)}</td>
               <td className="num">{money(Number(c.irpp), c.devise)}</td>
@@ -571,7 +639,10 @@ export function RhPaieMois({
               Date
             </ThTri>
             <ThTri cle="agent" tri={triH.tri} onTri={triH.changerTri}>
-              Agent
+              Personnel
+            </ThTri>
+            <ThTri cle="affectation" tri={triH.tri} onTri={triH.changerTri}>
+              Affectation
             </ThTri>
             <ThTri cle="base" tri={triH.tri} onTri={triH.changerTri}>
               Base mois
@@ -586,6 +657,7 @@ export function RhPaieMois({
               <td>
                 {h.agent_code} — {h.agent_nom}
               </td>
+              <td>{libelleAffectationPersonnel(h.projet_libelle)}</td>
               <td className="num">
                 {money(Number(h.salaire_base_mois || 0), h.devise || "CDF")}
               </td>
@@ -598,11 +670,14 @@ export function RhPaieMois({
       <h3>Modèle d’écriture SYCEBNL (non posté)</h3>
       <p className="muted">{modele?.note}</p>
       {(modele?.modeles || []).map((m) => (
-        <table className="table" key={m.devise}>
+        <table className="table" key={`${m.affectation || "org"}-${m.devise}`}>
           <thead>
             <tr>
               <th>Compte</th>
-              <th>Libellé ({m.devise})</th>
+              <th>
+                Libellé ({m.devise}
+                {m.affectation ? ` · ${m.affectation}` : ""})
+              </th>
               <th className="num">Débit</th>
               <th className="num">Crédit</th>
             </tr>

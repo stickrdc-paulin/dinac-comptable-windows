@@ -144,10 +144,16 @@ function salaireVisiblePourProjets(
   projetsPiece: Map<string, { axe_projet_id: string | null }[]>
 ) {
   if (axeProjetId) return salaireSuiviVisible(ids, axeProjetId);
-  if (ecritureId) {
-    return ids == null
-      ? true
-      : ecritureVisiblePourProjets(projetsPiece.get(ecritureId) || [], ids);
+  if (ecritureId && ids != null) {
+    const piece = projetsPiece.get(ecritureId) || [];
+    const projetsPieceIds = [
+      ...new Set(
+        piece.map((l) => String(l.axe_projet_id || "").trim()).filter(Boolean)
+      ),
+    ];
+    if (projetsPieceIds.length) {
+      return ecritureVisiblePourProjets(piece, ids);
+    }
   }
   return salaireSuiviVisible(ids, null);
 }

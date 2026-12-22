@@ -5,6 +5,8 @@ import { isPeriodeRh, isRhElementType } from "@/lib/rh";
 import { query } from "@/lib/db";
 import { periodeEstClose, recalculerBulletinPrepare } from "@/lib/rh-paie-db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
+import { idsProjetsRestriction } from "@/lib/droits-projets";
+import { personnelVisible } from "@/lib/rh-personnel";
 
 export async function GET(req: Request) {
   const user = await getCurrentUser();
@@ -14,19 +16,25 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const periode = url.searchParams.get("periode") || "";
   const statut = url.searchParams.get("statut") || "";
-  const res = await query(
+  const res = await query<{ axe_projet_id: string | null }>(
     `SELECT p.id, p.agent_id, p.periode, p.type_element, p.libelle,
             p.montant::text, p.statut, p.date_prevue::text, p.date_paiement::text,
             p.notes, p.ecriture_id,
-            a.code AS agent_code, a.nom AS agent_nom, a.type_agent
+            a.code AS agent_code, a.nom AS agent_nom, a.type_agent,
+            a.axe_projet_id::text AS axe_projet_id,
+            COALESCE(x.code || ' — ' || x.libelle, '') AS projet_libelle
      FROM rh_paiements p
      JOIN rh_agents a ON a.id = p.agent_id
+     LEFT JOIN axes_analytiques x ON x.id = a.axe_projet_id
      WHERE ($1 = '' OR p.periode = $1)
        AND ($2 = '' OR p.statut = $2)
      ORDER BY p.periode DESC, a.code, p.cree_le DESC`,
     [periode, statut]
   );
-  return NextResponse.json({ paiements: res.rows });
+  const ids = await idsProjetsRestriction();
+  return NextResponse.json({
+    paiements: res.rows.filter((p) => personnelVisible(ids, p.axe_projet_id)),
+  });
 }
 
 export async function POST(req: Request) {
@@ -50,7 +58,7 @@ export async function POST(req: Request) {
 
   if (!agentId || !isPeriodeRh(periode) || !isRhElementType(typeElement)) {
     return NextResponse.json(
-      { erreur: "Agent, période (AAAA-MM) et type d’élément requis." },
+      { erreur: "Personnel, période (AAAA-MM) et type d’élément requis." },
       { status: 400 }
     );
   }
@@ -91,19 +99,42 @@ export async function POST(req: Request) {
     );
   }
 
-  const agent = await query(`SELECT id FROM rh_agents WHERE id = $1 AND actif`, [
-    agentId,
-  ]);
+  const agent = await query<{ id: string; axe_projet_id: string | null }>(
+    `SELECT id, axe_projet_id::text AS axe_projet_id
+     FROM rh_agents WHERE id = $1 AND actif`,
+    [agentId]
+  );
   if (!agent.rows[0]) {
-    return NextResponse.json({ erreur: "Agent introuvable ou inactif." }, { status: 404 });
+    return NextResponse.json(
+      { erreur: "Personnel introuvable ou inactif." },
+      { status: 404 }
+    );
+  }
+  const ids = await idsProjetsRestriction();
+  if (!personnelVisible(ids, agent.rows[0].axe_projet_id)) {
+    return NextResponse.json(
+      { erreur: "Ce personnel n’est pas visible pour ce compte." },
+      { status: 403 }
+    );
   }
 
   const res = await query(
     `INSERT INTO rh_paiements (
-       agent_id, periode, type_element, libelle, montant, date_prevue, notes, cree_par
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       agent_id, periode, type_element, libelle, montant, date_prevue, notes, cree_par,
+       axe_projet_id
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      RETURNING id, agent_id, periode, type_element, libelle, montant::text, statut`,
-    [agentId, periode, typeElement, libelle, montant, datePrevue, notes, user.id]
+    [
+      agentId,
+      periode,
+      typeElement,
+      libelle,
+      montant,
+      datePrevue,
+      notes,
+      user.id,
+      agent.rows[0].axe_projet_id,
+    ]
   );
   await query(
     `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
