@@ -18,6 +18,8 @@ import {
   idsProjetsRestriction,
   sqlLigneProjetAutorise,
 } from "@/lib/droits-projets";
+import { csvRapportExecutionCloture } from "@/lib/cloture-projet";
+import { lireRapportClotureProjet } from "@/lib/cloture-projet-db";
 
 const EXPORTS_ETATS_BLOQUANTS = new Set([
   "bilan",
@@ -485,6 +487,16 @@ export async function GET(
       ])
     );
     filename = "audit.csv";
+  } else if (type === "cloture-projet-rapport") {
+    const rapport = await lireRapportClotureProjet(projet, fin || debut);
+    if (!rapport) {
+      return NextResponse.json(
+        { erreur: "Rapport de clôture introuvable." },
+        { status: 404 }
+      );
+    }
+    csv = csvRapportExecutionCloture(rapport);
+    filename = `cloture-${rapport.projetCode}-execution.csv`;
   } else {
     return NextResponse.json({ erreur: "Type d'export inconnu." }, { status: 404 });
   }

@@ -118,7 +118,7 @@ export async function assertEcriturePeriodeProjet(opts: {
       nature: nature.nature,
       phaseLigne: nature.phaseLigne,
       aujourdhui: dateJourLubumbashi(),
-      clotureProjet: opts.clotureProjet,
+      clotureProjet: Boolean(opts.clotureProjet) && id === principal,
     });
     if (refus) throw new Error(refus);
   }

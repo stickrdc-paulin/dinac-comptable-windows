@@ -232,10 +232,14 @@ const FAQ = [
           La clôture de projet se fait dans{" "}
           <Link href="/parametres-projets">Paramètres → Projets</Link>, avec
           les dates, la préparation, la prorogation et le suivi. Elle lit les
-          soldes du projet, USD puis CDF, les fonds non consommés et les
-          engagements, puis écrit les pièces de clôture dans le journal
-          unique. Un projet clos n’accepte plus d’écriture. La consultation
-          reste ouverte. La clôture d’exercice reste distincte.
+          soldes du projet, USD puis CDF, et produit le rapport d’exécution
+          en dépenses et produits. Ce rapport reste consultable, exportable
+          et imprimable. S’il reste des fonds non utilisés, l’ordonnateur
+          choisit le retour au bailleur, la réaffectation aux fonds propres
+          avec accord du bailleur, ou le transfert vers un autre projet.
+          Sans reliquat, aucun choix n’est exigé. Un projet clos n’accepte
+          plus d’écriture. La consultation reste ouverte. La clôture
+          d’exercice reste distincte.
         </p>
       </>
     ),

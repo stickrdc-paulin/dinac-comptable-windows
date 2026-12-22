@@ -714,6 +714,14 @@ CREATE TABLE IF NOT EXISTS projet_clotures (
 );
 CREATE INDEX IF NOT EXISTS idx_projet_clotures_projet
   ON projet_clotures(axe_projet_id, cree_le);
+ALTER TABLE projet_clotures
+  ADD COLUMN IF NOT EXISTS rapport JSONB;
+ALTER TABLE projet_clotures
+  ADD COLUMN IF NOT EXISTS choix_fonds TEXT;
+ALTER TABLE projet_clotures
+  ADD COLUMN IF NOT EXISTS accord_bailleur TEXT;
+ALTER TABLE projet_clotures
+  ADD COLUMN IF NOT EXISTS projet_cible_id UUID REFERENCES axes_analytiques(id);
 
 ALTER TABLE rh_parametres
   ALTER COLUMN valeur_num TYPE NUMERIC(18,6);

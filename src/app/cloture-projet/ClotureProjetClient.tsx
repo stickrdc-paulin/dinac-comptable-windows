@@ -1,13 +1,96 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
-import { formatMontantDevise } from "@/lib/currency";
-import type { EtatClotureProjet } from "@/lib/cloture-projet";
+import { BoutonCsv } from "@/components/BoutonCsv";
+import { BoutonImprimer } from "@/components/BoutonImprimer";
+import { formatMontantDevise, formatPaireMontants } from "@/lib/currency";
+import {
+  CHOIX_FONDS_CLOTURE,
+  construirePiecesChoixFonds,
+  csvRapportExecutionCloture,
+  type ChoixFondsCloture,
+  type EtatClotureProjet,
+  type LigneRapportCloture,
+} from "@/lib/cloture-projet";
 
 function money(n: number, devise: "USD" | "CDF") {
   return formatMontantDevise(n, devise);
+}
+
+function TableauRapport({
+  titre,
+  lignes,
+  totalUsd,
+  totalCdf,
+}: {
+  titre: string;
+  lignes: LigneRapportCloture[];
+  totalUsd: number;
+  totalCdf: number;
+}) {
+  const tri = useTriTableau(lignes, (l, cle) => {
+    switch (cle) {
+      case "code":
+        return l.code;
+      case "libelle":
+        return l.libelle;
+      case "budgetUsd":
+        return l.budgetUsd;
+      case "realiseUsd":
+        return l.realiseUsd;
+      case "budgetCdf":
+        return l.budgetCdf;
+      case "realiseCdf":
+        return l.realiseCdf;
+      default:
+        return "";
+    }
+  });
+  return (
+    <>
+      <h3>{titre}</h3>
+      <table className="table">
+        <thead>
+          <tr>
+            <ThTri cle="code" tri={tri.tri} onTri={tri.changerTri}>Code</ThTri>
+            <ThTri cle="libelle" tri={tri.tri} onTri={tri.changerTri}>Libellé</ThTri>
+            <ThTri cle="budgetUsd" tri={tri.tri} onTri={tri.changerTri} className="num">Budget USD</ThTri>
+            <ThTri cle="realiseUsd" tri={tri.tri} onTri={tri.changerTri} className="num">Réalisé USD</ThTri>
+            <ThTri cle="budgetCdf" tri={tri.tri} onTri={tri.changerTri} className="num">Budget CDF</ThTri>
+            <ThTri cle="realiseCdf" tri={tri.tri} onTri={tri.changerTri} className="num">Réalisé CDF</ThTri>
+          </tr>
+        </thead>
+        <tbody>
+          {tri.lignesTriees.map((l, i) => (
+            <tr key={`${l.code}-${l.libelle}-${i}`}>
+              <td>{l.code || "—"}</td>
+              <td>{l.libelle}</td>
+              <td className="num">{money(l.budgetUsd, "USD")}</td>
+              <td className="num">{money(l.realiseUsd, "USD")}</td>
+              <td className="num">{money(l.budgetCdf, "CDF")}</td>
+              <td className="num">{money(l.realiseCdf, "CDF")}</td>
+            </tr>
+          ))}
+          <tr>
+            <td />
+            <td>
+              <strong>Total</strong>
+            </td>
+            <td className="num">{money(0, "USD")}</td>
+            <td className="num">
+              <strong>{money(totalUsd, "USD")}</strong>
+            </td>
+            <td className="num">{money(0, "CDF")}</td>
+            <td className="num">
+              <strong>{money(totalCdf, "CDF")}</strong>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </>
+  );
 }
 
 export function ClotureProjetClient({
@@ -33,6 +116,15 @@ export function ClotureProjetClient({
     initial.projet?.dateCloture || initial.projet?.dateFin || ""
   );
   const [confirmation, setConfirmation] = useState("");
+  const [choix, setChoix] = useState<ChoixFondsCloture | "">(
+    initial.clotureEnregistree?.choixFonds || ""
+  );
+  const [accordBailleur, setAccordBailleur] = useState(
+    initial.clotureEnregistree?.accordBailleur || ""
+  );
+  const [projetCibleId, setProjetCibleId] = useState(
+    initial.clotureEnregistree?.projetCibleId || ""
+  );
   const [erreur, setErreur] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -66,20 +158,23 @@ export function ClotureProjetClient({
         return "";
     }
   });
-  const triPieces = useTriTableau(etat.piecesProposees, (p, cle) => {
-    switch (cle) {
-      case "devise":
-        return p.devise === "USD" ? 0 : 1;
-      case "debit":
-        return p.debitNumero;
-      case "credit":
-        return p.creditNumero;
-      case "montant":
-        return p.montant;
-      default:
-        return "";
-    }
-  });
+
+  const piecesApercu = useMemo(() => {
+    if (!etat.projet || !choix) return [];
+    return construirePiecesChoixFonds({
+      choix,
+      fondsNonConsommes: etat.fondsNonConsommes,
+      tresorerie: etat.tresorerie,
+      projetSourceId: etat.projet.id,
+      projetCibleId,
+    }).pieces;
+  }, [choix, etat, projetCibleId]);
+
+  const csvLignes = useMemo(() => {
+    if (!etat.rapport) return [];
+    const brut = csvRapportExecutionCloture(etat.rapport).split("\r\n");
+    return brut.slice(1).map((l) => l.split(";"));
+  }, [etat.rapport]);
 
   async function charger(id: string, date: string) {
     const res = await fetch(
@@ -87,7 +182,12 @@ export function ClotureProjetClient({
       { credentials: "include" }
     );
     const data = await res.json().catch(() => ({}));
-    if (data.etat) setEtat(data.etat);
+    if (data.etat) {
+      setEtat(data.etat);
+      setChoix(data.etat.clotureEnregistree?.choixFonds || "");
+      setAccordBailleur(data.etat.clotureEnregistree?.accordBailleur || "");
+      setProjetCibleId(data.etat.clotureEnregistree?.projetCibleId || "");
+    }
   }
 
   async function soumettre(e: FormEvent) {
@@ -104,6 +204,9 @@ export function ClotureProjetClient({
           axeProjetId: projetId,
           dateCloture,
           confirmation,
+          choixFonds: etat.reliquat.aReliquat ? choix : "",
+          accordBailleur,
+          projetCibleId,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -118,9 +221,12 @@ export function ClotureProjetClient({
     }
   }
 
+  const rapport = etat.rapport;
+  const besoinChoix = Boolean(etat.projet && !etat.projet.clos && etat.reliquat.aReliquat);
+
   return (
     <>
-      <div className="panel">
+      <div className="panel no-print">
         <label>
           Projet{" "}
           <select
@@ -168,7 +274,57 @@ export function ClotureProjetClient({
         ))}
       </div>
 
-      <div className="panel">
+      {rapport ? (
+        <div className="panel" id="rapport-cloture-projet">
+          <h2>{rapport.titre}</h2>
+          <p>
+            {rapport.projetCode} — {rapport.projetLibelle} · clôture{" "}
+            {rapport.dateCloture || dateCloture}
+          </p>
+          <p className="muted">
+            Montants natifs, USD puis CDF. Aucune conversion. Les zéros
+            s’affichent 0,00 avec la devise.
+          </p>
+          <p className="no-print">
+            <BoutonImprimer label="Imprimer le rapport" />{" "}
+            <BoutonCsv
+              label="Exporter le rapport CSV"
+              nomFichier={`cloture-${rapport.projetCode}-execution.csv`}
+              entetes={[
+                "section",
+                "code",
+                "libelle",
+                "budget_usd",
+                "realise_usd",
+                "budget_cdf",
+                "realise_cdf",
+              ]}
+              lignes={csvLignes}
+            />
+          </p>
+          <TableauRapport
+            titre="Produits"
+            lignes={rapport.produits}
+            totalUsd={rapport.totalProduitsUsd}
+            totalCdf={rapport.totalProduitsCdf}
+          />
+          <TableauRapport
+            titre="Dépenses"
+            lignes={rapport.depenses}
+            totalUsd={rapport.totalDepensesUsd}
+            totalCdf={rapport.totalDepensesCdf}
+          />
+          <p>
+            Fonds non utilisés :{" "}
+            {formatPaireMontants(
+              rapport.fondsNonUtilisesUsd,
+              rapport.fondsNonUtilisesCdf
+            )}
+          </p>
+        </div>
+      ) : null}
+
+      <div className="panel no-print">
         <h2>Soldes du projet</h2>
         <table className="table">
           <thead>
@@ -201,8 +357,8 @@ export function ClotureProjetClient({
         </table>
       </div>
 
-      <div className="panel">
-        <h2>Fonds non consommés</h2>
+      <div className="panel no-print">
+        <h2>Fonds non utilisés</h2>
         <table className="table">
           <thead>
             <tr>
@@ -222,45 +378,117 @@ export function ClotureProjetClient({
           </tbody>
         </table>
         <p>
+          Reliquat : {formatPaireMontants(etat.reliquat.usd, etat.reliquat.cdf)}
+        </p>
+        <p>
           Engagements ouverts : {money(etat.engagements.usd, "USD")} ·{" "}
           {money(etat.engagements.cdf, "CDF")}
         </p>
       </div>
 
-      <div className="panel">
-        <h2>Pièces proposées</h2>
-        <p className="muted">
-          Chaque pièce équilibre une seule devise. Rien n’est converti. Les
-          pièces sont écrites dans le journal OD, même canal que la Saisie des
-          écritures.
-        </p>
-        <table className="table">
-          <thead>
-            <tr>
-              <ThTri cle="devise" tri={triPieces.tri} onTri={triPieces.changerTri}>Devise</ThTri>
-              <ThTri cle="debit" tri={triPieces.tri} onTri={triPieces.changerTri}>Débit</ThTri>
-              <ThTri cle="credit" tri={triPieces.tri} onTri={triPieces.changerTri}>Crédit</ThTri>
-              <ThTri cle="montant" tri={triPieces.tri} onTri={triPieces.changerTri} className="num">Montant</ThTri>
-            </tr>
-          </thead>
-          <tbody>
-            {triPieces.lignesTriees.map((p) => (
-              <tr key={`${p.debitNumero}-${p.devise}`}>
-                <td>{p.devise}</td>
-                <td>{p.debitNumero}</td>
-                <td>{p.creditNumero}</td>
-                <td className="num">{money(p.montant, p.devise)}</td>
-              </tr>
+      <div className="panel no-print">
+        <h2>Sort des fonds non utilisés</h2>
+        {etat.projet?.clos ? (
+          etat.clotureEnregistree?.choixFonds ? (
+            <p>
+              Choix enregistré :{" "}
+              {
+                CHOIX_FONDS_CLOTURE.find(
+                  (c) => c.id === etat.clotureEnregistree?.choixFonds
+                )?.libelle
+              }
+              {etat.clotureEnregistree.accordBailleur
+                ? ` · accord du bailleur : ${etat.clotureEnregistree.accordBailleur}`
+                : ""}
+            </p>
+          ) : (
+            <p>
+              Aucun fonds non utilisé. {money(0, "USD")} · {money(0, "CDF")}.
+              Aucun choix n’était exigé.
+            </p>
+          )
+        ) : besoinChoix ? (
+          <>
+            <p>
+              Le rapport est produit. L’ordonnateur choisit ensuite le sort des
+              fonds non utilisés.
+            </p>
+            {CHOIX_FONDS_CLOTURE.map((c) => (
+              <label key={c.id} style={{ display: "block", margin: "0.35rem 0" }}>
+                <input
+                  type="radio"
+                  name="choix-fonds"
+                  checked={choix === c.id}
+                  onChange={() => setChoix(c.id)}
+                />{" "}
+                {c.libelle}
+              </label>
             ))}
-            {etat.piecesProposees.length === 0 ? (
-              <tr>
-                <td colSpan={4}>
-                  Aucun fonds non consommé. {money(0, "USD")} · {money(0, "CDF")}
-                </td>
-              </tr>
+            {choix === "fonds_propres" ? (
+              <label style={{ display: "block", marginTop: "0.75rem" }}>
+                Accord du bailleur (obligatoire)
+                <input
+                  value={accordBailleur}
+                  onChange={(e) => setAccordBailleur(e.target.value)}
+                  placeholder="Référence de l’accord"
+                />
+              </label>
             ) : null}
-          </tbody>
-        </table>
+            {choix === "transfert_projet" ? (
+              <label style={{ display: "block", marginTop: "0.75rem" }}>
+                Projet destinataire
+                <select
+                  value={projetCibleId}
+                  onChange={(e) => setProjetCibleId(e.target.value)}
+                >
+                  <option value="">Choisir un projet ouvert</option>
+                  {etat.projetsCibles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} — {p.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {choix ? (
+              <table className="table" style={{ marginTop: "0.75rem" }}>
+                <thead>
+                  <tr>
+                    <th>Devise</th>
+                    <th>Débit</th>
+                    <th>Crédit</th>
+                    <th className="num">Montant</th>
+                    <th>Libellé</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {piecesApercu.map((p, i) => (
+                    <tr key={`${p.libelle}-${i}`}>
+                      <td>{p.devise}</td>
+                      <td>{p.debitNumero}</td>
+                      <td>{p.creditNumero}</td>
+                      <td className="num">{money(p.montant, p.devise)}</td>
+                      <td>{p.libelle}</td>
+                    </tr>
+                  ))}
+                  {piecesApercu.length === 0 ? (
+                    <tr>
+                      <td colSpan={5}>
+                        Aucune pièce. {money(0, "USD")} · {money(0, "CDF")}
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            ) : null}
+          </>
+        ) : (
+          <p>
+            Aucun fonds non utilisé. {money(0, "USD")} · {money(0, "CDF")}. Le
+            rapport reste produit. Aucun choix n’est exigé.
+          </p>
+        )}
+
         {canClose && etat.projet && !etat.projet.clos ? (
           <form onSubmit={soumettre}>
             <label>
