@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.108 — 22 déc. 2026
+- Une dépense ou un règlement dans une devise, alors que la trésorerie ou les fonds projet sont dans l’autre, ouvre tout seul les positions 478100 / 478200 au taux admin. L’utilisateur n’a plus à choisir le mode pour que la pièce passe.
+- Le plafond des fonds projet ne convertit plus en contrevaleur CDF. Une dépense USD exige des fonds USD reçus ; une dépense CDF exige des fonds CDF reçus. Après le change ouvert sur la pièce, le contrôle porte sur la devise réellement décaissée.
+- Les disponibles affichés restent natifs. Part du web 0.1.107. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.107 — 22 déc. 2026
 - Le cycle du projet est regroupé dans Paramètres → Projets : dates, préparation, prorogation, suivi et clôture de projet.
 - L’entrée séparée « Clôture de projet » est retirée du menu Saisie. L’ancienne adresse `/cloture-projet` ouvre Projets.

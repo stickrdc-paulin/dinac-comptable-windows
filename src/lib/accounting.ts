@@ -53,6 +53,10 @@ import {
   impactPieceFondsProjet,
   messageFondsProjetInsuffisants,
 } from "./projet-fonds";
+import {
+  montantsReglementAuto,
+  ouvrirChangeSurPiece,
+} from "./change-auto";
 
 function isChargeAmortNumero(numero: string) {
   return /^68/.test(String(numero || "")) || /^69/.test(String(numero || ""));
@@ -215,6 +219,49 @@ export async function createEcritureEquilibree(input: {
     }
 
     let lignesSource = input.lignes;
+    const ids478Auto = await q<{ id: string; numero: string }>(
+      `SELECT id, numero FROM comptes
+       WHERE numero IN ('478100', '478200') AND actif = TRUE`
+    );
+    const id478100Auto = ids478Auto.rows.find((c) => c.numero === "478100")?.id;
+    const id478200Auto = ids478Auto.rows.find((c) => c.numero === "478200")?.id;
+
+    async function soldesTresoCompte(compteId: string) {
+      const soldes = await q<{ devise: string; solde: string }>(
+        `SELECT COALESCE(NULLIF(l.devise, ''), 'CDF') AS devise,
+                (
+                  COALESCE(SUM(CASE WHEN e.id IS NULL THEN 0 ELSE l.debit END), 0)
+                  - COALESCE(SUM(CASE WHEN e.id IS NULL THEN 0 ELSE l.credit END), 0)
+                )::text AS solde
+         FROM comptes c
+         LEFT JOIN lignes_ecriture l ON l.compte_id = c.id
+         LEFT JOIN ecritures e ON e.id = l.ecriture_id AND e.exercice_id = $1
+         WHERE c.id = $2
+         GROUP BY COALESCE(NULLIF(l.devise, ''), 'CDF')`,
+        [ex.id, compteId]
+      );
+      let cdf = 0;
+      let usd = 0;
+      for (const row of soldes.rows) {
+        if (normalizeDevise(row.devise) === "USD") usd = Number(row.solde || 0);
+        else cdf = Number(row.solde || 0);
+      }
+      return { cdf, usd };
+    }
+
+    async function disponiblesProjetPiece() {
+      if (!input.axeProjetId) {
+        return { cdf: 0, usd: 0, controler: false };
+      }
+      const soldes = await getSoldesFondsParProjets(ex.id);
+      const natif = soldes[input.axeProjetId]?.natif;
+      return {
+        cdf: Number(natif?.disponibleCdf || 0),
+        usd: Number(natif?.disponibleUsd || 0),
+        controler: true,
+      };
+    }
+
     if (input.ecritureReglement) {
       if (!input.reglement) throw new Error("REGLEMENT_INCOMPLET");
       const tauxDir = await getTauxDirectionUsd(dateEcriture);
@@ -241,23 +288,45 @@ export async function createEcritureEquilibree(input: {
       ) {
         throw new Error("COMPTE_HORS_PLAN");
       }
-      const ids478 = await q<{ id: string; numero: string }>(
-        `SELECT id, numero FROM comptes
-         WHERE numero IN ('478100', '478200') AND actif = TRUE`
-      );
-      const id478100 = ids478.rows.find((c) => c.numero === "478100")?.id;
-      const id478200 = ids478.rows.find((c) => c.numero === "478200")?.id;
-      if (!id478100 || !id478200) throw new Error("COMPTES_CHANGE_MANQUANTS");
+      if (!id478100Auto || !id478200Auto) throw new Error("COMPTES_CHANGE_MANQUANTS");
+      let montantCdf = Number(input.reglement.montantCdf || 0);
+      let montantUsd = Number(input.reglement.montantUsd || 0);
+      const memeDeviseReglement =
+        (input.reglement.deviseObligation === "CDF" && !(montantUsd > 0.009)) ||
+        (input.reglement.deviseObligation === "USD" && !(montantCdf > 0.009));
+      if (input.reglement.sens === "PAIEMENT" && memeDeviseReglement) {
+        const soldesTreso = await soldesTresoCompte(input.reglement.compteTresoId);
+        const projet = await disponiblesProjetPiece();
+        const contre = await q<{ classe: number }>(
+          `SELECT classe FROM comptes WHERE id = $1`,
+          [input.reglement.compteContrepartieId]
+        );
+        const classeContre = Number(contre.rows[0]?.classe || 0);
+        const choisi = montantsReglementAuto({
+          sens: "PAIEMENT",
+          deviseObligation: input.reglement.deviseObligation,
+          montantObligation: input.reglement.montantObligation,
+          tauxDirectionUsd: tauxDir,
+          soldeTresoCdf: soldesTreso.cdf,
+          soldeTresoUsd: soldesTreso.usd,
+          disponibleProjetCdf: projet.cdf,
+          disponibleProjetUsd: projet.usd,
+          controlerFondsProjet:
+            projet.controler && (classeContre === 2 || classeContre === 6),
+        });
+        montantCdf = choisi.montantCdf;
+        montantUsd = choisi.montantUsd;
+      }
       const built = buildLignesReglement({
         compteContrepartieId: input.reglement.compteContrepartieId,
         compteTresoId: input.reglement.compteTresoId,
-        compteChangeUsdId: id478100,
-        compteChangeCdfId: id478200,
+        compteChangeUsdId: id478100Auto,
+        compteChangeCdfId: id478200Auto,
         sens: input.reglement.sens,
         montantObligation: input.reglement.montantObligation,
         deviseObligation: input.reglement.deviseObligation,
-        montantCdf: input.reglement.montantCdf,
-        montantUsd: input.reglement.montantUsd,
+        montantCdf,
+        montantUsd,
         tauxDirectionUsd: tauxDir,
         libelle: input.libelle,
       });
@@ -316,8 +385,8 @@ export async function createEcritureEquilibree(input: {
       }
     }
 
-    const compteIds = [...new Set(lignesResolues.map((l) => l.compteId))];
-    const comptesRes = await q<{
+    let compteIds = [...new Set(lignesResolues.map((l) => l.compteId))];
+    let comptesRes = await q<{
       id: string;
       numero: string;
       libelle: string;
@@ -334,7 +403,7 @@ export async function createEcritureEquilibree(input: {
        FROM comptes WHERE id = ANY($1::uuid[])`,
       [compteIds]
     );
-    const comptesById = new Map(comptesRes.rows.map((c) => [c.id, c]));
+    let comptesById = new Map(comptesRes.rows.map((c) => [c.id, c]));
     if (
       !compteIds.length ||
       compteIds.some((id) => !id) ||
@@ -364,24 +433,31 @@ export async function createEcritureEquilibree(input: {
     });
     let tauxAchatUsdJour = 0;
     let tauxDirectionUsdJour = 0;
-    if (needsUsdTaux || input.ecritureChange || input.ecritureReglement) {
+    if (
+      needsUsdTaux ||
+      input.ecritureChange ||
+      input.ecritureReglement ||
+      !input.reportsAnouveau
+    ) {
       const t = await getTauxAchatUsd(dateEcriture);
-      if (!(t && t > 0)) throw new Error("TAUX_MANQUANT");
-      tauxAchatUsdJour = t;
+      if (t && t > 0) tauxAchatUsdJour = t;
+      else if (needsUsdTaux || input.ecritureChange || input.ecritureReglement) {
+        throw new Error("TAUX_MANQUANT");
+      }
     }
     if (input.ecritureChange) {
       const tv = await getTauxVenteUsd(dateEcriture);
       if (!(tv && tv > 0)) throw new Error("TAUX_MANQUANT");
     }
-    if (input.ecritureReglement) {
+    if (input.ecritureReglement || !input.reportsAnouveau) {
       const td = await getTauxDirectionUsd(dateEcriture);
-      if (!(td && td > 0)) throw new Error("TAUX_MANQUANT");
-      tauxDirectionUsdJour = td;
+      if (td && td > 0) tauxDirectionUsdJour = td;
+      else if (input.ecritureReglement) throw new Error("TAUX_MANQUANT");
     }
 
     // Enrichir devise / taux_cdf. La devise de la ligne / de la pièce décide.
     // Un numéro de compte porte CDF et USD ; pas de conversion automatique.
-    const lignesEnrichies: LigneSaisie[] = lignesResolues.map((l) => {
+    let lignesEnrichies: LigneSaisie[] = lignesResolues.map((l) => {
       const c = comptesById.get(l.compteId);
       const devise = c
         ? deviseLigneEffective(l.devise || l.devise_saisie, c)
@@ -403,6 +479,94 @@ export async function createEcritureEquilibree(input: {
         devise_saisie: l.devise_saisie || devise,
       };
     });
+
+    if (
+      !input.ecritureChange &&
+      !input.ecritureReglement &&
+      !input.reportsAnouveau &&
+      !input.reevaluationDevises &&
+      id478100Auto &&
+      id478200Auto &&
+      tauxDirectionUsdJour > 0
+    ) {
+      const comptesMeta = new Map(
+        [...comptesById.entries()].map(([id, c]) => [
+          id,
+          { id, numero: c.numero, classe: Number(c.classe) },
+        ])
+      );
+      const treso = lignesEnrichies.find((l) => {
+        const c = comptesById.get(l.compteId);
+        return c && isCompteTresoMultiDevise(c);
+      });
+      const soldesTreso = treso
+        ? await soldesTresoCompte(treso.compteId)
+        : { cdf: 0, usd: 0 };
+      const projet = await disponiblesProjetPiece();
+      const ouvert = ouvrirChangeSurPiece({
+        lignes: lignesEnrichies,
+        comptesById: comptesMeta,
+        compteChangeUsdId: id478100Auto,
+        compteChangeCdfId: id478200Auto,
+        tauxDirectionUsd: tauxDirectionUsdJour,
+        soldeTresoCdf: soldesTreso.cdf,
+        soldeTresoUsd: soldesTreso.usd,
+        disponibleProjetCdf: projet.cdf,
+        disponibleProjetUsd: projet.usd,
+        libelle: input.libelle,
+      });
+      if (ouvert.ouvert) {
+        lignesEnrichies = ouvert.lignes.map((l) => ({
+          compteId: l.compteId,
+          libelle: l.libelle,
+          debit: l.debit,
+          credit: l.credit,
+          devise: l.devise,
+          taux_cdf:
+            normalizeDevise(l.devise || "CDF") === "USD"
+              ? tauxDirectionUsdJour
+              : 1,
+          montant_saisi: l.montant_saisi,
+          devise_saisie: l.devise_saisie,
+          tiersId: l.tiersId,
+          axeProjetId: l.axeProjetId,
+          budgetLigneId: l.budgetLigneId,
+        }));
+        compteIds = [...new Set(lignesEnrichies.map((l) => l.compteId))];
+        comptesRes = await q<{
+          id: string;
+          numero: string;
+          libelle: string;
+          actif: boolean;
+          autorise_saisie: boolean;
+          type_compte: string;
+          classe: number;
+          devise: string | null;
+          sens_solde: string;
+        }>(
+          `SELECT id, numero, libelle, actif, autorise_saisie, type_compte, classe,
+                  devise,
+                  COALESCE(sens_solde, 'debiteur') AS sens_solde
+           FROM comptes WHERE id = ANY($1::uuid[])`,
+          [compteIds]
+        );
+        comptesById = new Map(comptesRes.rows.map((c) => [c.id, c]));
+        if (
+          compteIds.some((id) => !id) ||
+          comptesRes.rows.length !== compteIds.length
+        ) {
+          throw new Error("COMPTE_HORS_PLAN");
+        }
+        if (
+          lignesEnrichies.some(
+            (l) => normalizeDevise(l.devise || "CDF") === "USD"
+          ) &&
+          !(tauxAchatUsdJour > 0)
+        ) {
+          throw new Error("TAUX_MANQUANT");
+        }
+      }
+    }
 
     if (!input.reevaluationDevises && !input.reportsAnouveau) {
       const dejaReeval = await q<{ id: string }>(
@@ -596,6 +760,7 @@ export async function createEcritureEquilibree(input: {
         compteId: l.compteId,
         debit: Number(l.debit || 0),
         credit: Number(l.credit || 0),
+        devise: l.devise,
         taux_cdf: Number(l.taux_cdf || 1),
         axeProjetId: input.axeProjetId || null,
       })),
