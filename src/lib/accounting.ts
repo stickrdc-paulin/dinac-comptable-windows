@@ -19,7 +19,8 @@ import {
   validateEcritureSycebnl,
 } from "./sycebnl-rules.js";
 import { savePieceJointeLocale } from "./pieces";
-import { refusOperationDiverse } from "./saisie-journal";
+import { refusAchatCredit, refusOperationDiverse } from "./saisie-journal";
+import { pieceEstAchatCredit } from "./achat-credit-echeance";
 import {
   getTauxAchatUsd,
   getTauxDirectionUsd,
@@ -480,7 +481,19 @@ export async function createEcritureEquilibree(input: {
       };
     });
 
+    const comptesAchat = comptesRes.rows.map((c) => ({
+      id: c.id,
+      numero: c.numero,
+      classe: Number(c.classe),
+    }));
+    const achatCredit = pieceEstAchatCredit(lignesEnrichies, comptesAchat);
+    if (achatCredit) {
+      const refusAchat = refusAchatCredit(lignesEnrichies, comptesAchat);
+      if (refusAchat) throw new Error(refusAchat);
+    }
+
     if (
+      !achatCredit &&
       !input.ecritureChange &&
       !input.ecritureReglement &&
       !input.reportsAnouveau &&

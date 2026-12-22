@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.109 — 22 déc. 2026
+- Réunit la liaison ligne budgétaire / comptes et le change automatique avec plafond natif des fonds projet.
+- L’achat à crédit refuse une ligne incompatible, une pièce mixte, un projet sans fonds reçus dans la devise de la charge, une dépense hors période et un projet clos. Il n’ouvre pas de change : ce n’est pas une sortie de trésorerie.
+- Le règlement ultérieur garde la ligne de l’achat. Le change s’ouvre seulement si la trésorerie de la même devise ne peut pas sortir. Le plafond projet s’applique à la validation dans les livres, y compris après le brouillard.
+- Part des branches 0.1.108. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.108 — 22 déc. 2026
 - À la saisie, au brouillard, à la validation, au lot et à la sync, chaque charge, immobilisation ou produit de la pièce doit porter le préfixe de la ligne budgétaire choisie. Une pièce mixte 601 et 641 sur ACH est refusée. Même règle pour une ressource et pour une dépense.
 - La trésorerie de classe 5 et la contrepartie de règlement déjà prévue peuvent accompagner. Le paiement 401/521 d’un achat à crédit déjà saisi sur ACH reste possible.

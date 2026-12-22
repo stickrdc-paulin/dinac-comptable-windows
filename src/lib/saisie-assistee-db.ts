@@ -368,9 +368,24 @@ export async function validerBrouillard(
           )
         ).rows
       : [];
-    if (pieceEstAchatCredit(lignes, comptesAchat) && !row.date_echeance) {
-      throw new Error(refusDateEcheanceAchat("") || "La date d’échéance est obligatoire pour un achat à crédit.");
+    if (pieceEstAchatCredit(lignes, comptesAchat)) {
+      const refusAchat = refusAchatCredit(lignes, comptesAchat);
+      if (refusAchat) throw new Error(refusAchat);
+      if (!row.date_echeance) {
+        throw new Error(refusDateEcheanceAchat("") || "La date d’échéance est obligatoire pour un achat à crédit.");
+      }
     }
+    await assertEcriturePeriodeProjet({
+      axeProjetId: row.axe_projet_id,
+      dateEcriture: row.date_ecriture,
+      budgetLigneId: row.budget_ligne_id,
+      lignes: lignes.map((l) => ({
+        compteId: l.compteId,
+        debit: Number(l.debit || 0),
+        credit: Number(l.credit || 0),
+        axeProjetId: l.axeProjetId,
+      })),
+    });
     await assertLigneBudgetSaisie({
       axeProjetId: row.axe_projet_id || undefined,
       budgetLigneId: row.budget_ligne_id || undefined,
