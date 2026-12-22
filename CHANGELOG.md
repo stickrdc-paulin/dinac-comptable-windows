@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.105 — 22 déc. 2026
+- Menu Consultation → Statistiques et évolutions : graphiques et tableaux pour l’évaluation de projet (ressources reçues, dépenses, fonds disponibles, exécution budgétaire).
+- Tout sort des écritures comptabilisées ; USD puis CDF natifs, montants 0,00 avec la devise ; filtres exercice / période / projet ; tableaux triables par clic sur le titre de colonne.
+- Part du web 0.1.104. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.104 — 21 déc. 2026
 - Chaque projet a une date d’ouverture, un début de préparation, un début d’exécution et une date de fin. La préparation commence au plus tôt à l’ouverture et se termine au début d’exécution.
 - Avant le début d’exécution, les fonds peuvent être reçus. Seules les dépenses de préparation sont permises. Une dépense d’exécution est refusée. À partir du début d’exécution, les dépenses de préparation sont refusées et les dépenses d’exécution sont permises dans la période du projet.
