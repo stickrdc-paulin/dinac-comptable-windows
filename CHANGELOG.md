@@ -23,6 +23,7 @@ Aucune fusion vers `main` sans accord.
 - Le SMIG bloque la validation et l’ordre s’il n’est pas saisi, ou si le taux direction manque alors que les devises diffèrent.
 - Un modèle, un abonnement ou un lot sans ligne budgétaire n’entre plus au brouillard. Le dépassement de budget reste une alerte.
 - Les échéances et les salaires du suivi suivent les projets affectés, hors administrateur. Une fiche à salaire de base nul est refusée comme sous le SMIG.
+- Un salaire sans échéance liée reste dans les rappels du compte autorisé s’il est rattaché au projet de la fiche ou de l’ordre. Sans projet, l’administrateur le voit et l’écran dit qu’il manque le projet. La liste des tiers de l’écran des échéances suit les projets affectés, hors administrateur.
 - Part de la 0.1.111. `main` n’est pas fusionné. Rien n’est publié.
 
 ### 0.1.111 — 22 déc. 2026

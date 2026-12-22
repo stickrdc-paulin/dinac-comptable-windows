@@ -49,6 +49,7 @@ type Agent = {
   indemnite_transport?: string | null;
   jours_ouvrables_defaut?: number;
   devise?: string | null;
+  axe_projet_id?: string | null;
 };
 
 type Paiement = {
@@ -180,6 +181,7 @@ function agentNums(a: Agent) {
 export function RhClient({
   agents: initialAgents,
   paiements,
+  axes = [],
   bareme: initialBareme,
   smig,
   periode,
@@ -398,6 +400,7 @@ export function RhClient({
         telephone: fd.get("telephone") || null,
         fonction: fd.get("fonction") || null,
         departement: fd.get("departement") || null,
+        axeProjetId: fd.get("axeProjetId") || null,
         salaireBaseJour: fd.get("salaireBaseJour") || null,
         salaireBaseMois: fd.get("salaireBaseMois") || null,
         indemniteLogement: fd.get("indemniteLogement") || 0,
@@ -433,6 +436,7 @@ export function RhClient({
         telephone: fd.get("telephone") || null,
         fonction: fd.get("fonction") || null,
         departement: fd.get("departement") || null,
+        axeProjetId: fd.get("axeProjetId") || null,
         baremeId: ficheBaremeId || null,
         salaireBaseJour: ficheBaseJour ? Number(ficheBaseJour) : null,
         salaireBaseMois: ficheBaseMois ? Number(ficheBaseMois) : null,
@@ -699,6 +703,19 @@ export function RhClient({
               <input name="departement" placeholder="ex. Finance" />
             </label>
             <label>
+              Projet
+              <select name="axeProjetId" defaultValue="">
+                <option value="">Sans projet</option>
+                {axes
+                  .filter((a) => a.type_axe === "projet")
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.code} — {a.libelle}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
               Salaire base / jour
               <input name="salaireBaseJour" type="number" step="0.01" min="0" placeholder="manuel" />
             </label>
@@ -768,6 +785,23 @@ export function RhClient({
                 <label>
                   Département
                   <input name="departement" defaultValue={fiche.departement || ""} key={`d-${fiche.id}`} />
+                </label>
+                <label>
+                  Projet
+                  <select
+                    name="axeProjetId"
+                    defaultValue={fiche.axe_projet_id || ""}
+                    key={`p-${fiche.id}`}
+                  >
+                    <option value="">Sans projet</option>
+                    {axes
+                      .filter((a) => a.type_axe === "projet")
+                      .map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.code} — {a.libelle}
+                        </option>
+                      ))}
+                  </select>
                 </label>
                 <label>
                   Échelon barème

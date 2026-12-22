@@ -15,6 +15,7 @@ export {
   filtrerBrouillardPourProjets,
   projetAutorise,
   roleLimiteAuxProjets,
+  salaireSuiviVisible,
   sqlLigneProjetAutorise,
   sqlPieceProjetAutorise,
 } from "./droits-projets-regles";

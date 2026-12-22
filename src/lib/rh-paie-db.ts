@@ -569,11 +569,38 @@ export async function controlerEtablirOrdre(periode: string, userId: string) {
   if (motifs.length) {
     return { ok: false, motifs, fonds, ordre: null };
   }
+  const projetsOrdre = await query<{ axe_projet_id: string | null }>(
+    `SELECT DISTINCT COALESCE(p.axe_projet_id, a.axe_projet_id)::text AS axe_projet_id
+     FROM rh_paiements p
+     JOIN rh_agents a ON a.id = p.agent_id
+     WHERE p.periode = $1 AND p.type_element = 'salaire' AND p.statut <> 'annule'`,
+    [periode]
+  );
+  const projetsUniques = [
+    ...new Set(
+      projetsOrdre.rows
+        .map((r) => String(r.axe_projet_id || "").trim())
+        .filter(Boolean)
+    ),
+  ];
+  const projetOrdre =
+    projetsOrdre.rows.length > 0 &&
+    projetsOrdre.rows.every((r) => r.axe_projet_id) &&
+    projetsUniques.length === 1
+      ? projetsUniques[0]
+      : null;
   const ins = await query(
-    `INSERT INTO rh_ordres_paiement (periode, total_usd, total_cdf, statut, lignes, cree_par)
-     VALUES ($1, $2, $3, 'envoye', $4::jsonb, $5)
+    `INSERT INTO rh_ordres_paiement (periode, total_usd, total_cdf, statut, lignes, cree_par, axe_projet_id)
+     VALUES ($1, $2, $3, 'envoye', $4::jsonb, $5, $6)
      RETURNING id, periode, total_usd::text, total_cdf::text, statut, lignes, cree_le::text`,
-    [periode, roundMoney(totalUsd), roundMoney(totalCdf), JSON.stringify(lignes), userId]
+    [
+      periode,
+      roundMoney(totalUsd),
+      roundMoney(totalCdf),
+      JSON.stringify(lignes),
+      userId,
+      projetOrdre,
+    ]
   );
   return { ok: true, motifs: [], fonds, ordre: ins.rows[0] };
 }

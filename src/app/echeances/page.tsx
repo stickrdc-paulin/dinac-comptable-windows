@@ -141,6 +141,7 @@ export default async function EcheancesPage() {
   for (const s of suivi.salaires) {
     if (s.suiviLibelle !== "En retard" && s.suiviLibelle !== "Dû") continue;
     const jours = s.dateEcheance ? joursRetardEcheance(s.dateEcheance, jour) : 0;
+    const projetSalaire = s.axe_projet_id ? parProjet.get(s.axe_projet_id) : undefined;
     retards.push({
       origine: "salaire",
       origineId: s.id,
@@ -154,8 +155,12 @@ export default async function EcheancesPage() {
       dateEcheance: s.dateEcheance || "",
       jours,
       suiviLibelle: s.suiviLibelle,
-      projetId: null,
-      projetLibelle: "",
+      projetId: s.axe_projet_id,
+      projetLibelle: !s.axe_projet_id
+        ? "Il manque le projet."
+        : projetSalaire
+          ? `${projetSalaire.code} — ${projetSalaire.libelle}`
+          : "Il manque le projet.",
       budgetLigneId: null,
       budgetLibelle: "",
       suiviPaiement: false,

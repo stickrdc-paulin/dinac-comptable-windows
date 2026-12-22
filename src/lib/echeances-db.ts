@@ -5,6 +5,7 @@ import {
   ecritureVisiblePourProjets,
   idsProjetsRestriction,
   projetAutorise,
+  salaireSuiviVisible,
 } from "./droits-projets";
 import {
   aujourdhuiKinshasa,
@@ -123,16 +124,32 @@ function echeanceVisiblePourProjets(
   return ecritureVisiblePourProjets(projetsPiece.get(pieceId) || [], ids);
 }
 
+function projetUniqueEcriture(
+  lignes: { axe_projet_id: string | null }[] | undefined
+) {
+  const ids = [
+    ...new Set(
+      (lignes || [])
+        .map((l) => String(l.axe_projet_id || "").trim())
+        .filter(Boolean)
+    ),
+  ];
+  return ids.length === 1 ? ids[0] : null;
+}
+
 function salaireVisiblePourProjets(
   axeProjetId: string | null,
   ecritureId: string | null,
   ids: string[] | null,
   projetsPiece: Map<string, { axe_projet_id: string | null }[]>
 ) {
-  if (ids == null) return true;
-  if (axeProjetId) return projetAutorise(ids, axeProjetId);
-  if (!ecritureId) return false;
-  return ecritureVisiblePourProjets(projetsPiece.get(ecritureId) || [], ids);
+  if (axeProjetId) return salaireSuiviVisible(ids, axeProjetId);
+  if (ecritureId) {
+    return ids == null
+      ? true
+      : ecritureVisiblePourProjets(projetsPiece.get(ecritureId) || [], ids);
+  }
+  return salaireSuiviVisible(ids, null);
 }
 
 function montantsDepuisRow(r: EcheanceRow): EcheanceMontants {
@@ -213,12 +230,28 @@ export async function listEcheancesSuivi(exerciceId: string | null) {
     `SELECT p.id, p.libelle, p.montant::text, p.statut, p.date_prevue::text,
             a.nom AS agent_nom, p.ecriture_id::text,
             COALESCE(p.devise, a.devise, 'CDF') AS devise,
-            (
-              SELECT x.axe_projet_id::text
-              FROM echeances x
-              WHERE x.rh_paiement_id = p.id AND x.axe_projet_id IS NOT NULL
-              ORDER BY x.cree_le
-              LIMIT 1
+            COALESCE(
+              (
+                SELECT x.axe_projet_id::text
+                FROM echeances x
+                WHERE x.rh_paiement_id = p.id AND x.axe_projet_id IS NOT NULL
+                ORDER BY x.cree_le
+                LIMIT 1
+              ),
+              p.axe_projet_id::text,
+              a.axe_projet_id::text,
+              (
+                SELECT o.axe_projet_id::text
+                FROM rh_ordres_paiement o
+                WHERE o.axe_projet_id IS NOT NULL
+                  AND EXISTS (
+                    SELECT 1
+                    FROM jsonb_array_elements(o.lignes) ligne
+                    WHERE ligne->>'paiementId' = p.id::text
+                  )
+                ORDER BY o.cree_le DESC
+                LIMIT 1
+              )
             ) AS axe_projet_id
      FROM rh_paiements p
      JOIN rh_agents a ON a.id = p.agent_id
@@ -228,7 +261,13 @@ export async function listEcheancesSuivi(exerciceId: string | null) {
   const projetsSalaires = await projetsDesEcritures(
     rh.rows.filter((p) => !p.axe_projet_id).map((p) => p.ecriture_id || "")
   );
-  const salairesVisibles = rh.rows.filter((p) =>
+  const salairesResolus = rh.rows.map((p) => ({
+    ...p,
+    axe_projet_id:
+      p.axe_projet_id ||
+      projetUniqueEcriture(projetsSalaires.get(p.ecriture_id || "")),
+  }));
+  const salairesVisibles = salairesResolus.filter((p) =>
     salaireVisiblePourProjets(
       p.axe_projet_id,
       p.ecriture_id,
@@ -254,6 +293,7 @@ export async function listEcheancesSuivi(exerciceId: string | null) {
       suiviLibelle: libelleSuivi(suivi),
       statutRh: p.statut,
       porteAuBilan: !!p.ecriture_id,
+      axe_projet_id: p.axe_projet_id,
     };
   });
 

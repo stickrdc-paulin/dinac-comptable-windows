@@ -40,13 +40,15 @@ export default async function RhPage({
       indemnite_transport: string | null;
       jours_ouvrables_defaut: number;
       devise: string;
+      axe_projet_id: string | null;
     }>(
       `SELECT id, code, nom, type_agent, matricule, telephone, actif,
               fonction, departement, bareme_id,
               salaire_base_jour::text, salaire_base_mois::text,
               indemnite_logement::text, indemnite_transport::text,
               COALESCE(jours_ouvrables_defaut, 26) AS jours_ouvrables_defaut,
-              COALESCE(devise, 'CDF') AS devise
+              COALESCE(devise, 'CDF') AS devise,
+              axe_projet_id::text AS axe_projet_id
        FROM rh_agents
        ORDER BY code`
     ),

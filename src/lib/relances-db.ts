@@ -13,9 +13,28 @@ export type TiersRelance = {
 };
 
 export async function listTiersRelance(): Promise<TiersRelance[]> {
+  const projetsAutorises = await idsProjetsRestriction();
   const res = await query<TiersRelance>(
-    `SELECT id::text, code, nom, type_tiers, compte_id::text
-     FROM tiers WHERE actif = TRUE ORDER BY code`
+    `SELECT t.id::text, t.code, t.nom, t.type_tiers, t.compte_id::text
+     FROM tiers t
+     WHERE t.actif = TRUE
+       AND (
+         $1::uuid[] IS NULL
+         OR EXISTS (
+           SELECT 1 FROM lignes_ecriture l
+           WHERE (
+             l.tiers_id = t.id
+             OR (
+               t.compte_id IS NOT NULL
+               AND l.compte_id = t.compte_id
+               AND l.tiers_id IS NULL
+             )
+           )
+             AND l.axe_projet_id = ANY($1::uuid[])
+         )
+       )
+     ORDER BY t.code`,
+    [projetsAutorises]
   );
   return res.rows;
 }

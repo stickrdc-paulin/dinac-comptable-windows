@@ -57,6 +57,7 @@ type SalaireSuivi = {
   suiviLibelle: string;
   statutRh: string;
   porteAuBilan: boolean;
+  axe_projet_id?: string | null;
 };
 
 type BudgetSuivi = {
@@ -494,6 +495,7 @@ export function EcheancesClient({
               <li key={s.id}>
                 {s.suiviLibelle} — {s.libelle} · prévu {s.dateEcheance || "date à préciser"} ·{" "}
                 {formatMontantDevise(s.montant, s.devise)}
+                {s.axe_projet_id ? "" : " · Il manque le projet."}
               </li>
             ))}
           </ul>

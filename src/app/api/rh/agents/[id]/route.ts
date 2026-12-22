@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { canWriteRh } from "@/lib/roles";
 import { isRhAgentType } from "@/lib/rh";
 import { query } from "@/lib/db";
+import { assertProjetEcritureAutorise } from "@/lib/droits-projets";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { enregistrerHistoriqueBase } from "@/lib/rh-paie-db";
 import {
@@ -16,7 +17,8 @@ const AGENT_RETURNING = `id, code, nom, type_agent, matricule, telephone, actif,
   fonction, departement, bareme_id,
   salaire_base_jour::text, salaire_base_mois::text,
   indemnite_logement::text, indemnite_transport::text,
-  jours_ouvrables_defaut, COALESCE(devise, 'CDF') AS devise`;
+  jours_ouvrables_defaut, COALESCE(devise, 'CDF') AS devise,
+  axe_projet_id::text AS axe_projet_id`;
 
 export async function GET(
   _req: Request,
@@ -117,6 +119,10 @@ export async function PATCH(
         ? "USD"
         : "CDF"
       : undefined;
+  const axeProjetId =
+    body?.axeProjetId !== undefined || body?.axe_projet_id !== undefined
+      ? String(body?.axeProjetId || body?.axe_projet_id || "").trim() || null
+      : undefined;
 
   if (typeAgent != null && !isRhAgentType(typeAgent)) {
     return NextResponse.json({ erreur: "Type agent invalide." }, { status: 400 });
@@ -198,6 +204,23 @@ export async function PATCH(
     }
   }
 
+  if (axeProjetId) {
+    const projet = await query<{ id: string }>(
+      `SELECT id::text FROM axes_analytiques
+       WHERE id = $1 AND type_axe = 'projet' AND actif = TRUE`,
+      [axeProjetId]
+    );
+    if (!projet.rows[0]) {
+      return NextResponse.json({ erreur: "Projet introuvable." }, { status: 400 });
+    }
+    try {
+      await assertProjetEcritureAutorise(user.id, [axeProjetId]);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Projet non autorisé pour ce compte.";
+      return NextResponse.json({ erreur: msg }, { status: 403 });
+    }
+  }
+
   const res = await query(
     `UPDATE rh_agents
      SET nom = COALESCE($2, nom),
@@ -214,6 +237,7 @@ export async function PATCH(
          bareme_id = CASE WHEN $22::boolean THEN $23::uuid ELSE bareme_id END,
          actif = COALESCE($24, actif),
          devise = CASE WHEN $25::boolean THEN $26 ELSE devise END,
+         axe_projet_id = CASE WHEN $27::boolean THEN $28::uuid ELSE axe_projet_id END,
          modifie_le = NOW()
      WHERE id = $1
      RETURNING ${AGENT_RETURNING}`,
@@ -244,6 +268,8 @@ export async function PATCH(
       actif ?? null,
       devise !== undefined,
       devise ?? null,
+      axeProjetId !== undefined,
+      axeProjetId ?? null,
     ]
   );
   if (!res.rows[0]) {

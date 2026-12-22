@@ -3,13 +3,30 @@ import { getCurrentUser } from "@/lib/auth";
 import { canWriteRh } from "@/lib/roles";
 import { isRhAgentType } from "@/lib/rh";
 import { query } from "@/lib/db";
+import { assertProjetEcritureAutorise } from "@/lib/droits-projets";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 
 const AGENT_SELECT = `id, code, nom, type_agent, matricule, telephone, actif,
   fonction, departement, bareme_id,
   salaire_base_jour::text, salaire_base_mois::text,
   indemnite_logement::text, indemnite_transport::text,
-  jours_ouvrables_defaut, COALESCE(devise, 'CDF') AS devise`;
+  jours_ouvrables_defaut, COALESCE(devise, 'CDF') AS devise,
+  axe_projet_id::text AS axe_projet_id`;
+
+async function projetFicheAutorise(
+  utilisateurId: string,
+  axeProjetId: string | null
+): Promise<string | null> {
+  if (!axeProjetId) return null;
+  const projet = await query<{ id: string }>(
+    `SELECT id::text FROM axes_analytiques
+     WHERE id = $1 AND type_axe = 'projet' AND actif = TRUE`,
+    [axeProjetId]
+  );
+  if (!projet.rows[0]) throw new Error("Projet introuvable.");
+  await assertProjetEcritureAutorise(utilisateurId, [axeProjetId]);
+  return axeProjetId;
+}
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -62,6 +79,9 @@ export async function POST(req: Request) {
     body?.joursOuvrablesDefaut ?? body?.jours_ouvrables_defaut ?? 26
   );
   const devise = String(body?.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF";
+  const axeDemande = body?.axeProjetId || body?.axe_projet_id
+    ? String(body?.axeProjetId || body?.axe_projet_id).trim()
+    : null;
 
   if (!code || !nom || !isRhAgentType(typeAgent)) {
     return NextResponse.json(
@@ -71,14 +91,16 @@ export async function POST(req: Request) {
   }
 
   try {
+    const axeProjetId = await projetFicheAutorise(user.id, axeDemande);
     const res = await query(
       `INSERT INTO rh_agents (
          code, nom, type_agent, matricule, telephone,
          fonction, departement,
          salaire_base_jour, salaire_base_mois,
-         indemnite_logement, indemnite_transport, jours_ouvrables_defaut, devise
+         indemnite_logement, indemnite_transport, jours_ouvrables_defaut, devise,
+         axe_projet_id
        )
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
        RETURNING ${AGENT_SELECT}`,
       [
         code,
@@ -94,6 +116,7 @@ export async function POST(req: Request) {
         indemniteTransport || 0,
         joursOuvrables > 0 ? joursOuvrables : 26,
         devise,
+        axeProjetId,
       ]
     );
     await query(
