@@ -186,6 +186,7 @@ export function RhClient({
   statut,
   initialAgentId,
   canWrite,
+  canValidate = false,
 }: {
   agents: Agent[];
   paiements: Paiement[];
@@ -197,6 +198,7 @@ export function RhClient({
   statut: string;
   initialAgentId?: string;
   canWrite: boolean;
+  canValidate?: boolean;
 }) {
   const router = useRouter();
   const [agents, setAgents] = useState(initialAgents);
@@ -1079,7 +1081,7 @@ export function RhClient({
                     ) : null}
                   </td>
                   <td>
-                    {canWrite && p.statut === "prepare" ? (
+                    {canValidate && p.statut === "prepare" ? (
                       <button
                         type="button"
                         className="btn secondary"
@@ -1184,46 +1186,57 @@ export function RhClient({
               </div>
             </form>
 
-            <h3 style={{ marginTop: "1rem" }}>
-              Lier la sélection à une écriture du journal
-            </h3>
-            <p className="muted">
-              La RH prépare et valide les paiements. L’écriture se saisit
-              uniquement dans{" "}
-              <Link href="/saisie-assistee">Saisie des écritures</Link>
-              {" "}
-              — <strong>Sorties de trésorerie</strong>, opération{" "}
-              <strong>Paiement</strong> :
-              salaire CDF payable en USD (ou mixte) si les fonds sont
-              disponibles, au taux direction, sans 776. Ensuite, liez la
-              pièce du journal.
-            </p>
-            <form className="grid-form" onSubmit={lierEcriture}>
-              <label>
-                Écriture déjà saisie dans le journal
-                <select name="ecritureId" required defaultValue="">
-                  <option value="" disabled>
-                    Choisir une pièce…
-                  </option>
-                  {ecrituresJournal.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {journalLibelleAvecCode(e.journal)} n°{e.numero} · {e.date_ecriture} — {e.libelle}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="actions">
-                <button
-                  className="btn"
-                  type="submit"
-                  disabled={!selected.length || busyCompta}
-                >
-                  {busyCompta
-                    ? "Liaison…"
-                    : `Lier l’écriture (${selected.length})`}
-                </button>
-              </div>
-            </form>
+            {canValidate ? (
+              <>
+                <h3 style={{ marginTop: "1rem" }}>
+                  Lier la sélection à une écriture du journal
+                </h3>
+                <p className="muted">
+                  Le préparateur prépare le paiement. L’ordonnateur ou le validateur
+                  le valide, puis lie une écriture de trésorerie déjà dans le journal.
+                  L’écriture se saisit uniquement dans{" "}
+                  <Link href="/saisie-assistee">Saisie des écritures</Link>
+                  {" "}
+                  — <strong>Sorties de trésorerie</strong>, opération{" "}
+                  <strong>Paiement</strong> :
+                  salaire CDF payable en USD (ou mixte) si les fonds sont
+                  disponibles, au taux direction, sans 776. La pièce doit porter
+                  le projet, la ligne et la devise du salaire, ou les deux devises
+                  en cas de paiement mixte.
+                </p>
+                <form className="grid-form" onSubmit={lierEcriture}>
+                  <label>
+                    Écriture déjà saisie dans le journal
+                    <select name="ecritureId" required defaultValue="">
+                      <option value="" disabled>
+                        Choisir une pièce…
+                      </option>
+                      {ecrituresJournal.map((e) => (
+                        <option key={e.id} value={e.id}>
+                          {journalLibelleAvecCode(e.journal)} n°{e.numero} · {e.date_ecriture} — {e.libelle}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="actions">
+                    <button
+                      className="btn"
+                      type="submit"
+                      disabled={!selected.length || busyCompta}
+                    >
+                      {busyCompta
+                        ? "Liaison…"
+                        : `Lier l’écriture (${selected.length})`}
+                    </button>
+                  </div>
+                </form>
+              </>
+            ) : (
+              <p className="muted">
+                Le préparateur prépare le paiement. La validation et la liaison
+                de l’écriture sont faites par l’ordonnateur ou le validateur.
+              </p>
+            )}
           </>
         ) : null}
       </div>

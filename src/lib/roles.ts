@@ -152,6 +152,16 @@ export function canEcrireDirectement(role: Role) {
   return role === "administrateur" || role === "validateur";
 }
 
+/** Validation du brouillard : même droit que l’écriture directe. */
+export function canValiderBrouillard(role: Role) {
+  return canEcrireDirectement(role);
+}
+
+/** Validation du bulletin, de l’ordre et du paiement de salaire : Ordonnateur et Validateur. */
+export function canValiderPaie(role: Role) {
+  return canEcrireDirectement(role);
+}
+
 export function canManageUsers(role: Role) {
   return role === "administrateur";
 }

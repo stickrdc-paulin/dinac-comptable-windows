@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { createEcritureEquilibree } from "@/lib/accounting";
 import { CANAL_JOURNAL } from "@/lib/canal-journal";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
-import { canSaisirEcritures } from "@/lib/roles";
+import { canEcrireDirectement } from "@/lib/roles";
 import { messageEcheance, porterEcheanceAuBilan } from "@/lib/echeances-db";
 
 export async function POST(req: Request) {
@@ -11,8 +11,14 @@ export async function POST(req: Request) {
   if (!user) {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }
-  if (!canSaisirEcritures(user.role)) {
-    return NextResponse.json({ erreur: "Droit insuffisant." }, { status: 403 });
+  if (!canEcrireDirectement(user.role)) {
+    return NextResponse.json(
+      {
+        erreur:
+          "La constatation d’échéance dans les livres est réservée à l’ordonnateur et au validateur.",
+      },
+      { status: 403 }
+    );
   }
   await ensureSycebnlSchema();
   const body = await req.json().catch(() => null);
@@ -37,6 +43,8 @@ export async function POST(req: Request) {
         })),
         utilisateurId: user.id,
         axeProjetId: prep.row.axe_projet_id || undefined,
+        budgetLigneId: prep.row.budget_ligne_id || undefined,
+        requireBudgetLigne: true,
         pieceJustifieeAbsence: true,
         motifAbsencePiece: "Constatation d’échéance due — pièce interne",
       });

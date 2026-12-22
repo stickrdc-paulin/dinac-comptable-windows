@@ -366,6 +366,70 @@ export function controlerOrdrePaiement(opts: {
   return { ok: motifs.length === 0, motifs };
 }
 
+/** L’ordre ne part pas si la trésorerie de la devise ne couvre pas les nets. */
+export function motifsFondsOrdre(opts: {
+  totalUsd: number;
+  totalCdf: number;
+  fondsUsd: number;
+  fondsCdf: number;
+}): string[] {
+  const motifs: string[] = [];
+  const usd = roundMoney(opts.totalUsd);
+  const cdf = roundMoney(opts.totalCdf);
+  if (usd > roundMoney(opts.fondsUsd) + 0.009) {
+    motifs.push(
+      `Fonds USD insuffisants pour l’ordre : disponible ${roundMoney(opts.fondsUsd)}, nets ${usd}.`
+    );
+  }
+  if (cdf > roundMoney(opts.fondsCdf) + 0.009) {
+    motifs.push(
+      `Fonds CDF insuffisants pour l’ordre : disponible ${roundMoney(opts.fondsCdf)}, nets ${cdf}.`
+    );
+  }
+  return motifs;
+}
+
+export type LignePieceSalaire = {
+  numero: string;
+  classe: number;
+  devise: string;
+  axeProjetId: string | null;
+  budgetLigneId: string | null;
+};
+
+/** Marquer payé : trésorerie, devise du paiement, projet et ligne. */
+export function refusLiaisonSalaire(opts: {
+  devisePaiement: string;
+  lignes: LignePieceSalaire[];
+}): string | null {
+  const devise = opts.devisePaiement === "USD" ? "USD" : "CDF";
+  if (!opts.lignes.length) return "Écriture sans ligne.";
+  const tresorerie = pieceATresorerie(opts.lignes);
+  if (!tresorerie) {
+    return "Marquer payé exige une écriture de trésorerie. Une constatation sans caisse ne solde pas le salaire.";
+  }
+  const devises = new Set(
+    opts.lignes.map((l) => (String(l.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF"))
+  );
+  const mixte = devises.has("USD") && devises.has("CDF");
+  if (!devises.has(devise) && !mixte) {
+    return `La devise de l’écriture ne correspond pas à la devise du salaire (${devise}).`;
+  }
+  if (!opts.lignes.every((l) => String(l.axeProjetId || "").trim())) {
+    return "L’écriture de salaire doit porter un projet.";
+  }
+  if (!opts.lignes.every((l) => String(l.budgetLigneId || "").trim())) {
+    return "L’écriture de salaire doit porter une ligne budgétaire.";
+  }
+  return null;
+}
+
+export function pieceATresorerie(lignes: Array<{ classe?: number | null; numero?: string | null }>) {
+  return lignes.some(
+    (l) => Number(l.classe) === 5 || String(l.numero || "").trim().startsWith("5")
+  );
+}
+
 export type LigneModelePaie = {
   compte: string;
   libelle: string;

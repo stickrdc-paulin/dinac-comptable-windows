@@ -5,7 +5,9 @@ import { assertLigneBudgetSaisie } from "./budget-saisie";
 import { assertSaisieProjetBailleur } from "./projet-bailleurs";
 import { assertEcriturePeriodeProjet } from "./projet-periode-db";
 import { assertJournalAutorise } from "./droits-journaux";
-import type { Role } from "./roles";
+import { assertProjetEcritureAutorise } from "./droits-projets";
+import { canValiderBrouillard, type Role } from "./roles";
+import { porteARejouer, typeLigneEnregistre } from "./budget-saisie-regles";
 import { CANAL_JOURNAL } from "./canal-journal";
 import { savePieceJointeLocale } from "./pieces";
 import { journalEnregistrementTreso, refusAchatCredit } from "./saisie-journal";
@@ -127,6 +129,10 @@ export async function insererBrouillard(
   if (!piece.libelle.trim()) throw new Error("Le libellé est obligatoire.");
   if (!dateIsoValide(piece.dateEcriture)) throw new Error("La date de la pièce est obligatoire.");
   if (!piece.axeProjetId) throw new Error("Axe projet obligatoire sur chaque écriture.");
+  await assertProjetEcritureAutorise(opts.utilisateurId, [
+    piece.axeProjetId,
+    ...piece.lignes.map((l) => l.axeProjetId),
+  ]);
   await assertSaisieProjetBailleur({
     axeProjetId: piece.axeProjetId,
     axeBailleurId: piece.axeBailleurId,
@@ -163,13 +169,20 @@ export async function insererBrouillard(
     const refusDate = refusDateEcheanceAchat(piece.dateEcheance);
     if (refusDate) throw new Error(refusDate);
   }
-  await assertLigneBudgetSaisie({
+  const ligneBudget = await assertLigneBudgetSaisie({
     axeProjetId: piece.axeProjetId,
     budgetLigneId: piece.budgetLigneId,
     lignes: piece.lignes,
     ligneFacultative: Boolean(piece.ligneBudgetFacultative),
     porteSaisie: piece.porteSaisie,
   });
+  const porteEnregistree =
+    piece.porteSaisie ||
+    (piece.achatCredit
+      ? "ACHAT"
+      : piece.ecritureChange
+        ? "CHANGE"
+        : porteARejouer({ typeLigne: ligneBudget ? typeLigneEnregistre(ligneBudget) : null }));
   const justificatif = motifJustificatifRequis(piece);
   if (justificatif && opts.origine === "manuel") throw new Error(justificatif);
   if (piece.pieceJointeBase64 && piece.pieceJointeBase64.length > 2_800_000) {
@@ -185,8 +198,8 @@ export async function insererBrouillard(
     `INSERT INTO brouillard_ecritures (
        origine, origine_id, journal_code, date_ecriture, piece, libelle, lignes,
        axe_projet_id, axe_fonds_id, axe_bailleur_id, budget_ligne_id, motif_absence, releve_id, cree_par,
-       piece_jointe_nom, ecriture_change, ecriture_reglement, reglement, date_echeance
-     ) VALUES ($1,$2,$3,$4::date,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb,$19::date)
+       piece_jointe_nom, ecriture_change, ecriture_reglement, reglement, date_echeance, porte_saisie
+     ) VALUES ($1,$2,$3,$4::date,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb,$19::date,$20)
      RETURNING id`,
     [
       opts.origine,
@@ -208,6 +221,7 @@ export async function insererBrouillard(
       Boolean(piece.ecritureReglement),
       piece.reglement ? JSON.stringify(piece.reglement) : null,
       piece.achatCredit && piece.dateEcheance ? piece.dateEcheance : null,
+      porteEnregistree,
     ]
   );
   const id = res.rows[0].id;
@@ -338,17 +352,30 @@ export async function validerBrouillard(
     ecriture_reglement: boolean | null;
     reglement: PieceAssistee["reglement"] | null;
     date_echeance: string | null;
+    porte_saisie: string | null;
+    origine: string;
   }>(
     `SELECT id, journal_code, date_ecriture::text, piece, libelle, lignes,
             axe_projet_id, axe_fonds_id, axe_bailleur_id, budget_ligne_id, motif_absence,
             piece_jointe_nom, piece_jointe_chemin, statut,
-            ecriture_change, ecriture_reglement, reglement, date_echeance::text
+            ecriture_change, ecriture_reglement, reglement, date_echeance::text,
+            porte_saisie, origine
      FROM brouillard_ecritures WHERE id = $1`,
     [id]
   );
   const row = res.rows[0];
   if (!row) throw new Error("Pièce de brouillard introuvable.");
   if (row.statut !== "brouillon") throw new Error("Cette pièce n’est plus au brouillard.");
+  const auteur = await query<{ role: Role }>(
+    `SELECT role FROM utilisateurs WHERE id = $1`,
+    [utilisateurId]
+  );
+  if (!auteur.rows[0] || !canValiderBrouillard(auteur.rows[0].role)) {
+    throw new Error(
+      "La validation du brouillard est réservée à l’ordonnateur et au validateur."
+    );
+  }
+  await assertProjetEcritureAutorise(utilisateurId, [row.axe_projet_id]);
   const prise = await query<{ id: string }>(
     `UPDATE brouillard_ecritures
      SET statut = 'en_cours'
@@ -386,11 +413,38 @@ export async function validerBrouillard(
         axeProjetId: l.axeProjetId,
       })),
     });
+    const achat = pieceEstAchatCredit(lignes, comptesAchat);
+    const horsBudgetExtourne = row.origine === "extourne" && !row.budget_ligne_id;
+    let typeLigne: string | null = null;
+    if (row.budget_ligne_id) {
+      const ligne = await query<{
+        type_ligne: string | null;
+        compte_prefixe: string | null;
+      }>(
+        `SELECT type_ligne, compte_prefixe FROM budget_lignes WHERE id = $1`,
+        [row.budget_ligne_id]
+      );
+      typeLigne = ligne.rows[0] ? typeLigneEnregistre(ligne.rows[0]) : null;
+    }
+    const porte = porteARejouer({
+      porteSaisie: row.porte_saisie,
+      achatCredit: achat,
+      ecritureReglement: Boolean(row.ecriture_reglement),
+      sensReglement: row.reglement?.sens,
+      ecritureChange: Boolean(row.ecriture_change),
+      typeLigne,
+    });
+    if (!porte && !horsBudgetExtourne) {
+      throw new Error(
+        "Porte de saisie absente. Replacez la pièce au brouillard pour rejouer le contrôle Ressource / Dépense."
+      );
+    }
     await assertLigneBudgetSaisie({
       axeProjetId: row.axe_projet_id || undefined,
       budgetLigneId: row.budget_ligne_id || undefined,
       lignes,
-      porteSaisie: undefined,
+      ligneFacultative: horsBudgetExtourne,
+      porteSaisie: !porte || porte === "CHANGE" ? undefined : porte,
     });
     const journalCode = await journalLivres(row.journal_code, lignes);
     const created = await createEcritureEquilibree({
@@ -420,7 +474,9 @@ export async function validerBrouillard(
       axeFondsId: row.axe_fonds_id || undefined,
       axeBailleurId: row.axe_bailleur_id || undefined,
       budgetLigneId: row.budget_ligne_id || undefined,
-      requireBudgetLigne: true,
+      porteSaisie: !porte || porte === "CHANGE" ? undefined : porte,
+      requireBudgetLigne: !horsBudgetExtourne,
+      horsBudget: horsBudgetExtourne,
       pieceJustifieeAbsence: !row.piece_jointe_nom,
       motifAbsencePiece: row.piece_jointe_nom ? undefined : row.motif_absence || "Brouillard de saisie",
       pieceJointeNom: row.piece_jointe_nom || undefined,

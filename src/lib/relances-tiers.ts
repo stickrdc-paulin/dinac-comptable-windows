@@ -57,7 +57,7 @@ export function texteRelance(opts: {
     `Solde encore ouvert : ${montant} ${opts.devise} ${sens}`,
     `Plus ancienne écriture non lettrée : ${opts.plusAncienne} (${opts.jours} jours)`,
     "",
-    "Ce texte prépare la relance. Il n’envoie rien et ne lettre aucun mouvement.",
+    "Ce texte prépare la relance. Il n’envoie rien, ne lettre aucun mouvement et ne ferme pas la dette.",
     "Les montants CDF et USD restent séparés.",
   ].join("\n");
 }
@@ -88,7 +88,7 @@ export function texteRelanceEcheance(opts: {
   if (opts.ligne) lignes.push(`Ligne budgétaire : ${opts.ligne}`);
   lignes.push(
     "",
-    "Ce texte prépare la relance. Il n’envoie rien et n’écrit aucune pièce.",
+    "Ce texte prépare la relance. Il n’envoie rien, n’écrit aucune pièce et ne ferme pas la dette.",
     "Les montants CDF et USD restent séparés."
   );
   return lignes.join("\n");

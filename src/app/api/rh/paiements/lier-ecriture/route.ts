@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { canWriteRh } from "@/lib/roles";
+import { canValiderPaie, canWriteRh } from "@/lib/roles";
 import { query } from "@/lib/db";
+import { refusLiaisonSalaire } from "@/lib/rh-paie-rdc";
+import { assertProjetEcritureAutorise } from "@/lib/droits-projets";
 
 /**
  * Rattache des paiements RH validés à une écriture déjà saisie
@@ -12,8 +14,14 @@ export async function POST(req: Request) {
   if (!user) {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }
-  if (!canWriteRh(user.role)) {
-    return NextResponse.json({ erreur: "Droit insuffisant." }, { status: 403 });
+  if (!canWriteRh(user.role) || !canValiderPaie(user.role)) {
+    return NextResponse.json(
+      {
+        erreur:
+          "Lier l’écriture et marquer le salaire payé est réservé à l’ordonnateur et au validateur.",
+      },
+      { status: 403 }
+    );
   }
 
   const body = await req.json().catch(() => null);
@@ -58,6 +66,30 @@ export async function POST(req: Request) {
     );
   }
 
+  const lignesPiece = await query<{
+    numero: string;
+    classe: number;
+    devise: string;
+    axe_projet_id: string | null;
+    budget_ligne_id: string | null;
+  }>(
+    `SELECT c.numero, c.classe, COALESCE(NULLIF(TRIM(l.devise), ''), 'CDF') AS devise,
+            l.axe_projet_id::text, l.budget_ligne_id::text
+     FROM lignes_ecriture l
+     JOIN comptes c ON c.id = l.compte_id
+     WHERE l.ecriture_id = $1`,
+    [ecritureId]
+  );
+  try {
+    await assertProjetEcritureAutorise(
+      user.id,
+      lignesPiece.rows.map((l) => l.axe_projet_id)
+    );
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Projet non autorisé pour ce compte.";
+    return NextResponse.json({ erreur: msg }, { status: 403 });
+  }
+
   const rows = await query<{
     id: string;
     libelle: string;
@@ -66,10 +98,13 @@ export async function POST(req: Request) {
     ecriture_id: string | null;
     periode: string;
     type_element: string;
+    devise: string;
   }>(
-    `SELECT id, libelle, montant::text, statut, ecriture_id, periode, type_element
-     FROM rh_paiements
-     WHERE id = ANY($1::uuid[])`,
+    `SELECT p.id, p.libelle, p.montant::text, p.statut, p.ecriture_id, p.periode, p.type_element,
+            COALESCE(p.devise, a.devise, 'CDF') AS devise
+     FROM rh_paiements p
+     JOIN rh_agents a ON a.id = p.agent_id
+     WHERE p.id = ANY($1::uuid[])`,
     [ids]
   );
   if (rows.rows.length !== ids.length) {
@@ -112,6 +147,19 @@ export async function POST(req: Request) {
         { erreur: `Le paiement « ${r.libelle} » est déjà lié à une écriture.` },
         { status: 400 }
       );
+    }
+    const refus = refusLiaisonSalaire({
+      devisePaiement: r.devise,
+      lignes: lignesPiece.rows.map((l) => ({
+        numero: l.numero,
+        classe: Number(l.classe || 0),
+        devise: l.devise,
+        axeProjetId: l.axe_projet_id,
+        budgetLigneId: l.budget_ligne_id,
+      })),
+    });
+    if (refus) {
+      return NextResponse.json({ erreur: refus }, { status: 400 });
     }
   }
 

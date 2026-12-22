@@ -145,9 +145,11 @@ export async function listEcheancesSuivi(exerciceId: string | null) {
     date_prevue: string | null;
     agent_nom: string;
     ecriture_id: string | null;
+    devise: string;
   }>(
     `SELECT p.id, p.libelle, p.montant::text, p.statut, p.date_prevue::text,
-            a.nom AS agent_nom, p.ecriture_id
+            a.nom AS agent_nom, p.ecriture_id,
+            COALESCE(p.devise, a.devise, 'CDF') AS devise
      FROM rh_paiements p
      JOIN rh_agents a ON a.id = p.agent_id
      WHERE p.statut NOT IN ('paye', 'annule')
@@ -155,19 +157,17 @@ export async function listEcheancesSuivi(exerciceId: string | null) {
   );
 
   const salaires = rh.rows.map((p) => {
-    const suivi = p.date_prevue
-      ? suiviEcheance({
-          dateEcheance: p.date_prevue,
-          dateRappel: p.date_prevue,
-          aujourdhui: jour,
-        })
-      : "programme";
+    const suivi = suiviEcheance({
+      dateEcheance: p.date_prevue || "",
+      dateRappel: p.date_prevue,
+      aujourdhui: jour,
+    });
     return {
       id: p.id,
       type: "salaire" as const,
       libelle: `${p.agent_nom} — ${p.libelle}`,
       montant: Number(p.montant || 0),
-      devise: "CDF" as const,
+      devise: (p.devise === "USD" ? "USD" : "CDF") as "CDF" | "USD",
       dateEcheance: p.date_prevue,
       suivi,
       suiviLibelle: libelleSuivi(suivi),

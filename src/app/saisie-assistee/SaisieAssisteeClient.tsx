@@ -747,7 +747,7 @@ export function SaisieAssisteeClient({
             livre ni la balance. Valider les fait entrer dans les livres, avec les
             mêmes contrôles que la saisie.
           </p>
-          {canWrite && brouillard.length > 0 ? (
+          {peutEcrireDirect && brouillard.length > 0 ? (
             <p>
               <button
                 type="button"
@@ -793,6 +793,7 @@ export function SaisieAssisteeClient({
                     <td>
                       {canWrite ? (
                         <>
+                          {peutEcrireDirect ? (
                           <button
                             type="button"
                             className="btn"
@@ -803,7 +804,8 @@ export function SaisieAssisteeClient({
                             }}
                           >
                             Valider
-                          </button>{" "}
+                          </button>
+                          ) : null}{" "}
                           <button
                             type="button"
                             className="btn secondary"

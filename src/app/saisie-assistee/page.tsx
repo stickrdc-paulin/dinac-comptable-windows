@@ -291,7 +291,7 @@ export default async function SaisieAssisteePage({
           : peutEcrireDirect
           ? "Choisir la porte, saisir la pièce, puis écrire dans les livres ou placer au brouillard. CDF et USD restent séparés."
           : peutSaisir
-            ? "Choisir la porte, saisir la pièce, placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation."
+            ? "Choisir la porte, saisir la pièce, placer au brouillard. CDF et USD restent séparés. Les livres ne changent qu’après validation par l’ordonnateur ou le validateur."
             : "Consultation seule. Le Lecteur ne saisit pas."}
       </p>
       <p className="page-sub">

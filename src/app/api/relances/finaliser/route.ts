@@ -34,7 +34,7 @@ export async function POST(req: Request) {
         envoye: false,
         pieceEcrite: false,
         message:
-          "Relance finalisée. Rien n’a été envoyé. Aucune pièce n’a été écrite.",
+          "Relance finalisée. Rien n’a été envoyé. Aucune pièce n’a été écrite. La dette reste ouverte tant que le paiement n’est pas validé.",
       },
       { status: 201 }
     );

@@ -52,7 +52,7 @@ type SalaireSuivi = {
   id: string;
   libelle: string;
   montant: number;
-  devise: "CDF";
+  devise: "CDF" | "USD";
   dateEcheance: string | null;
   suiviLibelle: string;
   statutRh: string;
@@ -462,7 +462,11 @@ export function EcheancesClient({
   }
 
   const retardsSalaires = initial.salaires.filter(
-    (s) => s.suiviLibelle === "En retard" || s.suiviLibelle === "Dû"
+    (s) =>
+      s.suiviLibelle === "En retard" ||
+      s.suiviLibelle === "Dû" ||
+      s.suiviLibelle === "Rappel" ||
+      s.suiviLibelle === "Échéance à préciser"
   );
 
   return (
@@ -488,7 +492,7 @@ export function EcheancesClient({
               ))}
             {retardsSalaires.map((s) => (
               <li key={s.id}>
-                {s.suiviLibelle} — {s.libelle} · prévu {s.dateEcheance} ·{" "}
+                {s.suiviLibelle} — {s.libelle} · prévu {s.dateEcheance || "date à préciser"} ·{" "}
                 {formatMontantDevise(s.montant, s.devise)}
               </li>
             ))}

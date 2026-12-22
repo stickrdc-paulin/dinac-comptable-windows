@@ -13,6 +13,7 @@ import { tresorerieDisponibleParDevise } from "./relances-db";
 import {
   calculerBulletinRdc,
   controlerOrdrePaiement,
+  motifsFondsOrdre,
   modeleEcriturePaie,
   tauxDepuisParams,
   type RhBulletinFige,
@@ -510,9 +511,6 @@ export async function controlerEtablirOrdre(periode: string, userId: string) {
     }),
   });
   const fonds = await fondsSalaires();
-  if (!controle.ok) {
-    return { ok: false, motifs: controle.motifs, fonds, ordre: null };
-  }
   let totalUsd = 0;
   let totalCdf = 0;
   const lignes = bulletins
@@ -529,6 +527,16 @@ export async function controlerEtablirOrdre(periode: string, userId: string) {
         net,
       };
     });
+  const motifsFonds = motifsFondsOrdre({
+    totalUsd,
+    totalCdf,
+    fondsUsd: fonds.usd,
+    fondsCdf: fonds.cdf,
+  });
+  const motifs = [...controle.motifs, ...motifsFonds];
+  if (motifs.length) {
+    return { ok: false, motifs, fonds, ordre: null };
+  }
   const ins = await query(
     `INSERT INTO rh_ordres_paiement (periode, total_usd, total_cdf, statut, lignes, cree_par)
      VALUES ($1, $2, $3, 'envoye', $4::jsonb, $5)

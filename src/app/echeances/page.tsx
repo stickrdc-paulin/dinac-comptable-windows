@@ -149,7 +149,7 @@ export default async function EcheancesPage() {
       tiersNom: s.libelle,
       nomOccasionnel: s.libelle,
       compteId: null,
-      devise: "CDF",
+      devise: s.devise,
       montant: s.montant,
       dateEcheance: s.dateEcheance || "",
       jours,
@@ -163,7 +163,7 @@ export default async function EcheancesPage() {
       texte: texteRelanceEcheance({
         tiers: s.libelle,
         libelle: s.libelle,
-        devise: "CDF",
+        devise: s.devise,
         montant: s.montant,
         dateEcheance: s.dateEcheance || "",
         jours,
@@ -190,7 +190,8 @@ export default async function EcheancesPage() {
         {" / "}
         {formatMontantDevise(0, "CDF")}. Le logiciel propose le geste suivant,
         préremplit la relance ou la saisie, et n’écrit rien sans confirmation.
-        Rien n’est envoyé.
+        Finaliser une relance n’envoie rien et ne ferme pas la dette. La dette
+        reste ouverte tant que le paiement n’est pas dans les livres.
       </p>
       <RelanceSuiviClient
         jour={jour}

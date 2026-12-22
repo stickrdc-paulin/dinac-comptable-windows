@@ -244,7 +244,10 @@ export function RelanceSuiviClient({
         setErreur(data.erreur || "Relance refusée.");
         return;
       }
-      setMsg(data.message || "Relance finalisée. Rien n’a été envoyé.");
+      setMsg(
+        data.message ||
+          "Relance finalisée. Rien n’a été envoyé. La dette reste ouverte."
+      );
       router.refresh();
     } finally {
       setBusy(false);
@@ -477,8 +480,10 @@ export function RelanceSuiviClient({
           <h2>Relance préremplie</h2>
           <p className="muted">
             Tiers, montant, devise, projet, ligne, date et jours de retard sont
-            repris de la ligne. Rien n’est envoyé. Aucune pièce n’est écrite
-            tant que la saisie n’est pas confirmée.
+            repris de la ligne. Finaliser la relance n’envoie rien et ne ferme
+            pas la dette. Aucune pièce n’est écrite tant que la saisie n’est
+            pas confirmée. La dette reste ouverte tant que le paiement n’est
+            pas validé dans les livres.
           </p>
           <form onSubmit={finaliser} className="grid-form">
             <label>

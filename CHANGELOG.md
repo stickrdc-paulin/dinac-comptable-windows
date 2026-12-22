@@ -13,6 +13,14 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.112 — 22 déc. 2026
+- Le préparateur ne valide plus le brouillard. Seuls l’ordonnateur et le validateur valident, et « tout valider » reste filtré par les projets autorisés. La sync du préparateur place la pièce au brouillard.
+- Une écriture hors administrateur exige un projet affecté. La validation du brouillard rejoue la porte Ressource / Dépense.
+- Les pièces système portent la ligne quand elle est unique, sinon elles restent hors budget et n’entrent pas dans le réalisé.
+- L’ordre de salaire est bloqué si les fonds de la devise sont insuffisants. Marquer payé exige une écriture de trésorerie, la devise, le projet et la ligne. Le préparateur ne valide ni bulletin ni ordre.
+- Un salaire sans date prévue apparaît dans les rappels, avec sa devise. Finaliser une relance n’envoie rien et ne ferme pas la dette.
+- Part de la 0.1.111. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.111 — 22 déc. 2026
 - L’ordonnateur ou le validateur autorise un plafond d’engagement par projet et par devise, sur une facture bailleur encore impayée ou sur une somme décidée.
 - Sans autorisation, ou au-delà du plafond, une livraison, un travail d’agent ou une facture fournisseur avant fonds est refusé. Si les fonds de la devise sont déjà reçus, l’achat à crédit reste permis.

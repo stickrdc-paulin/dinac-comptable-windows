@@ -7,6 +7,8 @@ import {
   calculerIrppMensuel,
   controlerOrdrePaiement,
   modeleEcriturePaie,
+  motifsFondsOrdre,
+  refusLiaisonSalaire,
 } from "./rh-paie-rdc.ts";
 
 test("IRPP annuel DGI : première tranche 3 %", () => {
@@ -99,4 +101,75 @@ test("modèle d’écriture avec acompte reste équilibré", () => {
   const credit = lignes.reduce((s, l) => s + l.credit, 0);
   assert.equal(Math.round(debit * 100), Math.round(credit * 100));
   assert.ok(lignes.some((l) => l.libelle === "Acomptes déjà versés" && l.credit === 100));
+});
+
+test("l’ordre est bloqué si les fonds de la devise sont insuffisants", () => {
+  assert.deepEqual(
+    motifsFondsOrdre({ totalUsd: 100, totalCdf: 0, fondsUsd: 100, fondsCdf: 0 }),
+    []
+  );
+  const motifs = motifsFondsOrdre({
+    totalUsd: 120,
+    totalCdf: 50,
+    fondsUsd: 100,
+    fondsCdf: 40,
+  });
+  assert.equal(motifs.length, 2);
+  assert.match(motifs[0], /USD/);
+  assert.match(motifs[1], /CDF/);
+});
+
+test("marquer payé exige trésorerie, devise, projet et ligne", () => {
+  const ligne = {
+    numero: "641000",
+    classe: 6,
+    devise: "CDF",
+    axeProjetId: "p1",
+    budgetLigneId: "l1",
+  };
+  assert.match(
+    String(refusLiaisonSalaire({ devisePaiement: "CDF", lignes: [ligne] })),
+    /trésorerie/
+  );
+  assert.equal(
+    refusLiaisonSalaire({
+      devisePaiement: "CDF",
+      lignes: [
+        { ...ligne, numero: "521000", classe: 5 },
+        ligne,
+      ],
+    }),
+    null
+  );
+  assert.match(
+    String(
+      refusLiaisonSalaire({
+        devisePaiement: "USD",
+        lignes: [
+          { ...ligne, numero: "521000", classe: 5, devise: "CDF" },
+          ligne,
+        ],
+      })
+    ),
+    /devise/
+  );
+  assert.equal(
+    refusLiaisonSalaire({
+      devisePaiement: "CDF",
+      lignes: [
+        { ...ligne, numero: "521000", classe: 5, devise: "USD" },
+        { ...ligne, devise: "CDF" },
+      ],
+    }),
+    null
+  );
+  assert.match(
+    String(
+      refusLiaisonSalaire({
+        devisePaiement: "CDF",
+        lignes: [{ ...ligne, numero: "521000", classe: 5, budgetLigneId: null }],
+      })
+    ),
+    /ligne/
+  );
 });

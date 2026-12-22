@@ -443,6 +443,7 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
           "Reports à-nouveaux de clôture d’exercice — soldes natifs, sans conversion",
         skipAutoNeutralisation: true,
         reportsAnouveau: true,
+        horsBudget: true,
         exerciceId: cible.id,
         lignes: piece.lignes.map((l) => ({
           compteId: l.compteId,
@@ -587,6 +588,7 @@ export async function enregistrerReevaluationDevises(opts: {
         "Réévaluation de clôture — contrevaleur CDF seulement, sans conversion des soldes USD",
       skipAutoNeutralisation: true,
       reevaluationDevises: true,
+      horsBudget: true,
       exerciceId: etat.exercice.id,
       lignes,
     });

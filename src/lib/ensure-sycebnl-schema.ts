@@ -445,6 +445,10 @@ ALTER TABLE brouillard_ecritures ADD COLUMN IF NOT EXISTS ecriture_reglement BOO
 ALTER TABLE brouillard_ecritures ADD COLUMN IF NOT EXISTS reglement JSONB;
 ALTER TABLE brouillard_ecritures
   ADD COLUMN IF NOT EXISTS budget_ligne_id UUID REFERENCES budget_lignes(id);
+ALTER TABLE brouillard_ecritures
+  ADD COLUMN IF NOT EXISTS porte_saisie TEXT;
+ALTER TABLE ecritures
+  ADD COLUMN IF NOT EXISTS hors_budget BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE modeles_ecriture
   ADD COLUMN IF NOT EXISTS budget_ligne_id UUID REFERENCES budget_lignes(id);
 ALTER TABLE abonnements_ecriture

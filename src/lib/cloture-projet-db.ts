@@ -199,6 +199,7 @@ export async function cloturerProjet(opts: {
       utilisateurId: opts.utilisateurId,
       axeProjetId: etat.projet.id,
       clotureProjet: true,
+      horsBudget: true,
       pieceJustifieeAbsence: true,
       motifAbsencePiece: "Clôture de projet — fonds non consommés",
       lignes: [
