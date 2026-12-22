@@ -10,6 +10,7 @@ import {
   type TypeEcheance,
 } from "@/lib/echeances";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
+import { libelleAffectationPersonnel } from "@/lib/rh-personnel";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonCsv } from "@/components/BoutonCsv";
 import { montantDeviseTri } from "@/lib/tri-tableau";
@@ -248,6 +249,12 @@ export function EcheancesClient({
       switch (cle) {
         case "paiement":
           return s.libelle;
+        case "affectation": {
+          const projet = axes.find((a) => a.id === s.axe_projet_id);
+          return libelleAffectationPersonnel(
+            projet ? `${projet.code} — ${projet.libelle}` : ""
+          );
+        }
         case "montant":
           return s.montant;
         case "date":
@@ -495,7 +502,9 @@ export function EcheancesClient({
               <li key={s.id}>
                 {s.suiviLibelle} — {s.libelle} · prévu {s.dateEcheance || "date à préciser"} ·{" "}
                 {formatMontantDevise(s.montant, s.devise)}
-                {s.axe_projet_id ? "" : " · Il manque le projet."}
+                {s.axe_projet_id
+                  ? ""
+                  : " · Personnel de l’organisation"}
               </li>
             ))}
           </ul>
@@ -1022,6 +1031,13 @@ export function EcheancesClient({
                 Paiement
               </ThTri>
               <ThTri
+                cle="affectation"
+                tri={triSalaires.tri}
+                onTri={triSalaires.changerTri}
+              >
+                Affectation
+              </ThTri>
+              <ThTri
                 cle="montant"
                 tri={triSalaires.tri}
                 onTri={triSalaires.changerTri}
@@ -1054,7 +1070,7 @@ export function EcheancesClient({
           <tbody>
             {triSalaires.lignesTriees.length === 0 ? (
               <tr>
-                <td colSpan={5}>
+                <td colSpan={6}>
                   {initial.salaires.length === 0
                     ? "Aucun salaire en cours."
                     : "Aucun salaire pour cette recherche."}
@@ -1064,6 +1080,16 @@ export function EcheancesClient({
               triSalaires.lignesTriees.map((s) => (
                 <tr key={s.id}>
                   <td>{s.libelle}</td>
+                  <td>
+                    {libelleAffectationPersonnel(
+                      (() => {
+                        const projet = axes.find((a) => a.id === s.axe_projet_id);
+                        return projet
+                          ? `${projet.code} — ${projet.libelle}`
+                          : "";
+                      })()
+                    )}
+                  </td>
                   <td>{formatMontantDevise(s.montant, s.devise)}</td>
                   <td>{s.dateEcheance || "Sans date"}</td>
                   <td>

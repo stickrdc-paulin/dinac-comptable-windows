@@ -13,6 +13,15 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.113 — 22 déc. 2026
+- Les écrans RH disent personnel. Une fiche est personnel de l’organisation, sans projet, ou personnel d’un projet.
+- La liste, le bulletin, l’ordre et les paiements montrent l’affectation. Les totaux de projet ne mélangent plus le personnel de l’organisation.
+- Un paiement de personnel de projet exige le projet de la fiche. Un paiement de personnel d’organisation n’est pas imputé à un projet, et reste sur une ligne sans projet.
+- L’ordre d’un salaire de projet suit les fonds de ce projet. Un salaire d’organisation suit la trésorerie de l’organisation, hors lignes de projet.
+- Les rappels affichent le projet, ou « Personnel de l’organisation ».
+- L’ordonnateur et le validateur posent et lient le paiement du personnel de l’organisation. Le préparateur ne le fait pas. L’écriture d’organisation reste sans projet.
+- Part de la 0.1.112. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.112 — 22 déc. 2026
 - Le préparateur ne valide plus le brouillard. Seuls l’ordonnateur et le validateur valident, et « tout valider » reste filtré par les projets autorisés. La sync du préparateur place la pièce au brouillard.
 - Une écriture hors administrateur exige un projet affecté. La validation du brouillard rejoue la porte Ressource / Dépense.

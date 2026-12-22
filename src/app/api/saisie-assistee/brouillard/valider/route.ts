@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
-import { validerBrouillard } from "@/lib/saisie-assistee-db";
+import {
+  completerComptesBrouillard,
+  validerBrouillard,
+} from "@/lib/saisie-assistee-db";
 import { erreurJson, exigerSaisie } from "@/lib/saisie-assistee-api";
 import { canValiderBrouillard } from "@/lib/roles";
 import {
   filtrerBrouillardPourProjets,
   idsProjetsRestriction,
+  pieceSalaireOrganisationVisible,
 } from "@/lib/droits-projets";
 
 export async function POST(req: Request) {
@@ -36,8 +40,11 @@ export async function POST(req: Request) {
          ORDER BY date_ecriture, cree_le`
       );
       const ids = await idsProjetsRestriction();
-      const visibles = filtrerBrouillardPourProjets(res.rows, ids).filter((row) => {
+      const completes = await completerComptesBrouillard(res.rows);
+      const visibles = filtrerBrouillardPourProjets(completes, ids).filter((row) => {
         if (ids == null) return true;
+        const lignes = Array.isArray(row.lignes) ? row.lignes : [];
+        if (pieceSalaireOrganisationVisible(lignes, ids)) return true;
         const projet = String(row.axe_projet_id || "").trim();
         return Boolean(projet) && ids.includes(projet);
       });

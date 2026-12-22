@@ -162,6 +162,11 @@ export function canValiderPaie(role: Role) {
   return canEcrireDirectement(role);
 }
 
+/** Pose et liaison du paiement du personnel de l’organisation : Ordonnateur et Validateur. Le Préparateur ne le fait pas. */
+export function canPayerPersonnelOrganisation(role: Role) {
+  return canValiderPaie(role);
+}
+
 export function canManageUsers(role: Role) {
   return role === "administrateur";
 }

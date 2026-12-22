@@ -90,19 +90,37 @@ export async function compteIdParNumero(numero: string) {
 
 async function projetsDesEcritures(
   ids: string[]
-): Promise<Map<string, { axe_projet_id: string | null }[]>> {
+): Promise<
+  Map<
+    string,
+    { axe_projet_id: string | null; numero: string; classe: number }[]
+  >
+> {
   const uniques = [...new Set(ids.filter(Boolean))];
-  const parPiece = new Map<string, { axe_projet_id: string | null }[]>();
+  const parPiece = new Map<
+    string,
+    { axe_projet_id: string | null; numero: string; classe: number }[]
+  >();
   if (!uniques.length) return parPiece;
-  const res = await query<{ ecriture_id: string; axe_projet_id: string | null }>(
-    `SELECT ecriture_id::text, axe_projet_id::text
-     FROM lignes_ecriture
-     WHERE ecriture_id = ANY($1::uuid[])`,
+  const res = await query<{
+    ecriture_id: string;
+    axe_projet_id: string | null;
+    numero: string;
+    classe: number;
+  }>(
+    `SELECT l.ecriture_id::text, l.axe_projet_id::text, c.numero, c.classe
+     FROM lignes_ecriture l
+     JOIN comptes c ON c.id = l.compte_id
+     WHERE l.ecriture_id = ANY($1::uuid[])`,
     [uniques]
   );
   for (const row of res.rows) {
     const liste = parPiece.get(row.ecriture_id) || [];
-    liste.push({ axe_projet_id: row.axe_projet_id });
+    liste.push({
+      axe_projet_id: row.axe_projet_id,
+      numero: row.numero,
+      classe: row.classe,
+    });
     parPiece.set(row.ecriture_id, liste);
   }
   return parPiece;
@@ -115,7 +133,10 @@ function echeanceVisiblePourProjets(
     ecriture_constatation_id: string | null;
   },
   ids: string[] | null,
-  projetsPiece: Map<string, { axe_projet_id: string | null }[]>
+  projetsPiece: Map<
+    string,
+    { axe_projet_id: string | null; numero?: string; classe?: number }[]
+  >
 ) {
   if (ids == null) return true;
   if (row.axe_projet_id) return projetAutorise(ids, row.axe_projet_id);
@@ -141,13 +162,22 @@ function salaireVisiblePourProjets(
   axeProjetId: string | null,
   ecritureId: string | null,
   ids: string[] | null,
-  projetsPiece: Map<string, { axe_projet_id: string | null }[]>
+  projetsPiece: Map<
+    string,
+    { axe_projet_id: string | null; numero?: string; classe?: number }[]
+  >
 ) {
   if (axeProjetId) return salaireSuiviVisible(ids, axeProjetId);
-  if (ecritureId) {
-    return ids == null
-      ? true
-      : ecritureVisiblePourProjets(projetsPiece.get(ecritureId) || [], ids);
+  if (ecritureId && ids != null) {
+    const piece = projetsPiece.get(ecritureId) || [];
+    const projetsPieceIds = [
+      ...new Set(
+        piece.map((l) => String(l.axe_projet_id || "").trim()).filter(Boolean)
+      ),
+    ];
+    if (projetsPieceIds.length) {
+      return ecritureVisiblePourProjets(piece, ids);
+    }
   }
   return salaireSuiviVisible(ids, null);
 }

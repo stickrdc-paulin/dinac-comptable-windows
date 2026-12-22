@@ -8,7 +8,7 @@ import {
   sqlLigneProjetAutorise,
   sqlPieceProjetAutorise,
 } from "./droits-projets";
-import type { Role } from "./roles";
+import { canPayerPersonnelOrganisation, type Role } from "./roles";
 import { assertCanalJournal, type CanalEcriture } from "./canal-journal";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { assertLigneBudgetSaisie } from "./budget-saisie";
@@ -22,6 +22,10 @@ import {
 import { savePieceJointeLocale } from "./pieces";
 import { refusAchatCredit, refusOperationDiverse } from "./saisie-journal";
 import { pieceEstAchatCredit } from "./achat-credit-echeance";
+import {
+  pieceSalaireOrganisation,
+  REFUS_POSE_PAIEMENT_ORGANISATION,
+} from "./rh-personnel";
 import {
   getTauxAchatUsd,
   getTauxDirectionUsd,
@@ -166,10 +170,45 @@ export async function createEcritureEquilibree(input: {
     );
   }
   if (!input.reportsAnouveau && !input.reevaluationDevises && !input.clotureProjet) {
-    await assertProjetEcritureAutorise(input.utilisateurId, [
-      input.axeProjetId,
-      ...(input.lignes || []).map((l) => l.axeProjetId),
-    ]);
+    const idsComptesPose = [
+      ...new Set(
+        (input.lignes || []).map((l) => String(l.compteId || "")).filter(Boolean)
+      ),
+    ];
+    const comptesPose = idsComptesPose.length
+      ? (
+          await query<{ id: string; numero: string; classe: number }>(
+            `SELECT id::text, numero, classe FROM comptes WHERE id = ANY($1::uuid[])`,
+            [idsComptesPose]
+          )
+        ).rows
+      : [];
+    const comptesPoseParId = new Map(comptesPose.map((c) => [c.id, c]));
+    const salaireOrganisationPose = pieceSalaireOrganisation({
+      axeProjetId: input.axeProjetId,
+      lignes: (input.lignes || []).map((l) => {
+        const compte = comptesPoseParId.get(String(l.compteId || ""));
+        return { numero: compte?.numero, classe: compte?.classe };
+      }),
+    });
+    const ligneAvecProjet = (input.lignes || []).some((l) =>
+      String(l.axeProjetId || "").trim()
+    );
+    if (salaireOrganisationPose) {
+      if (String(input.axeProjetId || "").trim() || ligneAvecProjet) {
+        throw new Error(
+          "Le paiement du personnel de l’organisation n’est pas imputé à un projet."
+        );
+      }
+      if (!canPayerPersonnelOrganisation(auteur.rows[0].role)) {
+        throw new Error(REFUS_POSE_PAIEMENT_ORGANISATION);
+      }
+    } else {
+      await assertProjetEcritureAutorise(input.utilisateurId, [
+        input.axeProjetId,
+        ...(input.lignes || []).map((l) => l.axeProjetId),
+      ]);
+    }
   }
   const poster = () => withTransaction(async (q) => {
     const exercice =
@@ -668,6 +707,13 @@ export async function createEcritureEquilibree(input: {
       tresorerie: ["BANQUE", "CAISSE", "MOBILE_MONEY"].includes(j.type_journal),
     }));
 
+    const salaireOrganisation = pieceSalaireOrganisation({
+      axeProjetId: input.axeProjetId,
+      lignes: lignesEnrichies.map((l) => {
+        const c = comptesById.get(l.compteId);
+        return { numero: c?.numero, classe: c?.classe };
+      }),
+    });
     const syceCheck = validateEcritureSycebnl({
       journalCode: input.journalCode,
       lignes: lignesEnrichies,
@@ -679,7 +725,7 @@ export async function createEcritureEquilibree(input: {
       motifAbsencePiece: input.motifAbsencePiece,
       pieceJointeNom: input.pieceJointeNom,
       axeProjetId: input.axeProjetId,
-      requireAxeProjet: true,
+      requireAxeProjet: !salaireOrganisation,
       ecritureChange: !!input.ecritureChange,
       reportsAnouveau: !!input.reportsAnouveau,
     }) as { ok: boolean; code?: string };

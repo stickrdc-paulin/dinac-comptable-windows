@@ -8,6 +8,7 @@ import {
   controlerOrdrePaiement,
   modeleEcriturePaie,
   motifsFondsOrdre,
+  motifsFondsPersonnel,
   refusLiaisonSalaire,
   refusSmigControle,
   ficheSousSmig,
@@ -171,7 +172,7 @@ test("l’ordre est bloqué si les fonds de la devise sont insuffisants", () => 
   assert.match(motifs[1], /CDF/);
 });
 
-test("marquer payé exige trésorerie, devise, projet et ligne", () => {
+test("marquer payé exige trésorerie, devise, projet de la fiche et ligne", () => {
   const ligne = {
     numero: "641000",
     classe: 6,
@@ -180,12 +181,19 @@ test("marquer payé exige trésorerie, devise, projet et ligne", () => {
     budgetLigneId: "l1",
   };
   assert.match(
-    String(refusLiaisonSalaire({ devisePaiement: "CDF", lignes: [ligne] })),
+    String(
+      refusLiaisonSalaire({
+        devisePaiement: "CDF",
+        projetFiche: "p1",
+        lignes: [ligne],
+      })
+    ),
     /trésorerie/
   );
   assert.equal(
     refusLiaisonSalaire({
       devisePaiement: "CDF",
+      projetFiche: "p1",
       lignes: [
         { ...ligne, numero: "521000", classe: 5 },
         ligne,
@@ -197,6 +205,7 @@ test("marquer payé exige trésorerie, devise, projet et ligne", () => {
     String(
       refusLiaisonSalaire({
         devisePaiement: "USD",
+        projetFiche: "p1",
         lignes: [
           { ...ligne, numero: "521000", classe: 5, devise: "CDF" },
           ligne,
@@ -208,6 +217,7 @@ test("marquer payé exige trésorerie, devise, projet et ligne", () => {
   assert.equal(
     refusLiaisonSalaire({
       devisePaiement: "CDF",
+      projetFiche: "p1",
       lignes: [
         { ...ligne, numero: "521000", classe: 5, devise: "USD" },
         { ...ligne, devise: "CDF" },
@@ -219,9 +229,101 @@ test("marquer payé exige trésorerie, devise, projet et ligne", () => {
     String(
       refusLiaisonSalaire({
         devisePaiement: "CDF",
+        projetFiche: "p1",
         lignes: [{ ...ligne, numero: "521000", classe: 5, budgetLigneId: null }],
       })
     ),
     /ligne/
   );
+});
+
+test("le salaire d’organisation n’est pas imputé à un projet, celui de projet suit la fiche", () => {
+  const tresorerie = {
+    numero: "521000",
+    classe: 5,
+    devise: "CDF",
+    axeProjetId: null,
+    budgetLigneId: "l1",
+  };
+  const chargeOrg = {
+    numero: "641000",
+    classe: 6,
+    devise: "CDF",
+    axeProjetId: null,
+    budgetLigneId: "l1",
+  };
+  assert.equal(
+    refusLiaisonSalaire({
+      devisePaiement: "CDF",
+      projetFiche: null,
+      lignes: [tresorerie, chargeOrg],
+    }),
+    null
+  );
+  assert.match(
+    String(
+      refusLiaisonSalaire({
+        devisePaiement: "CDF",
+        projetFiche: null,
+        lignes: [tresorerie, { ...chargeOrg, axeProjetId: "p1" }],
+      })
+    ),
+    /organisation/
+  );
+  assert.match(
+    String(
+      refusLiaisonSalaire({
+        devisePaiement: "CDF",
+        projetFiche: "p1",
+        lignes: [
+          { ...tresorerie, axeProjetId: "p2" },
+          { ...chargeOrg, axeProjetId: "p2" },
+        ],
+      })
+    ),
+    /projet de la fiche/
+  );
+});
+
+test("les fonds de l’ordre ne mélangent pas l’organisation et chaque projet", () => {
+  assert.deepEqual(
+    motifsFondsPersonnel({
+      organisation: {
+        totalUsd: 10,
+        totalCdf: 0,
+        fondsUsd: 10,
+        fondsCdf: 0,
+      },
+      projets: [
+        {
+          libelle: "P1 — Santé",
+          totalUsd: 20,
+          totalCdf: 0,
+          fondsUsd: 20,
+          fondsCdf: 0,
+        },
+      ],
+    }),
+    []
+  );
+  const motifs = motifsFondsPersonnel({
+    organisation: {
+      totalUsd: 50,
+      totalCdf: 0,
+      fondsUsd: 10,
+      fondsCdf: 0,
+    },
+    projets: [
+      {
+        libelle: "P1 — Santé",
+        totalUsd: 0,
+        totalCdf: 80,
+        fondsUsd: 0,
+        fondsCdf: 40,
+      },
+    ],
+  });
+  assert.equal(motifs.length, 2);
+  assert.match(motifs[0], /organisation/);
+  assert.match(motifs[1], /P1/);
 });

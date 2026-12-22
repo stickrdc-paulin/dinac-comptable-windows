@@ -100,6 +100,8 @@ import {
   type ModeJournal,
 } from "@/lib/saisie-journal";
 import {
+  estLigneDepenseBudget,
+  estLigneRessourceBudget,
   lignesProposeesPourSaisie,
   typeLigneEnregistre,
 } from "@/lib/budget-saisie-regles";
@@ -356,6 +358,7 @@ export function EcrituresClient({
   const [piece, setPiece] = useState("");
   const [libelle, setLibelle] = useState("");
   const [axeProjetId, setAxeProjetId] = useState("");
+  const [personnelOrganisation, setPersonnelOrganisation] = useState(false);
   const [budgetLigneId, setBudgetLigneId] = useState("");
   const [axeFondsId, setAxeFondsId] = useState("");
   const [axeBailleurId, setAxeBailleurId] = useState("");
@@ -517,6 +520,17 @@ export function EcrituresClient({
   const compteContrepartie =
     comptes.find((c) => c.id === (achatCredit ? compteCreditId : compteReglementId)) || null;
   const lignesBudgetProjet = useMemo(() => {
+    if (personnelOrganisation) {
+      const porte = String(achatCredit ? "ACHAT" : porteSaisie || "")
+        .trim()
+        .toUpperCase();
+      return budgetLignes.filter((l) => {
+        if (l.axe_projet_id) return false;
+        if (porte === "ENTREE") return estLigneRessourceBudget(l);
+        if (porte === "SORTIE" || porte === "ACHAT") return estLigneDepenseBudget(l);
+        return true;
+      });
+    }
     const projet = axes.find((a) => a.id === axeProjetId);
     return lignesProposeesPourSaisie({
       lignes: budgetLignes.map((l) => ({
@@ -546,6 +560,7 @@ export function EcrituresClient({
   }, [
     budgetLignes,
     axeProjetId,
+    personnelOrganisation,
     achatCredit,
     porteSaisie,
     axes,
@@ -1468,11 +1483,11 @@ export function EcrituresClient({
           return;
         }
       }
-      if (!axeProjetId) {
+      if (!axeProjetId && !personnelOrganisation) {
         setErreur("Axe projet obligatoire sur chaque écriture.");
         return;
       }
-      if (!axeBailleurId) {
+      if (!personnelOrganisation && !axeBailleurId) {
         setErreur("Le bailleur du projet est obligatoire sur chaque écriture.");
         return;
       }
@@ -1485,7 +1500,11 @@ export function EcrituresClient({
         return;
       }
       if (!lignesBudgetProjet.some((l) => l.id === budgetLigneId)) {
-        setErreur("La ligne budgétaire doit appartenir au budget du projet choisi.");
+        setErreur(
+          personnelOrganisation
+            ? "La ligne du personnel de l’organisation ne porte pas de projet."
+            : "La ligne budgétaire doit appartenir au budget du projet choisi."
+        );
         return;
       }
       let journalPoster = journalCode;
@@ -2034,14 +2053,19 @@ export function EcrituresClient({
                 Axe projet (obligatoire)
                 <select
                   required
-                  value={axeProjetId}
+                  value={personnelOrganisation ? "__organisation__" : axeProjetId}
                   onChange={(e) => {
-                    setAxeProjetId(e.target.value);
+                    const valeur = e.target.value;
+                    setPersonnelOrganisation(valeur === "__organisation__");
+                    setAxeProjetId(valeur === "__organisation__" ? "" : valeur);
                     setBudgetLigneId("");
                     setAxeBailleurId("");
                   }}
                 >
                   <option value="">— choisir un projet —</option>
+                  {peutEcrireDirect ? (
+                    <option value="__organisation__">Personnel de l’organisation</option>
+                  ) : null}
                   {axesProjet.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.code} — {a.libelle}
@@ -2084,13 +2108,13 @@ export function EcrituresClient({
                     </option>
                   ))}
                 </select>
-                {axeProjetId && lignesBudgetProjet.length === 0 ? (
+                {(axeProjetId || personnelOrganisation) && lignesBudgetProjet.length === 0 ? (
                   <span className="page-sub">
                     Aucune ligne pour ce projet —{" "}
                     <Link href="/parametres-budget">Paramètres → Budget</Link>
                   </span>
                 ) : null}
-                {axeProjetId && lignesBudgetProjet.length > 0 ? (
+                {(axeProjetId || personnelOrganisation) && lignesBudgetProjet.length > 0 ? (
                   <span className="page-sub" data-testid="lignes-budget-projet">
                     {receptionRessources
                       ? `${lignesBudgetProjet.length} ligne${
@@ -2123,7 +2147,7 @@ export function EcrituresClient({
               <label>
                 Axe bailleur (obligatoire)
                 <select
-                  required
+                  required={!personnelOrganisation}
                   value={axeBailleurId}
                   onChange={(e) => setAxeBailleurId(e.target.value)}
                 >

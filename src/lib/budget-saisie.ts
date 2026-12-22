@@ -1,4 +1,5 @@
 import { query } from "./db";
+import { pieceSalaireOrganisation } from "./rh-personnel";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { getExerciceCourant } from "./exercice";
 import { getExecutionBudgetaire } from "./etats-sycebnl";
@@ -57,12 +58,25 @@ export async function assertLigneBudgetSaisie(piece: PieceBudgetSaisie) {
     if (piece.ligneFacultative) return null;
     throw new Error("Ligne budgétaire obligatoire sur chaque écriture.");
   }
-  if (!piece.axeProjetId) {
-    throw new Error("Axe projet obligatoire sur chaque écriture.");
-  }
   const ligne = await lireLigneBudget(budgetLigneId);
   if (!ligne) throw new Error("Ligne budgétaire introuvable.");
-  if (!ligneAppartientAuProjet(ligne, piece.axeProjetId)) {
+  const mouvements = await mouvementsPiece(piece.lignes);
+  const salaireOrganisation =
+    !String(piece.axeProjetId || "").trim() &&
+    pieceSalaireOrganisation({
+      axeProjetId: piece.axeProjetId,
+      lignes: mouvements.map((m) => ({ numero: m.compteNumero })),
+    });
+  if (!piece.axeProjetId && !salaireOrganisation) {
+    throw new Error("Axe projet obligatoire sur chaque écriture.");
+  }
+  if (salaireOrganisation) {
+    if (String(ligne.axe_projet_id || "").trim()) {
+      throw new Error(
+        "La ligne du personnel de l’organisation ne porte pas de projet."
+      );
+    }
+  } else if (!ligneAppartientAuProjet(ligne, piece.axeProjetId || "")) {
     throw new Error(
       "La ligne budgétaire doit appartenir au budget du projet choisi."
     );
@@ -86,7 +100,6 @@ export async function assertLigneBudgetSaisie(piece: PieceBudgetSaisie) {
       "Sur Sortie et achats à crédit, choisir une ligne Dépense du projet."
     );
   }
-  const mouvements = await mouvementsPiece(piece.lignes);
   const comptes = numerosMouvementesPiece(mouvements);
   const refusPrefixe = messageLigneComptesIncompatibles({
     code: ligne.code,

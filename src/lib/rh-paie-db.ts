@@ -4,7 +4,7 @@
  */
 
 import { query } from "./db";
-import { roundMoney } from "./currency";
+import { normalizeDevise, roundMoney } from "./currency";
 import { getTauxDirectionUsd } from "./taux-change";
 import { buildSmigFromParams, isSmigDefined, type RhSmig } from "./rh-smig";
 import {
@@ -13,11 +13,18 @@ import {
   smigMensuelPourControle,
 } from "./rh-paie-rdc";
 import { isPeriodeRh } from "./rh";
-import { tresorerieDisponibleParDevise } from "./relances-db";
+import { soldeDisponible } from "./fonds-prealables";
+import { getExerciceCourant } from "./exercice";
+import { getSoldesFondsParProjets } from "./projet-fonds";
+import { idsProjetsRestriction } from "./droits-projets";
+import {
+  libelleAffectationPersonnel,
+  personnelVisible,
+} from "./rh-personnel";
 import {
   calculerBulletinRdc,
   controlerOrdrePaiement,
-  motifsFondsOrdre,
+  motifsFondsPersonnel,
   modeleEcriturePaie,
   tauxDepuisParams,
   type RhBulletinFige,
@@ -44,6 +51,20 @@ export type BulletinRow = {
   paiement_id: string | null;
   agent_code: string;
   agent_nom: string;
+  axe_projet_id: string | null;
+  projet_libelle: string;
+};
+
+export type FondsPersonnel = {
+  organisation: { usd: number; cdf: number };
+  projets: {
+    id: string;
+    libelle: string;
+    usd: number;
+    cdf: number;
+  }[];
+  usd: number;
+  cdf: number;
 };
 
 function finPeriode(periode: string) {
@@ -117,16 +138,25 @@ async function agentFiche(agentId: string) {
     jours_ouvrables_defaut: number;
     devise: string | null;
     bareme_id: string | null;
+    axe_projet_id: string | null;
   }>(
     `SELECT id, code, nom, actif,
             salaire_base_jour::text, salaire_base_mois::text,
             indemnite_logement::text, indemnite_transport::text,
             COALESCE(jours_ouvrables_defaut, 26) AS jours_ouvrables_defaut,
-            COALESCE(devise, 'CDF') AS devise, bareme_id
+            COALESCE(devise, 'CDF') AS devise, bareme_id,
+            axe_projet_id::text AS axe_projet_id
      FROM rh_agents WHERE id = $1`,
     [agentId]
   );
   return res.rows[0] || null;
+}
+
+async function fichesVisibles<T extends { axe_projet_id?: string | null }>(
+  rows: T[]
+) {
+  const ids = await idsProjetsRestriction();
+  return rows.filter((r) => personnelVisible(ids, r.axe_projet_id));
 }
 
 export async function calculerPourAgent(opts: {
@@ -135,7 +165,7 @@ export async function calculerPourAgent(opts: {
   joursPointes?: number;
 }): Promise<RhBulletinFige> {
   const agent = await agentFiche(opts.agentId);
-  if (!agent) throw new Error("Agent introuvable.");
+  if (!agent) throw new Error("Personnel introuvable.");
   const [taux, smig, extras] = await Promise.all([
     loadTauxPaie(),
     loadSmigPaie(),
@@ -199,11 +229,17 @@ export async function preparerMois(periode: string, userId: string) {
      ON CONFLICT (periode) DO NOTHING`,
     [periode]
   );
-  const agents = await query<{ id: string; code: string }>(
-    `SELECT id, code FROM rh_agents WHERE actif = TRUE ORDER BY code`
+  const agents = await query<{
+    id: string;
+    code: string;
+    axe_projet_id: string | null;
+  }>(
+    `SELECT id, code, axe_projet_id::text AS axe_projet_id
+     FROM rh_agents WHERE actif = TRUE ORDER BY code`
   );
+  const visibles = await fichesVisibles(agents.rows);
   let prepares = 0;
-  for (const a of agents.rows) {
+  for (const a of visibles) {
     const exist = await query<{ id: string; statut: string }>(
       `SELECT id, statut FROM rh_bulletins WHERE agent_id = $1 AND periode = $2`,
       [a.id, periode]
@@ -245,8 +281,9 @@ export async function preparerMois(periode: string, userId: string) {
       const created = await query<{ id: string }>(
         `INSERT INTO rh_paiements (
            agent_id, periode, type_element, libelle, montant, statut,
-           jours_pointes, brut, cotisations, ipr, net_a_payer, bulletin_id, devise, cree_par
-         ) VALUES ($1,$2,'salaire',$3,$4,'prepare',$5,$6,$7,$8,$4,$9,$10,$11)
+           jours_pointes, brut, cotisations, ipr, net_a_payer, bulletin_id, devise, cree_par,
+           axe_projet_id
+         ) VALUES ($1,$2,'salaire',$3,$4,'prepare',$5,$6,$7,$8,$4,$9,$10,$11,$12)
          RETURNING id`,
         [
           a.id,
@@ -260,6 +297,7 @@ export async function preparerMois(periode: string, userId: string) {
           bulletinId,
           calc.devise,
           userId,
+          a.axe_projet_id,
         ]
       );
       paiementId = created.rows[0].id;
@@ -267,7 +305,8 @@ export async function preparerMois(periode: string, userId: string) {
       await query(
         `UPDATE rh_paiements SET
            montant = $2, jours_pointes = $3, brut = $4, cotisations = $5,
-           ipr = $6, net_a_payer = $2, bulletin_id = $7, devise = $8, modifie_le = NOW()
+           ipr = $6, net_a_payer = $2, bulletin_id = $7, devise = $8,
+           axe_projet_id = $9, modifie_le = NOW()
          WHERE id = $1`,
         [
           paiementId,
@@ -278,6 +317,7 @@ export async function preparerMois(periode: string, userId: string) {
           calc.irpp,
           bulletinId,
           calc.devise,
+          a.axe_projet_id,
         ]
       );
     }
@@ -376,7 +416,7 @@ export async function validerBulletin(bulletinId: string) {
     throw new Error("Mois de paie clôturé.");
   }
   const agent = await agentFiche(cur.rows[0].agent_id);
-  if (!agent) throw new Error("Agent introuvable.");
+  if (!agent) throw new Error("Personnel introuvable.");
   const smig = await loadSmigPaie();
   const controleSmig = await controleFicheSmig(agent, smig, cur.rows[0].periode);
   if (controleSmig.refus) throw new Error(controleSmig.refus);
@@ -407,7 +447,8 @@ export async function validerBulletin(bulletinId: string) {
     await query(
       `UPDATE rh_paiements SET
          montant = $2, jours_pointes = $3, brut = $4, cotisations = $5,
-         ipr = $6, net_a_payer = $2, statut = 'valide', devise = $7, modifie_le = NOW()
+         ipr = $6, net_a_payer = $2, statut = 'valide', devise = $7,
+         axe_projet_id = $8, modifie_le = NOW()
        WHERE id = $1`,
       [
         cur.rows[0].paiement_id,
@@ -417,37 +458,99 @@ export async function validerBulletin(bulletinId: string) {
         calc.cnssSalarie,
         calc.irpp,
         calc.devise,
+        agent.axe_projet_id,
       ]
     );
   }
   return calc;
 }
 
-export async function listerBulletins(periode: string): Promise<BulletinRow[]> {
+export async function listerBulletins(
+  periode: string,
+  opts?: { tous?: boolean }
+): Promise<BulletinRow[]> {
   const res = await query<BulletinRow>(
     `SELECT b.id, b.agent_id, b.periode, b.statut, b.jours_pointes::text, b.devise,
             b.brut::text, b.assiette::text, b.cnss_salarie::text, b.cnss_employeur::text,
             b.inpp::text, b.onem::text, b.irpp::text, b.acomptes::text, b.net_a_payer::text,
             b.snapshot, b.paiement_id,
-            a.code AS agent_code, a.nom AS agent_nom
+            a.code AS agent_code, a.nom AS agent_nom,
+            a.axe_projet_id::text AS axe_projet_id,
+            COALESCE(x.code || ' — ' || x.libelle, '') AS projet_libelle
      FROM rh_bulletins b
      JOIN rh_agents a ON a.id = b.agent_id
+     LEFT JOIN axes_analytiques x ON x.id = a.axe_projet_id
      WHERE ($1 = '' OR b.periode = $1)
      ORDER BY b.periode DESC, a.code`,
     [periode]
   );
-  return res.rows;
+  if (opts?.tous) return res.rows;
+  return fichesVisibles(res.rows);
 }
 
-export async function fondsSalaires() {
-  const soldes = await tresorerieDisponibleParDevise();
+async function tresorerieOrganisationParDevise() {
+  const res = await query<{
+    devise: string;
+    sens_solde: string;
+    total_debit: string;
+    total_credit: string;
+  }>(
+    `SELECT COALESCE(NULLIF(l.devise, ''), 'CDF') AS devise,
+            COALESCE(c.sens_solde, 'debiteur') AS sens_solde,
+            COALESCE(SUM(l.debit), 0)::text AS total_debit,
+            COALESCE(SUM(l.credit), 0)::text AS total_credit
+     FROM comptes c
+     JOIN lignes_ecriture l ON l.compte_id = c.id
+     JOIN ecritures e ON e.id = l.ecriture_id
+     WHERE c.actif = TRUE
+       AND c.classe = 5
+       AND COALESCE(c.autorise_saisie, TRUE) = TRUE
+       AND l.axe_projet_id IS NULL
+     GROUP BY COALESCE(NULLIF(l.devise, ''), 'CDF'),
+              COALESCE(c.sens_solde, 'debiteur')`
+  );
+  const out = { CDF: 0, USD: 0 };
+  for (const row of res.rows) {
+    const devise = normalizeDevise(row.devise);
+    const solde = soldeDisponible(
+      Number(row.total_debit || 0),
+      Number(row.total_credit || 0),
+      row.sens_solde
+    );
+    out[devise] = roundMoney(out[devise] + solde);
+  }
+  return out;
+}
+
+export async function fondsSalaires(): Promise<FondsPersonnel> {
+  const organisation = await tresorerieOrganisationParDevise();
+  const exercice = await getExerciceCourant();
+  const soldes = await getSoldesFondsParProjets(exercice?.id || null);
+  const axes = await query<{ id: string; code: string; libelle: string }>(
+    `SELECT id::text, code, libelle FROM axes_analytiques
+     WHERE type_axe = 'projet' AND actif = TRUE
+     ORDER BY code`
+  );
+  const ids = await idsProjetsRestriction();
+  const projets = axes.rows
+    .filter((a) => personnelVisible(ids, a.id))
+    .map((a) => {
+      const s = soldes[a.id];
+      return {
+        id: a.id,
+        libelle: `${a.code} — ${a.libelle}`,
+        usd: roundMoney(Number(s?.natif?.disponibleUsd || 0)),
+        cdf: roundMoney(Number(s?.natif?.disponibleCdf || 0)),
+      };
+    });
   return {
-    usd: roundMoney(soldes.USD),
-    cdf: roundMoney(soldes.CDF),
-    comptes: [
-      { numero: "5", libelle: "Trésorerie USD", devise: "USD", solde: roundMoney(soldes.USD) },
-      { numero: "5", libelle: "Trésorerie CDF", devise: "CDF", solde: roundMoney(soldes.CDF) },
-    ],
+    organisation: {
+      usd: roundMoney(organisation.USD),
+      cdf: roundMoney(organisation.CDF),
+    },
+    projets,
+    usd: roundMoney(organisation.USD),
+    cdf: roundMoney(organisation.CDF),
   };
 }
 
@@ -484,16 +587,22 @@ async function controleFicheSmig(agent: {
 export async function controlerEtablirOrdre(periode: string, userId: string) {
   if (!isPeriodeRh(periode)) throw new Error("Période AAAA-MM requise.");
   const smig = await loadSmigPaie();
-  const agents = await query<{
-    id: string;
-    code: string;
-    salaire_base_jour: string | null;
-    salaire_base_mois: string | null;
-    devise: string | null;
-  }>(
-    `SELECT id, code, salaire_base_jour::text, salaire_base_mois::text,
-            COALESCE(devise, 'CDF') AS devise
-     FROM rh_agents WHERE actif = TRUE`
+  const agents = await fichesVisibles(
+    (
+      await query<{
+        id: string;
+        code: string;
+        salaire_base_jour: string | null;
+        salaire_base_mois: string | null;
+        devise: string | null;
+        axe_projet_id: string | null;
+      }>(
+        `SELECT id, code, salaire_base_jour::text, salaire_base_mois::text,
+                COALESCE(devise, 'CDF') AS devise,
+                axe_projet_id::text AS axe_projet_id
+         FROM rh_agents WHERE actif = TRUE`
+      )
+    ).rows
   );
   const bulletins = await listerBulletins(periode);
   const paiements = await query<{
@@ -510,7 +619,7 @@ export async function controlerEtablirOrdre(periode: string, userId: string) {
   );
   const payByAgent = new Map(paiements.rows.map((p) => [p.agent_id, p]));
   const controlesSmig = await Promise.all(
-    agents.rows.map(async (a) => ({
+    agents.map(async (a) => ({
       agent: a,
       controle: await controleFicheSmig(a, smig, periode),
     }))
@@ -531,7 +640,7 @@ export async function controlerEtablirOrdre(periode: string, userId: string) {
       code: c.agent.code,
       sousSmig: c.controle.sousSmig,
     })),
-    bulletins: agents.rows.map((a) => {
+    bulletins: agents.map((a) => {
       const b = bulletins.find((x) => x.agent_id === a.id);
       const p = payByAgent.get(a.id);
       return {
@@ -545,48 +654,68 @@ export async function controlerEtablirOrdre(periode: string, userId: string) {
   const fonds = await fondsSalaires();
   let totalUsd = 0;
   let totalCdf = 0;
+  let orgUsd = 0;
+  let orgCdf = 0;
+  const parProjet = new Map<
+    string,
+    { libelle: string; usd: number; cdf: number }
+  >();
   const lignes = bulletins
     .filter((b) => b.statut === "valide" || b.statut === "paye")
     .map((b) => {
       const net = Number(b.net_a_payer);
       if (b.devise === "USD") totalUsd += net;
       else totalCdf += net;
+      const projetId = String(b.axe_projet_id || "").trim();
+      if (!projetId) {
+        if (b.devise === "USD") orgUsd += net;
+        else orgCdf += net;
+      } else {
+        const cur = parProjet.get(projetId) || {
+          libelle: libelleAffectationPersonnel(b.projet_libelle),
+          usd: 0,
+          cdf: 0,
+        };
+        if (b.devise === "USD") cur.usd += net;
+        else cur.cdf += net;
+        parProjet.set(projetId, cur);
+      }
       return {
         bulletinId: b.id,
         paiementId: b.paiement_id,
+        personnel: `${b.agent_code} — ${b.agent_nom}`,
         agent: `${b.agent_code} — ${b.agent_nom}`,
+        affectation: libelleAffectationPersonnel(b.projet_libelle),
+        axeProjetId: projetId || null,
         devise: b.devise,
         net,
       };
     });
-  const motifsFonds = motifsFondsOrdre({
-    totalUsd,
-    totalCdf,
-    fondsUsd: fonds.usd,
-    fondsCdf: fonds.cdf,
+  const motifsFonds = motifsFondsPersonnel({
+    organisation: {
+      totalUsd: orgUsd,
+      totalCdf: orgCdf,
+      fondsUsd: fonds.organisation.usd,
+      fondsCdf: fonds.organisation.cdf,
+    },
+    projets: [...parProjet.entries()].map(([id, t]) => {
+      const solde = fonds.projets.find((p) => p.id === id);
+      return {
+        libelle: t.libelle,
+        totalUsd: t.usd,
+        totalCdf: t.cdf,
+        fondsUsd: solde?.usd || 0,
+        fondsCdf: solde?.cdf || 0,
+      };
+    }),
   });
   const motifs = [...controle.motifs, ...motifsFonds];
   if (motifs.length) {
     return { ok: false, motifs, fonds, ordre: null };
   }
-  const projetsOrdre = await query<{ axe_projet_id: string | null }>(
-    `SELECT DISTINCT COALESCE(p.axe_projet_id, a.axe_projet_id)::text AS axe_projet_id
-     FROM rh_paiements p
-     JOIN rh_agents a ON a.id = p.agent_id
-     WHERE p.periode = $1 AND p.type_element = 'salaire' AND p.statut <> 'annule'`,
-    [periode]
-  );
-  const projetsUniques = [
-    ...new Set(
-      projetsOrdre.rows
-        .map((r) => String(r.axe_projet_id || "").trim())
-        .filter(Boolean)
-    ),
-  ];
+  const projetsUniques = [...parProjet.keys()];
   const projetOrdre =
-    projetsOrdre.rows.length > 0 &&
-    projetsOrdre.rows.every((r) => r.axe_projet_id) &&
-    projetsUniques.length === 1
+    orgUsd === 0 && orgCdf === 0 && projetsUniques.length === 1
       ? projetsUniques[0]
       : null;
   const ins = await query(
@@ -607,7 +736,7 @@ export async function controlerEtablirOrdre(periode: string, userId: string) {
 
 export async function cloturerMoisPaie(periode: string, userId: string) {
   if (!isPeriodeRh(periode)) throw new Error("Période AAAA-MM requise.");
-  const bulletins = await listerBulletins(periode);
+  const bulletins = await listerBulletins(periode, { tous: true });
   if (!bulletins.length) throw new Error("Aucun bulletin pour ce mois.");
   const ouverts = bulletins.filter(
     (b) => b.statut !== "paye" && b.statut !== "annule"
@@ -649,37 +778,59 @@ export async function cumulsAnnee(annee: string) {
     irpp: string;
     net_a_payer: string;
     charges: string;
+    axe_projet_id: string | null;
+    projet_libelle: string;
   }>(
     `SELECT a.code AS agent_code, a.nom AS agent_nom, b.devise,
             SUM(b.brut)::text AS brut,
             SUM(b.cnss_salarie)::text AS cnss_salarie,
             SUM(b.irpp)::text AS irpp,
             SUM(b.net_a_payer)::text AS net_a_payer,
-            SUM(b.cnss_employeur + b.inpp + b.onem)::text AS charges
+            SUM(b.cnss_employeur + b.inpp + b.onem)::text AS charges,
+            a.axe_projet_id::text AS axe_projet_id,
+            COALESCE(x.code || ' — ' || x.libelle, '') AS projet_libelle
      FROM rh_bulletins b
      JOIN rh_agents a ON a.id = b.agent_id
+     LEFT JOIN axes_analytiques x ON x.id = a.axe_projet_id
      WHERE b.periode LIKE $1 AND b.statut IN ('valide', 'paye')
-     GROUP BY a.code, a.nom, b.devise
+     GROUP BY a.code, a.nom, b.devise, a.axe_projet_id, x.code, x.libelle
      ORDER BY a.code, b.devise`,
     [`${annee}-%`]
   );
-  return res.rows;
+  return fichesVisibles(res.rows);
 }
 
 export async function historiqueBases(agentId?: string) {
-  const res = await query(
+  const res = await query<{
+    id: string;
+    agent_id: string;
+    agent_code: string;
+    agent_nom: string;
+    salaire_base_jour: string | null;
+    salaire_base_mois: string | null;
+    indemnite_logement: string | null;
+    indemnite_transport: string | null;
+    devise: string | null;
+    motif: string | null;
+    cree_le: string;
+    axe_projet_id: string | null;
+    projet_libelle: string;
+  }>(
     `SELECT h.id, h.agent_id, a.code AS agent_code, a.nom AS agent_nom,
             h.salaire_base_jour::text, h.salaire_base_mois::text,
             h.indemnite_logement::text, h.indemnite_transport::text,
-            h.devise, h.motif, h.cree_le::text
+            h.devise, h.motif, h.cree_le::text,
+            a.axe_projet_id::text AS axe_projet_id,
+            COALESCE(x.code || ' — ' || x.libelle, '') AS projet_libelle
      FROM rh_historique_bases h
      JOIN rh_agents a ON a.id = h.agent_id
+     LEFT JOIN axes_analytiques x ON x.id = a.axe_projet_id
      WHERE ($1 = '' OR h.agent_id = $1::uuid)
      ORDER BY h.cree_le DESC
      LIMIT 200`,
     [agentId || ""]
   );
-  return res.rows;
+  return fichesVisibles(res.rows);
 }
 
 export async function enregistrerHistoriqueBase(opts: {
@@ -712,9 +863,12 @@ export async function modeleEcritureMois(periode: string) {
   const bulletins = (await listerBulletins(periode)).filter(
     (b) => b.statut === "valide" || b.statut === "paye"
   );
-  const parDevise = new Map<
+  const parCle = new Map<
     string,
     {
+      devise: string;
+      affectation: string;
+      axeProjetId: string | null;
       brut: number;
       cnssSalarie: number;
       irpp: number;
@@ -726,8 +880,13 @@ export async function modeleEcritureMois(periode: string) {
     }
   >();
   for (const b of bulletins) {
-    const d = b.devise === "USD" ? "USD" : "CDF";
-    const cur = parDevise.get(d) || {
+    const devise = b.devise === "USD" ? "USD" : "CDF";
+    const axeProjetId = String(b.axe_projet_id || "").trim() || null;
+    const cle = `${axeProjetId || "organisation"}|${devise}`;
+    const cur = parCle.get(cle) || {
+      devise,
+      affectation: libelleAffectationPersonnel(b.projet_libelle),
+      axeProjetId,
       brut: 0,
       cnssSalarie: 0,
       irpp: 0,
@@ -745,14 +904,20 @@ export async function modeleEcritureMois(periode: string) {
     cur.inpp += Number(b.inpp);
     cur.onem += Number(b.onem);
     cur.acomptes += Number(b.acomptes);
-    parDevise.set(d, cur);
+    parCle.set(cle, cur);
   }
-  const modeles = [];
-  for (const devise of ["USD", "CDF"]) {
-    const t = parDevise.get(devise);
-    if (!t) {
+  const modeles = [...parCle.values()].map((t) => ({
+    devise: t.devise,
+    affectation: t.affectation,
+    axeProjetId: t.axeProjetId,
+    lignes: modeleEcriturePaie({ ...t, devise: t.devise }),
+  }));
+  if (!modeles.length) {
+    for (const devise of ["USD", "CDF"]) {
       modeles.push({
         devise,
+        affectation: libelleAffectationPersonnel(""),
+        axeProjetId: null,
         lignes: modeleEcriturePaie({
           brut: 0,
           cnssSalarie: 0,
@@ -765,16 +930,11 @@ export async function modeleEcritureMois(periode: string) {
           devise,
         }),
       });
-      continue;
     }
-    modeles.push({
-      devise,
-      lignes: modeleEcriturePaie({ ...t, devise }),
-    });
   }
   return {
     periode,
-    note: "Modèle préparé pour la saisie journal. La RH ne poste aucune écriture. Les comptes 431 et 447 sont à créer dans le plan s’ils n’existent pas.",
+    note: "Modèle préparé pour la saisie journal, séparé par affectation. La RH ne poste aucune écriture. Les comptes 431 et 447 sont à créer dans le plan s’ils n’existent pas.",
     modeles,
   };
 }

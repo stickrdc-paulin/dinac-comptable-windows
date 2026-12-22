@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   ecritureVisiblePourProjets,
   filtrerAxesProjet,
+  filtrerBrouillardPourProjets,
+  pieceSalaireOrganisationVisible,
   projetAutorise,
   roleLimiteAuxProjets,
   salaireSuiviVisible,
@@ -45,11 +47,12 @@ test("la liste des axes ne garde que les projets affectés", () => {
   assert.equal(filtrerAxesProjet(axes, null).length, 3);
 });
 
-test("un salaire sans projet n’est visible que pour l’administrateur", () => {
+test("le personnel d’organisation reste visible, un autre projet non", () => {
   assert.equal(salaireSuiviVisible(null, null), true);
-  assert.equal(salaireSuiviVisible(["p1"], null), false);
+  assert.equal(salaireSuiviVisible(["p1"], null), true);
   assert.equal(salaireSuiviVisible(["p1"], "p1"), true);
   assert.equal(salaireSuiviVisible(["p1"], "p2"), false);
+  assert.equal(salaireSuiviVisible([], null), false);
 });
 
 test("une pièce qui touche un projet non affecté ne fuit pas", () => {
@@ -66,4 +69,28 @@ test("une pièce qui touche un projet non affecté ne fuit pas", () => {
   );
   assert.equal(ecritureVisiblePourProjets([{ axe_projet_id: null }], ["p1"]), false);
   assert.equal(ecritureVisiblePourProjets([{ axe_projet_id: "p2" }], null), true);
+});
+
+test("le salaire d’organisation sans projet reste visible, une autre pièce sans projet non", () => {
+  const salaire = [
+    { axe_projet_id: null, numero: "641000", classe: 6 },
+    { axe_projet_id: null, numero: "521000", classe: 5 },
+  ];
+  assert.equal(pieceSalaireOrganisationVisible(salaire, ["p1"]), true);
+  assert.equal(ecritureVisiblePourProjets(salaire, ["p1"]), true);
+  assert.equal(pieceSalaireOrganisationVisible(salaire, []), false);
+  assert.equal(
+    filtrerBrouillardPourProjets([{ lignes: salaire }], ["p1"]).length,
+    1
+  );
+  assert.equal(
+    ecritureVisiblePourProjets(
+      [
+        { axe_projet_id: null, numero: "601000", classe: 6 },
+        { axe_projet_id: null, numero: "521000", classe: 5 },
+      ],
+      ["p1"]
+    ),
+    false
+  );
 });

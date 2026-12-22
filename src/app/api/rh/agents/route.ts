@@ -5,6 +5,8 @@ import { isRhAgentType } from "@/lib/rh";
 import { query } from "@/lib/db";
 import { assertProjetEcritureAutorise } from "@/lib/droits-projets";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
+import { idsProjetsRestriction } from "@/lib/droits-projets";
+import { personnelVisible } from "@/lib/rh-personnel";
 
 const AGENT_SELECT = `id, code, nom, type_agent, matricule, telephone, actif,
   fonction, departement, bareme_id,
@@ -34,12 +36,15 @@ export async function GET() {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }
   await ensureSycebnlSchema();
-  const res = await query(
+  const res = await query<{ axe_projet_id: string | null }>(
     `SELECT ${AGENT_SELECT}
      FROM rh_agents
      ORDER BY code`
   );
-  return NextResponse.json({ agents: res.rows });
+  const ids = await idsProjetsRestriction();
+  return NextResponse.json({
+    agents: res.rows.filter((a) => personnelVisible(ids, a.axe_projet_id)),
+  });
 }
 
 export async function POST(req: Request) {
@@ -83,9 +88,15 @@ export async function POST(req: Request) {
     ? String(body?.axeProjetId || body?.axe_projet_id).trim()
     : null;
 
-  if (!code || !nom || !isRhAgentType(typeAgent)) {
+  if (!code || !nom) {
     return NextResponse.json(
-      { erreur: "Code, nom et type (agent / fonctionnaire) requis." },
+      { erreur: "Code et nom du personnel requis." },
+      { status: 400 }
+    );
+  }
+  if (!isRhAgentType(typeAgent)) {
+    return NextResponse.json(
+      { erreur: "Fiche du personnel invalide." },
       { status: 400 }
     );
   }
@@ -139,7 +150,7 @@ export async function POST(req: Request) {
     const msg = e instanceof Error ? e.message : "Erreur";
     if (/unique|duplicate/i.test(msg)) {
       return NextResponse.json(
-        { erreur: "Code agent déjà utilisé." },
+        { erreur: "Code du personnel déjà utilisé." },
         { status: 409 }
       );
     }

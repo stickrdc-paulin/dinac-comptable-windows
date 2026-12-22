@@ -86,8 +86,12 @@ export async function PATCH(
          WHERE l.ecriture_id = $1`,
         [cur.rows[0].ecriture_id]
       );
-      const paiement = await query<{ devise: string }>(
-        `SELECT COALESCE(p.devise, a.devise, 'CDF') AS devise
+      const paiement = await query<{
+        devise: string;
+        axe_projet_id: string | null;
+      }>(
+        `SELECT COALESCE(p.devise, a.devise, 'CDF') AS devise,
+                a.axe_projet_id::text AS axe_projet_id
          FROM rh_paiements p
          JOIN rh_agents a ON a.id = p.agent_id
          WHERE p.id = $1`,
@@ -95,6 +99,7 @@ export async function PATCH(
       );
       const refus = refusLiaisonSalaire({
         devisePaiement: paiement.rows[0]?.devise || "CDF",
+        projetFiche: paiement.rows[0]?.axe_projet_id,
         lignes: lignes.rows.map((l) => ({
           numero: l.numero,
           classe: Number(l.classe || 0),
@@ -106,14 +111,16 @@ export async function PATCH(
       if (refus) {
         return NextResponse.json({ erreur: refus }, { status: 400 });
       }
-      try {
-        await assertProjetEcritureAutorise(
-          user.id,
-          lignes.rows.map((l) => l.axe_projet_id)
-        );
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : "Projet non autorisé pour ce compte.";
-        return NextResponse.json({ erreur: msg }, { status: 403 });
+      if (paiement.rows[0]?.axe_projet_id) {
+        try {
+          await assertProjetEcritureAutorise(
+            user.id,
+            lignes.rows.map((l) => l.axe_projet_id)
+          );
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : "Projet non autorisé pour ce compte.";
+          return NextResponse.json({ erreur: msg }, { status: 403 });
+        }
       }
     }
   }
