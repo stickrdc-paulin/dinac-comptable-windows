@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.118 — 22 déc. 2026
+- Le SMIG reste enregistré en CDF. L’écran l’affiche en CDF et montre l’équivalent USD au taux de vente USD validé par l’admin.
+- Les taxes de paie (CNSS, IRPP et retenues) se calculent en CDF. Le paiement de salaire est proposé en USD à ce même taux de vente.
+- Le taux retenu est le taux de vente USD, parce que payer en USD un montant calculé en CDF est une conversion CDF vers USD. Le taux d’achat et le taux direction ne sont pas utilisés. Aucun troisième taux n’est créé.
+- La RH ne poste pas l’écriture. Un paiement seulement en USD arrondi ne couvre pas toujours le net CDF : le journal refuse alors l’écriture. Avec le résidu CDF, les positions 478 équilibrent chaque devise native au taux de vente. La saisie du journal applique encore le taux direction : aucune écriture de salaire n’est postée tant que ce taux n’est pas le taux de vente.
+- Web seulement. Part de la 0.1.117. `main` n’est pas fusionné. Rien n’est publié.
+
 ### 0.1.117 — 22 déc. 2026
 - Saisie des écritures : les portes s’affichent dans l’ordre Achats à crédit, Sortie, Entrée, Interne, Report.
 - La porte Diverses s’appelle Interne. Le comportement comptable de cette porte reste le même. L’identifiant interne reste DIVERSES.

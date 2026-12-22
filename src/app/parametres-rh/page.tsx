@@ -4,6 +4,7 @@ import { canWriteRh } from "@/lib/roles";
 import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { buildSmigFromParams } from "@/lib/rh-smig";
+import { getTauxVenteUsd } from "@/lib/taux-change";
 import { filtrerAxesProjet, idsProjetsRestriction } from "@/lib/droits-projets";
 import { personnelVisible } from "@/lib/rh-personnel";
 import { ParametresRhClient } from "./ParametresRhClient";
@@ -76,6 +77,7 @@ export default async function ParametresRhPage() {
   ]);
 
   const smig = buildSmigFromParams(params.rows);
+  const tauxVenteUsd = await getTauxVenteUsd(new Date().toISOString().slice(0, 10));
   const idsRestriction = await idsProjetsRestriction();
   const axesVisibles = filtrerAxesProjet(axes.rows, idsRestriction);
   const personnelVisibleListe = personnel.rows.filter((f) =>
@@ -100,6 +102,7 @@ export default async function ParametresRhPage() {
       <ParametresRhClient
         bareme={bareme.rows}
         smig={smig}
+        tauxVenteUsd={tauxVenteUsd}
         canWrite={peutEcrire}
       />
     </AppFrame>

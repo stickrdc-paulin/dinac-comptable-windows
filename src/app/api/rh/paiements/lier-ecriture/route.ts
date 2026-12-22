@@ -131,8 +131,12 @@ export async function POST(req: Request) {
       );
     }
     if (r.type_element === "salaire") {
-      const b = await query<{ statut: string; net_a_payer: string }>(
-        `SELECT statut, net_a_payer::text FROM rh_bulletins
+      const b = await query<{
+        statut: string;
+        net_a_payer: string;
+        snapshot: { netPaiementUsd?: number | null } | null;
+      }>(
+        `SELECT statut, net_a_payer::text, snapshot FROM rh_bulletins
          WHERE paiement_id = $1 OR (agent_id = (SELECT agent_id FROM rh_paiements WHERE id = $1) AND periode = $2)
          ORDER BY valide_le DESC NULLS LAST LIMIT 1`,
         [r.id, r.periode]
@@ -143,7 +147,11 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
-      if (Math.abs(Number(b.rows[0].net_a_payer) - Number(r.montant)) > 0.009) {
+      const netAttendu =
+        r.devise === "USD" && b.rows[0].snapshot?.netPaiementUsd != null
+          ? Number(b.rows[0].snapshot.netPaiementUsd)
+          : Number(b.rows[0].net_a_payer);
+      if (Math.abs(netAttendu - Number(r.montant)) > 0.009) {
         return NextResponse.json(
           {
             erreur: `Le montant du paiement « ${r.libelle} » ne correspond pas au net du bulletin.`,

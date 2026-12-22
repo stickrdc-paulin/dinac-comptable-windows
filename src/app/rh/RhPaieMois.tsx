@@ -19,12 +19,14 @@ type Bulletin = {
   onem: string;
   irpp: string;
   net_a_payer: string;
-  snapshot: {
-    lignesGain?: { libelle: string; montant: number }[];
-    lignesRetenue?: { libelle: string; montant: number }[];
-    lignesPatronales?: { libelle: string; montant: number }[];
-    note?: string;
-  };
+    snapshot: {
+      lignesGain?: { libelle: string; montant: number }[];
+      lignesRetenue?: { libelle: string; montant: number }[];
+      lignesPatronales?: { libelle: string; montant: number }[];
+      note?: string;
+      netPaiementUsd?: number | null;
+      residuPaiementCdf?: number | null;
+    };
   agent_code: string;
   agent_nom: string;
   axe_projet_id?: string | null;
@@ -63,10 +65,12 @@ function snapshotOf(b: Bulletin): Bulletin["snapshot"] {
 
 export function RhPaieMois({
   periodeInitiale,
+  tauxVenteUsd,
   canWrite,
   canValidate = false,
 }: {
   periodeInitiale: string;
+  tauxVenteUsd: number | null;
   canWrite: boolean;
   canValidate?: boolean;
 }) {
@@ -256,11 +260,13 @@ export function RhPaieMois({
     const projets = new Map<string, { libelle: string; usd: number; cdf: number }>();
     for (const b of bulletins) {
       if (b.statut !== "valide" && b.statut !== "paye") continue;
-      const net = Number(b.net_a_payer || 0);
+      const snap = snapshotOf(b);
+      const usd = Number(snap.netPaiementUsd ?? 0);
+      const residu = Number(snap.residuPaiementCdf ?? 0);
       const projetId = String(b.axe_projet_id || "").trim();
       if (!projetId) {
-        if (b.devise === "USD") organisation.usd += net;
-        else organisation.cdf += net;
+        organisation.usd += usd;
+        organisation.cdf += residu;
         continue;
       }
       const cur = projets.get(projetId) || {
@@ -268,8 +274,8 @@ export function RhPaieMois({
         usd: 0,
         cdf: 0,
       };
-      if (b.devise === "USD") cur.usd += net;
-      else cur.cdf += net;
+      cur.usd += usd;
+      cur.cdf += residu;
       projets.set(projetId, cur);
     }
     return { organisation, projets: [...projets.values()] };
@@ -282,7 +288,16 @@ export function RhPaieMois({
         Préparer le mois depuis les fiches du personnel, figer le bulletin à la
         validation, ordre de paiement = nets validés, séparés par affectation.
         L’écriture reste dans le journal. Clôture du mois distincte de la
-        clôture d’exercice.
+        clôture d’exercice. Les taxes sont en CDF. Le paiement est proposé en
+        USD au taux de vente USD
+        {tauxVenteUsd != null && tauxVenteUsd > 0
+          ? ` (${tauxVenteUsd.toLocaleString("fr-FR")} CDF pour 1 USD)`
+          : " (taux absent)"}
+        .
+      </p>
+      <p>
+        Proposition à vide :{" "}
+        <strong>{formatPaireMontants(0, 0)}</strong>
       </p>
       {erreur ? <p className="error">{erreur}</p> : null}
       {msg ? <p className="okmsg">{msg}</p> : null}
@@ -408,8 +423,26 @@ export function RhPaieMois({
                     b.jours_pointes
                   )}
                 </td>
-                <td className="num">{money(Number(b.brut), b.devise)}</td>
-                <td className="num">{money(Number(b.net_a_payer), b.devise)}</td>
+                <td className="num">{money(Number(b.brut), "CDF")}</td>
+                <td className="num">
+                  {money(Number(b.net_a_payer), "CDF")}
+                  {" · "}
+                  {money(
+                    Number(
+                      (snapshotOf(b) as { netPaiementUsd?: number | null })
+                        .netPaiementUsd ?? 0
+                    ),
+                    "USD"
+                  )}
+                  {" · résidu "}
+                  {money(
+                    Number(
+                      (snapshotOf(b) as { residuPaiementCdf?: number | null })
+                        .residuPaiementCdf ?? 0
+                    ),
+                    "CDF"
+                  )}
+                </td>
                 <td>{b.statut}</td>
                 <td>
                   <button
@@ -510,7 +543,26 @@ export function RhPaieMois({
                 </td>
                 <td className="num">
                   <strong>
-                    {money(Number(ouvert.net_a_payer), ouvert.devise)}
+                    {money(Number(ouvert.net_a_payer), "CDF")}
+                    {" · "}
+                    {money(
+                      Number(
+                        (snapshotOf(ouvert) as { netPaiementUsd?: number | null })
+                          .netPaiementUsd ?? 0
+                      ),
+                      "USD"
+                    )}
+                    {" · résidu "}
+                    {money(
+                      Number(
+                        (
+                          snapshotOf(ouvert) as {
+                            residuPaiementCdf?: number | null;
+                          }
+                        ).residuPaiementCdf ?? 0
+                      ),
+                      "CDF"
+                    )}
                   </strong>
                 </td>
               </tr>

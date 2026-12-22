@@ -3,7 +3,7 @@
  * Taux confirmés par textes officiels, ou lus depuis les paramètres admin.
  */
 
-import { roundMoney } from "./currency";
+import { roundMoney, usdPourCouvrirCdf } from "./currency";
 import { refusPaiementPersonnel } from "./rh-personnel";
 import { resolveSalaireBase, type RhAgentFiche, type RhBulletinLigne } from "./rh";
 import type { RhSmig } from "./rh-smig";
@@ -81,6 +81,11 @@ export type RhBulletinFige = {
   irpp: number;
   acomptes: number;
   netAPayer: number;
+  /** Taxes et brut restent en CDF. Le paiement proposé est en USD. */
+  devisePaiement: "USD";
+  netPaiementUsd: number | null;
+  residuPaiementCdf: number | null;
+  tauxVenteUsd: number | null;
   taux: RhTauxPaie;
   lignesGain: RhBulletinLigne[];
   lignesRetenue: RhBulletinLigne[];
@@ -141,9 +146,30 @@ export function calculerIrppAnnuel(
   return roundMoney(Math.min(impot, plafondImpot));
 }
 
+/** Convertit un montant de fiche vers le CDF au taux de vente USD. */
+export function montantFicheEnCdf(
+  montant: number,
+  deviseFiche: string,
+  tauxVenteUsd: number | null
+): number | null {
+  const m = Math.max(0, Number(montant) || 0);
+  if (deviseFiche !== "USD") return roundMoney(m);
+  if (tauxVenteUsd == null || !(tauxVenteUsd > 0)) return null;
+  return roundMoney(m * tauxVenteUsd);
+}
+
+/** Équivalent USD d’un montant CDF au taux de vente. Null si le taux manque. */
+export function equivalentUsdAuTauxVente(
+  montantCdf: number,
+  tauxVenteUsd: number | null
+): number | null {
+  if (tauxVenteUsd == null || !(tauxVenteUsd > 0)) return null;
+  return usdPourCouvrirCdf(Math.max(0, montantCdf), tauxVenteUsd).montantUsd;
+}
+
 /**
  * Retenue mensuelle : barème annuel appliqué à la base annualisée, puis / 12.
- * Si la paie est en USD, conversion CDF au taux direction, puis retour USD au même taux.
+ * La base arrive déjà en CDF. L’IRPP reste en CDF.
  */
 export function calculerIrppMensuel(opts: {
   baseMensuelle: number;
@@ -151,29 +177,13 @@ export function calculerIrppMensuel(opts: {
   tauxDirectionFcParUsd: number | null;
   taux: RhTauxPaie;
 }): { irpp: number; note?: string } {
-  const devise = opts.devise === "USD" ? "USD" : "CDF";
-  let baseCdf = Math.max(0, opts.baseMensuelle);
-  if (devise === "USD") {
-    const t = opts.tauxDirectionFcParUsd;
-    if (t == null || !(t > 0)) {
-      return {
-        irpp: 0,
-        note: "IRPP non calculé : taux direction USD/CDF absent. Saisir le taux avant de valider un bulletin en USD.",
-      };
-    }
-    baseCdf = opts.baseMensuelle * t;
-  }
+  const baseCdf = Math.max(0, opts.baseMensuelle);
   const annuel = calculerIrppAnnuel(
     baseCdf * 12,
     opts.taux.irppBaremeAnnuel,
     opts.taux.irppPlafondPct
   );
-  const mensuelCdf = annuel / 12;
-  if (devise === "USD") {
-    const t = opts.tauxDirectionFcParUsd as number;
-    return { irpp: roundMoney(mensuelCdf / t) };
-  }
-  return { irpp: roundMoney(mensuelCdf) };
+  return { irpp: roundMoney(annuel / 12) };
 }
 
 /** Bloque si le SMIG n’est pas saisi, ou si le taux manque alors que les devises diffèrent. */
@@ -189,7 +199,7 @@ export function refusSmigControle(opts: {
   const ds = opts.deviseSmig === "USD" ? "USD" : "CDF";
   const dp = opts.devisePaie === "USD" ? "USD" : "CDF";
   if (ds !== dp && !(opts.tauxDirectionFcParUsd != null && opts.tauxDirectionFcParUsd > 0)) {
-    return "Taux direction manquant : le SMIG ne peut pas être comparé, les devises diffèrent.";
+    return "Taux de vente USD manquant : le SMIG en CDF ne peut pas être comparé à une fiche en USD.";
   }
   return null;
 }
@@ -248,19 +258,52 @@ export function calculerBulletinRdc(opts: {
   taux: RhTauxPaie;
   smig?: RhSmig | null;
   tauxDirectionFcParUsd?: number | null;
+  tauxVenteUsd?: number | null;
 }): RhBulletinFige {
-  const devise = opts.agent.devise === "USD" ? "USD" : "CDF";
+  const deviseFiche = opts.agent.devise === "USD" ? "USD" : "CDF";
+  const tauxVente =
+    opts.tauxVenteUsd != null && opts.tauxVenteUsd > 0
+      ? opts.tauxVenteUsd
+      : null;
   const { baseJour, baseMois, joursDef } = resolveSalaireBase(opts.agent);
   const joursPointes = Math.max(0, n(opts.joursPointes, joursDef));
-  const salairePeriode =
+  const salairePeriodeFiche =
     baseJour > 0
       ? roundMoney(baseJour * joursPointes)
       : roundMoney(baseMois * (joursPointes / joursDef));
-  const indemniteLogement = n(opts.agent.indemnite_logement, 0);
-  const indemniteTransport = n(opts.agent.indemnite_transport, 0);
-  const primes = Math.max(0, n(opts.primes, 0));
-  const rappels = Math.max(0, n(opts.rappels, 0));
-  const acomptes = Math.max(0, n(opts.acomptes, 0));
+  const salaireCdf = montantFicheEnCdf(salairePeriodeFiche, deviseFiche, tauxVente);
+  const logementCdf = montantFicheEnCdf(
+    n(opts.agent.indemnite_logement, 0),
+    deviseFiche,
+    tauxVente
+  );
+  const transportCdf = montantFicheEnCdf(
+    n(opts.agent.indemnite_transport, 0),
+    deviseFiche,
+    tauxVente
+  );
+  const primesCdf = montantFicheEnCdf(Math.max(0, n(opts.primes, 0)), deviseFiche, tauxVente);
+  const rappelsCdf = montantFicheEnCdf(Math.max(0, n(opts.rappels, 0)), deviseFiche, tauxVente);
+  const acomptesCdf = montantFicheEnCdf(
+    Math.max(0, n(opts.acomptes, 0)),
+    deviseFiche,
+    tauxVente
+  );
+  const conversionImpossible =
+    deviseFiche === "USD" &&
+    (salaireCdf == null ||
+      logementCdf == null ||
+      transportCdf == null ||
+      primesCdf == null ||
+      rappelsCdf == null ||
+      acomptesCdf == null);
+  const salairePeriode = salaireCdf ?? 0;
+  const indemniteLogement = logementCdf ?? 0;
+  const indemniteTransport = transportCdf ?? 0;
+  const primes = primesCdf ?? 0;
+  const rappels = rappelsCdf ?? 0;
+  const acomptes = acomptesCdf ?? 0;
+  const devise = "CDF";
   const brut = roundMoney(
     salairePeriode + indemniteLogement + indemniteTransport + primes + rappels
   );
@@ -273,7 +316,7 @@ export function calculerBulletinRdc(opts: {
     ? smigMensuelPourControle(
         opts.smig,
         devise,
-        opts.tauxDirectionFcParUsd ?? null
+        tauxVente
       )
     : null;
   if (plancher != null && assiette > 0 && joursPointes > 0) {
@@ -290,7 +333,7 @@ export function calculerBulletinRdc(opts: {
   const irppCalc = calculerIrppMensuel({
     baseMensuelle: baseImposable,
     devise,
-    tauxDirectionFcParUsd: opts.tauxDirectionFcParUsd ?? null,
+    tauxDirectionFcParUsd: tauxVente,
     taux: opts.taux,
   });
   const irpp = irppCalc.irpp;
@@ -298,6 +341,12 @@ export function calculerBulletinRdc(opts: {
     0,
     roundMoney(brut - cnssSalarie - irpp - acomptes)
   );
+  const couvertureUsd =
+    conversionImpossible || tauxVente == null
+      ? null
+      : usdPourCouvrirCdf(netAPayer, tauxVente);
+  const netPaiementUsd = couvertureUsd ? couvertureUsd.montantUsd : null;
+  const residuPaiementCdf = couvertureUsd ? couvertureUsd.residuCdf : null;
 
   const lignesGain: RhBulletinLigne[] = [
     { libelle: "Salaire de période (base × pointage)", montant: salairePeriode },
@@ -343,6 +392,10 @@ export function calculerBulletinRdc(opts: {
     irpp,
     acomptes,
     netAPayer,
+    devisePaiement: "USD",
+    netPaiementUsd,
+    residuPaiementCdf,
+    tauxVenteUsd: tauxVente,
     taux: opts.taux,
     lignesGain,
     lignesRetenue,
@@ -351,9 +404,10 @@ export function calculerBulletinRdc(opts: {
       { libelle: "INPP", montant: inpp },
       { libelle: "ONEM", montant: onem },
     ],
-    note:
-      irppCalc.note ||
-      "Bulletin RDC. CNSS sur l’assiette légale. Logement et transport hors assiette si le paramètre est actif. IRPP selon barème DGI. Charges patronales affichées, non retenues sur le net.",
+    note: conversionImpossible
+      ? "Taxes non calculées : taux de vente USD absent. Le SMIG et les taxes restent en CDF. Saisir le taux de vente avant de valider."
+      : irppCalc.note ||
+        "Bulletin RDC. SMIG et taxes en CDF. Paiement proposé en USD au taux de vente USD du jour. CNSS sur l’assiette légale. Logement et transport hors assiette si le paramètre est actif. IRPP selon barème DGI. Charges patronales affichées, non retenues sur le net.",
   };
 }
 

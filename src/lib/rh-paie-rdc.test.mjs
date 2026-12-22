@@ -12,7 +12,13 @@ import {
   refusLiaisonSalaire,
   refusSmigControle,
   ficheSousSmig,
+  equivalentUsdAuTauxVente,
+  montantFicheEnCdf,
 } from "./rh-paie-rdc.ts";
+import {
+  buildLignesReglement,
+  isBalancedNatifParDevise,
+} from "./currency.ts";
 
 test("IRPP annuel DGI : première tranche 3 %", () => {
   const impot = calculerIrppAnnuel(1_944_000, RH_TAUX_DEFAUT.irppBaremeAnnuel, 0.3);
@@ -134,7 +140,7 @@ test("le SMIG bloque s’il n’est pas saisi, ou si le taux manque", () => {
         tauxDirectionFcParUsd: null,
       })
     ),
-    /Taux direction/
+    /Taux de vente USD/
   );
   assert.equal(
     refusSmigControle({
@@ -326,4 +332,81 @@ test("les fonds de l’ordre ne mélangent pas l’organisation et chaque projet
   assert.equal(motifs.length, 2);
   assert.match(motifs[0], /organisation/);
   assert.match(motifs[1], /P1/);
+});
+
+test("taxes en CDF, paiement proposé en USD au taux de vente", () => {
+  const b = calculerBulletinRdc({
+    agent: {
+      salaire_base_mois: 228_000,
+      jours_ouvrables_defaut: 26,
+      devise: "CDF",
+    },
+    periode: "2026-12",
+    joursPointes: 26,
+    taux: RH_TAUX_DEFAUT,
+    tauxVenteUsd: 2280,
+  });
+  assert.equal(b.devise, "CDF");
+  assert.equal(b.devisePaiement, "USD");
+  assert.equal(b.tauxVenteUsd, 2280);
+  assert.equal(b.brut, 228_000);
+  assert.ok(b.cnssSalarie > 0);
+  assert.equal(b.netPaiementUsd, equivalentUsdAuTauxVente(b.netAPayer, 2280));
+  assert.ok(b.residuPaiementCdf != null && b.residuPaiementCdf >= 0);
+  assert.equal(montantFicheEnCdf(100, "USD", 2280), 228_000);
+});
+
+test("une fiche USD calcule les taxes en CDF au taux de vente", () => {
+  const b = calculerBulletinRdc({
+    agent: {
+      salaire_base_mois: 100,
+      jours_ouvrables_defaut: 26,
+      devise: "USD",
+    },
+    periode: "2026-12",
+    joursPointes: 26,
+    taux: RH_TAUX_DEFAUT,
+    tauxVenteUsd: 2280,
+  });
+  assert.equal(b.devise, "CDF");
+  assert.equal(b.brut, 228_000);
+  assert.equal(b.devisePaiement, "USD");
+});
+
+test("un paiement seulement en USD arrondi ne couvre pas le net CDF", () => {
+  const netCdf = 150_000;
+  const netUsd = equivalentUsdAuTauxVente(netCdf, 2280);
+  assert.throws(
+    () =>
+      buildLignesReglement({
+        compteContrepartieId: "421",
+        compteTresoId: "521",
+        compteChangeUsdId: "478100",
+        compteChangeCdfId: "478200",
+        tauxDirectionUsd: 2280,
+        sens: "PAIEMENT",
+        montantObligation: netCdf,
+        deviseObligation: "CDF",
+        montantCdf: 0,
+        montantUsd: netUsd ?? 0,
+      }),
+    /REGLEMENT_MONTANTS_INCOHERENTS/
+  );
+});
+
+test("USD plus résidu CDF au taux de vente équilibre chaque devise", () => {
+  const netCdf = 150_000;
+  const built = buildLignesReglement({
+    compteContrepartieId: "421",
+    compteTresoId: "521",
+    compteChangeUsdId: "478100",
+    compteChangeCdfId: "478200",
+    tauxDirectionUsd: 2280,
+    sens: "PAIEMENT",
+    montantObligation: netCdf,
+    deviseObligation: "CDF",
+    montantCdf: 21.6,
+    montantUsd: 65.78,
+  });
+  assert.equal(isBalancedNatifParDevise(built.lignes), true);
 });

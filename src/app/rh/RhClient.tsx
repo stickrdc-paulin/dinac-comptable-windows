@@ -18,7 +18,8 @@ import {
   type RhSmig,
 } from "@/lib/rh-smig";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
-import { formatMontantDevise, normalizeDevise } from "@/lib/currency";
+import { formatMontantDevise, formatPaireMontants, normalizeDevise } from "@/lib/currency";
+import { equivalentUsdAuTauxVente } from "@/lib/rh-paie-rdc";
 import { journalLibelleAvecCode } from "@/lib/saisie-journal";
 import { ThTri, useTriTableau } from "@/components/TriTableau";
 
@@ -198,6 +199,7 @@ export function RhClient({
   axes = [],
   bareme: initialBareme,
   smig,
+  tauxVenteUsd,
   periode,
   statut,
   initialAgentId,
@@ -210,6 +212,7 @@ export function RhClient({
   axes?: Axe[];
   bareme: BaremeEchelon[];
   smig: RhSmig;
+  tauxVenteUsd: number | null;
   periode: string;
   statut: string;
   initialAgentId?: string;
@@ -589,14 +592,18 @@ export function RhClient({
             SMIG non défini — enregistrez-le avant d’appliquer un échelon ou de
             calculer un salaire de base depuis le barème.
           </p>
-        ) : (
-          <p className="okmsg" style={{ marginBottom: "0.55rem" }}>
-            SMIG :{" "}
-            {smig.montantMois != null
-              ? `${money(smig.montantMois, smig.devise)}/mois`
-              : `${money(smig.montantJourEffectif || 0, smig.devise)}/jour`}
-          </p>
-        )}
+        ) : null}
+        <p className="okmsg" style={{ marginBottom: "0.55rem" }}>
+          SMIG enregistré en CDF :{" "}
+          {formatPaireMontants(
+            equivalentUsdAuTauxVente(smig.montantMois ?? 0, tauxVenteUsd) ?? 0,
+            smig.montantMois ?? 0
+          )}
+          /mois
+          {tauxVenteUsd != null && tauxVenteUsd > 0
+            ? ` · taux de vente USD ${tauxVenteUsd.toLocaleString("fr-FR")} CDF pour 1 USD`
+            : " · taux de vente USD absent"}
+        </p>
         <Link className="btn secondary" href="/parametres-rh">
           Ouvrir Paramètres RH
         </Link>
@@ -1110,7 +1117,7 @@ export function RhClient({
                     ] || p.type_element}
                   </td>
                   <td>{p.libelle}</td>
-                  <td>{money(Number(p.montant), p.devise || smig.devise)}</td>
+                  <td>{money(Number(p.montant), p.devise || "USD")}</td>
                   <td>
                     <span
                       className={`badge ${
@@ -1249,8 +1256,12 @@ export function RhClient({
                   {" "}
                   — <strong>Sorties de trésorerie</strong>, opération{" "}
                   <strong>Paiement</strong> :
-                  salaire CDF payable en USD (ou mixte) si les fonds sont
-                  disponibles, au taux direction, sans 776. L’ordonnateur et le
+                  taxes calculées en CDF, paiement proposé en USD au taux de
+                  vente USD du jour. Un paiement seulement en USD arrondi est
+                  refusé par le journal. Le résidu CDF doit sortir avec l’USD.
+                  Les positions 478 équilibrent alors chaque devise native, sans
+                  contrevaleur fictive. La saisie du journal applique encore le
+                  taux direction, pas le taux de vente : cette RH ne poste pas. L’ordonnateur et le
                   validateur posent et lient le paiement. Le préparateur ne le
                   fait pas. La pièce de projet porte le projet de la fiche. La
                   pièce du personnel de l’organisation reste sans projet. La
