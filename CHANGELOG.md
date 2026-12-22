@@ -19,6 +19,9 @@ Aucune fusion vers `main` sans accord.
 - Les pièces système portent la ligne quand elle est unique, sinon elles restent hors budget et n’entrent pas dans le réalisé.
 - L’ordre de salaire est bloqué si les fonds de la devise sont insuffisants. Marquer payé exige une écriture de trésorerie, la devise, le projet et la ligne. Le préparateur ne valide ni bulletin ni ordre.
 - Un salaire sans date prévue apparaît dans les rappels, avec sa devise. Finaliser une relance n’envoie rien et ne ferme pas la dette.
+- Si la session ne peut pas être lue, aucun projet n’est montré. Les soldes de relance suivent les projets affectés, hors administrateur.
+- Le SMIG bloque la validation et l’ordre s’il n’est pas saisi, ou si le taux direction manque alors que les devises diffèrent.
+- Un modèle, un abonnement ou un lot sans ligne budgétaire n’entre plus au brouillard. Le dépassement de budget reste une alerte.
 - Part de la 0.1.111. `main` n’est pas fusionné. Rien n’est publié.
 
 ### 0.1.111 — 22 déc. 2026

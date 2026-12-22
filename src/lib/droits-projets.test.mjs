@@ -16,6 +16,12 @@ test("tout rôle sauf l’administrateur est limité aux projets affectés", () 
   assert.equal(roleLimiteAuxProjets("autre"), true);
 });
 
+test("une restriction vide ne montre aucun projet", () => {
+  assert.equal(projetAutorise([], "p1"), false);
+  assert.equal(filtrerAxesProjet([{ id: "p1", type_axe: "projet" }], []).length, 0);
+  assert.equal(ecritureVisiblePourProjets([{ axe_projet_id: "p1" }], []), false);
+});
+
 test("un projet non affecté reste invisible, même par identifiant", () => {
   const ids = ["p1"];
   assert.equal(projetAutorise(ids, "p1"), true);

@@ -9,6 +9,7 @@ import {
   modeleEcriturePaie,
   motifsFondsOrdre,
   refusLiaisonSalaire,
+  refusSmigControle,
 } from "./rh-paie-rdc.ts";
 
 test("IRPP annuel DGI : première tranche 3 %", () => {
@@ -101,6 +102,49 @@ test("modèle d’écriture avec acompte reste équilibré", () => {
   const credit = lignes.reduce((s, l) => s + l.credit, 0);
   assert.equal(Math.round(debit * 100), Math.round(credit * 100));
   assert.ok(lignes.some((l) => l.libelle === "Acomptes déjà versés" && l.credit === 100));
+});
+
+test("le SMIG bloque s’il n’est pas saisi, ou si le taux manque", () => {
+  assert.match(
+    String(
+      refusSmigControle({
+        smigDefini: false,
+        deviseSmig: "CDF",
+        devisePaie: "CDF",
+        tauxDirectionFcParUsd: 2300,
+      })
+    ),
+    /SMIG non saisi/
+  );
+  assert.match(
+    String(
+      refusSmigControle({
+        smigDefini: true,
+        deviseSmig: "CDF",
+        devisePaie: "USD",
+        tauxDirectionFcParUsd: null,
+      })
+    ),
+    /Taux direction/
+  );
+  assert.equal(
+    refusSmigControle({
+      smigDefini: true,
+      deviseSmig: "CDF",
+      devisePaie: "USD",
+      tauxDirectionFcParUsd: 2300,
+    }),
+    null
+  );
+  assert.equal(
+    refusSmigControle({
+      smigDefini: true,
+      deviseSmig: "CDF",
+      devisePaie: "CDF",
+      tauxDirectionFcParUsd: null,
+    }),
+    null
+  );
 });
 
 test("l’ordre est bloqué si les fonds de la devise sont insuffisants", () => {

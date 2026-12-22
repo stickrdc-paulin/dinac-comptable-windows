@@ -2,6 +2,7 @@ import { query } from "./db";
 import { normalizeDevise, roundMoney } from "./currency";
 import { soldesRelance, type SoldeRelance } from "./relances-tiers";
 import { soldeDisponible } from "./fonds-prealables";
+import { idsProjetsRestriction, sqlLigneProjetAutorise } from "./droits-projets";
 
 export type TiersRelance = {
   id: string;
@@ -20,6 +21,7 @@ export async function listTiersRelance(): Promise<TiersRelance[]> {
 }
 
 export async function listSoldesRelance(aujourdhui: string): Promise<SoldeRelance[]> {
+  const projetsAutorises = await idsProjetsRestriction();
   const mouvements = await query<{
     tiers_id: string;
     date_ecriture: string;
@@ -46,7 +48,9 @@ export async function listSoldesRelance(aujourdhui: string): Promise<SoldeRelanc
           )
      JOIN ecritures e ON e.id = l.ecriture_id
      WHERE t.actif = TRUE
-       AND COALESCE(l.lettrage, '') = ''`
+       AND COALESCE(l.lettrage, '') = ''
+       AND ${sqlLigneProjetAutorise("l", 1)}`,
+    [projetsAutorises]
   );
   return soldesRelance(
     mouvements.rows.map((m) => ({

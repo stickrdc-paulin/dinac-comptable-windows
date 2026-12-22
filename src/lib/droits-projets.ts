@@ -65,17 +65,18 @@ export async function lireProjetsAffectes(
 }
 
 /**
- * null : aucune restriction.
+ * null : aucune restriction, réservé à l’administrateur authentifié.
  * tableau : projets visibles, éventuellement vide.
- * Hors requête (scripts, tests), aucune restriction.
+ * Session absente ou lecture en échec : aucun projet, la restriction n’est pas levée.
  */
 export async function idsProjetsRestriction(): Promise<string[] | null> {
   try {
     const user = await getCurrentUser();
-    if (!user || !roleLimiteAuxProjets(user.role)) return null;
+    if (!user) return [];
+    if (!roleLimiteAuxProjets(user.role)) return null;
     return lireProjetsAffectes(user.id);
   } catch {
-    return null;
+    return [];
   }
 }
 

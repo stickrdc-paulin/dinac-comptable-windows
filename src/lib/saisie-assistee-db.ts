@@ -129,6 +129,12 @@ export async function insererBrouillard(
   if (!piece.libelle.trim()) throw new Error("Le libellé est obligatoire.");
   if (!dateIsoValide(piece.dateEcriture)) throw new Error("La date de la pièce est obligatoire.");
   if (!piece.axeProjetId) throw new Error("Axe projet obligatoire sur chaque écriture.");
+  if (
+    (opts.origine === "modele" || opts.origine === "abonnement" || opts.origine === "lot") &&
+    !String(piece.budgetLigneId || "").trim()
+  ) {
+    throw new Error("Ligne budgétaire obligatoire sur chaque écriture.");
+  }
   await assertProjetEcritureAutorise(opts.utilisateurId, [
     piece.axeProjetId,
     ...piece.lignes.map((l) => l.axeProjetId),
@@ -582,6 +588,7 @@ export async function genererAbonnementsDus(
       periodicite: abo.periodicite,
       aujourdhui,
     });
+    if (!abo.budget_ligne_id) continue;
     for (const date of dates) {
       const deja = await query<{ id: string }>(
         `SELECT id FROM brouillard_ecritures
@@ -599,8 +606,7 @@ export async function genererAbonnementsDus(
           axeProjetId: abo.axe_projet_id || undefined,
           axeFondsId: abo.axe_fonds_id || undefined,
           axeBailleurId: abo.axe_bailleur_id || undefined,
-          budgetLigneId: abo.budget_ligne_id || undefined,
-          ligneBudgetFacultative: !abo.budget_ligne_id,
+          budgetLigneId: abo.budget_ligne_id,
           motifAbsence: abo.motif_absence || "Abonnement comptable",
         },
         { origine: "abonnement", origineId: abo.id, utilisateurId }

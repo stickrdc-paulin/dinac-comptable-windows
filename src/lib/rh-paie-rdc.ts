@@ -175,6 +175,24 @@ export function calculerIrppMensuel(opts: {
   return { irpp: roundMoney(mensuelCdf) };
 }
 
+/** Bloque si le SMIG n’est pas saisi, ou si le taux manque alors que les devises diffèrent. */
+export function refusSmigControle(opts: {
+  smigDefini: boolean;
+  deviseSmig: string;
+  devisePaie: string;
+  tauxDirectionFcParUsd: number | null;
+}): string | null {
+  if (!opts.smigDefini) {
+    return "SMIG non saisi. La validation et l’ordre sont bloqués.";
+  }
+  const ds = opts.deviseSmig === "USD" ? "USD" : "CDF";
+  const dp = opts.devisePaie === "USD" ? "USD" : "CDF";
+  if (ds !== dp && !(opts.tauxDirectionFcParUsd != null && opts.tauxDirectionFcParUsd > 0)) {
+    return "Taux direction manquant : le SMIG ne peut pas être comparé, les devises diffèrent.";
+  }
+  return null;
+}
+
 export function smigMensuelPourControle(
   smig: RhSmig,
   devisePaie: string,
