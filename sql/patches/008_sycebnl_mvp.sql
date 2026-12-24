@@ -62,7 +62,8 @@ ALTER TABLE ecritures
   ADD COLUMN IF NOT EXISTS piece_jointe_chemin TEXT;
 
 INSERT INTO journaux (code, libelle, type_journal)
-VALUES ('MM', 'Mobile Money', 'MOBILE_MONEY')
-ON CONFLICT (code) DO UPDATE SET
-  libelle = EXCLUDED.libelle,
-  type_journal = EXCLUDED.type_journal;
+SELECT 'MM', 'Mobile Money', 'MOBILE_MONEY'
+WHERE NOT EXISTS (SELECT 1 FROM journaux WHERE code = 'MM');
+UPDATE journaux
+SET libelle = 'Mobile Money', type_journal = 'MOBILE_MONEY'
+WHERE code = 'MM';

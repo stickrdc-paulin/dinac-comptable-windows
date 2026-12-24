@@ -277,19 +277,18 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF NEW.type_axe = 'projet' THEN
-    IF dinac_rls_bypass() THEN
-      IF NEW.livre IS NULL OR NEW.livre = '' THEN
-        NEW.livre := COALESCE(dinac_livre_courant(), 'exercice');
-      END IF;
-    ELSE
-      NEW.livre := COALESCE(dinac_livre_courant(), NEW.livre, 'exercice');
-      IF NEW.livre = 'reel' AND NOT dinac_livre_declare() THEN
-        RAISE EXCEPTION 'LIVRE_REEL_REFUSE';
-      END IF;
+  IF dinac_rls_bypass() THEN
+    IF NEW.livre IS NULL OR NEW.livre = '' THEN
+      NEW.livre := COALESCE(dinac_livre_courant(), 'exercice');
     END IF;
-  ELSIF NEW.livre IS NULL OR NEW.livre = '' THEN
-    NEW.livre := 'exercice';
+    RETURN NEW;
+  END IF;
+  NEW.livre := COALESCE(dinac_livre_courant(), NEW.livre);
+  IF NEW.livre IS NULL OR NEW.livre = '' THEN
+    RAISE EXCEPTION 'LIVRE_REQUIS';
+  END IF;
+  IF NEW.livre = 'reel' AND NOT dinac_livre_declare() THEN
+    RAISE EXCEPTION 'LIVRE_REEL_REFUSE';
   END IF;
   RETURN NEW;
 END;
@@ -371,20 +370,7 @@ BEGIN
   END IF;
 END $$;
 
-ALTER TABLE axes_analytiques ENABLE ROW LEVEL SECURITY;
-ALTER TABLE axes_analytiques FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS dinac_livre_isolation ON axes_analytiques;
-CREATE POLICY dinac_livre_isolation ON axes_analytiques
-  USING (
-    dinac_rls_bypass()
-    OR type_axe <> 'projet'
-    OR livre = dinac_livre_courant()
-  )
-  WITH CHECK (
-    dinac_rls_bypass()
-    OR type_axe <> 'projet'
-    OR livre = dinac_livre_courant()
-  );
+SELECT dinac_activer_rls_livre('axes_analytiques');
 
 ALTER TABLE projet_bailleurs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE projet_bailleurs FORCE ROW LEVEL SECURITY;
@@ -415,6 +401,353 @@ BEGIN
     ALTER TABLE projet_clotures FORCE ROW LEVEL SECURITY;
     DROP POLICY IF EXISTS dinac_livre_isolation ON projet_clotures;
     CREATE POLICY dinac_livre_isolation ON projet_clotures
+      USING (
+        dinac_rls_bypass()
+        OR EXISTS (
+          SELECT 1 FROM axes_analytiques a
+          WHERE a.id = axe_projet_id
+        )
+      )
+      WITH CHECK (
+        dinac_rls_bypass()
+        OR EXISTS (
+          SELECT 1 FROM axes_analytiques a
+          WHERE a.id = axe_projet_id
+        )
+      );
+  END IF;
+END $$;
+
+-- Référentiels encore communs : le livre réel ne voit que ce qui y a été saisi.
+ALTER TABLE comptes ADD COLUMN IF NOT EXISTS livre TEXT;
+ALTER TABLE journaux ADD COLUMN IF NOT EXISTS livre TEXT;
+ALTER TABLE tiers ADD COLUMN IF NOT EXISTS livre TEXT;
+ALTER TABLE comptes_bancaires ADD COLUMN IF NOT EXISTS livre TEXT;
+ALTER TABLE organisation_profil ADD COLUMN IF NOT EXISTS livre TEXT;
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'rh_agents'
+  ) THEN
+    ALTER TABLE rh_agents ADD COLUMN IF NOT EXISTS livre TEXT;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'modeles_ecriture'
+  ) THEN
+    ALTER TABLE modeles_ecriture ADD COLUMN IF NOT EXISTS livre TEXT;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'abonnements_ecriture'
+  ) THEN
+    ALTER TABLE abonnements_ecriture ADD COLUMN IF NOT EXISTS livre TEXT;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'echeances'
+  ) THEN
+    ALTER TABLE echeances ADD COLUMN IF NOT EXISTS livre TEXT;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'relances_finalisees'
+  ) THEN
+    ALTER TABLE relances_finalisees ADD COLUMN IF NOT EXISTS livre TEXT;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'rh_ordres_paiement'
+  ) THEN
+    ALTER TABLE rh_ordres_paiement ADD COLUMN IF NOT EXISTS livre TEXT;
+  END IF;
+END $$;
+
+UPDATE comptes SET livre = 'exercice' WHERE livre IS NULL OR livre = '';
+UPDATE journaux SET livre = 'exercice' WHERE livre IS NULL OR livre = '';
+UPDATE tiers SET livre = 'exercice' WHERE livre IS NULL OR livre = '';
+UPDATE comptes_bancaires SET livre = 'exercice' WHERE livre IS NULL OR livre = '';
+UPDATE organisation_profil SET livre = 'exercice' WHERE livre IS NULL OR livre = '';
+UPDATE axes_analytiques SET livre = 'exercice' WHERE livre IS NULL OR livre = '';
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'rh_agents' AND column_name = 'livre'
+  ) THEN
+    UPDATE rh_agents SET livre = 'exercice' WHERE livre IS NULL OR livre = '';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'modeles_ecriture' AND column_name = 'livre'
+  ) THEN
+    UPDATE modeles_ecriture SET livre = 'exercice' WHERE livre IS NULL OR livre = '';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'abonnements_ecriture' AND column_name = 'livre'
+  ) THEN
+    UPDATE abonnements_ecriture SET livre = 'exercice' WHERE livre IS NULL OR livre = '';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'echeances' AND column_name = 'livre'
+  ) THEN
+    UPDATE echeances SET livre = 'exercice' WHERE livre IS NULL OR livre = '';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'relances_finalisees' AND column_name = 'livre'
+  ) THEN
+    UPDATE relances_finalisees SET livre = 'exercice' WHERE livre IS NULL OR livre = '';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'rh_ordres_paiement' AND column_name = 'livre'
+  ) THEN
+    UPDATE rh_ordres_paiement SET livre = 'exercice' WHERE livre IS NULL OR livre = '';
+  END IF;
+END $$;
+
+ALTER TABLE comptes ALTER COLUMN livre SET DEFAULT 'exercice';
+ALTER TABLE journaux ALTER COLUMN livre SET DEFAULT 'exercice';
+ALTER TABLE tiers ALTER COLUMN livre SET DEFAULT 'exercice';
+ALTER TABLE comptes_bancaires ALTER COLUMN livre SET DEFAULT 'exercice';
+ALTER TABLE organisation_profil ALTER COLUMN livre SET DEFAULT 'exercice';
+ALTER TABLE comptes ALTER COLUMN livre SET NOT NULL;
+ALTER TABLE journaux ALTER COLUMN livre SET NOT NULL;
+ALTER TABLE tiers ALTER COLUMN livre SET NOT NULL;
+ALTER TABLE comptes_bancaires ALTER COLUMN livre SET NOT NULL;
+ALTER TABLE organisation_profil ALTER COLUMN livre SET NOT NULL;
+ALTER TABLE axes_analytiques ALTER COLUMN livre SET NOT NULL;
+
+DO $$
+BEGIN
+  ALTER TABLE comptes
+    ADD CONSTRAINT comptes_livre_check CHECK (livre IN ('exercice', 'reel'));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$
+BEGIN
+  ALTER TABLE journaux
+    ADD CONSTRAINT journaux_livre_check CHECK (livre IN ('exercice', 'reel'));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$
+BEGIN
+  ALTER TABLE tiers
+    ADD CONSTRAINT tiers_livre_check CHECK (livre IN ('exercice', 'reel'));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$
+BEGIN
+  ALTER TABLE comptes_bancaires
+    ADD CONSTRAINT comptes_bancaires_livre_check CHECK (livre IN ('exercice', 'reel'));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$
+BEGIN
+  ALTER TABLE organisation_profil
+    ADD CONSTRAINT organisation_profil_livre_check CHECK (livre IN ('exercice', 'reel'));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+CREATE OR REPLACE FUNCTION dinac_unique_par_livre(p_table TEXT, p_colonne TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN
+    SELECT c.conname
+    FROM pg_constraint c
+    JOIN pg_class t ON t.oid = c.conrelid
+    JOIN pg_namespace n ON n.oid = t.relnamespace
+    WHERE n.nspname = 'public'
+      AND t.relname = p_table
+      AND c.contype = 'u'
+      AND pg_get_constraintdef(c.oid) = format('UNIQUE (%s)', p_colonne)
+  LOOP
+    EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I', p_table, r.conname);
+  END LOOP;
+  EXECUTE format(
+    'CREATE UNIQUE INDEX IF NOT EXISTS %I ON %I (livre, %I)',
+    'uq_' || p_table || '_livre_' || p_colonne,
+    p_table,
+    p_colonne
+  );
+END;
+$$;
+
+SELECT dinac_unique_par_livre('comptes', 'numero');
+SELECT dinac_unique_par_livre('journaux', 'code');
+SELECT dinac_unique_par_livre('tiers', 'code');
+SELECT dinac_unique_par_livre('comptes_bancaires', 'code');
+SELECT dinac_unique_par_livre('axes_analytiques', 'code');
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'rh_agents'
+  ) THEN
+    ALTER TABLE rh_agents ALTER COLUMN livre SET DEFAULT 'exercice';
+    ALTER TABLE rh_agents ALTER COLUMN livre SET NOT NULL;
+    BEGIN
+      ALTER TABLE rh_agents
+        ADD CONSTRAINT rh_agents_livre_check CHECK (livre IN ('exercice', 'reel'));
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+    PERFORM dinac_unique_par_livre('rh_agents', 'code');
+    DROP TRIGGER IF EXISTS trg_stamp_livre_rh_agents ON rh_agents;
+    CREATE TRIGGER trg_stamp_livre_rh_agents
+    BEFORE INSERT OR UPDATE OF livre ON rh_agents
+    FOR EACH ROW EXECUTE PROCEDURE dinac_stamp_livre();
+    PERFORM dinac_activer_rls_livre('rh_agents');
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'modeles_ecriture'
+  ) THEN
+    ALTER TABLE modeles_ecriture ALTER COLUMN livre SET DEFAULT 'exercice';
+    ALTER TABLE modeles_ecriture ALTER COLUMN livre SET NOT NULL;
+    PERFORM dinac_unique_par_livre('modeles_ecriture', 'code');
+    DROP TRIGGER IF EXISTS trg_stamp_livre_modeles ON modeles_ecriture;
+    CREATE TRIGGER trg_stamp_livre_modeles
+    BEFORE INSERT OR UPDATE OF livre ON modeles_ecriture
+    FOR EACH ROW EXECUTE PROCEDURE dinac_stamp_livre();
+    PERFORM dinac_activer_rls_livre('modeles_ecriture');
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'abonnements_ecriture'
+  ) THEN
+    ALTER TABLE abonnements_ecriture ALTER COLUMN livre SET DEFAULT 'exercice';
+    DROP TRIGGER IF EXISTS trg_stamp_livre_abonnements ON abonnements_ecriture;
+    CREATE TRIGGER trg_stamp_livre_abonnements
+    BEFORE INSERT OR UPDATE OF livre ON abonnements_ecriture
+    FOR EACH ROW EXECUTE PROCEDURE dinac_stamp_livre();
+    PERFORM dinac_activer_rls_livre('abonnements_ecriture');
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'echeances'
+  ) THEN
+    ALTER TABLE echeances ALTER COLUMN livre SET DEFAULT 'exercice';
+    DROP TRIGGER IF EXISTS trg_stamp_livre_echeances ON echeances;
+    CREATE TRIGGER trg_stamp_livre_echeances
+    BEFORE INSERT OR UPDATE OF livre ON echeances
+    FOR EACH ROW EXECUTE PROCEDURE dinac_stamp_livre();
+    PERFORM dinac_activer_rls_livre('echeances');
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'relances_finalisees'
+  ) THEN
+    ALTER TABLE relances_finalisees ALTER COLUMN livre SET DEFAULT 'exercice';
+    DROP TRIGGER IF EXISTS trg_stamp_livre_relances ON relances_finalisees;
+    CREATE TRIGGER trg_stamp_livre_relances
+    BEFORE INSERT OR UPDATE OF livre ON relances_finalisees
+    FOR EACH ROW EXECUTE PROCEDURE dinac_stamp_livre();
+    PERFORM dinac_activer_rls_livre('relances_finalisees');
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'rh_ordres_paiement'
+  ) THEN
+    ALTER TABLE rh_ordres_paiement ALTER COLUMN livre SET DEFAULT 'exercice';
+    DROP TRIGGER IF EXISTS trg_stamp_livre_rh_ordres ON rh_ordres_paiement;
+    CREATE TRIGGER trg_stamp_livre_rh_ordres
+    BEFORE INSERT OR UPDATE OF livre ON rh_ordres_paiement
+    FOR EACH ROW EXECUTE PROCEDURE dinac_stamp_livre();
+    PERFORM dinac_activer_rls_livre('rh_ordres_paiement');
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'rh_bulletins'
+  ) THEN
+    ALTER TABLE rh_bulletins ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE rh_bulletins FORCE ROW LEVEL SECURITY;
+    DROP POLICY IF EXISTS dinac_livre_isolation ON rh_bulletins;
+    CREATE POLICY dinac_livre_isolation ON rh_bulletins
+      USING (
+        dinac_rls_bypass()
+        OR EXISTS (SELECT 1 FROM rh_agents a WHERE a.id = agent_id)
+      )
+      WITH CHECK (
+        dinac_rls_bypass()
+        OR EXISTS (SELECT 1 FROM rh_agents a WHERE a.id = agent_id)
+      );
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'rh_historique_bases'
+  ) THEN
+    ALTER TABLE rh_historique_bases ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE rh_historique_bases FORCE ROW LEVEL SECURITY;
+    DROP POLICY IF EXISTS dinac_livre_isolation ON rh_historique_bases;
+    CREATE POLICY dinac_livre_isolation ON rh_historique_bases
+      USING (
+        dinac_rls_bypass()
+        OR EXISTS (SELECT 1 FROM rh_agents a WHERE a.id = agent_id)
+      )
+      WITH CHECK (
+        dinac_rls_bypass()
+        OR EXISTS (SELECT 1 FROM rh_agents a WHERE a.id = agent_id)
+      );
+  END IF;
+END $$;
+
+DROP TRIGGER IF EXISTS trg_stamp_livre_comptes ON comptes;
+CREATE TRIGGER trg_stamp_livre_comptes
+BEFORE INSERT OR UPDATE OF livre ON comptes
+FOR EACH ROW EXECUTE PROCEDURE dinac_stamp_livre();
+
+DROP TRIGGER IF EXISTS trg_stamp_livre_journaux ON journaux;
+CREATE TRIGGER trg_stamp_livre_journaux
+BEFORE INSERT OR UPDATE OF livre ON journaux
+FOR EACH ROW EXECUTE PROCEDURE dinac_stamp_livre();
+
+DROP TRIGGER IF EXISTS trg_stamp_livre_tiers ON tiers;
+CREATE TRIGGER trg_stamp_livre_tiers
+BEFORE INSERT OR UPDATE OF livre ON tiers
+FOR EACH ROW EXECUTE PROCEDURE dinac_stamp_livre();
+
+DROP TRIGGER IF EXISTS trg_stamp_livre_banque ON comptes_bancaires;
+CREATE TRIGGER trg_stamp_livre_banque
+BEFORE INSERT OR UPDATE OF livre ON comptes_bancaires
+FOR EACH ROW EXECUTE PROCEDURE dinac_stamp_livre();
+
+DROP TRIGGER IF EXISTS trg_stamp_livre_profil ON organisation_profil;
+CREATE TRIGGER trg_stamp_livre_profil
+BEFORE INSERT OR UPDATE OF livre ON organisation_profil
+FOR EACH ROW EXECUTE PROCEDURE dinac_stamp_livre();
+
+DROP TRIGGER IF EXISTS trg_stamp_livre_axes ON axes_analytiques;
+CREATE TRIGGER trg_stamp_livre_axes
+BEFORE INSERT OR UPDATE OF livre, type_axe ON axes_analytiques
+FOR EACH ROW EXECUTE PROCEDURE dinac_stamp_livre();
+
+SELECT dinac_activer_rls_livre('comptes');
+SELECT dinac_activer_rls_livre('journaux');
+SELECT dinac_activer_rls_livre('tiers');
+SELECT dinac_activer_rls_livre('comptes_bancaires');
+SELECT dinac_activer_rls_livre('organisation_profil');
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'projet_bailleur_parts'
+  ) THEN
+    ALTER TABLE projet_bailleur_parts ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE projet_bailleur_parts FORCE ROW LEVEL SECURITY;
+    DROP POLICY IF EXISTS dinac_livre_isolation ON projet_bailleur_parts;
+    CREATE POLICY dinac_livre_isolation ON projet_bailleur_parts
       USING (
         dinac_rls_bypass()
         OR EXISTS (

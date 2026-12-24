@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.129 — 24 déc. 2026
+- Le livre réel n’affiche plus le plan, les tiers, les journaux, les fiches RH, les fonds, les bailleurs, les parts bailleur, le compte bancaire ni le profil d’exercice. Ces données restent dans le livre d’exercice. Rien n’est supprimé.
+- Fonds et bailleurs suivent le livre, comme les projets. La saisie ne présélectionne plus un fonds unique.
+- Une création faite dans le livre réel y reste, y compris le même code qu’en exercice.
+- Les exercices 2025 et 2026 restent ouverts. Les taux de change admin restent communs.
+- Web. Part de la 0.1.128. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
 ### 0.1.128 — 24 déc. 2026
 - Un client ancien, sans livre déclaré, n’écrit que dans le livre d’exercice. Le livre réel n’accepte une écriture que d’une session réelle explicitement sur le livre réel.
 - Les comptes démo restent en exercice seulement, y compris lorsque la session vient de Windows ou d’Android.
@@ -758,6 +765,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.101 — 24 déc. 2026
+- La saisie ne présélectionne plus un fonds unique. Un fonds d’exercice n’est plus proposé dans le livre réel.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.100 — 24 déc. 2026
 - La connexion déclare le livre. Un compte réel voit « S’exercer en démo » et « Écritures réelles ». Un compte démo reste en exercice.
 - Sans livre déclaré, le serveur n’écrit que dans le livre d’exercice. Les libellés des boutons sont conservés.
@@ -892,6 +903,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.101 — 24 déc. 2026
+- La saisie ne présélectionne plus un fonds unique. Un fonds d’exercice n’est plus proposé dans le livre réel.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.100 — 24 déc. 2026
 - La connexion déclare le livre. Un compte réel voit « S’exercer en démo » et « Écritures réelles ». Un compte démo reste en exercice.

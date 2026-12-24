@@ -30,6 +30,7 @@ if (!url) {
 const client = new pg.Client({ connectionString: url });
 await client.connect();
 try {
+  await client.query(`SELECT set_config('dinac.rls_bypass', 'on', false)`);
   // Toujours (re)créer dinac_uuid avant patches — bases partielles / cPanel
   await client.query(`
 CREATE OR REPLACE FUNCTION dinac_uuid() RETURNS uuid

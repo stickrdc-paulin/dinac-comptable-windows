@@ -11,6 +11,6 @@ ALTER TABLE exercices
   ADD COLUMN IF NOT EXISTS reports_exercice_suivant_id UUID REFERENCES exercices(id);
 
 INSERT INTO journaux (code, libelle, type_journal)
-VALUES ('AN', 'Reports à-nouveaux', 'OD')
-ON CONFLICT (code) DO UPDATE SET
-  libelle = EXCLUDED.libelle;
+SELECT 'AN', 'Reports à-nouveaux', 'OD'
+WHERE NOT EXISTS (SELECT 1 FROM journaux WHERE code = 'AN');
+UPDATE journaux SET libelle = 'Reports à-nouveaux' WHERE code = 'AN';

@@ -10,12 +10,19 @@ COMMENT ON COLUMN budget_lignes.montant_engagement IS
 INSERT INTO comptes (
   numero, libelle, classe, type_compte, sens_solde,
   referentiel, autorise_saisie, compte_systeme, actif
-) VALUES
-  ('481000', 'Fournisseurs d’investissements', 4, 'passif', 'crediteur', 'SYCEBNL', TRUE, TRUE, TRUE),
-  ('481200', 'Fournisseurs d’investissements — immobilisations corporelles', 4, 'passif', 'crediteur', 'SYCEBNL', TRUE, TRUE, TRUE),
-  ('166000', 'Emprunts et dettes assimilées', 1, 'passif', 'crediteur', 'SYCEBNL', TRUE, TRUE, TRUE)
-ON CONFLICT (numero) DO UPDATE SET
+)
+SELECT v.numero, v.libelle,
+       CASE WHEN v.numero = '166000' THEN 1 ELSE 4 END,
+       'passif', 'crediteur', 'SYCEBNL', TRUE, TRUE, TRUE
+FROM (VALUES
+  ('481000', 'Fournisseurs d’investissements'),
+  ('481200', 'Fournisseurs d’investissements — immobilisations corporelles'),
+  ('166000', 'Emprunts et dettes assimilées')
+) AS v(numero, libelle)
+WHERE NOT EXISTS (SELECT 1 FROM comptes c WHERE c.numero = v.numero);
+UPDATE comptes SET
   actif = TRUE,
   autorise_saisie = TRUE,
   referentiel = 'SYCEBNL',
-  modifie_le = NOW();
+  modifie_le = NOW()
+WHERE numero IN ('481000', '481200', '166000');

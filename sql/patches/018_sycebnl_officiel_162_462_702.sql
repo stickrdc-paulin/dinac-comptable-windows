@@ -4,25 +4,42 @@
 INSERT INTO comptes (
   numero, libelle, classe, type_compte, sens_solde,
   referentiel, autorise_saisie, compte_systeme, actif
-) VALUES
-  ('162000', 'Fonds affectés aux investissements', 1, 'passif', 'crediteur', 'SYCEBNL', TRUE, TRUE, TRUE),
-  ('165000', 'Fonds non consommés en fin d’exercice', 1, 'passif', 'crediteur', 'SYCEBNL', TRUE, TRUE, TRUE),
-  ('163000', 'Fonds de contrepartie État', 1, 'passif', 'crediteur', 'SYCEBNL', TRUE, TRUE, TRUE),
-  ('164000', 'Autres fonds reçus', 1, 'passif', 'crediteur', 'SYCEBNL', TRUE, TRUE, TRUE),
-  ('462000', 'Fonds d’administration', 4, 'passif', 'crediteur', 'SYCEBNL', TRUE, TRUE, TRUE),
-  ('463000', 'Fonds de contrepartie État — administration', 4, 'passif', 'crediteur', 'SYCEBNL', TRUE, TRUE, TRUE),
-  ('464000', 'Autres fonds — administration', 4, 'passif', 'crediteur', 'SYCEBNL', TRUE, TRUE, TRUE),
-  ('702000', 'Quote-part de fonds d’administration transférés', 7, 'produit', 'crediteur', 'SYCEBNL', TRUE, TRUE, TRUE),
-  ('707000', 'Produits accessoires / autres ressources', 7, 'produit', 'crediteur', 'SYCEBNL', TRUE, TRUE, TRUE)
-ON CONFLICT (numero) DO UPDATE SET
+)
+SELECT v.numero, v.libelle, v.classe, v.type_compte, v.sens_solde,
+       'SYCEBNL', TRUE, TRUE, TRUE
+FROM (VALUES
+  ('162000', 'Fonds affectés aux investissements', 1, 'passif', 'crediteur'),
+  ('165000', 'Fonds non consommés en fin d’exercice', 1, 'passif', 'crediteur'),
+  ('163000', 'Fonds de contrepartie État', 1, 'passif', 'crediteur'),
+  ('164000', 'Autres fonds reçus', 1, 'passif', 'crediteur'),
+  ('462000', 'Fonds d’administration', 4, 'passif', 'crediteur'),
+  ('463000', 'Fonds de contrepartie État — administration', 4, 'passif', 'crediteur'),
+  ('464000', 'Autres fonds — administration', 4, 'passif', 'crediteur'),
+  ('702000', 'Quote-part de fonds d’administration transférés', 7, 'produit', 'crediteur'),
+  ('707000', 'Produits accessoires / autres ressources', 7, 'produit', 'crediteur')
+) AS v(numero, libelle, classe, type_compte, sens_solde)
+WHERE NOT EXISTS (SELECT 1 FROM comptes c WHERE c.numero = v.numero);
+UPDATE comptes c SET
   actif = TRUE,
   autorise_saisie = TRUE,
   referentiel = 'SYCEBNL',
   compte_systeme = TRUE,
-  classe = EXCLUDED.classe,
-  type_compte = EXCLUDED.type_compte,
-  sens_solde = EXCLUDED.sens_solde,
-  modifie_le = NOW();
+  classe = v.classe,
+  type_compte = v.type_compte,
+  sens_solde = v.sens_solde,
+  modifie_le = NOW()
+FROM (VALUES
+  ('162000', 1, 'passif', 'crediteur'),
+  ('165000', 1, 'passif', 'crediteur'),
+  ('163000', 1, 'passif', 'crediteur'),
+  ('164000', 1, 'passif', 'crediteur'),
+  ('462000', 4, 'passif', 'crediteur'),
+  ('463000', 4, 'passif', 'crediteur'),
+  ('464000', 4, 'passif', 'crediteur'),
+  ('702000', 7, 'produit', 'crediteur'),
+  ('707000', 7, 'produit', 'crediteur')
+) AS v(numero, classe, type_compte, sens_solde)
+WHERE c.numero = v.numero;
 
 -- Libellé legacy 701 / 751 (conservés pour historique / migration)
 UPDATE comptes
