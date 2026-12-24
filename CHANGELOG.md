@@ -19,6 +19,7 @@ Aucune fusion vers `main` sans accord.
 - Les comptes démo restent dans le livre d’exercice. Un compte réel arrive sur le livre réel vierge et peut basculer vers « S’exercer en démo ».
 - Windows et Android ont le même choix de livre que le web. Les installateurs ne sont pas publiés.
 - Ouvrir l’exercice suivant dans un livre ne ferme pas cet exercice dans l’autre livre.
+- Les lectures et écritures de clôture ne voient que le livre courant, même si le rôle PostgreSQL contourne la RLS. Un livre ne reprend pas les reports de l’autre.
 - Web. Part de la 0.1.126. `main` n’est pas fusionné. Rien n’est déployé. Les données live ne sont pas écrites.
 
 ### 0.1.126 — 24 déc. 2026

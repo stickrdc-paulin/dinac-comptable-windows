@@ -62,6 +62,11 @@ async function lireClotureEnregistree(
             projet_cible_id::text, pieces, rapport
      FROM projet_clotures
      WHERE axe_projet_id = $1
+       AND EXISTS (
+         SELECT 1 FROM axes_analytiques a
+         WHERE a.id = projet_clotures.axe_projet_id
+           AND a.livre = NULLIF(current_setting('dinac.livre', true), '')
+       )
      ORDER BY cree_le DESC
      LIMIT 1`,
     [axeProjetId]
@@ -103,6 +108,8 @@ async function lireTresorerieProjet(
      JOIN ecritures e ON e.id = l.ecriture_id
      JOIN comptes c ON c.id = l.compte_id
      WHERE l.axe_projet_id = $1
+       AND e.livre = NULLIF(current_setting('dinac.livre', true), '')
+       AND l.livre = NULLIF(current_setting('dinac.livre', true), '')
        AND c.classe = 5
        AND ($2::date IS NULL OR e.date_ecriture <= $2::date)
      GROUP BY c.numero, c.libelle, 3
@@ -222,6 +229,8 @@ export async function lireEtatClotureProjet(
      JOIN ecritures e ON e.id = l.ecriture_id
      JOIN comptes c ON c.id = l.compte_id
      WHERE l.axe_projet_id = $1
+       AND e.livre = NULLIF(current_setting('dinac.livre', true), '')
+       AND l.livre = NULLIF(current_setting('dinac.livre', true), '')
        AND ($2::date IS NULL OR e.date_ecriture <= $2::date)
      GROUP BY c.numero, c.libelle, 3
      ORDER BY c.numero, 3 DESC`,
@@ -255,7 +264,8 @@ export async function lireEtatClotureProjet(
   const eng = await query<{ cdf: string }>(
     `SELECT COALESCE(SUM(COALESCE(montant_engagement, 0)), 0)::text AS cdf
      FROM budget_lignes
-     WHERE axe_projet_id = $1 AND actif = TRUE`,
+     WHERE axe_projet_id = $1 AND actif = TRUE
+       AND livre = NULLIF(current_setting('dinac.livre', true), '')`,
     [id]
   );
   const engagements = {
@@ -491,7 +501,8 @@ export async function cloturerProjet(opts: {
     await query(
       `UPDATE axes_analytiques
        SET clos = TRUE, date_cloture = $2::date
-       WHERE id = $1 AND type_axe = 'projet'`,
+       WHERE id = $1 AND type_axe = 'projet'
+         AND livre = NULLIF(current_setting('dinac.livre', true), '')`,
       [etat.projet!.id, opts.dateCloture]
     );
     await query(

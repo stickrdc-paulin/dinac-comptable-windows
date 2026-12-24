@@ -27,6 +27,9 @@ import {
 
 export type { EtatClotureExercice };
 
+/** Livre de la session. Les lectures de clôture le filtrent même si la RLS est contournée. */
+const LIVRE_COURANT = `NULLIF(current_setting('dinac.livre', true), '')`;
+
 async function soldesExercice(exerciceId: string): Promise<SoldeCompteDevise[]> {
   const res = await query<{
     compte_id: string;
@@ -64,6 +67,8 @@ async function soldesExercice(exerciceId: string): Promise<SoldeCompteDevise[]> 
      JOIN comptes c ON c.id = l.compte_id
      LEFT JOIN axes_analytiques a ON a.id = l.axe_projet_id
      WHERE e.exercice_id = $1
+       AND e.livre = ${LIVRE_COURANT}
+       AND l.livre = ${LIVRE_COURANT}
        AND c.actif = TRUE
      GROUP BY c.id, c.numero, c.libelle, c.classe, c.type_compte,
               COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF'),
@@ -153,6 +158,7 @@ export async function lireEtatClotureExercice(
      FROM journaux j
      LEFT JOIN ecritures e
        ON e.journal_id = j.id AND e.exercice_id = $1
+      AND e.livre = ${LIVRE_COURANT}
      GROUP BY j.id, j.code, j.libelle
      ORDER BY j.code`,
     [row.id]
@@ -166,6 +172,7 @@ export async function lireEtatClotureExercice(
       `SELECT e.id
        FROM ecritures e
        WHERE e.exercice_id = $1 AND e.piece = $2
+         AND e.livre = ${LIVRE_COURANT}
        LIMIT 1`,
       [row.id, pieceReevaluation(row.code)]
     ),
@@ -187,7 +194,8 @@ export async function lireEtatClotureExercice(
         `SELECT COUNT(*)::text AS n
          FROM ecritures
          WHERE exercice_id = $1
-           AND piece IN ($2, $3)`,
+           AND piece IN ($2, $3)
+           AND livre = ${LIVRE_COURANT}`,
         [
           deja.rows[0].id,
           `AN-${row.code}-USD`,
@@ -199,7 +207,8 @@ export async function lireEtatClotureExercice(
     query<{ n: string }>(
       `SELECT COUNT(*)::text AS n
        FROM brouillard_ecritures
-       WHERE statut IN ('brouillon', 'en_cours')`
+       WHERE statut IN ('brouillon', 'en_cours')
+         AND livre = ${LIVRE_COURANT}`
     ),
     query<{
       piece: string;
@@ -223,6 +232,8 @@ export async function lireEtatClotureExercice(
        JOIN journaux j ON j.id = e.journal_id
        JOIN lignes_ecriture l ON l.ecriture_id = e.id
        WHERE e.exercice_id = $1
+         AND e.livre = ${LIVRE_COURANT}
+         AND l.livre = ${LIVRE_COURANT}
        GROUP BY e.id, e.piece, e.numero, j.code, e.date_ecriture
        HAVING ABS(
                 COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) <> 'USD' THEN l.debit ELSE 0 END), 0)
@@ -246,6 +257,8 @@ export async function lireEtatClotureExercice(
        JOIN comptes c ON c.id = l.compte_id
        JOIN ecritures e ON e.id = l.ecriture_id
        WHERE e.exercice_id = $1
+         AND e.livre = ${LIVRE_COURANT}
+         AND l.livre = ${LIVRE_COURANT}
          AND c.classe = 4
          AND COALESCE(NULLIF(BTRIM(l.lettrage), ''), '') = ''
        GROUP BY c.id, c.numero, c.libelle
@@ -346,6 +359,7 @@ async function axeProjetDefaut(): Promise<string | undefined> {
   const res = await query<{ id: string }>(
     `SELECT id FROM axes_analytiques
      WHERE type_axe = 'projet' AND actif = TRUE
+       AND livre = ${LIVRE_COURANT}
      ORDER BY CASE WHEN code = $1 THEN 0 ELSE 1 END, code
      LIMIT 1`,
     [AXE_PROJET_SEED_CODE]
@@ -492,22 +506,33 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
     const piecesAn = reports.map((r) => r.ecritureId);
     if (piecesAn.length > 0) {
       await query(
-        `DELETE FROM lignes_ecriture WHERE ecriture_id = ANY($1::uuid[])`,
+        `DELETE FROM lignes_ecriture
+         WHERE ecriture_id = ANY($1::uuid[])
+           AND livre = ${LIVRE_COURANT}`,
         [piecesAn]
       ).catch(() => undefined);
-      await query(`DELETE FROM ecritures WHERE id = ANY($1::uuid[])`, [
-        piecesAn,
-      ]).catch(() => undefined);
+      await query(
+        `DELETE FROM ecritures
+         WHERE id = ANY($1::uuid[])
+           AND livre = ${LIVRE_COURANT}`,
+        [piecesAn]
+      ).catch(() => undefined);
     }
     if (!suivantDejaPresent) {
       await query(
         `DELETE FROM lignes_ecriture
-         WHERE ecriture_id IN (SELECT id FROM ecritures WHERE exercice_id = $1)`,
+         WHERE livre = ${LIVRE_COURANT}
+           AND ecriture_id IN (
+             SELECT id FROM ecritures
+             WHERE exercice_id = $1 AND livre = ${LIVRE_COURANT}
+           )`,
         [cible.id]
       ).catch(() => undefined);
-      await query(`DELETE FROM ecritures WHERE exercice_id = $1`, [
-        cible.id,
-      ]).catch(() => undefined);
+      await query(
+        `DELETE FROM ecritures
+         WHERE exercice_id = $1 AND livre = ${LIVRE_COURANT}`,
+        [cible.id]
+      ).catch(() => undefined);
       const autres = await runWithLivreBypass(() =>
         query<{ n: string }>(
           `SELECT COUNT(*)::text AS n

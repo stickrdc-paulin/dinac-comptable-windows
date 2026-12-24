@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,6 +23,66 @@ function urlBase() {
   const admin = new URL(urlAdmin());
   admin.pathname = `/${nomBase}`;
   return admin.toString();
+}
+
+const roleSansRls = "dinac_cloture_su";
+const motDePasseSansRls = "dinac_cloture_su";
+
+function urlSansRls() {
+  const url = new URL(urlBase());
+  url.username = roleSansRls;
+  url.password = motDePasseSansRls;
+  return url.toString();
+}
+
+async function roleContourneRls(connectionString) {
+  const client = new pg.Client({ connectionString });
+  await client.connect();
+  try {
+    const info = await client.query(
+      `SELECT rolsuper OR rolbypassrls AS contourne
+       FROM pg_roles WHERE rolname = current_user`
+    );
+    return Boolean(info.rows[0]?.contourne);
+  } finally {
+    await client.end();
+  }
+}
+
+function assurerRoleSansRls() {
+  const sql = `
+    DO $$
+    BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${roleSansRls}') THEN
+        CREATE ROLE ${roleSansRls} LOGIN SUPERUSER PASSWORD '${motDePasseSansRls}';
+      ELSE
+        ALTER ROLE ${roleSansRls} WITH LOGIN SUPERUSER PASSWORD '${motDePasseSansRls}';
+      END IF;
+    END $$;`;
+  const cree = spawnSync(
+    "sudo",
+    ["-u", "postgres", "psql", "-v", "ON_ERROR_STOP=1", "-c", sql],
+    { encoding: "utf8" }
+  );
+  if (cree.status !== 0) {
+    throw new Error(
+      `Rôle superutilisateur du test indisponible : ${cree.stderr || cree.stdout || cree.error}`
+    );
+  }
+}
+
+async function piecesAn(client, livre) {
+  const res = await client.query(
+    `SELECT e.livre, e.piece
+     FROM ecritures e
+     JOIN exercices x ON x.id = e.exercice_id
+     WHERE x.code = '2027'
+       AND e.piece IN ('AN-2026-USD', 'AN-2026-CDF')
+       AND ($1::text IS NULL OR e.livre = $1)
+     ORDER BY e.livre, e.piece`,
+    [livre]
+  );
+  return res.rows;
 }
 
 function hashJeton(valeur) {
@@ -72,7 +133,11 @@ test("ouvrir l’exercice suivant dans un livre laisse l’autre livre ouvert", 
     await admin.end();
   }
 
-  const url = urlBase();
+  let url = urlBase();
+  if (!(await roleContourneRls(url))) {
+    assurerRoleSansRls();
+    url = urlSansRls();
+  }
   process.env.DATABASE_URL = url;
   process.env.DINAC_TEST_BEARER = jeton;
 
@@ -199,6 +264,8 @@ test("ouvrir l’exercice suivant dans un livre laisse l’autre livre ouvert", 
     "./cloture-exercice-db.ts"
   );
 
+  assert.equal(await roleContourneRls(url), true);
+
   const ouvertExercice = await ouvrirExerciceSuivantAvecReports({
     utilisateurId,
     confirmation: "ouvrir l’exercice 2027 avec les reports",
@@ -210,6 +277,8 @@ test("ouvrir l’exercice suivant dans un livre laisse l’autre livre ouvert", 
   await lecture.connect();
   let clotureReel;
   let clotureExercice;
+  let reportsExerciceApresOuverture;
+  let reportsReelAvantOuverture;
   try {
     await lecture.query(`SELECT set_config('dinac.rls_bypass', 'on', false)`);
     const flags = await lecture.query(
@@ -221,11 +290,23 @@ test("ouvrir l’exercice suivant dans un livre laisse l’autre livre ouvert", 
     );
     clotureExercice = flags.rows.find((r) => r.livre === "exercice")?.cloture;
     clotureReel = flags.rows.find((r) => r.livre === "reel")?.cloture;
+    reportsExerciceApresOuverture = await piecesAn(lecture, "exercice");
+    reportsReelAvantOuverture = await piecesAn(lecture, "reel");
+    const visiblesSansFiltre = await piecesAn(lecture, null);
+    assert.ok(
+      visiblesSansFiltre.some(
+        (r) => r.livre === "exercice" && r.piece === "AN-2026-USD"
+      )
+    );
   } finally {
     await lecture.end();
   }
   assert.equal(clotureExercice, false);
   assert.equal(clotureReel, false);
+  assert.ok(
+    reportsExerciceApresOuverture.some((r) => r.piece === "AN-2026-USD")
+  );
+  assert.deepEqual(reportsReelAvantOuverture, []);
 
   const session = new pg.Client({ connectionString: url });
   await session.connect();
@@ -243,6 +324,7 @@ test("ouvrir l’exercice suivant dans un livre laisse l’autre livre ouvert", 
   );
   assert.equal(etatReel.exerciceSuivant?.existe, true);
   assert.equal(etatReel.exerciceSuivant?.cloture, false);
+  assert.equal(etatReel.exerciceSuivant?.reportsEnregistres, false);
 
   const ouvertReel = await livreAls.run({ bypass: false, livre: "reel" }, () =>
     ouvrirExerciceSuivantAvecReports({
@@ -252,4 +334,24 @@ test("ouvrir l’exercice suivant dans un livre laisse l’autre livre ouvert", 
     })
   );
   assert.equal(ouvertReel.exerciceSuivant.code, "2027");
+
+  const apres = new pg.Client({ connectionString: url });
+  await apres.connect();
+  try {
+    await apres.query(`SELECT set_config('dinac.rls_bypass', 'on', false)`);
+    const reportsExercice = await piecesAn(apres, "exercice");
+    const reportsReel = await piecesAn(apres, "reel");
+    assert.ok(reportsExercice.some((r) => r.piece === "AN-2026-USD"));
+    assert.ok(reportsReel.some((r) => r.piece === "AN-2026-USD"));
+    assert.equal(
+      reportsExercice.every((r) => r.livre === "exercice"),
+      true
+    );
+    assert.equal(
+      reportsReel.every((r) => r.livre === "reel"),
+      true
+    );
+  } finally {
+    await apres.end();
+  }
 });

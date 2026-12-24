@@ -665,6 +665,7 @@ export async function createEcritureEquilibree(input: {
       const dejaReeval = await q<{ id: string }>(
         `SELECT id FROM ecritures
          WHERE exercice_id = $1 AND piece = $2
+           AND livre = NULLIF(current_setting('dinac.livre', true), '')
          LIMIT 1`,
         [ex.id, pieceReevaluation(ex.code)]
       );
@@ -901,7 +902,8 @@ export async function createEcritureEquilibree(input: {
     const num = await q<{ n: number }>(
       `SELECT COALESCE(MAX(numero), 0) + 1 AS n
        FROM ecritures
-       WHERE exercice_id = $1 AND journal_id = $2`,
+       WHERE exercice_id = $1 AND journal_id = $2
+         AND livre = NULLIF(current_setting('dinac.livre', true), '')`,
       [exercice.rows[0].id, journal.rows[0].id]
     );
 
@@ -1022,7 +1024,9 @@ export async function createEcritureEquilibree(input: {
        )::numeric, 2)::text AS ecart
        FROM lignes_ecriture l
        JOIN ecritures e ON e.id = l.ecriture_id
-       WHERE e.exercice_id = $1`,
+       WHERE e.exercice_id = $1
+         AND e.livre = NULLIF(current_setting('dinac.livre', true), '')
+         AND l.livre = NULLIF(current_setting('dinac.livre', true), '')`,
       [exercice.rows[0].id]
     );
     const ecartGlobal = Math.abs(Number(globalEq.rows[0]?.ecart || 0));
@@ -1323,7 +1327,8 @@ async function insererOdQuotePart(
   const numOd = await q<{ n: number }>(
     `SELECT COALESCE(MAX(numero), 0) + 1 AS n
      FROM ecritures
-     WHERE exercice_id = $1 AND journal_id = $2`,
+     WHERE exercice_id = $1 AND journal_id = $2
+       AND livre = NULLIF(current_setting('dinac.livre', true), '')`,
     [opts.exerciceId, opts.journalOdId]
   );
   const neu = await q<{ id: string; numero: number }>(
