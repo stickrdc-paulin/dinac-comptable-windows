@@ -13,7 +13,11 @@ test("le schéma laisse le livre réel vierge et garde les données en exercice"
   assert.match(source, /LIVRES_REEL_VIERGE_SQL/);
   assert.match(source, /UPDATE ecritures SET livre = 'exercice'/);
   assert.match(source, /UPDATE axes_analytiques SET livre = 'exercice'/);
-  assert.doesNotMatch(source, /SET livre = 'reel'/);
+  assert.match(source, /INSERT INTO exercices \(code, libelle, date_debut, date_fin, cloture, livre\)/);
+  assert.match(source, /SELECT dinac_activer_rls_livre\('exercices'\)/);
+  assert.match(source, /SELECT dinac_activer_rls_livre\('taux_change'\)|dinac_activer_rls_livre\('taux_change'\)/);
+  assert.match(source, /dinac_activer_rls_livre\('rh_parametres'\)/);
+  assert.match(source, /dinac_activer_rls_livre\('rh_bareme'\)/);
   assert.match(source, /FORCE ROW LEVEL SECURITY/);
   assert.match(source, /CREATE OR REPLACE VIEW exercices_livre/);
   assert.match(source, /livre_declare/);

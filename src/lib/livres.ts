@@ -1,8 +1,8 @@
 /**
- * Livres séparés : exercice (démo) et réel.
- * Les comptes démo restent dans le livre d’exercice.
- * Un compte réel arrive sur le livre réel, vierge au départ, et peut basculer en démo.
- * Les données déjà en base restent dans le livre d’exercice.
+ * Deux jumeaux : livre d’exercice et livre réel. Mêmes écrans, mêmes règles.
+ * Les utilisateurs réels sont communs. Un compte réel choisit le jumeau démo ou le jumeau réel.
+ * Les comptes démo n’existent que dans le jumeau d’exercice : ils n’entrent pas dans le réel
+ * et ne le paramètrent pas. Chaque jumeau a ses données et ses réglages. Le réel part vierge.
  * Un client natif qui ne déclare pas le livre n’écrit que dans le livre d’exercice.
  * Le livre réel n’accepte une écriture que d’une session réelle explicitement sur le livre réel.
  */
@@ -94,6 +94,26 @@ export const ENTETE_LIVRES = "x-dinac-livres";
 
 export const MESSAGE_LIVRE_REEL_REFUSE =
   "Le livre réel n’accepte une écriture que d’une session réelle explicitement sur le livre réel.";
+
+export const MESSAGE_PARAMETRAGE_REEL_REFUSE =
+  "Le paramétrage du livre réel est réservé à un compte réel explicitement sur le livre réel.";
+
+/** Comptes démo : pas de limite de sessions. Comptes réels : limite actuelle. */
+export function sessionsIllimiteesPourLogin(
+  login: string | null | undefined
+): boolean {
+  return estLoginDemo(login);
+}
+
+/** Paramétrer le livre réel : compte réel, livre déclaré, explicitement sur le réel. */
+export function peutParametrerLivreReel(opts: {
+  login: string | null | undefined;
+  livre: LivreCode;
+  livresDeclares: boolean;
+  clientCategorie?: string | null;
+}): boolean {
+  return peutEcrireDansLivreReel(opts);
+}
 
 export function clientDeclareLivres(raw: unknown): boolean {
   if (raw === true || raw === 1) return true;

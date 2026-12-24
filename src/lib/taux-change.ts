@@ -122,7 +122,7 @@ export async function upsertTauxChange(input: {
   const res = await query<TauxChangeRow>(
     `INSERT INTO taux_change (date_taux, devise_source, devise_cible, taux, source_info)
      VALUES ($1::date, $2, $3, $4, $5)
-     ON CONFLICT (date_taux, devise_source, devise_cible)
+     ON CONFLICT (livre, date_taux, devise_source, devise_cible)
      DO UPDATE SET taux = EXCLUDED.taux, source_info = EXCLUDED.source_info
      RETURNING id, date_taux::text, devise_source, devise_cible, taux::text, source_info`,
     [
@@ -186,7 +186,7 @@ export async function upsertTauxDirection(input: {
   const res = await query<{ date_taux: string; taux: string }>(
     `INSERT INTO taux_direction (date_taux, taux, source_info)
      VALUES ($1::date, $2, $3)
-     ON CONFLICT (date_taux)
+     ON CONFLICT (livre, date_taux)
      DO UPDATE SET taux = EXCLUDED.taux, source_info = EXCLUDED.source_info
      RETURNING date_taux::text, taux::text`,
     [input.dateTaux, taux, input.sourceInfo || "direction|parametre-admin"]

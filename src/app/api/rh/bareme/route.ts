@@ -133,7 +133,7 @@ export async function POST(req: Request) {
          classification, echelon, libelle, coeff_smig,
          salaire_base_jour, salaire_base_mois
        ) VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (classification, echelon) DO UPDATE SET
+       ON CONFLICT (livre, classification, echelon) DO UPDATE SET
          libelle = EXCLUDED.libelle,
          coeff_smig = EXCLUDED.coeff_smig,
          salaire_base_jour = EXCLUDED.salaire_base_jour,

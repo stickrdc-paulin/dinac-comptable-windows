@@ -147,7 +147,7 @@ export async function POST(req: Request) {
       await query(
         `INSERT INTO rh_parametres (cle, libelle, valeur_num, devise, notes, modifie_le)
          VALUES ('smig_mois', 'SMIG mensuel', $1, $2, $3, NOW())
-         ON CONFLICT (cle) DO UPDATE SET
+         ON CONFLICT (livre, cle) DO UPDATE SET
            valeur_num = EXCLUDED.valeur_num,
            devise = EXCLUDED.devise,
            notes = COALESCE(EXCLUDED.notes, rh_parametres.notes),
@@ -160,7 +160,7 @@ export async function POST(req: Request) {
       await query(
         `INSERT INTO rh_parametres (cle, libelle, valeur_num, devise, notes, modifie_le)
          VALUES ('smig_jour', 'SMIG journalier', $1, $2, $3, NOW())
-         ON CONFLICT (cle) DO UPDATE SET
+         ON CONFLICT (livre, cle) DO UPDATE SET
            valeur_num = EXCLUDED.valeur_num,
            devise = EXCLUDED.devise,
            notes = COALESCE(EXCLUDED.notes, rh_parametres.notes),

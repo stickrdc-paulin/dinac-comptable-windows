@@ -121,14 +121,37 @@ ALTER TABLE rh_bareme
 ALTER TABLE rh_agents
   ADD COLUMN IF NOT EXISTS bareme_id UUID REFERENCES rh_bareme(id);
 -- Seed historique en montants absolus (migration → coeff dès SMIG défini).
-INSERT INTO rh_bareme (classification, echelon, libelle, salaire_base_jour, salaire_base_mois)
-VALUES
-  ('A', '1', 'Cadre A1', 45000, 1170000),
-  ('A', '2', 'Cadre A2', 52000, 1352000),
-  ('B', '1', 'Agent B1', 28000, 728000),
-  ('B', '2', 'Agent B2', 32000, 832000),
-  ('C', '1', 'Support C1', 18000, 468000)
-ON CONFLICT (classification, echelon) DO NOTHING;
+-- Uniquement le livre d’exercice : le livre réel reste sans barème prérempli.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'rh_bareme' AND column_name = 'livre'
+  ) THEN
+    INSERT INTO rh_bareme (classification, echelon, libelle, salaire_base_jour, salaire_base_mois, livre)
+    SELECT v.classification, v.echelon, v.libelle, v.jour, v.mois, 'exercice'
+    FROM (VALUES
+      ('A', '1', 'Cadre A1', 45000::numeric, 1170000::numeric),
+      ('A', '2', 'Cadre A2', 52000::numeric, 1352000::numeric),
+      ('B', '1', 'Agent B1', 28000::numeric, 728000::numeric),
+      ('B', '2', 'Agent B2', 32000::numeric, 832000::numeric),
+      ('C', '1', 'Support C1', 18000::numeric, 468000::numeric)
+    ) AS v(classification, echelon, libelle, jour, mois)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM rh_bareme b
+      WHERE b.classification = v.classification AND b.echelon = v.echelon AND b.livre = 'exercice'
+    );
+  ELSE
+    INSERT INTO rh_bareme (classification, echelon, libelle, salaire_base_jour, salaire_base_mois)
+    VALUES
+      ('A', '1', 'Cadre A1', 45000, 1170000),
+      ('A', '2', 'Cadre A2', 52000, 1352000),
+      ('B', '1', 'Agent B1', 28000, 728000),
+      ('B', '2', 'Agent B2', 32000, 832000),
+      ('C', '1', 'Support C1', 18000, 468000)
+    ON CONFLICT (classification, echelon) DO NOTHING;
+  END IF;
+END $$;
 
 ALTER TABLE comptes
   ADD COLUMN IF NOT EXISTS devise TEXT DEFAULT 'CDF';
@@ -246,11 +269,34 @@ SELECT '776000', 'Gains de change', 7, 'produit', 'crediteur', 'CDF', TRUE, TRUE
 WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '776000');
 
 -- Achat / vente USD : tous deux en FC pour 1 USD (défauts Stick 2300 / 2280).
-INSERT INTO taux_change (date_taux, devise_source, devise_cible, taux, source_info)
-VALUES
-  (CURRENT_DATE, 'USD', 'CDF', 2300, 'seed|achat'),
-  (CURRENT_DATE, 'CDF', 'USD', 2280, 'seed|vente')
-ON CONFLICT (date_taux, devise_source, devise_cible) DO NOTHING;
+-- Seed du livre d’exercice seulement. Le livre réel ne reprend pas ces taux.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'taux_change' AND column_name = 'livre'
+  ) THEN
+    INSERT INTO taux_change (date_taux, devise_source, devise_cible, taux, source_info, livre)
+    SELECT CURRENT_DATE, v.src, v.dst, v.taux, v.info, 'exercice'
+    FROM (VALUES
+      ('USD', 'CDF', 2300::numeric, 'seed|achat'),
+      ('CDF', 'USD', 2280::numeric, 'seed|vente')
+    ) AS v(src, dst, taux, info)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM taux_change t
+      WHERE t.date_taux = CURRENT_DATE
+        AND t.devise_source = v.src
+        AND t.devise_cible = v.dst
+        AND t.livre = 'exercice'
+    );
+  ELSE
+    INSERT INTO taux_change (date_taux, devise_source, devise_cible, taux, source_info)
+    VALUES
+      (CURRENT_DATE, 'USD', 'CDF', 2300, 'seed|achat'),
+      (CURRENT_DATE, 'CDF', 'USD', 2280, 'seed|vente')
+    ON CONFLICT (date_taux, devise_source, devise_cible) DO NOTHING;
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS taux_direction (
   date_taux    DATE PRIMARY KEY,
@@ -258,9 +304,24 @@ CREATE TABLE IF NOT EXISTS taux_direction (
   source_info  TEXT,
   cree_le      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-INSERT INTO taux_direction (date_taux, taux, source_info)
-VALUES (CURRENT_DATE, 2300, 'seed|direction')
-ON CONFLICT (date_taux) DO NOTHING;
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'taux_direction' AND column_name = 'livre'
+  ) THEN
+    INSERT INTO taux_direction (date_taux, taux, source_info, livre)
+    SELECT CURRENT_DATE, 2300, 'seed|direction', 'exercice'
+    WHERE NOT EXISTS (
+      SELECT 1 FROM taux_direction t
+      WHERE t.date_taux = CURRENT_DATE AND t.livre = 'exercice'
+    );
+  ELSE
+    INSERT INTO taux_direction (date_taux, taux, source_info)
+    VALUES (CURRENT_DATE, 2300, 'seed|direction')
+    ON CONFLICT (date_taux) DO NOTHING;
+  END IF;
+END $$;
 
 -- Migrer un ancien taux inverse CDF→USD (< 1) vers FC pour 1 USD.
 UPDATE taux_change
@@ -278,23 +339,41 @@ CREATE TABLE IF NOT EXISTS rh_parametres (
   notes        TEXT,
   modifie_le   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-INSERT INTO rh_parametres (cle, libelle, valeur_num, devise, notes)
-VALUES
-  (
-    'smig_mois',
-    'SMIG mensuel',
-    NULL,
-    'CDF',
-    'Salaire minimum interprofessionnel garanti (mensuel). Éditable — référence barème / contrôle fiches.'
-  ),
-  (
-    'smig_jour',
-    'SMIG journalier',
-    NULL,
-    'CDF',
-    'SMIG par jour ouvrable (optionnel). Si vide, dérivé du mensuel ÷ 26.'
-  )
-ON CONFLICT (cle) DO NOTHING;
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'rh_parametres' AND column_name = 'livre'
+  ) THEN
+    INSERT INTO rh_parametres (cle, libelle, valeur_num, devise, notes, livre)
+    SELECT v.cle, v.libelle, NULL, 'CDF', v.notes, 'exercice'
+    FROM (VALUES
+      ('smig_mois', 'SMIG mensuel', 'Salaire minimum interprofessionnel garanti (mensuel). Éditable — référence barème / contrôle fiches.'),
+      ('smig_jour', 'SMIG journalier', 'SMIG par jour ouvrable (optionnel). Si vide, dérivé du mensuel ÷ 26.')
+    ) AS v(cle, libelle, notes)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM rh_parametres p WHERE p.cle = v.cle AND p.livre = 'exercice'
+    );
+  ELSE
+    INSERT INTO rh_parametres (cle, libelle, valeur_num, devise, notes)
+    VALUES
+      (
+        'smig_mois',
+        'SMIG mensuel',
+        NULL,
+        'CDF',
+        'Salaire minimum interprofessionnel garanti (mensuel). Éditable — référence barème / contrôle fiches.'
+      ),
+      (
+        'smig_jour',
+        'SMIG journalier',
+        NULL,
+        'CDF',
+        'SMIG par jour ouvrable (optionnel). Si vide, dérivé du mensuel ÷ 26.'
+      )
+    ON CONFLICT (cle) DO NOTHING;
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS budget_lignes (
   id                    UUID PRIMARY KEY DEFAULT dinac_uuid(),
@@ -842,20 +921,48 @@ CREATE TABLE IF NOT EXISTS rh_ordres_paiement (
 ALTER TABLE rh_ordres_paiement
   ADD COLUMN IF NOT EXISTS axe_projet_id UUID REFERENCES axes_analytiques(id);
 
-INSERT INTO rh_parametres (cle, libelle, valeur_num, devise, notes)
-VALUES
-  ('cnss_salarie', 'CNSS salarié', 0.05, 'CDF', 'Décret 18/041 : 5 % pensions, à charge du travailleur.'),
-  ('cnss_employeur', 'CNSS employeur', 0.13, 'CDF', 'Décret 18/041 : 5 % pensions + 6,5 % familles + 1,5 % risques.'),
-  ('inpp', 'INPP employeur', 0.02, 'CDF', 'Taux paramétrable. Arrêté 2006 encore listé ; arrêté 2025 non lu en entier.'),
-  ('onem', 'ONEM employeur', 0.005, 'CDF', 'Arrêté 028/2025 : 0,5 % de la rémunération mensuelle.'),
-  ('assiette_hors_indemnites', 'Assiette hors logement et transport', 1, 'CDF', '1 = oui (Code du travail art. 7, litera h). 0 = brut entier.'),
-  ('irpp_plafond_pct', 'Plafond IRPP', 0.30, 'CDF', 'DGI : l’impôt ne peut dépasser 30 % de la base.')
-ON CONFLICT (cle) DO NOTHING;
-UPDATE rh_parametres
-SET valeur_num = 0.005, modifie_le = NOW()
-WHERE cle = 'onem'
-  AND valeur_num = 0.01
-  AND notes ILIKE '%0,5 %';
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'rh_parametres' AND column_name = 'livre'
+  ) THEN
+    INSERT INTO rh_parametres (cle, libelle, valeur_num, devise, notes, livre)
+    SELECT v.cle, v.libelle, v.valeur, 'CDF', v.notes, 'exercice'
+    FROM (VALUES
+      ('cnss_salarie', 'CNSS salarié', 0.05::numeric, 'Décret 18/041 : 5 % pensions, à charge du travailleur.'),
+      ('cnss_employeur', 'CNSS employeur', 0.13::numeric, 'Décret 18/041 : 5 % pensions + 6,5 % familles + 1,5 % risques.'),
+      ('inpp', 'INPP employeur', 0.02::numeric, 'Taux paramétrable. Arrêté 2006 encore listé ; arrêté 2025 non lu en entier.'),
+      ('onem', 'ONEM employeur', 0.005::numeric, 'Arrêté 028/2025 : 0,5 % de la rémunération mensuelle.'),
+      ('assiette_hors_indemnites', 'Assiette hors logement et transport', 1::numeric, '1 = oui (Code du travail art. 7, litera h). 0 = brut entier.'),
+      ('irpp_plafond_pct', 'Plafond IRPP', 0.30::numeric, 'DGI : l’impôt ne peut dépasser 30 % de la base.')
+    ) AS v(cle, libelle, valeur, notes)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM rh_parametres p WHERE p.cle = v.cle AND p.livre = 'exercice'
+    );
+    UPDATE rh_parametres
+    SET valeur_num = 0.005, modifie_le = NOW()
+    WHERE cle = 'onem'
+      AND livre = 'exercice'
+      AND valeur_num = 0.01
+      AND notes ILIKE '%0,5 %';
+  ELSE
+    INSERT INTO rh_parametres (cle, libelle, valeur_num, devise, notes)
+    VALUES
+      ('cnss_salarie', 'CNSS salarié', 0.05, 'CDF', 'Décret 18/041 : 5 % pensions, à charge du travailleur.'),
+      ('cnss_employeur', 'CNSS employeur', 0.13, 'CDF', 'Décret 18/041 : 5 % pensions + 6,5 % familles + 1,5 % risques.'),
+      ('inpp', 'INPP employeur', 0.02, 'CDF', 'Taux paramétrable. Arrêté 2006 encore listé ; arrêté 2025 non lu en entier.'),
+      ('onem', 'ONEM employeur', 0.005, 'CDF', 'Arrêté 028/2025 : 0,5 % de la rémunération mensuelle.'),
+      ('assiette_hors_indemnites', 'Assiette hors logement et transport', 1, 'CDF', '1 = oui (Code du travail art. 7, litera h). 0 = brut entier.'),
+      ('irpp_plafond_pct', 'Plafond IRPP', 0.30, 'CDF', 'DGI : l’impôt ne peut dépasser 30 % de la base.')
+    ON CONFLICT (cle) DO NOTHING;
+    UPDATE rh_parametres
+    SET valeur_num = 0.005, modifie_le = NOW()
+    WHERE cle = 'onem'
+      AND valeur_num = 0.01
+      AND notes ILIKE '%0,5 %';
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS budget_avenants (
   id                                UUID PRIMARY KEY DEFAULT dinac_uuid(),

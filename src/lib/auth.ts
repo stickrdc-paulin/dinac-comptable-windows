@@ -14,6 +14,7 @@ import {
   livreEffectifSession,
   peutChoisirLivre,
   peutEcrireDansLivreReel,
+  sessionsIllimiteesPourLogin,
   type LivreCode,
 } from "./livres";
 import type { Role } from "./roles";
@@ -298,17 +299,19 @@ async function createSessionForUser(
   const active = await listActiveSessions(user.id);
   const categories = active.map((s) => s.client_categorie);
 
-  if (categories.includes(categorie)) {
-    throw new SessionLimitError(
-      sessionLimitMessage("same_category", categorie, categories),
-      categories
-    );
-  }
-  if (active.length >= MAX_SESSIONS) {
-    throw new SessionLimitError(
-      sessionLimitMessage("max_reached", categorie, categories),
-      categories
-    );
+  if (!sessionsIllimiteesPourLogin(user.login)) {
+    if (categories.includes(categorie)) {
+      throw new SessionLimitError(
+        sessionLimitMessage("same_category", categorie, categories),
+        categories
+      );
+    }
+    if (active.length >= MAX_SESSIONS) {
+      throw new SessionLimitError(
+        sessionLimitMessage("max_reached", categorie, categories),
+        categories
+      );
+    }
   }
 
   const token = randomBytes(32).toString("hex");

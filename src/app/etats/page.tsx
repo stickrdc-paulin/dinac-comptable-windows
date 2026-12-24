@@ -39,9 +39,9 @@ async function loadCdrN1(
     date_debut: string;
     date_fin: string;
   }>(
-    `SELECT id, date_debut::text, date_fin::text FROM exercices
+    `SELECT id, date_debut::text, date_fin::text FROM exercices_livre
      WHERE date_debut < COALESCE(
-       (SELECT date_debut FROM exercices WHERE id = $1),
+       (SELECT date_debut FROM exercices_livre WHERE id = $1),
        CURRENT_DATE
      )
      ORDER BY date_debut DESC LIMIT 1`,

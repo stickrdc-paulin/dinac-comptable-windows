@@ -78,9 +78,11 @@ test("un client sans livre déclaré est refusé dans le livre réel et n’écr
     assert.equal(session.rows[0].livre_declare, false);
 
     await client.query(
-      `INSERT INTO exercices (code, libelle, date_debut, date_fin, cloture)
-       VALUES ('2026', 'Exercice 2026', '2026-01-01', '2026-12-31', FALSE)
-       ON CONFLICT (code) DO NOTHING`
+      `INSERT INTO exercices (code, libelle, date_debut, date_fin, cloture, livre)
+       SELECT '2026', 'Exercice 2026', '2026-01-01', '2026-12-31', FALSE, 'exercice'
+       WHERE NOT EXISTS (
+         SELECT 1 FROM exercices WHERE code = '2026' AND livre = 'exercice'
+       )`
     );
     await client.query(
       `INSERT INTO journaux (code, libelle, type_journal)
@@ -88,7 +90,7 @@ test("un client sans livre déclaré est refusé dans le livre réel et n’écr
        WHERE NOT EXISTS (SELECT 1 FROM journaux WHERE code = 'OD')`
     );
     const exercice = await client.query(
-      `SELECT id::text AS id FROM exercices WHERE code = '2026'`
+      `SELECT id::text AS id FROM exercices WHERE code = '2026' AND livre = 'exercice'`
     );
     const journal = await client.query(
       `SELECT id::text AS id FROM journaux WHERE code = 'OD'`
@@ -121,6 +123,7 @@ test("un client sans livre déclaré est refusé dans le livre réel et n’écr
 
     await client.query(`SELECT set_config('dinac.livre', 'reel', false)`);
     await client.query(`SELECT set_config('dinac.livre_declare', 'on', false)`);
+    await client.query(`SELECT set_config('dinac.parametrage_reel', 'on', false)`);
     const reelInsert = await client.query(
       `INSERT INTO ecritures (
          exercice_id, journal_id, numero, date_ecriture, piece, libelle, cree_par

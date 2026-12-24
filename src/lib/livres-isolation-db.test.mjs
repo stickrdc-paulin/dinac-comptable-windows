@@ -85,11 +85,15 @@ test("le livre réel est vide des listes d’exercice, l’exercice reste intact
     await prepare.query(LIVRES_SCHEMA_SQL);
 
     await prepare.query(
-      `INSERT INTO exercices (code, libelle, date_debut, date_fin, cloture)
-       VALUES
-         ('2025', 'Exercice 2025', '2025-01-01', '2025-12-31', FALSE),
-         ('2026', 'Exercice 2026', '2026-01-01', '2026-12-31', FALSE)
-       ON CONFLICT (code) DO NOTHING`
+      `INSERT INTO exercices (code, libelle, date_debut, date_fin, cloture, livre)
+       SELECT v.code, v.libelle, v.debut::date, v.fin::date, FALSE, 'exercice'
+       FROM (VALUES
+         ('2025', 'Exercice 2025', '2025-01-01', '2025-12-31'),
+         ('2026', 'Exercice 2026', '2026-01-01', '2026-12-31')
+       ) AS v(code, libelle, debut, fin)
+       WHERE NOT EXISTS (
+         SELECT 1 FROM exercices e WHERE e.code = v.code AND e.livre = 'exercice'
+       )`
     );
     await prepare.query(LIVRES_SCHEMA_SQL);
 
@@ -135,7 +139,7 @@ test("le livre réel est vide des listes d’exercice, l’exercice reste intact
        VALUES ('RH-EX', 'Agent exercice', 'exercice')`
     );
     const exercice = await prepare.query(
-      `SELECT id FROM exercices WHERE code = '2026'`
+      `SELECT id FROM exercices WHERE code = '2026' AND livre = 'exercice'`
     );
     const projet = await prepare.query(
       `SELECT id FROM axes_analytiques WHERE code = 'PRJ-EX'`
@@ -150,9 +154,15 @@ test("le livre réel est vide des listes d’exercice, l’exercice reste intact
       [exercice.rows[0].id, projet.rows[0].id, bailleur.rows[0].id]
     );
     await prepare.query(
-      `INSERT INTO taux_change (date_taux, devise_source, devise_cible, taux, source_info)
-       VALUES (CURRENT_DATE, 'USD', 'CDF', 2300, 'admin|achat')
-       ON CONFLICT (date_taux, devise_source, devise_cible) DO NOTHING`
+      `INSERT INTO taux_change (date_taux, devise_source, devise_cible, taux, source_info, livre)
+       SELECT CURRENT_DATE, 'USD', 'CDF', 2300, 'admin|achat', 'exercice'
+       WHERE NOT EXISTS (
+         SELECT 1 FROM taux_change
+         WHERE date_taux = CURRENT_DATE
+           AND devise_source = 'USD'
+           AND devise_cible = 'CDF'
+           AND livre = 'exercice'
+       )`
     );
 
     await prepare.query(`GRANT CONNECT ON DATABASE ${nomBase} TO ${roleApp}`);
@@ -180,6 +190,7 @@ test("le livre réel est vide des listes d’exercice, l’exercice reste intact
 
     await app.query(`SELECT set_config('dinac.rls_bypass', 'off', false)`);
     await app.query(`SELECT set_config('dinac.livre_declare', 'on', false)`);
+    await app.query(`SELECT set_config('dinac.parametrage_reel', 'on', false)`);
 
     await app.query(`SELECT set_config('dinac.livre', 'reel', false)`);
     assert.equal(await compter(app, `SELECT COUNT(*)::int AS n FROM comptes`), 0);
@@ -205,12 +216,21 @@ test("le livre réel est vide des listes d’exercice, l’exercice reste intact
     assert.equal(
       await compter(
         app,
-        `SELECT COUNT(*)::int AS n FROM exercices WHERE code IN ('2025', '2026') AND cloture = FALSE`
+        `SELECT COUNT(*)::int AS n FROM exercices WHERE code = '2025'`
       ),
-      2
+      0
     );
-    assert.ok(
-      (await compter(app, `SELECT COUNT(*)::int AS n FROM taux_change`)) >= 1
+    assert.equal(
+      await compter(app, `SELECT COUNT(*)::int AS n FROM taux_change`),
+      0
+    );
+    assert.equal(
+      await compter(app, `SELECT COUNT(*)::int AS n FROM rh_parametres`),
+      0
+    );
+    assert.equal(
+      await compter(app, `SELECT COUNT(*)::int AS n FROM rh_bareme`),
+      0
     );
 
     await app.query(`SELECT set_config('dinac.livre', 'exercice', false)`);
