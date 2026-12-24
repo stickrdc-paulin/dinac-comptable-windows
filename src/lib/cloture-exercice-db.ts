@@ -117,13 +117,13 @@ export async function lireEtatClotureExercice(
       ? `SELECT id, code, libelle, date_debut::text, date_fin::text, cloture,
                 COALESCE(journaux_clotures, FALSE) AS journaux_clotures,
                 journaux_clotures_le::text
-         FROM exercices
+         FROM exercices_livre
          WHERE code = $1
          LIMIT 1`
       : `SELECT id, code, libelle, date_debut::text, date_fin::text, cloture,
                 COALESCE(journaux_clotures, FALSE) AS journaux_clotures,
                 journaux_clotures_le::text
-         FROM exercices
+         FROM exercices_livre
          WHERE cloture = FALSE
          ORDER BY date_debut ASC
          LIMIT 1`,
@@ -178,7 +178,7 @@ export async function lireEtatClotureExercice(
   });
   const suivant = datesExerciceSuivant(row.date_fin);
   const deja = await query<{ id: string; cloture: boolean }>(
-    `SELECT id, cloture FROM exercices WHERE code = $1`,
+    `SELECT id, cloture FROM exercices_livre WHERE code = $1`,
     [suivant.code]
   );
   const reportsDeja = deja.rows[0]
@@ -319,11 +319,13 @@ export async function cloturerJournauxExercice(opts: {
       throw new Error("CONFIRMATION_JOURNAUX");
     }
     await query(
-      `UPDATE exercices
+      `UPDATE exercice_livres
        SET journaux_clotures = TRUE,
            journaux_clotures_le = NOW(),
            journaux_clotures_par = $2
-       WHERE id = $1 AND cloture = FALSE`,
+       WHERE exercice_id = $1
+         AND livre = NULLIF(current_setting('dinac.livre', true), '')
+         AND cloture = FALSE`,
       [etat.exercice.id, opts.utilisateurId]
     );
     await query(
@@ -392,15 +394,17 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
   const cible = suivantDejaPresent
     ? await (async () => {
         const existant = await query<{ id: string }>(
-          `SELECT id FROM exercices WHERE code = $1`,
+          `SELECT id FROM exercices_livre WHERE code = $1`,
           [suivant.code]
         );
         if (!existant.rows[0]) throw new Error("EXERCICE_SUIVANT_INCONNU");
         await query(
-          `UPDATE exercices
+          `UPDATE exercice_livres
            SET cloture = TRUE,
                reports_exercice_suivant_id = $2
-           WHERE id = $1 AND cloture = FALSE`,
+           WHERE exercice_id = $1
+             AND livre = NULLIF(current_setting('dinac.livre', true), '')
+             AND cloture = FALSE`,
           [source.id, existant.rows[0].id]
         );
         return existant.rows[0];
@@ -408,16 +412,23 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
     : await withTransaction(async (q) => {
         const ins = await q<{ id: string }>(
           `INSERT INTO exercices (code, libelle, date_debut, date_fin, cloture)
-           VALUES ($1, $2, $3::date, $4::date, TRUE)
+           VALUES ($1, $2, $3::date, $4::date, FALSE)
            RETURNING id`,
           [suivant.code, suivant.libelle, suivant.dateDebut, suivant.dateFin]
         );
         await q(
-          `UPDATE exercices
+          `UPDATE exercice_livres
            SET cloture = TRUE,
                reports_exercice_suivant_id = $2
-           WHERE id = $1`,
+           WHERE exercice_id = $1
+             AND livre = NULLIF(current_setting('dinac.livre', true), '')`,
           [source.id, ins.rows[0].id]
+        );
+        await q(
+          `UPDATE exercice_livres
+           SET cloture = TRUE
+           WHERE exercice_id = $1`,
+          [ins.rows[0].id]
         );
         return ins.rows[0];
       });
@@ -461,17 +472,19 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
         numero: posted.numero,
       });
     }
-    if (!suivantDejaPresent) {
-      await query(
-        `UPDATE exercices SET cloture = FALSE WHERE id = $1 AND code = $2`,
-        [cible.id, suivant.code]
-      );
-    }
+    await query(
+      `UPDATE exercice_livres
+       SET cloture = FALSE
+       WHERE exercice_id = $1
+         AND livre = NULLIF(current_setting('dinac.livre', true), '')`,
+      [cible.id]
+    );
   } catch (e) {
     await query(
-      `UPDATE exercices
+      `UPDATE exercice_livres
        SET cloture = FALSE, reports_exercice_suivant_id = NULL
-       WHERE id = $1`,
+       WHERE exercice_id = $1
+         AND livre = NULLIF(current_setting('dinac.livre', true), '')`,
       [source.id]
     );
     const piecesAn = reports.map((r) => r.ecritureId);

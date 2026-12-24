@@ -76,6 +76,8 @@ export async function POST(req: Request) {
   const result = outcome.result;
   const payload: Record<string, unknown> = {
     utilisateur: result.user,
+    livre: result.user.livre,
+    peut_choisir_livre: result.user.peutChoisirLivre,
   };
   if (native) {
     payload.token = result.token;

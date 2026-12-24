@@ -218,7 +218,7 @@ export async function ensureComptesTresorerieCles(creePar?: string | null) {
 
 export async function exerciceOuvertId(): Promise<string | null> {
   const ex = await query<{ id: string }>(
-    `SELECT id FROM exercices WHERE cloture = FALSE ORDER BY date_debut DESC LIMIT 1`
+    `SELECT id FROM exercices_livre WHERE cloture = FALSE ORDER BY date_debut DESC LIMIT 1`
   );
   return ex.rows[0]?.id || null;
 }

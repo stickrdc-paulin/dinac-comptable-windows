@@ -6,12 +6,16 @@ import { usePathname } from "next/navigation";
 import { MODULES, NAV_GROUPES } from "@/lib/modules";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 import type { ExerciceCourant } from "@/lib/exercice";
+import type { LivreCode } from "@/lib/livres";
 import { ConnectionStatus } from "@/components/ConnectionStatus";
 import { AboutVersion } from "@/components/AboutVersion";
+import { ChoixLivre } from "@/components/ChoixLivre";
 
 type Props = {
   user: { nomComplet: string; login: string; role: Role };
   exercice: ExerciceCourant | null;
+  livre: LivreCode;
+  peutChoisirLivre: boolean;
   appVersion: string;
   appBuild?: string;
   children: React.ReactNode;
@@ -20,6 +24,8 @@ type Props = {
 export function AppShell({
   user,
   exercice,
+  livre,
+  peutChoisirLivre,
   appVersion,
   appBuild = "",
   children,
@@ -130,6 +136,7 @@ export function AppShell({
                 {exercice.dateDebut} → {exercice.dateFin}
               </span>
             ) : null}
+            <ChoixLivre livre={livre} peutChoisir={peutChoisirLivre} />
           </div>
           <div className="topbar-right">
             <div className="muted topbar-user">

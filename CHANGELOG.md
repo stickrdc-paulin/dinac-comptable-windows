@@ -13,6 +13,14 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.126 — 24 déc. 2026
+- Deux livres séparés : un livre d’exercice et un livre réel. Un compte en démo n’écrit que dans le livre d’exercice. Un compte réel n’écrit que dans le livre choisi.
+- Les comptes démo admin, validateur, saisie1, tresorerie et lecture restent dans le livre d’exercice. Un compte réel arrive sur le livre réel et peut basculer vers « S’exercer en démo » ou revenir aux « Écritures réelles ».
+- Les états, journaux, trésorerie, balance et bilan suivent le livre choisi. USD et CDF restent natifs, montants 0,00, USD en premier. Aucune contrevaleur n’est inventée.
+- PRJ-DN03 appartient au livre réel. PRJ-ESSAI-LOGICIEL, PRJ-ESSAI-CLOTURE, PRJ-PANNEAUX-2026, PRJ-ECOLES-2025, PADI, 001, 78958, TAS et 8999PEQ appartiennent au livre d’exercice.
+- Les rôles et les affectations de projets ne sont pas modifiés. La pièce 290888 et les exercices 2025 et 2026 restent dans le livre qui les porte déjà.
+- Web seulement. Part de la 0.1.125. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
 ### 0.1.125 — 23 déc. 2026
 - Build web : les symboles inutilisés de la clôture de projet sont retirés. Les pièces restent écrites dans la transaction.
 - Le contrôle de types du build web n’inclut plus les sources Android et Windows. Les sources web n’importent pas ces dossiers. Le build réussit sans `@capacitor/cli`.

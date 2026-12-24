@@ -1,5 +1,12 @@
 import { AsyncLocalStorage } from "async_hooks";
+import { createHash } from "node:crypto";
+import { cookies, headers } from "next/headers";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
+import {
+  livreAls,
+  type LivreStore,
+} from "./livres-contexte";
+import { livreAutorisePourLogin, type LivreCode } from "./livres";
 
 declare global {
   var __dinacPool: Pool | undefined;
@@ -11,6 +18,7 @@ type TxStore = {
 };
 
 const txAls = new AsyncLocalStorage<TxStore>();
+const resolvingAls = new AsyncLocalStorage<boolean>();
 
 function getPool() {
   if (!global.__dinacPool) {
@@ -23,6 +31,78 @@ function getPool() {
   return global.__dinacPool;
 }
 
+function hashToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+async function jetonSession(): Promise<string | null> {
+  try {
+    const incoming = await headers();
+    const auth = incoming.get("authorization");
+    if (auth && auth.toLowerCase().startsWith("bearer ")) {
+      const bearer = auth.slice(7).trim();
+      if (bearer) return bearer;
+    }
+  } catch {
+    /* hors requête Next */
+  }
+  try {
+    const jar = await cookies();
+    return jar.get("dinac_session")?.value ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function lireLivreDepuisSession(
+  client: PoolClient
+): Promise<LivreCode | null> {
+  const token = await jetonSession();
+  if (!token) return null;
+  try {
+    const res = await client.query<{ login: string; livre: string | null }>(
+      `SELECT u.login, s.livre
+       FROM sessions s
+       JOIN utilisateurs u ON u.id = s.utilisateur_id
+       WHERE s.jeton = $1 AND s.expire_le > NOW()`,
+      [hashToken(token)]
+    );
+    const row = res.rows[0];
+    if (!row) return null;
+    return livreAutorisePourLogin(row.login, row.livre);
+  } catch {
+    return null;
+  }
+}
+
+async function assurerContexteLivre(client: PoolClient): Promise<LivreStore> {
+  const actuel = livreAls.getStore();
+  if (actuel) return actuel;
+  if (resolvingAls.getStore()) {
+    return { bypass: true, livre: null };
+  }
+  const livre = await resolvingAls.run(true, () =>
+    lireLivreDepuisSession(client)
+  );
+  const store: LivreStore = { bypass: false, livre };
+  livreAls.enterWith(store);
+  return store;
+}
+
+async function appliquerGuc(client: PoolClient, store: LivreStore) {
+  if (store.bypass) {
+    await client.query(`SELECT set_config('dinac.rls_bypass', 'on', false)`);
+    await client.query(`SELECT set_config('dinac.livre', $1, false)`, [
+      store.livre || "",
+    ]);
+    return;
+  }
+  await client.query(`SELECT set_config('dinac.rls_bypass', 'off', false)`);
+  await client.query(`SELECT set_config('dinac.livre', $1, false)`, [
+    store.livre || "",
+  ]);
+}
+
 export async function query<T extends QueryResultRow = QueryResultRow>(
   text: string,
   params?: unknown[]
@@ -31,7 +111,14 @@ export async function query<T extends QueryResultRow = QueryResultRow>(
   if (tx) {
     return tx.client.query<T>(text, params);
   }
-  return getPool().query<T>(text, params);
+  const client = await getPool().connect();
+  try {
+    const store = await assurerContexteLivre(client);
+    await appliquerGuc(client, store);
+    return await client.query<T>(text, params);
+  } finally {
+    client.release();
+  }
 }
 
 /**
@@ -58,6 +145,8 @@ export async function withTransaction<T>(
   }
   const client = await getPool().connect();
   try {
+    const store = await assurerContexteLivre(client);
+    await appliquerGuc(client, store);
     await client.query("BEGIN");
     const q = (async <R extends QueryResultRow = QueryResultRow>(
       text: string,

@@ -75,7 +75,7 @@ export default async function ParametresProjetsPage({
         <strong>fonds reçus</strong>, <strong>fonds utilisés</strong>
         , <strong>fonds disponibles</strong> (écritures ; USD puis CDF natifs ;
         disponible ≥ 0). La clôture d’exercice reste un geste distinct.
-        Le seed <strong>PRJ-DN03</strong> reste protégé.
+        Le projet du livre réel reste <strong>PRJ-DN03</strong>. Les projets d’exercice restent dans le livre d’exercice.
         {exercice ? ` · Exercice ${exercice.code}` : ""}
       </p>
       <p className="page-sub">

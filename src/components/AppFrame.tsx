@@ -12,6 +12,8 @@ export async function AppFrame({ children }: { children: React.ReactNode }) {
     <AppShell
       user={user}
       exercice={exercice}
+      livre={user.livre}
+      peutChoisirLivre={user.peutChoisirLivre}
       appVersion={APP_VERSION}
       appBuild={APP_BUILD_LABEL}
     >

@@ -18,5 +18,7 @@ export async function GET(req: Request) {
     utilisateur: user,
     projets_autorises: projets,
     projets_restreints: roleLimiteAuxProjets(user.role),
+    livre: user.livre,
+    peut_choisir_livre: user.peutChoisirLivre,
   });
 }
