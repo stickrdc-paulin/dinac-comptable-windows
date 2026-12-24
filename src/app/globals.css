@@ -162,6 +162,53 @@ textarea {
   font-size: 0.88rem;
 }
 
+.choix-livre {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.livre-chip {
+  display: inline-block;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius);
+  font-weight: 650;
+  font-size: 0.9rem;
+}
+
+.livre-chip-exercice {
+  background: #fff6e8;
+  color: #8a4b08;
+  border: 1px solid #e2c08a;
+}
+
+.livre-chip-reel {
+  background: #e8f6ee;
+  color: #1b5e3b;
+  border: 1px solid #9dceb3;
+}
+
+.choix-livre-boutons {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.choix-livre-boutons .btn.actif {
+  border-color: var(--accent);
+  font-weight: 650;
+}
+
+.choix-livre-note,
+.choix-livre-erreur {
+  font-size: 0.82rem;
+}
+
+.choix-livre-erreur {
+  color: #9b1c1c;
+}
+
 h1 {
   margin: 0 0 0.55rem;
   font-size: 1.35rem;

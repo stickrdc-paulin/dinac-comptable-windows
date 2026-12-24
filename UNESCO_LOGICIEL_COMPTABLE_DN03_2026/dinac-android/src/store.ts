@@ -18,6 +18,8 @@ export type User = {
   login: string;
   nomComplet: string;
   role: string;
+  livre?: "exercice" | "reel";
+  peutChoisirLivre?: boolean;
 };
 
 export type Config = {

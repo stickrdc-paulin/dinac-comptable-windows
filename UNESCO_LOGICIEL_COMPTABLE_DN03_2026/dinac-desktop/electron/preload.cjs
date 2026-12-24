@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("dinac", {
     ipcRenderer.invoke("auth:login", { login, password }),
   loginGoogle: () => ipcRenderer.invoke("auth:loginGoogle"),
   logout: () => ipcRenderer.invoke("auth:logout"),
+  changerLivre: (livre) => ipcRenderer.invoke("auth:changerLivre", livre),
   session: () => ipcRenderer.invoke("auth:session"),
   onDeepLink: (cb) => {
     const handler = (_e, data) => cb(data);

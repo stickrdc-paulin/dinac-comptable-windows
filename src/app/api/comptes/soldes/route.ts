@@ -15,7 +15,7 @@ export async function GET() {
   }
 
   const exercice = await query<{ id: string }>(
-    `SELECT id FROM exercices WHERE cloture = FALSE ORDER BY date_debut DESC LIMIT 1`
+    `SELECT id FROM exercices_livre WHERE cloture = FALSE ORDER BY date_debut DESC LIMIT 1`
   );
   const exerciceId = exercice.rows[0]?.id || null;
   const projetsAutorises = await idsProjetsRestriction();

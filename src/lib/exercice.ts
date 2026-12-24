@@ -33,7 +33,7 @@ function mapExercice(row: {
 
 const SELECT_EXERCICE = `SELECT id, code, libelle, date_debut::text, date_fin::text, cloture,
             COALESCE(journaux_clotures, FALSE) AS journaux_clotures
-     FROM exercices`;
+     FROM exercices_livre`;
 
 export async function getExerciceCourant(): Promise<ExerciceCourant | null> {
   await ensureSycebnlSchema();

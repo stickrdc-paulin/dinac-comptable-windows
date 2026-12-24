@@ -3,6 +3,14 @@ import { createHash, randomBytes } from "node:crypto";
 import type { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { query } from "./db";
+import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
+import { fixerLivreRequete } from "./livres-contexte";
+import {
+  livreAutorisePourLogin,
+  livreDefautPourLogin,
+  peutChoisirLivre,
+  type LivreCode,
+} from "./livres";
 import type { Role } from "./roles";
 
 export type SessionUser = {
@@ -10,6 +18,8 @@ export type SessionUser = {
   login: string;
   nomComplet: string;
   role: Role;
+  livre: LivreCode;
+  peutChoisirLivre: boolean;
 };
 
 export type LoginResult = {
@@ -116,24 +126,30 @@ function sessionUserFromRow(user: {
   login: string;
   nom_complet: string;
   role: Role;
+  livre?: string | null;
 }): SessionUser {
+  const livre = livreAutorisePourLogin(user.login, user.livre);
   return {
     id: user.id,
     login: user.login,
     nomComplet: user.nom_complet,
     role: user.role,
+    livre,
+    peutChoisirLivre: peutChoisirLivre(user.login),
   };
 }
 
 async function userFromRawToken(token: string): Promise<SessionUser | null> {
+  await ensureSycebnlSchema();
   const res = await query<{
     id: string;
     login: string;
     nom_complet: string;
     role: Role;
     actif: boolean;
+    livre: string | null;
   }>(
-    `SELECT u.id, u.login, u.nom_complet, u.role, u.actif
+    `SELECT u.id, u.login, u.nom_complet, u.role, u.actif, s.livre
      FROM sessions s
      JOIN utilisateurs u ON u.id = s.utilisateur_id
      WHERE s.jeton = $1 AND s.expire_le > NOW()`,
@@ -141,7 +157,9 @@ async function userFromRawToken(token: string): Promise<SessionUser | null> {
   );
   const user = res.rows[0];
   if (!user || !user.actif) return null;
-  return sessionUserFromRow(user);
+  const session = sessionUserFromRow(user);
+  fixerLivreRequete(session.livre);
+  return session;
 }
 
 function bearerFromAuthorization(auth: string | null): string | null {
@@ -221,13 +239,20 @@ function sessionLimitMessage(
  * doublon de catégorie ou 3ᵉ session → refus (message clair).
  */
 async function createSessionForUser(
-  user: { id: string; login: string; nom_complet: string; role: Role },
+  user: {
+    id: string;
+    login: string;
+    nom_complet: string;
+    role: Role;
+    livre?: string | null;
+  },
   options?: {
     setCookie?: boolean;
     auditAction?: string;
     clientCategorie?: ClientCategorie;
   }
 ): Promise<LoginResult> {
+  await ensureSycebnlSchema();
   const categorie = options?.clientCategorie || "web";
   const active = await listActiveSessions(user.id);
   const categories = active.map((s) => s.client_categorie);
@@ -248,11 +273,16 @@ async function createSessionForUser(
   const token = randomBytes(32).toString("hex");
   const expire = new Date(Date.now() + DAYS * 24 * 60 * 60 * 1000);
   const expireLe = expire.toISOString();
-  await query(
-    `INSERT INTO sessions (utilisateur_id, jeton, expire_le, client_categorie)
-     VALUES ($1, $2, $3, $4)`,
-    [user.id, hashToken(token), expireLe, categorie]
+  const livre = livreAutorisePourLogin(
+    user.login,
+    user.livre || livreDefautPourLogin(user.login)
   );
+  await query(
+    `INSERT INTO sessions (utilisateur_id, jeton, expire_le, client_categorie, livre)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [user.id, hashToken(token), expireLe, categorie, livre]
+  );
+  fixerLivreRequete(livre);
 
   if (options?.setCookie !== false) {
     const jar = await cookies();
@@ -712,6 +742,7 @@ export async function handoffNativeSession(
       login: current.login,
       nom_complet: current.nomComplet,
       role: current.role,
+      livre: current.livre,
     },
     {
       setCookie: false,
@@ -752,4 +783,24 @@ export async function requireUser(req?: Request) {
     throw new Error("NON_AUTHENTIFIE");
   }
   return user;
+}
+
+/** Change le livre de la session courante. Un compte démo reste en exercice. */
+export async function changerLivreSession(
+  livreDemande: unknown,
+  req?: Request
+): Promise<SessionUser> {
+  const user = await requireUser(req);
+  const livre = livreAutorisePourLogin(user.login, livreDemande);
+  if (!user.peutChoisirLivre && livre !== "exercice") {
+    throw new Error("LIVRE_DEMO_SEULEMENT");
+  }
+  const token = await extractSessionToken(req);
+  if (!token) throw new Error("NON_AUTHENTIFIE");
+  await query(`UPDATE sessions SET livre = $2 WHERE jeton = $1`, [
+    hashToken(token),
+    livre,
+  ]);
+  fixerLivreRequete(livre);
+  return { ...user, livre };
 }

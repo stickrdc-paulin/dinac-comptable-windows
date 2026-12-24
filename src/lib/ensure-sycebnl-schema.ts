@@ -1,4 +1,6 @@
 import { query } from "./db";
+import { runWithLivreBypass } from "./livres-contexte";
+import { LIVRES_REEL_VIERGE_SQL, LIVRES_SCHEMA_SQL } from "./livres-schema";
 
 /**
  * Garantit le schéma SYCEBNL sur une base déjà créée (idempotent).
@@ -892,7 +894,7 @@ export async function ensureSycebnlSchema(): Promise<void> {
     await ensuring;
     return;
   }
-  ensuring = (async () => {
+  ensuring = runWithLivreBypass(async () => {
     await query(ENSURE_SQL);
     const marque = await query<{ cle: string }>(
       `SELECT cle FROM dinac_schema_marque WHERE cle = 'projet_bailleurs_init'`
@@ -900,8 +902,19 @@ export async function ensureSycebnlSchema(): Promise<void> {
     if (!marque.rows[0]) {
       await query(BACKFILL_PROJET_BAILLEURS_SQL);
     }
+    await query(LIVRES_SCHEMA_SQL);
+    const livresVierges = await query<{ cle: string }>(
+      `SELECT cle FROM dinac_schema_marque WHERE cle = 'livres_reel_vierge_init'`
+    );
+    if (!livresVierges.rows[0]) {
+      await query(LIVRES_REEL_VIERGE_SQL);
+      await query(
+        `INSERT INTO dinac_schema_marque (cle) VALUES ('livres_reel_vierge_init')
+         ON CONFLICT (cle) DO NOTHING`
+      );
+    }
     ensured = true;
-  })();
+  });
   try {
     await ensuring;
   } finally {

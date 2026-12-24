@@ -152,6 +152,17 @@ test("base déjà marquée : ouvrir un projet clos puis enregistrer une clôture
     await prepare.end();
   }
 
+  const prepLivre = new pg.Client({ connectionString: url });
+  await prepLivre.connect();
+  try {
+    await prepLivre.query(
+      `ALTER TABLE sessions ADD COLUMN IF NOT EXISTS livre TEXT`
+    );
+    await prepLivre.query(`UPDATE sessions SET livre = 'exercice'`);
+  } finally {
+    await prepLivre.end();
+  }
+
   const { lireEtatClotureProjet, cloturerProjet } = await import(
     "./cloture-projet-db.ts"
   );
@@ -207,6 +218,7 @@ test("base déjà marquée : ouvrir un projet clos puis enregistrer une clôture
   const lecture = new pg.Client({ connectionString: url });
   await lecture.connect();
   try {
+    await lecture.query(`SELECT set_config('dinac.rls_bypass', 'on', false)`);
     const ligne = await lecture.query(
       `SELECT choix_fonds, rapport, accord_bailleur, projet_cible_id
        FROM projet_clotures

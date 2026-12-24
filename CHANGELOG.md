@@ -13,6 +13,23 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.127 — 24 déc. 2026
+- Le livre réel commence vierge : aucune écriture, aucun solde, aucun projet prérempli. PRJ-DN03 n’y apparaît pas.
+- Toutes les données déjà présentes, y compris la pièce 290888 à 1 000,00 USD et les exercices 2025 et 2026, restent dans le livre d’exercice. Rien n’est supprimé.
+- Les comptes démo restent dans le livre d’exercice. Un compte réel arrive sur le livre réel vierge et peut basculer vers « S’exercer en démo ».
+- Windows et Android ont le même choix de livre que le web. Les installateurs ne sont pas publiés.
+- Ouvrir l’exercice suivant dans un livre ne ferme pas cet exercice dans l’autre livre.
+- Les lectures et écritures de clôture ne voient que le livre courant, même si le rôle PostgreSQL contourne la RLS. Un livre ne reprend pas les reports de l’autre.
+- Web. Part de la 0.1.126. `main` n’est pas fusionné. Rien n’est déployé. Les données live ne sont pas écrites.
+
+### 0.1.126 — 24 déc. 2026
+- Deux livres séparés : un livre d’exercice et un livre réel. Un compte en démo n’écrit que dans le livre d’exercice. Un compte réel n’écrit que dans le livre choisi.
+- Les comptes démo admin, validateur, saisie1, tresorerie et lecture restent dans le livre d’exercice. Un compte réel arrive sur le livre réel et peut basculer vers « S’exercer en démo » ou revenir aux « Écritures réelles ».
+- Les états, journaux, trésorerie, balance et bilan suivent le livre choisi. USD et CDF restent natifs, montants 0,00, USD en premier. Aucune contrevaleur n’est inventée.
+- PRJ-DN03 appartient au livre réel. PRJ-ESSAI-LOGICIEL, PRJ-ESSAI-CLOTURE, PRJ-PANNEAUX-2026, PRJ-ECOLES-2025, PADI, 001, 78958, TAS et 8999PEQ appartiennent au livre d’exercice.
+- Les rôles et les affectations de projets ne sont pas modifiés. La pièce 290888 et les exercices 2025 et 2026 restent dans le livre qui les porte déjà.
+- Web seulement. Part de la 0.1.125. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
 ### 0.1.125 — 23 déc. 2026
 - Build web : les symboles inutilisés de la clôture de projet sont retirés. Les pièces restent écrites dans la transaction.
 - Le contrôle de types du build web n’inclut plus les sources Android et Windows. Les sources web n’importent pas ces dossiers. Le build réussit sans `@capacitor/cli`.
@@ -735,6 +752,11 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.99 — 24 déc. 2026
+- Même choix de livre que le web : pastille du livre, « S’exercer en démo » et « Écritures réelles » pour un compte réel. Un compte démo reste en exercice.
+- Le changement de livre envoie la file locale, puis recharge les données du livre choisi. Hors ligne, le livre ne change pas.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.98 — 22 déc. 2026
 - Paramètres → Projets : formulaire Nouveau projet, quatre dates (ouverture, début de préparation, début d’exécution, fin), bailleurs. Fonds reçus, utilisés et disponibles en USD puis CDF, montants 0,00 avec la devise.
 - Engagement avant fonds : projet, devise USD puis CDF, plafond, base Somme décidée ou Facture bailleur impayée, motif obligatoire.
@@ -859,6 +881,11 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.99 — 24 déc. 2026
+- Même choix de livre que le web : pastille du livre, « S’exercer en démo » et « Écritures réelles » pour un compte réel. Un compte démo reste en exercice.
+- Le changement de livre envoie la file locale, puis recharge les données du livre choisi. Hors ligne, le livre ne change pas.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.98 — 22 déc. 2026
 - Paramètres → Projets : formulaire Nouveau projet, quatre dates, bailleurs. Fonds en USD puis CDF, montants 0,00 avec la devise.

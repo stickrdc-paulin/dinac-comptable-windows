@@ -1067,6 +1067,25 @@ ipcMain.handle("auth:loginGoogle", async () => {
   }
 });
 
+ipcMain.handle("auth:changerLivre", async (_e, livre) => {
+  const res = await apiFetch("/api/auth/livre", {
+    method: "POST",
+    body: JSON.stringify({ livre }),
+  });
+  if (!res.ok || !res.data?.utilisateur) {
+    return {
+      ok: false,
+      erreur: res.data?.erreur || `HTTP ${res.status}`,
+    };
+  }
+  const meta = readJson(userDataPaths().meta, {});
+  writeJson(userDataPaths().meta, {
+    ...meta,
+    user: res.data.utilisateur,
+  });
+  return { ok: true, utilisateur: res.data.utilisateur };
+});
+
 ipcMain.handle("auth:logout", async () => {
   try {
     await apiFetch("/api/auth/logout", { method: "POST" });

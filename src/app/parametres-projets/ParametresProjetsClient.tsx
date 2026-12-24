@@ -482,10 +482,12 @@ export function ParametresProjetsClient({
             {exerciceCode ? ` (exercice ${exerciceCode})` : ""} — ne peut pas
             devenir négatif à la saisie.
           </li>
-          <li>
-            Le projet <strong>{AXE_PROJET_SEED_CODE}</strong> (DINAC) est
-            protégé : libellé et statut modifiables, code fixe.
-          </li>
+          {axes.some((a) => a.code === AXE_PROJET_SEED_CODE) ? (
+            <li>
+              Le projet <strong>{AXE_PROJET_SEED_CODE}</strong> (DINAC) est
+              protégé : libellé et statut modifiables, code fixe.
+            </li>
+          ) : null}
           <li>
             Un projet actif doit être rattaché à au moins un bailleur. Les
             bailleurs se créent dans{" "}
@@ -971,8 +973,7 @@ export function ParametresProjetsClient({
             {axes.length === 0 ? (
               <tr>
                 <td colSpan={16} className="muted">
-                  Aucun projet — créez-en un ou laissez le seed PRJ-DN03 se
-                  créer au démarrage.
+                  Aucun projet dans ce livre. Créez-en un pour commencer.
                 </td>
               </tr>
             ) : null}

@@ -161,7 +161,7 @@ export async function getBilanSycebnl(opts?: {
       cloture: boolean;
     }>(
       `SELECT id, code, libelle, date_debut::text, date_fin::text, cloture
-       FROM exercices ORDER BY date_debut DESC`
+       FROM exercices_livre ORDER BY date_debut DESC`
     ),
     query<{ code: string; type_axe: string; id: string }>(
       `SELECT id::text AS id, code, type_axe FROM axes_analytiques WHERE actif = TRUE ORDER BY type_axe, code`
