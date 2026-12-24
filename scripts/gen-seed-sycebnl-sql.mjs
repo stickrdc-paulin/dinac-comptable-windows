@@ -15,7 +15,7 @@ const esc = (s) => String(s ?? "").replace(/'/g, "''");
 const lines = [];
 lines.push("BEGIN;");
 lines.push(
-  "INSERT INTO exercices (code, libelle, date_debut, date_fin) VALUES ('2026','Exercice 2026','2026-01-01','2026-12-31') ON CONFLICT (code) DO NOTHING;"
+  "INSERT INTO exercices (code, libelle, date_debut, date_fin) SELECT '2026','Exercice 2026','2026-01-01','2026-12-31' WHERE NOT EXISTS (SELECT 1 FROM exercices WHERE code = '2026');"
 );
 for (const j of journaux.journaux) {
   lines.push(

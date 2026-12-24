@@ -13,6 +13,17 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.131 — 24 déc. 2026
+- La vue des exercices s’applique sur PostgreSQL 13. Le filtre du livre courant isole les jumeaux, y compris lorsque la vue s’exécute avec les droits de son propriétaire.
+- Web. Part de la 0.1.130. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
+### 0.1.130 — 24 déc. 2026
+- Deux livres jumeaux : exercice et réel. Mêmes écrans et mêmes règles. Chaque jumeau a ses exercices, taux, paramètres RH, barème et données. Le réel part vierge.
+- Un exercice ouvert est indispensable pour ouvrir une période. Le livre réel reçoit un exercice vide de l’année civile, sans reprendre les dates d’état, les taux ni le barème d’exercice.
+- Les utilisateurs réels sont communs. Un compte réel choisit « S’exercer en démo » ou « Écritures réelles ». Un compte démo reste dans le jumeau d’exercice, sans limite de sessions.
+- Le paramétrage du livre réel est réservé à un compte réel explicitement sur le livre réel.
+- Web. Part de la 0.1.129. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
 ### 0.1.129 — 24 déc. 2026
 - Le livre réel n’affiche plus le plan, les tiers, les journaux, les fiches RH, les fonds, les bailleurs, les parts bailleur, le compte bancaire ni le profil d’exercice. Ces données restent dans le livre d’exercice. Rien n’est supprimé.
 - Fonds et bailleurs suivent le livre, comme les projets. La saisie ne présélectionne plus un fonds unique.
@@ -765,6 +776,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.102 — 24 déc. 2026
+- Même séparation des jumeaux que le web : le compte démo reste en exercice, sans limite de sessions. Un compte réel choisit le jumeau démo ou le jumeau réel.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.101 — 24 déc. 2026
 - La saisie ne présélectionne plus un fonds unique. Un fonds d’exercice n’est plus proposé dans le livre réel.
 - Sources seulement. Installateur non publié. `main` n’est pas fusionné.
@@ -903,6 +918,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.102 — 24 déc. 2026
+- Même séparation des jumeaux que le web : le compte démo reste en exercice, sans limite de sessions. Un compte réel choisit le jumeau démo ou le jumeau réel.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.101 — 24 déc. 2026
 - La saisie ne présélectionne plus un fonds unique. Un fonds d’exercice n’est plus proposé dans le livre réel.

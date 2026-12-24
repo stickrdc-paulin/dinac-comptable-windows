@@ -138,6 +138,7 @@ async function appliquerGuc(client: PoolClient, store: LivreStore) {
       store.livre || "",
     ]);
     await client.query(`SELECT set_config('dinac.livre_declare', 'on', false)`);
+    await client.query(`SELECT set_config('dinac.parametrage_reel', 'on', false)`);
     return;
   }
   await client.query(`SELECT set_config('dinac.rls_bypass', 'off', false)`);
@@ -146,6 +147,11 @@ async function appliquerGuc(client: PoolClient, store: LivreStore) {
   ]);
   await client.query(`SELECT set_config('dinac.livre_declare', $1, false)`, [
     store.declare ? "on" : "off",
+  ]);
+  const parametrageReel =
+    store.livre === "reel" && store.declare ? "on" : "off";
+  await client.query(`SELECT set_config('dinac.parametrage_reel', $1, false)`, [
+    parametrageReel,
   ]);
 }
 

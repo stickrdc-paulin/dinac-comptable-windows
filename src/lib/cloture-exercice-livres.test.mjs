@@ -193,7 +193,10 @@ test("ouvrir l’exercice suivant dans un livre laisse l’autre livre ouvert", 
        ON CONFLICT DO NOTHING`
     );
     const exercice = await prep.query(
-      `SELECT id::text AS id FROM exercices WHERE code = '2026'`
+      `SELECT id::text AS id FROM exercices WHERE code = '2026' AND livre = 'exercice'`
+    );
+    const exerciceReel = await prep.query(
+      `SELECT id::text AS id FROM exercices WHERE code = '2026' AND livre = 'reel'`
     );
     await prep.query(
       `INSERT INTO journaux (code, libelle, type_journal, livre)
@@ -240,6 +243,8 @@ test("ouvrir l’exercice suivant dans un livre laisse l’autre livre ouvert", 
        LIMIT 1`
     );
     assert.ok(exercice.rows[0]?.id);
+    assert.ok(exerciceReel.rows[0]?.id);
+    assert.notEqual(exercice.rows[0].id, exerciceReel.rows[0].id);
     assert.ok(journal.rows[0]?.id);
     assert.ok(debit.rows[0]?.id);
     assert.ok(credit.rows[0]?.id);
@@ -293,7 +298,7 @@ test("ouvrir l’exercice suivant dans un livre laisse l’autre livre ouvert", 
     assert.ok(debitReel.rows[0]?.id);
     assert.ok(creditReel.rows[0]?.id);
     await insererPiece(prep, {
-      exerciceId: exercice.rows[0].id,
+      exerciceId: exerciceReel.rows[0].id,
       journalId: journalReel.rows[0].id,
       debitId: debitReel.rows[0].id,
       creditId: creditReel.rows[0].id,
@@ -306,8 +311,8 @@ test("ouvrir l’exercice suivant dans un livre laisse l’autre livre ouvert", 
     await prep.query(
       `UPDATE exercice_livres
        SET journaux_clotures = TRUE
-       WHERE exercice_id = $1`,
-      [exercice.rows[0].id]
+       WHERE exercice_id IN ($1, $2)`,
+      [exercice.rows[0].id, exerciceReel.rows[0].id]
     );
   } finally {
     await prep.end();
@@ -335,14 +340,18 @@ test("ouvrir l’exercice suivant dans un livre laisse l’autre livre ouvert", 
   try {
     await lecture.query(`SELECT set_config('dinac.rls_bypass', 'on', false)`);
     const flags = await lecture.query(
-      `SELECT el.livre, el.cloture
+      `SELECT e.livre, el.cloture
        FROM exercice_livres el
        JOIN exercices e ON e.id = el.exercice_id
        WHERE e.code = '2027'
-       ORDER BY el.livre`
+       ORDER BY e.livre`
     );
     clotureExercice = flags.rows.find((r) => r.livre === "exercice")?.cloture;
     clotureReel = flags.rows.find((r) => r.livre === "reel")?.cloture;
+    const reelEncoreOuvert = await lecture.query(
+      `SELECT cloture FROM exercices WHERE code = '2026' AND livre = 'reel'`
+    );
+    assert.equal(reelEncoreOuvert.rows[0]?.cloture, false);
     reportsExerciceApresOuverture = await piecesAn(lecture, "exercice");
     reportsReelAvantOuverture = await piecesAn(lecture, "reel");
     const visiblesSansFiltre = await piecesAn(lecture, null);
@@ -355,7 +364,7 @@ test("ouvrir l’exercice suivant dans un livre laisse l’autre livre ouvert", 
     await lecture.end();
   }
   assert.equal(clotureExercice, false);
-  assert.equal(clotureReel, false);
+  assert.equal(clotureReel, undefined);
   assert.ok(
     reportsExerciceApresOuverture.some((r) => r.piece === "AN-2026-USD")
   );
@@ -376,16 +385,15 @@ test("ouvrir l’exercice suivant dans un livre laisse l’autre livre ouvert", 
     { bypass: false, livre: "reel", declare: true },
     () => lireEtatClotureExercice("2026")
   );
-  assert.equal(etatReel.exerciceSuivant?.existe, true);
-  assert.equal(etatReel.exerciceSuivant?.cloture, false);
-  assert.equal(etatReel.exerciceSuivant?.reportsEnregistres, false);
+  assert.equal(etatReel.exercice?.code, "2026");
+  assert.equal(etatReel.exerciceSuivant?.existe, false);
 
   const ouvertReel = await livreAls.run(
     { bypass: false, livre: "reel", declare: true },
     () =>
       ouvrirExerciceSuivantAvecReports({
         utilisateurId,
-        confirmation: "reporter à-nouveau 2026 vers 2027",
+        confirmation: "ouvrir l’exercice 2027 avec les reports",
         exerciceCode: "2026",
       })
   );

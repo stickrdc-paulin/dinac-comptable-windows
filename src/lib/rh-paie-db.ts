@@ -226,7 +226,7 @@ export async function preparerMois(periode: string, userId: string) {
   await query(
     `INSERT INTO rh_periodes_paie (periode, statut)
      VALUES ($1, 'ouverte')
-     ON CONFLICT (periode) DO NOTHING`,
+     ON CONFLICT (livre, periode) DO NOTHING`,
     [periode]
   );
   const agents = await query<{
@@ -781,7 +781,7 @@ export async function cloturerMoisPaie(periode: string, userId: string) {
   await query(
     `INSERT INTO rh_periodes_paie (periode, statut, cloture_le, cloture_par)
      VALUES ($1, 'close', NOW(), $2)
-     ON CONFLICT (periode) DO UPDATE SET
+     ON CONFLICT (livre, periode) DO UPDATE SET
        statut = 'close', cloture_le = NOW(), cloture_par = EXCLUDED.cloture_par`,
     [periode, userId]
   );
@@ -991,7 +991,7 @@ export async function sauverTauxPaie(
     await query(
       `INSERT INTO rh_parametres (cle, libelle, valeur_num, devise, notes, modifie_le)
        VALUES ($1, $2, $3, 'CDF', $4, NOW())
-       ON CONFLICT (cle) DO UPDATE SET
+       ON CONFLICT (livre, cle) DO UPDATE SET
          valeur_num = EXCLUDED.valeur_num, modifie_le = NOW()`,
       [cle, libelle, val, libelle]
     );

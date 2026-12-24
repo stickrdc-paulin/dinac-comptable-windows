@@ -46,8 +46,11 @@ try {
 
   await client.query(
     `INSERT INTO exercices (code, libelle, date_debut, date_fin)
-     VALUES ('2026', 'Exercice 2026', '2026-01-01', '2026-12-31')
-     ON CONFLICT (code) DO NOTHING`
+     SELECT '2026', 'Exercice 2026', '2026-01-01', '2026-12-31'
+     WHERE NOT EXISTS (
+       SELECT 1 FROM exercices WHERE code = '2026'
+         AND COALESCE(livre, 'exercice') = 'exercice'
+     )`
   );
 
   for (const j of journauxRef.journaux) {
