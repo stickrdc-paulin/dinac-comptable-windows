@@ -18,7 +18,10 @@ export async function POST(req: Request) {
   const clientCategorie = parseClientCategorie(client);
 
   try {
-    const result = await handoffNativeSession(req, { clientCategorie });
+    const result = await handoffNativeSession(req, {
+      clientCategorie,
+      livresDeclares: true,
+    });
     if (!result) {
       return NextResponse.json(
         { erreur: "Session web requise. Connectez-vous d’abord sur le site." },

@@ -6,6 +6,9 @@ export const LIVRES_SCHEMA_SQL = `
 ALTER TABLE sessions
   ADD COLUMN IF NOT EXISTS livre TEXT;
 
+ALTER TABLE sessions
+  ADD COLUMN IF NOT EXISTS livre_declare BOOLEAN NOT NULL DEFAULT FALSE;
+
 ALTER TABLE axes_analytiques
   ADD COLUMN IF NOT EXISTS livre TEXT;
 
@@ -137,14 +140,27 @@ UPDATE sessions s
 SET livre = CASE
   WHEN lower(u.login) IN ('admin', 'validateur', 'saisie1', 'tresorerie', 'lecture')
     THEN 'exercice'
+  WHEN s.client_categorie IN ('windows', 'android')
+    THEN 'exercice'
   ELSE 'reel'
 END
 FROM utilisateurs u
 WHERE s.utilisateur_id = u.id
   AND (s.livre IS NULL OR s.livre = '');
 
+UPDATE sessions
+SET livre_declare = TRUE
+WHERE client_categorie = 'web'
+  AND livre_declare IS DISTINCT FROM TRUE;
+
+UPDATE sessions
+SET livre = 'exercice'
+WHERE client_categorie IN ('windows', 'android')
+  AND COALESCE(livre_declare, FALSE) = FALSE
+  AND livre IS DISTINCT FROM 'exercice';
+
 ALTER TABLE sessions
-  ALTER COLUMN livre SET DEFAULT 'reel';
+  ALTER COLUMN livre SET DEFAULT 'exercice';
 
 DO $$
 BEGIN
@@ -204,6 +220,14 @@ AS $$
   SELECT current_setting('dinac.rls_bypass', true) = 'on';
 $$;
 
+CREATE OR REPLACE FUNCTION dinac_livre_declare()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT current_setting('dinac.livre_declare', true) = 'on';
+$$;
+
 CREATE OR REPLACE FUNCTION dinac_stamp_livre()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -220,6 +244,9 @@ BEGIN
   v := dinac_livre_courant();
   IF v IS NULL THEN
     RAISE EXCEPTION 'LIVRE_REQUIS';
+  END IF;
+  IF v = 'reel' AND NOT dinac_livre_declare() THEN
+    RAISE EXCEPTION 'LIVRE_REEL_REFUSE';
   END IF;
   NEW.livre := v;
   RETURN NEW;
@@ -238,6 +265,9 @@ BEGIN
   IF NEW.livre IS NULL OR NEW.livre = '' THEN
     RAISE EXCEPTION 'LIVRE_REQUIS';
   END IF;
+  IF NEW.livre = 'reel' AND NOT dinac_rls_bypass() AND NOT dinac_livre_declare() THEN
+    RAISE EXCEPTION 'LIVRE_REEL_REFUSE';
+  END IF;
   RETURN NEW;
 END;
 $$;
@@ -254,6 +284,9 @@ BEGIN
       END IF;
     ELSE
       NEW.livre := COALESCE(dinac_livre_courant(), NEW.livre, 'exercice');
+      IF NEW.livre = 'reel' AND NOT dinac_livre_declare() THEN
+        RAISE EXCEPTION 'LIVRE_REEL_REFUSE';
+      END IF;
     END IF;
   ELSIF NEW.livre IS NULL OR NEW.livre = '' THEN
     NEW.livre := 'exercice';

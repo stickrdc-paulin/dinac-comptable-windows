@@ -13,6 +13,9 @@ import { publicOrigin } from "@/lib/public-url";
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const client = parseOAuthClient(url.searchParams.get("client"));
+  const livres =
+    url.searchParams.get("livres") === "1" ||
+    url.searchParams.get("livres") === "true";
 
   if (!googleOAuthConfigured()) {
     const dest = new URL("/login", publicOrigin(req));
@@ -20,5 +23,5 @@ export async function GET(req: Request) {
     return NextResponse.redirect(dest);
   }
 
-  return NextResponse.redirect(googleAuthorizeUrl(req, client));
+  return NextResponse.redirect(googleAuthorizeUrl(req, client, livres));
 }

@@ -18,6 +18,7 @@ import { deviseNative, type LigneAssistee } from "./saisie-assistee";
 import { CANAL_JOURNAL } from "./canal-journal";
 import { prochainCodeTiers, refusTypeTiersEcriture } from "./tiers";
 import { listProjetBailleurs } from "./projet-bailleurs";
+import { refusEcritureLivreDemande } from "./livres";
 
 export type SyncOp = {
   client_op_id: string;
@@ -546,6 +547,14 @@ export async function applyEcritureOp(
     };
   }
   const p = op.payload || {};
+  const refusLivre = refusEcritureLivreDemande(user, p.livre);
+  if (refusLivre) {
+    return {
+      client_op_id: clientOpId,
+      status: "rejected",
+      message: refusLivre,
+    };
+  }
   try {
     const lignesRaw = Array.isArray(p.lignes) ? p.lignes : [];
     if (!canEcrireDirectement(user.role)) {
@@ -661,7 +670,9 @@ export async function applyEcritureOp(
     const msg =
       brut === "REEVAL_USD_APRES"
         ? "La réévaluation des devises est déjà enregistrée. Aucune nouvelle pièce USD n’est acceptée sur cet exercice."
-        : brut;
+        : brut === "LIVRE_REEL_REFUSE"
+          ? "Le livre réel n’accepte une écriture que d’une session réelle explicitement sur le livre réel."
+          : brut;
     return { client_op_id: clientOpId, status: "rejected", message: msg };
   }
 }

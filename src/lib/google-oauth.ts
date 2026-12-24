@@ -40,13 +40,18 @@ type StatePayload = {
   n: string;
   c: OAuthClientKind;
   exp: number;
+  l?: boolean;
 };
 
-export function buildOAuthState(client: OAuthClientKind): string {
+export function buildOAuthState(
+  client: OAuthClientKind,
+  livres = false
+): string {
   const payload: StatePayload = {
     n: randomBytes(16).toString("hex"),
     c: client,
     exp: Date.now() + STATE_TTL_MS,
+    l: livres === true,
   };
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
   const sig = createHmac("sha256", authSecret()).update(body).digest("base64url");
@@ -55,7 +60,9 @@ export function buildOAuthState(client: OAuthClientKind): string {
 
 export function parseOAuthState(
   state: string | null
-): { ok: true; client: OAuthClientKind } | { ok: false; erreur: string } {
+):
+  | { ok: true; client: OAuthClientKind; livres: boolean }
+  | { ok: false; erreur: string } {
   if (!state || !state.includes(".")) {
     return { ok: false, erreur: "État OAuth manquant." };
   }
@@ -82,13 +89,21 @@ export function parseOAuthState(
     if (!payload?.exp || payload.exp < Date.now()) {
       return { ok: false, erreur: "État OAuth expiré — recommencez." };
     }
-    return { ok: true, client: parseOAuthClient(payload.c) };
+    return {
+      ok: true,
+      client: parseOAuthClient(payload.c),
+      livres: payload.l === true,
+    };
   } catch {
     return { ok: false, erreur: "État OAuth illisible." };
   }
 }
 
-export function googleAuthorizeUrl(req: Request, client: OAuthClientKind): string {
+export function googleAuthorizeUrl(
+  req: Request,
+  client: OAuthClientKind,
+  livres = false
+): string {
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID!.trim(),
     redirect_uri: googleRedirectUri(req),
@@ -97,7 +112,7 @@ export function googleAuthorizeUrl(req: Request, client: OAuthClientKind): strin
     access_type: "online",
     include_granted_scopes: "true",
     prompt: "select_account",
-    state: buildOAuthState(client),
+    state: buildOAuthState(client, livres),
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
 }

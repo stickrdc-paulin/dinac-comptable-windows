@@ -11,6 +11,7 @@ import {
 import { canPayerPersonnelOrganisation, type Role } from "./roles";
 import { assertCanalJournal, type CanalEcriture } from "./canal-journal";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
+import { assertEcritureLivreAutorisee } from "./livres-contexte";
 import { assertLigneBudgetSaisie } from "./budget-saisie";
 import { assertSaisieProjetBailleur } from "./projet-bailleurs";
 import { assertEcriturePeriodeProjet } from "./projet-periode-db";
@@ -158,6 +159,7 @@ export async function createEcritureEquilibree(input: {
   exerciceId?: string;
 }) {
   assertCanalJournal(input.canal);
+  assertEcritureLivreAutorisee();
   await ensureSycebnlSchema();
   const auteur = await query<{ role: Role }>(
     `SELECT role FROM utilisateurs WHERE id = $1`,

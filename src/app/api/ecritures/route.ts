@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { messageErreurPeriode } from "@/lib/projet-periode";
 import { getCurrentUser } from "@/lib/auth";
+import {
+  MESSAGE_LIVRE_REEL_REFUSE,
+  refusEcritureLivreDemande,
+} from "@/lib/livres";
 import { canEcrireDirectement } from "@/lib/roles";
 import { createEcritureEquilibree } from "@/lib/accounting";
 import { CANAL_JOURNAL } from "@/lib/canal-journal";
@@ -58,6 +62,10 @@ export async function POST(req: Request) {
     );
   }
   const body = await req.json().catch(() => null);
+  const refusLivre = refusEcritureLivreDemande(user, body?.livre);
+  if (refusLivre) {
+    return NextResponse.json({ erreur: refusLivre }, { status: 403 });
+  }
   try {
     const lignes = Array.isArray(body?.lignes)
       ? body.lignes.map(
@@ -281,6 +289,12 @@ export async function POST(req: Request) {
     if (msg === "JOURNAL_NON_AUTORISE") {
       return NextResponse.json(
         { erreur: map.JOURNAL_NON_AUTORISE },
+        { status: 403 }
+      );
+    }
+    if (msg === "LIVRE_REEL_REFUSE") {
+      return NextResponse.json(
+        { erreur: MESSAGE_LIVRE_REEL_REFUSE },
         { status: 403 }
       );
     }

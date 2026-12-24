@@ -1,5 +1,6 @@
 import { query } from "./db";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
+import { assertEcritureLivreAutorisee } from "./livres-contexte";
 import { createEcritureEquilibree } from "./accounting";
 import { assertLigneBudgetSaisie } from "./budget-saisie";
 import { assertSaisieProjetBailleur } from "./projet-bailleurs";
@@ -158,6 +159,7 @@ export async function insererBrouillard(
     utilisateurId: string;
   }
 ): Promise<string> {
+  assertEcritureLivreAutorisee();
   await ensureSycebnlSchema();
   const journal = journalInterneDepuisSaisie(piece.journalCode);
   const auteur = await query<{ role: Role }>(

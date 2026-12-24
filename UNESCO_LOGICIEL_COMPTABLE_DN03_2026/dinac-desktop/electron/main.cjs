@@ -248,6 +248,7 @@ async function apiFetch(pathname, options = {}) {
   const headers = {
     "Content-Type": "application/json",
     Accept: "application/json",
+    "X-Dinac-Livres": "1",
     ...(options.headers || {}),
   };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -737,6 +738,7 @@ async function applyDeepLinkSession(parsed) {
       headers: {
         Accept: "application/json",
         Authorization: `Bearer ${parsed.token}`,
+        "X-Dinac-Livres": "1",
       },
     });
   } catch (e) {
@@ -1004,8 +1006,9 @@ ipcMain.handle("auth:login", async (_e, { login, password }) => {
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
+        "X-Dinac-Livres": "1",
       },
-      body: JSON.stringify({ login, password, client: "desktop" }),
+      body: JSON.stringify({ login, password, client: "desktop", livres: true }),
     });
   } catch (e) {
     return {
@@ -1052,7 +1055,7 @@ ipcMain.handle("auth:login", async (_e, { login, password }) => {
 ipcMain.handle("auth:loginGoogle", async () => {
   const cfg = loadConfig();
   const base = String(cfg.apiUrl || "").replace(/\/$/, "");
-  const url = `${base}/api/auth/google/start?client=desktop`;
+  const url = `${base}/api/auth/google/start?client=desktop&livres=1`;
   try {
     await shell.openExternal(url);
     return { ok: true };
@@ -1113,6 +1116,7 @@ ipcMain.handle("net:online", async () => {
       headers: {
         Authorization: `Bearer ${loadToken() || "none"}`,
         Accept: "application/json",
+        "X-Dinac-Livres": "1",
       },
       signal: controller.signal,
     });

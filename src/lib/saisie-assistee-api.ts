@@ -9,6 +9,7 @@ import {
   type LigneAssistee,
 } from "@/lib/saisie-assistee";
 import { messageErreurPeriode } from "@/lib/projet-periode";
+import { MESSAGE_LIVRE_REEL_REFUSE } from "@/lib/livres";
 
 export async function exigerSaisie() {
   const user = await getCurrentUser();
@@ -130,6 +131,12 @@ export function erreurJson(e: unknown) {
         erreur:
           "Ce journal n’est pas ouvert à votre compte. Demandez le droit à l’ordonnateur.",
       },
+      { status: 403 }
+    );
+  }
+  if (brut === "LIVRE_REEL_REFUSE") {
+    return NextResponse.json(
+      { erreur: MESSAGE_LIVRE_REEL_REFUSE },
       { status: 403 }
     );
   }

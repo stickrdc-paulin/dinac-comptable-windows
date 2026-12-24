@@ -15,6 +15,7 @@ export async function POST(req: Request) {
     email?: string;
     code?: string;
     client?: string;
+    livres?: boolean | string;
   };
   const consumed = await consumeUNESCOCode({
     email: body.email || "",
@@ -34,7 +35,11 @@ export async function POST(req: Request) {
   try {
     outcome = await loginOrRegisterWithUNESCO(
       { email: consumed.email, name: consumed.nomComplet },
-      { setCookie: true, clientCategorie }
+      {
+        setCookie: true,
+        clientCategorie,
+        livresDeclares: body.livres === true || body.livres === "true",
+      }
     );
   } catch (e) {
     console.error("[unesco/verify]", e);

@@ -529,7 +529,7 @@ const LOGINS_DEMO_LIVRE = ["admin", "validateur", "saisie1", "tresorerie", "lect
 function livreCourant(): "exercice" | "reel" {
   const login = String(user?.login || "").toLowerCase();
   if (LOGINS_DEMO_LIVRE.includes(login)) return "exercice";
-  return user?.livre === "exercice" ? "exercice" : "reel";
+  return user?.livre === "reel" ? "reel" : "exercice";
 }
 
 function peutChoisirLivre(): boolean {
@@ -1811,7 +1811,7 @@ function renderLogin() {
     });
     const cfg = await store.getConfig();
     const base = String(cfg.apiUrl || "").replace(/\/$/, "");
-    const url = `${base}/api/auth/google/start?client=android`;
+    const url = `${base}/api/auth/google/start?client=android&livres=1`;
     window.open(url, "_blank");
   });
   document.querySelectorAll(".demo-account-btn").forEach((btn) => {

@@ -37,7 +37,7 @@ function applyCors(res: NextResponse, origin: string | null) {
   res.headers.set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
   res.headers.set(
     "Access-Control-Allow-Headers",
-    "Content-Type, Authorization, Accept, X-Requested-With"
+    "Content-Type, Authorization, Accept, X-Requested-With, X-Dinac-Livres"
   );
   res.headers.set("Access-Control-Max-Age", "86400");
   res.headers.append("Vary", "Origin");

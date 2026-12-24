@@ -59,6 +59,7 @@ async function apiFetch(path: string, init: RequestInit = {}) {
   const session = await getSession();
   const headers: Record<string, string> = {
     Accept: "application/json",
+    "X-Dinac-Livres": "1",
     ...(init.headers as Record<string, string>),
   };
   if (session.token) headers.Authorization = `Bearer ${session.token}`;
@@ -92,8 +93,12 @@ export async function login(
   try {
     res = await fetch(`${base}/api/auth/login`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ login, password, client: "android" }),
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "X-Dinac-Livres": "1",
+      },
+      body: JSON.stringify({ login, password, client: "android", livres: true }),
     });
   } catch {
     return {
@@ -131,6 +136,7 @@ export async function fetchMe(
       headers: {
         Accept: "application/json",
         Authorization: `Bearer ${token}`,
+        "X-Dinac-Livres": "1",
       },
     });
     const data = await res.json().catch(() => ({}));
