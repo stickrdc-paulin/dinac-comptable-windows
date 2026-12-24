@@ -18,6 +18,7 @@ Aucune fusion vers `main` sans accord.
 - Toutes les données déjà présentes, y compris la pièce 290888 à 1 000,00 USD et les exercices 2025 et 2026, restent dans le livre d’exercice. Rien n’est supprimé.
 - Les comptes démo restent dans le livre d’exercice. Un compte réel arrive sur le livre réel vierge et peut basculer vers « S’exercer en démo ».
 - Windows et Android ont le même choix de livre que le web. Les installateurs ne sont pas publiés.
+- Ouvrir l’exercice suivant dans un livre ne ferme pas cet exercice dans l’autre livre.
 - Web. Part de la 0.1.126. `main` n’est pas fusionné. Rien n’est déployé. Les données live ne sont pas écrites.
 
 ### 0.1.126 — 24 déc. 2026

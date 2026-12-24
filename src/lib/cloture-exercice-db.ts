@@ -1,5 +1,6 @@
 import { query, withAdvisoryLock, withTransaction } from "./db";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
+import { runWithLivreBypass } from "./livres-contexte";
 import { createEcritureEquilibree } from "./accounting";
 import { CANAL_JOURNAL } from "./canal-journal";
 import { AXE_PROJET_SEED_CODE } from "./axes-constants";
@@ -427,7 +428,8 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
         await q(
           `UPDATE exercice_livres
            SET cloture = TRUE
-           WHERE exercice_id = $1`,
+           WHERE exercice_id = $1
+             AND livre = NULLIF(current_setting('dinac.livre', true), '')`,
           [ins.rows[0].id]
         );
         return ins.rows[0];
@@ -506,10 +508,29 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
       await query(`DELETE FROM ecritures WHERE exercice_id = $1`, [
         cible.id,
       ]).catch(() => undefined);
-      await query(`DELETE FROM exercices WHERE id = $1 AND code = $2`, [
-        cible.id,
-        suivant.code,
-      ]).catch(() => undefined);
+      const autres = await runWithLivreBypass(() =>
+        query<{ n: string }>(
+          `SELECT COUNT(*)::text AS n
+           FROM ecritures
+           WHERE exercice_id = $1
+             AND livre IS DISTINCT FROM NULLIF(current_setting('dinac.livre', true), '')`,
+          [cible.id]
+        )
+      );
+      if (Number(autres.rows[0]?.n || 0) === 0) {
+        await query(`DELETE FROM exercices WHERE id = $1 AND code = $2`, [
+          cible.id,
+          suivant.code,
+        ]).catch(() => undefined);
+      } else {
+        await query(
+          `UPDATE exercice_livres
+           SET cloture = FALSE
+           WHERE exercice_id = $1
+             AND livre = NULLIF(current_setting('dinac.livre', true), '')`,
+          [cible.id]
+        ).catch(() => undefined);
+      }
     }
     throw e;
   }
