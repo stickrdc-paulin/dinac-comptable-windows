@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.127 — 24 déc. 2026
+- Le livre réel commence vierge : aucune écriture, aucun solde, aucun projet prérempli. PRJ-DN03 n’y apparaît pas.
+- Toutes les données déjà présentes, y compris la pièce 290888 à 1 000,00 USD et les exercices 2025 et 2026, restent dans le livre d’exercice. Rien n’est supprimé.
+- Les comptes démo restent dans le livre d’exercice. Un compte réel arrive sur le livre réel vierge et peut basculer vers « S’exercer en démo ».
+- Windows et Android ont le même choix de livre que le web. Les installateurs ne sont pas publiés.
+- Web. Part de la 0.1.126. `main` n’est pas fusionné. Rien n’est déployé. Les données live ne sont pas écrites.
+
 ### 0.1.126 — 24 déc. 2026
 - Deux livres séparés : un livre d’exercice et un livre réel. Un compte en démo n’écrit que dans le livre d’exercice. Un compte réel n’écrit que dans le livre choisi.
 - Les comptes démo admin, validateur, saisie1, tresorerie et lecture restent dans le livre d’exercice. Un compte réel arrive sur le livre réel et peut basculer vers « S’exercer en démo » ou revenir aux « Écritures réelles ».
@@ -743,6 +750,11 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.99 — 24 déc. 2026
+- Même choix de livre que le web : pastille du livre, « S’exercer en démo » et « Écritures réelles » pour un compte réel. Un compte démo reste en exercice.
+- Le changement de livre envoie la file locale, puis recharge les données du livre choisi. Hors ligne, le livre ne change pas.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.98 — 22 déc. 2026
 - Paramètres → Projets : formulaire Nouveau projet, quatre dates (ouverture, début de préparation, début d’exécution, fin), bailleurs. Fonds reçus, utilisés et disponibles en USD puis CDF, montants 0,00 avec la devise.
 - Engagement avant fonds : projet, devise USD puis CDF, plafond, base Somme décidée ou Facture bailleur impayée, motif obligatoire.
@@ -867,6 +879,11 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.99 — 24 déc. 2026
+- Même choix de livre que le web : pastille du livre, « S’exercer en démo » et « Écritures réelles » pour un compte réel. Un compte démo reste en exercice.
+- Le changement de livre envoie la file locale, puis recharge les données du livre choisi. Hors ligne, le livre ne change pas.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.98 — 22 déc. 2026
 - Paramètres → Projets : formulaire Nouveau projet, quatre dates, bailleurs. Fonds en USD puis CDF, montants 0,00 avec la devise.

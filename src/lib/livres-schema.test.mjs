@@ -9,17 +9,11 @@ const source = fs.readFileSync(
   "utf8"
 );
 
-test("le schéma des livres classe PRJ-DN03 en réel et les exercices en démo", () => {
-  assert.match(source, /PRJ-DN03/);
-  assert.match(source, /PRJ-ESSAI-LOGICIEL/);
-  assert.match(source, /PRJ-ESSAI-CLOTURE/);
-  assert.match(source, /PRJ-PANNEAUX-2026/);
-  assert.match(source, /PRJ-ECOLES-2025/);
-  assert.match(source, /PADI/);
-  assert.match(source, /'001'/);
-  assert.match(source, /78958/);
-  assert.match(source, /TAS/);
-  assert.match(source, /8999PEQ/);
+test("le schéma laisse le livre réel vierge et garde les données en exercice", () => {
+  assert.match(source, /LIVRES_REEL_VIERGE_SQL/);
+  assert.match(source, /UPDATE ecritures SET livre = 'exercice'/);
+  assert.match(source, /UPDATE axes_analytiques SET livre = 'exercice'/);
+  assert.doesNotMatch(source, /SET livre = 'reel'/);
   assert.match(source, /FORCE ROW LEVEL SECURITY/);
   assert.match(source, /CREATE OR REPLACE VIEW exercices_livre/);
   assert.doesNotMatch(source, /mot_de_passe/);

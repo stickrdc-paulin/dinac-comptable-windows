@@ -303,6 +303,45 @@ label {
   margin-bottom: 0.35rem;
 }
 
+.choix-livre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.35rem 0 0.5rem;
+}
+
+.livre-chip {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-weight: 650;
+  font-size: 0.82rem;
+}
+
+.livre-chip-exercice {
+  background: #fff6e8;
+  color: #8a4b08;
+  border: 1px solid #e2c08a;
+}
+
+.livre-chip-reel {
+  background: #e8f6ee;
+  color: #1b5e3b;
+  border: 1px solid #9dceb3;
+}
+
+.choix-livre-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.choix-livre-note {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
 .page-title {
   margin: 0;
   font-size: 1.25rem;

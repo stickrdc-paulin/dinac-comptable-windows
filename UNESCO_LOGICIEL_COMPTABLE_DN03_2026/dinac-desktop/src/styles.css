@@ -168,6 +168,42 @@ textarea {
   font-size: 0.88rem;
 }
 
+.choix-livre {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.livre-chip {
+  display: inline-block;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius);
+  font-weight: 650;
+  font-size: 0.88rem;
+}
+
+.livre-chip-exercice {
+  background: #fff6e8;
+  color: #8a4b08;
+  border: 1px solid #e2c08a;
+}
+
+.livre-chip-reel {
+  background: #e8f6ee;
+  color: #1b5e3b;
+  border: 1px solid #9dceb3;
+}
+
+.choix-livre-boutons {
+  display: inline-flex;
+  gap: 0.3rem;
+}
+
+.choix-livre-note {
+  font-size: 0.8rem;
+}
+
 .main {
   padding: 0.75rem 0.9rem 1.5rem;
   flex: 1;

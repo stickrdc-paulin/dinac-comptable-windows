@@ -28,16 +28,11 @@ test("un compte réel arrive sur le livre réel et peut passer en démo", () => 
   assert.equal(livreAutorisePourLogin("paulinkibando", "reel"), "reel");
 });
 
-test("PRJ-DN03 est le seul projet du livre réel", () => {
-  assert.equal(livreDuCodeProjet("PRJ-DN03"), "reel");
-  assert.equal(projetAppartientAuLivre("PRJ-DN03", "reel"), true);
-  assert.equal(projetAppartientAuLivre("PRJ-DN03", "exercice"), false);
-});
-
-test("les projets d’exercice listés appartiennent au livre d’exercice", () => {
+test("les projets déjà en base, y compris PRJ-DN03, restent dans le livre d’exercice", () => {
   for (const code of PROJETS_LIVRE_EXERCICE) {
     assert.equal(livreDuCodeProjet(code), "exercice");
     assert.equal(projetAppartientAuLivre(code, "exercice"), true);
     assert.equal(projetAppartientAuLivre(code, "reel"), false);
   }
+  assert.equal(livreDuCodeProjet("PRJ-DN03"), "exercice");
 });

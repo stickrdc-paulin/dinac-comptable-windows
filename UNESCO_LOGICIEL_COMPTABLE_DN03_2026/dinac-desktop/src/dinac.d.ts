@@ -3,6 +3,8 @@ export type DinacUser = {
   login: string;
   nomComplet: string;
   role: string;
+  livre?: "exercice" | "reel";
+  peutChoisirLivre?: boolean;
 };
 
 export type Compte = {
@@ -40,6 +42,9 @@ export type DinacApi = {
   }>;
   loginGoogle?: () => Promise<{ ok: boolean; erreur?: string }>;
   logout: () => Promise<{ ok: boolean }>;
+  changerLivre?: (
+    livre: "exercice" | "reel"
+  ) => Promise<{ ok: boolean; utilisateur?: DinacUser; erreur?: string }>;
   session: () => Promise<{
     ok: boolean;
     reason?: string;

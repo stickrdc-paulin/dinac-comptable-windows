@@ -1,7 +1,8 @@
 /**
  * Livres séparés : exercice (démo) et réel.
  * Les comptes démo restent dans le livre d’exercice.
- * Un compte réel arrive sur le livre réel et peut basculer en démo.
+ * Un compte réel arrive sur le livre réel, vierge au départ, et peut basculer en démo.
+ * Les données déjà en base restent dans le livre d’exercice.
  */
 
 export type LivreCode = "exercice" | "reel";
@@ -17,10 +18,7 @@ export const LOGINS_DEMO = [
   "lecture",
 ] as const;
 
-/** Suivi réel : uniquement ce projet. */
-export const PROJET_LIVRE_REEL = "PRJ-DN03";
-
-/** Projets d’exercice, livre démo. */
+/** Projets déjà présents pendant la phase d’exercices. Ils restent dans le livre d’exercice. */
 export const PROJETS_LIVRE_EXERCICE = [
   "PRJ-ESSAI-LOGICIEL",
   "PRJ-ESSAI-CLOTURE",
@@ -31,6 +29,7 @@ export const PROJETS_LIVRE_EXERCICE = [
   "78958",
   "TAS",
   "8999PEQ",
+  "PRJ-DN03",
 ] as const;
 
 export const LIVRE_LABELS: Record<LivreCode, string> = {
@@ -72,15 +71,12 @@ export function livreAutorisePourLogin(
 }
 
 /**
- * Classement d’un code projet.
- * PRJ-DN03 → réel. Les codes d’exercice listés → exercice.
- * Tout autre code déjà en base, hors suivi réel, reste dans le livre d’exercice.
+ * Classement d’un code projet déjà en base.
+ * Tant que le livre réel est vierge, tout projet existant reste dans le livre d’exercice,
+ * y compris PRJ-DN03. Un projet créé ensuite dans le livre réel porte le livre de la session.
  */
 export function livreDuCodeProjet(code: string | null | undefined): LivreCode {
-  const c = String(code || "")
-    .trim()
-    .toUpperCase();
-  if (c === PROJET_LIVRE_REEL) return LIVRE_REEL;
+  void code;
   return LIVRE_EXERCICE;
 }
 

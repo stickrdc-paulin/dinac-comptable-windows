@@ -524,6 +524,67 @@ function exerciceLabel() {
   return `Exercice ${esc(ex.code || ex.libelle || "—")} · ouvert`;
 }
 
+const LOGINS_DEMO_LIVRE = ["admin", "validateur", "saisie1", "tresorerie", "lecture"];
+
+function livreCourant(): "exercice" | "reel" {
+  const login = String(user?.login || "").toLowerCase();
+  if (LOGINS_DEMO_LIVRE.includes(login)) return "exercice";
+  return user?.livre === "exercice" ? "exercice" : "reel";
+}
+
+function peutChoisirLivre(): boolean {
+  const login = String(user?.login || "").toLowerCase();
+  return Boolean(user) && !LOGINS_DEMO_LIVRE.includes(login);
+}
+
+function choixLivreHtml(): string {
+  const livre = livreCourant();
+  const libelle = livre === "reel" ? "Livre réel" : "Livre d’exercice";
+  const boutons = peutChoisirLivre()
+    ? `<div class="choix-livre-boutons">
+        <button type="button" class="secondary choix-livre-btn ${livre === "exercice" ? "actif" : ""}" data-livre="exercice" ${livre === "exercice" ? "disabled" : ""}>S’exercer en démo</button>
+        <button type="button" class="secondary choix-livre-btn ${livre === "reel" ? "actif" : ""}" data-livre="reel" ${livre === "reel" ? "disabled" : ""}>Écritures réelles</button>
+      </div>`
+    : `<span class="choix-livre-note">Compte démo · exercice seulement</span>`;
+  return `<div class="choix-livre">
+    <span class="livre-chip ${livre === "reel" ? "livre-chip-reel" : "livre-chip-exercice"}">${libelle}</span>
+    ${boutons}
+  </div>`;
+}
+
+async function choisirLivre(suivant: "exercice" | "reel") {
+  if (!peutChoisirLivre() || suivant === livreCourant()) return;
+  if (!(await api.isOnline())) {
+    error = "Internet requis pour changer de livre.";
+    render();
+    return;
+  }
+  const pushed = await api.pushOutbox();
+  if (!pushed.ok) {
+    error = pushed.erreur || "La file locale n’a pas pu être envoyée.";
+    render();
+    return;
+  }
+  const restants = await store.getOutbox();
+  if (restants.length) {
+    error = "La file locale doit être vide avant de changer de livre.";
+    render();
+    return;
+  }
+  const res = await api.changerLivre(suivant);
+  if (!res.ok || !res.utilisateur) {
+    error = res.erreur || "Le livre n’a pas pu être changé.";
+    render();
+    return;
+  }
+  user = res.utilisateur;
+  await api.pullAll();
+  await refreshSnap();
+  message = suivant === "reel" ? "Livre réel" : "Livre d’exercice";
+  error = "";
+  render();
+}
+
 function connectivityBanner(): string {
   if (online) {
     return `<div class="conn-banner online" role="status">
@@ -1829,6 +1890,12 @@ function bindMenu() {
   document.querySelectorAll(".drawer-item-jump").forEach((b) => {
     b.addEventListener("click", () => goMod(b));
   });
+  document.querySelectorAll(".choix-livre-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const suivant = (btn as HTMLElement).getAttribute("data-livre");
+      if (suivant === "exercice" || suivant === "reel") void choisirLivre(suivant);
+    });
+  });
   document.getElementById("btn-logout")?.addEventListener("click", async () => {
     await store.clearSession();
     user = null;
@@ -1862,6 +1929,7 @@ function renderApp() {
     <main class="main">
       <div class="page-head">
         <div class="exercice-chip">${exerciceLabel()}</div>
+        ${choixLivreHtml()}
         <h1 class="page-title">${esc(MODULE_LABEL[moduleId])}</h1>
       </div>
       ${error ? `<div class="err">${esc(error)}</div>` : ""}

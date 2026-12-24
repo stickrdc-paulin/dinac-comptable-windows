@@ -5,6 +5,7 @@ import {
   getConfig,
   getOutbox,
   getSession,
+  saveSession,
   setOutbox,
   type User,
 } from "./store";
@@ -170,6 +171,30 @@ export async function pushOutbox() {
   const remaining = ops.slice(applied);
   await setOutbox(remaining);
   return { ok: true, conflicts: res.data?.conflicts || [] };
+}
+
+export async function changerLivre(
+  livre: "exercice" | "reel"
+): Promise<{ ok: boolean; utilisateur?: User; erreur?: string }> {
+  const res = await apiFetch("/api/auth/livre", {
+    method: "POST",
+    body: JSON.stringify({ livre }),
+  });
+  if (!res.ok || !res.data?.utilisateur) {
+    return {
+      ok: false,
+      erreur: res.data?.erreur || `Livre HTTP ${res.status}`,
+    };
+  }
+  const session = await getSession();
+  if (session.token) {
+    await saveSession({
+      token: session.token,
+      utilisateur: res.data.utilisateur,
+      expire_le: session.expire_le,
+    });
+  }
+  return { ok: true, utilisateur: res.data.utilisateur };
 }
 
 export async function fullSync() {

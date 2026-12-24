@@ -93,51 +93,8 @@ LEFT JOIN exercice_livres el
  AND el.livre = NULLIF(current_setting('dinac.livre', true), '');
 
 UPDATE axes_analytiques
-SET livre = 'reel'
-WHERE type_axe = 'projet' AND upper(code) = 'PRJ-DN03';
-
-UPDATE axes_analytiques
 SET livre = 'exercice'
-WHERE type_axe = 'projet'
-  AND upper(code) IN (
-    'PRJ-ESSAI-LOGICIEL',
-    'PRJ-ESSAI-CLOTURE',
-    'PRJ-PANNEAUX-2026',
-    'PRJ-ECOLES-2025',
-    'PADI',
-    '001',
-    '78958',
-    'TAS',
-    '8999PEQ'
-  );
-
-UPDATE axes_analytiques
-SET livre = 'exercice'
-WHERE type_axe = 'projet' AND (livre IS NULL OR livre = '');
-
-UPDATE axes_analytiques
-SET livre = 'exercice'
-WHERE type_axe <> 'projet' AND (livre IS NULL OR livre = '');
-
-UPDATE ecritures e
-SET livre = 'reel'
-WHERE (e.livre IS NULL OR e.livre = '')
-  AND EXISTS (
-    SELECT 1
-    FROM lignes_ecriture l
-    JOIN axes_analytiques a ON a.id = l.axe_projet_id
-    WHERE l.ecriture_id = e.id
-      AND a.type_axe = 'projet'
-      AND a.livre = 'reel'
-  )
-  AND NOT EXISTS (
-    SELECT 1
-    FROM lignes_ecriture l
-    JOIN axes_analytiques a ON a.id = l.axe_projet_id
-    WHERE l.ecriture_id = e.id
-      AND a.type_axe = 'projet'
-      AND COALESCE(a.livre, 'exercice') <> 'reel'
-  );
+WHERE livre IS NULL OR livre = '';
 
 UPDATE ecritures
 SET livre = 'exercice'
@@ -149,30 +106,17 @@ FROM ecritures e
 WHERE l.ecriture_id = e.id
   AND (l.livre IS NULL OR l.livre = '' OR l.livre <> e.livre);
 
-UPDATE brouillard_ecritures b
-SET livre = COALESCE(
-  (SELECT a.livre FROM axes_analytiques a WHERE a.id = b.axe_projet_id),
-  'exercice'
-)
-WHERE b.livre IS NULL OR b.livre = '';
+UPDATE brouillard_ecritures
+SET livre = 'exercice'
+WHERE livre IS NULL OR livre = '';
 
-UPDATE budget_lignes bl
-SET livre = COALESCE(
-  (SELECT a.livre FROM axes_analytiques a WHERE a.id = bl.axe_projet_id),
-  'exercice'
-)
-WHERE bl.livre IS NULL OR bl.livre = '';
+UPDATE budget_lignes
+SET livre = 'exercice'
+WHERE livre IS NULL OR livre = '';
 
-UPDATE releves_bancaires rb
-SET livre = COALESCE(
-  (
-    SELECT l.livre
-    FROM lignes_ecriture l
-    WHERE l.id = rb.ligne_ecriture_id
-  ),
-  'exercice'
-)
-WHERE rb.livre IS NULL OR rb.livre = '';
+UPDATE releves_bancaires
+SET livre = 'exercice'
+WHERE livre IS NULL OR livre = '';
 
 DO $$
 BEGIN
@@ -180,12 +124,9 @@ BEGIN
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = 'rh_paiements' AND column_name = 'livre'
   ) THEN
-    UPDATE rh_paiements p
-    SET livre = COALESCE(
-      (SELECT e.livre FROM ecritures e WHERE e.id = p.ecriture_id),
-      'exercice'
-    )
-    WHERE p.livre IS NULL OR p.livre = '';
+    UPDATE rh_paiements
+    SET livre = 'exercice'
+    WHERE livre IS NULL OR livre = '';
   END IF;
 EXCEPTION
   WHEN undefined_column THEN
@@ -455,6 +396,32 @@ BEGIN
           WHERE a.id = axe_projet_id
         )
       );
+  END IF;
+END $$;
+`;
+
+/**
+ * Une seule fois : les données déjà présentes restent dans le livre d’exercice.
+ * Le livre réel commence sans écriture, sans solde et sans projet.
+ * Les écritures nouvelles du livre réel ne sont pas déplacées ensuite.
+ */
+export const LIVRES_REEL_VIERGE_SQL = `
+UPDATE axes_analytiques SET livre = 'exercice';
+UPDATE ecritures SET livre = 'exercice';
+UPDATE lignes_ecriture l
+SET livre = e.livre
+FROM ecritures e
+WHERE l.ecriture_id = e.id;
+UPDATE brouillard_ecritures SET livre = 'exercice';
+UPDATE budget_lignes SET livre = 'exercice';
+UPDATE releves_bancaires SET livre = 'exercice';
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'rh_paiements' AND column_name = 'livre'
+  ) THEN
+    UPDATE rh_paiements SET livre = 'exercice';
   END IF;
 END $$;
 `;

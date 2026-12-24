@@ -83,7 +83,14 @@ import {
   type PrefillReglementApp,
 } from "./relances-echeances";
 
-type User = { id: string; login: string; nomComplet: string; role: string };
+type User = {
+  id: string;
+  login: string;
+  nomComplet: string;
+  role: string;
+  livre?: "exercice" | "reel";
+  peutChoisirLivre?: boolean;
+};
 
 /** Parité menus web (AppShell / modules.ts) + À propos Windows (MAJ). */
 const MODULES = [
@@ -633,6 +640,67 @@ function connectivityBanner(): string {
       <strong>Hors ligne</strong>
       <span>Travail sur cache local · sync dès le retour Internet</span>
     </div>`;
+}
+
+const LOGINS_DEMO_LIVRE = ["admin", "validateur", "saisie1", "tresorerie", "lecture"];
+
+function livreCourant(): "exercice" | "reel" {
+  const login = String(user?.login || "").toLowerCase();
+  if (LOGINS_DEMO_LIVRE.includes(login)) return "exercice";
+  return user?.livre === "exercice" ? "exercice" : "reel";
+}
+
+function peutChoisirLivre(): boolean {
+  const login = String(user?.login || "").toLowerCase();
+  return Boolean(user) && !LOGINS_DEMO_LIVRE.includes(login);
+}
+
+function choixLivreHtml(): string {
+  const livre = livreCourant();
+  const libelle = livre === "reel" ? "Livre réel" : "Livre d’exercice";
+  const boutons = peutChoisirLivre()
+    ? `<span class="choix-livre-boutons">
+        <button type="button" class="secondary choix-livre-btn ${livre === "exercice" ? "actif" : ""}" data-livre="exercice" ${livre === "exercice" ? "disabled" : ""}>S’exercer en démo</button>
+        <button type="button" class="secondary choix-livre-btn ${livre === "reel" ? "actif" : ""}" data-livre="reel" ${livre === "reel" ? "disabled" : ""}>Écritures réelles</button>
+      </span>`
+    : `<span class="muted choix-livre-note">Compte démo · exercice seulement</span>`;
+  return `<span class="choix-livre">
+    <span class="livre-chip ${livre === "reel" ? "livre-chip-reel" : "livre-chip-exercice"}">${libelle}</span>
+    ${boutons}
+  </span>`;
+}
+
+async function choisirLivre(suivant: "exercice" | "reel") {
+  if (!peutChoisirLivre() || suivant === livreCourant() || !window.dinac.changerLivre) return;
+  if (!online) {
+    error = "Internet requis pour changer de livre.";
+    render();
+    return;
+  }
+  const pushed = await window.dinac.push();
+  if (!pushed.ok) {
+    error = pushed.erreur || "La file locale n’a pas pu être envoyée.";
+    render();
+    return;
+  }
+  await refreshSnap();
+  if (pending) {
+    error = "La file locale doit être vide avant de changer de livre.";
+    render();
+    return;
+  }
+  const res = await window.dinac.changerLivre(suivant);
+  if (!res.ok || !res.utilisateur) {
+    error = res.erreur || "Le livre n’a pas pu être changé.";
+    render();
+    return;
+  }
+  user = res.utilisateur;
+  await window.dinac.pull();
+  await refreshSnap();
+  message = suivant === "reel" ? "Livre réel" : "Livre d’exercice";
+  error = "";
+  render();
 }
 
 function chips() {
@@ -3341,6 +3409,7 @@ function renderApp() {
       <header class="topbar">
         <div class="topbar-left">
           <span class="exercice-chip">${exLabel}</span>
+          ${choixLivreHtml()}
           ${chips()}
         </div>
         <div class="topbar-right">
@@ -3407,6 +3476,12 @@ function renderApp() {
     message = res.ok ? `Import +${res.added} ops` : "";
     error = res.ok ? "" : res.erreur || "Import KO";
     render();
+  });
+  document.querySelectorAll(".choix-livre-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const suivant = (btn as HTMLElement).getAttribute("data-livre");
+      if (suivant === "exercice" || suivant === "reel") void choisirLivre(suivant);
+    });
   });
   document.getElementById("btn-logout")!.addEventListener("click", async () => {
     await window.dinac.logout();
