@@ -6,7 +6,12 @@ import {
   livreAls,
   type LivreStore,
 } from "./livres-contexte";
-import { livreAutorisePourLogin, type LivreCode } from "./livres";
+import {
+  clientDeclareLivres,
+  ENTETE_LIVRES,
+  livreEffectifSession,
+  type LivreCode,
+} from "./livres";
 
 declare global {
   var __dinacPool: Pool | undefined;
@@ -54,14 +59,36 @@ async function jetonSession(): Promise<string | null> {
   }
 }
 
+async function declarationLivresRequete(): Promise<{
+  bearer: boolean;
+  declare: boolean;
+}> {
+  try {
+    const incoming = await headers();
+    const auth = incoming.get("authorization");
+    const bearer = Boolean(auth && auth.toLowerCase().startsWith("bearer "));
+    if (!bearer) return { bearer: false, declare: true };
+    return {
+      bearer: true,
+      declare: clientDeclareLivres(incoming.get(ENTETE_LIVRES)),
+    };
+  } catch {
+    return { bearer: false, declare: false };
+  }
+}
+
 async function lireLivreDepuisSession(
   client: PoolClient
-): Promise<LivreCode | null> {
+): Promise<{ livre: LivreCode; declare: boolean } | null> {
   const token = await jetonSession();
   if (!token) return null;
   try {
-    const res = await client.query<{ login: string; livre: string | null }>(
-      `SELECT u.login, s.livre
+    const res = await client.query<{
+      login: string;
+      livre: string | null;
+      client_categorie: string | null;
+    }>(
+      `SELECT u.login, s.livre, s.client_categorie
        FROM sessions s
        JOIN utilisateurs u ON u.id = s.utilisateur_id
        WHERE s.jeton = $1 AND s.expire_le > NOW()`,
@@ -69,7 +96,18 @@ async function lireLivreDepuisSession(
     );
     const row = res.rows[0];
     if (!row) return null;
-    return livreAutorisePourLogin(row.login, row.livre);
+    const declaration = await declarationLivresRequete();
+    const livresDeclares =
+      row.client_categorie === "web" ? true : declaration.declare;
+    return {
+      livre: livreEffectifSession({
+        login: row.login,
+        livreSession: row.livre,
+        clientCategorie: row.client_categorie,
+        livresDeclares,
+      }),
+      declare: livresDeclares,
+    };
   } catch {
     return null;
   }
@@ -79,12 +117,16 @@ async function assurerContexteLivre(client: PoolClient): Promise<LivreStore> {
   const actuel = livreAls.getStore();
   if (actuel) return actuel;
   if (resolvingAls.getStore()) {
-    return { bypass: true, livre: null };
+    return { bypass: true, livre: null, declare: true };
   }
-  const livre = await resolvingAls.run(true, () =>
+  const lu = await resolvingAls.run(true, () =>
     lireLivreDepuisSession(client)
   );
-  const store: LivreStore = { bypass: false, livre };
+  const store: LivreStore = {
+    bypass: false,
+    livre: lu?.livre ?? null,
+    declare: lu?.declare ?? false,
+  };
   livreAls.enterWith(store);
   return store;
 }
@@ -95,11 +137,15 @@ async function appliquerGuc(client: PoolClient, store: LivreStore) {
     await client.query(`SELECT set_config('dinac.livre', $1, false)`, [
       store.livre || "",
     ]);
+    await client.query(`SELECT set_config('dinac.livre_declare', 'on', false)`);
     return;
   }
   await client.query(`SELECT set_config('dinac.rls_bypass', 'off', false)`);
   await client.query(`SELECT set_config('dinac.livre', $1, false)`, [
     store.livre || "",
+  ]);
+  await client.query(`SELECT set_config('dinac.livre_declare', $1, false)`, [
+    store.declare ? "on" : "off",
   ]);
 }
 

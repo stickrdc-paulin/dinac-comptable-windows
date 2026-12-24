@@ -1,6 +1,6 @@
 {
   "name": "dinac-comptable",
-  "version": "0.1.127",
+  "version": "0.1.128",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -38,7 +38,7 @@
     "test:rh-paie": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/rh-paie-rdc.test.mjs",
     "test:rh-personnel": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/rh-personnel.test.mjs",
     "test:droits-projets": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/droits-projets.test.mjs",
-    "test:livres": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/livres.test.mjs src/lib/livres-schema.test.mjs",
+    "test:livres": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/livres.test.mjs src/lib/livres-schema.test.mjs src/lib/livres-protection.test.mjs src/lib/livres-protection-db.test.mjs",
     "test:plan-compte": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/plan-compte.test.mjs",
     "test:saisie-assistee": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/saisie-assistee.test.mjs",
     "test:budget-saisie": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/budget-saisie.test.mjs src/lib/budget-rattachement.test.mjs",

@@ -6,12 +6,21 @@ import { query } from "./db";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
 import { fixerLivreRequete } from "./livres-contexte";
 import {
+  clientDeclareLivres,
+  ENTETE_LIVRES,
+  estClientNatif,
   livreAutorisePourLogin,
   livreDefautPourLogin,
+  livreEffectifSession,
   peutChoisirLivre,
+  peutEcrireDansLivreReel,
   type LivreCode,
 } from "./livres";
 import type { Role } from "./roles";
+
+export type InscriptionStatut = "en_attente" | "actif" | "refuse";
+
+export type ClientCategorie = "web" | "windows" | "android";
 
 export type SessionUser = {
   id: string;
@@ -20,6 +29,8 @@ export type SessionUser = {
   role: Role;
   livre: LivreCode;
   peutChoisirLivre: boolean;
+  livresDeclares: boolean;
+  clientCategorie: ClientCategorie;
 };
 
 export type LoginResult = {
@@ -27,10 +38,6 @@ export type LoginResult = {
   token: string;
   expireLe: string;
 };
-
-export type InscriptionStatut = "en_attente" | "actif" | "refuse";
-
-export type ClientCategorie = "web" | "windows" | "android";
 
 export const CLIENT_CATEGORIE_LABELS: Record<ClientCategorie, string> = {
   web: "navigateur web",
@@ -121,14 +128,25 @@ function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function sessionUserFromRow(user: {
-  id: string;
-  login: string;
-  nom_complet: string;
-  role: Role;
-  livre?: string | null;
-}): SessionUser {
-  const livre = livreAutorisePourLogin(user.login, user.livre);
+function sessionUserFromRow(
+  user: {
+    id: string;
+    login: string;
+    nom_complet: string;
+    role: Role;
+    livre?: string | null;
+    client_categorie?: string | null;
+  },
+  livresDeclares: boolean
+): SessionUser {
+  const categorie = parseClientCategorie(user.client_categorie);
+  const declare = categorie === "web" ? true : livresDeclares;
+  const livre = livreEffectifSession({
+    login: user.login,
+    livreSession: user.livre,
+    clientCategorie: categorie,
+    livresDeclares: declare,
+  });
   return {
     id: user.id,
     login: user.login,
@@ -136,10 +154,29 @@ function sessionUserFromRow(user: {
     role: user.role,
     livre,
     peutChoisirLivre: peutChoisirLivre(user.login),
+    livresDeclares: declare,
+    clientCategorie: categorie,
   };
 }
 
-async function userFromRawToken(token: string): Promise<SessionUser | null> {
+async function declarationLivresDepuisRequete(
+  req?: Request
+): Promise<boolean> {
+  const bearer = await bearerFromIncomingRequest(req);
+  if (!bearer) return true;
+  if (req) return clientDeclareLivres(req.headers.get(ENTETE_LIVRES));
+  try {
+    const incoming = await headers();
+    return clientDeclareLivres(incoming.get(ENTETE_LIVRES));
+  } catch {
+    return false;
+  }
+}
+
+async function userFromRawToken(
+  token: string,
+  livresDeclares: boolean
+): Promise<SessionUser | null> {
   await ensureSycebnlSchema();
   const res = await query<{
     id: string;
@@ -148,8 +185,9 @@ async function userFromRawToken(token: string): Promise<SessionUser | null> {
     role: Role;
     actif: boolean;
     livre: string | null;
+    client_categorie: string | null;
   }>(
-    `SELECT u.id, u.login, u.nom_complet, u.role, u.actif, s.livre
+    `SELECT u.id, u.login, u.nom_complet, u.role, u.actif, s.livre, s.client_categorie
      FROM sessions s
      JOIN utilisateurs u ON u.id = s.utilisateur_id
      WHERE s.jeton = $1 AND s.expire_le > NOW()`,
@@ -157,8 +195,8 @@ async function userFromRawToken(token: string): Promise<SessionUser | null> {
   );
   const user = res.rows[0];
   if (!user || !user.actif) return null;
-  const session = sessionUserFromRow(user);
-  fixerLivreRequete(session.livre);
+  const session = sessionUserFromRow(user, livresDeclares);
+  fixerLivreRequete(session.livre, session.livresDeclares);
   return session;
 }
 
@@ -250,10 +288,13 @@ async function createSessionForUser(
     setCookie?: boolean;
     auditAction?: string;
     clientCategorie?: ClientCategorie;
+    livresDeclares?: boolean;
   }
 ): Promise<LoginResult> {
   await ensureSycebnlSchema();
   const categorie = options?.clientCategorie || "web";
+  const livresDeclares =
+    categorie === "web" ? true : options?.livresDeclares === true;
   const active = await listActiveSessions(user.id);
   const categories = active.map((s) => s.client_categorie);
 
@@ -273,16 +314,18 @@ async function createSessionForUser(
   const token = randomBytes(32).toString("hex");
   const expire = new Date(Date.now() + DAYS * 24 * 60 * 60 * 1000);
   const expireLe = expire.toISOString();
-  const livre = livreAutorisePourLogin(
-    user.login,
-    user.livre || livreDefautPourLogin(user.login)
-  );
+  const livre = livreEffectifSession({
+    login: user.login,
+    livreSession: user.livre || livreDefautPourLogin(user.login),
+    clientCategorie: categorie,
+    livresDeclares,
+  });
   await query(
-    `INSERT INTO sessions (utilisateur_id, jeton, expire_le, client_categorie, livre)
-     VALUES ($1, $2, $3, $4, $5)`,
-    [user.id, hashToken(token), expireLe, categorie, livre]
+    `INSERT INTO sessions (utilisateur_id, jeton, expire_le, client_categorie, livre, livre_declare)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [user.id, hashToken(token), expireLe, categorie, livre, livresDeclares]
   );
-  fixerLivreRequete(livre);
+  fixerLivreRequete(livre, livresDeclares);
 
   if (options?.setCookie !== false) {
     const jar = await cookies();
@@ -307,7 +350,10 @@ async function createSessionForUser(
   );
 
   return {
-    user: sessionUserFromRow(user),
+    user: sessionUserFromRow(
+      { ...user, livre, client_categorie: categorie },
+      livresDeclares
+    ),
     token,
     expireLe,
   };
@@ -316,7 +362,11 @@ async function createSessionForUser(
 export async function loginWithPassword(
   loginName: string,
   password: string,
-  options?: { setCookie?: boolean; clientCategorie?: ClientCategorie }
+  options?: {
+    setCookie?: boolean;
+    clientCategorie?: ClientCategorie;
+    livresDeclares?: boolean;
+  }
 ): Promise<PasswordLoginOutcome> {
   const res = await query<{
     id: string;
@@ -363,6 +413,7 @@ export async function loginWithPassword(
       setCookie: options?.setCookie,
       auditAction: "connexion",
       clientCategorie: options?.clientCategorie || "web",
+      livresDeclares: options?.livresDeclares === true,
     });
     return { ok: true, result };
   } catch (e) {
@@ -384,7 +435,11 @@ export async function loginWithPassword(
 export async function login(
   loginName: string,
   password: string,
-  options?: { setCookie?: boolean; clientCategorie?: ClientCategorie }
+  options?: {
+    setCookie?: boolean;
+    clientCategorie?: ClientCategorie;
+    livresDeclares?: boolean;
+  }
 ): Promise<LoginResult | null> {
   const outcome = await loginWithPassword(loginName, password, options);
   return outcome.ok ? outcome.result : null;
@@ -422,7 +477,11 @@ async function uniqueGoogleLogin(email: string): Promise<string> {
  */
 export async function loginOrRegisterWithGoogle(
   profile: { sub: string; email: string; name: string },
-  options?: { setCookie?: boolean; clientCategorie?: ClientCategorie }
+  options?: {
+    setCookie?: boolean;
+    clientCategorie?: ClientCategorie;
+    livresDeclares?: boolean;
+  }
 ): Promise<GoogleAuthOutcome> {
   type UserAuthRow = {
     id: string;
@@ -560,6 +619,7 @@ export async function loginOrRegisterWithGoogle(
         setCookie: options?.setCookie,
         auditAction: "connexion_google",
         clientCategorie: options?.clientCategorie || "web",
+        livresDeclares: options?.livresDeclares === true,
       }
     );
     return { status: "ok", result };
@@ -605,7 +665,11 @@ export type UNESCOAuthOutcome =
  */
 export async function loginOrRegisterWithUNESCO(
   profile: { email: string; name: string },
-  options?: { setCookie?: boolean; clientCategorie?: ClientCategorie }
+  options?: {
+    setCookie?: boolean;
+    clientCategorie?: ClientCategorie;
+    livresDeclares?: boolean;
+  }
 ): Promise<UNESCOAuthOutcome> {
   type UserAuthRow = {
     id: string;
@@ -711,6 +775,7 @@ export async function loginOrRegisterWithUNESCO(
         setCookie: options?.setCookie,
         auditAction: "connexion_unesco",
         clientCategorie: options?.clientCategorie || "web",
+        livresDeclares: options?.livresDeclares === true,
       }
     );
     return { status: "ok", result };
@@ -732,7 +797,7 @@ export async function loginOrRegisterWithUNESCO(
  */
 export async function handoffNativeSession(
   req?: Request,
-  options?: { clientCategorie?: ClientCategorie }
+  options?: { clientCategorie?: ClientCategorie; livresDeclares?: boolean }
 ): Promise<LoginResult | null> {
   const current = await getCurrentUser(req);
   if (!current) return null;
@@ -748,6 +813,8 @@ export async function handoffNativeSession(
       setCookie: false,
       auditAction: "handoff_native",
       clientCategorie: options?.clientCategorie || "android",
+      // La session naît du web. Un client natif ancien, sans en-tête, reste en exercice.
+      livresDeclares: true,
     }
   );
 }
@@ -774,7 +841,8 @@ export async function getCurrentUser(
 ): Promise<SessionUser | null> {
   const token = await extractSessionToken(req);
   if (!token) return null;
-  return userFromRawToken(token);
+  const livresDeclares = await declarationLivresDepuisRequete(req);
+  return userFromRawToken(token, livresDeclares);
 }
 
 export async function requireUser(req?: Request) {
@@ -795,12 +863,18 @@ export async function changerLivreSession(
   if (!user.peutChoisirLivre && livre !== "exercice") {
     throw new Error("LIVRE_DEMO_SEULEMENT");
   }
+  if (livre === "reel" && !peutEcrireDansLivreReel({ ...user, livre: "reel" })) {
+    throw new Error("LIVRE_REEL_REFUSE");
+  }
+  if (estClientNatif(user.clientCategorie) && !user.livresDeclares) {
+    throw new Error("LIVRE_REEL_REFUSE");
+  }
   const token = await extractSessionToken(req);
   if (!token) throw new Error("NON_AUTHENTIFIE");
-  await query(`UPDATE sessions SET livre = $2 WHERE jeton = $1`, [
-    hashToken(token),
-    livre,
-  ]);
-  fixerLivreRequete(livre);
-  return { ...user, livre };
+  await query(
+    `UPDATE sessions SET livre = $2, livre_declare = TRUE WHERE jeton = $1`,
+    [hashToken(token), livre]
+  );
+  fixerLivreRequete(livre, true);
+  return { ...user, livre, livresDeclares: true };
 }

@@ -91,6 +91,7 @@ export async function GET(req: Request) {
     outcome = await loginOrRegisterWithGoogle(profile, {
       setCookie: !native,
       clientCategorie,
+      livresDeclares: native ? state.livres === true : true,
     });
   } catch (e) {
     console.error("[google/callback]", e);

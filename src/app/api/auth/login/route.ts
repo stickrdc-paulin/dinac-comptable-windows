@@ -22,6 +22,7 @@ export async function POST(req: Request) {
   const outcome = await loginWithPassword(loginName, password, {
     setCookie: !native,
     clientCategorie,
+    livresDeclares: body?.livres === true || body?.livres === "true",
   });
 
   if (!outcome.ok) {

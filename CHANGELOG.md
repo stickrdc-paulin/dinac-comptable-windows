@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.128 — 24 déc. 2026
+- Un client ancien, sans livre déclaré, n’écrit que dans le livre d’exercice. Le livre réel n’accepte une écriture que d’une session réelle explicitement sur le livre réel.
+- Les comptes démo restent en exercice seulement, y compris lorsque la session vient de Windows ou d’Android.
+- Windows et Android à jour déclarent le livre. Un compte réel y voit « S’exercer en démo » et « Écritures réelles », comme le web.
+- Web. Part de la 0.1.127. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
 ### 0.1.127 — 24 déc. 2026
 - Le livre réel commence vierge : aucune écriture, aucun solde, aucun projet prérempli. PRJ-DN03 n’y apparaît pas.
 - Toutes les données déjà présentes, y compris la pièce 290888 à 1 000,00 USD et les exercices 2025 et 2026, restent dans le livre d’exercice. Rien n’est supprimé.
@@ -752,6 +758,11 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.100 — 24 déc. 2026
+- La connexion déclare le livre. Un compte réel voit « S’exercer en démo » et « Écritures réelles ». Un compte démo reste en exercice.
+- Sans livre déclaré, le serveur n’écrit que dans le livre d’exercice. Les libellés des boutons sont conservés.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.99 — 24 déc. 2026
 - Même choix de livre que le web : pastille du livre, « S’exercer en démo » et « Écritures réelles » pour un compte réel. Un compte démo reste en exercice.
 - Le changement de livre envoie la file locale, puis recharge les données du livre choisi. Hors ligne, le livre ne change pas.
@@ -881,6 +892,11 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.100 — 24 déc. 2026
+- La connexion déclare le livre. Un compte réel voit « S’exercer en démo » et « Écritures réelles ». Un compte démo reste en exercice.
+- Sans livre déclaré, le serveur n’écrit que dans le livre d’exercice. Les libellés des boutons sont conservés.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.99 — 24 déc. 2026
 - Même choix de livre que le web : pastille du livre, « S’exercer en démo » et « Écritures réelles » pour un compte réel. Un compte démo reste en exercice.

@@ -3,6 +3,8 @@
  * Les comptes démo restent dans le livre d’exercice.
  * Un compte réel arrive sur le livre réel, vierge au départ, et peut basculer en démo.
  * Les données déjà en base restent dans le livre d’exercice.
+ * Un client natif qui ne déclare pas le livre n’écrit que dans le livre d’exercice.
+ * Le livre réel n’accepte une écriture que d’une session réelle explicitement sur le livre réel.
  */
 
 export type LivreCode = "exercice" | "reel";
@@ -85,4 +87,83 @@ export function projetAppartientAuLivre(
   livre: LivreCode
 ): boolean {
   return livreDuCodeProjet(code) === livre;
+}
+
+/** En-tête envoyé par Windows et Android à jour. Un client ancien ne l’envoie pas. */
+export const ENTETE_LIVRES = "x-dinac-livres";
+
+export const MESSAGE_LIVRE_REEL_REFUSE =
+  "Le livre réel n’accepte une écriture que d’une session réelle explicitement sur le livre réel.";
+
+export function clientDeclareLivres(raw: unknown): boolean {
+  if (raw === true || raw === 1) return true;
+  const v = String(raw ?? "")
+    .trim()
+    .toLowerCase();
+  return v === "1" || v === "true" || v === "oui" || v === "yes";
+}
+
+export function estClientNatif(categorie: string | null | undefined): boolean {
+  const c = String(categorie || "")
+    .trim()
+    .toLowerCase();
+  return (
+    c === "windows" ||
+    c === "android" ||
+    c === "desktop" ||
+    c === "mobile" ||
+    c === "ios"
+  );
+}
+
+/**
+ * Livre réellement utilisé pour la session.
+ * Compte démo : exercice.
+ * Client natif sans livre déclaré : exercice, même si la session porte « reel ».
+ * Sinon : le livre autorisé pour le compte.
+ */
+export function livreEffectifSession(opts: {
+  login: string | null | undefined;
+  livreSession: unknown;
+  clientCategorie?: string | null;
+  livresDeclares: boolean;
+}): LivreCode {
+  if (estLoginDemo(opts.login)) return LIVRE_EXERCICE;
+  if (estClientNatif(opts.clientCategorie) && !opts.livresDeclares) {
+    return LIVRE_EXERCICE;
+  }
+  return livreAutorisePourLogin(opts.login, opts.livreSession);
+}
+
+/** Le livre réel n’accepte une écriture que d’une session réelle explicitement dessus. */
+export function peutEcrireDansLivreReel(opts: {
+  login: string | null | undefined;
+  livre: LivreCode;
+  livresDeclares: boolean;
+  clientCategorie?: string | null;
+}): boolean {
+  if (estLoginDemo(opts.login)) return false;
+  if (estClientNatif(opts.clientCategorie) && !opts.livresDeclares) return false;
+  if (!opts.livresDeclares) return false;
+  return opts.livre === LIVRE_REEL;
+}
+
+/**
+ * Refuse une écriture demandée dans le livre réel
+ * quand la session n’est pas une session réelle explicitement sur ce livre.
+ * Sans livre demandé, l’écriture suit le livre effectif (exercice pour un client ancien).
+ */
+export function refusEcritureLivreDemande(
+  session: {
+    login: string | null | undefined;
+    livre: LivreCode;
+    livresDeclares: boolean;
+    clientCategorie?: string | null;
+  },
+  livreDemande: unknown
+): string | null {
+  const voulu = normaliserLivre(livreDemande);
+  if (voulu !== LIVRE_REEL) return null;
+  if (peutEcrireDansLivreReel(session)) return null;
+  return MESSAGE_LIVRE_REEL_REFUSE;
 }
