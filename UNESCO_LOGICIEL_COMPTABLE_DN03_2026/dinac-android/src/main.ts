@@ -857,11 +857,10 @@ function moduleBody(): string {
         : `<p class="hint">Aucune porte ouverte.</p>`;
     const axeOpts = (type: string) => {
       const liste = (s.axes || []).filter((a: any) => a.type_axe === type);
-      const unique = liste.length === 1 ? liste[0].id : "";
       return liste
         .map(
           (a: any) =>
-            `<option value="${esc(a.id)}"${a.id === unique ? " selected" : ""}>${esc(a.code)} — ${esc(a.libelle)}</option>`
+            `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`
         )
         .join("");
     };

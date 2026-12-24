@@ -196,19 +196,46 @@ test("ouvrir l’exercice suivant dans un livre laisse l’autre livre ouvert", 
       `SELECT id::text AS id FROM exercices WHERE code = '2026'`
     );
     await prep.query(
-      `INSERT INTO journaux (code, libelle, type_journal)
-       VALUES ('BQ', 'Banque', 'BANQUE')
-       ON CONFLICT (code) DO NOTHING`
+      `INSERT INTO journaux (code, libelle, type_journal, livre)
+       SELECT 'BQ', 'Banque', 'BANQUE', 'exercice'
+       WHERE NOT EXISTS (
+         SELECT 1 FROM journaux WHERE code = 'BQ' AND livre = 'exercice'
+       )`
     );
-    const journal = await prep.query(`SELECT id::text AS id FROM journaux WHERE code = 'BQ'`);
+    await prep.query(
+      `INSERT INTO journaux (code, libelle, type_journal, livre)
+       SELECT j.code, j.libelle, j.type_journal, 'reel'
+       FROM journaux j
+       WHERE j.livre = 'exercice'
+         AND NOT EXISTS (
+           SELECT 1 FROM journaux r WHERE r.code = j.code AND r.livre = 'reel'
+         )`
+    );
+    await prep.query(
+      `INSERT INTO comptes (
+         numero, libelle, classe, type_compte, sens_solde, actif,
+         referentiel, autorise_saisie, compte_systeme, devise, livre
+       )
+       SELECT c.numero, c.libelle, c.classe, c.type_compte, c.sens_solde, c.actif,
+              c.referentiel, c.autorise_saisie, c.compte_systeme, c.devise, 'reel'
+       FROM comptes c
+       WHERE c.livre = 'exercice'
+         AND NOT EXISTS (
+           SELECT 1 FROM comptes r WHERE r.numero = c.numero AND r.livre = 'reel'
+         )`
+    );
+    const journal = await prep.query(
+      `SELECT id::text AS id FROM journaux WHERE code = 'BQ' AND livre = 'exercice'`
+    );
     const debit = await prep.query(
       `SELECT id::text AS id FROM comptes
        WHERE classe = 5 AND autorise_saisie = TRUE AND actif = TRUE
+         AND livre = 'exercice'
        ORDER BY numero LIMIT 1`
     );
     const credit = await prep.query(
       `SELECT id::text AS id FROM comptes
-       WHERE numero IN ('162000', '101000') AND actif = TRUE
+       WHERE numero IN ('162000', '101000') AND actif = TRUE AND livre = 'exercice'
        ORDER BY CASE WHEN numero = '162000' THEN 0 ELSE 1 END
        LIMIT 1`
     );
@@ -232,18 +259,44 @@ test("ouvrir l’exercice suivant dans un livre laisse l’autre livre ouvert", 
        RETURNING id::text AS id`
     );
     await prep.query(
+      `INSERT INTO axes_analytiques (code, libelle, type_axe, livre, actif)
+       SELECT 'BAIL-DINAC', 'DINAC', 'bailleur', 'reel', TRUE
+       WHERE NOT EXISTS (
+         SELECT 1 FROM axes_analytiques
+         WHERE code = 'BAIL-DINAC' AND livre = 'reel'
+       )`
+    );
+    await prep.query(
       `INSERT INTO projet_bailleurs (axe_projet_id, axe_bailleur_id)
        SELECT $1::uuid, b.id
        FROM axes_analytiques b
-       WHERE b.code = 'BAIL-DINAC' AND b.type_axe = 'bailleur'
+       WHERE b.code = 'BAIL-DINAC' AND b.type_axe = 'bailleur' AND b.livre = 'reel'
        ON CONFLICT DO NOTHING`,
       [projetReel.rows[0].id]
     );
+    const journalReel = await prep.query(
+      `SELECT id::text AS id FROM journaux WHERE code = 'BQ' AND livre = 'reel'`
+    );
+    const debitReel = await prep.query(
+      `SELECT id::text AS id FROM comptes
+       WHERE numero = (SELECT numero FROM comptes WHERE id = $1)
+         AND livre = 'reel'`,
+      [debit.rows[0].id]
+    );
+    const creditReel = await prep.query(
+      `SELECT id::text AS id FROM comptes
+       WHERE numero = (SELECT numero FROM comptes WHERE id = $1)
+         AND livre = 'reel'`,
+      [credit.rows[0].id]
+    );
+    assert.ok(journalReel.rows[0]?.id);
+    assert.ok(debitReel.rows[0]?.id);
+    assert.ok(creditReel.rows[0]?.id);
     await insererPiece(prep, {
       exerciceId: exercice.rows[0].id,
-      journalId: journal.rows[0].id,
-      debitId: debit.rows[0].id,
-      creditId: credit.rows[0].id,
+      journalId: journalReel.rows[0].id,
+      debitId: debitReel.rows[0].id,
+      creditId: creditReel.rows[0].id,
       utilisateurId,
       livre: "reel",
       piece: "RE-2026",
@@ -319,19 +372,22 @@ test("ouvrir l’exercice suivant dans un livre laisse l’autre livre ouvert", 
   }
 
   const { livreAls } = await import("./livres-contexte.ts");
-  const etatReel = await livreAls.run({ bypass: false, livre: "reel" }, () =>
-    lireEtatClotureExercice("2026")
+  const etatReel = await livreAls.run(
+    { bypass: false, livre: "reel", declare: true },
+    () => lireEtatClotureExercice("2026")
   );
   assert.equal(etatReel.exerciceSuivant?.existe, true);
   assert.equal(etatReel.exerciceSuivant?.cloture, false);
   assert.equal(etatReel.exerciceSuivant?.reportsEnregistres, false);
 
-  const ouvertReel = await livreAls.run({ bypass: false, livre: "reel" }, () =>
-    ouvrirExerciceSuivantAvecReports({
-      utilisateurId,
-      confirmation: "reporter à-nouveau 2026 vers 2027",
-      exerciceCode: "2026",
-    })
+  const ouvertReel = await livreAls.run(
+    { bypass: false, livre: "reel", declare: true },
+    () =>
+      ouvrirExerciceSuivantAvecReports({
+        utilisateurId,
+        confirmation: "reporter à-nouveau 2026 vers 2027",
+        exerciceCode: "2026",
+      })
   );
   assert.equal(ouvertReel.exerciceSuivant.code, "2027");
 

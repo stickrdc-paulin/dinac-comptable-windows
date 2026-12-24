@@ -70,18 +70,23 @@ ALTER TABLE ecritures
   ADD COLUMN IF NOT EXISTS piece_jointe_chemin TEXT;
 
 INSERT INTO journaux (code, libelle, type_journal)
-VALUES ('MM', 'Mobile Money', 'MOBILE_MONEY')
-ON CONFLICT (code) DO UPDATE SET
-  libelle = EXCLUDED.libelle,
-  type_journal = EXCLUDED.type_journal;
+SELECT 'MM', 'Mobile Money', 'MOBILE_MONEY'
+WHERE NOT EXISTS (SELECT 1 FROM journaux WHERE code = 'MM');
+UPDATE journaux
+SET libelle = 'Mobile Money', type_journal = 'MOBILE_MONEY'
+WHERE code = 'MM';
 
 INSERT INTO axes_analytiques (code, libelle, type_axe)
-VALUES
+SELECT v.code, v.libelle, v.type_axe
+FROM (VALUES
   ('PRJ-DN03', 'Projet logiciel comptable DINAC', 'projet'),
   ('FDS-UNESCO', 'Fonds UNESCO DN03', 'fonds'),
   ('BAIL-UNESCO', 'UNESCO', 'bailleur'),
   ('BAIL-DINAC', 'DINAC', 'bailleur')
-ON CONFLICT (code) DO NOTHING;
+) AS v(code, libelle, type_axe)
+WHERE NOT EXISTS (
+  SELECT 1 FROM axes_analytiques a WHERE a.code = v.code
+);
 
 ALTER TABLE rh_agents ADD COLUMN IF NOT EXISTS fonction TEXT;
 ALTER TABLE rh_agents ADD COLUMN IF NOT EXISTS departement TEXT;
@@ -376,9 +381,9 @@ ALTER TABLE exercices
   ADD COLUMN IF NOT EXISTS reports_exercice_suivant_id UUID REFERENCES exercices(id);
 
 INSERT INTO journaux (code, libelle, type_journal)
-VALUES ('AN', 'Reports à-nouveaux', 'OD')
-ON CONFLICT (code) DO UPDATE SET
-  libelle = EXCLUDED.libelle;
+SELECT 'AN', 'Reports à-nouveaux', 'OD'
+WHERE NOT EXISTS (SELECT 1 FROM journaux WHERE code = 'AN');
+UPDATE journaux SET libelle = 'Reports à-nouveaux' WHERE code = 'AN';
 
 CREATE TABLE IF NOT EXISTS modeles_ecriture (
   id              UUID PRIMARY KEY DEFAULT dinac_uuid(),

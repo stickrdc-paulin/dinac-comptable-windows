@@ -19,6 +19,12 @@ test("le schéma laisse le livre réel vierge et garde les données en exercice"
   assert.match(source, /livre_declare/);
   assert.match(source, /LIVRE_REEL_REFUSE/);
   assert.match(source, /client_categorie IN \('windows', 'android'\)/);
+  assert.match(source, /SELECT dinac_activer_rls_livre\('axes_analytiques'\)/);
+  assert.match(source, /SELECT dinac_activer_rls_livre\('comptes'\)/);
+  assert.match(source, /SELECT dinac_activer_rls_livre\('journaux'\)/);
+  assert.match(source, /SELECT dinac_activer_rls_livre\('tiers'\)/);
+  assert.match(source, /PERFORM dinac_activer_rls_livre\('rh_agents'\)/);
+  assert.doesNotMatch(source, /type_axe <> 'projet'/);
   assert.doesNotMatch(source, /mot_de_passe/);
   assert.doesNotMatch(source, /UPDATE utilisateurs/);
   assert.doesNotMatch(source, /utilisateur_projets/);

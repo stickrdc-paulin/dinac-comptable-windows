@@ -84,8 +84,8 @@ test("un client sans livre déclaré est refusé dans le livre réel et n’écr
     );
     await client.query(
       `INSERT INTO journaux (code, libelle, type_journal)
-       VALUES ('OD', 'Opérations diverses', 'OD')
-       ON CONFLICT (code) DO NOTHING`
+       SELECT 'OD', 'Opérations diverses', 'OD'
+       WHERE NOT EXISTS (SELECT 1 FROM journaux WHERE code = 'OD')`
     );
     const exercice = await client.query(
       `SELECT id::text AS id FROM exercices WHERE code = '2026'`

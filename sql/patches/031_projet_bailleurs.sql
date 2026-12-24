@@ -2,8 +2,10 @@
 -- Aucun fonds n’est inventé : seuls les axes et les liens sont posés.
 
 INSERT INTO axes_analytiques (code, libelle, type_axe)
-VALUES ('BAIL-DINAC', 'DINAC', 'bailleur')
-ON CONFLICT (code) DO NOTHING;
+SELECT 'BAIL-DINAC', 'DINAC', 'bailleur'
+WHERE NOT EXISTS (
+  SELECT 1 FROM axes_analytiques WHERE code = 'BAIL-DINAC'
+);
 
 CREATE TABLE IF NOT EXISTS projet_bailleurs (
   axe_projet_id   UUID NOT NULL REFERENCES axes_analytiques(id) ON DELETE CASCADE,

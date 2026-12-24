@@ -224,5 +224,14 @@ test("Windows et Android déclarent le livre et gardent les libellés", () => {
     assert.match(source, /Écritures réelles/);
     assert.match(source, /Compte démo · exercice seulement/);
     assert.match(source, /user\?\.livre === "reel" \? "reel" : "exercice"/);
+    assert.doesNotMatch(source, /liste\.length === 1 \? liste\[0\]\.id/);
   }
+});
+
+test("la saisie web ne présélectionne plus un fonds unique", () => {
+  const source = fs.readFileSync(
+    path.join(racine, "src/app/ecritures/EcrituresClient.tsx"),
+    "utf8"
+  );
+  assert.doesNotMatch(source, /setAxeFondsId\(\(prev\) => prev \|\| idAxeSiUnique\(axesFonds\)\)/);
 });

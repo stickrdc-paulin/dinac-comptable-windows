@@ -6,19 +6,27 @@
 INSERT INTO comptes (
   numero, libelle, classe, type_compte, sens_solde, referentiel,
   autorise_saisie, compte_systeme, actif
-) VALUES
-  ('401100', 'Fournisseurs — prestataires de services', 4, 'passif', 'crediteur', 'SYCEBNL', TRUE, TRUE, TRUE),
-  ('411000', 'Clients et usagers', 4, 'actif', 'debiteur', 'SYCEBNL', TRUE, TRUE, TRUE)
-ON CONFLICT (numero) DO UPDATE SET
-  libelle = EXCLUDED.libelle,
-  classe = EXCLUDED.classe,
-  type_compte = EXCLUDED.type_compte,
-  sens_solde = EXCLUDED.sens_solde,
+)
+SELECT v.numero, v.libelle, v.classe, v.type_compte, v.sens_solde, 'SYCEBNL', TRUE, TRUE, TRUE
+FROM (VALUES
+  ('401100', 'Fournisseurs — prestataires de services', 4, 'passif', 'crediteur'),
+  ('411000', 'Clients et usagers', 4, 'actif', 'debiteur')
+) AS v(numero, libelle, classe, type_compte, sens_solde)
+WHERE NOT EXISTS (SELECT 1 FROM comptes c WHERE c.numero = v.numero);
+UPDATE comptes SET
+  libelle = CASE numero
+    WHEN '401100' THEN 'Fournisseurs — prestataires de services'
+    ELSE 'Clients et usagers'
+  END,
+  classe = CASE numero WHEN '401100' THEN 4 ELSE 4 END,
+  type_compte = CASE numero WHEN '401100' THEN 'passif' ELSE 'actif' END,
+  sens_solde = CASE numero WHEN '401100' THEN 'crediteur' ELSE 'debiteur' END,
   referentiel = 'SYCEBNL',
   autorise_saisie = TRUE,
   compte_systeme = TRUE,
   actif = TRUE,
-  modifie_le = NOW();
+  modifie_le = NOW()
+WHERE numero IN ('401100', '411000');
 
 -- 2) Fusion 512000 → 521000 (écritures + comptes bancaires)
 DO $$
@@ -26,8 +34,8 @@ DECLARE
   id_legacy UUID;
   id_legal UUID;
 BEGIN
-  SELECT id INTO id_legacy FROM comptes WHERE numero = '512000';
-  SELECT id INTO id_legal FROM comptes WHERE numero = '521000';
+  SELECT id INTO id_legacy FROM comptes WHERE numero = '512000' LIMIT 1;
+  SELECT id INTO id_legal FROM comptes WHERE numero = '521000' LIMIT 1;
   IF id_legacy IS NOT NULL AND id_legal IS NOT NULL AND id_legacy <> id_legal THEN
     UPDATE lignes_ecriture SET compte_id = id_legal WHERE compte_id = id_legacy;
     UPDATE comptes_bancaires SET compte_id = id_legal WHERE compte_id = id_legacy;
@@ -54,15 +62,17 @@ END $$;
 INSERT INTO comptes (
   numero, libelle, classe, type_compte, sens_solde, referentiel,
   autorise_saisie, compte_systeme, actif
-) VALUES
-  ('521000', 'Banque locale', 5, 'actif', 'debiteur', 'SYCEBNL', TRUE, TRUE, TRUE)
-ON CONFLICT (numero) DO UPDATE SET
-  libelle = EXCLUDED.libelle,
+)
+SELECT '521000', 'Banque locale', 5, 'actif', 'debiteur', 'SYCEBNL', TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '521000');
+UPDATE comptes SET
+  libelle = 'Banque locale',
   referentiel = 'SYCEBNL',
   autorise_saisie = TRUE,
   compte_systeme = TRUE,
   actif = TRUE,
-  modifie_le = NOW();
+  modifie_le = NOW()
+WHERE numero = '521000';
 
 -- 3) Supprimer comptes smoke / tests hors plan (0 écriture attendu ; sinon on bloque si lignes restantes)
 DO $$

@@ -177,6 +177,18 @@ export function libelleContrepartieDepot(type: ContrepartieDepot): string {
 
 /** Garantit les comptes clés SYCEBNL manquants (ex. 101000 absents en live). */
 export async function ensureComptesTresorerieCles(creePar?: string | null) {
+  const livre = await query<{ livre: string | null }>(
+    `SELECT dinac_livre_courant() AS livre`
+  );
+  if (livre.rows[0]?.livre === "reel") {
+    await query(
+      `UPDATE comptes
+       SET libelle = 'Caisse', type_compte = 'actif', sens_solde = 'debiteur',
+           classe = 5, actif = TRUE, autorise_saisie = TRUE, modifie_le = NOW()
+       WHERE numero = '531000'`
+    );
+    return;
+  }
   const all = [
     ...COMPTES_CLES,
     ...COMPTES_PROJET_OFFICIELS.filter(
@@ -189,7 +201,7 @@ export async function ensureComptesTresorerieCles(creePar?: string | null) {
          numero, libelle, classe, type_compte, sens_solde, cree_par,
          referentiel, autorise_saisie, compte_systeme, actif, devise
        ) VALUES ($1, $2, $3, $4, $5, $6, 'SYCEBNL', TRUE, TRUE, TRUE, 'CDF')
-       ON CONFLICT (numero) DO UPDATE SET
+       ON CONFLICT (livre, numero) DO UPDATE SET
          actif = TRUE,
          autorise_saisie = CASE
            WHEN COALESCE(comptes.autorise_saisie, TRUE) = FALSE THEN FALSE

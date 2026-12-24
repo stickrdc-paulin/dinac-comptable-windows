@@ -729,8 +729,7 @@ export function EcrituresClient({
 
   useEffect(() => {
     setAxeProjetId((prev) => prev || idAxeSiUnique(axesProjet));
-    setAxeFondsId((prev) => prev || idAxeSiUnique(axesFonds));
-  }, [axesProjet, axesFonds]);
+  }, [axesProjet]);
 
   useEffect(() => {
     setAxeBailleurId((prev) => {

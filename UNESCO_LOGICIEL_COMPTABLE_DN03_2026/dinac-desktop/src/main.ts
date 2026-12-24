@@ -1343,11 +1343,10 @@ function moduleBody(): string {
     const axes = ((s as { axes?: { id: string; code: string; libelle: string; type_axe: string }[] }).axes || []);
     const axeOpts = (type: string) => {
       const liste = axes.filter((a) => a.type_axe === type);
-      const unique = liste.length === 1 ? liste[0].id : "";
       return liste
         .map(
           (a) =>
-            `<option value="${esc(a.id)}"${a.id === unique ? " selected" : ""}>${esc(a.code)} — ${esc(a.libelle)}</option>`
+            `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`
         )
         .join("");
     };
