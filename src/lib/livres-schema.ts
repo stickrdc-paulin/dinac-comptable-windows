@@ -828,8 +828,9 @@ FOR EACH ROW EXECUTE PROCEDURE dinac_stamp_livre();
 
 SELECT dinac_activer_rls_livre('exercices');
 
-CREATE OR REPLACE VIEW exercices_livre
-WITH (security_invoker = true) AS
+-- PostgreSQL 13 n’a pas security_invoker. La vue tourne avec les droits du
+-- propriétaire : le filtre ci-dessous, et non la seule RLS, isole les livres.
+CREATE OR REPLACE VIEW exercices_livre AS
 SELECT
   e.id,
   e.code,

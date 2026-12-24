@@ -221,6 +221,13 @@ test("le livre réel est vide des listes d’exercice, l’exercice reste intact
       0
     );
     assert.equal(
+      await compter(
+        app,
+        `SELECT COUNT(*)::int AS n FROM exercices_livre WHERE code = '2025'`
+      ),
+      0
+    );
+    assert.equal(
       await compter(app, `SELECT COUNT(*)::int AS n FROM taux_change`),
       0
     );
@@ -234,6 +241,13 @@ test("le livre réel est vide des listes d’exercice, l’exercice reste intact
     );
 
     await app.query(`SELECT set_config('dinac.livre', 'exercice', false)`);
+    assert.equal(
+      await compter(
+        app,
+        `SELECT COUNT(*)::int AS n FROM exercices_livre WHERE code = '2025'`
+      ),
+      1
+    );
     assert.ok((await compter(app, `SELECT COUNT(*)::int AS n FROM comptes`)) >= 1);
     assert.equal(
       await compter(app, `SELECT COUNT(*)::int AS n FROM tiers WHERE code = 'F-EX'`),

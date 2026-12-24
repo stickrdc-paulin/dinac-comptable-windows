@@ -13,6 +13,10 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.131 — 24 déc. 2026
+- La vue des exercices s’applique sur PostgreSQL 13. Le filtre du livre courant isole les jumeaux, y compris lorsque la vue s’exécute avec les droits de son propriétaire.
+- Web. Part de la 0.1.130. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
 ### 0.1.130 — 24 déc. 2026
 - Deux livres jumeaux : exercice et réel. Mêmes écrans et mêmes règles. Chaque jumeau a ses exercices, taux, paramètres RH, barème et données. Le réel part vierge.
 - Un exercice ouvert est indispensable pour ouvrir une période. Le livre réel reçoit un exercice vide de l’année civile, sans reprendre les dates d’état, les taux ni le barème d’exercice.

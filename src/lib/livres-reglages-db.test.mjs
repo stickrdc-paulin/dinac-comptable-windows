@@ -188,6 +188,18 @@ test("les réglages d’un jumeau ne changent pas l’autre, et le réel part vi
       `SELECT id, code, cloture FROM exercices WHERE cloture = FALSE`
     );
     assert.equal(exerciceReel.rows.length, 1);
+    assert.equal(
+      await compter(
+        app,
+        `SELECT COUNT(*)::int AS n FROM exercices_livre WHERE code IN ('2025', '2026') AND cloture = TRUE`
+      ),
+      0
+    );
+    const vueReel = await app.query(
+      `SELECT code FROM exercices_livre ORDER BY date_debut`
+    );
+    assert.equal(vueReel.rows.length, 1);
+    assert.notEqual(vueReel.rows[0].code, "2025");
 
     await poserLivre(app, "exercice", false);
     assert.equal(
@@ -240,6 +252,13 @@ test("les réglages d’un jumeau ne changent pas l’autre, et le réel part vi
       await compter(
         app,
         `SELECT COUNT(*)::int AS n FROM exercices WHERE cloture = TRUE`
+      ),
+      0
+    );
+    assert.equal(
+      await compter(
+        app,
+        `SELECT COUNT(*)::int AS n FROM exercices_livre WHERE code = '2025'`
       ),
       0
     );
