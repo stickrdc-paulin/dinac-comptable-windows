@@ -37,15 +37,33 @@ export function comptePasseFiltreListe(
   }
 }
 
-export function trouverCompteAtteindre<T extends { numero: string }>(
-  comptes: T[],
-  saisie: string
-): T | null {
+export function trouverCompteAtteindre<
+  T extends { numero: string; libelle?: string },
+>(comptes: T[], saisie: string): T | null {
   const q = saisie.trim();
   if (!q) return null;
   const exact = comptes.find((c) => c.numero === q);
   if (exact) return exact;
-  return comptes.find((c) => c.numero.startsWith(q)) || null;
+  const forme = q.match(/^(.*) — (\S+)$/);
+  if (forme) {
+    const parFin = comptes.find((c) => c.numero === forme[2]);
+    if (parFin) return parFin;
+    const parDebut = comptes.find((c) => c.numero === forme[1]);
+    if (parDebut) return parDebut;
+  }
+  const qn = q.toLowerCase();
+  const parLibelle = comptes.filter(
+    (c) => String(c.libelle || "").trim().toLowerCase() === qn
+  );
+  if (parLibelle.length === 1) return parLibelle[0];
+  const prefixe = comptes.find((c) => c.numero.startsWith(q));
+  if (prefixe) return prefixe;
+  const inclus = comptes.filter((c) =>
+    String(c.libelle || "")
+      .toLowerCase()
+      .includes(qn)
+  );
+  return inclus[0] || null;
 }
 
 export type SensFichePlan = "precedent" | "suivant";

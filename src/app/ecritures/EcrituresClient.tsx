@@ -132,7 +132,7 @@ function estCompteTreso(compte: Compte): boolean {
 }
 
 const MSG_RESSOURCE_AU_DEBIT =
-  "Compte ressource (classe 7, ex. 702000) : saisir au crédit, pas au débit. Encaissement bailleur : D 52 · C 162/462 ; à l’emploi D 462 · C 702.";
+  "Une ressource se saisit au crédit, pas au débit. Pour recevoir des fonds d’un projet, choisir le compte de fonds d’investissement ou de fonctionnement, puis la banque, la caisse ou le mobile money. À l’emploi, les fonds d’administration passent ensuite en produit. Le libellé officiel et le numéro restent affichés.";
 
 function DispoTresoLignes({
   actuelCdf,
@@ -1929,14 +1929,26 @@ export function EcrituresClient({
             <details>
               <summary>Rappel SYCEBNL</summary>
               <p>
-                Fonds bailleur d’un projet de développement : débit banque{" "}
-                <strong>521000</strong> / caisse <strong>571000</strong>, crédit{" "}
-                <strong>162000</strong> à <strong>164000</strong>{" "}
-                (investissements) et <strong>462000</strong> à{" "}
-                <strong>464000</strong> (administration) ; à l’emploi des
-                charges, <strong>462 → 702</strong>. Les autres ressources
-                sont des produits selon leur nature. <strong>701000</strong> et{" "}
-                <strong>751000</strong> ne reçoivent plus de fonds.
+                Recevoir des fonds d’un projet de développement. Si les fonds
+                servent aux investissements, choisir le compte{" "}
+                <strong>Fonds affectés aux investissements</strong>{" "}
+                (<strong>162000</strong> à <strong>164000</strong>). S’ils
+                servent au fonctionnement, choisir le compte{" "}
+                <strong>Fonds d’administration</strong> (<strong>462000</strong>{" "}
+                à <strong>464000</strong>). Les fonds arrivent sur{" "}
+                <strong>Banques locales</strong> (<strong>521000</strong>),{" "}
+                <strong>Caisse en monnaie nationale</strong> (
+                <strong>571000</strong>) ou{" "}
+                <strong>Monnaie électronique – téléphone portable</strong> (
+                <strong>552000</strong>). À l’emploi des charges, les fonds
+                d’administration passent en produit. Les autres ressources
+                restent des produits selon leur nature.{" "}
+                <strong>Cotisations des adhérents</strong> (
+                <strong>701000</strong>) et{" "}
+                <strong>Profits sur créances</strong> (<strong>751000</strong>)
+                ne reçoivent plus de fonds. Le gestionnaire choisit le compte
+                par son nom. Le comptable voit le libellé officiel et le
+                numéro.
               </p>
             </details>
           </div>
@@ -2223,7 +2235,13 @@ export function EcrituresClient({
               <legend>{achatCredit ? "Charge contre fournisseur" : legendLigneUnique(modeJournal)}</legend>
               <div className="saisie-grid saisie-grid-2">
                 <label>
-                  {achatCredit ? "Charge ou immobilisation" : "Compte à débiter"}
+                  {achatCredit
+                    ? "Charge ou immobilisation"
+                    : porteSaisie === "ENTREE"
+                      ? "Où arrivent les fonds"
+                      : porteSaisie === "SORTIE"
+                        ? "Banque, caisse ou mobile money"
+                        : "Compte à débiter"}
                   <CompteNumeroChamp
                     testId="compte-debit"
                     comptes={achatCredit ? comptesDebitAchat : comptesPorte}
@@ -2234,7 +2252,13 @@ export function EcrituresClient({
                   />
                 </label>
                 <label>
-                  {achatCredit ? "Compte fournisseur" : "Compte à créditer (contrepartie)"}
+                  {achatCredit
+                    ? "Compte fournisseur"
+                    : porteSaisie === "ENTREE"
+                      ? "D’où viennent les fonds"
+                      : porteSaisie === "SORTIE"
+                        ? "Ce qui est payé"
+                        : "Compte à créditer"}
                   <CompteNumeroChamp
                     testId="compte-credit"
                     comptes={achatCredit ? comptesCreditAchat : comptesPorte}
@@ -2444,15 +2468,17 @@ export function EcrituresClient({
               hidden={modeSaisie !== "change"}
               aria-hidden={modeSaisie !== "change"}
             >
-              <legend>Change USD ↔ CDF</legend>
+              <legend>Convertir des dollars et des francs</legend>
               <p className="saisie-aide">
-                Conversion dans ce journal : une pièce séparée, au taux fixé
-                par la direction. Chaque devise native équilibre. Aucun gain
-                ni perte de change.
+                Convertir sur le même compte de banque, de caisse ou de
+                mobile money, choisi par son nom. Indiquer si l’on cède des
+                dollars pour recevoir des francs, ou l’inverse. Le cours est
+                celui fixé par la direction. Cette pièce n’enregistre ni gain
+                ni perte. Le libellé officiel et le numéro restent affichés.
               </p>
               <div className="saisie-grid saisie-grid-3">
               <label>
-                Compte de trésorerie
+                Banque, caisse ou mobile money
                 <CompteNumeroChamp
                   testId="compte-change"
                   comptes={comptesTreso}
@@ -2463,7 +2489,7 @@ export function EcrituresClient({
                 />
               </label>
               <label>
-                Sens
+                Sens de la conversion
                 <select
                   value={sensChange}
                   onChange={(e) =>
@@ -2471,12 +2497,16 @@ export function EcrituresClient({
                   }
                   disabled={modeSaisie !== "change"}
                 >
-                  <option value="USD_VERS_CDF">USD → CDF (achat USD)</option>
-                  <option value="CDF_VERS_USD">CDF → USD (vente USD)</option>
+                  <option value="USD_VERS_CDF">
+                    Céder des dollars, recevoir des francs
+                  </option>
+                  <option value="CDF_VERS_USD">
+                    Céder des francs, recevoir des dollars
+                  </option>
                 </select>
               </label>
               <label>
-                Montant source
+                Montant cédé
                 <input
                   className="num"
                   inputMode="decimal"
@@ -2520,8 +2550,9 @@ export function EcrituresClient({
               {previewChange ? (
                 <div className="muted saisie-preview">
                   <p>
-                    Pièce unique · {previewChange.lignes.length} lignes · cours du jour{" "}
-                    {previewChange.tauxApplique} FC / 1 USD · équilibre en contrevaleur CDF
+                    Conversion · {previewChange.lignes.length} lignes · cours
+                    du jour {previewChange.tauxApplique} FC pour 1 USD · la
+                    pièce s’équilibre en francs. Aucun gain ni perte.
                     {Math.abs(previewChange.ecartCdf) >= 0.005
                       ? ` · écart ${formatMontantDevise(previewChange.ecartCdf, "CDF")}`
                       : ""}
@@ -2533,7 +2564,7 @@ export function EcrituresClient({
                       const m = l.debit > 0 ? l.debit : l.credit;
                       return (
                         <li key={`${l.compteId}-${i}`}>
-                          {sens} {c ? `${c.numero} ${c.libelle}` : l.compteId}{" "}
+                          {sens} {c ? libelleCompteChoix(c) : l.compteId}{" "}
                           {formatMontantDevise(m, l.devise)}
                         </li>
                       );
@@ -2576,7 +2607,7 @@ export function EcrituresClient({
               <div className="saisie-grid saisie-grid-2">
               {journalVirementInterne(journalCode) ? (
               <label>
-                Compte trésorerie d’origine
+                Banque, caisse ou mobile money d’origine
                 <CompteNumeroChamp
                   testId="compte-treso-origine"
                   comptes={comptesTreso}
@@ -2611,8 +2642,8 @@ export function EcrituresClient({
               )}
               <label>
                 {journalVirementInterne(journalCode)
-                  ? "Compte trésorerie de destination"
-                  : "Compte trésorerie"}
+                  ? "Banque, caisse ou mobile money de destination"
+                  : "Banque, caisse ou mobile money"}
                 <CompteNumeroChamp
                   testId={
                     journalVirementInterne(journalCode)
@@ -2885,8 +2916,10 @@ export function EcrituresClient({
                 </>
               ) : null}
               <p className="muted">
-                Le règlement sort dans la devise de l’obligation. Pour payer
-                dans l’autre devise, passez d’abord une écriture de change.
+                Le règlement se fait dans la devise due. Pour payer ou
+                encaisser dans l’autre devise, convertir d’abord sur la
+                banque, la caisse ou le mobile money. Le libellé officiel et
+                le numéro restent affichés.
               </p>
               {modeReglementDevise === "meme" ? null : (
               <label>
@@ -2970,10 +3003,11 @@ export function EcrituresClient({
                     règlement{" "}
                     {formatMontantDevise(previewReglement.montantUsd, "USD")} +{" "}
                     {formatMontantDevise(previewReglement.montantCdf, "CDF")} ·
-                    taux {previewReglement.tauxDirectionUsd} FC / 1 USD
+                    cours du jour {previewReglement.tauxDirectionUsd} FC pour 1
+                    USD
                     {previewReglement.ecartChangeCdf > 0
-                      ? ` · écart de change ${formatMontantDevise(previewReglement.ecartChangeCdf, "CDF")} sur 676 ou 776`
-                      : " · sans 776"}
+                      ? ` · l’écart entre le cours du jour et le coût d’origine, ${formatMontantDevise(previewReglement.ecartChangeCdf, "CDF")}, est isolé en francs sur Pertes de change financières (676000) ou Gains de change financiers (776000)`
+                      : " · le cours du jour est le même que le coût d’origine, aucun écart de change n’est isolé"}
                   </p>
                   <ul>
                     {(lignesReglementEffectives || previewReglement.lignes).map((l, i) => {
@@ -2982,7 +3016,7 @@ export function EcrituresClient({
                       const m = l.debit > 0 ? l.debit : l.credit;
                       return (
                         <li key={`${l.compteId}-${i}`}>
-                          {sens} {c ? `${c.numero} ${c.libelle}` : l.compteId}{" "}
+                          {sens} {c ? libelleCompteChoix(c) : l.compteId}{" "}
                           {formatMontantDevise(m, l.devise)}
                         </li>
                       );

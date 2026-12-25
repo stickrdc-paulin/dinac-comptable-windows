@@ -296,7 +296,7 @@ export async function POST(req: Request) {
       PIECE_REQUISE:
         "Pièce jointe obligatoire (ou motif d’absence) pour trésorerie / dépense.",
       RESSOURCE_AU_DEBIT:
-        "Compte ressource (classe 7, ex. 702000) : saisir au crédit. Encaissement bailleur : D 52 · C 162/462 ; à l’emploi D 462 · C 702.",
+        "Une ressource se saisit au crédit. Pour recevoir des fonds d’un projet, choisir le compte de fonds d’investissement ou de fonctionnement, puis la banque, la caisse ou le mobile money. À l’emploi, les fonds d’administration passent ensuite en produit.",
       PAS_OPERATION_DIVERSE:
         "Cette pièce n’est pas une opération diverse. Une opération diverse doit contenir au moins un virement interne (banque, caisse ou mobile money) et au moins une entrée ou une sortie de fonds. Une entrée ou une sortie seule se saisit dans Banque, Caisse ou Mobile Money. Un virement seul se saisit aussi dans ces journaux.",
     };

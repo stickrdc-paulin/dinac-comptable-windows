@@ -161,8 +161,8 @@ export function journalEnregistrementTreso(numeroCompte: string): "BQ" | "CA" | 
 export type PorteSaisie = "ENTREE" | "SORTIE" | "DIVERSES" | "REPORT";
 
 export const PORTES_SAISIE: { id: PorteSaisie; label: string; aide: string }[] = [
-  { id: "ENTREE", label: "Entrée", aide: "Réception de fonds. Contrepartie hors trésorerie, puis banque, caisse ou mobile money." },
-  { id: "SORTIE", label: "Sortie", aide: "Paiement. Compte à payer, puis banque, caisse ou mobile money." },
+  { id: "ENTREE", label: "Entrée", aide: "Recevoir des fonds. Choisir d’où viennent les fonds par le nom du compte, puis la banque, la caisse ou le mobile money qui les reçoit. Le libellé officiel et le numéro restent affichés." },
+  { id: "SORTIE", label: "Sortie", aide: "Régler un paiement. Choisir ce qui est payé par le nom du compte, puis la banque, la caisse ou le mobile money. Le libellé officiel et le numéro restent affichés." },
   { id: "DIVERSES", label: "Diverses", aide: "Opération diverse. Les comptes restent ceux du plan autorisé." },
   { id: "REPORT", label: "Report", aide: "Reports à-nouveaux. Réservé au Validateur." },
 ];

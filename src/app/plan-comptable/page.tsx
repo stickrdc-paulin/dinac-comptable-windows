@@ -37,9 +37,12 @@ export default async function PlanComptablePage() {
     <AppFrame>
       <h1>Plan SYCEBNL</h1>
       <p className="page-sub">
-        Référentiel OHADA SYCEBNL — arbre de l’Acte uniforme. Un sous-compte
-        peut seulement prolonger un compte officiel. Un numéro de compte porte
-        USD et CDF ; la devise de la ligne décide. Le change reste sur la trésorerie.
+        Le plan officiel SYCEBNL liste chaque compte par son nom. Un compte
+        nouveau peut seulement prolonger un compte de cette liste. Chaque
+        compte porte les dollars et les francs. La conversion se fait seulement
+        sur la banque, la caisse ou le mobile money. Pour retrouver un compte,
+        taper son nom ou son numéro. Le libellé officiel et le numéro restent
+        affichés.
       </p>
       <PlanComptableClient
         initial={res.rows}

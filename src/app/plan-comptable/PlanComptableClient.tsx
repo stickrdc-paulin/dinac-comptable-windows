@@ -150,7 +150,7 @@ export function PlanComptableClient({
   function atteindreCompte() {
     const trouve = trouverCompteAtteindre(comptes, atteindreDraft);
     if (!trouve) {
-      setErreur("Aucun compte de ce numéro.");
+      setErreur("Aucun compte de ce nom ni de ce numéro.");
       setFicheId(null);
       return;
     }
@@ -417,9 +417,11 @@ export function PlanComptableClient({
         <form className="panel" onSubmit={creer}>
           <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Nouveau compte</h2>
           <p className="muted" style={{ marginTop: 0 }}>
-            Un numéro de compte porte USD et CDF. La devise de la ligne
-            décide. Pas de sous-comptes séparés. Le change reste sur la
-            trésorerie.
+            Un compte porte les dollars et les francs. La devise de la
+            ligne décide. Un compte nouveau prolonge un compte officiel, sans
+            séparer les devises. La conversion se fait seulement sur la
+            banque, la caisse ou le mobile money. Le libellé officiel et le
+            numéro restent ceux du plan.
           </p>
           <div className="grid-form">
             <label>
@@ -526,7 +528,7 @@ export function PlanComptableClient({
               type="search"
               value={filtrePlan}
               onChange={(e) => setFiltrePlan(e.target.value)}
-              placeholder="Numéro ou libellé"
+              placeholder="Nom ou numéro"
             />
           </label>
           <label>
@@ -572,7 +574,7 @@ export function PlanComptableClient({
                   atteindreCompte();
                 }
               }}
-              placeholder="521000"
+              placeholder="Nom ou numéro, ex. Banques locales"
               autoComplete="off"
             />
           </label>

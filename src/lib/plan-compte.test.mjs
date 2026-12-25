@@ -41,6 +41,19 @@ test("atteindre un compte par numéro exact ou début", () => {
   assert.equal(trouverCompteAtteindre(comptes, "999"), null);
 });
 
+test("atteindre un compte par son nom officiel", () => {
+  const comptes = [
+    { numero: "401000", libelle: "Fournisseurs, dettes en compte" },
+    { numero: "521000", libelle: "Banques locales" },
+  ];
+  assert.equal(trouverCompteAtteindre(comptes, "Banques locales")?.numero, "521000");
+  assert.equal(
+    trouverCompteAtteindre(comptes, "Banques locales — 521000")?.numero,
+    "521000"
+  );
+  assert.equal(trouverCompteAtteindre(comptes, "banques")?.numero, "521000");
+});
+
 test("fiche Sage : compte précédent et suivant", () => {
   const comptes = [{ id: "a" }, { id: "b" }, { id: "c" }];
   assert.equal(compteVoisinFiche(comptes, "b", "precedent")?.id, "a");

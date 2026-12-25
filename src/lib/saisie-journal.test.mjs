@@ -22,6 +22,7 @@ import {
   idAxeSiUnique,
   comptesDontNumeroCommence,
   resoudreCompteParNumero,
+  resoudreCompteParSaisie,
   montreSensReglementPiece,
   prefixeTresoJournal,
   journalEnregistrementTreso,
@@ -244,6 +245,22 @@ test("le numéro de compte se tape, comme en saisie Sage", () => {
   assert.equal(comptesDontNumeroCommence(comptes, "52")[0]?.numero, "521000");
 });
 
+test("le nom officiel retrouve le compte, sans connaître le numéro", () => {
+  const comptes = [
+    { id: "f", numero: "401000", libelle: "Fournisseurs" },
+    { id: "b", numero: "521000", libelle: "Banques locales" },
+    { id: "i", numero: "162000", libelle: "Fonds affectés aux investissements du projet de développement - bailleurs de fonds" },
+  ];
+  assert.equal(resoudreCompteParSaisie(comptes, "Banques locales")?.id, "b");
+  assert.equal(
+    resoudreCompteParSaisie(comptes, "Banques locales — 521000")?.id,
+    "b"
+  );
+  assert.equal(resoudreCompteParSaisie(comptes, "521000")?.id, "b");
+  assert.equal(comptesDontNumeroCommence(comptes, "fonds")[0]?.numero, "162000");
+  assert.equal(resoudreCompteParSaisie(comptes, "Banque"), null);
+});
+
 test("Paiement et Encaissement n’affichent plus le sens déjà choisi", () => {
   assert.equal(montreSensReglementPiece("BQ", "paiement"), false);
   assert.equal(montreSensReglementPiece("BQ", "encaissement"), false);
@@ -262,20 +279,20 @@ test("le sens choisi s’applique dans le journal ouvert", () => {
 
 test("Choix des comptes suit Entrées et Sorties", () => {
   const entrees = libellesChoixComptes("BQ", "ENCAISSEMENT");
-  assert.equal(entrees.legend, "Choix des comptes — réception de fonds");
-  assert.equal(entrees.compteContrepartie, "Compte de contrepartie");
+  assert.equal(entrees.legend, "Recevoir des fonds");
+  assert.equal(entrees.compteContrepartie, "D’où viennent les fonds");
   assert.equal(entrees.montant, "Montant reçu");
   assert.equal(entrees.comment, "Comment recevoir");
   assert.doesNotMatch(entrees.aide, /paiement|payer|régler/i);
   const sorties = libellesChoixComptes("CA", "PAIEMENT");
-  assert.equal(sorties.legend, "Choix des comptes — sortie de fonds");
-  assert.equal(sorties.compteContrepartie, "Compte à payer");
-  assert.equal(sorties.montant, "Montant de la sortie");
+  assert.equal(sorties.legend, "Régler un paiement");
+  assert.equal(sorties.compteContrepartie, "Ce qui est payé");
+  assert.equal(sorties.montant, "Montant payé");
   assert.equal(sorties.comment, "Comment payer");
   const odPaiement = libellesChoixComptes("OD", "PAIEMENT");
-  assert.equal(odPaiement.compteContrepartie, "Compte à payer");
+  assert.equal(odPaiement.compteContrepartie, "Ce qui est payé");
   const odReception = libellesChoixComptes("OD", "ENCAISSEMENT");
-  assert.equal(odReception.compteContrepartie, "Compte de contrepartie");
+  assert.equal(odReception.compteContrepartie, "D’où viennent les fonds");
   const internes = libellesChoixComptes("TR", "PAIEMENT");
   assert.equal(internes.legend, "Virement interne — origine et destination");
 });

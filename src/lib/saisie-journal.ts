@@ -12,12 +12,12 @@ export const PORTES_SAISIE = [
   {
     id: "SORTIE",
     label: "Sortie",
-    aide: "Paiement. Compte à payer, puis banque, caisse ou mobile money.",
+    aide: "Régler un paiement. Choisir ce qui est payé par le nom du compte, puis la banque, la caisse ou le mobile money. Le libellé officiel et le numéro restent affichés.",
   },
   {
     id: "ENTREE",
     label: "Entrée",
-    aide: "Réception de fonds. Contrepartie hors trésorerie, puis banque, caisse ou mobile money.",
+    aide: "Recevoir des fonds. Choisir d’où viennent les fonds par le nom du compte, puis la banque, la caisse ou le mobile money qui les reçoit. Le libellé officiel et le numéro restent affichés.",
   },
   {
     id: "DIVERSES",
@@ -234,9 +234,9 @@ export type ModeJournal =
 
 export const MODES_JOURNAL: { id: ModeJournal; label: string }[] = [
   { id: "reglement", label: "Choix des comptes" },
-  { id: "paiement", label: "Paiement" },
-  { id: "encaissement", label: "Encaissement" },
-  { id: "change", label: "Change USD↔CDF" },
+  { id: "paiement", label: "Régler" },
+  { id: "encaissement", label: "Recevoir des fonds" },
+  { id: "change", label: "Convertir dollars et francs" },
   { id: "od", label: "OD" },
   { id: "cloture", label: "Clôture" },
   { id: "simple", label: "Ligne unique" },
@@ -533,37 +533,37 @@ export function libellesChoixComptes(
   const reception = sensReglementEffectif(code, sensOd) === "ENCAISSEMENT";
   if (reception) {
     return {
-      legend: "Choix des comptes — réception de fonds",
+      legend: "Recevoir des fonds",
       aide: journalOdMouvementsMixtes(code)
-        ? "Réception de fonds. Une opération diverse doit aussi contenir un virement interne, banque, caisse ou mobile money. Sinon, utilisez Banque, Caisse ou Mobile Money. USD, CDF ou mixte, au taux direction. Ajouter une ligne pour le virement interne."
-        : "Compte de contrepartie, montant, puis enregistrer. USD et CDF restent séparés.",
-      compteContrepartie: "Compte de contrepartie",
+        ? "Recevoir des fonds. Une opération diverse doit aussi contenir un virement interne, banque, caisse ou mobile money. Sinon, utilisez Banque, Caisse ou Mobile Money. Dollars, francs, ou les deux, au cours fixé par la direction. Ajouter une ligne pour le virement interne. Le libellé officiel et le numéro restent affichés."
+        : "Choisir d’où viennent les fonds par le nom du compte, indiquer le montant, puis enregistrer. Dollars et francs restent séparés. Le libellé officiel et le numéro restent affichés.",
+      compteContrepartie: "D’où viennent les fonds",
       montant: "Montant reçu",
       devise: "Devise de la réception",
       comment: "Comment recevoir",
-      autreContrepartie: "Autre contrepartie",
-      autreTreso: "Autre compte trésorerie",
+      autreContrepartie: "Autre origine des fonds",
+      autreTreso: "Autre compte de banque, caisse ou mobile money",
       incomplet:
-        "Choix des comptes incomplet : compte de contrepartie, trésorerie, montant, et taux direction.",
+        "Réception incomplète : origine des fonds, banque, caisse ou mobile money, montant, et cours fixé par la direction.",
       avantLigne:
-        "Compléter le compte de contrepartie, la trésorerie et le montant avant d’ajouter une ligne.",
+        "Compléter l’origine des fonds, la banque, la caisse ou le mobile money, et le montant avant d’ajouter une ligne.",
     };
   }
   return {
-    legend: "Choix des comptes — sortie de fonds",
+    legend: "Régler un paiement",
     aide: journalOdMouvementsMixtes(code)
-      ? "Sortie de fonds. Une opération diverse doit aussi contenir un virement interne, banque, caisse ou mobile money. Sinon, utilisez Sorties de trésorerie. USD, CDF ou mixte, au taux direction. Ajouter une ligne pour le virement interne."
-      : "Compte à payer, montant, puis enregistrer. USD et CDF restent séparés.",
-    compteContrepartie: "Compte à payer",
-    montant: "Montant de la sortie",
-    devise: "Devise de la sortie",
+      ? "Régler un paiement. Une opération diverse doit aussi contenir un virement interne, banque, caisse ou mobile money. Sinon, utilisez Sorties de trésorerie. Dollars, francs, ou les deux, au cours fixé par la direction. Ajouter une ligne pour le virement interne. Le libellé officiel et le numéro restent affichés."
+      : "Choisir ce qui est payé par le nom du compte, indiquer le montant, puis enregistrer. Dollars et francs restent séparés. Le libellé officiel et le numéro restent affichés.",
+    compteContrepartie: "Ce qui est payé",
+    montant: "Montant payé",
+    devise: "Devise du paiement",
     comment: "Comment payer",
-    autreContrepartie: "Autre bénéficiaire",
+    autreContrepartie: "Autre paiement",
     autreTreso: "Autre source de fonds",
     incomplet:
-      "Choix des comptes incomplet : compte à payer, trésorerie, montant, et taux direction.",
+      "Paiement incomplet : ce qui est payé, banque, caisse ou mobile money, montant, et cours fixé par la direction.",
     avantLigne:
-      "Compléter le compte à payer, la trésorerie et le montant avant d’ajouter une ligne.",
+      "Compléter ce qui est payé, la banque, la caisse ou le mobile money, et le montant avant d’ajouter une ligne.",
   };
 }
 
@@ -582,6 +582,29 @@ export function resoudreCompteParNumero<T extends { id: string; numero: string }
   return comptes.find((c) => c.numero === q) || null;
 }
 
+/** Nom officiel, numéro, ou les deux affichés ensemble. Un nom partagé n’est retenu que s’il est unique. */
+export function resoudreCompteParSaisie<
+  T extends { id: string; numero: string; libelle: string },
+>(comptes: T[], saisie: string): T | null {
+  const q = saisie.trim();
+  if (!q) return null;
+  const parNumero = resoudreCompteParNumero(comptes, q);
+  if (parNumero) return parNumero;
+  const forme = q.match(/^(.*) — (\S+)$/);
+  if (forme) {
+    const parFin = comptes.find((c) => c.numero === forme[2]);
+    if (parFin) return parFin;
+    const parDebut = comptes.find((c) => c.numero === forme[1]);
+    if (parDebut) return parDebut;
+  }
+  const qn = q.toLowerCase();
+  const parLibelle = comptes.filter(
+    (c) => c.libelle.trim().toLowerCase() === qn
+  );
+  if (parLibelle.length === 1) return parLibelle[0];
+  return null;
+}
+
 export function comptesDontNumeroCommence<
   T extends { numero: string; libelle: string },
 >(comptes: T[], saisie: string): T[] {
@@ -590,7 +613,8 @@ export function comptesDontNumeroCommence<
   return comptes.filter(
     (c) =>
       c.numero.toLowerCase().startsWith(q) ||
-      c.libelle.toLowerCase().includes(q)
+      c.libelle.toLowerCase().includes(q) ||
+      `${c.libelle} — ${c.numero}`.toLowerCase().includes(q)
   );
 }
 

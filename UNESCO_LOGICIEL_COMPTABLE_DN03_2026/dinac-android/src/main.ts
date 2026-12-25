@@ -369,8 +369,21 @@ function comptePasseListePlan(actif: boolean | undefined, filtre: "tous" | "acti
 
 function idCompteDepuisSaisie(valeur: string) {
   const q = String(valeur || "").trim();
-  const comptes = (snap?.comptes || []) as { id: string; numero: string }[];
-  return comptes.find((c) => c.id === q)?.id || comptes.find((c) => c.numero === q)?.id || "";
+  const comptes = (snap?.comptes || []) as { id: string; numero: string; libelle?: string }[];
+  const parId = comptes.find((c) => c.id === q);
+  if (parId) return parId.id;
+  const parNumero = comptes.find((c) => c.numero === q);
+  if (parNumero) return parNumero.id;
+  const forme = q.match(/^(.*) — (\S+)$/);
+  if (forme) {
+    const parFin = comptes.find((c) => c.numero === forme[2]);
+    if (parFin) return parFin.id;
+    const parDebut = comptes.find((c) => c.numero === forme[1]);
+    if (parDebut) return parDebut.id;
+  }
+  const qn = q.toLowerCase();
+  const parLibelle = comptes.filter((c) => String(c.libelle || "").trim().toLowerCase() === qn);
+  return parLibelle.length === 1 ? parLibelle[0].id : "";
 }
 
 function datalistNumerosComptes(id: string, porte = "", filtreAchat: "" | "debit" | "credit" = "") {
@@ -387,7 +400,7 @@ function datalistNumerosComptes(id: string, porte = "", filtreAchat: "" | "debit
       if (filtreAchat === "credit") return compteFournisseurAchat(c);
       return !porte || porte === "ACHAT" || compteAutorisePorte(c, porte);
     })
-    .map((c) => `<option value="${esc(c.numero)}">${esc(c.libelle)}</option>`)
+    .map((c) => `<option value="${esc(c.libelle)} — ${esc(c.numero)}">${esc(c.numero)}</option>`)
     .join("");
   return `<datalist id="${id}">${opts}</datalist>`;
 }
@@ -691,7 +704,7 @@ function moduleBody(): string {
 
   if (moduleId === "plan") {
     return `<h2>Plan SYCEBNL</h2>
-      <p class="hint">Plan OHADA SYCEBNL. L’arbre de l’Acte uniforme fait foi. Un sous-compte prolonge un compte officiel. Un numéro porte CDF et USD. Interroger ouvre le grand livre du compte.</p>
+      <p class="hint">Le plan officiel OHADA SYCEBNL liste chaque compte par son nom. Un compte nouveau prolonge un compte de cette liste. Chaque compte porte les francs et les dollars. Pour retrouver un compte, taper son nom ou son numéro. Le libellé officiel et le numéro restent affichés. Interroger ouvre le grand livre du compte.</p>
       <label>Liste
         <select id="filtre-liste-plan">
           <option value="tous"${filtreListePlan === "tous" ? " selected" : ""}>Tous les comptes</option>
@@ -700,7 +713,7 @@ function moduleBody(): string {
         </select>
       </label>
       <label>Atteindre un compte</label>
-      <input id="atteindre-compte" placeholder="521000" autocomplete="off" />
+      <input id="atteindre-compte" placeholder="Nom ou numéro, ex. Banques locales" autocomplete="off" />
       <button type="button" class="secondary" id="btn-atteindre-compte">Atteindre</button>
       ${(() => {
         const fiche = (s.comptes || []).find((c: any) => c.id === ficheCompteId);
@@ -931,11 +944,11 @@ function moduleBody(): string {
         <p class="hint" id="saisie-bailleur-hint"></p>
         <p class="hint">${
           peutEcrireDirect
-            ? "Compte, contrepartie, somme, puis Écrire dans les livres ou Placer au brouillard. CDF et USD restent séparés."
-            : "Compte, contrepartie, somme, puis Placer au brouillard. CDF et USD restent séparés."
+            ? "Choisir le compte par son nom, indiquer la somme, puis Écrire dans les livres ou Placer au brouillard. Le libellé officiel et le numéro restent affichés. CDF et USD restent séparés."
+            : "Choisir le compte par son nom, indiquer la somme, puis Placer au brouillard. Le libellé officiel et le numéro restent affichés. CDF et USD restent séparés."
         }</p>
-        <label>${journalPorteSaisie === "ACHAT" ? "Charge ou immobilisation" : "Compte D"}</label>
-        <input id="c1" list="${journalPorteSaisie === "ACHAT" ? "dl-comptes-achat-debit" : "dl-comptes-saisie"}" placeholder="Numéro de compte" autocomplete="off" />
+        <label>${journalPorteSaisie === "ACHAT" ? "Charge ou immobilisation" : journalPorteSaisie === "ENTREE" ? "Où arrivent les fonds" : journalPorteSaisie === "SORTIE" ? "Banque, caisse ou mobile money" : "Compte à débiter"}</label>
+        <input id="c1" list="${journalPorteSaisie === "ACHAT" ? "dl-comptes-achat-debit" : "dl-comptes-saisie"}" placeholder="Nom ou numéro du compte" autocomplete="off" />
         ${
           journalPorteSaisie === "ACHAT"
             ? `${datalistNumerosComptes("dl-comptes-achat-debit", "ACHAT", "debit")}${datalistNumerosComptes("dl-comptes-achat-credit", "ACHAT", "credit")}`
@@ -943,8 +956,8 @@ function moduleBody(): string {
         }
         <label>Débit</label>
         <input id="d1" type="number" step="0.01" value="0" />
-        <label>${journalPorteSaisie === "ACHAT" ? "Compte fournisseur" : "Compte C"}</label>
-        <input id="c2" list="${journalPorteSaisie === "ACHAT" ? "dl-comptes-achat-credit" : "dl-comptes-saisie"}" placeholder="Numéro de compte" autocomplete="off" />
+        <label>${journalPorteSaisie === "ACHAT" ? "Compte fournisseur" : journalPorteSaisie === "ENTREE" ? "D’où viennent les fonds" : journalPorteSaisie === "SORTIE" ? "Ce qui est payé" : "Compte à créditer"}</label>
+        <input id="c2" list="${journalPorteSaisie === "ACHAT" ? "dl-comptes-achat-credit" : "dl-comptes-saisie"}" placeholder="Nom ou numéro du compte" autocomplete="off" />
         <label>Crédit</label>
         <input id="c2amt" type="number" step="0.01" value="0" />
         <label>Devise</label>
@@ -2157,8 +2170,17 @@ function renderApp() {
   });
   const atteindrePlan = () => {
     const saisie = (document.getElementById("atteindre-compte") as HTMLInputElement | null)?.value.trim() || "";
-    const comptes = (snap?.comptes || []) as { id: string; numero: string }[];
-    const trouve = comptes.find((c) => c.numero === saisie) || comptes.find((c) => saisie && c.numero.startsWith(saisie));
+    const comptes = (snap?.comptes || []) as { id: string; numero: string; libelle?: string }[];
+    const forme = saisie.match(/^(.*) — (\S+)$/);
+    const qn = saisie.toLowerCase();
+    const parLibelle = comptes.filter((c) => String(c.libelle || "").trim().toLowerCase() === qn);
+    const inclus = comptes.filter((c) => String(c.libelle || "").toLowerCase().includes(qn));
+    const trouve =
+      comptes.find((c) => c.numero === saisie) ||
+      (forme ? comptes.find((c) => c.numero === forme[2] || c.numero === forme[1]) : undefined) ||
+      (parLibelle.length === 1 ? parLibelle[0] : undefined) ||
+      comptes.find((c) => saisie && c.numero.startsWith(saisie)) ||
+      inclus[0];
     ficheCompteId = trouve?.id || "";
     render();
   };

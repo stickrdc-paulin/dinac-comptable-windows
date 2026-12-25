@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.140 — 25 déc. 2026
+- Les écrans de plan, de réception de fonds, de conversion et de règlement disent le geste en français clair. Un gestionnaire choisit le compte par son nom officiel. Le libellé officiel et le numéro restent affichés pour le comptable.
+- Les comptes retenus et le verrou de l’annexe SYCEBNL ne changent pas.
+- Web. Part de la 0.1.139. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
 ### 0.1.139 — 25 déc. 2026
 - Le règlement en USD d’une créance ou d’une dette isole l’écart entre le cours du jour et le coût historique sur `676000` ou `776000`. `656` et `756` restent fermés.
 - Le verrou de l’annexe SYCEBNL reste en place. Les fonds `162` à `164` et `462` à `464` restent hors de ce règlement.
@@ -823,6 +828,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.111 — 25 déc. 2026
+- Même clarté que le web 0.1.140 : le plan, la réception de fonds et le règlement se choisissent par le nom du compte. Le libellé officiel et le numéro restent affichés. Les comptes retenus et le verrou ne changent pas.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.110 — 25 déc. 2026
 - Même correction que le web 0.1.139 : le règlement d’une créance ou d’une dette en USD isole l’écart de cours sur `676000` ou `776000`. `656` et `756` restent fermés. Le verrou de l’annexe reste en place.
 - Sources seulement. Installateur non publié. `main` n’est pas fusionné.
@@ -997,6 +1006,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.111 — 25 déc. 2026
+- Même clarté que le web 0.1.140 : le plan, la réception de fonds et le règlement se choisissent par le nom du compte. Le libellé officiel et le numéro restent affichés. Les comptes retenus et le verrou ne changent pas.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.110 — 25 déc. 2026
 - Même correction que le web 0.1.139 : le règlement d’une créance ou d’une dette en USD isole l’écart de cours sur `676000` ou `776000`. `656` et `756` restent fermés. Le verrou de l’annexe reste en place.

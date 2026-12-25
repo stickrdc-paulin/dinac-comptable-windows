@@ -72,10 +72,12 @@ const FAQ = [
             Interne ou Report. La porte filtre les comptes et le parcours.
             Le journal suit la pièce, sans devenir l’écran d’entrée.
             Achats à crédit n’est pas une sortie de trésorerie.
-            Sortie sert aux paiements. Entrée sert aux réceptions de fonds.
+            Sortie sert à régler un paiement. Entrée sert à recevoir des
+            fonds, en choisissant le compte par son nom.
             Interne garde les comptes du plan autorisé. Report est réservé
             au Validateur. Sous le
-            formulaire, Change USD↔CDF et Clôture restent repliés.
+            formulaire, Convertir dollars et francs, et Clôture restent
+            repliés.
             Ajouter une ligne
             conserve comptes, montants, libellé, date et axes, et
             ajoute une autre contrepartie et un autre compte de
@@ -89,12 +91,14 @@ const FAQ = [
             CDF.
           </li>
           <li>
-            Pas de conversion automatique à la saisie. La conversion USD↔CDF
-            est une écriture de change séparée, au{" "}
-            <strong>taux direction</strong> fixé par l&apos;Ordonnateur
-            dans <Link href="/parametres-change">Taux de change</Link> (non
-            éditable à la saisie). Chaque pièce équilibre le CDF natif et
-            l&apos;USD natif.
+            Pas de conversion automatique à la saisie. Convertir des dollars
+            et des francs est une pièce séparée, au{" "}
+            <strong>cours fixé par la direction</strong> dans{" "}
+            <Link href="/parametres-change">Taux de change</Link> (non
+            éditable à la saisie). La pièce cède une devise et reçoit
+            l&apos;autre sur le même compte de banque, de caisse ou de mobile
+            money. Elle s&apos;équilibre en francs. Elle n&apos;enregistre ni
+            gain ni perte.
           </li>
           <li>
             Enregistrer : l&apos;écriture est équilibrée automatiquement. Sur
@@ -254,21 +258,28 @@ const FAQ = [
         <ol>
           <li>
             Menu Saisie →{" "}
-            <Link href="/saisie-assistee">Saisie des écritures</Link> (journal
-            Banque ou Caisse, geste Encaissement).
+            <Link href="/saisie-assistee">Saisie des écritures</Link>, porte
+            Entrée, geste Recevoir des fonds. Choisir le compte par son nom.
           </li>
           <li>
-            Débit : caisse <strong>571000</strong> ou banque{" "}
-            <strong>521000</strong>.
+            Les fonds arrivent sur <strong>Caisse en monnaie nationale</strong>{" "}
+            (<strong>571000</strong>), <strong>Banques locales</strong> (
+            <strong>521000</strong>) ou{" "}
+            <strong>Monnaie électronique – téléphone portable</strong> (
+            <strong>552000</strong>).
           </li>
           <li>
-            Crédit bailleur d’un projet de développement :{" "}
-            <strong>162000</strong> à <strong>164000</strong> pour les fonds
-            d’investissement, <strong>462000</strong> à <strong>464000</strong>{" "}
-            pour les fonds d’administration ; à l’emploi{" "}
-            <strong>462 → 702</strong>. Les autres ressources se comptabilisent
-            en produits selon leur nature. <strong>701000</strong> et{" "}
-            <strong>751000</strong> ne reçoivent plus de fonds.
+            Pour un projet de développement, choisir{" "}
+            <strong>Fonds affectés aux investissements</strong> (
+            <strong>162000</strong> à <strong>164000</strong>) ou{" "}
+            <strong>Fonds d’administration</strong> (<strong>462000</strong> à{" "}
+            <strong>464000</strong>), selon la destination. À l’emploi, les
+            fonds d’administration passent en produit. Les autres ressources
+            restent des produits selon leur nature.{" "}
+            <strong>Cotisations des adhérents</strong> (
+            <strong>701000</strong>) et <strong>Profits sur créances</strong> (
+            <strong>751000</strong>) ne reçoivent plus de fonds. Le libellé
+            officiel et le numéro restent affichés.
             Les produits (cl. 7) ne se saisissent <strong>pas au débit</strong>{" "}
             — sinon le solde d’exploitation devient déficitaire.
           </li>
