@@ -245,6 +245,7 @@ export async function createEcritureLocal(
         if (
           !payload.reevaluationDevises &&
           !payload.reportsAnouveau &&
+          !payload.ecritureReglement &&
           compteResultatChangeFinancier(compte.numero)
         ) {
           return {

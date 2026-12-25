@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import {
   buildLignesReglement,
   estCompteEmpruntOuPret,
+  estCompteReglementAvecEcartChange,
   isBalancedNatifParDevise,
   isBalancedContrevaleurCdf,
   usdPourCouvrirCdf,
@@ -33,7 +34,7 @@ describe("règlement même devise", () => {
     assert.equal(isBalancedNatifParDevise(built.lignes), true);
   });
 
-  it("dette fournisseur USD : deux lignes, sans 676 ni 776", () => {
+  it("dette fournisseur USD : perte sur 676, coût historique soldé", () => {
     const built = buildLignesReglement({
       compteContrepartieId: "401",
       compteTresoId: "521",
@@ -49,12 +50,63 @@ describe("règlement même devise", () => {
       montantUsd: 100,
       tauxDirectionUsd: 2400,
     });
-    assert.equal(built.lignes.length, 2);
-    assert.equal(built.ecartChangeCdf, 0);
+    assert.equal(built.lignes.length, 4);
+    assert.equal(built.ecartChangeCdf, 10000);
+    const perte = built.lignes.find((l) => l.compteId === "676");
+    const ajustement = built.lignes.find(
+      (l) => l.compteId === "401" && l.devise === "CDF"
+    );
+    assert.equal(perte?.debit, 10000);
+    assert.equal(ajustement?.credit, 10000);
     assert.equal(
-      built.lignes.some((l) => l.compteId === "676" || l.compteId === "776"),
+      built.lignes.some((l) => l.compteId === "656" || l.compteId === "756"),
       false
     );
+    assert.equal(isBalancedNatifParDevise(built.lignes), true);
+    assert.equal(isBalancedContrevaleurCdf(built.lignes), true);
+  });
+
+  it("créance client USD : gain sur 776", () => {
+    const built = buildLignesReglement({
+      compteContrepartieId: "412",
+      compteTresoId: "521",
+      comptePerteChangeId: "676",
+      compteGainChangeId: "776",
+      numeroContrepartie: "412000",
+      soldeUsdDebitMoinsCredit: 100,
+      contrevaleurDebitMoinsCredit: 230000,
+      sens: "ENCAISSEMENT",
+      montantObligation: 100,
+      deviseObligation: "USD",
+      montantCdf: 0,
+      montantUsd: 100,
+      tauxDirectionUsd: 2400,
+    });
+    const gain = built.lignes.find((l) => l.compteId === "776");
+    assert.equal(built.lignes.length, 4);
+    assert.equal(gain?.credit, 10000);
+    assert.equal(isBalancedNatifParDevise(built.lignes), true);
+  });
+
+  it("fonds 462 : règlement sans 676 ni 776", () => {
+    assert.equal(estCompteReglementAvecEcartChange("462000"), false);
+    const built = buildLignesReglement({
+      compteContrepartieId: "462",
+      compteTresoId: "521",
+      comptePerteChangeId: "676",
+      compteGainChangeId: "776",
+      numeroContrepartie: "462000",
+      soldeUsdDebitMoinsCredit: -100,
+      contrevaleurDebitMoinsCredit: -230000,
+      sens: "PAIEMENT",
+      montantObligation: 100,
+      deviseObligation: "USD",
+      montantCdf: 0,
+      montantUsd: 100,
+      tauxDirectionUsd: 2400,
+    });
+    assert.equal(built.lignes.length, 2);
+    assert.equal(built.ecartChangeCdf, 0);
   });
 });
 
@@ -67,6 +119,12 @@ describe("règlement d’emprunt ou de prêt en devises", () => {
     assert.equal(estCompteEmpruntOuPret("401000"), false);
     assert.equal(estCompteEmpruntOuPret("162000"), false);
     assert.equal(estCompteEmpruntOuPret("412000"), false);
+    assert.equal(estCompteReglementAvecEcartChange("401000"), true);
+    assert.equal(estCompteReglementAvecEcartChange("412000"), true);
+    assert.equal(estCompteReglementAvecEcartChange("422000"), true);
+    assert.equal(estCompteReglementAvecEcartChange("188000"), true);
+    assert.equal(estCompteReglementAvecEcartChange("162000"), false);
+    assert.equal(estCompteReglementAvecEcartChange("478110"), false);
   });
 
   it("remboursement d’emprunt USD : perte sur 676, coût historique soldé", () => {

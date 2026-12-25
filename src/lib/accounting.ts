@@ -30,7 +30,7 @@ import {
 import { getTauxAchatUsd, getTauxDirectionUsd } from "./taux-change";
 import {
   buildLignesReglement,
-  estCompteEmpruntOuPret,
+  estCompteReglementAvecEcartChange,
   isBalancedContrevaleurCdf,
   isBalancedNatifParDevise,
   normalizeDevise,
@@ -389,7 +389,7 @@ export async function createEcritureEquilibree(input: {
       let contrevaleurDebitMoinsCredit: number | undefined;
       if (
         input.reglement.deviseObligation === "USD" &&
-        estCompteEmpruntOuPret(numeroContrepartie)
+        estCompteReglementAvecEcartChange(numeroContrepartie)
       ) {
         const historique = await q<{ usd: string; cv: string }>(
           `SELECT
@@ -562,14 +562,14 @@ export async function createEcritureEquilibree(input: {
         }
       }
     }
-    const reglementFinancier =
+    const reglementAvecEcart =
       Boolean(input.ecritureReglement) &&
-      comptesRes.rows.some((c) => estCompteEmpruntOuPret(c.numero));
+      comptesRes.rows.some((c) => estCompteReglementAvecEcartChange(c.numero));
     if (
       !input.reevaluationDevises &&
       !input.reportsAnouveau &&
       !conserverHistorique &&
-      !reglementFinancier
+      !reglementAvecEcart
     ) {
       for (const c of comptesRes.rows) {
         if (compteResultatChangeFinancier(c.numero)) {
@@ -694,12 +694,12 @@ export async function createEcritureEquilibree(input: {
       for (const l of lignesEnrichies) {
         const c = comptesById.get(l.compteId);
         if (!c) throw new Error("COMPTE_HORS_PLAN");
-        if (estCompteEmpruntOuPret(c.numero)) contrepartieFinanciere = true;
+        if (estCompteReglementAvecEcartChange(c.numero)) contrepartieFinanciere = true;
         if (numerosChangeFinancier.has(String(c.numero))) {
           const contrepartie = comptesById.get(
             String(input.reglement?.compteContrepartieId || "")
           );
-          if (!estCompteEmpruntOuPret(contrepartie?.numero)) {
+          if (!estCompteReglementAvecEcartChange(contrepartie?.numero)) {
             throw new Error("REGLEMENT_SANS_776");
           }
           changeFinancier = true;

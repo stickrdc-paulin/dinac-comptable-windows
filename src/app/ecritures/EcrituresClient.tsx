@@ -6,7 +6,7 @@ import Link from "next/link";
 import {
   buildLignesChange,
   buildLignesReglement,
-  estCompteEmpruntOuPret,
+  estCompteReglementAvecEcartChange,
   buildLignesSommeUnique,
   cdfPourCouvrirUsd,
   estContrepartieSalaire,
@@ -989,10 +989,10 @@ export function EcrituresClient({
         comptePerteChangeId: perte?.id,
         compteGainChangeId: gain?.id,
         numeroContrepartie: contre?.numero,
-        soldeUsdDebitMoinsCredit: estCompteEmpruntOuPret(contre?.numero)
+        soldeUsdDebitMoinsCredit: estCompteReglementAvecEcartChange(contre?.numero)
           ? Number(soldesTreso[`${compteReglementId}:USD-DC`] || 0)
           : undefined,
-        contrevaleurDebitMoinsCredit: estCompteEmpruntOuPret(contre?.numero)
+        contrevaleurDebitMoinsCredit: estCompteReglementAvecEcartChange(contre?.numero)
           ? Number(soldesTreso[`${compteReglementId}:CV`] || 0)
           : undefined,
         sens: sensPiece,

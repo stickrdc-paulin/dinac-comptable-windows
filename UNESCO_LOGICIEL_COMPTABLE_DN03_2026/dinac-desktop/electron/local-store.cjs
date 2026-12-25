@@ -570,6 +570,7 @@ function createLocalStore(getRoot) {
         if (
           !payload.reevaluationDevises &&
           !payload.reportsAnouveau &&
+          !payload.ecritureReglement &&
           planLock.compteResultatChangeFinancier(compte.numero)
         ) {
           throw new Error(

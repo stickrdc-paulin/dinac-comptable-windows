@@ -508,6 +508,21 @@ export function estCompteEmpruntOuPret(numero: string | null | undefined): boole
 }
 
 /**
+ * Créance ou dette dont le règlement en devises isole l’écart de cours.
+ * Exploitation et tiers : 40 à 45, 47, 48 hors écarts de conversion.
+ * Emprunts et prêts : 181, 182, 188, 271, 272.
+ * Les fonds 16 et 46 restent hors de ce règlement.
+ */
+export function estCompteReglementAvecEcartChange(
+  numero: string | null | undefined
+): boolean {
+  const n = String(numero || "");
+  if (estCompteEmpruntOuPret(n)) return true;
+  if (/^(16|46|478|479|49)/.test(n)) return false;
+  return /^4[0-8]/.test(n);
+}
+
+/**
  * Écart de règlement d’un emprunt ou d’un prêt en devises.
  * Le coût historique est la contrevaleur encore ouverte.
  * Un paiement d’emprunt ou un encaissement de prêt réduit ce solde.
@@ -574,9 +589,9 @@ export function ecartReglementFinancier(opts: {
 /**
  * Règlement d’un paiement ou d’un encaissement dans la devise de l’obligation.
  * La conversion USD↔CDF est une écriture de change séparée.
- * Le règlement commercial reste sans 676 / 776.
- * Le règlement d’un emprunt ou d’un prêt en USD isole l’écart de cours
- * sur 676000 ou 776000, contre le coût historique encore ouvert.
+ * Le règlement en USD d’une créance, d’une dette, d’un emprunt ou d’un prêt
+ * isole l’écart de cours sur 676000 ou 776000, contre le coût historique encore ouvert.
+ * 656 et 756 restent fermés.
  */
 export function buildLignesReglement(opts: {
   compteContrepartieId: string;
@@ -690,7 +705,7 @@ export function buildLignesReglement(opts: {
   let ecartChangeCdf = 0;
   if (
     opts.deviseObligation === "USD" &&
-    estCompteEmpruntOuPret(opts.numeroContrepartie) &&
+    estCompteReglementAvecEcartChange(opts.numeroContrepartie) &&
     opts.soldeUsdDebitMoinsCredit != null &&
     opts.contrevaleurDebitMoinsCredit != null
   ) {

@@ -120,7 +120,7 @@ export function erreurJson(e: unknown) {
       : brut === "REEVAL_USD_APRES"
       ? "La réévaluation des devises est déjà enregistrée. Aucune nouvelle pièce USD n’est acceptée sur cet exercice."
       : brut === "CHANGE_FINANCIER_RESERVE"
-        ? "676000 et 776000 sont réservés à la clôture des disponibilités et au règlement d’un emprunt ou d’un prêt. Le règlement commercial ne les utilise pas."
+        ? "676000 et 776000 sont réservés à la clôture des disponibilités et au règlement d’une créance, d’une dette, d’un emprunt ou d’un prêt."
       : brut === "CHANGE_COMPTES_INVALIDES"
         ? "Pièce de change : seule la trésorerie de l’annexe SYCEBNL est autorisée."
       : brut === "COMPTE_HORS_ARBRE"

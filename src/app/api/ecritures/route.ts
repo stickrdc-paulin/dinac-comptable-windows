@@ -233,7 +233,7 @@ export async function POST(req: Request) {
       CHANGE_COMPTES_INVALIDES:
         "Pièce de change : seule la trésorerie de l’annexe SYCEBNL est autorisée.",
       CHANGE_FINANCIER_RESERVE:
-        "676000 et 776000 sont réservés à la clôture des disponibilités et au règlement d’un emprunt ou d’un prêt. Le règlement commercial ne les utilise pas.",
+        "676000 et 776000 sont réservés à la clôture des disponibilités et au règlement d’une créance, d’une dette, d’un emprunt ou d’un prêt.",
       COMPTES_CHANGE_MANQUANTS:
         "Compte de trésorerie manquant pour l’écriture de change.",
       SENS_CHANGE_INVALIDE: "Sens de change invalide (USD → CDF ou CDF → USD).",
@@ -259,11 +259,11 @@ export async function POST(req: Request) {
       REGLEMENT_MONTANTS_INCOHERENTS:
         "Les montants USD et CDF ne couvrent pas l’obligation au taux direction.",
       REGLEMENT_SANS_776:
-        "Le règlement commercial n’utilise pas les comptes de gain ou perte de change (776 / 676).",
+        "676000 et 776000 ne s’utilisent au règlement que pour une créance, une dette, un emprunt ou un prêt.",
       REGLEMENT_SOLDE_FINANCIER:
-        "Le règlement dépasse le solde USD encore ouvert de l’emprunt ou du prêt.",
+        "Le règlement dépasse le solde USD encore ouvert de la créance ou de la dette.",
       REGLEMENT_COUT_HISTORIQUE:
-        "Le coût historique de l’emprunt ou du prêt ne peut pas être lu sur le solde ouvert.",
+        "Le coût historique de la créance ou de la dette ne peut pas être lu sur le solde ouvert.",
       REGLEMENT_TRESORERIE_REQUISE:
         "Le règlement passe par un seul compte de caisse ou de banque.",
       REGLEMENT_POSITIONS_CHANGE:
