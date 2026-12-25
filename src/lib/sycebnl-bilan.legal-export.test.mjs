@@ -77,16 +77,18 @@ describe("bilan légal et export complet", () => {
       csv,
       /^cote;poste;numero;libelle;montant_usd_origine;montant_cdf_origine;contrevaleur_cdf/
     );
-    assert.match(csv, /521000;Banques locales;100;0;230000/);
+    assert.match(csv, /521000;Banques locales;100,00;0,00;230000,00/);
+    assert.doesNotMatch(csv, /;0;/);
+    assert.match(csv, /0,00/);
     assert.ok(csv.indexOf("montant_usd_origine") < csv.indexOf("montant_cdf_origine"));
   });
 
   it("exporte le bilan complet dans la devise choisie, sans retirer la forme actuelle", () => {
     const cdf = bilanToCsvComplet(bilan, { devise: "CDF" });
     assert.match(cdf, /devise;montant;cours_fc_par_usd;mention/);
-    assert.match(cdf, /CDF;230000/);
+    assert.match(cdf, /CDF;230000,00/);
     const usd = bilanToCsvComplet(bilan, { devise: "USD", tauxFcParUsd: 2300 });
-    assert.match(usd, /USD;100/);
+    assert.match(usd, /USD;100,00/);
     assert.match(usd, /Ne remplace pas le bilan légal en francs/);
     const deux = bilanToCsvComplet(bilan, { devise: "DEUX", tauxFcParUsd: 2300 });
     assert.match(deux, /montant_usd;montant_cdf/);

@@ -1791,9 +1791,11 @@ export async function getEcritureDetail(ecritureId: string) {
     journal_libelle: string;
     saisi_par: string;
     exercice_code: string;
+    ecriture_change: boolean;
   }>(
     `SELECT e.id, e.numero, e.date_ecriture::text, e.piece, e.libelle,
             e.motif_absence_piece, e.piece_jointe_nom,
+            COALESCE(e.ecriture_change, FALSE) AS ecriture_change,
             j.code AS journal, j.libelle AS journal_libelle,
             u.login AS saisi_par, x.code AS exercice_code
      FROM ecritures e
@@ -1819,10 +1821,12 @@ export async function getEcritureDetail(ecritureId: string) {
     axe_fonds_id: string | null;
     axe_bailleur_id: string | null;
     budget_ligne_id: string | null;
+    taux_cdf: string;
   }>(
     `SELECT l.id, l.compte_id, c.numero, c.libelle AS compte_libelle, l.libelle,
             l.debit::text, l.credit::text, l.tiers_id,
             l.axe_projet_id, l.axe_fonds_id, l.axe_bailleur_id, l.budget_ligne_id,
+            COALESCE(NULLIF(l.taux_cdf, 0), 1)::text AS taux_cdf,
             COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF') AS devise
      FROM lignes_ecriture l
      JOIN comptes c ON c.id = l.compte_id
@@ -1858,11 +1862,17 @@ export async function listEcrituresJournal(opts: {
     debit_usd: string;
     credit_usd: string;
     devise: string;
+    contrevaleur_debit: string;
+    contrevaleur_credit: string;
+    ecriture_change: boolean;
   }>(
     `SELECT e.id, e.numero, e.date_ecriture::text, e.piece, e.libelle,
+            COALESCE(e.ecriture_change, FALSE) AS ecriture_change,
             j.code AS journal, j.libelle AS journal_libelle, u.login AS saisi_par,
             COALESCE(SUM(l.debit),0)::text AS total_debit,
             COALESCE(SUM(l.credit),0)::text AS total_credit,
+            COALESCE(SUM(l.debit * COALESCE(NULLIF(l.taux_cdf, 0), 1)),0)::text AS contrevaleur_debit,
+            COALESCE(SUM(l.credit * COALESCE(NULLIF(l.taux_cdf, 0), 1)),0)::text AS contrevaleur_credit,
             COALESCE(SUM(
               CASE
                 WHEN UPPER(COALESCE(NULLIF(l.devise, ''), COALESCE(c.devise, 'CDF'), 'CDF')) = 'USD'
@@ -1915,7 +1925,7 @@ export async function listEcrituresJournal(opts: {
        AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
        AND ($4::uuid IS NULL OR e.exercice_id = $4)
        AND ${sqlPieceProjetAutorise("e", 6)}
-     GROUP BY e.id, j.code, j.libelle, u.login
+     GROUP BY e.id, e.ecriture_change, j.code, j.libelle, u.login
      ORDER BY e.date_ecriture DESC, e.numero DESC
      LIMIT $5`,
     [

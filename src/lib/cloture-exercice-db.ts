@@ -238,15 +238,24 @@ export async function lireEtatClotureExercice(
        WHERE e.exercice_id = $1
          AND e.livre = ${LIVRE_COURANT}
          AND l.livre = ${LIVRE_COURANT}
-       GROUP BY e.id, e.piece, e.numero, j.code, e.date_ecriture
-       HAVING ABS(
-                COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) <> 'USD' THEN l.debit ELSE 0 END), 0)
-                - COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) <> 'USD' THEN l.credit ELSE 0 END), 0)
-              ) >= 0.005
+       GROUP BY e.id, e.piece, e.numero, j.code, e.date_ecriture, e.ecriture_change
+       HAVING (
+           ABS(
+             COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) <> 'USD' THEN l.debit ELSE 0 END), 0)
+             - COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) <> 'USD' THEN l.credit ELSE 0 END), 0)
+           ) >= 0.005
            OR ABS(
-                COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) = 'USD' THEN l.debit ELSE 0 END), 0)
-                - COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) = 'USD' THEN l.credit ELSE 0 END), 0)
-              ) >= 0.005
+             COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) = 'USD' THEN l.debit ELSE 0 END), 0)
+             - COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) = 'USD' THEN l.credit ELSE 0 END), 0)
+           ) >= 0.005
+         )
+         AND NOT (
+           (COALESCE(e.ecriture_change, FALSE) OR COALESCE(e.piece, '') LIKE 'AN-%')
+           AND ABS(
+             COALESCE(SUM(l.debit * COALESCE(NULLIF(l.taux_cdf, 0), 1)), 0)
+             - COALESCE(SUM(l.credit * COALESCE(NULLIF(l.taux_cdf, 0), 1)), 0)
+           ) < 0.005
+         )
        ORDER BY e.date_ecriture, e.piece`,
       [row.id]
     ),

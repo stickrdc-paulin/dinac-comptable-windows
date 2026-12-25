@@ -10,7 +10,7 @@ import { BoutonCsv } from "@/components/BoutonCsv";
 import { formatMontantDevise } from "@/lib/currency";
 import {
   montantPieceAffiche,
-  pieceEquilibreeParDevise,
+  pieceEquilibreePourEcran,
   totauxPieceDepuisRow,
 } from "@/lib/piece-devises";
 import { montantDeviseTri } from "@/lib/tri-tableau";
@@ -38,6 +38,9 @@ type Ecriture = {
   debit_usd?: string;
   credit_usd?: string;
   devise?: string;
+  contrevaleur_debit?: string;
+  contrevaleur_credit?: string;
+  ecriture_change?: boolean;
 };
 
 export function JournauxClient({
@@ -151,7 +154,12 @@ export function JournauxClient({
           );
         }
         case "statut":
-          return pieceEquilibreeParDevise(totauxPieceDepuisRow(e))
+          return pieceEquilibreePourEcran(totauxPieceDepuisRow(e), {
+            ecritureChange: Boolean(e.ecriture_change),
+            piece: e.piece,
+            contrevaleurDebit: Number(e.contrevaleur_debit || 0),
+            contrevaleurCredit: Number(e.contrevaleur_credit || 0),
+          })
             ? "Équilibrée"
             : "Non équilibrée";
         case "saisi_par":
@@ -271,7 +279,14 @@ export function JournauxClient({
                 e.piece || "",
                 e.libelle,
                 montantPieceAffiche(totauxPiece),
-                pieceEquilibreeParDevise(totauxPiece) ? "Équilibrée" : "Non équilibrée",
+                pieceEquilibreePourEcran(totauxPiece, {
+                  ecritureChange: Boolean(e.ecriture_change),
+                  piece: e.piece,
+                  contrevaleurDebit: Number(e.contrevaleur_debit || 0),
+                  contrevaleurCredit: Number(e.contrevaleur_credit || 0),
+                })
+                  ? "Équilibrée"
+                  : "Non équilibrée",
                 e.saisi_par,
               ];
             })}
@@ -395,7 +410,12 @@ export function JournauxClient({
           <tbody>
             {triEcritures.lignesTriees.map((e) => {
               const totauxPiece = totauxPieceDepuisRow(e);
-              const ok = pieceEquilibreeParDevise(totauxPiece);
+              const ok = pieceEquilibreePourEcran(totauxPiece, {
+                ecritureChange: Boolean(e.ecriture_change),
+                piece: e.piece,
+                contrevaleurDebit: Number(e.contrevaleur_debit || 0),
+                contrevaleurCredit: Number(e.contrevaleur_credit || 0),
+              });
               const montant = montantPieceAffiche(totauxPiece);
               return (
                 <tr

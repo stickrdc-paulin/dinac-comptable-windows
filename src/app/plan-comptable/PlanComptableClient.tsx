@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { libelleDevisesCompte } from "@/lib/compte-hierarchie";
-import { formatMontantDevise } from "@/lib/currency";
+import { formatCsvMontant, formatMontantDevise } from "@/lib/currency";
 import {
   comptePasseFiltreListe,
   lettrableCompte,
@@ -623,8 +623,8 @@ export function PlanComptableClient({
               row.compte.actif ? "Oui" : "Non",
               reportCompte(row.compte.classe),
               lettrableCompte(row.compte.classe),
-              soldes[row.compte.id]?.soldeCdf ?? "",
-              soldes[row.compte.id]?.soldeUsd ?? "",
+              formatCsvMontant(soldes[row.compte.id]?.soldeCdf ?? 0),
+              formatCsvMontant(soldes[row.compte.id]?.soldeUsd ?? 0),
             ])}
           />
         </div>

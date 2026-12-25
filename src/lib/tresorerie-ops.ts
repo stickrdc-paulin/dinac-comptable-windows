@@ -27,7 +27,8 @@ export type CompteTresoSolde = {
   libelle: string;
   devise: string;
   famille: FamilleTreso;
-  solde: number;
+  soldeUsd: number;
+  soldeCdf: number;
 };
 
 export type ContrepartieDepot =
@@ -239,14 +240,42 @@ export async function listerSoldesTresorerie(
     classe: number;
     sens_solde: string;
     devise: string;
-    total_debit: string;
-    total_credit: string;
+    debit_usd: string;
+    credit_usd: string;
+    debit_cdf: string;
+    credit_cdf: string;
   }>(
     `SELECT c.id, c.numero, c.libelle, c.classe,
             COALESCE(c.sens_solde, 'debiteur') AS sens_solde,
-            COALESCE(c.devise, 'CDF') AS devise,
-            COALESCE(SUM(CASE WHEN e.id IS NULL THEN 0 ELSE l.debit END), 0)::text AS total_debit,
-            COALESCE(SUM(CASE WHEN e.id IS NULL THEN 0 ELSE l.credit END), 0)::text AS total_credit
+            COALESCE(c.devise, 'MULTI') AS devise,
+            COALESCE(SUM(
+              CASE
+                WHEN e.id IS NULL THEN 0
+                WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) = 'USD' THEN l.debit
+                ELSE 0
+              END
+            ), 0)::text AS debit_usd,
+            COALESCE(SUM(
+              CASE
+                WHEN e.id IS NULL THEN 0
+                WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) = 'USD' THEN l.credit
+                ELSE 0
+              END
+            ), 0)::text AS credit_usd,
+            COALESCE(SUM(
+              CASE
+                WHEN e.id IS NULL THEN 0
+                WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) = 'USD' THEN 0
+                ELSE l.debit
+              END
+            ), 0)::text AS debit_cdf,
+            COALESCE(SUM(
+              CASE
+                WHEN e.id IS NULL THEN 0
+                WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) = 'USD' THEN 0
+                ELSE l.credit
+              END
+            ), 0)::text AS credit_cdf
      FROM comptes c
      LEFT JOIN lignes_ecriture l ON l.compte_id = c.id
      LEFT JOIN ecritures e
@@ -269,18 +298,24 @@ export async function listerSoldesTresorerie(
       })
     )
     .map((c) => {
-      const solde = soldeDisponible(
-        Number(c.total_debit || 0),
-        Number(c.total_credit || 0),
+      const soldeUsd = soldeDisponible(
+        Number(c.debit_usd || 0),
+        Number(c.credit_usd || 0),
+        c.sens_solde
+      );
+      const soldeCdf = soldeDisponible(
+        Number(c.debit_cdf || 0),
+        Number(c.credit_cdf || 0),
         c.sens_solde
       );
       return {
         id: c.id,
         numero: c.numero,
         libelle: c.libelle,
-        devise: c.devise,
+        devise: "MULTI",
         famille: familleTresorerie(c.numero, c.libelle),
-        solde,
+        soldeUsd,
+        soldeCdf,
       };
     });
 }

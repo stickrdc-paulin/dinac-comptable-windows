@@ -31,6 +31,16 @@ export function roundMoney(n: number) {
   return Math.round(Number(n || 0) * 100) / 100;
 }
 
+/** Montant CSV : toujours deux décimales, virgule, zéro = 0,00. */
+export function formatCsvMontant(
+  n: number | string | null | undefined
+): string {
+  if (n == null || n === "") return "";
+  const v = roundMoney(Number(n));
+  const safe = Number.isFinite(v) ? v : 0;
+  return safe.toFixed(2).replace(".", ",");
+}
+
 /** Nombre fr-FR à 2 décimales — zéro → « 0,00 », jamais tiret. */
 export function formatMoneyNumber(
   n: number | string | null | undefined

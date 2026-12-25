@@ -10,6 +10,12 @@ function roundMoney(n) {
   return Math.round(Number(n || 0) * 100) / 100;
 }
 
+function csvMontant(n) {
+  if (n == null || n === "") return "";
+  const v = roundMoney(Number(n));
+  return (Number.isFinite(v) ? v : 0).toFixed(2).replace(".", ",");
+}
+
 function soldeComptable(compte, debit, credit) {
   const d = Number(debit || 0);
   const c = Number(credit || 0);
@@ -610,21 +616,21 @@ export function bilanToCsvLegal(bilan) {
   ];
   const pushPoste = (cote, p) => {
     lines.push(
-      `${cote};${p.code};;${p.libelle};${p.montantUsd ?? 0};${p.montantCdf ?? 0};${p.montant ?? 0}`
+      `${cote};${p.code};;${p.libelle};${csvMontant(p.montantUsd ?? 0)};${csvMontant(p.montantCdf ?? 0)};${csvMontant(p.montant ?? 0)}`
     );
     for (const l of p.lignes || []) {
       lines.push(
-        `${cote};${p.code};${l.numero};${l.libelle};${l.montantUsd ?? 0};${l.montantCdf ?? 0};${l.montant ?? 0}`
+        `${cote};${p.code};${l.numero};${l.libelle};${csvMontant(l.montantUsd ?? 0)};${csvMontant(l.montantCdf ?? 0)};${csvMontant(l.montant ?? 0)}`
       );
     }
   };
   for (const p of bilan.actif.postes) pushPoste("ACTIF", p);
   lines.push(
-    `ACTIF;TOTAL;;Total actif;${bilan.actif.totalUsd ?? 0};${bilan.actif.totalCdf ?? 0};${bilan.actif.total}`
+    `ACTIF;TOTAL;;Total actif;${csvMontant(bilan.actif.totalUsd ?? 0)};${csvMontant(bilan.actif.totalCdf ?? 0)};${csvMontant(bilan.actif.total)}`
   );
   for (const p of bilan.passif.postes) pushPoste("PASSIF", p);
   lines.push(
-    `PASSIF;TOTAL;;Total passif;${bilan.passif.totalUsd ?? 0};${bilan.passif.totalCdf ?? 0};${bilan.passif.total}`
+    `PASSIF;TOTAL;;Total passif;${csvMontant(bilan.passif.totalUsd ?? 0)};${csvMontant(bilan.passif.totalCdf ?? 0)};${csvMontant(bilan.passif.total)}`
   );
   return lines.join("\n");
 }
@@ -650,7 +656,7 @@ export function bilanToCsvComplet(bilan, opts) {
   if ((devise === "USD" || deux) && !(taux > 0)) {
     throw new Error("TAUX_EXPORT_BILAN_REQUIS");
   }
-  const cours = deux || devise === "USD" ? taux : "";
+  const cours = deux || devise === "USD" ? csvMontant(taux) : "";
   const lines = [
     deux
       ? "cote;poste;numero;libelle;montant_usd;montant_cdf;cours_fc_par_usd;mention"
@@ -662,9 +668,9 @@ export function bilanToCsvComplet(bilan, opts) {
       : "Bilan complet en francs, patrimoine converti. État légal.";
   const cell = (cv) => {
     if (deux) {
-      return `${montantCompletDepuisContrevaleur(cv, "USD", taux)};${montantCompletDepuisContrevaleur(cv, "CDF", taux)}`;
+      return `${csvMontant(montantCompletDepuisContrevaleur(cv, "USD", taux))};${csvMontant(montantCompletDepuisContrevaleur(cv, "CDF", taux))}`;
     }
-    return `${devise === "USD" ? "USD" : "CDF"};${montantCompletDepuisContrevaleur(cv, devise === "USD" ? "USD" : "CDF", taux)}`;
+    return `${devise === "USD" ? "USD" : "CDF"};${csvMontant(montantCompletDepuisContrevaleur(cv, devise === "USD" ? "USD" : "CDF", taux))}`;
   };
   const pushPoste = (cote, p) => {
     lines.push(`${cote};${p.code};;${p.libelle};${cell(p.montant)};${cours};${mention}`);
@@ -695,20 +701,20 @@ export function bilanToCsv(bilan) {
   const pushPoste = (cote, p) => {
     if (withN1) {
       lines.push(
-        `${cote};${p.code};;${p.libelle};${p.montantUsd ?? ""};${p.montantCdf ?? ""};${p.montantUsdN1 ?? ""};${p.montantCdfN1 ?? ""}`
+        `${cote};${p.code};;${p.libelle};${csvMontant(p.montantUsd ?? "")};${csvMontant(p.montantCdf ?? "")};${csvMontant(p.montantUsdN1 ?? "")};${csvMontant(p.montantCdfN1 ?? "")}`
       );
       for (const l of p.lignes || []) {
         lines.push(
-          `${cote};${p.code};${l.numero};${l.libelle};${l.montantUsd ?? ""};${l.montantCdf ?? ""};${l.montantUsdN1 ?? ""};${l.montantCdfN1 ?? ""}`
+          `${cote};${p.code};${l.numero};${l.libelle};${csvMontant(l.montantUsd ?? "")};${csvMontant(l.montantCdf ?? "")};${csvMontant(l.montantUsdN1 ?? "")};${csvMontant(l.montantCdfN1 ?? "")}`
         );
       }
     } else {
       lines.push(
-        `${cote};${p.code};;${p.libelle};${p.montant};${p.montantUsd ?? ""};`
+        `${cote};${p.code};;${p.libelle};${csvMontant(p.montant)};${csvMontant(p.montantUsd ?? "")};${csvMontant(p.montantCdf ?? "")}`
       );
       for (const l of p.lignes || []) {
         lines.push(
-          `${cote};${p.code};${l.numero};${l.libelle};${l.montant};${l.montantUsd ?? ""};${l.montantCdf ?? ""}`
+          `${cote};${p.code};${l.numero};${l.libelle};${csvMontant(l.montant)};${csvMontant(l.montantUsd ?? "")};${csvMontant(l.montantCdf ?? "")}`
         );
       }
     }
@@ -716,21 +722,21 @@ export function bilanToCsv(bilan) {
   for (const p of bilan.actif.postes) pushPoste("ACTIF", p);
   if (withN1) {
     lines.push(
-      `ACTIF;TOTAL;;Total actif;${bilan.actif.totalUsd ?? ""};${bilan.actif.totalCdf ?? ""};${bilan.actif.totalUsdN1 ?? ""};${bilan.actif.totalCdfN1 ?? ""}`
+      `ACTIF;TOTAL;;Total actif;${csvMontant(bilan.actif.totalUsd ?? "")};${csvMontant(bilan.actif.totalCdf ?? "")};${csvMontant(bilan.actif.totalUsdN1 ?? "")};${csvMontant(bilan.actif.totalCdfN1 ?? "")}`
     );
   } else {
     lines.push(
-      `ACTIF;TOTAL;;Total actif;${bilan.actif.total};${bilan.actif.totalUsd ?? ""};`
+      `ACTIF;TOTAL;;Total actif;${csvMontant(bilan.actif.total)};${csvMontant(bilan.actif.totalUsd ?? "")};${csvMontant(bilan.actif.totalCdf ?? "")}`
     );
   }
   for (const p of bilan.passif.postes) pushPoste("PASSIF", p);
   if (withN1) {
     lines.push(
-      `PASSIF;TOTAL;;Total passif;${bilan.passif.totalUsd ?? ""};${bilan.passif.totalCdf ?? ""};${bilan.passif.totalUsdN1 ?? ""};${bilan.passif.totalCdfN1 ?? ""}`
+      `PASSIF;TOTAL;;Total passif;${csvMontant(bilan.passif.totalUsd ?? "")};${csvMontant(bilan.passif.totalCdf ?? "")};${csvMontant(bilan.passif.totalUsdN1 ?? "")};${csvMontant(bilan.passif.totalCdfN1 ?? "")}`
     );
   } else {
     lines.push(
-      `PASSIF;TOTAL;;Total passif;${bilan.passif.total};${bilan.passif.totalUsd ?? ""};`
+      `PASSIF;TOTAL;;Total passif;${csvMontant(bilan.passif.total)};${csvMontant(bilan.passif.totalUsd ?? "")};${csvMontant(bilan.passif.totalCdf ?? "")}`
     );
   }
   return lines.join("\n");

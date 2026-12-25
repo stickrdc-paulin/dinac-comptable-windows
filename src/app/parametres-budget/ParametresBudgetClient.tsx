@@ -33,6 +33,8 @@ type AvenantBudget = {
   phase_projet: string | null;
   compte_prefixe: string;
   axe_code: string | null;
+  montant_engagement: number;
+  montant_engagement_usd: number;
   valide_par: string | null;
 };
 
@@ -605,6 +607,15 @@ export function ParametresBudgetClient({
               />
             </label>
             {avenantRequis ? (
+              <p className="muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
+                Engagement actuel :{" "}
+                {formatMontantDevise(Number(engagementUsd), "USD")}
+                {" · "}
+                {formatMontantDevise(Number(engagement), "CDF")}. L’avenant
+                garde cet engagement visible.
+              </p>
+            ) : null}
+            {avenantRequis ? (
               <label>
                 Motif de l’avenant
                 <input
@@ -670,6 +681,7 @@ export function ParametresBudgetClient({
                 <th>Motif</th>
                 <th>Avant</th>
                 <th>Proposé</th>
+                <th>Engagement</th>
                 <th>Statut</th>
                 {canValiderAvenant ? <th></th> : null}
               </tr>
@@ -700,6 +712,11 @@ export function ParametresBudgetClient({
                     {" · "}
                     {a.compte_prefixe}
                     {a.axe_code ? ` · ${a.axe_code}` : ""}
+                  </td>
+                  <td>
+                    {formatMontantDevise(a.montant_engagement_usd, "USD")}
+                    {" · "}
+                    {formatMontantDevise(a.montant_engagement, "CDF")}
                   </td>
                   <td>
                     {a.statut === "propose"

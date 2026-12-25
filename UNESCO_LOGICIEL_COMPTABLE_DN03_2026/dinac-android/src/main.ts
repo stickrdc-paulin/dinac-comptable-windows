@@ -30,6 +30,7 @@ import {
   computeBilanSycebnl,
   appliquerComparatifN1,
   buildAnnexesSycebnl,
+  computeRecoTresorerie,
 } from "./sycebnl";
 import {
   compteDansArbreOfficiel,
@@ -1369,21 +1370,23 @@ function moduleBody(): string {
           : "";
       })()}
       <div class="actions"><button type="button" id="btn-load-budget" ${online ? "" : "disabled"}>Charger le budget</button></div>
-      <table><thead><tr><th>Code</th><th>Libellé</th><th>Type</th><th>Phase</th><th>Projet</th><th>Préfixe</th><th class="num">Prévisionnel USD</th><th class="num">Prévisionnel CDF</th>${canWrite && online ? "<th></th>" : ""}</tr></thead>
+      <table><thead><tr><th>Code</th><th>Libellé</th><th>Type</th><th>Phase</th><th>Projet</th><th>Préfixe</th><th class="num">Prévisionnel USD</th><th class="num">Prévisionnel CDF</th><th class="num">Engagement USD</th><th class="num">Engagement CDF</th>${canWrite && online ? "<th></th>" : ""}</tr></thead>
       <tbody>${lignes
         .map((l) => {
           const type = typeLigneEnregistre(l);
           const prevUsd = Number(l.montant_previsionnel_usd ?? l.montantPrevisionnelUsd ?? 0);
           const prev = Number(l.montant_previsionnel ?? l.montantPrevisionnel ?? 0);
+          const engUsd = Number((l as { montant_engagement_usd?: number; montantEngagementUsd?: number }).montant_engagement_usd ?? (l as { montantEngagementUsd?: number }).montantEngagementUsd ?? 0);
+          const engCdf = Number((l as { montant_engagement?: number; montantEngagement?: number }).montant_engagement ?? (l as { montantEngagement?: number }).montantEngagement ?? 0);
           const pref = l.compte_prefixe || l.comptePrefixe || "";
           const phase = l.phase_projet || l.phaseProjet || "";
-          return `<tr><td>${esc(l.code || "")}</td><td>${esc(l.libelle || "")}</td><td${type ? "" : ` style="color:#8b2e2e"`}>${esc(libelleTypeLigne(type))}</td><td>${esc(type === "depense" ? libellePhaseApp(phase) || "à préciser" : "")}</td><td>${esc(l.axe_code || "—")}</td><td>${esc(pref)}</td><td class="num">${moneyDev(prevUsd, "USD")}</td><td class="num">${moneyDev(prev, "CDF")}</td>${
+          return `<tr><td>${esc(l.code || "")}</td><td>${esc(l.libelle || "")}</td><td${type ? "" : ` style="color:#8b2e2e"`}>${esc(libelleTypeLigne(type))}</td><td>${esc(type === "depense" ? libellePhaseApp(phase) || "à préciser" : "")}</td><td>${esc(l.axe_code || "—")}</td><td>${esc(pref)}</td><td class="num">${moneyDev(prevUsd, "USD")}</td><td class="num">${moneyDev(prev, "CDF")}</td><td class="num">${moneyDev(engUsd, "USD")}</td><td class="num">${moneyDev(engCdf, "CDF")}</td>${
             canWrite && online
               ? `<td><button type="button" class="secondary btn-budget-edit" data-id="${esc(l.id || "")}" data-code="${esc(l.code || "")}" data-libelle="${esc(l.libelle || "")}" data-prefixe="${esc(pref)}" data-type="${esc(type || "")}" data-phase="${esc(phase)}" data-montant-usd="${prevUsd}" data-montant="${prev}" data-axe="${esc(l.axe_projet_id || "")}">Modifier</button></td>`
               : ""
           }</tr>`;
         })
-        .join("") || `<tr><td colspan="9">${online ? "Aucune ligne — chargez le budget." : "Hors ligne — budget non chargé."}</td></tr>`}</tbody></table>
+        .join("") || `<tr><td colspan="11">${online ? "Aucune ligne — chargez le budget." : "Hors ligne — budget non chargé."}</td></tr>`}</tbody></table>
       <div class="actions"><button type="button" class="secondary" id="btn-export-execution" ${online ? "" : "disabled"}>Export exécution CSV</button></div>
       <h3>Exécution</h3>
       <p class="hint">L’USD se compare au budget USD. Le CDF se compare au budget CDF. L’engagement se lit en USD et en CDF, sans conversion.</p>
@@ -1586,6 +1589,11 @@ function moduleBody(): string {
     };
     const ecritures = filtrerExercice(courant);
     const er = computeEmploisRessources(ecritures, s.comptes);
+    const reco = computeRecoTresorerie(
+      ecritures,
+      s.comptes,
+      (courant && (courant.date_debut || courant.dateDebut)) || null
+    );
     const profil = s.profil;
     const bilanN = computeBilanSycebnl(ecritures, s.comptes, {
       date: (courant && (courant.date_fin || courant.dateFin)) || new Date().toISOString().slice(0, 10),
@@ -1669,6 +1677,19 @@ function moduleBody(): string {
       </tbody></table>`;
         })
         .join("")}
+      <h3 class="subh">Réconciliation de trésorerie</h3>
+      <p class="${reco.equilibreMouvements ? "okmsg" : "err"}">${reco.equilibreMouvements ? "Contrôle mouvements OK (ouverture + débits − crédits = clôture)" : "Écart sur le contrôle des mouvements"}</p>
+      <p class="hint">Banques, caisse 571 et mobile money 552. USD puis CDF, quantités natives.</p>
+      <p>Clôture banques ${moneyCdfUsd(reco.banques?.clotureCdf || 0, reco.banques?.clotureUsd || 0)} · caisse ${moneyCdfUsd(reco.caisse?.clotureCdf || 0, reco.caisse?.clotureUsd || 0)} · mobile ${moneyCdfUsd(reco.mobile?.clotureCdf || 0, reco.mobile?.clotureUsd || 0)}</p>
+      <table><thead><tr><th>N°</th><th>Compte</th><th>Famille</th><th class="num">Ouverture</th><th class="num">Débits</th><th class="num">Crédits</th><th class="num">Clôture</th></tr></thead>
+      <tbody>${(reco.lignes || [])
+        .map(
+          (l) =>
+            `<tr><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td>${esc(l.famille)}</td><td class="num">${moneyCdfUsd(l.ouvertureCdf, l.ouvertureUsd)}</td><td class="num">${moneyCdfUsd(l.debitsCdf, l.debitsUsd)}</td><td class="num">${moneyCdfUsd(l.creditsCdf, l.creditsUsd)}</td><td class="num">${moneyCdfUsd(l.clotureCdf, l.clotureUsd)}</td></tr>`
+        )
+        .join("") || `<tr><td colspan="7">Aucun mouvement classe 5</td></tr>`}
+      <tr><td colspan="3"><strong>Totaux</strong></td><td class="num"><strong>${moneyCdfUsd(reco.totalOuvertureCdf, reco.totalOuvertureUsd)}</strong></td><td class="num"><strong>${moneyCdfUsd(reco.totalDebitsCdf, reco.totalDebitsUsd)}</strong></td><td class="num"><strong>${moneyCdfUsd(reco.totalCreditsCdf, reco.totalCreditsUsd)}</strong></td><td class="num"><strong>${moneyCdfUsd(reco.totalClotureCdf, reco.totalClotureUsd)}</strong></td></tr>
+      </tbody></table>
       <h3 class="subh">CDR / Emplois–ressources</h3>
       <table><tbody>
         <tr><td>Emplois / charges</td><td class="num">${moneyCdfUsd(er.emploisCdf ?? er.emplois, er.emploisUsd || 0)}</td></tr>
@@ -1934,14 +1955,14 @@ function renderLogin() {
     ev.preventDefault();
     error = "";
     message = "";
+    await store.setConfig({
+      apiUrl: (document.getElementById("apiUrl") as HTMLInputElement).value,
+    });
     if (!(await api.isOnline())) {
       error = "Internet requis pour valider le compte.";
       renderLogin();
       return;
     }
-    await store.setConfig({
-      apiUrl: (document.getElementById("apiUrl") as HTMLInputElement).value,
-    });
     const res = await api.login(
       (document.getElementById("login") as HTMLInputElement).value,
       (document.getElementById("password") as HTMLInputElement).value

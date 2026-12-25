@@ -286,6 +286,12 @@ function createLocalStore(getRoot) {
     return Math.round(Number(n || 0) * 100) / 100;
   }
 
+  function csvMontant(n) {
+    if (n == null || n === "") return "";
+    const v = roundMoney(Number(n));
+    return (Number.isFinite(v) ? v : 0).toFixed(2).replace(".", ",");
+  }
+
   function computeBalance(filtres) {
     const ecritures = filtrerEcrituresParAxes(loadEntity("ecritures"), filtres);
     const comptes = loadEntity("comptes");
@@ -900,18 +906,18 @@ function createLocalStore(getRoot) {
           : "resultat_produits_moins_charges";
       const lines = [
         "etat;cote;numero;libelle;montant_cdf;montant_usd",
-        `${type};${labelEmplois};;;${er.emploisCdf ?? etats.charges};${er.emploisUsd ?? 0}`,
-        `${type};${labelRessources};;;${er.ressourcesCdf ?? etats.produits};${er.ressourcesUsd ?? 0}`,
-        `${type};${labelSolde};;;${er.soldeCdf ?? etats.resultat};${er.soldeUsd ?? 0}`,
+        `${type};${labelEmplois};;;${csvMontant(er.emploisCdf ?? etats.charges)};${csvMontant(er.emploisUsd ?? 0)}`,
+        `${type};${labelRessources};;;${csvMontant(er.ressourcesCdf ?? etats.produits)};${csvMontant(er.ressourcesUsd ?? 0)}`,
+        `${type};${labelSolde};;;${csvMontant(er.soldeCdf ?? etats.resultat)};${csvMontant(er.soldeUsd ?? 0)}`,
       ];
       for (const l of er.lignesEmplois || []) {
         lines.push(
-          `${type};${labelEmplois};${l.numero || ""};${l.libelle || ""};${roundMoney(l.montantCdf ?? l.montant ?? 0)};${roundMoney(l.montantUsd || 0)}`
+          `${type};${labelEmplois};${l.numero || ""};${l.libelle || ""};${csvMontant(l.montantCdf ?? l.montant ?? 0)};${csvMontant(l.montantUsd || 0)}`
         );
       }
       for (const l of er.lignesRessources || []) {
         lines.push(
-          `${type};${labelRessources};${l.numero || ""};${l.libelle || ""};${roundMoney(l.montantCdf ?? l.montant ?? 0)};${roundMoney(l.montantUsd || 0)}`
+          `${type};${labelRessources};${l.numero || ""};${l.libelle || ""};${csvMontant(l.montantCdf ?? l.montant ?? 0)};${csvMontant(l.montantUsd || 0)}`
         );
       }
       return lines.join("\n");
@@ -921,17 +927,17 @@ function createLocalStore(getRoot) {
       const lines = ["cote;numero;libelle;montant_cdf;montant_usd"];
       for (const l of ce.lignesCharges || []) {
         lines.push(
-          `charges;${l.numero};${l.libelle};${roundMoney(l.montantCdf ?? l.montant)};${roundMoney(l.montantUsd || 0)}`
+          `charges;${l.numero};${l.libelle};${csvMontant(l.montantCdf ?? l.montant)};${csvMontant(l.montantUsd || 0)}`
         );
       }
       for (const l of ce.lignesRessources || []) {
         lines.push(
-          `ressources;${l.numero};${l.libelle};${roundMoney(l.montantCdf ?? l.montant)};${roundMoney(l.montantUsd || 0)}`
+          `ressources;${l.numero};${l.libelle};${csvMontant(l.montantCdf ?? l.montant)};${csvMontant(l.montantUsd || 0)}`
         );
       }
-      lines.push(`total_charges;;;${roundMoney(ce.totalChargesCdf ?? ce.totalCharges ?? 0)};${roundMoney(ce.totalChargesUsd || 0)}`);
-      lines.push(`total_ressources;;;${roundMoney(ce.totalRessourcesCdf ?? ce.totalRessources ?? 0)};${roundMoney(ce.totalRessourcesUsd || 0)}`);
-      lines.push(`solde_operations;;;${roundMoney(ce.soldeOperationsCdf ?? ce.soldeOperations ?? 0)};${roundMoney(ce.soldeOperationsUsd || 0)}`);
+      lines.push(`total_charges;;;${csvMontant(ce.totalChargesCdf ?? ce.totalCharges ?? 0)};${csvMontant(ce.totalChargesUsd || 0)}`);
+      lines.push(`total_ressources;;;${csvMontant(ce.totalRessourcesCdf ?? ce.totalRessources ?? 0)};${csvMontant(ce.totalRessourcesUsd || 0)}`);
+      lines.push(`solde_operations;;;${csvMontant(ce.soldeOperationsCdf ?? ce.soldeOperations ?? 0)};${csvMontant(ce.soldeOperationsUsd || 0)}`);
       return lines.join("\n");
     }
     if (type === "reco-tresorerie") {
@@ -941,7 +947,7 @@ function createLocalStore(getRoot) {
       ];
       for (const l of rt.lignes || []) {
         lines.push(
-          `${l.numero};${l.libelle};${l.famille};${l.ouvertureCdf ?? l.ouverture};${l.ouvertureUsd ?? 0};${l.debitsCdf ?? l.debits};${l.debitsUsd ?? 0};${l.creditsCdf ?? l.credits};${l.creditsUsd ?? 0};${l.clotureCdf ?? l.cloture};${l.clotureUsd ?? 0}`
+          `${l.numero};${l.libelle};${l.famille};${csvMontant(l.ouvertureCdf ?? l.ouverture)};${csvMontant(l.ouvertureUsd ?? 0)};${csvMontant(l.debitsCdf ?? l.debits)};${csvMontant(l.debitsUsd ?? 0)};${csvMontant(l.creditsCdf ?? l.credits)};${csvMontant(l.creditsUsd ?? 0)};${csvMontant(l.clotureCdf ?? l.cloture)};${csvMontant(l.clotureUsd ?? 0)}`
         );
       }
       return lines.join("\n");
@@ -953,7 +959,7 @@ function createLocalStore(getRoot) {
       ];
       for (const l of eb.lignes || []) {
         lines.push(
-          `${l.code};${l.libelle};${l.type_ligne || ""};${l.compte_prefixe};${l.previsionnelUsd ?? 0};${l.previsionnel};${l.realiseUsd ?? 0};${l.realise};${l.disponibleUsd ?? 0};${l.disponible ?? 0};${l.tauxExecutionUsd ?? ""};${l.tauxExecution ?? ""}`
+          `${l.code};${l.libelle};${l.type_ligne || ""};${l.compte_prefixe};${csvMontant(l.previsionnelUsd ?? 0)};${csvMontant(l.previsionnel)};${csvMontant(l.realiseUsd ?? 0)};${csvMontant(l.realise)};${csvMontant(l.disponibleUsd ?? 0)};${csvMontant(l.disponible ?? 0)};${l.tauxExecutionUsd ?? ""};${l.tauxExecution ?? ""}`
         );
       }
       return lines.join("\n");
@@ -963,7 +969,7 @@ function createLocalStore(getRoot) {
       const lines = ["numero;libelle;debit;credit;solde"];
       for (const r of rows) {
         lines.push(
-          `${r.numero};${r.libelle};${r.debit};${r.credit};${r.solde}`
+          `${r.numero};${r.libelle};${csvMontant(r.debit)};${csvMontant(r.credit)};${csvMontant(r.solde)}`
         );
       }
       return lines.join("\n");
@@ -993,7 +999,7 @@ function createLocalStore(getRoot) {
               ? "USD"
               : "CDF";
           out.push(
-            `${e.date_ecriture};${e.journal_code};${e.numero};${e.piece || ""};${e.libelle};${compte?.numero || ""};${roundMoney(l.debit)};${roundMoney(l.credit)};${devise}`
+            `${e.date_ecriture};${e.journal_code};${e.numero};${e.piece || ""};${e.libelle};${compte?.numero || ""};${csvMontant(l.debit)};${csvMontant(l.credit)};${devise}`
           );
         }
       }

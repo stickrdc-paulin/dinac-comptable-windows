@@ -318,7 +318,7 @@ describe("comparatif N−1 : natifs, pas la contrevaleur", () => {
 
     const csv = bilanToCsv(bilan);
     assert.match(csv, /montant_usd;montant_cdf;montant_usd_n1;montant_cdf_n1/);
-    assert.match(csv, /401100;Fournisseurs USD;200;0;50;0/);
+    assert.match(csv, /401100;Fournisseurs USD;200,00;0,00;50,00;0,00/);
     assert.doesNotMatch(csv, /460000/);
   });
 

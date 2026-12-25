@@ -160,6 +160,7 @@ export async function pullEcritures(sinceIso: string | null) {
   const params: string[] = [];
   let sql = `SELECT e.id, e.exercice_id, e.journal_id, j.code AS journal_code,
                     e.numero, e.date_ecriture::text, e.piece, e.libelle, e.validee,
+                    COALESCE(e.ecriture_change, FALSE) AS ecriture_change,
                     e.cree_par, e.cree_le
              FROM ecritures e
              JOIN journaux j ON j.id = e.journal_id`;
@@ -179,6 +180,7 @@ export async function pullEcritures(sinceIso: string | null) {
       piece: string | null;
       libelle: string;
       validee: boolean;
+      ecriture_change: boolean;
       cree_par: string;
       cree_le: string;
     }>(sql, params)
@@ -202,12 +204,14 @@ export async function pullEcritures(sinceIso: string | null) {
       axe_fonds_id: string | null;
       axe_bailleur_id: string | null;
       budget_ligne_id: string | null;
+      taux_cdf: number;
       numero: string;
       classe: number;
     }>(
       `SELECT l.id, l.ecriture_id, l.compte_id, l.libelle, l.debit::float8 AS debit,
               l.credit::float8 AS credit, l.tiers_id, l.lettrage, l.pointe,
               COALESCE(NULLIF(l.devise, ''), 'CDF') AS devise,
+              COALESCE(NULLIF(l.taux_cdf, 0), 1)::float8 AS taux_cdf,
               l.axe_projet_id, l.axe_fonds_id, l.axe_bailleur_id, l.budget_ligne_id,
               c.numero, c.classe
        FROM lignes_ecriture l

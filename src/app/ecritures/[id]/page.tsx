@@ -8,8 +8,9 @@ import { getEcritureDetail } from "@/lib/accounting";
 import { DupliquerPiece } from "./DupliquerPiece";
 import { normalizeDevise, type DeviseCode } from "@/lib/currency";
 import {
+  contrevaleurPieceDepuisLignes,
   montantPieceAffiche,
-  pieceEquilibreeParDevise,
+  pieceEquilibreePourEcran,
   totauxPieceDepuisLignes,
 } from "@/lib/piece-devises";
 import {
@@ -36,7 +37,13 @@ export default async function EcritureDetailPage({
   const nomJournal = journalLibelleAvecCode(entete.journal, entete.journal_libelle);
   const codeJournalListe = journalSaisieDepuisCode(entete.journal);
   const totauxPiece = totauxPieceDepuisLignes(lignes);
-  const equilibre = pieceEquilibreeParDevise(totauxPiece);
+  const contrevaleur = contrevaleurPieceDepuisLignes(lignes);
+  const equilibre = pieceEquilibreePourEcran(totauxPiece, {
+    ecritureChange: Boolean(entete.ecriture_change),
+    piece: entete.piece,
+    contrevaleurDebit: contrevaleur.debit,
+    contrevaleurCredit: contrevaleur.credit,
+  });
   const devises = [
     ...new Set(lignes.map((l) => normalizeDevise(l.devise))),
   ] as DeviseCode[];

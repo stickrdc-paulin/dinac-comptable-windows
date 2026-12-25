@@ -823,16 +823,16 @@ function renderLogin() {
     }
     error = "";
     try {
+      await window.dinac.setConfig({
+        apiUrl: (document.getElementById("apiUrl") as HTMLInputElement).value,
+        nasPath: (document.getElementById("nasPath") as HTMLInputElement).value,
+      });
       const st = await window.dinac.online();
       if (!st.online) {
         error = "Internet requis pour valider le compte.";
         renderLogin();
         return;
       }
-      await window.dinac.setConfig({
-        apiUrl: (document.getElementById("apiUrl") as HTMLInputElement).value,
-        nasPath: (document.getElementById("nasPath") as HTMLInputElement).value,
-      });
       const res = await window.dinac.login(
         (document.getElementById("login") as HTMLInputElement).value,
         (document.getElementById("password") as HTMLInputElement).value
@@ -1137,22 +1137,24 @@ function moduleBody(): string {
         <button type="button" id="btn-load-budget" ${online ? "" : "disabled"}>Charger / synchroniser le budget</button>
         <button type="button" class="secondary nav-mod" data-mod="etats">Voir exécution budgétaire</button>
       </div>
-      <table style="margin-top:.75rem"><thead><tr><th>Code</th><th>Libellé</th><th>Type</th><th>Phase</th><th>Projet</th><th>Préfixe</th><th class="num">Prévisionnel USD</th><th class="num">Prévisionnel CDF</th>${canWrite && online ? `<th></th>` : ""}</tr></thead>
+      <table style="margin-top:.75rem"><thead><tr><th>Code</th><th>Libellé</th><th>Type</th><th>Phase</th><th>Projet</th><th>Préfixe</th><th class="num">Prévisionnel USD</th><th class="num">Prévisionnel CDF</th><th class="num">Engagement USD</th><th class="num">Engagement CDF</th>${canWrite && online ? `<th></th>` : ""}</tr></thead>
       <tbody>${lignes
         .map((l) => {
           const prev = Number(l.montant_previsionnel ?? l.montantPrevisionnel ?? 0);
           const prevUsd = Number(l.montant_previsionnel_usd ?? l.montantPrevisionnelUsd ?? 0);
+          const engUsd = Number((l as { montant_engagement_usd?: number; montantEngagementUsd?: number }).montant_engagement_usd ?? (l as { montantEngagementUsd?: number }).montantEngagementUsd ?? 0);
+          const engCdf = Number((l as { montant_engagement?: number; montantEngagement?: number }).montant_engagement ?? (l as { montantEngagement?: number }).montantEngagement ?? 0);
           const pref = l.compte_prefixe || l.comptePrefixe || "";
           const type = typeLigneEnregistre(l);
           const typeLib = libelleTypeLigne(type);
           const phase = l.phase_projet || l.phaseProjet || "";
-          return `<tr data-budget-id="${esc(l.id)}"><td>${esc(l.code)}</td><td>${esc(l.libelle)}</td><td${type ? "" : ` style="color:#8b2e2e"`}>${esc(typeLib)}</td><td>${esc(type === "depense" ? libellePhaseApp(phase) || "à préciser" : "")}</td><td>${esc(l.axe_code || "—")}</td><td class="num">${esc(pref)}</td><td class="num">${moneyDev(prevUsd, "USD")}</td><td class="num">${moneyDev(prev, "CDF")}</td>${
+          return `<tr data-budget-id="${esc(l.id)}"><td>${esc(l.code)}</td><td>${esc(l.libelle)}</td><td${type ? "" : ` style="color:#8b2e2e"`}>${esc(typeLib)}</td><td>${esc(type === "depense" ? libellePhaseApp(phase) || "à préciser" : "")}</td><td>${esc(l.axe_code || "—")}</td><td class="num">${esc(pref)}</td><td class="num">${moneyDev(prevUsd, "USD")}</td><td class="num">${moneyDev(prev, "CDF")}</td><td class="num">${moneyDev(engUsd, "USD")}</td><td class="num">${moneyDev(engCdf, "CDF")}</td>${
             canWrite && online
               ? `<td><button type="button" class="secondary btn-budget-edit" data-id="${esc(l.id)}" data-code="${esc(l.code)}" data-libelle="${esc(l.libelle)}" data-prefixe="${esc(pref)}" data-type="${esc(type || "")}" data-phase="${esc(phase)}" data-montant-usd="${prevUsd}" data-montant="${prev}" data-axe="${esc(l.axe_projet_id || "")}">Modifier</button></td>`
               : ""
           }</tr>`;
         })
-        .join("") || `<tr><td colspan="9">Aucune ligne — chargez le budget en ligne (seed serveur).</td></tr>`}</tbody></table>
+        .join("") || `<tr><td colspan="11">Aucune ligne — chargez le budget en ligne (seed serveur).</td></tr>`}</tbody></table>
       ${
         canWrite && online
           ? `<form id="f-budget" class="grid-2" style="margin-top:.75rem">

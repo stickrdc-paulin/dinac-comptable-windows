@@ -13,6 +13,14 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.143 — 25 déc. 2026
+- La pièce de change s’affiche équilibrée lorsque le bilan légal en francs est juste. Les quantités natives USD et CDF restent visibles.
+- Les exports CSV écrivent 0,00, jamais 0.
+- L’avenant de dépense montre l’engagement en USD puis en CDF.
+- `/api/tresorerie/soldes` sépare le solde USD et le solde CDF. Les deux devises ne sont plus additionnées.
+- La synchronisation envoie le cours `taux_cdf` de chaque ligne. Windows et Android calculent alors le bilan légal en francs avec ce cours.
+- Web. Part de la 0.1.142. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les essais restent dans le livre d’exercice local.
+
 ### 0.1.142 — 25 déc. 2026
 - Les deux bilans observables USD et CDF restent visibles, USD en premier. Le bilan légal en francs montre d’abord la devise d’origine, puis la contrevaleur.
 - L’export actuel du bilan est conservé. Un export complet se fait en CDF, en USD, ou les deux. L’export USD ne remplace pas le bilan légal.
@@ -841,6 +849,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.113 — 25 déc. 2026
+- Même plan que le web 0.1.143 : CSV en 0,00, engagement visible sur le budget, réconciliation caisse 571 et mobile money 552 déjà présente. Le bilan légal reprend le cours reçu à la synchronisation.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.112 — 25 déc. 2026
 - Même plan que le web 0.1.142 : bilans observables, bilan légal, export complet, conversion USD/CDF, clôture 163/164/463/464, engagement USD et CDF, caisse 571 et mobile money 552.
 - Sources seulement. Installateur non publié. `main` n’est pas fusionné.
@@ -1023,6 +1035,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.113 — 25 déc. 2026
+- Même plan que le web 0.1.143 : tableau complet de réconciliation de trésorerie, engagement visible sur le budget, CSV du référentiel en 0,00. Le bilan légal reprend le cours reçu à la synchronisation. L’URL API saisie est enregistrée avant le contrôle de connexion.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.112 — 25 déc. 2026
 - Même plan que le web 0.1.142 : bilans observables, bilan légal, conversion USD/CDF, clôture 163/164/463/464, engagement USD et CDF, écart de bilan en CDF.
