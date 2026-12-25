@@ -184,9 +184,9 @@ export function ClotureExerciceClient({
           </p>
         ) : null}
         <p className="muted" style={{ marginBottom: 0 }}>
-          Référentiel SYCEBNL. Soldes natifs USD et CDF, sans conversion. Pas de
-          FEC ni de liasse française. Le volet Clôture de la saisie reste une
-          pièce de fonds, distincte de cette clôture d’exercice.
+          Référentiel SYCEBNL. Les quantités USD restent en USD et les quantités
+          CDF restent en CDF. L’équilibre des états est celui de l’unité
+          monétaire légale. Pas de FEC ni de liasse française.
         </p>
       </div>
 
@@ -301,14 +301,15 @@ export function ClotureExerciceClient({
       <div className="panel">
         <h2>1. Réévaluation des devises</h2>
         <p className="page-sub">
-          Les soldes USD restent en USD et les soldes CDF restent en CDF.
-          Le taux est celui fixé par la direction. Aucun gain ni perte de
-          change n’est enregistré. Aucune conversion du solde natif.
+          Les quantités USD restent en USD. Au cours de clôture, les
+          disponibilités sont ajustées contre 676 ou 776. Les créances et les
+          dettes passent par les écarts de conversion. Une perte latente est
+          provisionnée. Un gain latent n’est pas porté en résultat.
         </p>
         {reevaluation ? (
           <>
             <p>
-              Taux d’achat de clôture au {reevaluation.dateTaux} :{" "}
+              Cours de clôture au {reevaluation.dateTaux} :{" "}
               <strong>
                 {reevaluation.tauxAchatUsd
                   ? `${reevaluation.tauxAchatUsd.toLocaleString("fr-FR")} CDF pour 1 USD`
@@ -502,8 +503,9 @@ export function ClotureExerciceClient({
           Les comptes de bilan (classes 1 à 5) sont reportés dans leur devise
           native. Chaque ligne garde le projet d’origine. Les charges et les
           produits ne sont pas reportés. Un résultat non nul est porté au
-          compte SYCEBNL de fin d’exercice, dans la même devise. Une pièce USD
-          et une pièce CDF, chacune équilibrée.
+          compte SYCEBNL de fin d’exercice, dans la même devise. Les quantités
+          natives sont reportées. Après une conversion, l’équilibre des reports
+          est celui de la contrevaleur CDF.
         </p>
         {assistant ? (
           <>

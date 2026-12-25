@@ -326,19 +326,16 @@ export type LigneChange = {
 };
 
 /**
- * Une conversion = **une seule pièce**, 4 lignes :
- * 1. sortie trésorerie devise cédée
- * 2. entrée trésorerie devise reçue
- * 3. 478100 — équilibre natif USD
- * 4. 478200 — équilibre natif CDF
- * Taux unique fixé par la direction. Aucun gain ni perte de change.
- * L’Acte uniforme ne fournit aucun compte officiel pour cet équilibre natif :
- * 478100 et 478200 restent, sans être des comptes de l’annexe.
+ * Conversion officielle, Acte uniforme SYCEBNL et chapitre 22 du SYSCOHADA :
+ * la trésorerie cède une devise et reçoit l’autre, au cours du jour.
+ * Les montants sont tenus en unité monétaire légale. La pièce s’équilibre
+ * en contrevaleur CDF. Elle n’équilibre pas le CDF natif et l’USD natif
+ * séparément. Aucun compte de position n’est utilisé.
+ * Un cours unique ne crée pas d’écart : 676 et 776 servent à la clôture
+ * des disponibilités, et au règlement lorsque le cours a changé.
  */
 export function buildLignesChange(opts: {
   compteTresoId: string;
-  compteChangeUsdId: string;
-  compteChangeCdfId: string;
   sens: SensChange;
   montantSource: number;
   tauxDirectionUsd: number;
@@ -351,7 +348,7 @@ export function buildLignesChange(opts: {
   ecartCdf: number;
   tauxApplique: number;
 } {
-  if (!opts.compteTresoId || !opts.compteChangeUsdId || !opts.compteChangeCdfId) {
+  if (!opts.compteTresoId) {
     throw new Error("COMPTES_CHANGE_MANQUANTS");
   }
   const montantSource = roundMoney(opts.montantSource);
@@ -401,16 +398,12 @@ export function buildLignesChange(opts: {
   if (opts.sens === "USD_VERS_CDF") {
     lignes.push(ligne(opts.compteTresoId, 0, montantUsd, "USD"));
     lignes.push(ligne(opts.compteTresoId, montantCdf, 0, "CDF"));
-    lignes.push(ligne(opts.compteChangeUsdId, montantUsd, 0, "USD"));
-    lignes.push(ligne(opts.compteChangeCdfId, 0, montantCdf, "CDF"));
   } else {
     lignes.push(ligne(opts.compteTresoId, 0, montantCdf, "CDF"));
     lignes.push(ligne(opts.compteTresoId, montantUsd, 0, "USD"));
-    lignes.push(ligne(opts.compteChangeUsdId, 0, montantUsd, "USD"));
-    lignes.push(ligne(opts.compteChangeCdfId, montantCdf, 0, "CDF"));
   }
 
-  if (!isBalancedNatifParDevise(lignes) || !isBalancedContrevaleurCdf(lignes)) {
+  if (!isBalancedContrevaleurCdf(lignes)) {
     throw new Error("ECRITURE_NON_EQUILIBREE");
   }
 

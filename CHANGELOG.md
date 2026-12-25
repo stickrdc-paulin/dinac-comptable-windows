@@ -13,6 +13,13 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.136 — 25 déc. 2026
+- `478100` et `478200` sont retirés. Une nouvelle saisie sur ces numéros est refusée. Les écritures déjà postées restent lisibles.
+- La pièce de change suit l’Acte uniforme et le chapitre 22 : la trésorerie cède une devise et reçoit l’autre, au cours du jour. La pièce s’équilibre en contrevaleur CDF. Elle n’équilibre pas le CDF natif et l’USD natif séparément.
+- La clôture des devises ajuste les disponibilités contre `676` ou `776`. Les créances et les dettes passent par les écarts de conversion. Une perte latente est provisionnée en `194`.
+- Les réceptions de fonds restent sur `162` à `164` et `462` à `464`.
+- Web. Part de la 0.1.135. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
 ### 0.1.135 — 25 déc. 2026
 - Chaque pièce équilibre le CDF natif et l’USD natif. La contrevaleur CDF seule ne suffit plus.
 - Pas de conversion automatique à la saisie. La conversion est une écriture de change séparée, au taux fixé par la direction. Aucun gain ni perte de change.
@@ -801,6 +808,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.107 — 25 déc. 2026
+- Même correction que le web 0.1.136 : `478100` et `478200` retirés, change et clôture selon l’Acte et le chapitre 22.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.106 — 25 déc. 2026
 - Même correction que le web 0.1.135 : équilibre natif CDF et USD, change séparé au taux direction, pas de conversion automatique. `478100` et `478200` restent faute de compte officiel pour cet équilibre.
 - Sources seulement. Installateur non publié. `main` n’est pas fusionné.
@@ -959,6 +970,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.107 — 25 déc. 2026
+- Même correction que le web 0.1.136 : `478100` et `478200` retirés, change et clôture selon l’Acte et le chapitre 22.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.106 — 25 déc. 2026
 - Même correction que le web 0.1.135 : équilibre natif CDF et USD, change séparé au taux direction, pas de conversion automatique. `478100` et `478200` restent faute de compte officiel pour cet équilibre.

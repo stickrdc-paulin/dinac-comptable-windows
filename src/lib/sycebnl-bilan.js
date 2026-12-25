@@ -418,7 +418,10 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
   const equilibreCv = Math.abs(totalActif - totalPassif) < 0.005;
   const equilibreCdf = Math.abs(totalActifCdf - totalPassifCdf) < 0.005;
   const equilibreUsd = Math.abs(totalActifUsd - totalPassifUsd) < 0.005;
-  const equilibreBase = equilibreCv && equilibreCdf && equilibreUsd;
+  // Identité officielle : unité monétaire légale. Les colonnes natives
+  // CDF et USD restent affichées ; après une conversion, elles peuvent
+  // ne plus égaler Actif et Passif séparément.
+  const equilibreBase = equilibreCv;
   const equilibre =
     equilibreBase &&
     Math.abs(ecartOrphelins) < 0.005 &&
@@ -436,7 +439,7 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     norme: "OHADA SYCEBNL (EBNL)",
     titre: "Bilan",
     sousTitre:
-      "Situation financière — Actif = Passif en USD et en CDF (soldes natifs, sans contrevaleur fictive)",
+      "Situation financière — Actif = Passif en unité monétaire légale. Quantités natives CDF et USD conservées.",
     date: (meta && meta.date) || new Date().toISOString().slice(0, 10),
     libelleEntite: (meta && meta.libelleEntite) || "",
     exercice: (meta && meta.exercice) || "",
@@ -664,7 +667,7 @@ export function buildAnnexesSycebnl(meta) {
         code: "A2",
         libelle: "Méthode de présentation",
         texte:
-          "Soldes de clôture par compte. Trésorerie bi-devises : soldes natifs USD et CDF sur le même numéro (pas de sous-comptes, pas de contrevaleur fictive pour remplir une colonne). Totaux Actif = Passif en devise principale. Les soldes contraires sont reclassés (ex. découvert bancaire au passif).",
+          "Soldes de clôture par compte. Trésorerie : quantités natives USD et CDF sur le même numéro. Totaux Actif = Passif en unité monétaire légale. Après une conversion, le CDF natif et l’USD natif ne s’équilibrent plus séparément. Les soldes contraires sont reclassés (ex. découvert bancaire au passif).",
       },
       {
         code: "A3",

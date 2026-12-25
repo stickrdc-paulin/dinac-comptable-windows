@@ -128,21 +128,17 @@ test("528801 hors annexe est reporté vers la banque officielle 521000", () => {
 });
 
 test("le plan seed n’ouvre que des numéros de l’arbre officiel", () => {
-  const blocageNatif = new Set(["478100", "478200"]);
   for (const c of planSeed.comptes) {
     assert.equal(
       compteDansArbreOfficiel(c.numero),
       true,
       `${c.numero} doit appartenir à l’arbre officiel`
     );
-    if (blocageNatif.has(c.numero)) {
-      assert.equal(
-        correspondanceCompteEcarte(c)?.officiel,
-        "",
-        `${c.numero} reste hors annexe : l’Acte ne fournit pas de compte d’équilibre natif`
-      );
-      continue;
-    }
+    assert.equal(
+      c.numero === "478100" || c.numero === "478200",
+      false,
+      "478100 et 478200 ne sont pas dans le seed"
+    );
     assert.equal(
       correspondanceCompteEcarte(c),
       null,

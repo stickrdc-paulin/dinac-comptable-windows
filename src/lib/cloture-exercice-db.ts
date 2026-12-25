@@ -5,15 +5,24 @@ import { runWithLivreBypass } from "./livres-contexte";
 import { createEcritureEquilibree } from "./accounting";
 import { CANAL_JOURNAL } from "./canal-journal";
 import { AXE_PROJET_SEED_CODE } from "./axes-constants";
-import { getTauxAchatUsd } from "./taux-change";
+import { getTauxDirectionUsd } from "./taux-change";
 import {
+  COMPTE_DOTATION_PROVISION,
+  COMPTE_GAIN_CHANGE,
+  COMPTE_PERTE_CHANGE,
+  COMPTE_PROVISION_CHANGE,
+  COMPTE_REPRISE_PROVISION,
   COMPTE_RESULTAT_PROJET,
   COMPTE_RESULTAT_REPLI,
+  COMPTES_ECART_CONVERSION,
+  JOURNAL_REEVALUATION,
   JOURNAL_REPORTS,
   construireAssistantReports,
   construireReevaluationDevises,
   datesExerciceSuivant,
   journauxPourCloture,
+  lignesEcritureReevaluation,
+  messageConfirmationReevaluation,
   messageConfirmationReports,
   pieceReevaluation,
   type EtatClotureExercice,
@@ -162,7 +171,7 @@ export async function lireEtatClotureExercice(
   const [soldes, compteResultat, tauxAchatUsd, dejaReeval] = await Promise.all([
     soldesExercice(row.id),
     compteResultatPlan(),
-    getTauxAchatUsd(row.date_fin),
+    getTauxDirectionUsd(row.date_fin),
     query<{ id: string }>(
       `SELECT e.id
        FROM ecritures e
@@ -450,38 +459,107 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
 
   const reports: { devise: string; ecritureId: string; numero: number }[] = [];
   try {
-    for (const piece of assistant.pieces) {
+    const lignesReports = assistant.pieces.flatMap((piece) => piece.lignes);
+    if (lignesReports.length >= 2) {
       const posted = await createEcritureEquilibree({
         canal: CANAL_JOURNAL,
         journalCode: JOURNAL_REPORTS,
         dateEcriture: suivant.dateDebut,
-        piece: `AN-${source.code}-${piece.devise}`,
-        libelle: `Reports à-nouveaux ${source.code} → ${suivant.code} (${piece.devise})`,
+        piece: `AN-${source.code}`,
+        libelle: `Reports à-nouveaux ${source.code} → ${suivant.code}`,
         utilisateurId: opts.utilisateurId,
         axeProjetId:
-          piece.lignes.find((l) => l.axeProjetId)?.axeProjetId || axe,
+          lignesReports.find((l) => l.axeProjetId)?.axeProjetId || axe,
         pieceJustifieeAbsence: true,
         motifAbsencePiece:
-          "Reports à-nouveaux de clôture d’exercice — soldes natifs, sans conversion",
+          "Reports à-nouveaux — quantités natives conservées, équilibre en contrevaleur CDF",
         skipAutoNeutralisation: true,
         reportsAnouveau: true,
         horsBudget: true,
         exerciceId: cible.id,
-        lignes: piece.lignes.map((l) => ({
+        lignes: lignesReports.map((l) => ({
           compteId: l.compteId,
           libelle: l.libelle,
           debit: l.debit,
           credit: l.credit,
           devise: l.devise,
+          taux_cdf: l.tauxCdf || (l.devise === "USD" ? undefined : 1),
           tiersId: l.tiersId || undefined,
           axeProjetId: l.axeProjetId || undefined,
         })),
       });
       reports.push({
-        devise: piece.devise,
+        devise: "CDF",
         ecritureId: posted.id,
         numero: posted.numero,
       });
+    }
+    const reeval = await query<{ id: string }>(
+      `SELECT id FROM ecritures
+       WHERE exercice_id = $1 AND piece = $2
+         AND livre = ${LIVRE_COURANT}
+       LIMIT 1`,
+      [source.id, pieceReevaluation(source.code)]
+    );
+    if (reeval.rows[0]) {
+      const lignesReeval = await query<{
+        compte_id: string;
+        numero: string;
+        libelle: string;
+        debit: string;
+        credit: string;
+        axe_projet_id: string | null;
+      }>(
+        `SELECT l.compte_id, c.numero, l.libelle, l.debit::text, l.credit::text, l.axe_projet_id
+         FROM lignes_ecriture l
+         JOIN comptes c ON c.id = l.compte_id
+         WHERE l.ecriture_id = $1 AND l.livre = ${LIVRE_COURANT}`,
+        [reeval.rows[0].id]
+      );
+      const aContrepasser = new Set<string>(COMPTES_ECART_CONVERSION);
+      const lignesContraSource = [];
+      for (let i = 0; i < lignesReeval.rows.length; i += 2) {
+        const a = lignesReeval.rows[i];
+        const b = lignesReeval.rows[i + 1];
+        if (!a || !b) continue;
+        if (aContrepasser.has(a.numero) || aContrepasser.has(b.numero)) {
+          lignesContraSource.push(a, b);
+        }
+      }
+      const lignesContra = lignesContraSource
+        .map((l) => ({
+          compteId: l.compte_id,
+          libelle: `Contrepassation ${l.libelle}`,
+          debit: Number(l.credit || 0),
+          credit: Number(l.debit || 0),
+          devise: "CDF" as const,
+          taux_cdf: 1,
+          axeProjetId: l.axe_projet_id || undefined,
+        }));
+      if (lignesContra.length >= 2) {
+        const postedContra = await createEcritureEquilibree({
+          canal: CANAL_JOURNAL,
+          journalCode: JOURNAL_REPORTS,
+          dateEcriture: suivant.dateDebut,
+          piece: `AN-${source.code}-ECART`,
+          libelle: `Contrepassation des écarts de conversion ${source.code}`,
+          utilisateurId: opts.utilisateurId,
+          axeProjetId: lignesContra.find((l) => l.axeProjetId)?.axeProjetId || axe,
+          pieceJustifieeAbsence: true,
+          motifAbsencePiece:
+            "Contrepassation des écarts de conversion au premier jour de l’exercice suivant",
+          skipAutoNeutralisation: true,
+          reportsAnouveau: true,
+          horsBudget: true,
+          exerciceId: cible.id,
+          lignes: lignesContra,
+        });
+        reports.push({
+          devise: "CDF",
+          ecritureId: postedContra.id,
+          numero: postedContra.numero,
+        });
+      }
     }
     await query(
       `UPDATE exercice_livres
@@ -578,8 +656,32 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
   });
 }
 
+async function comptesClotureDevises() {
+  const numeros = [
+    COMPTE_PERTE_CHANGE,
+    COMPTE_GAIN_CHANGE,
+    COMPTE_PROVISION_CHANGE,
+    COMPTE_DOTATION_PROVISION,
+    COMPTE_REPRISE_PROVISION,
+    ...COMPTES_ECART_CONVERSION,
+  ];
+  const res = await query<{ id: string; numero: string }>(
+    `SELECT id, numero FROM comptes
+     WHERE numero = ANY($1::text[]) AND actif = TRUE`,
+    [numeros]
+  );
+  const byNum: Record<string, string> = {};
+  for (const c of res.rows) byNum[c.numero] = c.id;
+  for (const numero of numeros) {
+    if (!byNum[numero]) throw new Error("COMPTES_REEVAL_MANQUANTS");
+  }
+  return byNum;
+}
+
 /**
- * Aucun gain ni perte de change. Les soldes restent natifs.
+ * Clôture des devises selon le chapitre 22.
+ * Disponibilités : 676 ou 776. Créances et dettes : écarts de conversion.
+ * Les quantités USD restent en USD.
  */
 export async function enregistrerReevaluationDevises(opts: {
   utilisateurId: string;
@@ -597,6 +699,63 @@ export async function enregistrerReevaluationDevises(opts: {
     if (etat.exercice.cloture) throw new Error("EXERCICE_DEJA_CLOTURE");
     if (etat.exercice.journauxClotures) throw new Error("JOURNAUX_CLOTURES");
     if (etat.reevaluation?.dejaEnregistree) throw new Error("REEVAL_DEJA_FAITE");
-    throw new Error("REEVAL_SANS_GAIN_CHANGE");
+    if (!etat.reevaluation?.aEnregistrer) throw new Error("AUCUN_ECART_REEVAL");
+    const attendu = messageConfirmationReevaluation(etat.exercice.code);
+    if (String(opts.confirmation || "").trim() !== attendu) {
+      throw new Error("CONFIRMATION_REEVAL");
+    }
+
+    const comptes = await comptesClotureDevises();
+    const soldes = await soldesExercice(etat.exercice.id);
+    const provision = soldes.find(
+      (s) => s.numero === COMPTE_PROVISION_CHANGE && s.devise !== "USD"
+    );
+    const provisionExistanteCdf = provision
+      ? Math.max(0, provision.credit - provision.debit)
+      : 0;
+    const lignes = lignesEcritureReevaluation({
+      lignes: etat.reevaluation.lignes,
+      comptesParNumero: comptes,
+      provisionExistanteCdf,
+    });
+    if (lignes.length < 2) throw new Error("AUCUN_ECART_REEVAL");
+    const axe =
+      lignes.find((l) => l.axeProjetId)?.axeProjetId || (await axeProjetDefaut());
+    if (!axe) throw new Error("AXE_PROJET_REQUIS");
+
+    const posted = await createEcritureEquilibree({
+      canal: CANAL_JOURNAL,
+      journalCode: JOURNAL_REEVALUATION,
+      dateEcriture: etat.exercice.dateFin,
+      piece: pieceReevaluation(etat.exercice.code),
+      libelle: `Clôture des devises ${etat.exercice.code} — disponibilités et écarts de conversion`,
+      utilisateurId: opts.utilisateurId,
+      axeProjetId: axe,
+      pieceJustifieeAbsence: true,
+      motifAbsencePiece:
+        "Clôture des devises — chapitre 22, quantités USD inchangées",
+      skipAutoNeutralisation: true,
+      reevaluationDevises: true,
+      horsBudget: true,
+      exerciceId: etat.exercice.id,
+      lignes,
+    });
+
+    await query(
+      `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
+       VALUES ($1, 'reevaluation_devises', 'exercice', $2, $3::jsonb)`,
+      [
+        opts.utilisateurId,
+        etat.exercice.id,
+        JSON.stringify({
+          code: etat.exercice.code,
+          ecritureId: posted.id,
+          numero: posted.numero,
+          totalEcartCdf: etat.reevaluation.totalEcartCdf,
+        }),
+      ]
+    );
+
+    return lireEtatClotureExercice(etat.exercice.code);
   });
 }

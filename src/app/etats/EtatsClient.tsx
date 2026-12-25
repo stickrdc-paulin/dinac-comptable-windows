@@ -602,16 +602,18 @@ function BilanBlock({
           }}
         >
           {bilan.equilibre
-            ? "Bilan équilibré (actif = passif en USD et en CDF)"
-            : `Bilan déséquilibré — écart USD : ${money(bilan.ecartUsd ?? 0, "USD")} · écart CDF : ${money(bilan.ecartCdf ?? bilan.ecart, "CDF")}. Vérifiez les écritures (chaque devise doit équilibrer) et les comptes inactifs avec solde.`}
+            ? "Bilan équilibré en unité monétaire légale"
+            : `Bilan déséquilibré — écart de contrevaleur : ${money(bilan.ecart, "CDF")}. Vérifiez les écritures et les comptes inactifs avec solde.`}
         </p>
         {bilan.multiDevises && bilan.tresorerie ? (
           <p className="page-sub" style={{ marginBottom: 0 }}>
             Soldes natifs (comme la Balance) — trésorerie{" "}
             <strong>{money(bilan.tresorerie.USD, "USD")}</strong> ·{" "}
             <strong>{money(bilan.tresorerie.CDF, "CDF")}</strong>
-            {" "}· colonnes USD|CDF = natifs réels (pas de contrevaleur fictive) ;
-            totaux Actif=Passif en USD et en CDF
+            {" "}· colonnes USD|CDF = quantités natives ;
+            totaux Actif=Passif en unité monétaire légale.
+            Après une conversion, le CDF natif et l’USD natif peuvent ne plus
+            égaler Actif et Passif séparément
           </p>
         ) : null}
       </div>

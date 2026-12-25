@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   construireAssistantReports,
   construireReevaluationDevises,
+  lignesEcritureReevaluation,
   datesExerciceSuivant,
   journauxPourCloture,
   ligneDepuisSolde,
@@ -235,7 +236,8 @@ test("réévaluation : solde USD inchangé, écart seulement en CDF", () => {
   assert.equal(reeval.lignes[0].contrevaleurEnregistree, 2300000);
   assert.equal(reeval.lignes[0].contrevaleurCloture, 2400000);
   assert.equal(reeval.lignes[0].ecartCdf, 100000);
-  assert.equal(reeval.aEnregistrer, false);
+  assert.equal(reeval.lignes[0].traitement, "disponibilite");
+  assert.equal(reeval.aEnregistrer, true);
 });
 
 test("phrase de report vers un exercice déjà ouvert", () => {
@@ -265,5 +267,50 @@ test("réévaluation au même taux : aucun écart, CDF hors tableau", () => {
   assert.equal(
     reeval.lignes.every((l) => l.devise === "USD" && l.ecartCdf === 0),
     true
+  );
+});
+
+test("clôture : disponibilité contre 776, créance en écart de conversion", () => {
+  const reeval = construireReevaluationDevises({
+    soldes: [
+      { ...banque, contrevaleurCdf: 2300000 },
+      {
+        compteId: "cl",
+        numero: "411000",
+        libelle: "Clients",
+        classe: 4,
+        typeCompte: "actif",
+        devise: "USD",
+        debit: 100,
+        credit: 0,
+        contrevaleurCdf: 230000,
+      },
+    ],
+    dateTaux: "2026-12-31",
+    tauxAchatUsd: 2400,
+  });
+  const lignes = lignesEcritureReevaluation({
+    lignes: reeval.lignes,
+    comptesParNumero: {
+      "676000": "p",
+      "776000": "g",
+      "478110": "ea",
+      "479110": "ep",
+      "194000": "pr",
+      "697100": "dot",
+      "797100": "rep",
+    },
+  });
+  assert.equal(
+    lignes.some((l) => l.compteId === "g" && l.credit === 100000),
+    true
+  );
+  assert.equal(
+    lignes.some((l) => l.compteId === "ep" && l.credit === 10000),
+    true
+  );
+  assert.equal(
+    lignes.some((l) => l.compteId === "478100" || l.compteId === "478200"),
+    false
   );
 });

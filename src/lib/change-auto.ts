@@ -1,8 +1,8 @@
 /**
  * Pas de conversion automatique à la saisie.
  * La conversion USD↔CDF est une écriture de change séparée.
- * 478100 et 478200 restent reconnus sur les pièces déjà postées
- * et sur la pièce de change, faute de compte officiel d’équilibre natif.
+ * 478100 et 478200 restent reconnus seulement sur les pièces déjà postées.
+ * Une nouvelle pièce de change ne les utilise pas.
  */
 
 import {

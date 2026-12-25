@@ -517,8 +517,6 @@ export function EcrituresClient({
   }, [comptes, journalCode, porteSaisie]);
   const idCompteNumero = (numero: string) =>
     comptes.find((c) => c.numero === numero)?.id || "";
-  const idPositionUsd = () => idCompteNumero("478100");
-  const idPositionCdf = () => idCompteNumero("478200");
   const compteContrepartie =
     comptes.find((c) => c.id === (achatCredit ? compteCreditId : compteReglementId)) || null;
   const paiementSalaire =
@@ -907,8 +905,6 @@ export function EcrituresClient({
     try {
       return buildLignesChange({
         compteTresoId: compteChangeId,
-        compteChangeUsdId: idPositionUsd(),
-        compteChangeCdfId: idPositionCdf(),
         sens: sensChange,
         montantSource: Number(montantChange),
         tauxDirectionUsd: Number(tauxDirectionUsd) || 0,
@@ -1726,8 +1722,6 @@ export function EcrituresClient({
         try {
           const built = buildLignesChange({
             compteTresoId: compteChangeId,
-            compteChangeUsdId: idPositionUsd(),
-            compteChangeCdfId: idPositionCdf(),
             sens: sensChange,
             montantSource: Number(montantChange),
             tauxDirectionUsd: Number(tauxDirectionUsd) || 0,
@@ -2501,8 +2495,8 @@ export function EcrituresClient({
               {previewChange ? (
                 <div className="muted saisie-preview">
                   <p>
-                    Pièce unique · {previewChange.lignes.length} lignes · taux{" "}
-                    {previewChange.tauxApplique} FC / 1 USD
+                    Pièce unique · {previewChange.lignes.length} lignes · cours du jour{" "}
+                    {previewChange.tauxApplique} FC / 1 USD · équilibre en contrevaleur CDF
                     {Math.abs(previewChange.ecartCdf) >= 0.005
                       ? ` · écart ${formatMontantDevise(previewChange.ecartCdf, "CDF")}`
                       : ""}

@@ -217,7 +217,7 @@ export async function POST(req: Request) {
     const msg = e instanceof Error ? e.message : "Erreur";
     const map: Record<string, string> = {
       ECRITURE_NON_EQUILIBREE:
-        "Écriture refusée : chaque devise native doit équilibrer (débit USD = crédit USD, débit CDF = crédit CDF).",
+        "Écriture refusée : débit et crédit doivent équilibrer. Une pièce ordinaire équilibre chaque devise native. Le change et les reports s’équilibrent en contrevaleur CDF.",
       ECRITURE_NON_EQUILIBREE_NATIF:
         "Écriture refusée : chaque devise native doit équilibrer (débit USD = crédit USD, débit CDF = crédit CDF). Une conversion USD↔CDF se saisit uniquement en écriture de change.",
       DEVISES_MIXTES_INTERDITES:
@@ -227,13 +227,13 @@ export async function POST(req: Request) {
       CHANGE_DEVISES_REQUISES:
         "Une écriture de change doit mouvementer à la fois l’USD et le CDF.",
       CHANGE_TRESORERIE_REQUISE:
-        "Le change se fait uniquement sur un compte de trésorerie bi-devises.",
+        "Le change se fait uniquement sur un compte de trésorerie, en deux lignes.",
       CHANGE_QUATRE_LIGNES:
         "Une conversion doit tenir dans une seule pièce de trésorerie.",
       CHANGE_COMPTES_INVALIDES:
-        "Pièce de change : seuls la trésorerie, 478100 et 478200 sont autorisés.",
+        "Pièce de change : seule la trésorerie est autorisée.",
       COMPTES_CHANGE_MANQUANTS:
-        "Comptes d’équilibre natif manquants (478100, 478200). Rechargez la page après mise à jour du plan.",
+        "Compte de trésorerie manquant pour l’écriture de change.",
       SENS_CHANGE_INVALIDE: "Sens de change invalide (USD → CDF ou CDF → USD).",
       CANAL_JOURNAL_REQUIS:
         "Écriture refusée : toutes les pièces passent par la Saisie des écritures (journal unique).",

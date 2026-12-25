@@ -204,7 +204,9 @@ ALTER TABLE lignes_ecriture
 ALTER TABLE ecritures
   ADD COLUMN IF NOT EXISTS ecriture_change BOOLEAN NOT NULL DEFAULT FALSE;
 
--- Équilibre : contrevaleur CDF, et chaque devise native CDF et USD.
+-- Équilibre en unité monétaire légale. Hors change et reports, chaque devise
+-- native présente doit aussi équilibrer. La pièce de change officielle et les
+-- reports qui suivent une conversion s’équilibrent en contrevaleur CDF.
 CREATE OR REPLACE FUNCTION verifier_equilibre_ecriture(p_ecriture_id UUID)
 RETURNS BOOLEAN
 LANGUAGE plpgsql
@@ -216,6 +218,7 @@ DECLARE
   v_c_cdf NUMERIC(18,2);
   v_d_usd NUMERIC(18,2);
   v_c_usd NUMERIC(18,2);
+  v_legal_seulement BOOLEAN;
 BEGIN
   SELECT
     COALESCE(SUM(ROUND(debit * COALESCE(NULLIF(taux_cdf, 0), 1), 2)), 0),
@@ -226,6 +229,15 @@ BEGIN
 
   IF NOT (ABS(v_debit - v_credit) < 0.005 AND v_debit > 0) THEN
     RETURN FALSE;
+  END IF;
+
+  SELECT COALESCE(e.ecriture_change, FALSE) OR COALESCE(e.piece, '') LIKE 'AN-%'
+    INTO v_legal_seulement
+  FROM ecritures e
+  WHERE e.id = p_ecriture_id;
+
+  IF COALESCE(v_legal_seulement, FALSE) THEN
+    RETURN TRUE;
   END IF;
 
   SELECT
@@ -247,21 +259,46 @@ BEGIN
 END;
 $$;
 
--- 478100 et 478200 ne sont pas des comptes de l’annexe.
--- Ils restent ouverts seulement parce que l’Acte ne fournit aucun compte
--- qui équilibre à la fois le CDF natif et l’USD natif d’une conversion.
-INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
-SELECT '478100', 'Position de change — USD', 4, 'actif', 'debiteur', NULL, TRUE, TRUE, TRUE
-WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478100');
-INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
-SELECT '478200', 'Position de change — CDF', 4, 'passif', 'crediteur', NULL, TRUE, TRUE, TRUE
-WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478200');
+-- Comptes officiels de change et de clôture. 478100 et 478200 ne sont pas ouverts.
 INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
 SELECT '676000', 'Pertes de change financières', 6, 'charge', 'debiteur', NULL, TRUE, TRUE, TRUE
 WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '676000');
 INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
 SELECT '776000', 'Gains de change financiers', 7, 'produit', 'crediteur', NULL, TRUE, TRUE, TRUE
 WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '776000');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '478110', 'Écart de conversion – actif, diminution des créances d’exploitation', 4, 'actif', 'debiteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478110');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '478210', 'Écart de conversion – actif, diminution des créances financières', 4, 'actif', 'debiteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478210');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '478310', 'Écart de conversion – actif, augmentation des dettes d’exploitation', 4, 'actif', 'debiteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478310');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '478410', 'Écart de conversion – actif, augmentation des dettes financières', 4, 'actif', 'debiteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478410');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '479110', 'Écart de conversion – passif, augmentation des créances d’exploitation', 4, 'passif', 'crediteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '479110');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '479210', 'Écart de conversion – passif, augmentation des créances financières', 4, 'passif', 'crediteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '479210');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '479310', 'Écart de conversion – passif, diminution des dettes d’exploitation', 4, 'passif', 'crediteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '479310');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '479410', 'Écart de conversion – passif, diminution des dettes financières', 4, 'passif', 'crediteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '479410');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '194000', 'Provisions pour pertes de change', 1, 'passif', 'crediteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '194000');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '697100', 'Dotations aux provisions pour risques et charges', 6, 'charge', 'debiteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '697100');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '797100', 'Reprises de provisions pour risques et charges', 7, 'produit', 'crediteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '797100');
 
 -- Achat / vente USD : tous deux en FC pour 1 USD (défauts Stick 2300 / 2280).
 -- Seed du livre d’exercice seulement. Le livre réel ne reprend pas ces taux.

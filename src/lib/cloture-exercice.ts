@@ -1,7 +1,7 @@
 /**
  * Clôture d’exercice DINAC (SYCEBNL) :
  * journaux, assistant de reports à-nouveaux, ouverture de l’exercice suivant.
- * Soldes natifs CDF et USD, sans conversion. Pas de FEC ni de liasse française.
+ * Soldes en unité monétaire légale, quantités natives conservées. Pas de FEC ni de liasse française.
  */
 
 import { normalizeDevise, roundMoney, type DeviseCode } from "./currency";
@@ -15,10 +15,21 @@ export const COMPTE_RESULTAT_PROJET = "165000";
 export const COMPTE_RESULTAT_REPLI = "101000";
 export const JOURNAL_REPORTS = "AN";
 export const JOURNAL_REEVALUATION = "OD";
-export const COMPTE_POSITION_CDF = "478200";
-export const COMPTE_POSITION_CDF_LEGACY = "478200";
 export const COMPTE_PERTE_CHANGE = "676000";
 export const COMPTE_GAIN_CHANGE = "776000";
+export const COMPTE_PROVISION_CHANGE = "194000";
+export const COMPTE_DOTATION_PROVISION = "697100";
+export const COMPTE_REPRISE_PROVISION = "797100";
+export const COMPTES_ECART_CONVERSION = [
+  "478110",
+  "478210",
+  "478310",
+  "478410",
+  "479110",
+  "479210",
+  "479310",
+  "479410",
+] as const;
 export const SEUIL_SOLDE = 0.005;
 
 export type SoldeCompteDevise = {
@@ -47,6 +58,7 @@ export type LigneReport = {
   debit: number;
   credit: number;
   solde: number;
+  tauxCdf?: number;
   tiersId?: string | null;
   axeProjetId?: string | null;
   projetCode?: string | null;
@@ -134,6 +146,19 @@ function resultatGestion(
   return roundMoney(produits - charges);
 }
 
+function contrevaleurResultat(
+  soldes: SoldeCompteDevise[],
+  devise: DeviseCode
+): number {
+  let total = 0;
+  for (const s of soldes) {
+    if (normalizeDevise(s.devise) !== devise) continue;
+    if (!estCompteGestion(s.classe, s.typeCompte)) continue;
+    total = roundMoney(total + Number(s.contrevaleurCdf || 0));
+  }
+  return total;
+}
+
 /**
  * Construit les reports à-nouveaux : comptes de bilan (classes 1 à 5)
  * et, si besoin, le résultat de l’exercice porté au compte SYCEBNL de fin
@@ -152,6 +177,12 @@ export function construireAssistantReports(opts: {
     const solde = soldeDebitMoinsCredit(s.debit, s.credit);
     const dc = ligneDepuisSolde(solde);
     if (!dc) continue;
+    const tauxCdf =
+      devise === "CDF"
+        ? 1
+        : Math.abs(solde) >= SEUIL_SOLDE && s.contrevaleurCdf != null
+          ? Math.abs(Number(s.contrevaleurCdf) / solde)
+          : undefined;
     lignesBilan.push({
       compteId: s.compteId,
       numero: s.numero,
@@ -161,6 +192,7 @@ export function construireAssistantReports(opts: {
       debit: dc.debit,
       credit: dc.credit,
       solde,
+      tauxCdf,
       tiersId: s.tiersId || null,
       axeProjetId: s.axeProjetId || null,
       projetCode: s.projetCode || null,
@@ -205,6 +237,12 @@ export function construireAssistantReports(opts: {
           debit: dc.debit,
           credit: dc.credit,
           solde: roundMoney(dc.debit - dc.credit),
+          tauxCdf:
+            devise === "CDF"
+              ? 1
+              : Math.abs(resultat) >= SEUIL_SOLDE
+                ? Math.abs(contrevaleurResultat(opts.soldes, devise) / resultat)
+                : undefined,
           axeProjetId: projetResultat?.id || null,
           projetCode: projetResultat?.code || null,
           projetLibelle: projetResultat?.libelle || null,
@@ -219,11 +257,6 @@ export function construireAssistantReports(opts: {
       );
     }
     const tot = totauxPiece(lignes);
-    if (!tot.equilibre) {
-      alertes.push(
-        `Reports ${devise} : débit ${tot.totalDebit.toFixed(2)} ≠ crédit ${tot.totalCredit.toFixed(2)}. Aucune conversion n’est appliquée.`
-      );
-    }
     pieces.push({
       devise,
       lignes,
@@ -235,14 +268,32 @@ export function construireAssistantReports(opts: {
   const pieceUsd = pieces.find((p) => p.devise === "USD");
   const equilibreCdf = !pieceCdf || pieceCdf.equilibre;
   const equilibreUsd = !pieceUsd || pieceUsd.equilibre;
-  const pret =
-    pieces.length > 0 &&
-    equilibreCdf &&
-    equilibreUsd &&
-    alertes.length === 0;
+  const contrevaleurReports = roundMoney(
+    opts.soldes.reduce((n, s) => {
+      if (s.contrevaleurCdf != null) return n + Number(s.contrevaleurCdf || 0);
+      if (normalizeDevise(s.devise) === "CDF") {
+        return n + soldeDebitMoinsCredit(s.debit, s.credit);
+      }
+      return n;
+    }, 0)
+  );
+  // Après une conversion officielle, le CDF natif et l’USD natif ne
+  // s’équilibrent plus séparément. L’identité tenue est la contrevaleur CDF.
+  const equilibreLegal = Math.abs(contrevaleurReports) < SEUIL_SOLDE;
+  if (!equilibreLegal) {
+    alertes.push(
+      "Reports : la contrevaleur CDF des soldes de bilan n’est pas équilibrée."
+    );
+  }
+  const pret = pieces.length > 0 && equilibreLegal && alertes.length === 0;
 
   if (pieces.length === 0) {
     alertes.push("Aucun solde de bilan à reporter.");
+  }
+  if (equilibreLegal && (!equilibreCdf || !equilibreUsd)) {
+    alertes.push(
+      "Après conversion, le CDF natif et l’USD natif ne s’équilibrent plus séparément. Les reports gardent les quantités natives et s’équilibrent en contrevaleur CDF."
+    );
   }
 
   return {
@@ -281,16 +332,53 @@ export type LigneReevaluation = {
   compteId: string;
   numero: string;
   libelle: string;
+  classe: number;
   devise: "USD";
   soldeUsd: number;
   contrevaleurEnregistree: number;
   contrevaleurCloture: number;
   ecartCdf: number;
+  traitement: "disponibilite" | "ecart-conversion";
+  compteEcart: string | null;
   tiersId?: string | null;
   axeProjetId?: string | null;
   projetCode?: string | null;
   projetLibelle?: string | null;
 };
+
+/** Compte officiel d’écart de conversion, selon la nature du solde. */
+export function compteEcartConversion(numero: string, classe: number, soldeUsd: number): string {
+  const creance = soldeUsd >= 0;
+  const exploitation = Number(classe) === 4;
+  if (creance && exploitation) return "478110";
+  if (creance) return "478210";
+  if (exploitation) return "478310";
+  return "478410";
+}
+
+export function compteEcartConversionPassif(
+  numero: string,
+  classe: number,
+  soldeUsd: number
+): string {
+  const creance = soldeUsd >= 0;
+  const exploitation = Number(classe) === 4;
+  if (creance && exploitation) return "479110";
+  if (creance) return "479210";
+  if (exploitation) return "479310";
+  return "479410";
+}
+
+function estDisponibiliteDevise(classe: number, numero: string): boolean {
+  return Number(classe) === 5 || /^(52|53|54|55|57|58)/.test(String(numero || ""));
+}
+
+function estElementMonetaire(classe: number, numero: string, typeCompte: string): boolean {
+  if (estDisponibiliteDevise(classe, numero)) return true;
+  if (Number(classe) === 4 || Number(classe) === 1) return true;
+  if (/^(16|17|18|26|27)/.test(String(numero || ""))) return true;
+  return typeCompte === "passif" && Number(classe) === 1;
+}
 
 export type ReevaluationDevises = {
   dateTaux: string;
@@ -303,9 +391,9 @@ export type ReevaluationDevises = {
 };
 
 /**
- * Réévaluation de clôture : le solde USD reste en USD.
- * Seule la contrevaleur CDF est comparée au taux d’achat de clôture.
- * Aucune conversion du solde natif.
+ * Clôture des devises, chapitre 22 :
+ * disponibilités contre 676 ou 776 ; créances et dettes en écarts de conversion.
+ * La quantité USD n’est pas convertie.
  */
 export function construireReevaluationDevises(opts: {
   soldes: SoldeCompteDevise[];
@@ -325,6 +413,7 @@ export function construireReevaluationDevises(opts: {
   for (const s of opts.soldes) {
     if (normalizeDevise(s.devise) !== "USD") continue;
     if (!estCompteBilan(s.classe, s.typeCompte)) continue;
+    if (!estElementMonetaire(s.classe, s.numero, s.typeCompte)) continue;
     const soldeUsd = soldeDebitMoinsCredit(s.debit, s.credit);
     if (Math.abs(soldeUsd) < SEUIL_SOLDE) continue;
     const contrevaleurEnregistree = roundMoney(Number(s.contrevaleurCdf || 0));
@@ -332,15 +421,25 @@ export function construireReevaluationDevises(opts: {
       ? roundMoney(soldeUsd * taux)
       : contrevaleurEnregistree;
     const ecartCdf = roundMoney(contrevaleurCloture - contrevaleurEnregistree);
+    const disponibilite = estDisponibiliteDevise(s.classe, s.numero);
     lignes.push({
       compteId: s.compteId,
       numero: s.numero,
       libelle: s.libelle,
+      classe: Number(s.classe),
       devise: "USD",
       soldeUsd,
       contrevaleurEnregistree,
       contrevaleurCloture,
       ecartCdf,
+      traitement: disponibilite ? "disponibilite" : "ecart-conversion",
+      compteEcart: disponibilite
+        ? null
+        : ecartCdf < 0
+          ? compteEcartConversion(s.numero, s.classe, soldeUsd)
+          : ecartCdf > 0
+            ? compteEcartConversionPassif(s.numero, s.classe, soldeUsd)
+            : null,
       tiersId: s.tiersId || null,
       axeProjetId: s.axeProjetId || null,
       projetCode: s.projetCode || null,
@@ -359,9 +458,10 @@ export function construireReevaluationDevises(opts: {
     0
   );
   const dejaEnregistree = Boolean(opts.dejaEnregistree);
-  // Pas de gain ni de perte de change : le taux est celui de la direction.
-  // Les soldes restent natifs. Aucune pièce de réévaluation n’est à poster.
-  const aEnregistrer = false;
+  const aEnregistrer =
+    Boolean(taux) &&
+    !dejaEnregistree &&
+    lignes.some((l) => Math.abs(l.ecartCdf) >= SEUIL_SOLDE);
 
   if (lignes.length === 0) {
     alertes.push("Aucun solde USD de bilan à réévaluer.");
@@ -372,7 +472,7 @@ export function construireReevaluationDevises(opts: {
   }
   if (dejaEnregistree) {
     alertes.push(
-      "Réévaluation déjà enregistrée. Les soldes USD n’ont pas été convertis."
+      "Réévaluation déjà enregistrée. Les quantités USD n’ont pas été converties."
     );
   }
 
@@ -404,69 +504,115 @@ export function messageConfirmationReports(
   return `ouvrir l’exercice ${suivant} avec les reports`;
 }
 
-/** Lignes CDF de la pièce de réévaluation. Le solde USD n’est pas touché. */
+/** Lignes CDF de la pièce de clôture. La quantité USD n’est pas touchée. */
 export function lignesEcritureReevaluation(opts: {
   lignes: LigneReevaluation[];
-  comptePositionId: string;
-  comptePerteId: string;
-  compteGainId: string;
+  comptesParNumero: Record<string, string>;
+  provisionExistanteCdf?: number;
 }): {
   compteId: string;
   libelle: string;
   debit: number;
   credit: number;
   devise: "CDF";
+  taux_cdf: number;
   axeProjetId?: string;
 }[] {
+  const id = (numero: string) => {
+    const compteId = opts.comptesParNumero[numero];
+    if (!compteId) throw new Error("COMPTES_REEVAL_MANQUANTS");
+    return compteId;
+  };
   const out: {
     compteId: string;
     libelle: string;
     debit: number;
     credit: number;
     devise: "CDF";
+    taux_cdf: number;
     axeProjetId?: string;
   }[] = [];
+  let perteLatente = 0;
   for (const l of opts.lignes) {
     const ecart = roundMoney(l.ecartCdf);
     if (Math.abs(ecart) < SEUIL_SOLDE) continue;
     const projet = l.axeProjetId || undefined;
     const nom = `${l.numero} ${l.libelle}`;
+    const ligne = (
+      compteId: string,
+      libelle: string,
+      debit: number,
+      credit: number
+    ) => ({
+      compteId,
+      libelle,
+      debit,
+      credit,
+      devise: "CDF" as const,
+      taux_cdf: 1,
+      axeProjetId: projet,
+    });
+    if (l.traitement === "disponibilite") {
+      if (ecart > 0) {
+        out.push(ligne(l.compteId, `Réévaluation ${nom}`, ecart, 0));
+        out.push(ligne(id(COMPTE_GAIN_CHANGE), `Gain de change — ${nom}`, 0, ecart));
+      } else {
+        const perte = roundMoney(-ecart);
+        out.push(ligne(id(COMPTE_PERTE_CHANGE), `Perte de change — ${nom}`, perte, 0));
+        out.push(ligne(l.compteId, `Réévaluation ${nom}`, 0, perte));
+      }
+      continue;
+    }
+    const compteEcart = l.compteEcart;
+    if (!compteEcart) continue;
     if (ecart > 0) {
-      out.push({
-        compteId: opts.comptePositionId,
-        libelle: `Réévaluation ${nom} — position CDF`,
-        debit: ecart,
-        credit: 0,
-        devise: "CDF",
-        axeProjetId: projet,
-      });
-      out.push({
-        compteId: opts.compteGainId,
-        libelle: `Gain de change — ${nom}`,
-        debit: 0,
-        credit: ecart,
-        devise: "CDF",
-        axeProjetId: projet,
-      });
+      out.push(ligne(l.compteId, `Écart de conversion ${nom}`, ecart, 0));
+      out.push(ligne(id(compteEcart), `Écart de conversion passif — ${nom}`, 0, ecart));
     } else {
       const perte = roundMoney(-ecart);
-      out.push({
-        compteId: opts.comptePerteId,
-        libelle: `Perte de change — ${nom}`,
-        debit: perte,
-        credit: 0,
-        devise: "CDF",
-        axeProjetId: projet,
-      });
-      out.push({
-        compteId: opts.comptePositionId,
-        libelle: `Réévaluation ${nom} — position CDF`,
-        debit: 0,
-        credit: perte,
-        devise: "CDF",
-        axeProjetId: projet,
-      });
+      perteLatente = roundMoney(perteLatente + perte);
+      out.push(ligne(id(compteEcart), `Écart de conversion actif — ${nom}`, perte, 0));
+      out.push(ligne(l.compteId, `Écart de conversion ${nom}`, 0, perte));
     }
+  }
+  const provisionCible = perteLatente;
+  const provisionExistante = roundMoney(opts.provisionExistanteCdf || 0);
+  const ajustement = roundMoney(provisionCible - provisionExistante);
+  if (ajustement >= SEUIL_SOLDE) {
+    out.push({
+      compteId: id(COMPTE_DOTATION_PROVISION),
+      libelle: "Dotation provision pour pertes de change",
+      debit: ajustement,
+      credit: 0,
+      devise: "CDF",
+      taux_cdf: 1,
+    });
+    out.push({
+      compteId: id(COMPTE_PROVISION_CHANGE),
+      libelle: "Provision pour pertes de change",
+      debit: 0,
+      credit: ajustement,
+      devise: "CDF",
+      taux_cdf: 1,
+    });
+  } else if (ajustement <= -SEUIL_SOLDE) {
+    const reprise = roundMoney(-ajustement);
+    out.push({
+      compteId: id(COMPTE_PROVISION_CHANGE),
+      libelle: "Reprise provision pour pertes de change",
+      debit: reprise,
+      credit: 0,
+      devise: "CDF",
+      taux_cdf: 1,
+    });
+    out.push({
+      compteId: id(COMPTE_REPRISE_PROVISION),
+      libelle: "Reprise provision pour pertes de change",
+      debit: 0,
+      credit: reprise,
+      devise: "CDF",
+      taux_cdf: 1,
+    });
   }
   return out;
 }

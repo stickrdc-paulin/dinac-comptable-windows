@@ -216,12 +216,13 @@ const FAQ = [
       <>
         <p>
           Menu <Link href="/cloture-exercice">Clôture d’exercice</Link> :
-          les soldes restent natifs, sans gain ni perte de change, puis
+          la clôture des devises suit le chapitre 22, puis
           clôturer les journaux (plus aucune pièce ensuite), puis
           lire l’assistant de reports à-nouveaux, puis ouvrir l’exercice
           suivant avec ces reports. Chaque report garde le projet d’origine.
           Les soldes USD restent en USD, les soldes CDF restent en CDF.
-          Chaque pièce de reports équilibre sa devise. Référentiel SYCEBNL :
+          Les reports gardent les quantités natives. Après une conversion, ils
+          s’équilibrent en contrevaleur CDF. Référentiel SYCEBNL :
           pas de FEC ni de liasse française.
           Le volet Clôture de la saisie reste une pièce de fonds, distincte
           de cette clôture d’exercice. Les journaux portent un code court

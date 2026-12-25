@@ -13,11 +13,11 @@ function messageErreur(code: string) {
     AUCUN_ECART_REEVAL:
       "Aucun écart à enregistrer. Les soldes USD restent en USD.",
     REEVAL_SANS_GAIN_CHANGE:
-      "Aucun gain ni perte de change n’est enregistré. Le taux est celui fixé par la direction, et les soldes restent natifs.",
+      "La clôture des devises suit le chapitre 22.",
     CONFIRMATION_REEVAL:
       "Pour réévaluer les devises, recopiez exactement la phrase demandée.",
     COMPTES_REEVAL_MANQUANTS:
-      "Aucun gain ni perte de change n’est enregistré. Le taux est celui fixé par la direction, et les soldes restent natifs.",
+      "Comptes officiels de clôture des devises manquants (676, 776, écarts de conversion, provision).",
     AXE_PROJET_REQUIS: "Axe projet obligatoire sur chaque écriture.",
     TAUX_MANQUANT: "Taux d’achat USD manquant.",
   };

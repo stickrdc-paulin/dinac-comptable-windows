@@ -30,6 +30,7 @@ import {
 import { getTauxAchatUsd, getTauxDirectionUsd } from "./taux-change";
 import {
   buildLignesReglement,
+  isBalancedContrevaleurCdf,
   isBalancedNatifParDevise,
   normalizeDevise,
   type DeviseCode,
@@ -513,16 +514,10 @@ export async function createEcritureEquilibree(input: {
       }
       if (!conserverHistorique) {
         const ecart = correspondanceCompteEcarte(c);
-        const positionPourChange =
-          Boolean(input.ecritureChange) &&
-          estPositionChangeOfficielleOuLegacy(c.numero);
-        if (ecart && !ecart.officiel && ecart.motif && !positionPourChange) {
+        if (ecart && !ecart.officiel && ecart.motif) {
           throw new Error(`COMPTE_SANS_CORRESPONDANT:${ecart.motif}`);
         }
-        if (
-          !positionPourChange &&
-          (ecart || !compteDansArbreOfficiel(c.numero))
-        ) {
+        if (ecart || !compteDansArbreOfficiel(c.numero)) {
           throw new Error("COMPTE_HORS_ARBRE");
         }
       }
@@ -564,7 +559,12 @@ export async function createEcritureEquilibree(input: {
         ? deviseLigneEffective(l.devise || l.devise_saisie, c)
         : normalizeDevise(l.devise || "CDF");
       let taux = 1;
-      if (devise === "USD") {
+      if (
+        (input.reportsAnouveau || input.reevaluationDevises) &&
+        Number(l.taux_cdf) > 0
+      ) {
+        taux = Number(l.taux_cdf);
+      } else if (devise === "USD") {
         taux =
           input.ecritureReglement || input.ecritureChange
             ? tauxUsdReglementJour || tauxDirectionUsdJour
@@ -615,24 +615,17 @@ export async function createEcritureEquilibree(input: {
       if (!(devises.has("CDF") && devises.has("USD"))) {
         throw new Error("CHANGE_DEVISES_REQUISES");
       }
-      const numerosOk = new Set(["478100", "478200"]);
       let lignesTreso = 0;
-      let positions = 0;
       for (const l of lignesEnrichies) {
         const c = comptesById.get(l.compteId);
         if (!c) throw new Error("COMPTE_HORS_PLAN");
-        if (isCompteTresoMultiDevise(c)) {
-          lignesTreso += 1;
-          continue;
-        }
-        if (!numerosOk.has(String(c.numero))) {
+        if (!isCompteTresoMultiDevise(c)) {
           throw new Error("CHANGE_COMPTES_INVALIDES");
         }
-        positions += 1;
+        lignesTreso += 1;
       }
-      if (lignesTreso < 2) throw new Error("CHANGE_TRESORERIE_REQUISE");
-      if (positions < 2 || lignesEnrichies.length < 4) {
-        throw new Error("CHANGE_QUATRE_LIGNES");
+      if (lignesTreso < 2 || lignesEnrichies.length !== 2) {
+        throw new Error("CHANGE_TRESORERIE_REQUISE");
       }
     }
     if (input.ecritureReglement) {
@@ -657,7 +650,11 @@ export async function createEcritureEquilibree(input: {
         throw new Error("CONVERSION_CHANGE_SEPAREE");
       }
     }
-    if (!isBalancedNatifParDevise(lignesEnrichies)) {
+    if (input.ecritureChange || input.reportsAnouveau) {
+      if (!isBalancedContrevaleurCdf(lignesEnrichies)) {
+        throw new Error("ECRITURE_NON_EQUILIBREE");
+      }
+    } else if (!isBalancedNatifParDevise(lignesEnrichies)) {
       throw new Error("ECRITURE_NON_EQUILIBREE_NATIF");
     }
     const journauxRes = await q<{
@@ -969,28 +966,6 @@ export async function createEcritureEquilibree(input: {
     if (ecartGlobal >= 0.005) {
       throw new Error("BILAN_DESEQUILIBRE");
     }
-    const natifEq = await q<{ ecart_cdf: string; ecart_usd: string }>(
-      `SELECT
-          ROUND((
-            COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) <> 'USD' THEN l.debit - l.credit ELSE 0 END), 0)
-          )::numeric, 2)::text AS ecart_cdf,
-          ROUND((
-            COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) = 'USD' THEN l.debit - l.credit ELSE 0 END), 0)
-          )::numeric, 2)::text AS ecart_usd
-       FROM lignes_ecriture l
-       JOIN ecritures e ON e.id = l.ecriture_id
-       WHERE e.exercice_id = $1
-         AND e.livre = NULLIF(current_setting('dinac.livre', true), '')
-         AND l.livre = NULLIF(current_setting('dinac.livre', true), '')`,
-      [exercice.rows[0].id]
-    );
-    if (
-      Math.abs(Number(natifEq.rows[0]?.ecart_cdf || 0)) >= 0.005 ||
-      Math.abs(Number(natifEq.rows[0]?.ecart_usd || 0)) >= 0.005
-    ) {
-      throw new Error("BILAN_DESEQUILIBRE");
-    }
-
     await q(
       `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
        VALUES ($1, 'creation', 'ecriture', $2, $3::jsonb)`,

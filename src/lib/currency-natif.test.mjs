@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import {
   buildLignesChange,
   buildLignesSommeUnique,
+  isBalancedContrevaleurCdf,
   isBalancedNatifParDevise,
 } from "./currency.ts";
 
@@ -59,18 +60,16 @@ describe("saisie sans conversion auto", () => {
 describe("écriture de change", () => {
   const ids = {
     compteTresoId: "bq",
-    compteChangeUsdId: "478100",
-    compteChangeCdfId: "478200",
     tauxDirectionUsd: 2300,
   };
 
-  it("USD → CDF : une pièce, 4 lignes, natif équilibré, sans gain", () => {
+  it("USD → CDF : deux lignes de trésorerie, équilibre en contrevaleur", () => {
     const built = buildLignesChange({
       ...ids,
       sens: "USD_VERS_CDF",
       montantSource: 100,
     });
-    assert.equal(built.lignes.length, 4);
+    assert.equal(built.lignes.length, 2);
     assert.equal(built.montantCdf, 230000);
     assert.equal(built.ecartCdf, 0);
     assert.equal(built.tauxApplique, 2300);
@@ -79,25 +78,22 @@ describe("écriture de change", () => {
     assert.equal(built.lignes[1].debit, 230000);
     assert.equal(built.lignes[1].devise, "CDF");
     assert.equal(
-      built.lignes.some((l) => l.compteId === "776000" || l.compteId === "676000"),
+      built.lignes.some((l) => l.compteId === "478100" || l.compteId === "478200"),
       false
     );
-    assert.equal(isBalancedNatifParDevise(built.lignes), true);
+    assert.equal(isBalancedNatifParDevise(built.lignes), false);
+    assert.equal(isBalancedContrevaleurCdf(built.lignes), true);
   });
 
-  it("CDF → USD : même taux direction, 4 lignes, sans 776", () => {
+  it("CDF → USD : même cours du jour, sans position", () => {
     const built = buildLignesChange({
       ...ids,
       sens: "CDF_VERS_USD",
       montantSource: 230000,
     });
     assert.equal(built.montantUsd, 100);
-    assert.equal(built.lignes.length, 4);
+    assert.equal(built.lignes.length, 2);
     assert.equal(built.ecartCdf, 0);
-    assert.equal(
-      built.lignes.some((l) => l.compteId === "776000" || l.compteId === "676000"),
-      false
-    );
-    assert.equal(isBalancedNatifParDevise(built.lignes), true);
+    assert.equal(isBalancedNatifParDevise(built.lignes), false);
   });
 });

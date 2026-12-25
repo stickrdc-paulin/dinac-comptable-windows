@@ -5,7 +5,7 @@
   "norme": "OHADA SYCEBNL",
   "version": "1.3.0-acte-uniforme",
   "statut": "legal_applicable",
-  "notes": "Plan seed DINAC aligné sur l’annexe de l’Acte uniforme SYCEBNL. L’Acte uniforme fait foi. Un sous-compte peut prolonger un compte officiel. Caisse 571, banque 521 et mobile money 552 portent chacun CDF et USD sur le même numéro. Les réceptions de fonds d’un projet vont en 162 à 164 ou 462 à 464 selon la destination. 478100 et 478200 restent ouverts seulement parce que l’Acte ne fournit aucun compte qui équilibre le CDF natif et l’USD natif d’une conversion. Ils ne sont pas des comptes de l’annexe.",
+  "notes": "Plan seed DINAC aligné sur l’annexe de l’Acte uniforme SYCEBNL. L’Acte uniforme fait foi. Un sous-compte peut prolonger un compte officiel. Caisse 571, banque 521 et mobile money 552 portent chacun CDF et USD sur le même numéro. Les réceptions de fonds d’un projet vont en 162 à 164 ou 462 à 464 selon la destination. Le change et la clôture des devises suivent l’Acte et le chapitre 22. 478100 et 478200 ne sont pas ouverts.",
   "comptes": [
     {
       "numero": "101000",
@@ -58,6 +58,14 @@
     {
       "numero": "188000",
       "libelle": "Autres emprunts et dettes",
+      "classe": 1,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "194000",
+      "libelle": "Provisions pour pertes de change",
       "classe": 1,
       "type_compte": "passif",
       "sens_solde": "crediteur",
@@ -152,16 +160,64 @@
       "autorise_saisie": true
     },
     {
-      "numero": "478100",
-      "libelle": "Position de change — USD",
+      "numero": "478110",
+      "libelle": "Écart de conversion – actif, diminution des créances d’exploitation",
       "classe": 4,
       "type_compte": "actif",
       "sens_solde": "debiteur",
       "autorise_saisie": true
     },
     {
-      "numero": "478200",
-      "libelle": "Position de change — CDF",
+      "numero": "478210",
+      "libelle": "Écart de conversion – actif, diminution des créances financières",
+      "classe": 4,
+      "type_compte": "actif",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "478310",
+      "libelle": "Écart de conversion – actif, augmentation des dettes d’exploitation",
+      "classe": 4,
+      "type_compte": "actif",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "478410",
+      "libelle": "Écart de conversion – actif, augmentation des dettes financières",
+      "classe": 4,
+      "type_compte": "actif",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "479110",
+      "libelle": "Écart de conversion – passif, augmentation des créances d’exploitation",
+      "classe": 4,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "479210",
+      "libelle": "Écart de conversion – passif, augmentation des créances financières",
+      "classe": 4,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "479310",
+      "libelle": "Écart de conversion – passif, diminution des dettes d’exploitation",
+      "classe": 4,
+      "type_compte": "passif",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "479410",
+      "libelle": "Écart de conversion – passif, diminution des dettes financières",
       "classe": 4,
       "type_compte": "passif",
       "sens_solde": "crediteur",
@@ -232,6 +288,14 @@
       "autorise_saisie": true
     },
     {
+      "numero": "697100",
+      "libelle": "Dotations aux provisions pour risques et charges",
+      "classe": 6,
+      "type_compte": "charge",
+      "sens_solde": "debiteur",
+      "autorise_saisie": true
+    },
+    {
       "numero": "702000",
       "libelle": "Quote-part de fonds d’administration transférés",
       "classe": 7,
@@ -250,6 +314,14 @@
     {
       "numero": "776000",
       "libelle": "Gains de change financiers",
+      "classe": 7,
+      "type_compte": "produit",
+      "sens_solde": "crediteur",
+      "autorise_saisie": true
+    },
+    {
+      "numero": "797100",
+      "libelle": "Reprises de provisions pour risques et charges",
       "classe": 7,
       "type_compte": "produit",
       "sens_solde": "crediteur",
