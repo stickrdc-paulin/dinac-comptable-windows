@@ -153,6 +153,17 @@ test("le change n’admet que la trésorerie de l’annexe", () => {
   );
 });
 
+test("le verrou charge le plan officiel sans chemin disque de compilation", () => {
+  const source = fs.readFileSync(
+    path.join(path.dirname(fileURLToPath(import.meta.url)), "sycebnl-plan-lock.ts"),
+    "utf8"
+  );
+  assert.match(source, /import planOfficiel from "\.\/sycebnl-plan-officiel\.json"/);
+  assert.doesNotMatch(source, /readFileSync/);
+  assert.doesNotMatch(source, /import\.meta\.url/);
+  assert.equal(compteDansArbreOfficiel("521000"), true);
+});
+
 test("le plan seed n’ouvre que des numéros de l’arbre officiel", () => {
   for (const c of planSeed.comptes) {
     assert.equal(

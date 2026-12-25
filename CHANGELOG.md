@@ -13,6 +13,10 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.147 — 25 déc. 2026
+- Le plan officiel SYCEBNL est chargé avec le code, sans chemin du poste de compilation. Les pages qui lisent le plan, dont Plan comptable, peuvent s’ouvrir après un déploiement Linux.
+- Web seulement. Part de la 0.1.146. `main` n’est pas fusionné. Rien n’est déployé dans ce passage.
+
 ### 0.1.146 — 25 déc. 2026
 - Un avenant d’essai peut être proposé dans le livre d’exercice. L’engagement de la ligne reste visible, en USD puis en CDF.
 - Web. Part de la 0.1.145. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les essais restent dans le livre d’exercice local.

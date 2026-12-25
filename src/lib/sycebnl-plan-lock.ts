@@ -6,19 +6,7 @@
  * une nouvelle saisie est reportée sur le compte officiel correspondant.
  */
 
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-const planOfficiel = JSON.parse(
-  fs.readFileSync(
-    path.join(
-      path.dirname(fileURLToPath(import.meta.url)),
-      "sycebnl-plan-officiel.json"
-    ),
-    "utf8"
-  )
-) as { comptes: CompteOfficiel[] };
+import planOfficiel from "./sycebnl-plan-officiel.json";
 
 export type CompteOfficiel = {
   numero: string;
