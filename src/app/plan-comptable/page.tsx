@@ -4,6 +4,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { canWriteComptes } from "@/lib/roles";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { assurerComptesOfficielsRemplacement } from "@/lib/sycebnl-plan-ensure";
+import { assurerPlanOfficiel } from "@/lib/sycebnl-plan-install";
+import { compteOfficielExact } from "@/lib/sycebnl-plan-lock";
 import { PlanComptableClient } from "./PlanComptableClient";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function PlanComptablePage() {
   const user = await getCurrentUser();
   await ensureSycebnlSchema();
+  await assurerPlanOfficiel();
   await assurerComptesOfficielsRemplacement();
 
   const res = await query<{
@@ -45,7 +48,10 @@ export default async function PlanComptablePage() {
         affichés.
       </p>
       <PlanComptableClient
-        initial={res.rows}
+        initial={res.rows.map((c) => ({
+          ...c,
+          officiel: Boolean(compteOfficielExact(c.numero)),
+        }))}
         canWrite={user ? canWriteComptes(user.role) : false}
       />
     </AppFrame>

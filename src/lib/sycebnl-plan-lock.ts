@@ -36,6 +36,12 @@ export const COMPTE_POSITION_CDF_LEGACY = "478200";
 export const MESSAGE_COMPTE_HORS_ARBRE =
   "Compte hors arbre officiel SYCEBNL. Le numéro doit figurer dans l’annexe de l’Acte uniforme, ou prolonger un compte de cette liste.";
 
+export const MESSAGE_COMPTE_OFFICIEL_VERROUILLE =
+  "Compte officiel SYCEBNL : il ne peut être ni modifié ni supprimé.";
+
+export const MESSAGE_COMPTE_OFFICIEL_DEFAUT =
+  "Ce compte officiel est installé par défaut. Un nouveau compte peut seulement le prolonger.";
+
 export const MESSAGE_ECRITURE_HORS_ARBRE =
   "Écriture refusée : un compte n’appartient pas à l’arbre officiel SYCEBNL.";
 

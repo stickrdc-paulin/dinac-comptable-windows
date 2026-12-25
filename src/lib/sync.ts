@@ -19,7 +19,12 @@ import { CANAL_JOURNAL } from "./canal-journal";
 import { prochainCodeTiers, refusTypeTiersEcriture } from "./tiers";
 import { listProjetBailleurs } from "./projet-bailleurs";
 import { refusEcritureLivreDemande } from "./livres";
-import { validerCompteArbreOfficiel } from "./sycebnl-plan-lock";
+import {
+  compteOfficielExact,
+  MESSAGE_COMPTE_OFFICIEL_DEFAUT,
+  MESSAGE_COMPTE_OFFICIEL_VERROUILLE,
+  validerCompteArbreOfficiel,
+} from "./sycebnl-plan-lock";
 
 export type SyncOp = {
   client_op_id: string;
@@ -406,6 +411,13 @@ export async function applyCompteOp(
           message: arbre.erreur,
         };
       }
+      if (compteOfficielExact(numero)) {
+        return {
+          client_op_id: clientOpId,
+          status: "rejected",
+          message: MESSAGE_COMPTE_OFFICIEL_DEFAUT,
+        };
+      }
       const id = asString(p.id) || null;
       const res = await query(
         id
@@ -430,16 +442,25 @@ export async function applyCompteOp(
       }
       const cur = await query<{
         id: string;
+        numero: string;
         libelle: string;
         actif: boolean;
         modifie_le: string;
-      }>(`SELECT id, libelle, actif, modifie_le FROM comptes WHERE id = $1`, [id]);
+      }>(`SELECT id, numero, libelle, actif, modifie_le FROM comptes WHERE id = $1`, [id]);
       const row = cur.rows[0];
       if (!row) {
         return {
           client_op_id: clientOpId,
           status: "rejected",
           message: "Compte introuvable.",
+        };
+      }
+      if (compteOfficielExact(row.numero)) {
+        return {
+          client_op_id: clientOpId,
+          status: "rejected",
+          entite_id: id,
+          message: MESSAGE_COMPTE_OFFICIEL_VERROUILLE,
         };
       }
       const base = op.base_modifie_le

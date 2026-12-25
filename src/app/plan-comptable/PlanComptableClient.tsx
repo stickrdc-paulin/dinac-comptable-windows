@@ -32,6 +32,7 @@ type Compte = {
   autorise_saisie?: boolean;
   devise?: string | null;
   parent_id?: string | null;
+  officiel?: boolean;
 };
 
 type SoldeCompte = {
@@ -910,24 +911,28 @@ export function PlanComptableClient({
                     </td>
                     {canWrite ? (
                       <td>
-                        <div className="actions">
-                          <button
-                            type="button"
-                            className="btn secondary"
-                            disabled={delBusyId === c.id}
-                            onClick={() => ouvrirEdit(c)}
-                          >
-                            Modifier
-                          </button>
-                          <button
-                            type="button"
-                            className="btn danger"
-                            disabled={delBusyId === c.id}
-                            onClick={() => supprimer(c.id)}
-                          >
-                            {delBusyId === c.id ? "Suppression…" : "Supprimer"}
-                          </button>
-                        </div>
+                        {c.officiel ? (
+                          <span className="muted">Compte officiel</span>
+                        ) : (
+                          <div className="actions">
+                            <button
+                              type="button"
+                              className="btn secondary"
+                              disabled={delBusyId === c.id}
+                              onClick={() => ouvrirEdit(c)}
+                            >
+                              Modifier
+                            </button>
+                            <button
+                              type="button"
+                              className="btn danger"
+                              disabled={delBusyId === c.id}
+                              onClick={() => supprimer(c.id)}
+                            >
+                              {delBusyId === c.id ? "Suppression…" : "Supprimer"}
+                            </button>
+                          </div>
+                        )}
                       </td>
                     ) : null}
                   </>

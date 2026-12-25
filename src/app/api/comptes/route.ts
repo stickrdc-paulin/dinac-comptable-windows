@@ -6,8 +6,13 @@ import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { parseDeviseCompte } from "@/lib/currency";
 import { numerosSousComptesSuggeres } from "@/lib/compte-hierarchie";
 import { numeroLibre } from "@/lib/compte-hierarchie-db";
-import { validerCompteArbreOfficiel } from "@/lib/sycebnl-plan-lock";
+import {
+  compteOfficielExact,
+  MESSAGE_COMPTE_OFFICIEL_DEFAUT,
+  validerCompteArbreOfficiel,
+} from "@/lib/sycebnl-plan-lock";
 import { assurerComptesOfficielsRemplacement } from "@/lib/sycebnl-plan-ensure";
+import { assurerPlanOfficiel } from "@/lib/sycebnl-plan-install";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -15,6 +20,7 @@ export async function GET() {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }
   await ensureSycebnlSchema();
+  await assurerPlanOfficiel();
   await assurerComptesOfficielsRemplacement();
   const res = await query(
     `SELECT id, numero, libelle, classe, type_compte, sens_solde, actif,
@@ -24,7 +30,12 @@ export async function GET() {
      FROM comptes
      ORDER BY numero`
   );
-  return NextResponse.json({ comptes: res.rows });
+  return NextResponse.json({
+    comptes: res.rows.map((c) => ({
+      ...c,
+      officiel: Boolean(compteOfficielExact(c.numero)),
+    })),
+  });
 }
 
 export async function POST(req: Request) {
@@ -60,6 +71,12 @@ export async function POST(req: Request) {
   const arbre = validerCompteArbreOfficiel({ numero, classe });
   if (!arbre.ok) {
     return NextResponse.json({ erreur: arbre.erreur }, { status: 400 });
+  }
+  if (compteOfficielExact(numero)) {
+    return NextResponse.json(
+      { erreur: MESSAGE_COMPTE_OFFICIEL_DEFAUT },
+      { status: 400 }
+    );
   }
 
   try {

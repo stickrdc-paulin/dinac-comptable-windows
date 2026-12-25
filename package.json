@@ -1,6 +1,6 @@
 {
   "name": "dinac-comptable",
-  "version": "0.1.147",
+  "version": "0.1.148",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -45,6 +45,7 @@
     "test:droits-projets": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/droits-projets.test.mjs",
     "test:livres": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/livres.test.mjs src/lib/livres-schema.test.mjs src/lib/livres-protection.test.mjs src/lib/livres-protection-db.test.mjs src/lib/livres-isolation-db.test.mjs src/lib/livres-reglages-db.test.mjs",
     "test:plan-compte": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/plan-compte.test.mjs",
+    "test:plan-officiel": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/sycebnl-plan-lock.test.mjs src/lib/sycebnl-plan-meta.test.mjs",
     "test:saisie-assistee": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/saisie-assistee.test.mjs",
     "test:budget-saisie": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/budget-saisie.test.mjs src/lib/budget-rattachement.test.mjs",
     "test:budget-avenant": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/budget-avenant-regles.test.mjs",

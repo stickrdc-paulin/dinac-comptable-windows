@@ -44,6 +44,26 @@ ALTER TABLE comptes
 ALTER TABLE comptes
   ADD COLUMN IF NOT EXISTS compte_systeme BOOLEAN NOT NULL DEFAULT FALSE;
 
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'comptes'::regclass
+      AND contype = 'c'
+      AND pg_get_constraintdef(oid) ILIKE '%classe%'
+  LOOP
+    EXECUTE format('ALTER TABLE comptes DROP CONSTRAINT %I', r.conname);
+  END LOOP;
+  ALTER TABLE comptes
+    ADD CONSTRAINT comptes_classe_check CHECK (classe BETWEEN 1 AND 9);
+EXCEPTION
+  WHEN duplicate_object THEN
+    NULL;
+END $$;
+
 CREATE TABLE IF NOT EXISTS axes_analytiques (
   id         UUID PRIMARY KEY DEFAULT dinac_uuid(),
   code       TEXT NOT NULL UNIQUE,

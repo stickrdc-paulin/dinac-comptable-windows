@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.148 — 25 déc. 2026
+- Les comptes officiels OHADA SYCEBNL s’installent d’office dans le livre d’exercice et dans le livre réel, sans écriture et sans reprendre les données d’un livre dans l’autre.
+- Un compte officiel ne peut être ni modifié ni supprimé. Un nouveau compte peut seulement prolonger un compte officiel.
+- Les prolongements déjà retenus pour la saisie, dont `521000`, `571000`, `552000` et `162000`, restent ouverts s’ils manquent.
+- Web seulement. Part de la 0.1.147. `main` n’est pas fusionné. Windows et Android ne sont pas publiés.
+
 ### 0.1.147 — 25 déc. 2026
 - Le plan officiel SYCEBNL est chargé avec le code, sans chemin du poste de compilation. Les pages qui lisent le plan, dont Plan comptable, peuvent s’ouvrir après un déploiement Linux.
 - Web seulement. Part de la 0.1.146. `main` n’est pas fusionné. Rien n’est déployé dans ce passage.
