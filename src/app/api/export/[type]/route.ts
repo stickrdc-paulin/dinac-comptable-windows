@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getBalanceConsultation, getEtatParClasses, toCsv } from "@/lib/accounting";
-import { exportBilanCsv, getBilanSycebnl } from "@/lib/bilan";
+import {
+  exportBilanCsv,
+  exportBilanCsvComplet,
+  exportBilanCsvLegal,
+  getBilanSycebnl,
+} from "@/lib/bilan";
+import { getTauxDirectionUsd } from "@/lib/taux-change";
 import { ensureBudgetSeed } from "@/lib/budget";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import {
@@ -150,8 +156,42 @@ export async function GET(
       axeBailleurId: bailleur,
       strictDates: true,
     });
-    csv = exportBilanCsv(bilan);
-    filename = "bilan-sycebnl.csv";
+    const forme = String(sp.get("forme") || "natifs").toLowerCase();
+    const deviseExport = String(sp.get("devise") || "CDF").toUpperCase();
+    if (forme === "legal") {
+      csv = exportBilanCsvLegal(bilan);
+      filename = "bilan-legal-francs.csv";
+    } else if (forme === "complet") {
+      const dateTaux = fin || exercice?.dateFin || new Date().toISOString().slice(0, 10);
+      const taux = await getTauxDirectionUsd(dateTaux);
+      try {
+        csv = exportBilanCsvComplet(bilan, {
+          devise: deviseExport === "USD" || deviseExport === "DEUX" ? deviseExport : "CDF",
+          tauxFcParUsd: taux,
+        });
+      } catch (e) {
+        const code = e instanceof Error ? e.message : "";
+        if (code === "TAUX_EXPORT_BILAN_REQUIS") {
+          return NextResponse.json(
+            {
+              erreur:
+                "Le bilan complet en USD exige le cours du jour (FC pour 1 USD).",
+            },
+            { status: 400 }
+          );
+        }
+        throw e;
+      }
+      filename =
+        deviseExport === "USD"
+          ? "bilan-complet-usd.csv"
+          : deviseExport === "DEUX"
+            ? "bilan-complet-usd-cdf.csv"
+            : "bilan-complet-cdf.csv";
+    } else {
+      csv = exportBilanCsv(bilan);
+      filename = "bilan-sycebnl.csv";
+    }
   } else if (type === "emplois-ressources") {
     const er = await getEmploisRessources({ ...periodSyce, strictDates: true });
     const rows: Array<Array<string | number>> = [
@@ -264,6 +304,7 @@ export async function GET(
         "budget_cdf",
         "decaissement_usd",
         "decaissement_cdf",
+        "engagement_usd",
         "engagement_cdf",
         "realisation_usd",
         "realisation_cdf",
@@ -286,7 +327,8 @@ export async function GET(
         l.previsionnel,
         l.decaissementUsd,
         l.decaissementCdf,
-        l.engagement,
+        l.engagementUsd,
+        l.engagementCdf ?? l.engagement,
         l.realisationUsd,
         l.realisationCdf,
         l.disponibleUsd,

@@ -29,10 +29,18 @@ function isChargeAmortOuDeprec(numero, libelle) {
   );
 }
 
-function familleTreso(numero) {
-  if (/^52/.test(numero)) return "banque";
-  if (/^53/.test(numero)) return "caisse";
-  if (/^57/.test(numero)) return "mobile";
+function familleTreso(numero, libelle) {
+  const n = String(numero || "");
+  const lib = String(libelle || "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase();
+  if (/caisse/.test(lib)) return "caisse";
+  if (/mobile|money|electronique/.test(lib)) return "mobile";
+  if (/^55/.test(n)) return "mobile";
+  if (/^57/.test(n)) return "caisse";
+  if (/^52/.test(n) || /^53/.test(n) || /^54/.test(n)) return "banque";
+  if (/banque/.test(lib)) return "banque";
   return "autre";
 }
 
@@ -224,7 +232,7 @@ function computeRecoTresorerie(ecritures, comptes, dateDebut) {
     lignes.push({
       numero,
       libelle: m?.libelle || ouvRow.libelle || numero,
-      famille: familleTreso(numero),
+      famille: familleTreso(numero, m?.libelle || ouvRow.libelle),
       ouverture: ouvCdf,
       debits: debitsCdf,
       credits: creditsCdf,
@@ -353,8 +361,14 @@ function computeExecutionBudgetaire(ecritures, comptes, budgetLignes) {
       const realiseNatif = realisePourPrefixe(
         b.compte_prefixe || b.comptePrefixe || ""
       );
-      const realise = realiseNatif.cdf;
-      const realiseUsd = realiseNatif.usd;
+      const engagement = roundMoney(
+        Number(b.montant_engagement ?? b.montantEngagement ?? 0)
+      );
+      const engagementUsd = roundMoney(
+        Number(b.montant_engagement_usd ?? b.montantEngagementUsd ?? 0)
+      );
+      const realise = roundMoney(realiseNatif.cdf + Math.max(0, engagement));
+      const realiseUsd = roundMoney(realiseNatif.usd + Math.max(0, engagementUsd));
       const ecart = roundMoney(realise - previsionnel);
       const ecartUsd = roundMoney(realiseUsd - previsionnelUsd);
       const disponible = roundMoney(previsionnel - realise);
@@ -374,6 +388,11 @@ function computeExecutionBudgetaire(ecritures, comptes, budgetLignes) {
         type_ligne: b.type_ligne || b.typeLigne || null,
         previsionnel,
         previsionnelUsd,
+        engagement,
+        engagementUsd,
+        engagementCdf: engagement,
+        decaissement: realiseNatif.cdf,
+        decaissementUsd: realiseNatif.usd,
         realise,
         realiseCdf: realise,
         realiseUsd,
@@ -401,6 +420,12 @@ function computeExecutionBudgetaire(ecritures, comptes, budgetLignes) {
   const totalDisponibleUsd = roundMoney(
     lignes.reduce((s, l) => s + Number(l.disponibleUsd || 0), 0)
   );
+  const totalEngagement = roundMoney(
+    lignes.reduce((s, l) => s + Number(l.engagementCdf || l.engagement || 0), 0)
+  );
+  const totalEngagementUsd = roundMoney(
+    lignes.reduce((s, l) => s + Number(l.engagementUsd || 0), 0)
+  );
 
   return {
     titre: "Tableau d’exécution budgétaire",
@@ -408,6 +433,8 @@ function computeExecutionBudgetaire(ecritures, comptes, budgetLignes) {
     lignes,
     totalPrevisionnel: totalPrev,
     totalPrevisionnelUsd: totalPrevUsd,
+    totalEngagement,
+    totalEngagementUsd,
     totalRealise: totalReal,
     totalRealiseUsd: totalRealUsd,
     totalDisponible,

@@ -198,7 +198,7 @@ export async function ensureComptesTresorerieCles(creePar?: string | null) {
       `INSERT INTO comptes (
          numero, libelle, classe, type_compte, sens_solde, cree_par,
          referentiel, autorise_saisie, compte_systeme, actif, devise
-       ) VALUES ($1, $2, $3, $4, $5, $6, 'SYCEBNL', TRUE, TRUE, TRUE, CASE WHEN $3 = 5 THEN NULL ELSE 'CDF' END)
+       ) VALUES ($1, $2, $3, $4, $5, $6, 'SYCEBNL', TRUE, TRUE, TRUE, CASE WHEN $3::smallint = 5 THEN NULL ELSE 'CDF' END)
        ON CONFLICT (livre, numero) DO UPDATE SET
          actif = TRUE,
          autorise_saisie = CASE

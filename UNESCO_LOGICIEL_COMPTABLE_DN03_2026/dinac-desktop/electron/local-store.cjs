@@ -47,6 +47,8 @@ const {
   computeBilanSycebnl,
   appliquerComparatifN1,
   bilanToCsv,
+  bilanToCsvLegal,
+  bilanToCsvComplet,
   buildAnnexesSycebnl,
 } = require(path.join(sycebnlDir, "bilan.cjs"));
 const {
@@ -858,6 +860,32 @@ function createLocalStore(getRoot) {
     if (type === "bilan") {
       const etats = computeEtats(filtres);
       return bilanToCsv(etats.bilan);
+    }
+    if (type === "bilan-legal") {
+      const etats = computeEtats(filtres);
+      return bilanToCsvLegal(etats.bilan);
+    }
+    if (
+      type === "bilan-complet-cdf" ||
+      type === "bilan-complet-usd" ||
+      type === "bilan-complet-deux"
+    ) {
+      const etats = computeEtats(filtres);
+      const taux = readJson("taux", {
+        tauxAchatUsd: null,
+        tauxDirectionUsd: null,
+      });
+      const cours = Number(taux.tauxDirectionUsd || taux.tauxAchatUsd || 0);
+      const devise =
+        type === "bilan-complet-usd"
+          ? "USD"
+          : type === "bilan-complet-deux"
+            ? "DEUX"
+            : "CDF";
+      return bilanToCsvComplet(etats.bilan, {
+        devise,
+        tauxFcParUsd: cours,
+      });
     }
     if (type === "cdr" || type === "emplois-ressources") {
       const etats = computeEtats(filtres);

@@ -196,6 +196,11 @@ export function canAutoriserEngagement(role: Role) {
   return role === "administrateur" || role === "validateur";
 }
 
+/** Choix du sort des fonds non utilisés à la clôture de projet : Ordonnateur seul. */
+export function canChoisirFondsCloture(role: Role) {
+  return role === "administrateur";
+}
+
 /** Tiers / lettrage (hors banque) */
 export function canWriteMetier(role: Role) {
   return (

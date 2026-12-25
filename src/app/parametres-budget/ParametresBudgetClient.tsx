@@ -43,6 +43,8 @@ type BudgetLigne = {
   compte_prefixe: string;
   montant_previsionnel: number;
   montant_previsionnel_usd?: number;
+  montant_engagement?: number;
+  montant_engagement_usd?: number;
   type_ligne?: TypeLigneBudget | null;
   phase_projet?: "preparation" | "execution" | null;
   axe_projet_id: string | null;
@@ -113,6 +115,8 @@ export function ParametresBudgetClient({
   const [phaseProjet, setPhaseProjet] = useState("");
   const [montantUsd, setMontantUsd] = useState("0");
   const [montant, setMontant] = useState("0");
+  const [engagementUsd, setEngagementUsd] = useState("0");
+  const [engagement, setEngagement] = useState("0");
   const [axeId, setAxeId] = useState("");
   const [motifAvenant, setMotifAvenant] = useState("");
   const [msg, setMsg] = useState("");
@@ -157,13 +161,22 @@ export function ParametresBudgetClient({
           return Number(l.montant_previsionnel_usd || 0);
         case "previsionnel":
           return Number(l.montant_previsionnel || 0);
+        case "engUsd":
+          return Number(l.montant_engagement_usd || 0);
+        case "engCdf":
+          return Number(l.montant_engagement || 0);
         case "actif":
           return l.actif;
         default:
           return "";
       }
     },
-    { usd: "nombre", previsionnel: "nombre" }
+    {
+      usd: "nombre",
+      previsionnel: "nombre",
+      engUsd: "nombre",
+      engCdf: "nombre",
+    }
   );
   const aPreciser = lignes.filter(
     (l) => l.type_ligne !== "ressource" && l.type_ligne !== "depense"
@@ -187,6 +200,8 @@ export function ParametresBudgetClient({
     setPhaseProjet("");
     setMontantUsd("0");
     setMontant("0");
+    setEngagementUsd("0");
+    setEngagement("0");
     setAxeId("");
     setMotifAvenant("");
   }
@@ -238,6 +253,8 @@ export function ParametresBudgetClient({
     );
     setMontantUsd(String(l.montant_previsionnel_usd || 0));
     setMontant(String(l.montant_previsionnel));
+    setEngagementUsd(String(l.montant_engagement_usd || 0));
+    setEngagement(String(l.montant_engagement || 0));
     setAxeId(axeValue(l));
     setMsg("");
     setErreur("");
@@ -295,6 +312,8 @@ export function ParametresBudgetClient({
                 phaseProjet: typeLigne === "depense" ? phaseProjet : null,
                 montantPrevisionnelUsd: Number(montantUsd),
                 montantPrevisionnel: Number(montant),
+                montantEngagementUsd: Number(engagementUsd),
+                montantEngagement: Number(engagement),
                 axeFinancementId: axeId,
                 axeType: selected?.type_axe || null,
                 exercice: exerciceCode,
@@ -565,6 +584,26 @@ export function ParametresBudgetClient({
                 required
               />
             </label>
+            <label>
+              Engagement (USD)
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={engagementUsd}
+                onChange={(e) => setEngagementUsd(e.target.value)}
+              />
+            </label>
+            <label>
+              Engagement (CDF)
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={engagement}
+                onChange={(e) => setEngagement(e.target.value)}
+              />
+            </label>
             {avenantRequis ? (
               <label>
                 Motif de l’avenant
@@ -809,6 +848,22 @@ export function ParametresBudgetClient({
                 Prévisionnel CDF
               </ThTri>
               <ThTri
+                cle="engUsd"
+                tri={triBudget.tri}
+                onTri={triBudget.changerTri}
+                className="num"
+              >
+                Engagement USD
+              </ThTri>
+              <ThTri
+                cle="engCdf"
+                tri={triBudget.tri}
+                onTri={triBudget.changerTri}
+                className="num"
+              >
+                Engagement CDF
+              </ThTri>
+              <ThTri
                 cle="actif"
                 tri={triBudget.tri}
                 onTri={triBudget.changerTri}
@@ -856,6 +911,12 @@ export function ParametresBudgetClient({
                   </td>
                   <td className="num">
                     {formatMontantDevise(l.montant_previsionnel, "CDF")}
+                  </td>
+                  <td className="num">
+                    {formatMontantDevise(l.montant_engagement_usd || 0, "USD")}
+                  </td>
+                  <td className="num">
+                    {formatMontantDevise(l.montant_engagement || 0, "CDF")}
                   </td>
                   <td>{l.actif ? "oui" : "non"}</td>
                   {canWrite ? (

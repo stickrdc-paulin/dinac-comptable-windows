@@ -28,8 +28,10 @@ export type BudgetLigne = {
   montant_previsionnel_usd: number;
   type_ligne: TypeLigneBudget | null;
   phase_projet?: "preparation" | "execution" | null;
-  /** App. 22 (d) engagement complémentaire (commandes). */
+  /** App. 22 (d) engagement complémentaire (commandes), CDF. */
   montant_engagement: number;
+  /** App. 22 (d) engagement complémentaire (commandes), USD. */
+  montant_engagement_usd: number;
   axe_projet_id: string | null;
   axe_fonds_id: string | null;
   axe_bailleur_id: string | null;
@@ -137,6 +139,7 @@ export async function listBudgetLignes(exerciceId: string) {
     type_ligne: string | null;
     phase_projet: string | null;
     montant_engagement: string;
+    montant_engagement_usd: string;
     axe_projet_id: string | null;
     axe_fonds_id: string | null;
     axe_bailleur_id: string | null;
@@ -151,6 +154,7 @@ export async function listBudgetLignes(exerciceId: string) {
             b.type_ligne,
             b.phase_projet,
             COALESCE(b.montant_engagement, 0)::text AS montant_engagement,
+            COALESCE(b.montant_engagement_usd, 0)::text AS montant_engagement_usd,
             b.axe_projet_id, b.axe_fonds_id,
             b.axe_bailleur_id, b.actif,
             COALESCE(ap.code, af.code, ab.code) AS axe_code,
@@ -193,6 +197,7 @@ export async function listBudgetLignes(exerciceId: string) {
         comptes
       ),
       montant_engagement: Number(r.montant_engagement || 0),
+      montant_engagement_usd: Number(r.montant_engagement_usd || 0),
       axe_projet_id: r.axe_projet_id,
       axe_fonds_id: r.axe_fonds_id,
       axe_bailleur_id: r.axe_bailleur_id,
@@ -386,6 +391,7 @@ export async function upsertBudgetLigne(input: {
   typeLigne?: string | null;
   phaseProjet?: string | null;
   montantEngagement?: number;
+  montantEngagementUsd?: number;
   axeProjetId?: string | null;
   axeFondsId?: string | null;
   axeBailleurId?: string | null;
@@ -397,7 +403,28 @@ export async function upsertBudgetLigne(input: {
   const typeChoisi = typeLigneDemande(input.typeLigne);
   const montant = Number(input.montantPrevisionnel);
   const montantUsd = Number(input.montantPrevisionnelUsd ?? 0);
-  const engagement = Number(input.montantEngagement ?? 0);
+  let engagement = Number(input.montantEngagement ?? 0);
+  let engagementUsd = Number(input.montantEngagementUsd ?? 0);
+  if (
+    input.id &&
+    (input.montantEngagement == null || input.montantEngagementUsd == null)
+  ) {
+    const deja = await query<{
+      montant_engagement: string;
+      montant_engagement_usd: string;
+    }>(
+      `SELECT COALESCE(montant_engagement, 0)::text AS montant_engagement,
+              COALESCE(montant_engagement_usd, 0)::text AS montant_engagement_usd
+       FROM budget_lignes WHERE id = $1`,
+      [input.id]
+    );
+    if (input.montantEngagement == null) {
+      engagement = Number(deja.rows[0]?.montant_engagement || 0);
+    }
+    if (input.montantEngagementUsd == null) {
+      engagementUsd = Number(deja.rows[0]?.montant_engagement_usd || 0);
+    }
+  }
   const comptes = await comptesOhadaBudget();
   if (!libelle) {
     throw new Error("LIBELLE_REQUIS");
@@ -417,6 +444,9 @@ export async function upsertBudgetLigne(input: {
     throw new Error("MONTANT_INVALIDE");
   }
   if (!(engagement >= 0) || Number.isNaN(engagement)) {
+    throw new Error("ENGAGEMENT_INVALIDE");
+  }
+  if (!(engagementUsd >= 0) || Number.isNaN(engagementUsd)) {
     throw new Error("ENGAGEMENT_INVALIDE");
   }
 
@@ -539,11 +569,12 @@ export async function upsertBudgetLigne(input: {
          montant_previsionnel_usd = $6,
          type_ligne = $7,
          montant_engagement = $8,
-         axe_projet_id = $9,
-         axe_fonds_id = $10,
-         axe_bailleur_id = $11,
-         actif = COALESCE($12, actif),
-         phase_projet = $13,
+         montant_engagement_usd = $9,
+         axe_projet_id = $10,
+         axe_fonds_id = $11,
+         axe_bailleur_id = $12,
+         actif = COALESCE($13, actif),
+         phase_projet = $14,
          modifie_le = NOW()
        WHERE id = $1
        RETURNING id`,
@@ -556,6 +587,7 @@ export async function upsertBudgetLigne(input: {
         montantUsd,
         typeLigne,
         engagement,
+        engagementUsd,
         projet,
         fonds,
         bailleur,
@@ -586,9 +618,10 @@ export async function upsertBudgetLigne(input: {
   const res = await query<{ id: string }>(
     `INSERT INTO budget_lignes
        (exercice_id, code, libelle, compte_prefixe, montant_previsionnel,
-        montant_previsionnel_usd, type_ligne, montant_engagement, axe_projet_id,
+        montant_previsionnel_usd, type_ligne, montant_engagement,
+        montant_engagement_usd, axe_projet_id,
         axe_fonds_id, axe_bailleur_id, actif, phase_projet)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12, TRUE), $13)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, COALESCE($13, TRUE), $14)
      RETURNING id`,
     [
       input.exerciceId,
@@ -599,6 +632,7 @@ export async function upsertBudgetLigne(input: {
       montantUsd,
       typeLigne,
       engagement,
+      engagementUsd,
       projet,
       fonds,
       bailleur,

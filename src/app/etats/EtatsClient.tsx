@@ -265,6 +265,8 @@ type BudgetExecLigne = {
   decaissement?: number;
   decaissementUsd?: number;
   engagement?: number;
+  engagementUsd?: number;
+  engagementCdf?: number;
   realisation?: number;
   realisationUsd?: number;
   disponible?: number;
@@ -284,6 +286,7 @@ type ExecutionBudgetaire = {
   totalDecaissement?: number;
   totalDecaissementUsd?: number;
   totalEngagement?: number;
+  totalEngagementUsd?: number;
   totalRealise: number;
   totalRealiseUsd?: number;
   totalDisponible?: number;
@@ -570,6 +573,88 @@ function BilanTable({
   );
 }
 
+function BilanLegalTable({
+  titre,
+  postes,
+  totalUsd,
+  totalCdf,
+  totalCv,
+}: {
+  titre: string;
+  postes: BilanPoste[];
+  totalUsd: number;
+  totalCdf: number;
+  totalCv: number;
+}) {
+  return (
+    <div className="panel">
+      <h2>{titre}</h2>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>N°</th>
+            <th>Poste / compte</th>
+            <th className="num">USD d’origine</th>
+            <th className="num">CDF d’origine</th>
+            <th className="num">Contrevaleur francs</th>
+          </tr>
+        </thead>
+        <tbody>
+          {postes.map((p) => (
+            <Fragment key={`legal-${p.code}`}>
+              <tr>
+                <td colSpan={2}>
+                  <strong>{p.libelle}</strong>
+                </td>
+                <td className="num">
+                  <strong>{fmtBilanCell(p.montantUsd, "USD")}</strong>
+                </td>
+                <td className="num">
+                  <strong>
+                    {fmtBilanCell(p.montantCdf != null ? p.montantCdf : 0, "CDF")}
+                  </strong>
+                </td>
+                <td className="num">
+                  <strong>{fmtBilanCell(p.montant, "CDF")}</strong>
+                </td>
+              </tr>
+              {(p.lignes || []).map((l) => (
+                <tr key={`legal-${p.code}-${l.numero}`}>
+                  <td>
+                    <NumeroCompte numero={l.numero} />
+                  </td>
+                  <td>{l.libelle}</td>
+                  <td className="num">
+                    {fmtBilanCell(l.montantUsd != null ? l.montantUsd : 0, "USD")}
+                  </td>
+                  <td className="num">
+                    {fmtBilanCell(l.montantCdf != null ? l.montantCdf : 0, "CDF")}
+                  </td>
+                  <td className="num">{fmtBilanCell(l.montant, "CDF")}</td>
+                </tr>
+              ))}
+            </Fragment>
+          ))}
+          <tr>
+            <td colSpan={2}>
+              <strong>Total {titre.toLowerCase()}</strong>
+            </td>
+            <td className="num">
+              <strong>{fmtBilanCell(totalUsd, "USD")}</strong>
+            </td>
+            <td className="num">
+              <strong>{fmtBilanCell(totalCdf, "CDF")}</strong>
+            </td>
+            <td className="num">
+              <strong>{fmtBilanCell(totalCv, "CDF")}</strong>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function BilanBlock({
   bilan,
   comparatif,
@@ -584,6 +669,10 @@ function BilanBlock({
           DINAC · Comptabilité OHADA SYCEBNL
         </div>
         <h2>{bilan.titre}</h2>
+        <p className="page-sub">
+          Bilans observables USD puis CDF, pour l’administration. Le bilan légal
+          reste en francs : devise d’origine, puis contrevaleur.
+        </p>
         <p className="page-sub">
           {bilan.norme} — {bilan.sousTitre}
         </p>
@@ -625,7 +714,7 @@ function BilanBlock({
         }}
       >
         <BilanTable
-          titre="ACTIF"
+          titre="ACTIF — observable USD | CDF"
           postes={bilan.actif.postes}
           total={bilan.actif.total}
           totalCdf={bilan.actif.totalCdf}
@@ -637,7 +726,7 @@ function BilanBlock({
           comparatif={comparatif}
         />
         <BilanTable
-          titre="PASSIF"
+          titre="PASSIF — observable USD | CDF"
           postes={bilan.passif.postes}
           total={bilan.passif.total}
           totalCdf={bilan.passif.totalCdf}
@@ -647,6 +736,36 @@ function BilanBlock({
           totalUsdN1={bilan.passif.totalUsdN1}
           variation={bilan.passif.variation}
           comparatif={comparatif}
+        />
+      </div>
+      <div className="panel">
+        <h2>Bilan légal en francs</h2>
+        <p className="page-sub">
+          Chaque ligne montre d’abord la devise réellement utilisée, USD puis
+          CDF, puis la contrevaleur en francs. La contrevaleur ne cache pas la
+          devise d’origine. L’équilibre Actif = Passif se lit en francs.
+        </p>
+      </div>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr",
+          gap: "1rem",
+        }}
+      >
+        <BilanLegalTable
+          titre="ACTIF légal"
+          postes={bilan.actif.postes}
+          totalUsd={bilan.actif.totalUsd ?? 0}
+          totalCdf={bilan.actif.totalCdf ?? 0}
+          totalCv={bilan.actif.total}
+        />
+        <BilanLegalTable
+          titre="PASSIF légal"
+          postes={bilan.passif.postes}
+          totalUsd={bilan.passif.totalUsd ?? 0}
+          totalCdf={bilan.passif.totalCdf ?? 0}
+          totalCv={bilan.passif.total}
         />
       </div>
       <p className="etat-formel-foot">
@@ -1124,7 +1243,8 @@ function RecoTresorerieBlock({ data }: { data: RecoTresorerie }) {
       <p className="page-sub">{data.norme}</p>
       <p className="page-sub">
         Colonnes <strong>USD</strong> et <strong>CDF</strong> = soldes natifs
-        (pas de contrevaleur). Les 300 000,00 USD de banque apparaissent ici.
+        (pas de contrevaleur). Caisse 571 et mobile money 552. Les paiements USD
+        restent visibles dans leur devise.
       </p>
       <div className="grid-form" style={{ marginBottom: "1rem" }}>
         <div>
@@ -1338,8 +1458,10 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
           return l.decaissementUsd ?? 0;
         case "decaissement":
           return l.decaissement;
+        case "engagementUsd":
+          return l.engagementUsd ?? 0;
         case "engagement":
-          return l.engagement;
+          return l.engagementCdf ?? l.engagement;
         case "realisation":
           return l.realisation;
         case "realisationUsd":
@@ -1361,6 +1483,7 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
       budget: "nombre",
       decaissementUsd: "nombre",
       decaissement: "nombre",
+      engagementUsd: "nombre",
       engagement: "nombre",
       realisation: "nombre",
       realisationUsd: "nombre",
@@ -1448,6 +1571,14 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
               Décaissement CDF
             </ThTri>
             <ThTri
+              cle="engagementUsd"
+              tri={triBudget.tri}
+              onTri={triBudget.changerTri}
+              className="num"
+            >
+              Engagement USD
+            </ThTri>
+            <ThTri
               cle="engagement"
               tri={triBudget.tri}
               onTri={triBudget.changerTri}
@@ -1525,7 +1656,8 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
                 <td className="num">{money(l.previsionnel, "CDF")}</td>
                 <td className="num">{money(l.decaissementUsd ?? 0, "USD")}</td>
                 <td className="num">{money(decaissement, "CDF")}</td>
-                <td className="num">{money(engagement, "CDF")}</td>
+                <td className="num">{money(l.engagementUsd ?? 0, "USD")}</td>
+                <td className="num">{money(l.engagementCdf ?? engagement, "CDF")}</td>
                 <td className="num">{money(l.realisationUsd ?? 0, "USD")}</td>
                 <td className="num">{money(realisation, "CDF")}</td>
                 <td className="num">
@@ -1561,6 +1693,7 @@ function ExecutionBudgetaireBlock({ data }: { data: ExecutionBudgetaire }) {
             <th className="num">
               {money(data.totalDecaissement ?? data.totalRealise, "CDF")}
             </th>
+            <th className="num">{money(data.totalEngagementUsd ?? 0, "USD")}</th>
             <th className="num">{money(data.totalEngagement ?? 0, "CDF")}</th>
             <th className="num">{money(data.totalRealiseUsd ?? 0, "USD")}</th>
             <th className="num">{money(data.totalRealise, "CDF")}</th>
@@ -2255,6 +2388,35 @@ export function EtatsClient({
                 {exportLabel}
               </Link>
             )
+          ) : null}
+          {(type === "bilan" || type === "tout") &&
+          !(controles && !controles.toutOk) ? (
+            <>
+              <Link
+                className="btn secondary"
+                href={`/api/export/bilan${exportQs}${exportQs ? "&" : "?"}forme=legal`}
+              >
+                Export bilan légal (francs)
+              </Link>
+              <Link
+                className="btn secondary"
+                href={`/api/export/bilan${exportQs}${exportQs ? "&" : "?"}forme=complet&devise=CDF`}
+              >
+                Export bilan complet CDF
+              </Link>
+              <Link
+                className="btn secondary"
+                href={`/api/export/bilan${exportQs}${exportQs ? "&" : "?"}forme=complet&devise=USD`}
+              >
+                Export bilan complet USD
+              </Link>
+              <Link
+                className="btn secondary"
+                href={`/api/export/bilan${exportQs}${exportQs ? "&" : "?"}forme=complet&devise=DEUX`}
+              >
+                Export bilan complet USD et CDF
+              </Link>
+            </>
           ) : null}
           <button className="btn secondary" type="button" onClick={printDoc}>
             Imprimer / PDF

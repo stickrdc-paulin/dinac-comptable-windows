@@ -600,6 +600,91 @@ export function appliquerComparatifN1(bilanN, bilanN1) {
   };
 }
 
+/**
+ * Bilan légal en francs : devise d’origine (USD puis CDF) puis contrevaleur.
+ * N’invente aucun compte. Les colonnes natives restent celles du bilan observable.
+ */
+export function bilanToCsvLegal(bilan) {
+  const lines = [
+    "cote;poste;numero;libelle;montant_usd_origine;montant_cdf_origine;contrevaleur_cdf",
+  ];
+  const pushPoste = (cote, p) => {
+    lines.push(
+      `${cote};${p.code};;${p.libelle};${p.montantUsd ?? 0};${p.montantCdf ?? 0};${p.montant ?? 0}`
+    );
+    for (const l of p.lignes || []) {
+      lines.push(
+        `${cote};${p.code};${l.numero};${l.libelle};${l.montantUsd ?? 0};${l.montantCdf ?? 0};${l.montant ?? 0}`
+      );
+    }
+  };
+  for (const p of bilan.actif.postes) pushPoste("ACTIF", p);
+  lines.push(
+    `ACTIF;TOTAL;;Total actif;${bilan.actif.totalUsd ?? 0};${bilan.actif.totalCdf ?? 0};${bilan.actif.total}`
+  );
+  for (const p of bilan.passif.postes) pushPoste("PASSIF", p);
+  lines.push(
+    `PASSIF;TOTAL;;Total passif;${bilan.passif.totalUsd ?? 0};${bilan.passif.totalCdf ?? 0};${bilan.passif.total}`
+  );
+  return lines.join("\n");
+}
+
+function montantCompletDepuisContrevaleur(contrevaleurCdf, devise, tauxFcParUsd) {
+  const cv = roundMoney(contrevaleurCdf);
+  if (devise === "CDF") return cv;
+  const taux = Number(tauxFcParUsd);
+  if (!(taux > 0)) return null;
+  return roundMoney(cv / taux);
+}
+
+/**
+ * Bilan complet dans la devise choisie : tout le patrimoine après conversion
+ * en unité monétaire légale, puis lecture dans la devise demandée.
+ * Ce n’est pas la somme des seuls soldes nés dans cette devise.
+ * L’export USD ou « les deux » exige le cours (FC pour 1 USD).
+ */
+export function bilanToCsvComplet(bilan, opts) {
+  const devise = String((opts && opts.devise) || "CDF").toUpperCase();
+  const taux = Number(opts && opts.tauxFcParUsd);
+  const deux = devise === "DEUX" || devise === "LES_DEUX" || devise === "USD_CDF";
+  if ((devise === "USD" || deux) && !(taux > 0)) {
+    throw new Error("TAUX_EXPORT_BILAN_REQUIS");
+  }
+  const cours = deux || devise === "USD" ? taux : "";
+  const lines = [
+    deux
+      ? "cote;poste;numero;libelle;montant_usd;montant_cdf;cours_fc_par_usd;mention"
+      : `cote;poste;numero;libelle;devise;montant;cours_fc_par_usd;mention`,
+  ];
+  const mention =
+    devise === "USD" || deux
+      ? "Bilan complet de gestion. Ne remplace pas le bilan légal en francs."
+      : "Bilan complet en francs, patrimoine converti. État légal.";
+  const cell = (cv) => {
+    if (deux) {
+      return `${montantCompletDepuisContrevaleur(cv, "USD", taux)};${montantCompletDepuisContrevaleur(cv, "CDF", taux)}`;
+    }
+    return `${devise === "USD" ? "USD" : "CDF"};${montantCompletDepuisContrevaleur(cv, devise === "USD" ? "USD" : "CDF", taux)}`;
+  };
+  const pushPoste = (cote, p) => {
+    lines.push(`${cote};${p.code};;${p.libelle};${cell(p.montant)};${cours};${mention}`);
+    for (const l of p.lignes || []) {
+      lines.push(
+        `${cote};${p.code};${l.numero};${l.libelle};${cell(l.montant)};${cours};${mention}`
+      );
+    }
+  };
+  for (const p of bilan.actif.postes) pushPoste("ACTIF", p);
+  lines.push(
+    `ACTIF;TOTAL;;Total actif;${cell(bilan.actif.total)};${cours};${mention}`
+  );
+  for (const p of bilan.passif.postes) pushPoste("PASSIF", p);
+  lines.push(
+    `PASSIF;TOTAL;;Total passif;${cell(bilan.passif.total)};${cours};${mention}`
+  );
+  return lines.join("\n");
+}
+
 export function bilanToCsv(bilan) {
   const withN1 = !!(bilan && bilan.comparatif);
   const lines = [
@@ -706,6 +791,8 @@ export default {
   computeBilanSycebnl,
   appliquerComparatifN1,
   bilanToCsv,
+  bilanToCsvLegal,
+  bilanToCsvComplet,
   buildAnnexesSycebnl,
   roundMoney,
 };

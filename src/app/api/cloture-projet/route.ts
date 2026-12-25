@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { canWriteComptes } from "@/lib/roles";
+import { canChoisirFondsCloture, canWriteComptes } from "@/lib/roles";
 import {
   cloturerProjet,
   lireEtatClotureProjet,
@@ -37,6 +37,19 @@ export async function POST(req: Request) {
     );
   }
   const body = await req.json().catch(() => null);
+  const etatLu = await lireEtatClotureProjet(
+    String(body?.axeProjetId || ""),
+    String(body?.dateCloture || "")
+  );
+  if (etatLu.reliquat.aReliquat && !canChoisirFondsCloture(user.role)) {
+    return NextResponse.json(
+      {
+        erreur:
+          "Le choix des fonds non utilisés est réservé à l’ordonnateur.",
+      },
+      { status: 403 }
+    );
+  }
   try {
     const etat = await cloturerProjet({
       axeProjetId: String(body?.axeProjetId || ""),

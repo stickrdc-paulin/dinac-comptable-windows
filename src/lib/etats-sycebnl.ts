@@ -608,10 +608,21 @@ export type CompteTresoLigne = {
   clotureUsd: number;
 };
 
-function familleTreso(numero: string): CompteTresoLigne["famille"] {
-  if (/^52/.test(numero)) return "banque";
-  if (/^53/.test(numero)) return "caisse";
-  if (/^57/.test(numero)) return "mobile";
+function familleTreso(
+  numero: string,
+  libelle?: string
+): CompteTresoLigne["famille"] {
+  const n = String(numero || "");
+  const lib = String(libelle || "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase();
+  if (/caisse/.test(lib)) return "caisse";
+  if (/mobile|money|electronique/.test(lib)) return "mobile";
+  if (/^55/.test(n)) return "mobile";
+  if (/^57/.test(n)) return "caisse";
+  if (/^52/.test(n) || /^53/.test(n) || /^54/.test(n)) return "banque";
+  if (/banque/.test(lib)) return "banque";
   return "autre";
 }
 
@@ -695,7 +706,7 @@ export async function getRecoTresorerie(opts: PeriodeOpts) {
     lignes.push({
       numero,
       libelle: a.libelle,
-      famille: familleTreso(numero),
+      famille: familleTreso(numero, a.libelle),
       ouverture: a.ouvCdf,
       debits: a.dCdf,
       credits: a.cCdf,
@@ -785,6 +796,8 @@ export type BudgetExecLigne = {
   type_ligne: "ressource" | "depense" | null;
   decaissement: number;
   engagement: number;
+  engagementUsd: number;
+  engagementCdf: number;
   realisation: number;
   disponible: number;
   disponibleUsd: number;
@@ -816,6 +829,7 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
     montant_previsionnel_usd: string;
     type_ligne: string | null;
     montant_engagement: string | null;
+    montant_engagement_usd: string | null;
     axe_projet_id: string | null;
     axe_fonds_id: string | null;
     axe_bailleur_id: string | null;
@@ -825,6 +839,7 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
             COALESCE(b.montant_previsionnel_usd, 0)::text AS montant_previsionnel_usd,
             b.type_ligne,
             COALESCE(b.montant_engagement, 0)::text AS montant_engagement,
+            COALESCE(b.montant_engagement_usd, 0)::text AS montant_engagement_usd,
             b.axe_projet_id, b.axe_fonds_id, b.axe_bailleur_id,
             COALESCE(ap.code, af.code, ab.code) AS axe_code
      FROM budget_lignes b
@@ -941,7 +956,7 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
 
   const famillesEngagement = new Map<
     string,
-    { cloture: number; hausse: number; hausseUsd: number }
+    { cloture: number; clotureUsd: number; hausse: number; hausseUsd: number }
   >();
   const ensureFamille = async (
     key: string,
@@ -954,7 +969,7 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
   ) => {
     if (famillesEngagement.has(key)) return famillesEngagement.get(key)!;
     if (!prefixeLike.length) {
-      const z = { cloture: 0, hausse: 0, hausseUsd: 0 };
+      const z = { cloture: 0, clotureUsd: 0, hausse: 0, hausseUsd: 0 };
       famillesEngagement.set(key, z);
       return z;
     }
@@ -979,7 +994,12 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
         exclure,
       }),
     ]);
-    const val = { cloture: h.cloture, hausse: h.hausse, hausseUsd: hUsd.hausse };
+    const val = {
+      cloture: h.cloture,
+      clotureUsd: hUsd.cloture,
+      hausse: h.hausse,
+      hausseUsd: hUsd.hausse,
+    };
     famillesEngagement.set(key, val);
     return val;
   };
@@ -1006,7 +1026,11 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
       axeBailleurId: b.axe_bailleur_id,
     });
     const manuel = roundMoney(Number(b.montant_engagement || 0));
+    const manuelUsd = roundMoney(Number(b.montant_engagement_usd || 0));
     const engagement = roundMoney(Math.max(0, fam.cloture) + Math.max(0, manuel));
+    const engagementUsd = roundMoney(
+      Math.max(0, fam.clotureUsd) + Math.max(0, manuelUsd)
+    );
     const isRessource =
       /^(101|161|162|163|164|165|462|463|464|701|702|707|75)/.test(
         String(b.compte_prefixe || "")
@@ -1018,7 +1042,7 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
       ? Math.max(0, brut.usd)
       : roundMoney(Math.max(0, brut.usd - fam.hausseUsd));
     const realisationCdf = roundMoney(decaissementCdf + engagement);
-    const realisationUsd = roundMoney(decaissementUsd);
+    const realisationUsd = roundMoney(decaissementUsd + engagementUsd);
     const disponible = roundMoney(previsionnel - realisationCdf);
     const disponibleUsd = roundMoney(previsionnelUsd - realisationUsd);
     const tauxExecution =
@@ -1045,6 +1069,8 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
       type_ligne: typeLigne,
       decaissement: decaissementCdf,
       engagement,
+      engagementUsd,
+      engagementCdf: engagement,
       realisation: realisationCdf,
       disponible,
       disponibleUsd,
@@ -1073,6 +1099,9 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
   );
   const totalEngagement = roundMoney(
     lignes.reduce((s, l) => s + l.engagement, 0)
+  );
+  const totalEngagementUsd = roundMoney(
+    lignes.reduce((s, l) => s + l.engagementUsd, 0)
   );
   const totalRealise = roundMoney(lignes.reduce((s, l) => s + l.realisation, 0));
   const totalRealiseUsd = roundMoney(
@@ -1105,6 +1134,7 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
     totalDecaissement,
     totalDecaissementUsd,
     totalEngagement,
+    totalEngagementUsd,
     totalRealise,
     totalRealiseUsd,
     totalDisponible,
@@ -1115,7 +1145,7 @@ export async function getExecutionBudgetaire(opts: PeriodeOpts) {
     tauxGlobalUsd,
     sansBudget: lignes.length === 0,
     notes:
-      "Budget saisi en USD puis en CDF, sans conversion. Chaque ligne indique Ressource ou Dépense. Le réalisé USD et le réalisé CDF sont affichés séparément. Le réalisé suit le projet et la ligne budgétaire choisie à la saisie. Une ligne inactive reste visible dès qu’elle porte des écritures. Engagement dettes lu en CDF natif.",
+      "Budget saisi en USD puis en CDF, sans conversion. Chaque ligne indique Ressource ou Dépense. Le réalisé USD et le réalisé CDF sont affichés séparément. Le réalisé suit le projet et la ligne budgétaire choisie à la saisie. Une ligne inactive reste visible dès qu’elle porte des écritures. L’engagement se lit en USD et en CDF, sans conversion.",
   };
 }
 

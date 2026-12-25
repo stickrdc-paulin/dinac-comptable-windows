@@ -145,6 +145,7 @@ export function ClotureProjetClient({
   projets,
   initial,
   canClose,
+  canChooseFonds,
 }: {
   projets: {
     id: string;
@@ -156,6 +157,7 @@ export function ClotureProjetClient({
   }[];
   initial: EtatClotureProjet;
   canClose: boolean;
+  canChooseFonds: boolean;
 }) {
   const router = useRouter();
   const [etat, setEtat] = useState(initial);
@@ -463,18 +465,28 @@ export function ClotureProjetClient({
               Le rapport est produit. L’ordonnateur choisit ensuite le sort des
               fonds non utilisés.
             </p>
-            {CHOIX_FONDS_CLOTURE.map((c) => (
-              <label key={c.id} style={{ display: "block", margin: "0.35rem 0" }}>
-                <input
-                  type="radio"
-                  name="choix-fonds"
-                  checked={choix === c.id}
-                  onChange={() => setChoix(c.id)}
-                />{" "}
-                {c.libelle}
-              </label>
-            ))}
-            {choix === "fonds_propres" ? (
+            {!canChooseFonds ? (
+              <p>
+                Le choix des fonds non utilisés est réservé à l’ordonnateur.
+              </p>
+            ) : null}
+            {canChooseFonds
+              ? CHOIX_FONDS_CLOTURE.map((c) => (
+                  <label
+                    key={c.id}
+                    style={{ display: "block", margin: "0.35rem 0" }}
+                  >
+                    <input
+                      type="radio"
+                      name="choix-fonds"
+                      checked={choix === c.id}
+                      onChange={() => setChoix(c.id)}
+                    />{" "}
+                    {c.libelle}
+                  </label>
+                ))
+              : null}
+            {canChooseFonds && choix === "fonds_propres" ? (
               <label style={{ display: "block", marginTop: "0.75rem" }}>
                 Accord du bailleur (obligatoire)
                 <input
@@ -484,7 +496,7 @@ export function ClotureProjetClient({
                 />
               </label>
             ) : null}
-            {choix === "transfert_projet" ? (
+            {canChooseFonds && choix === "transfert_projet" ? (
               <label style={{ display: "block", marginTop: "0.75rem" }}>
                 Projet destinataire
                 <select
@@ -500,7 +512,7 @@ export function ClotureProjetClient({
                 </select>
               </label>
             ) : null}
-            {choix ? (
+            {canChooseFonds && choix ? (
               <table className="table" style={{ marginTop: "0.75rem" }}>
                 <thead>
                   <tr>
@@ -539,7 +551,10 @@ export function ClotureProjetClient({
           </p>
         )}
 
-        {canClose && etat.projet && !etat.projet.clos ? (
+        {canClose &&
+        etat.projet &&
+        !etat.projet.clos &&
+        (!besoinChoix || canChooseFonds) ? (
           <form onSubmit={soumettre}>
             <label>
               Pour confirmer, saisir : clôturer le projet {etat.projet.code}

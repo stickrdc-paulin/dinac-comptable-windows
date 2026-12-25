@@ -13,6 +13,14 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.142 — 25 déc. 2026
+- Les deux bilans observables USD et CDF restent visibles, USD en premier. Le bilan légal en francs montre d’abord la devise d’origine, puis la contrevaleur.
+- L’export actuel du bilan est conservé. Un export complet se fait en CDF, en USD, ou les deux. L’export USD ne remplace pas le bilan légal.
+- L’engagement budgétaire se lit en USD et en CDF. La réconciliation range la caisse en 571 et le mobile money en 552.
+- La clôture de projet traite 162 à 164 et 462 à 464. Le choix des fonds non utilisés est réservé à l’ordonnateur.
+- Un virement ou une conversion de trésorerie seule reste sur la ligne budgétaire du projet. La quote-part 462/463/464 vers 702 reste sur la ligne de fonds d’administration.
+- Web. Part de la 0.1.141. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites. Les essais de cette version ont été faits dans le livre d’exercice local seulement.
+
 ### 0.1.141 — 25 déc. 2026
 - La liste de choix d’un compte montre chaque nom officiel et son numéro, sans couper la dernière ligne. Un nom officiel long reste lisible dans le champ, avec le numéro.
 - Les comptes retenus et le verrou de l’annexe SYCEBNL ne changent pas.
@@ -833,6 +841,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.112 — 25 déc. 2026
+- Même plan que le web 0.1.142 : bilans observables, bilan légal, export complet, conversion USD/CDF, clôture 163/164/463/464, engagement USD et CDF, caisse 571 et mobile money 552.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.111 — 25 déc. 2026
 - Même clarté que le web 0.1.140 : le plan, la réception de fonds et le règlement se choisissent par le nom du compte. Le libellé officiel et le numéro restent affichés. Les comptes retenus et le verrou ne changent pas.
 - Sources seulement. Installateur non publié. `main` n’est pas fusionné.
@@ -1011,6 +1023,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.112 — 25 déc. 2026
+- Même plan que le web 0.1.142 : bilans observables, bilan légal, conversion USD/CDF, clôture 163/164/463/464, engagement USD et CDF, écart de bilan en CDF.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.111 — 25 déc. 2026
 - Même clarté que le web 0.1.140 : le plan, la réception de fonds et le règlement se choisissent par le nom du compte. Le libellé officiel et le numéro restent affichés. Les comptes retenus et le verrou ne changent pas.

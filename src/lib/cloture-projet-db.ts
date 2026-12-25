@@ -12,6 +12,7 @@ import {
 import { getExecutionBudgetaire } from "./etats-sycebnl";
 import { roundMoney } from "./currency";
 import {
+  COMPTES_FONDS_CLOTURE,
   construirePiecesChoixFonds,
   construireRapportExecutionCloture,
   isChoixFondsCloture,
@@ -250,7 +251,7 @@ export async function lireEtatClotureProjet(
     };
   });
 
-  const fondsNonConsommes = ["162000", "462000"].map((compte) => {
+  const fondsNonConsommes = COMPTES_FONDS_CLOTURE.map((compte) => {
     const usd = soldes.find((s) => s.numero === compte && s.devise === "USD");
     const cdf = soldes.find((s) => s.numero === compte && s.devise === "CDF");
     return {
@@ -261,15 +262,16 @@ export async function lireEtatClotureProjet(
   });
   const reliquat = reliquatDepuisFonds(fondsNonConsommes);
 
-  const eng = await query<{ cdf: string }>(
-    `SELECT COALESCE(SUM(COALESCE(montant_engagement, 0)), 0)::text AS cdf
+  const eng = await query<{ cdf: string; usd: string }>(
+    `SELECT COALESCE(SUM(COALESCE(montant_engagement, 0)), 0)::text AS cdf,
+            COALESCE(SUM(COALESCE(montant_engagement_usd, 0)), 0)::text AS usd
      FROM budget_lignes
      WHERE axe_projet_id = $1 AND actif = TRUE
        AND livre = NULLIF(current_setting('dinac.livre', true), '')`,
     [id]
   );
   const engagements = {
-    usd: 0,
+    usd: roundMoney(Number(eng.rows[0]?.usd || 0)),
     cdf: roundMoney(Number(eng.rows[0]?.cdf || 0)),
   };
 

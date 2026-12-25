@@ -29,6 +29,8 @@ loadEnv();
 
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
+await client.query(`SELECT set_config('dinac.rls_bypass', 'on', false)`);
+await client.query(`SELECT set_config('dinac.livre', 'exercice', false)`);
 
 const users = [
   { login: "admin", nom: "Ordonnateur DINAC", role: "administrateur", pass: "DinacAdmin2026!" },
@@ -76,8 +78,8 @@ try {
   }
 
   await client.query(
-    `INSERT INTO exercices (code, libelle, date_debut, date_fin)
-     SELECT '2026', 'Exercice 2026', '2026-01-01', '2026-12-31'
+    `INSERT INTO exercices (code, libelle, date_debut, date_fin, livre)
+     SELECT '2026', 'Exercice 2026', '2026-01-01', '2026-12-31', 'exercice'
      WHERE NOT EXISTS (
        SELECT 1 FROM exercices WHERE code = '2026'
          AND COALESCE(livre, 'exercice') = 'exercice'
@@ -86,9 +88,9 @@ try {
 
   for (const j of journauxRef.journaux) {
     await client.query(
-      `INSERT INTO journaux (code, libelle, type_journal)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (code) DO UPDATE SET
+      `INSERT INTO journaux (code, libelle, type_journal, livre)
+       VALUES ($1, $2, $3, 'exercice')
+       ON CONFLICT (livre, code) DO UPDATE SET
          libelle = EXCLUDED.libelle,
          type_journal = EXCLUDED.type_journal`,
       [j.code, j.libelle, j.type_journal]
@@ -97,9 +99,9 @@ try {
 
   // Conserver VE si déjà en base (compat), sans le réintroduire comme cœur SYCEBNL
   await client.query(
-    `INSERT INTO journaux (code, libelle, type_journal)
-     VALUES ('VE', 'Ventes (legacy)', 'VENTE')
-     ON CONFLICT (code) DO NOTHING`
+    `INSERT INTO journaux (code, libelle, type_journal, livre)
+     VALUES ('VE', 'Ventes (legacy)', 'VENTE', 'exercice')
+     ON CONFLICT (livre, code) DO NOTHING`
   );
 
   const admin = await client.query(`SELECT id FROM utilisateurs WHERE login = 'admin'`);
@@ -110,10 +112,10 @@ try {
     await client.query(
       `INSERT INTO comptes (
          numero, libelle, classe, type_compte, sens_solde, cree_par,
-         referentiel, autorise_saisie, compte_systeme
+         referentiel, autorise_saisie, compte_systeme, livre
        )
-       VALUES ($1, $2, $3, $4, $5, $6, 'SYCEBNL', $7, TRUE)
-       ON CONFLICT (numero) DO UPDATE SET
+       VALUES ($1, $2, $3, $4, $5, $6, 'SYCEBNL', $7, TRUE, 'exercice')
+       ON CONFLICT (livre, numero) DO UPDATE SET
          libelle = EXCLUDED.libelle,
          classe = EXCLUDED.classe,
          type_compte = EXCLUDED.type_compte,
@@ -139,18 +141,19 @@ try {
   await client.query(
     `UPDATE comptes
      SET autorise_saisie = FALSE, modifie_le = NOW()
-     WHERE numero <> ALL($1::text[])`,
+     WHERE numero <> ALL($1::text[])
+       AND COALESCE(livre, 'exercice') = 'exercice'`,
     [Array.from(numerosSycebnl)]
   );
 
   const existingProfil = await client.query(
-    `SELECT id FROM organisation_profil LIMIT 1`
+    `SELECT id FROM organisation_profil WHERE COALESCE(livre, 'exercice') = 'exercice' LIMIT 1`
   );
   if (!existingProfil.rows[0]) {
     await client.query(
       `INSERT INTO organisation_profil (
-         referentiel, type_entite, regime, libelle, code_projet, bailleur_defaut, devise, notes
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+         referentiel, type_entite, regime, libelle, code_projet, bailleur_defaut, devise, notes, livre
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'exercice')`,
       [
         profil.referentiel,
         profil.type_entite,
@@ -191,9 +194,9 @@ try {
 
   for (const a of axesRef.axes) {
     await client.query(
-      `INSERT INTO axes_analytiques (code, libelle, type_axe)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (code) DO UPDATE SET
+      `INSERT INTO axes_analytiques (code, libelle, type_axe, livre)
+       VALUES ($1, $2, $3, 'exercice')
+       ON CONFLICT (livre, code) DO UPDATE SET
          libelle = EXCLUDED.libelle,
          type_axe = EXCLUDED.type_axe,
          actif = TRUE`,
@@ -201,37 +204,37 @@ try {
     );
   }
 
-  const c401 = await client.query(`SELECT id FROM comptes WHERE numero = '401000'`);
-  const c471 = await client.query(`SELECT id FROM comptes WHERE numero = '471000'`);
-  const c521 = await client.query(`SELECT id FROM comptes WHERE numero = '521000'`);
+  const c401 = await client.query(`SELECT id FROM comptes WHERE numero = '401000' AND COALESCE(livre, 'exercice') = 'exercice'`);
+  const c471 = await client.query(`SELECT id FROM comptes WHERE numero = '471000' AND COALESCE(livre, 'exercice') = 'exercice'`);
+  const c521 = await client.query(`SELECT id FROM comptes WHERE numero = '521000' AND COALESCE(livre, 'exercice') = 'exercice'`);
 
   if (c401.rows[0]) {
     await client.query(
-      `INSERT INTO tiers (code, nom, type_tiers, compte_id)
-       VALUES ('F001', 'Fournisseur Démo', 'fournisseur', $1)
-       ON CONFLICT (code) DO UPDATE SET nom = EXCLUDED.nom, compte_id = EXCLUDED.compte_id`,
+      `INSERT INTO tiers (code, nom, type_tiers, compte_id, livre)
+       VALUES ('F001', 'Fournisseur Démo', 'fournisseur', $1, 'exercice')
+       ON CONFLICT (livre, code) DO UPDATE SET nom = EXCLUDED.nom, compte_id = EXCLUDED.compte_id`,
       [c401.rows[0].id]
     );
   }
   if (c471.rows[0]) {
     await client.query(
-      `INSERT INTO tiers (code, nom, type_tiers, compte_id)
-       VALUES ('A001', 'Agent Démo', 'agent', $1)
-       ON CONFLICT (code) DO UPDATE SET nom = EXCLUDED.nom, type_tiers = EXCLUDED.type_tiers, compte_id = EXCLUDED.compte_id`,
+      `INSERT INTO tiers (code, nom, type_tiers, compte_id, livre)
+       VALUES ('A001', 'Agent Démo', 'agent', $1, 'exercice')
+       ON CONFLICT (livre, code) DO UPDATE SET nom = EXCLUDED.nom, type_tiers = EXCLUDED.type_tiers, compte_id = EXCLUDED.compte_id`,
       [c471.rows[0].id]
     );
     await client.query(
-      `INSERT INTO tiers (code, nom, type_tiers, compte_id)
-       VALUES ('P001', 'Prestataire Démo', 'prestataire', $1)
-       ON CONFLICT (code) DO UPDATE SET nom = EXCLUDED.nom, type_tiers = EXCLUDED.type_tiers, compte_id = EXCLUDED.compte_id`,
+      `INSERT INTO tiers (code, nom, type_tiers, compte_id, livre)
+       VALUES ('P001', 'Prestataire Démo', 'prestataire', $1, 'exercice')
+       ON CONFLICT (livre, code) DO UPDATE SET nom = EXCLUDED.nom, type_tiers = EXCLUDED.type_tiers, compte_id = EXCLUDED.compte_id`,
       [c401.rows[0]?.id || c471.rows[0].id]
     );
   }
   if (c521.rows[0]) {
     await client.query(
-      `INSERT INTO comptes_bancaires (code, libelle, compte_id, iban)
-       VALUES ('BQ01', 'Compte principal DINAC', $1, NULL)
-       ON CONFLICT (code) DO UPDATE SET libelle = EXCLUDED.libelle, compte_id = EXCLUDED.compte_id`,
+      `INSERT INTO comptes_bancaires (code, libelle, compte_id, iban, livre)
+       VALUES ('BQ01', 'Compte principal DINAC', $1, NULL, 'exercice')
+       ON CONFLICT (livre, code) DO UPDATE SET libelle = EXCLUDED.libelle, compte_id = EXCLUDED.compte_id`,
       [c521.rows[0].id]
     );
   }

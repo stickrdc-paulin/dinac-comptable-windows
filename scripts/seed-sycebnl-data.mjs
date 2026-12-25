@@ -41,12 +41,14 @@ const axesRef = readJson("axes.defaults.json");
 
 const client = new pg.Client({ connectionString: url });
 await client.connect();
+await client.query(`SELECT set_config('dinac.rls_bypass', 'on', false)`);
+await client.query(`SELECT set_config('dinac.livre', 'exercice', false)`);
 try {
   await client.query("BEGIN");
 
   await client.query(
-    `INSERT INTO exercices (code, libelle, date_debut, date_fin)
-     SELECT '2026', 'Exercice 2026', '2026-01-01', '2026-12-31'
+    `INSERT INTO exercices (code, libelle, date_debut, date_fin, livre)
+     SELECT '2026', 'Exercice 2026', '2026-01-01', '2026-12-31', 'exercice'
      WHERE NOT EXISTS (
        SELECT 1 FROM exercices WHERE code = '2026'
          AND COALESCE(livre, 'exercice') = 'exercice'
@@ -55,9 +57,9 @@ try {
 
   for (const j of journauxRef.journaux) {
     await client.query(
-      `INSERT INTO journaux (code, libelle, type_journal)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (code) DO UPDATE SET
+      `INSERT INTO journaux (code, libelle, type_journal, livre)
+       VALUES ($1, $2, $3, 'exercice')
+       ON CONFLICT (livre, code) DO UPDATE SET
          libelle = EXCLUDED.libelle,
          type_journal = EXCLUDED.type_journal`,
       [j.code, j.libelle, j.type_journal]
@@ -74,10 +76,10 @@ try {
     await client.query(
       `INSERT INTO comptes (
          numero, libelle, classe, type_compte, sens_solde, cree_par,
-         referentiel, autorise_saisie, compte_systeme
+         referentiel, autorise_saisie, compte_systeme, livre
        )
-       VALUES ($1, $2, $3, $4, $5, $6, 'SYCEBNL', $7, TRUE)
-       ON CONFLICT (numero) DO UPDATE SET
+       VALUES ($1, $2, $3, $4, $5, $6, 'SYCEBNL', $7, TRUE, 'exercice')
+       ON CONFLICT (livre, numero) DO UPDATE SET
          libelle = EXCLUDED.libelle,
          classe = EXCLUDED.classe,
          type_compte = EXCLUDED.type_compte,
@@ -102,18 +104,19 @@ try {
   await client.query(
     `UPDATE comptes
      SET autorise_saisie = FALSE, modifie_le = NOW()
-     WHERE numero <> ALL($1::text[])`,
+     WHERE numero <> ALL($1::text[])
+       AND COALESCE(livre, 'exercice') = 'exercice'`,
     [numerosSycebnl]
   );
 
   const existingProfil = await client.query(
-    `SELECT id FROM organisation_profil LIMIT 1`
+    `SELECT id FROM organisation_profil WHERE COALESCE(livre, 'exercice') = 'exercice' LIMIT 1`
   );
   if (!existingProfil.rows[0]) {
     await client.query(
       `INSERT INTO organisation_profil (
-         referentiel, type_entite, regime, libelle, code_projet, bailleur_defaut, devise, notes
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+         referentiel, type_entite, regime, libelle, code_projet, bailleur_defaut, devise, notes, livre
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'exercice')`,
       [
         profil.referentiel,
         profil.type_entite,
@@ -154,9 +157,9 @@ try {
 
   for (const a of axesRef.axes) {
     await client.query(
-      `INSERT INTO axes_analytiques (code, libelle, type_axe)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (code) DO UPDATE SET
+      `INSERT INTO axes_analytiques (code, libelle, type_axe, livre)
+       VALUES ($1, $2, $3, 'exercice')
+       ON CONFLICT (livre, code) DO UPDATE SET
          libelle = EXCLUDED.libelle,
          type_axe = EXCLUDED.type_axe,
          actif = TRUE`,

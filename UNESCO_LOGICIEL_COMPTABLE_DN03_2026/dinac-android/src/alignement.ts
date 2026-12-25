@@ -130,7 +130,8 @@ export function journalPorteOuvert(
   if (role === "administrateur") return true;
   if (!droits) return false;
   if (!droits.restreint) return true;
-  const porteSaisie = porte === "ACHAT" ? "DIVERSES" : porteSaisieDepuisCode(porte);
+  const porteSaisie =
+    porte === "ACHAT" ? "DIVERSES" : porte === "CHANGE" ? "SORTIE" : porteSaisieDepuisCode(porte);
   const ouverts = new Set<string>();
   for (const brut of droits.journaux || []) {
     const code = journalSaisieDepuisCode(brut);

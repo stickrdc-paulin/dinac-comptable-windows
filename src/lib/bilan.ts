@@ -6,6 +6,8 @@ import {
 import {
   appliquerComparatifN1,
   bilanToCsv,
+  bilanToCsvComplet,
+  bilanToCsvLegal,
   buildAnnexesSycebnl,
   computeBilanSycebnl,
 } from "./sycebnl-bilan.js";
@@ -272,4 +274,17 @@ export async function getBilanSycebnl(opts?: {
 
 export function exportBilanCsv(bilan: ReturnType<typeof computeBilanSycebnl>) {
   return bilanToCsv(bilan) as string;
+}
+
+export function exportBilanCsvLegal(
+  bilan: ReturnType<typeof computeBilanSycebnl>
+) {
+  return bilanToCsvLegal(bilan) as string;
+}
+
+export function exportBilanCsvComplet(
+  bilan: ReturnType<typeof computeBilanSycebnl>,
+  opts: { devise: string; tauxFcParUsd?: number | null }
+) {
+  return bilanToCsvComplet(bilan, opts) as string;
 }
