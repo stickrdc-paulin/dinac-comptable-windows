@@ -79,8 +79,9 @@ function writeJson(file, data) {
 }
 
 function defaultConfig() {
+  const local = process.env.DINAC_API_URL || (!app.isPackaged ? "http://127.0.0.1:3000" : "");
   return {
-    apiUrl: "https://dinac.stickrdc.cd",
+    apiUrl: local || "https://dinac.stickrdc.cd",
     nasPath: "",
     syncIntervalSec: 20,
   };

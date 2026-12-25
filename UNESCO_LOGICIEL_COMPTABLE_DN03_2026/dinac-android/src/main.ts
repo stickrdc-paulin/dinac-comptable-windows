@@ -237,6 +237,33 @@ const appEl = document.getElementById("app")!;
 let user: User | null = null;
 let online = false;
 let pending = 0;
+let apiUrlCourante = "";
+
+function serveurLocal(url: string) {
+  return /https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::|\/|$)/i.test(String(url || ""));
+}
+
+function libelleConnexion() {
+  if (!online) return "Hors ligne";
+  return serveurLocal(apiUrlCourante) ? "Connecté au serveur local" : "Connecté au live";
+}
+
+function referencePieceJournal(e: {
+  piece?: string | null;
+  piece_jointe_nom?: string | null;
+  journal_code?: string | null;
+  journal?: string | null;
+  numero?: string | number | null;
+}) {
+  const piece = String(e.piece || "").trim();
+  if (piece) return piece;
+  const jointe = String(e.piece_jointe_nom || "").trim();
+  if (jointe) return jointe;
+  const journal = String(e.journal_code || e.journal || "").trim();
+  const numero = e.numero == null || e.numero === "" ? "" : String(e.numero).trim();
+  if (journal && numero) return `${journal}-${numero}`;
+  return numero;
+}
 let message = "";
 let error = "";
 let moduleId: ModuleId = "accueil";
@@ -498,6 +525,11 @@ function boutonInterroger(compteId: string, numero?: string) {
 }
 
 async function refreshSnap() {
+  try {
+    apiUrlCourante = String((await store.getConfig()).apiUrl || "");
+  } catch {
+    /* garde l’URL déjà connue */
+  }
   snap = await store.snapshot();
   pending = snap.pending || 0;
 }
@@ -619,7 +651,7 @@ async function choisirLivre(suivant: "exercice" | "reel") {
 function connectivityBanner(): string {
   if (online) {
     return `<div class="conn-banner online" role="status">
-      <strong>Connecté au live</strong>
+      <strong>${esc(libelleConnexion())}</strong>
       <span>Session ouverte sur le serveur · sync automatique · file ${pending}</span>
     </div>`;
   }
@@ -1132,12 +1164,12 @@ function moduleBody(): string {
         .map((j) => `<tr><td>${esc(j.libelle)}</td><td class="num">${piecesDuPorte(s.ecritures || [], s.journaux || [], j.code).length}</td></tr>`)
         .join("")}</tbody></table>
       <h3>Pièces du journal</h3>
-      <table><thead><tr><th>Date</th><th>Journal</th><th>N°</th><th>Libellé</th><th class="num">Montant</th></tr></thead>
+      <table><thead><tr><th>Date</th><th>Journal</th><th>N°</th><th>Pièce</th><th>Libellé</th><th class="num">Montant</th></tr></thead>
       <tbody>${pieces
         .map((e: any) => {
-          return `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(journalLibelleAvecCode(e.journal_code || selectedPorte))}</td><td class="num">${esc(String(e.numero || ""))}</td><td>${esc(e.libelle || "")}</td><td class="num">${montantPieceLignes(e.lignes, s.comptes)}</td></tr>`;
+          return `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(journalLibelleAvecCode(e.journal_code || selectedPorte))}</td><td class="num">${esc(String(e.numero || ""))}</td><td>${esc(referencePieceJournal({ ...e, journal_code: e.journal_code || selectedPorte }) || "—")}</td><td>${esc(e.libelle || "")}</td><td class="num">${montantPieceLignes(e.lignes, s.comptes)}</td></tr>`;
         })
-        .join("") || `<tr><td colspan="5">Aucune pièce</td></tr>`}</tbody></table>`;
+        .join("") || `<tr><td colspan="6">Aucune pièce</td></tr>`}</tbody></table>`;
   }
 
   if (moduleId === "grand-livre") {
@@ -1884,7 +1916,7 @@ function moduleBody(): string {
 }
 
 const DEMO_ACCOUNTS = [
-  { login: "admin", password: "DinacProdTmp2026!", label: "Ordonnateur" },
+  { login: "admin", password: "DinacAdmin2026!", label: "Ordonnateur" },
   { login: "validateur", password: "DinacValid2026!", label: "Validateur" },
   { login: "saisie1", password: "DinacSaisie2026!", label: "Préparateur" },
   { login: "tresorerie", password: "DinacTreso2026!", label: "Vérificateur" },
@@ -1911,7 +1943,6 @@ function renderLogin() {
           (a) =>
             `<button type="button" class="demo-account-btn" data-login="${esc(a.login)}" data-pass="${esc(a.password)}">
               <strong>${esc(a.login)}</strong>
-              <span>${esc(a.password)}</span>
               <em>${esc(a.label)}</em>
             </button>`
         ).join("")}
@@ -4052,6 +4083,11 @@ async function boot() {
     /* pas de launch URL */
   }
 
+  try {
+    apiUrlCourante = String((await store.getConfig()).apiUrl || "");
+  } catch {
+    /* URL lue plus tard */
+  }
   const session = await store.getSession();
   online = session.ok && session.utilisateur ? await api.sessionLive() : await api.isOnline();
   if (session.ok && session.utilisateur) {

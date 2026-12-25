@@ -14,6 +14,7 @@ import {
   totauxPieceDepuisRow,
 } from "@/lib/piece-devises";
 import { montantDeviseTri } from "@/lib/tri-tableau";
+import { referencePieceJournal } from "@/lib/piece-journal";
 import {
   codeJournalAffiche,
   journalLibelleAvecCode,
@@ -27,6 +28,7 @@ type Ecriture = {
   numero: number;
   date_ecriture: string;
   piece: string | null;
+  piece_jointe_nom?: string | null;
   libelle: string;
   journal: string;
   journal_libelle: string;
@@ -120,7 +122,17 @@ export function JournauxClient({
     const q = recherche.trim().toLowerCase();
     if (!q) return ecritures;
     return ecritures.filter((e) =>
-      [e.piece || "", e.libelle, String(e.numero), e.saisi_par]
+      [
+        referencePieceJournal({
+          piece: e.piece,
+          pieceJointeNom: e.piece_jointe_nom,
+          journal: e.journal,
+          numero: e.numero,
+        }),
+        e.libelle,
+        String(e.numero),
+        e.saisi_par,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(q)
@@ -143,7 +155,12 @@ export function JournauxClient({
         case "numero":
           return e.numero;
         case "piece":
-          return e.piece || "";
+          return referencePieceJournal({
+            piece: e.piece,
+            pieceJointeNom: e.piece_jointe_nom,
+            journal: e.journal,
+            numero: e.numero,
+          });
         case "libelle":
           return e.libelle;
         case "montant": {
@@ -276,7 +293,12 @@ export function JournauxClient({
                 e.date_ecriture,
                 journalLibelleAvecCode(e.journal, e.journal_libelle),
                 e.numero,
-                e.piece || "",
+                referencePieceJournal({
+                  piece: e.piece,
+                  pieceJointeNom: e.piece_jointe_nom,
+                  journal: e.journal,
+                  numero: e.numero,
+                }),
                 e.libelle,
                 montantPieceAffiche(totauxPiece),
                 pieceEquilibreePourEcran(totauxPiece, {
@@ -430,7 +452,14 @@ export function JournauxClient({
                     </span>
                   </td>
                   <td>{e.numero}</td>
-                  <td>{e.piece || "—"}</td>
+                  <td>
+                    {referencePieceJournal({
+                      piece: e.piece,
+                      pieceJointeNom: e.piece_jointe_nom,
+                      journal: e.journal,
+                      numero: e.numero,
+                    }) || "—"}
+                  </td>
                   <td>
                     <Link
                       href={`/ecritures/${e.id}`}

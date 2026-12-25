@@ -18,6 +18,7 @@ import {
   journalSaisieDepuisCode,
 } from "@/lib/saisie-journal";
 import { EcritureLignesTable } from "./EcritureLignesTable";
+import { referencePieceJournal } from "@/lib/piece-journal";
 
 export default async function EcritureDetailPage({
   params,
@@ -108,7 +109,14 @@ export default async function EcritureDetailPage({
           </div>
           <div>
             <span className="muted">N° pièce</span>
-            <div>{entete.piece || "—"}</div>
+            <div>
+              {referencePieceJournal({
+                piece: entete.piece,
+                pieceJointeNom: entete.piece_jointe_nom,
+                journal: entete.journal,
+                numero: entete.numero,
+              }) || "—"}
+            </div>
           </div>
           <div>
             <span className="muted">Montant de la pièce</span>

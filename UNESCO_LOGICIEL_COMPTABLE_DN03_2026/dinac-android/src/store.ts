@@ -48,8 +48,22 @@ export type Snapshot = {
   referentiel?: string;
 };
 
+function apiUrlParDefaut(): string {
+  try {
+    const host = String(globalThis.location?.hostname || "").toLowerCase();
+    const port = String(globalThis.location?.port || "");
+    const localHost = host === "127.0.0.1" || host === "localhost" || host === "::1";
+    if (localHost && port === "5180") {
+      return "http://127.0.0.1:3000";
+    }
+  } catch {
+    /* hors navigateur */
+  }
+  return "https://dinac.stickrdc.cd";
+}
+
 const DEFAULT_CONFIG: Config = {
-  apiUrl: "https://dinac.stickrdc.cd",
+  apiUrl: apiUrlParDefaut(),
   syncIntervalSec: 20,
 };
 
@@ -77,7 +91,9 @@ async function setJson(key: string, data: unknown) {
 }
 
 export async function getConfig(): Promise<Config> {
-  return getJson(KEYS.config, DEFAULT_CONFIG);
+  const stored = await getJson<Config | null>(KEYS.config, null);
+  if (stored?.apiUrl) return { ...DEFAULT_CONFIG, ...stored };
+  return { ...DEFAULT_CONFIG, apiUrl: apiUrlParDefaut() };
 }
 
 export async function setConfig(partial: Partial<Config>) {

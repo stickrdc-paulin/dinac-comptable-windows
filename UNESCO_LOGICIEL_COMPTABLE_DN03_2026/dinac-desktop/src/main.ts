@@ -142,6 +142,33 @@ type ModuleId = (typeof MODULES)[number]["id"];
 const appEl = document.getElementById("app")!;
 let user: User | null = null;
 let online = false;
+let apiUrlCourante = "";
+
+function serveurLocal(url: string) {
+  return /https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::|\/|$)/i.test(String(url || ""));
+}
+
+function libelleConnexion() {
+  if (!online) return "Hors ligne";
+  return serveurLocal(apiUrlCourante) ? "Connecté au serveur local" : "Connecté au live";
+}
+
+function referencePieceJournal(e: {
+  piece?: string | null;
+  piece_jointe_nom?: string | null;
+  journal_code?: string | null;
+  journal?: string | null;
+  numero?: string | number | null;
+}) {
+  const piece = String(e.piece || "").trim();
+  if (piece) return piece;
+  const jointe = String(e.piece_jointe_nom || "").trim();
+  if (jointe) return jointe;
+  const journal = String(e.journal_code || e.journal || "").trim();
+  const numero = e.numero == null || e.numero === "" ? "" : String(e.numero).trim();
+  if (journal && numero) return `${journal}-${numero}`;
+  return numero;
+}
 let wasOnline = false;
 let nasOk = false;
 let pending = 0;
@@ -562,6 +589,12 @@ function montantPieceLignes(
 
 async function refreshConnectivity() {
   const prev = online;
+  try {
+    const cfg = await window.dinac.getConfig();
+    apiUrlCourante = String(cfg.apiUrl || "");
+  } catch {
+    /* garde l’URL déjà connue */
+  }
   const st = await window.dinac.online();
   online = Boolean(st.online);
   nasOk = Boolean(st.nas?.ok);
@@ -658,7 +691,7 @@ function startSyncLoop(sec: number) {
 function connectivityBanner(): string {
   if (online) {
     return `<div class="conn-banner online" role="status">
-      <strong>Connecté au live</strong>
+      <strong>${esc(libelleConnexion())}</strong>
       <span>Session ouverte sur le serveur · sync automatique · file ${pending}</span>
     </div>`;
   }
@@ -731,7 +764,7 @@ async function choisirLivre(suivant: "exercice" | "reel") {
 
 function chips() {
   return `<div class="status-row">
-    <span class="chip conn ${online ? "ok" : "warn"}"><span class="dot"></span>${online ? "Connecté au live" : "Hors ligne"}</span>
+    <span class="chip conn ${online ? "ok" : "warn"}"><span class="dot"></span>${esc(libelleConnexion())}</span>
     <span class="chip ${nasOk ? "ok" : "bad"}"><span class="dot"></span>NAS ${nasOk ? "OK" : "KO"}</span>
     <span class="chip"><span class="dot"></span>File ${pending}</span>
     ${user ? `<span class="chip">Session · ${esc(user.nomComplet)}</span>` : ""}
@@ -739,7 +772,7 @@ function chips() {
 }
 
 const DEMO_ACCOUNTS = [
-  { login: "admin", password: "DinacProdTmp2026!", label: "Ordonnateur" },
+  { login: "admin", password: "DinacAdmin2026!", label: "Ordonnateur" },
   { login: "validateur", password: "DinacValid2026!", label: "Validateur" },
   { login: "saisie1", password: "DinacSaisie2026!", label: "Préparateur" },
   { login: "tresorerie", password: "DinacTreso2026!", label: "Vérificateur" },
@@ -766,7 +799,6 @@ function renderLogin() {
           (a) =>
             `<button type="button" class="demo-account-btn" data-login="${esc(a.login)}" data-pass="${esc(a.password)}">
               <strong>${esc(a.login)}</strong>
-              <span>${esc(a.password)}</span>
               <em>${esc(a.label)}</em>
             </button>`
         ).join("")}
@@ -925,7 +957,7 @@ function moduleBody(): string {
         <div class="dash-kpi"><span>Bilan</span><strong class="${b?.equilibre ? "ok-text" : "err"}">${b?.equilibre ? "Équilibré" : "Écart"}</strong><small>Actif ${moneyCdfUsd(b?.actif?.totalCdf || 0, b?.actif?.totalUsd || 0)} · Passif ${moneyCdfUsd(b?.passif?.totalCdf || 0, b?.passif?.totalUsd || 0)}</small></div>
         <div class="dash-kpi"><span>Résultat (CDR)</span><strong>${moneyCdfUsd(et.resultatCdf || b?.resultatCdf || 0, et.resultatUsd || b?.resultatUsd || 0)}</strong><small>CDF et USD séparés</small></div>
         <div class="dash-kpi"><span>Pièces</span><strong>${pjOk}/${s.ecritures?.length || 0}</strong><small>écritures avec pièce / motif</small></div>
-        <div class="dash-kpi"><span>Sync</span><strong>${pending}</strong><small>${online ? "Connecté au live" : "Hors ligne"} · NAS ${nasOk ? "OK" : "KO"}</small></div>
+        <div class="dash-kpi"><span>Sync</span><strong>${pending}</strong><small>${esc(libelleConnexion())} · NAS ${nasOk ? "OK" : "KO"}</small></div>
       </div>
       <p class="page-sub">Cycle pro : saisie → journaux → grand livre → balance → états (bilan / CDR / emplois–ressources).</p>
       <div class="func-grid">${tiles}</div>
@@ -1509,7 +1541,7 @@ function moduleBody(): string {
       }
       <table style="margin-top:1rem"><thead><tr><th>Date</th><th>Journal</th><th>N°</th><th>Libellé</th><th>Pièce</th></tr></thead>
       <tbody>${(s.ecritures || []).slice().reverse().slice(0, 40).map((e: { date_ecriture: string; journal_code: string; numero: number; libelle: string; piece?: string; piece_jointe_nom?: string }) =>
-        `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(journalLibelleAvecCode(e.journal_code))}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(e.piece_jointe_nom || e.piece || "—")}</td></tr>`
+        `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(journalLibelleAvecCode(e.journal_code))}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(referencePieceJournal(e) || "—")}</td></tr>`
       ).join("")}</tbody></table>
       <h3>Brouillard</h3>
       <p class="hint">Modèles, abonnements, lot, relevé et extourne restent dans cette porte. La validation se fait pièce par pièce.</p>
@@ -1659,7 +1691,7 @@ function moduleBody(): string {
           .map((e: { date_ecriture: string; journal_code?: string; journal_id?: string; numero: number; libelle: string; piece?: string; piece_jointe_nom?: string; lignes?: { debit?: number; devise?: string }[] }) => {
             const journalCode =
               e.journal_code || journaux.find((j) => j.id === e.journal_id)?.code || selectedPorte;
-            return `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(journalLibelleAvecCode(journalCode))}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(e.piece_jointe_nom || e.piece || "—")}</td><td class="num">${montantPieceLignes(e.lignes, s.comptes)}</td></tr>`;
+            return `<tr><td>${esc(e.date_ecriture)}</td><td>${esc(journalLibelleAvecCode(journalCode))}</td><td class="num">${e.numero}</td><td>${esc(e.libelle)}</td><td>${esc(referencePieceJournal({ ...e, journal_code: journalCode }) || "—")}</td><td class="num">${montantPieceLignes(e.lignes, s.comptes)}</td></tr>`;
           })
           .join("") || `<tr><td colspan="6">Aucune pièce</td></tr>`}</tbody></table>
         <footer class="etat-formel-foot">DINAC Comptable — journal SYCEBNL</footer>

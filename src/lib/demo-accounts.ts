@@ -9,11 +9,11 @@ export type DemoAccount = {
   label: string;
 };
 
-/** Valeurs live dinac.stickrdc.cd (admin = ProdTmp ; autres = seed). */
+/** Valeurs du seed local. Le login démo n’affiche aucun mot de passe. */
 export const DEMO_ACCOUNTS: DemoAccount[] = [
   {
     login: "admin",
-    password: "DinacProdTmp2026!",
+    password: "DinacAdmin2026!",
     role: "administrateur",
     label: "Ordonnateur",
   },

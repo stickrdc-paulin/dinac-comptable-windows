@@ -45,7 +45,6 @@ export function DemoAccounts({ onPick }: Props) {
               onClick={() => fill(a.login, a.password)}
             >
               <span className="demo-account-login">{a.login}</span>
-              <span className="demo-account-pass">{a.password}</span>
               <span className="demo-account-role">{a.label}</span>
             </button>
           </li>

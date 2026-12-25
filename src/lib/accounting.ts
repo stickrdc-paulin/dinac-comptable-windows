@@ -1851,6 +1851,7 @@ export async function listEcrituresJournal(opts: {
     numero: number;
     date_ecriture: string;
     piece: string | null;
+    piece_jointe_nom: string | null;
     libelle: string;
     journal: string;
     journal_libelle: string;
@@ -1866,7 +1867,7 @@ export async function listEcrituresJournal(opts: {
     contrevaleur_credit: string;
     ecriture_change: boolean;
   }>(
-    `SELECT e.id, e.numero, e.date_ecriture::text, e.piece, e.libelle,
+    `SELECT e.id, e.numero, e.date_ecriture::text, e.piece, e.piece_jointe_nom, e.libelle,
             COALESCE(e.ecriture_change, FALSE) AS ecriture_change,
             j.code AS journal, j.libelle AS journal_libelle, u.login AS saisi_par,
             COALESCE(SUM(l.debit),0)::text AS total_debit,
@@ -1925,7 +1926,7 @@ export async function listEcrituresJournal(opts: {
        AND ($3::date IS NULL OR e.date_ecriture <= $3::date)
        AND ($4::uuid IS NULL OR e.exercice_id = $4)
        AND ${sqlPieceProjetAutorise("e", 6)}
-     GROUP BY e.id, e.ecriture_change, j.code, j.libelle, u.login
+     GROUP BY e.id, e.ecriture_change, e.piece_jointe_nom, j.code, j.libelle, u.login
      ORDER BY e.date_ecriture DESC, e.numero DESC
      LIMIT $5`,
     [
