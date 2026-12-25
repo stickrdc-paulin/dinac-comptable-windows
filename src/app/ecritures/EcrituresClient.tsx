@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   buildLignesChange,
   buildLignesReglement,
+  estCompteEmpruntOuPret,
   buildLignesSommeUnique,
   cdfPourCouvrirUsd,
   estContrepartieSalaire,
@@ -784,6 +785,8 @@ export function EcrituresClient({
           const usd = Number(s.soldeUsd || 0);
           map[`${id}:CDF`] = cdf;
           map[`${id}:USD`] = usd;
+          map[`${id}:USD-DC`] = Number(s.usdDebitMoinsCredit || 0);
+          map[`${id}:CV`] = Number(s.contrevaleurDebitMoinsCredit || 0);
           map[id] = cdf;
         }
         setSoldesTreso(map);
@@ -968,9 +971,21 @@ export function EcrituresClient({
     if (!(nombreMontantSaisi(montantObligation) > 0)) return null;
     if (!(tauxReglementPaiement > 0)) return null;
     try {
+      const contre = comptes.find((c) => c.id === compteReglementId);
+      const perte = comptes.find((c) => c.numero === "676000");
+      const gain = comptes.find((c) => c.numero === "776000");
       return buildLignesReglement({
         compteContrepartieId: compteReglementId,
         compteTresoId: compteTresoReglementId,
+        comptePerteChangeId: perte?.id,
+        compteGainChangeId: gain?.id,
+        numeroContrepartie: contre?.numero,
+        soldeUsdDebitMoinsCredit: estCompteEmpruntOuPret(contre?.numero)
+          ? Number(soldesTreso[`${compteReglementId}:USD-DC`] || 0)
+          : undefined,
+        contrevaleurDebitMoinsCredit: estCompteEmpruntOuPret(contre?.numero)
+          ? Number(soldesTreso[`${compteReglementId}:CV`] || 0)
+          : undefined,
         sens: sensPiece,
         montantObligation: nombreMontantSaisi(montantObligation),
         deviseObligation,
@@ -991,6 +1006,7 @@ export function EcrituresClient({
     tauxReglementPaiement,
     sensPiece,
     comptes,
+    soldesTreso,
   ]);
 
   const lignesReglementEffectives = useMemo(() => {
@@ -2945,8 +2961,10 @@ export function EcrituresClient({
                     règlement{" "}
                     {formatMontantDevise(previewReglement.montantUsd, "USD")} +{" "}
                     {formatMontantDevise(previewReglement.montantCdf, "CDF")} ·
-                    taux {previewReglement.tauxDirectionUsd} FC / 1 USD · sans
-                    776
+                    taux {previewReglement.tauxDirectionUsd} FC / 1 USD
+                    {previewReglement.ecartChangeCdf > 0
+                      ? ` · écart de change ${formatMontantDevise(previewReglement.ecartChangeCdf, "CDF")} sur 676 ou 776`
+                      : " · sans 776"}
                   </p>
                   <ul>
                     {(lignesReglementEffectives || previewReglement.lignes).map((l, i) => {

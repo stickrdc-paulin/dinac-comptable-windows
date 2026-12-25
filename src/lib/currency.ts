@@ -499,15 +499,95 @@ export function couvertureReglement(opts: {
 }
 
 /**
+ * Emprunt ou prêt de l’annexe SYCEBNL.
+ * 181, 182 et 188 sont des emprunts. 271 et 272 sont des prêts.
+ * Les fonds 16, les dépôts et les créances d’exploitation restent hors de ce cas.
+ */
+export function estCompteEmpruntOuPret(numero: string | null | undefined): boolean {
+  return /^(181|182|188|271|272)/.test(String(numero || ""));
+}
+
+/**
+ * Écart de règlement d’un emprunt ou d’un prêt en devises.
+ * Le coût historique est la contrevaleur encore ouverte.
+ * Un paiement d’emprunt ou un encaissement de prêt réduit ce solde.
+ * Une perte va au débit, un gain au crédit, sur 676 ou 776.
+ */
+export function ecartReglementFinancier(opts: {
+  sens: SensReglement;
+  montantUsd: number;
+  tauxDirectionUsd: number;
+  soldeUsdDebitMoinsCredit: number;
+  contrevaleurDebitMoinsCredit: number;
+}): {
+  applique: boolean;
+  perte: boolean;
+  montantCdf: number;
+  contrevaleurHistorique: number;
+  contrevaleurJour: number;
+} {
+  const montantUsd = roundMoney(opts.montantUsd);
+  const taux = Number(opts.tauxDirectionUsd);
+  const openUsd = roundMoney(opts.soldeUsdDebitMoinsCredit);
+  const openCv = roundMoney(opts.contrevaleurDebitMoinsCredit);
+  const vide = {
+    applique: false,
+    perte: false,
+    montantCdf: 0,
+    contrevaleurHistorique: 0,
+    contrevaleurJour: 0,
+  };
+  if (!(montantUsd > 0) || !(taux > 0)) return vide;
+  const paiement = opts.sens === "PAIEMENT";
+  const reduit =
+    (openUsd > 0.009 && !paiement) || (openUsd < -0.009 && paiement);
+  if (!reduit) return vide;
+  if (Math.abs(openUsd) + 0.009 < montantUsd) {
+    throw new Error("REGLEMENT_SOLDE_FINANCIER");
+  }
+  if (openUsd * openCv < 0) {
+    throw new Error("REGLEMENT_COUT_HISTORIQUE");
+  }
+  const contrevaleurHistorique = roundMoney(
+    montantUsd * Math.abs(openCv / openUsd)
+  );
+  const contrevaleurJour = roundMoney(montantUsd * taux);
+  const ecart = roundMoney(contrevaleurJour - contrevaleurHistorique);
+  if (Math.abs(ecart) < 0.005) {
+    return {
+      ...vide,
+      applique: true,
+      contrevaleurHistorique,
+      contrevaleurJour,
+    };
+  }
+  const perte = paiement ? ecart > 0 : ecart < 0;
+  return {
+    applique: true,
+    perte,
+    montantCdf: Math.abs(ecart),
+    contrevaleurHistorique,
+    contrevaleurJour,
+  };
+}
+
+/**
  * Règlement d’un paiement ou d’un encaissement dans la devise de l’obligation.
  * La conversion USD↔CDF est une écriture de change séparée.
- * Pas de conversion automatique, pas de 776 / 676.
+ * Le règlement commercial reste sans 676 / 776.
+ * Le règlement d’un emprunt ou d’un prêt en USD isole l’écart de cours
+ * sur 676000 ou 776000, contre le coût historique encore ouvert.
  */
 export function buildLignesReglement(opts: {
   compteContrepartieId: string;
   compteTresoId: string;
   compteChangeUsdId?: string;
   compteChangeCdfId?: string;
+  comptePerteChangeId?: string;
+  compteGainChangeId?: string;
+  numeroContrepartie?: string;
+  soldeUsdDebitMoinsCredit?: number;
+  contrevaleurDebitMoinsCredit?: number;
   sens: SensReglement;
   montantObligation: number;
   deviseObligation: DeviseCode;
@@ -521,6 +601,7 @@ export function buildLignesReglement(opts: {
   tauxDirectionUsd: number;
   montantCdf: number;
   montantUsd: number;
+  ecartChangeCdf: number;
 } {
   if (!opts.compteContrepartieId || !opts.compteTresoId) {
     throw new Error("COMPTES_REQUIS");
@@ -606,6 +687,50 @@ export function buildLignesReglement(opts: {
     (opts.deviseObligation === "USD" && montantCdf === 0);
   if (!memeDevise) throw new Error("CONVERSION_CHANGE_SEPAREE");
 
+  let ecartChangeCdf = 0;
+  if (
+    opts.deviseObligation === "USD" &&
+    estCompteEmpruntOuPret(opts.numeroContrepartie) &&
+    opts.soldeUsdDebitMoinsCredit != null &&
+    opts.contrevaleurDebitMoinsCredit != null
+  ) {
+    const ecart = ecartReglementFinancier({
+      sens: opts.sens,
+      montantUsd: montantObligation,
+      tauxDirectionUsd,
+      soldeUsdDebitMoinsCredit: opts.soldeUsdDebitMoinsCredit,
+      contrevaleurDebitMoinsCredit: opts.contrevaleurDebitMoinsCredit,
+    });
+    if (ecart.montantCdf > 0) {
+      const compteResultat = ecart.perte
+        ? opts.comptePerteChangeId
+        : opts.compteGainChangeId;
+      if (!compteResultat) throw new Error("COMPTES_CHANGE_MANQUANTS");
+      ecartChangeCdf = ecart.montantCdf;
+      const debitPerte = ecart.perte;
+      lignes.push({
+        compteId: compteResultat,
+        debit: debitPerte ? ecart.montantCdf : 0,
+        credit: debitPerte ? 0 : ecart.montantCdf,
+        devise: "CDF",
+        taux_cdf: 1,
+        montant_saisi: ecart.montantCdf,
+        devise_saisie: "CDF",
+        libelle: opts.libelle,
+      });
+      lignes.push({
+        compteId: opts.compteContrepartieId,
+        debit: debitPerte ? 0 : ecart.montantCdf,
+        credit: debitPerte ? ecart.montantCdf : 0,
+        devise: "CDF",
+        taux_cdf: 1,
+        montant_saisi: ecart.montantCdf,
+        devise_saisie: "CDF",
+        libelle: opts.libelle,
+      });
+    }
+  }
+
   if (!isBalancedNatifParDevise(lignes) || !isBalancedContrevaleurCdf(lignes)) {
     throw new Error("ECRITURE_NON_EQUILIBREE");
   }
@@ -616,6 +741,7 @@ export function buildLignesReglement(opts: {
     tauxDirectionUsd,
     montantCdf,
     montantUsd,
+    ecartChangeCdf,
   };
 }
 

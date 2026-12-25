@@ -257,7 +257,11 @@ export async function POST(req: Request) {
       REGLEMENT_MONTANTS_INCOHERENTS:
         "Les montants USD et CDF ne couvrent pas l’obligation au taux direction.",
       REGLEMENT_SANS_776:
-        "Un règlement croisé n’utilise pas les comptes de gain ou perte de change (776 / 676).",
+        "Le règlement commercial n’utilise pas les comptes de gain ou perte de change (776 / 676).",
+      REGLEMENT_SOLDE_FINANCIER:
+        "Le règlement dépasse le solde USD encore ouvert de l’emprunt ou du prêt.",
+      REGLEMENT_COUT_HISTORIQUE:
+        "Le coût historique de l’emprunt ou du prêt ne peut pas être lu sur le solde ouvert.",
       REGLEMENT_TRESORERIE_REQUISE:
         "Le règlement passe par un seul compte de caisse ou de banque.",
       REGLEMENT_POSITIONS_CHANGE:

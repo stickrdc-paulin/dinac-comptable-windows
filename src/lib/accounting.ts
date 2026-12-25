@@ -30,6 +30,7 @@ import {
 import { getTauxAchatUsd, getTauxDirectionUsd } from "./taux-change";
 import {
   buildLignesReglement,
+  estCompteEmpruntOuPret,
   isBalancedContrevaleurCdf,
   isBalancedNatifParDevise,
   normalizeDevise,
@@ -379,9 +380,46 @@ export async function createEcritureEquilibree(input: {
         montantCdf = choisi.montantCdf;
         montantUsd = choisi.montantUsd;
       }
+      const numeroContrepartie = String(contreSalaire.rows[0]?.numero || "");
+      let comptePerteChangeId: string | undefined;
+      let compteGainChangeId: string | undefined;
+      let soldeUsdDebitMoinsCredit: number | undefined;
+      let contrevaleurDebitMoinsCredit: number | undefined;
+      if (
+        input.reglement.deviseObligation === "USD" &&
+        estCompteEmpruntOuPret(numeroContrepartie)
+      ) {
+        const historique = await q<{ usd: string; cv: string }>(
+          `SELECT
+              COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) = 'USD'
+                THEN l.debit - l.credit ELSE 0 END), 0)::text AS usd,
+              COALESCE(SUM((l.debit - l.credit) * COALESCE(NULLIF(l.taux_cdf, 0), 1)), 0)::text AS cv
+           FROM lignes_ecriture l
+           JOIN ecritures e ON e.id = l.ecriture_id
+           WHERE l.compte_id = $1
+             AND e.exercice_id = $2
+             AND e.livre = NULLIF(current_setting('dinac.livre', true), '')
+             AND l.livre = NULLIF(current_setting('dinac.livre', true), '')
+             AND COALESCE(e.piece, '') NOT LIKE 'REEVAL-%'`,
+          [input.reglement.compteContrepartieId, ex.id]
+        );
+        soldeUsdDebitMoinsCredit = Number(historique.rows[0]?.usd || 0);
+        contrevaleurDebitMoinsCredit = Number(historique.rows[0]?.cv || 0);
+        const comptesChange = await q<{ id: string; numero: string }>(
+          `SELECT id, numero FROM comptes
+           WHERE numero IN ('676000', '776000') AND actif = TRUE`
+        );
+        comptePerteChangeId = comptesChange.rows.find((c) => c.numero === "676000")?.id;
+        compteGainChangeId = comptesChange.rows.find((c) => c.numero === "776000")?.id;
+      }
       const built = buildLignesReglement({
         compteContrepartieId: input.reglement.compteContrepartieId,
         compteTresoId: input.reglement.compteTresoId,
+        comptePerteChangeId,
+        compteGainChangeId,
+        numeroContrepartie,
+        soldeUsdDebitMoinsCredit,
+        contrevaleurDebitMoinsCredit,
         sens: input.reglement.sens,
         montantObligation: input.reglement.montantObligation,
         deviseObligation: input.reglement.deviseObligation,
@@ -629,16 +667,25 @@ export async function createEcritureEquilibree(input: {
       }
     }
     if (input.ecritureReglement) {
-      const numerosInterdits = new Set(["676000", "776000"]);
+      const numerosChangeFinancier = new Set(["676000", "776000"]);
       let lignesTreso = 0;
+      let changeFinancier = false;
+      let contrepartieFinanciere = false;
       const devises = new Set(
         lignesEnrichies.map((l) => normalizeDevise(l.devise || "CDF"))
       );
       for (const l of lignesEnrichies) {
         const c = comptesById.get(l.compteId);
         if (!c) throw new Error("COMPTE_HORS_PLAN");
-        if (numerosInterdits.has(String(c.numero))) {
-          throw new Error("REGLEMENT_SANS_776");
+        if (estCompteEmpruntOuPret(c.numero)) contrepartieFinanciere = true;
+        if (numerosChangeFinancier.has(String(c.numero))) {
+          const contrepartie = comptesById.get(
+            String(input.reglement?.compteContrepartieId || "")
+          );
+          if (!estCompteEmpruntOuPret(contrepartie?.numero)) {
+            throw new Error("REGLEMENT_SANS_776");
+          }
+          changeFinancier = true;
         }
         if (estPositionChangeOfficielleOuLegacy(c.numero)) {
           throw new Error("REGLEMENT_POSITIONS_CHANGE");
@@ -646,7 +693,7 @@ export async function createEcritureEquilibree(input: {
         if (isCompteTresoMultiDevise(c)) lignesTreso += 1;
       }
       if (lignesTreso < 1) throw new Error("REGLEMENT_TRESORERIE_REQUISE");
-      if (devises.has("CDF") && devises.has("USD")) {
+      if (devises.has("CDF") && devises.has("USD") && !(changeFinancier && contrepartieFinanciere)) {
         throw new Error("CONVERSION_CHANGE_SEPAREE");
       }
     }

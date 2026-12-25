@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.137 — 25 déc. 2026
+- Le règlement d’un emprunt ou d’un prêt en USD isole l’écart entre le cours du jour et le coût historique sur `676000` ou `776000`. Comptes retenus : `181`, `182`, `188`, `271`, `272`.
+- Le règlement commercial des créances et des dettes reste sans `676` ni `776`. `656` et `756` ne sont pas ouverts.
+- Web. Part de la 0.1.136. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
 ### 0.1.136 — 25 déc. 2026
 - `478100` et `478200` sont retirés. Une nouvelle saisie sur ces numéros est refusée. Les écritures déjà postées restent lisibles.
 - La pièce de change suit l’Acte uniforme et le chapitre 22 : la trésorerie cède une devise et reçoit l’autre, au cours du jour. La pièce s’équilibre en contrevaleur CDF. Elle n’équilibre pas le CDF natif et l’USD natif séparément.
@@ -808,6 +813,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.108 — 25 déc. 2026
+- Même correction que le web 0.1.137 : le règlement d’un emprunt ou d’un prêt en USD isole l’écart de cours sur `676000` ou `776000`. Le règlement commercial reste inchangé.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.107 — 25 déc. 2026
 - Même correction que le web 0.1.136 : `478100` et `478200` retirés, change et clôture selon l’Acte et le chapitre 22.
 - Sources seulement. Installateur non publié. `main` n’est pas fusionné.
@@ -970,6 +979,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.108 — 25 déc. 2026
+- Même correction que le web 0.1.137 : le règlement d’un emprunt ou d’un prêt en USD isole l’écart de cours sur `676000` ou `776000`. Le règlement commercial reste inchangé.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.107 — 25 déc. 2026
 - Même correction que le web 0.1.136 : `478100` et `478200` retirés, change et clôture selon l’Acte et le chapitre 22.
