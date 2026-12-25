@@ -1,6 +1,12 @@
 "use client";
 
-import { KeyboardEvent, useEffect, useMemo, useState } from "react";
+import {
+  KeyboardEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   comptesDontNumeroCommence,
   resoudreCompteParSaisie,
@@ -34,6 +40,7 @@ export function CompteNumeroChamp({
   const choisi = comptes.find((c) => c.id === value) || null;
   const [saisie, setSaisie] = useState(choisi ? libelleCompteChoix(choisi) : "");
   const [listeOuverte, setListeOuverte] = useState(false);
+  const champRef = useRef<HTMLTextAreaElement>(null);
   const propositions = useMemo(
     () => comptesDontNumeroCommence(comptes, saisie).slice(0, 30),
     [comptes, saisie]
@@ -42,6 +49,14 @@ export function CompteNumeroChamp({
   useEffect(() => {
     setSaisie(choisi ? libelleCompteChoix(choisi) : "");
   }, [choisi?.id, choisi?.numero, choisi?.libelle, value]);
+
+  useEffect(() => {
+    const champ = champRef.current;
+    if (!champ) return;
+    champ.style.height = "auto";
+    const bordure = champ.offsetHeight - champ.clientHeight;
+    champ.style.height = `${champ.scrollHeight + bordure}px`;
+  }, [saisie]);
 
   function retenir(id: string) {
     const compte = comptes.find((c) => c.id === id);
@@ -61,13 +76,14 @@ export function CompteNumeroChamp({
     if (!brut.trim()) onChange("");
   }
 
-  function surTouche(e: KeyboardEvent<HTMLInputElement>) {
+  function surTouche(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "F4") {
       e.preventDefault();
       setListeOuverte(true);
       return;
     }
     if (e.key === "Tab" || e.key === "Enter") {
+      if (e.key === "Enter") e.preventDefault();
       const exact = resoudreCompteParSaisie(comptes, saisie);
       const premier = propositions[0];
       if (exact) {
@@ -75,7 +91,6 @@ export function CompteNumeroChamp({
         return;
       }
       if (premier && saisie.trim()) {
-        if (e.key === "Enter") e.preventDefault();
         retenir(premier.id);
       }
     }
@@ -84,9 +99,12 @@ export function CompteNumeroChamp({
 
   return (
     <div className="compte-numero-champ">
-      <input
+      <textarea
+        ref={champRef}
         data-testid={testId}
+        rows={1}
         value={saisie}
+        title={choisi ? libelleCompteChoix(choisi) : undefined}
         onChange={(e) => appliquerSaisie(e.target.value)}
         onFocus={() => setListeOuverte(true)}
         onKeyDown={surTouche}
@@ -105,7 +123,7 @@ export function CompteNumeroChamp({
         Liste
       </button>
       {choisi ? (
-        <p className="muted" data-testid={`${testId}-intitule`}>
+        <p className="compte-numero-choisi" data-testid={`${testId}-intitule`}>
           {libelleCompteChoix(choisi)}
         </p>
       ) : (

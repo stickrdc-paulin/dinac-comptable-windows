@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.141 — 25 déc. 2026
+- La liste de choix d’un compte montre chaque nom officiel et son numéro, sans couper la dernière ligne. Un nom officiel long reste lisible dans le champ, avec le numéro.
+- Les comptes retenus et le verrou de l’annexe SYCEBNL ne changent pas.
+- Web. Part de la 0.1.140. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
 ### 0.1.140 — 25 déc. 2026
 - Les écrans de plan, de réception de fonds, de conversion et de règlement disent le geste en français clair. Un gestionnaire choisit le compte par son nom officiel. Le libellé officiel et le numéro restent affichés pour le comptable.
 - Les comptes retenus et le verrou de l’annexe SYCEBNL ne changent pas.
