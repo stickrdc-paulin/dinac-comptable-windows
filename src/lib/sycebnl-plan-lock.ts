@@ -41,7 +41,7 @@ export const COMPTE_CAISSE_OFFICIEL = "571000";
 export const COMPTE_CAISSE_SUBSTITUTION = "571100";
 export const COMPTE_MOBILE_OFFICIEL = "552000";
 export const COMPTE_BANQUE_OFFICIEL = "521000";
-/** Anciennes positions DINAC, conservées seulement pour lire les pièces déjà postées. */
+/** Positions DINAC conservées : l’Acte ne fournit aucun compte d’équilibre natif CDF et USD. */
 export const COMPTE_POSITION_USD_LEGACY = "478100";
 export const COMPTE_POSITION_CDF_LEGACY = "478200";
 
@@ -214,14 +214,14 @@ const ECARTS_SENS: EcartSens[] = [
     testLibelle: (l) => /position|change/.test(l) || l.length === 0,
     officiel: "",
     motif:
-      "478100 a servi de position de change USD. L’annexe définit 4781 comme diminution des créances d’exploitation. Le change se fait sur la trésorerie, et l’écart de cours va en 676 ou 776. Aucun compte de position n’est utilisé.",
+      "478100 n’est pas un compte de l’annexe. 4781 est la diminution des créances d’exploitation. L’Acte ne fournit aucun compte qui équilibre le CDF natif et l’USD natif d’une conversion. 478100 reste pour cet équilibre, sans être présenté comme un compte officiel.",
   },
   {
     numero: "478200",
     testLibelle: (l) => /position|change/.test(l) || l.length === 0,
     officiel: "",
     motif:
-      "478200 a servi de position de change CDF. L’annexe définit 4782 comme diminution des créances financières. Le change se fait sur la trésorerie, et l’écart de cours va en 676 ou 776. Aucun compte de position n’est utilisé.",
+      "478200 n’est pas un compte de l’annexe. 4782 est la diminution des créances financières. L’Acte ne fournit aucun compte qui équilibre le CDF natif et l’USD natif d’une conversion. 478200 reste pour cet équilibre, sans être présenté comme un compte officiel.",
   },
   {
     numero: "166000",

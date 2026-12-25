@@ -18,7 +18,6 @@ import {
 } from "./rh-paie-rdc.ts";
 import {
   buildLignesReglement,
-  isBalancedContrevaleurCdf,
   isBalancedNatifParDevise,
 } from "./currency.ts";
 
@@ -383,6 +382,8 @@ test("un paiement seulement en USD arrondi ne couvre pas le net CDF", () => {
       buildLignesReglement({
         compteContrepartieId: "421",
         compteTresoId: "521",
+        compteChangeUsdId: "478100",
+        compteChangeCdfId: "478200",
         tauxDirectionUsd: 2280,
         sens: "PAIEMENT",
         montantObligation: netCdf,
@@ -390,12 +391,26 @@ test("un paiement seulement en USD arrondi ne couvre pas le net CDF", () => {
         montantCdf: 0,
         montantUsd: netUsd ?? 0,
       }),
-    /REGLEMENT_MONTANTS_INCOHERENTS/
+    /CONVERSION_CHANGE_SEPAREE|REGLEMENT_MONTANTS_INCOHERENTS/
   );
 });
 
-test("USD plus résidu CDF au taux de vente équilibre la contrevaleur", () => {
+test("le règlement de salaire reste en CDF, sans conversion dans la pièce", () => {
   const netCdf = 150_000;
+  assert.throws(
+    () =>
+      buildLignesReglement({
+        compteContrepartieId: "421",
+        compteTresoId: "521",
+        tauxDirectionUsd: 2280,
+        sens: "PAIEMENT",
+        montantObligation: netCdf,
+        deviseObligation: "CDF",
+        montantCdf: 21.6,
+        montantUsd: 65.78,
+      }),
+    /CONVERSION_CHANGE_SEPAREE/
+  );
   const built = buildLignesReglement({
     compteContrepartieId: "421",
     compteTresoId: "521",
@@ -403,11 +418,10 @@ test("USD plus résidu CDF au taux de vente équilibre la contrevaleur", () => {
     sens: "PAIEMENT",
     montantObligation: netCdf,
     deviseObligation: "CDF",
-    montantCdf: 21.6,
-    montantUsd: 65.78,
+    montantCdf: netCdf,
+    montantUsd: 0,
   });
-  assert.equal(isBalancedNatifParDevise(built.lignes), false);
-  assert.equal(isBalancedContrevaleurCdf(built.lignes), true);
+  assert.equal(isBalancedNatifParDevise(built.lignes), true);
 });
 
 test("le lien accepte le paiement USD et le résidu CDF", () => {

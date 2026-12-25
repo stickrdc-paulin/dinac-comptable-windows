@@ -6,7 +6,6 @@ import {
   datesExerciceSuivant,
   journauxPourCloture,
   ligneDepuisSolde,
-  lignesEcritureReevaluation,
   messageConfirmationReports,
 } from "./cloture-exercice.ts";
 
@@ -236,29 +235,7 @@ test("réévaluation : solde USD inchangé, écart seulement en CDF", () => {
   assert.equal(reeval.lignes[0].contrevaleurEnregistree, 2300000);
   assert.equal(reeval.lignes[0].contrevaleurCloture, 2400000);
   assert.equal(reeval.lignes[0].ecartCdf, 100000);
-  assert.equal(reeval.aEnregistrer, true);
-  const piece = lignesEcritureReevaluation({
-    lignes: reeval.lignes,
-    comptePerteId: "perte",
-    compteGainId: "gain",
-  });
-  assert.equal(piece.every((l) => l.devise === "CDF"), true);
-  assert.equal(
-    piece.some((l) => l.devise === "USD"),
-    false
-  );
-  const debit = piece.reduce((n, l) => n + l.debit, 0);
-  const credit = piece.reduce((n, l) => n + l.credit, 0);
-  assert.equal(debit, 100000);
-  assert.equal(credit, 100000);
-  assert.equal(
-    piece.some((l) => l.compteId === reeval.lignes[0].compteId),
-    true
-  );
-  assert.equal(
-    piece.some((l) => l.compteId === "gain"),
-    true
-  );
+  assert.equal(reeval.aEnregistrer, false);
 });
 
 test("phrase de report vers un exercice déjà ouvert", () => {

@@ -27,18 +27,11 @@ import {
   pieceSalaireOrganisation,
   REFUS_POSE_PAIEMENT_ORGANISATION,
 } from "./rh-personnel";
-import {
-  getTauxAchatUsd,
-  getTauxDirectionUsd,
-  getTauxVenteUsd,
-} from "./taux-change";
+import { getTauxAchatUsd, getTauxDirectionUsd } from "./taux-change";
 import {
   buildLignesReglement,
-  estContrepartieSalaire,
-  isBalancedContrevaleurCdf,
   isBalancedNatifParDevise,
   normalizeDevise,
-  usdPourCouvrirCdf,
   type DeviseCode,
   type SensReglement,
 } from "./currency";
@@ -73,10 +66,7 @@ import {
   messageFondsProjetInsuffisants,
 } from "./projet-fonds";
 import { assertEngagementAvantFonds } from "./engagement-avant-fonds-db";
-import {
-  montantsReglementAuto,
-  ouvrirChangeSurPiece,
-} from "./change-auto";
+import { montantsReglementAuto } from "./change-auto";
 
 function isChargeAmortNumero(numero: string) {
   return /^68/.test(String(numero || "")) || /^69/.test(String(numero || ""));
@@ -150,8 +140,8 @@ export async function createEcritureEquilibree(input: {
    */
   reportsAnouveau?: boolean;
   /**
-   * Réévaluation des devises : contrevaleur CDF seulement.
-   * Le solde USD reste en USD. Journaux encore ouverts.
+   * Réévaluation des devises : aucune pièce n’est postée.
+   * Les soldes restent natifs. Journaux encore ouverts.
    */
   reevaluationDevises?: boolean;
   /** Pièces de clôture de projet : période encore contrôlée, projet pas encore marqué clos. */
@@ -359,55 +349,34 @@ export async function createEcritureEquilibree(input: {
         `SELECT numero, classe FROM comptes WHERE id = $1`,
         [input.reglement.compteContrepartieId]
       );
-      const paiementSalaire =
-        input.reglement.sens === "PAIEMENT" &&
-        estContrepartieSalaire(contreSalaire.rows[0]?.numero);
-      let tauxReglement = 0;
-      if (paiementSalaire) {
-        const tv = await getTauxVenteUsd(dateEcriture);
-        if (!(tv && tv > 0)) throw new Error("TAUX_MANQUANT");
-        tauxReglement = tv;
-      } else {
-        const tauxDir = await getTauxDirectionUsd(dateEcriture);
-        if (!(tauxDir && tauxDir > 0)) throw new Error("TAUX_MANQUANT");
-        tauxReglement = tauxDir;
-      }
+      const tauxDir = await getTauxDirectionUsd(dateEcriture);
+      if (!(tauxDir && tauxDir > 0)) throw new Error("TAUX_MANQUANT");
+      const tauxReglement = tauxDir;
       tauxUsdReglementJour = tauxReglement;
       let montantCdf = Number(input.reglement.montantCdf || 0);
       let montantUsd = Number(input.reglement.montantUsd || 0);
-      if (
-        paiementSalaire &&
-        input.reglement.deviseObligation === "CDF"
-      ) {
-        const couverture = usdPourCouvrirCdf(
-          input.reglement.montantObligation,
-          tauxReglement
-        );
-        montantUsd = couverture.montantUsd;
-        montantCdf = couverture.residuCdf;
-      } else {
-        const memeDeviseReglement =
-          (input.reglement.deviseObligation === "CDF" && !(montantUsd > 0.009)) ||
-          (input.reglement.deviseObligation === "USD" && !(montantCdf > 0.009));
-        if (input.reglement.sens === "PAIEMENT" && memeDeviseReglement) {
-          const soldesTreso = await soldesTresoCompte(input.reglement.compteTresoId);
-          const projet = await disponiblesProjetPiece();
-          const classeContre = Number(contreSalaire.rows[0]?.classe || 0);
-          const choisi = montantsReglementAuto({
-            sens: "PAIEMENT",
-            deviseObligation: input.reglement.deviseObligation,
-            montantObligation: input.reglement.montantObligation,
-            tauxDirectionUsd: tauxReglement,
-            soldeTresoCdf: soldesTreso.cdf,
-            soldeTresoUsd: soldesTreso.usd,
-            disponibleProjetCdf: projet.cdf,
-            disponibleProjetUsd: projet.usd,
-            controlerFondsProjet:
-              projet.controler && (classeContre === 2 || classeContre === 6),
-          });
-          montantCdf = choisi.montantCdf;
-          montantUsd = choisi.montantUsd;
-        }
+      const memeDeviseReglement =
+        (input.reglement.deviseObligation === "CDF" && !(montantUsd > 0.009)) ||
+        (input.reglement.deviseObligation === "USD" && !(montantCdf > 0.009));
+      if (!memeDeviseReglement) throw new Error("CONVERSION_CHANGE_SEPAREE");
+      if (input.reglement.sens === "PAIEMENT") {
+        const soldesTreso = await soldesTresoCompte(input.reglement.compteTresoId);
+        const projet = await disponiblesProjetPiece();
+        const classeContre = Number(contreSalaire.rows[0]?.classe || 0);
+        const choisi = montantsReglementAuto({
+          sens: "PAIEMENT",
+          deviseObligation: input.reglement.deviseObligation,
+          montantObligation: input.reglement.montantObligation,
+          tauxDirectionUsd: tauxReglement,
+          soldeTresoCdf: soldesTreso.cdf,
+          soldeTresoUsd: soldesTreso.usd,
+          disponibleProjetCdf: projet.cdf,
+          disponibleProjetUsd: projet.usd,
+          controlerFondsProjet:
+            projet.controler && (classeContre === 2 || classeContre === 6),
+        });
+        montantCdf = choisi.montantCdf;
+        montantUsd = choisi.montantUsd;
       }
       const built = buildLignesReglement({
         compteContrepartieId: input.reglement.compteContrepartieId,
@@ -544,10 +513,16 @@ export async function createEcritureEquilibree(input: {
       }
       if (!conserverHistorique) {
         const ecart = correspondanceCompteEcarte(c);
-        if (ecart && !ecart.officiel && ecart.motif) {
+        const positionPourChange =
+          Boolean(input.ecritureChange) &&
+          estPositionChangeOfficielleOuLegacy(c.numero);
+        if (ecart && !ecart.officiel && ecart.motif && !positionPourChange) {
           throw new Error(`COMPTE_SANS_CORRESPONDANT:${ecart.motif}`);
         }
-        if (ecart || !compteDansArbreOfficiel(c.numero)) {
+        if (
+          !positionPourChange &&
+          (ecart || !compteDansArbreOfficiel(c.numero))
+        ) {
           throw new Error("COMPTE_HORS_ARBRE");
         }
       }
@@ -573,14 +548,12 @@ export async function createEcritureEquilibree(input: {
         throw new Error("TAUX_MANQUANT");
       }
     }
-    if (input.ecritureChange) {
-      const tv = await getTauxVenteUsd(dateEcriture);
-      if (!(tv && tv > 0)) throw new Error("TAUX_MANQUANT");
-    }
-    if (input.ecritureReglement || !input.reportsAnouveau) {
+    if (input.ecritureChange || input.ecritureReglement || !input.reportsAnouveau) {
       const td = await getTauxDirectionUsd(dateEcriture);
       if (td && td > 0) tauxDirectionUsdJour = td;
-      else if (input.ecritureReglement) throw new Error("TAUX_MANQUANT");
+      else if (input.ecritureChange || input.ecritureReglement) {
+        throw new Error("TAUX_MANQUANT");
+      }
     }
 
     // Enrichir devise / taux_cdf. La devise de la ligne / de la pièce décide.
@@ -592,9 +565,10 @@ export async function createEcritureEquilibree(input: {
         : normalizeDevise(l.devise || "CDF");
       let taux = 1;
       if (devise === "USD") {
-        taux = input.ecritureReglement
-          ? tauxUsdReglementJour || tauxDirectionUsdJour
-          : tauxAchatUsdJour;
+        taux =
+          input.ecritureReglement || input.ecritureChange
+            ? tauxUsdReglementJour || tauxDirectionUsdJour
+            : tauxAchatUsdJour;
       }
       return {
         ...l,
@@ -618,94 +592,6 @@ export async function createEcritureEquilibree(input: {
       const refusAchat = refusAchatCredit(lignesEnrichies, comptesAchat);
       if (refusAchat) throw new Error(refusAchat);
     }
-    let changeOuvertAuto = false;
-
-    if (
-      !achatCredit &&
-      !input.ecritureChange &&
-      !input.ecritureReglement &&
-      !input.reportsAnouveau &&
-      !input.reevaluationDevises &&
-      tauxDirectionUsdJour > 0
-    ) {
-      const comptesMeta = new Map(
-        [...comptesById.entries()].map(([id, c]) => [
-          id,
-          { id, numero: c.numero, classe: Number(c.classe) },
-        ])
-      );
-      const treso = lignesEnrichies.find((l) => {
-        const c = comptesById.get(l.compteId);
-        return c && isCompteTresoMultiDevise(c);
-      });
-      const soldesTreso = treso
-        ? await soldesTresoCompte(treso.compteId)
-        : { cdf: 0, usd: 0 };
-      const projet = await disponiblesProjetPiece();
-      const ouvert = ouvrirChangeSurPiece({
-        lignes: lignesEnrichies,
-        comptesById: comptesMeta,
-        tauxDirectionUsd: tauxDirectionUsdJour,
-        soldeTresoCdf: soldesTreso.cdf,
-        soldeTresoUsd: soldesTreso.usd,
-        disponibleProjetCdf: projet.cdf,
-        disponibleProjetUsd: projet.usd,
-        libelle: input.libelle,
-      });
-      if (ouvert.ouvert) {
-        changeOuvertAuto = true;
-        lignesEnrichies = ouvert.lignes.map((l) => ({
-          compteId: l.compteId,
-          libelle: l.libelle,
-          debit: l.debit,
-          credit: l.credit,
-          devise: l.devise,
-          taux_cdf:
-            normalizeDevise(l.devise || "CDF") === "USD"
-              ? tauxDirectionUsdJour
-              : 1,
-          montant_saisi: l.montant_saisi,
-          devise_saisie: l.devise_saisie,
-          tiersId: l.tiersId,
-          axeProjetId: l.axeProjetId,
-          budgetLigneId: l.budgetLigneId,
-        }));
-        compteIds = [...new Set(lignesEnrichies.map((l) => l.compteId))];
-        comptesRes = await q<{
-          id: string;
-          numero: string;
-          libelle: string;
-          actif: boolean;
-          autorise_saisie: boolean;
-          type_compte: string;
-          classe: number;
-          devise: string | null;
-          sens_solde: string;
-        }>(
-          `SELECT id, numero, libelle, actif, autorise_saisie, type_compte, classe,
-                  devise,
-                  COALESCE(sens_solde, 'debiteur') AS sens_solde
-           FROM comptes WHERE id = ANY($1::uuid[])`,
-          [compteIds]
-        );
-        comptesById = new Map(comptesRes.rows.map((c) => [c.id, c]));
-        if (
-          compteIds.some((id) => !id) ||
-          comptesRes.rows.length !== compteIds.length
-        ) {
-          throw new Error("COMPTE_HORS_PLAN");
-        }
-        if (
-          lignesEnrichies.some(
-            (l) => normalizeDevise(l.devise || "CDF") === "USD"
-          ) &&
-          !(tauxAchatUsdJour > 0)
-        ) {
-          throw new Error("TAUX_MANQUANT");
-        }
-      }
-    }
-
     if (!input.reevaluationDevises && !input.reportsAnouveau) {
       const dejaReeval = await q<{ id: string }>(
         `SELECT id FROM ecritures
@@ -729,8 +615,9 @@ export async function createEcritureEquilibree(input: {
       if (!(devises.has("CDF") && devises.has("USD"))) {
         throw new Error("CHANGE_DEVISES_REQUISES");
       }
-      const numerosOk = new Set(["676000", "776000"]);
+      const numerosOk = new Set(["478100", "478200"]);
       let lignesTreso = 0;
+      let positions = 0;
       for (const l of lignesEnrichies) {
         const c = comptesById.get(l.compteId);
         if (!c) throw new Error("COMPTE_HORS_PLAN");
@@ -741,13 +628,19 @@ export async function createEcritureEquilibree(input: {
         if (!numerosOk.has(String(c.numero))) {
           throw new Error("CHANGE_COMPTES_INVALIDES");
         }
+        positions += 1;
       }
       if (lignesTreso < 2) throw new Error("CHANGE_TRESORERIE_REQUISE");
-      if (lignesEnrichies.length < 2) throw new Error("CHANGE_QUATRE_LIGNES");
+      if (positions < 2 || lignesEnrichies.length < 4) {
+        throw new Error("CHANGE_QUATRE_LIGNES");
+      }
     }
     if (input.ecritureReglement) {
       const numerosInterdits = new Set(["676000", "776000"]);
       let lignesTreso = 0;
+      const devises = new Set(
+        lignesEnrichies.map((l) => normalizeDevise(l.devise || "CDF"))
+      );
       for (const l of lignesEnrichies) {
         const c = comptesById.get(l.compteId);
         if (!c) throw new Error("COMPTE_HORS_PLAN");
@@ -760,21 +653,11 @@ export async function createEcritureEquilibree(input: {
         if (isCompteTresoMultiDevise(c)) lignesTreso += 1;
       }
       if (lignesTreso < 1) throw new Error("REGLEMENT_TRESORERIE_REQUISE");
-    }
-    const devisesPiece = new Set(
-      lignesEnrichies.map((l) => normalizeDevise(l.devise || "CDF"))
-    );
-    const mixteAutorise =
-      Boolean(input.ecritureChange) ||
-      Boolean(input.ecritureReglement) ||
-      Boolean(input.reportsAnouveau) ||
-      Boolean(input.reevaluationDevises) ||
-      changeOuvertAuto;
-    if (mixteAutorise && devisesPiece.has("CDF") && devisesPiece.has("USD")) {
-      if (!isBalancedContrevaleurCdf(lignesEnrichies)) {
-        throw new Error("ECRITURE_NON_EQUILIBREE");
+      if (devises.has("CDF") && devises.has("USD")) {
+        throw new Error("CONVERSION_CHANGE_SEPAREE");
       }
-    } else if (!isBalancedNatifParDevise(lignesEnrichies)) {
+    }
+    if (!isBalancedNatifParDevise(lignesEnrichies)) {
       throw new Error("ECRITURE_NON_EQUILIBREE_NATIF");
     }
     const journauxRes = await q<{
@@ -1084,6 +967,27 @@ export async function createEcritureEquilibree(input: {
     );
     const ecartGlobal = Math.abs(Number(globalEq.rows[0]?.ecart || 0));
     if (ecartGlobal >= 0.005) {
+      throw new Error("BILAN_DESEQUILIBRE");
+    }
+    const natifEq = await q<{ ecart_cdf: string; ecart_usd: string }>(
+      `SELECT
+          ROUND((
+            COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) <> 'USD' THEN l.debit - l.credit ELSE 0 END), 0)
+          )::numeric, 2)::text AS ecart_cdf,
+          ROUND((
+            COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) = 'USD' THEN l.debit - l.credit ELSE 0 END), 0)
+          )::numeric, 2)::text AS ecart_usd
+       FROM lignes_ecriture l
+       JOIN ecritures e ON e.id = l.ecriture_id
+       WHERE e.exercice_id = $1
+         AND e.livre = NULLIF(current_setting('dinac.livre', true), '')
+         AND l.livre = NULLIF(current_setting('dinac.livre', true), '')`,
+      [exercice.rows[0].id]
+    );
+    if (
+      Math.abs(Number(natifEq.rows[0]?.ecart_cdf || 0)) >= 0.005 ||
+      Math.abs(Number(natifEq.rows[0]?.ecart_usd || 0)) >= 0.005
+    ) {
       throw new Error("BILAN_DESEQUILIBRE");
     }
 

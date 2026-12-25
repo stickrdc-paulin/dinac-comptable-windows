@@ -1,16 +1,15 @@
 /**
- * Ouverture automatique du change sur une dépense ou un règlement
- * dont la devise n’est pas celle de la trésorerie ou des fonds projet.
- * Taux admin déjà en vigueur. La trésorerie sort dans la devise réellement
- * décaissée. La pièce s’équilibre en contrevaleur CDF.
- * Aucun compte de position n’est ajouté. Les pièces déjà postées qui
- * portent 478100 / 478200 restent lisibles.
+ * Pas de conversion automatique à la saisie.
+ * La conversion USD↔CDF est une écriture de change séparée.
+ * 478100 et 478200 restent reconnus sur les pièces déjà postées
+ * et sur la pièce de change, faute de compte officiel d’équilibre natif.
  */
 
 import {
   buildLignesReglement,
   cdfPourCouvrirUsd,
-  isBalancedContrevaleurCdf,
+  isBalancedNatifParDevise,
+  lignesPositionsChangeReglement,
   normalizeDevise,
   roundMoney,
   usdPourCouvrirCdf,
@@ -193,8 +192,8 @@ function fondsAutreCouvrent(opts: {
 }
 
 /**
- * Choisit les montants de règlement. Si la même devise ne peut pas sortir
- * (trésorerie ou fonds projet), bascule vers l’autre devise au taux admin.
+ * Montants de règlement : toujours la devise de l’obligation.
+ * Si cette devise manque, la pièce est refusée. Aucune bascule automatique.
  */
 export function montantsReglementAuto(opts: {
   sens: SensReglement;
@@ -213,53 +212,10 @@ export function montantsReglementAuto(opts: {
 } {
   const montant = roundMoney(opts.montantObligation);
   const devise = opts.deviseObligation;
-  const meme = {
+  return {
     montantCdf: devise === "CDF" ? montant : 0,
     montantUsd: devise === "USD" ? montant : 0,
     ouvertAuto: false,
-  };
-  if (opts.sens !== "PAIEMENT" || !(montant > 0)) return meme;
-
-  const tresoMeme = couvertureMemeDevise({
-    devise,
-    montant,
-    soldeCdf: opts.soldeTresoCdf,
-    soldeUsd: opts.soldeTresoUsd,
-  });
-  const projetMeme =
-    !opts.controlerFondsProjet ||
-    fondsCouvrent(
-      devise,
-      montant,
-      Number(opts.disponibleProjetCdf || 0),
-      Number(opts.disponibleProjetUsd || 0)
-    );
-  if (tresoMeme && projetMeme) return meme;
-
-  const autre = couvertureAutreDevise({
-    deviseObligation: devise,
-    montantObligation: montant,
-    tauxDirectionUsd: opts.tauxDirectionUsd,
-    soldeCdf: opts.soldeTresoCdf,
-    soldeUsd: opts.soldeTresoUsd,
-  });
-  if (!autre.ok) return meme;
-  if (
-    opts.controlerFondsProjet &&
-    !fondsAutreCouvrent({
-      deviseObligation: devise,
-      montantObligation: montant,
-      tauxDirectionUsd: opts.tauxDirectionUsd,
-      disponibleCdf: Number(opts.disponibleProjetCdf || 0),
-      disponibleUsd: Number(opts.disponibleProjetUsd || 0),
-    })
-  ) {
-    return meme;
-  }
-  return {
-    montantCdf: autre.montantCdf,
-    montantUsd: autre.montantUsd,
-    ouvertAuto: true,
   };
 }
 
@@ -386,14 +342,13 @@ function recopierMeta(
 }
 
 /**
- * Réécrit le règlement dans l’autre devise lorsque la même devise
- * ne peut pas sortir. Une pièce déjà mixte s’équilibre en contrevaleur.
+ * Ne réécrit aucune pièce. La conversion reste une écriture de change séparée.
  */
 export function ouvrirChangeSurPiece(opts: {
   lignes: LignePieceChange[];
   comptesById: Map<string, CompteMetaChange>;
-  compteChangeUsdId?: string;
-  compteChangeCdfId?: string;
+  compteChangeUsdId: string;
+  compteChangeCdfId: string;
   tauxDirectionUsd: number;
   soldeTresoCdf: number;
   soldeTresoUsd: number;
@@ -401,79 +356,14 @@ export function ouvrirChangeSurPiece(opts: {
   disponibleProjetUsd?: number;
   libelle?: string;
 }): { lignes: LignePieceChange[]; ouvert: boolean } {
-  if (!(Number(opts.tauxDirectionUsd) > 0)) {
-    return { lignes: opts.lignes, ouvert: false };
-  }
-  if (piecePortePositionsChange(opts.lignes, opts.comptesById)) {
-    return { lignes: opts.lignes, ouvert: false };
-  }
-
-  const detectee = detecterObligationPiece(opts.lignes, opts.comptesById);
-  if (!detectee) {
-    return completerSiMixte(opts);
-  }
-
-  const memeDevise =
-    (detectee.deviseObligation === "CDF" && detectee.montantUsd < 0.01) ||
-    (detectee.deviseObligation === "USD" && detectee.montantCdf < 0.01);
-  const devisesTresoMixtes =
-    detectee.montantCdf > 0.009 && detectee.montantUsd > 0.009;
-
-  let montantCdf = detectee.montantCdf;
-  let montantUsd = detectee.montantUsd;
-  let ouvert = false;
-
-  if (memeDevise && detectee.sens === "PAIEMENT") {
-    const choisi = montantsReglementAuto({
-      sens: detectee.sens,
-      deviseObligation: detectee.deviseObligation,
-      montantObligation: detectee.montantObligation,
-      tauxDirectionUsd: opts.tauxDirectionUsd,
-      soldeTresoCdf: opts.soldeTresoCdf,
-      soldeTresoUsd: opts.soldeTresoUsd,
-      disponibleProjetCdf: opts.disponibleProjetCdf,
-      disponibleProjetUsd: opts.disponibleProjetUsd,
-      controlerFondsProjet: pieceAugmenteFondsUtilises(
-        opts.lignes,
-        opts.comptesById
-      ),
-    });
-    montantCdf = choisi.montantCdf;
-    montantUsd = choisi.montantUsd;
-    ouvert = choisi.ouvertAuto;
-  } else if (!memeDevise || devisesTresoMixtes) {
-    ouvert = true;
-  } else {
-    return { lignes: opts.lignes, ouvert: false };
-  }
-
-  if (!ouvert && memeDevise) {
-    return { lignes: opts.lignes, ouvert: false };
-  }
-
-  try {
-    const built = buildLignesReglement({
-      compteContrepartieId: detectee.compteContrepartieId,
-      compteTresoId: detectee.compteTresoId,
-      sens: detectee.sens,
-      montantObligation: detectee.montantObligation,
-      deviseObligation: detectee.deviseObligation,
-      montantCdf,
-      montantUsd,
-      tauxDirectionUsd: opts.tauxDirectionUsd,
-      libelle: opts.libelle,
-    });
-    return {
-      lignes: recopierMeta(opts.lignes, built.lignes),
-      ouvert: built.mixteOuCroise,
-    };
-  } catch {
-    return completerSiMixte(opts);
-  }
+  return { lignes: opts.lignes, ouvert: false };
 }
 
-function completerSiMixte(opts: {
+function completerPositionsSiMixte(opts: {
   lignes: LignePieceChange[];
+  comptesById: Map<string, CompteMetaChange>;
+  compteChangeUsdId: string;
+  compteChangeCdfId: string;
   tauxDirectionUsd: number;
 }): { lignes: LignePieceChange[]; ouvert: boolean } {
   const devises = new Set(
@@ -482,17 +372,26 @@ function completerSiMixte(opts: {
   if (!(devises.has("CDF") && devises.has("USD"))) {
     return { lignes: opts.lignes, ouvert: false };
   }
-  const lignesCv = opts.lignes.map((l) => ({
-    debit: l.debit,
-    credit: l.credit,
-    taux_cdf:
-      l.taux_cdf ||
-      (normalizeDevise(l.devise || "CDF") === "USD"
-        ? Number(opts.tauxDirectionUsd)
-        : 1),
-  }));
-  if (isBalancedContrevaleurCdf(lignesCv)) {
-    return { lignes: opts.lignes, ouvert: true };
+  if (isBalancedNatifParDevise(opts.lignes)) {
+    return { lignes: opts.lignes, ouvert: false };
   }
-  return { lignes: opts.lignes, ouvert: false };
+  const detectee = detecterObligationPiece(opts.lignes, opts.comptesById);
+  if (!detectee) return { lignes: opts.lignes, ouvert: false };
+  const positions = lignesPositionsChangeReglement({
+    sens: detectee.sens,
+    montantObligation: detectee.montantObligation,
+    deviseObligation: detectee.deviseObligation,
+    montantCdf: detectee.montantCdf,
+    montantUsd: detectee.montantUsd,
+    tauxDirectionUsd: opts.tauxDirectionUsd,
+    compteChangeUsdId: opts.compteChangeUsdId,
+    compteChangeCdfId: opts.compteChangeCdfId,
+  });
+  if (!positions || positions.length === 0) {
+    return { lignes: opts.lignes, ouvert: false };
+  }
+  return {
+    lignes: [...opts.lignes, ...positions],
+    ouvert: true,
+  };
 }

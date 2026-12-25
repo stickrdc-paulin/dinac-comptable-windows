@@ -301,10 +301,9 @@ export function ClotureExerciceClient({
       <div className="panel">
         <h2>1. Réévaluation des devises</h2>
         <p className="page-sub">
-          Les soldes USD restent en USD. La contrevaleur CDF déjà enregistrée
-          est comparée au taux d’achat de clôture. L’écart, s’il existe, est
-          une pièce CDF sur la position de change. Aucune conversion du solde
-          natif.
+          Les soldes USD restent en USD et les soldes CDF restent en CDF.
+          Le taux est celui fixé par la direction. Aucun gain ni perte de
+          change n’est enregistré. Aucune conversion du solde natif.
         </p>
         {reevaluation ? (
           <>

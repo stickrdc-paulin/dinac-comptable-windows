@@ -89,10 +89,12 @@ const FAQ = [
             CDF.
           </li>
           <li>
-            Si USD et CDF sont mélangés, la conversion utilise le{" "}
-            <strong>taux d&apos;achat USD</strong> fixé par l&apos;Ordonnateur
+            Pas de conversion automatique à la saisie. La conversion USD↔CDF
+            est une écriture de change séparée, au{" "}
+            <strong>taux direction</strong> fixé par l&apos;Ordonnateur
             dans <Link href="/parametres-change">Taux de change</Link> (non
-            éditable à la saisie).
+            éditable à la saisie). Chaque pièce équilibre le CDF natif et
+            l&apos;USD natif.
           </li>
           <li>
             Enregistrer : l&apos;écriture est équilibrée automatiquement. Sur
@@ -214,9 +216,8 @@ const FAQ = [
       <>
         <p>
           Menu <Link href="/cloture-exercice">Clôture d’exercice</Link> :
-          d’abord lire la réévaluation des devises (le solde USD reste en
-          USD, seule la contrevaleur CDF est comparée au taux de clôture),
-          puis clôturer les journaux (plus aucune pièce ensuite), puis
+          les soldes restent natifs, sans gain ni perte de change, puis
+          clôturer les journaux (plus aucune pièce ensuite), puis
           lire l’assistant de reports à-nouveaux, puis ouvrir l’exercice
           suivant avec ces reports. Chaque report garde le projet d’origine.
           Les soldes USD restent en USD, les soldes CDF restent en CDF.

@@ -1677,7 +1677,7 @@ function moduleBody(): string {
         }</strong></p>`;
       })()}
       <h3>Réévaluation des devises</h3>
-      <p class="hint">Les soldes USD restent en USD. Seule la contrevaleur CDF est comparée au taux d’achat de clôture.</p>
+      <p class="hint">Les soldes restent natifs. Le taux est celui fixé par la direction. Aucun gain ni perte de change n’est enregistré.</p>
       <p>Taux d’achat au ${esc(String(reevaluation.dateTaux || "—"))} : <strong>${
         reevaluation.tauxAchatUsd
           ? `${esc(String(reevaluation.tauxAchatUsd))} CDF pour 1 USD`

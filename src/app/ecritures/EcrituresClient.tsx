@@ -14,7 +14,6 @@ import {
   montantChampSaisie,
   nombreMontantSaisi,
   soldeApresLignes,
-  isBalancedContrevaleurCdf,
   isBalancedNatifParDevise,
   normalizeDevise,
   roundMoney,
@@ -518,14 +517,14 @@ export function EcrituresClient({
   }, [comptes, journalCode, porteSaisie]);
   const idCompteNumero = (numero: string) =>
     comptes.find((c) => c.numero === numero)?.id || "";
+  const idPositionUsd = () => idCompteNumero("478100");
+  const idPositionCdf = () => idCompteNumero("478200");
   const compteContrepartie =
     comptes.find((c) => c.id === (achatCredit ? compteCreditId : compteReglementId)) || null;
   const paiementSalaire =
     sensPiece === "PAIEMENT" &&
     estContrepartieSalaire(compteContrepartie?.numero);
-  const tauxReglementPaiement = paiementSalaire
-    ? Number(tauxVenteUsd) || 0
-    : Number(tauxDirectionUsd) || 0;
+  const tauxReglementPaiement = Number(tauxDirectionUsd) || 0;
   const lignesBudgetProjet = useMemo(() => {
     if (personnelOrganisation) {
       const porte = String(achatCredit ? "ACHAT" : porteSaisie || "")
@@ -908,12 +907,11 @@ export function EcrituresClient({
     try {
       return buildLignesChange({
         compteTresoId: compteChangeId,
-        compteGainId: idCompteNumero("776000"),
-        comptePerteId: idCompteNumero("676000"),
+        compteChangeUsdId: idPositionUsd(),
+        compteChangeCdfId: idPositionCdf(),
         sens: sensChange,
         montantSource: Number(montantChange),
-        tauxAchatUsd: Number(tauxAchatUsd) || 0,
-        tauxVenteUsd: Number(tauxVenteUsd) || 0,
+        tauxDirectionUsd: Number(tauxDirectionUsd) || 0,
       });
     } catch {
       return null;
@@ -923,8 +921,7 @@ export function EcrituresClient({
     compteChangeId,
     sensChange,
     montantChange,
-    tauxAchatUsd,
-    tauxVenteUsd,
+    tauxDirectionUsd,
     comptes,
   ]);
 
@@ -1080,15 +1077,6 @@ export function EcrituresClient({
     const projet = axeProjetId ? fondsProjet[axeProjetId] : undefined;
     const contre = comptes.find((c) => c.id === compteReglementId);
     const classeContre = Number(contre?.classe || 0);
-    if (
-      paiementSalaire &&
-      sensPiece === "PAIEMENT" &&
-      deviseObligation === "CDF"
-    ) {
-      setChangeOuvertAuto(true);
-      setModeReglementDevise("autre");
-      return;
-    }
     const choisi = montantsReglementAuto({
       sens: sensPiece,
       deviseObligation,
@@ -1101,8 +1089,8 @@ export function EcrituresClient({
       controlerFondsProjet:
         Boolean(axeProjetId) && (classeContre === 2 || classeContre === 6),
     });
-    setChangeOuvertAuto(choisi.ouvertAuto);
-    setModeReglementDevise(choisi.ouvertAuto ? "autre" : "meme");
+    setChangeOuvertAuto(false);
+    setModeReglementDevise("meme");
   }, [
     modeSaisie,
     soldesTresoPrets,
@@ -1246,9 +1234,6 @@ export function EcrituresClient({
       const devises = new Set(
         lignesReglementEffectives.map((l) => normalizeDevise(l.devise || "CDF"))
       );
-      if (devises.has("CDF") && devises.has("USD")) {
-        return isBalancedContrevaleurCdf(lignesReglementEffectives);
-      }
       return isBalancedNatifParDevise(
         lignesReglementEffectives.map((l) => ({
           debit: l.debit,
@@ -1560,6 +1545,12 @@ export function EcrituresClient({
             return;
           }
         }
+        if (modeReglementDevise !== "meme") {
+          setErreur(
+            "Pas de conversion automatique. Passez d’abord une écriture de change, puis réglez dans la devise de l’obligation."
+          );
+          return;
+        }
         if (!previewReglement) {
           setErreur(
             libellesPiece.incomplet
@@ -1726,21 +1717,20 @@ export function EcrituresClient({
           setErreur("Choisir le compte de trésorerie pour le change.");
           return;
         }
-        if (!(Number(tauxAchatUsd) > 0) || !(Number(tauxVenteUsd) > 0)) {
+        if (!(Number(tauxDirectionUsd) > 0)) {
           setErreur(
-            "Taux admin manquant (achat et vente USD) : l’ordonnateur doit les valider dans Paramètres → Taux de change."
+            "Taux direction USD manquant : l’ordonnateur doit le valider dans Paramètres → Taux de change."
           );
           return;
         }
         try {
           const built = buildLignesChange({
             compteTresoId: compteChangeId,
-            compteGainId: idCompteNumero("776000"),
-            comptePerteId: idCompteNumero("676000"),
+            compteChangeUsdId: idPositionUsd(),
+            compteChangeCdfId: idPositionCdf(),
             sens: sensChange,
             montantSource: Number(montantChange),
-            tauxAchatUsd: Number(tauxAchatUsd) || 0,
-            tauxVenteUsd: Number(tauxVenteUsd) || 0,
+            tauxDirectionUsd: Number(tauxDirectionUsd) || 0,
             libelle,
           });
           payloadLignes = built.lignes;
@@ -2437,8 +2427,9 @@ export function EcrituresClient({
             >
               <legend>Change USD ↔ CDF</legend>
               <p className="saisie-aide">
-                Conversion dans ce journal : une pièce, trésorerie
-                et, s’il y a un écart de cours, 676 ou 776. Taux admin achat / vente.
+                Conversion dans ce journal : une pièce séparée, au taux fixé
+                par la direction. Chaque devise native équilibre. Aucun gain
+                ni perte de change.
               </p>
               <div className="saisie-grid saisie-grid-3">
               <label>
@@ -2848,8 +2839,6 @@ export function EcrituresClient({
                   disabled={modeSaisie !== "reglement"}
                 >
                   <option value="meme">Dans la même devise</option>
-                  <option value="autre">Dans l’autre devise</option>
-                  <option value="mixte">Mixte USD + CDF</option>
                 </select>
               </label>
               {modeReglementDevise === "mixte" ? (
@@ -2876,16 +2865,10 @@ export function EcrituresClient({
                   </label>
                 </>
               ) : null}
-              {changeOuvertAuto ? (
-                <p className="muted" data-testid="change-ouvert-auto">
-                  Change ouvert automatiquement : la trésorerie sort dans l’autre devise au
-                  taux {paiementSalaire ? "de vente USD" : "direction"}{" "}
-                  {paiementSalaire ? tauxVenteUsd : tauxDirectionUsd} FC / 1 USD.
-                  {paiementSalaire
-                    ? " Le paiement de salaire emporte l’USD et le résidu CDF."
-                    : " La devise décaissée est contrôlée sur la trésorerie et les fonds projet natifs."}
-                </p>
-              ) : null}
+              <p className="muted">
+                Le règlement sort dans la devise de l’obligation. Pour payer
+                dans l’autre devise, passez d’abord une écriture de change.
+              </p>
               {modeReglementDevise === "meme" ? null : (
               <label>
                 {paiementSalaire ? "Taux de vente USD (admin)" : "Taux direction (admin)"}

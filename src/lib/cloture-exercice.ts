@@ -15,6 +15,8 @@ export const COMPTE_RESULTAT_PROJET = "165000";
 export const COMPTE_RESULTAT_REPLI = "101000";
 export const JOURNAL_REPORTS = "AN";
 export const JOURNAL_REEVALUATION = "OD";
+export const COMPTE_POSITION_CDF = "478200";
+export const COMPTE_POSITION_CDF_LEGACY = "478200";
 export const COMPTE_PERTE_CHANGE = "676000";
 export const COMPTE_GAIN_CHANGE = "776000";
 export const SEUIL_SOLDE = 0.005;
@@ -357,10 +359,9 @@ export function construireReevaluationDevises(opts: {
     0
   );
   const dejaEnregistree = Boolean(opts.dejaEnregistree);
-  const aEnregistrer =
-    Boolean(taux) &&
-    !dejaEnregistree &&
-    lignes.some((l) => Math.abs(l.ecartCdf) >= SEUIL_SOLDE);
+  // Pas de gain ni de perte de change : le taux est celui de la direction.
+  // Les soldes restent natifs. Aucune pièce de réévaluation n’est à poster.
+  const aEnregistrer = false;
 
   if (lignes.length === 0) {
     alertes.push("Aucun solde USD de bilan à réévaluer.");
@@ -403,13 +404,10 @@ export function messageConfirmationReports(
   return `ouvrir l’exercice ${suivant} avec les reports`;
 }
 
-/**
- * Lignes CDF de la pièce de réévaluation.
- * Le solde USD n’est pas touché. La contrepartie est le compte réévalué,
- * comme l’ajustement officiel des disponibilités en devises contre 676 ou 776.
- */
+/** Lignes CDF de la pièce de réévaluation. Le solde USD n’est pas touché. */
 export function lignesEcritureReevaluation(opts: {
   lignes: LigneReevaluation[];
+  comptePositionId: string;
   comptePerteId: string;
   compteGainId: string;
 }): {
@@ -435,8 +433,8 @@ export function lignesEcritureReevaluation(opts: {
     const nom = `${l.numero} ${l.libelle}`;
     if (ecart > 0) {
       out.push({
-        compteId: l.compteId,
-        libelle: `Réévaluation ${nom}`,
+        compteId: opts.comptePositionId,
+        libelle: `Réévaluation ${nom} — position CDF`,
         debit: ecart,
         credit: 0,
         devise: "CDF",
@@ -461,8 +459,8 @@ export function lignesEcritureReevaluation(opts: {
         axeProjetId: projet,
       });
       out.push({
-        compteId: l.compteId,
-        libelle: `Réévaluation ${nom}`,
+        compteId: opts.comptePositionId,
+        libelle: `Réévaluation ${nom} — position CDF`,
         debit: 0,
         credit: perte,
         devise: "CDF",

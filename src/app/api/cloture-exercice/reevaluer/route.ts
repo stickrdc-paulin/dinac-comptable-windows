@@ -12,10 +12,12 @@ function messageErreur(code: string) {
     REEVAL_DEJA_FAITE: "La réévaluation de cet exercice est déjà enregistrée.",
     AUCUN_ECART_REEVAL:
       "Aucun écart à enregistrer. Les soldes USD restent en USD.",
+    REEVAL_SANS_GAIN_CHANGE:
+      "Aucun gain ni perte de change n’est enregistré. Le taux est celui fixé par la direction, et les soldes restent natifs.",
     CONFIRMATION_REEVAL:
       "Pour réévaluer les devises, recopiez exactement la phrase demandée.",
     COMPTES_REEVAL_MANQUANTS:
-      "Comptes 676000 ou 776000 absents du plan.",
+      "Aucun gain ni perte de change n’est enregistré. Le taux est celui fixé par la direction, et les soldes restent natifs.",
     AXE_PROJET_REQUIS: "Axe projet obligatoire sur chaque écriture.",
     TAUX_MANQUANT: "Taux d’achat USD manquant.",
   };

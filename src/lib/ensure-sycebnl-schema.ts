@@ -204,7 +204,7 @@ ALTER TABLE lignes_ecriture
 ALTER TABLE ecritures
   ADD COLUMN IF NOT EXISTS ecriture_change BOOLEAN NOT NULL DEFAULT FALSE;
 
--- Équilibre : contrevaleur CDF toujours ; natif CDF et USD sauf écriture de change.
+-- Équilibre : contrevaleur CDF, et chaque devise native CDF et USD.
 CREATE OR REPLACE FUNCTION verifier_equilibre_ecriture(p_ecriture_id UUID)
 RETURNS BOOLEAN
 LANGUAGE plpgsql
@@ -216,13 +216,7 @@ DECLARE
   v_c_cdf NUMERIC(18,2);
   v_d_usd NUMERIC(18,2);
   v_c_usd NUMERIC(18,2);
-  v_change BOOLEAN;
 BEGIN
-  SELECT COALESCE(e.ecriture_change, FALSE)
-    INTO v_change
-  FROM ecritures e
-  WHERE e.id = p_ecriture_id;
-
   SELECT
     COALESCE(SUM(ROUND(debit * COALESCE(NULLIF(taux_cdf, 0), 1), 2)), 0),
     COALESCE(SUM(ROUND(credit * COALESCE(NULLIF(taux_cdf, 0), 1), 2)), 0)
@@ -243,13 +237,6 @@ BEGIN
   FROM lignes_ecriture
   WHERE ecriture_id = p_ecriture_id;
 
-  -- Change ou règlement croisé : les deux devises sont présentes.
-  -- L’équilibre est celui de la contrevaleur, déjà contrôlé plus haut.
-  -- Les quantités natives de trésorerie restent celles réellement mouvementées.
-  IF (v_d_cdf > 0 OR v_c_cdf > 0) AND (v_d_usd > 0 OR v_c_usd > 0) THEN
-    RETURN TRUE;
-  END IF;
-
   IF (v_d_cdf > 0 OR v_c_cdf > 0) AND (ABS(v_d_cdf - v_c_cdf) >= 0.005 OR v_d_cdf <= 0) THEN
     RETURN FALSE;
   END IF;
@@ -260,6 +247,15 @@ BEGIN
 END;
 $$;
 
+-- 478100 et 478200 ne sont pas des comptes de l’annexe.
+-- Ils restent ouverts seulement parce que l’Acte ne fournit aucun compte
+-- qui équilibre à la fois le CDF natif et l’USD natif d’une conversion.
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '478100', 'Position de change — USD', 4, 'actif', 'debiteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478100');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '478200', 'Position de change — CDF', 4, 'passif', 'crediteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478200');
 INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
 SELECT '676000', 'Pertes de change financières', 6, 'charge', 'debiteur', NULL, TRUE, TRUE, TRUE
 WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '676000');

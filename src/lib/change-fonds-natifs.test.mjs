@@ -66,8 +66,7 @@ describe("plafond fonds projet natif", () => {
     assert.equal(impact.prj.deltaUtilisesUsd, 0);
   });
 
-  it("accepte la même dépense quand le change sort l’USD et que l’USD décaissé suffit", () => {
-    const { montantUsd, residuCdf } = usdPourCouvrirCdf(230000, 2300);
+  it("n’ouvre pas de change automatique quand seuls l’USD de trésorerie et les fonds USD suffisent", () => {
     const ouvert = ouvrirChangeSurPiece({
       lignes: [
         { compteId: "641", debit: 230000, credit: 0, devise: "CDF" },
@@ -82,18 +81,12 @@ describe("plafond fonds projet natif", () => {
       disponibleProjetCdf: 0,
       disponibleProjetUsd: 1000,
     });
-    assert.equal(ouvert.ouvert, true);
+    assert.equal(ouvert.ouvert, false);
     assert.equal(
-      ouvert.lignes.some((l) => l.compteId === "478100" || l.compteId === "478200"),
+      ouvert.lignes.some((l) => l.compteId === "478100"),
       false
     );
-    assert.equal(
-      ouvert.lignes.some((l) => l.compteId === "521" && l.devise === "USD"),
-      true
-    );
     const impact = impactPieceFondsProjet(ouvert.lignes, comptesImpact, "prj");
-    assert.equal(impact.prj.deltaUtilisesCdf, residuCdf > 0.009 ? residuCdf : 0);
-    assert.equal(impact.prj.deltaUtilisesUsd, montantUsd);
     const check = controlerFondsProjetApresPiece({
       soldesAvant: soldesProjet({
         recusCdf: 0,
@@ -105,7 +98,7 @@ describe("plafond fonds projet natif", () => {
       }),
       impact,
     });
-    assert.equal(check.ok, true);
+    assert.equal(check.ok, false);
   });
 
   it("refuse si la trésorerie de la devise décaissée est insuffisante", () => {
@@ -133,8 +126,8 @@ describe("plafond fonds projet natif", () => {
   });
 });
 
-describe("ouverture automatique du change", () => {
-  it("bascule vers l’autre devise sans choix de mode si la trésorerie CDF manque", () => {
+describe("pas de conversion automatique", () => {
+  it("garde la devise de l’obligation même si la trésorerie CDF manque", () => {
     const choisi = montantsReglementAuto({
       sens: "PAIEMENT",
       deviseObligation: "CDF",
@@ -146,8 +139,9 @@ describe("ouverture automatique du change", () => {
       disponibleProjetUsd: 200,
       controlerFondsProjet: true,
     });
-    assert.equal(choisi.ouvertAuto, true);
-    assert.ok(choisi.montantUsd > 0);
+    assert.equal(choisi.ouvertAuto, false);
+    assert.equal(choisi.montantCdf, 230000);
+    assert.equal(choisi.montantUsd, 0);
   });
 
   it("n’impute pas une contrevaleur : utilisés USD natifs après change", () => {

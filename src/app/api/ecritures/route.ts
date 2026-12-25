@@ -217,7 +217,7 @@ export async function POST(req: Request) {
     const msg = e instanceof Error ? e.message : "Erreur";
     const map: Record<string, string> = {
       ECRITURE_NON_EQUILIBREE:
-        "Écriture refusée : elle déséquilibre la pièce (contrevaleur CDF : débit = crédit > 0).",
+        "Écriture refusée : chaque devise native doit équilibrer (débit USD = crédit USD, débit CDF = crédit CDF).",
       ECRITURE_NON_EQUILIBREE_NATIF:
         "Écriture refusée : chaque devise native doit équilibrer (débit USD = crédit USD, débit CDF = crédit CDF). Une conversion USD↔CDF se saisit uniquement en écriture de change.",
       DEVISES_MIXTES_INTERDITES:
@@ -231,9 +231,9 @@ export async function POST(req: Request) {
       CHANGE_QUATRE_LIGNES:
         "Une conversion doit tenir dans une seule pièce de trésorerie.",
       CHANGE_COMPTES_INVALIDES:
-        "Pièce de change : seuls la trésorerie, 676000 et 776000 sont autorisés.",
+        "Pièce de change : seuls la trésorerie, 478100 et 478200 sont autorisés.",
       COMPTES_CHANGE_MANQUANTS:
-        "Comptes de change manquants (676000, 776000). Rechargez la page après mise à jour du plan.",
+        "Comptes d’équilibre natif manquants (478100, 478200). Rechargez la page après mise à jour du plan.",
       SENS_CHANGE_INVALIDE: "Sens de change invalide (USD → CDF ou CDF → USD).",
       CANAL_JOURNAL_REQUIS:
         "Écriture refusée : toutes les pièces passent par la Saisie des écritures (journal unique).",
@@ -261,7 +261,9 @@ export async function POST(req: Request) {
       REGLEMENT_TRESORERIE_REQUISE:
         "Le règlement passe par un seul compte de caisse ou de banque.",
       REGLEMENT_POSITIONS_CHANGE:
-        "Règlement croisé : aucun compte de position de change n’est admis.",
+        "Le règlement reste dans la devise de l’obligation. La conversion est une écriture de change séparée.",
+      CONVERSION_CHANGE_SEPAREE:
+        "Pas de conversion automatique à la saisie. Convertissez d’abord par une écriture de change, puis réglez dans la devise de l’obligation.",
       SENS_REGLEMENT_INVALIDE: "Sens de règlement invalide (paiement ou encaissement).",
       MONTANT_INVALIDE: "Saisir une somme supérieure à zéro.",
       CONTREPARTIE_IDENTIQUE: "La contrepartie doit être un compte différent.",

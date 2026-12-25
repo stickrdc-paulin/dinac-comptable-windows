@@ -7,18 +7,13 @@ import { CANAL_JOURNAL } from "./canal-journal";
 import { AXE_PROJET_SEED_CODE } from "./axes-constants";
 import { getTauxAchatUsd } from "./taux-change";
 import {
-  COMPTE_GAIN_CHANGE,
-  COMPTE_PERTE_CHANGE,
   COMPTE_RESULTAT_PROJET,
   COMPTE_RESULTAT_REPLI,
-  JOURNAL_REEVALUATION,
   JOURNAL_REPORTS,
   construireAssistantReports,
   construireReevaluationDevises,
   datesExerciceSuivant,
   journauxPourCloture,
-  lignesEcritureReevaluation,
-  messageConfirmationReevaluation,
   messageConfirmationReports,
   pieceReevaluation,
   type EtatClotureExercice,
@@ -583,22 +578,8 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
   });
 }
 
-async function comptesReevaluation() {
-  const res = await query<{ id: string; numero: string }>(
-    `SELECT id, numero FROM comptes
-     WHERE numero IN ($1, $2) AND actif = TRUE`,
-    [COMPTE_PERTE_CHANGE, COMPTE_GAIN_CHANGE]
-  );
-  const byNum = new Map(res.rows.map((c) => [c.numero, c.id]));
-  const perte = byNum.get(COMPTE_PERTE_CHANGE);
-  const gain = byNum.get(COMPTE_GAIN_CHANGE);
-  if (!perte || !gain) throw new Error("COMPTES_REEVAL_MANQUANTS");
-  return { perte, gain };
-}
-
 /**
- * Enregistre l’écart de contrevaleur en CDF.
- * Les soldes USD restent en USD. Aucune conversion.
+ * Aucun gain ni perte de change. Les soldes restent natifs.
  */
 export async function enregistrerReevaluationDevises(opts: {
   utilisateurId: string;
@@ -616,56 +597,6 @@ export async function enregistrerReevaluationDevises(opts: {
     if (etat.exercice.cloture) throw new Error("EXERCICE_DEJA_CLOTURE");
     if (etat.exercice.journauxClotures) throw new Error("JOURNAUX_CLOTURES");
     if (etat.reevaluation?.dejaEnregistree) throw new Error("REEVAL_DEJA_FAITE");
-    if (!etat.reevaluation?.aEnregistrer) throw new Error("AUCUN_ECART_REEVAL");
-    const attendu = messageConfirmationReevaluation(etat.exercice.code);
-    if (String(opts.confirmation || "").trim() !== attendu) {
-      throw new Error("CONFIRMATION_REEVAL");
-    }
-
-    const comptes = await comptesReevaluation();
-    const lignes = lignesEcritureReevaluation({
-      lignes: etat.reevaluation.lignes,
-      comptePerteId: comptes.perte,
-      compteGainId: comptes.gain,
-    });
-    if (lignes.length < 2) throw new Error("AUCUN_ECART_REEVAL");
-    const axe =
-      lignes.find((l) => l.axeProjetId)?.axeProjetId || (await axeProjetDefaut());
-    if (!axe) throw new Error("AXE_PROJET_REQUIS");
-
-    const posted = await createEcritureEquilibree({
-      canal: CANAL_JOURNAL,
-      journalCode: JOURNAL_REEVALUATION,
-      dateEcriture: etat.exercice.dateFin,
-      piece: pieceReevaluation(etat.exercice.code),
-      libelle: `Réévaluation des devises ${etat.exercice.code} — contrevaleur CDF, soldes USD inchangés`,
-      utilisateurId: opts.utilisateurId,
-      axeProjetId: axe,
-      pieceJustifieeAbsence: true,
-      motifAbsencePiece:
-        "Réévaluation de clôture — contrevaleur CDF seulement, sans conversion des soldes USD",
-      skipAutoNeutralisation: true,
-      reevaluationDevises: true,
-      horsBudget: true,
-      exerciceId: etat.exercice.id,
-      lignes,
-    });
-
-    await query(
-      `INSERT INTO journal_audit (utilisateur_id, action, entite, entite_id, detail)
-       VALUES ($1, 'reevaluation_devises', 'exercice', $2, $3::jsonb)`,
-      [
-        opts.utilisateurId,
-        etat.exercice.id,
-        JSON.stringify({
-          code: etat.exercice.code,
-          ecritureId: posted.id,
-          numero: posted.numero,
-          totalEcartCdf: etat.reevaluation.totalEcartCdf,
-        }),
-      ]
-    );
-
-    return lireEtatClotureExercice(etat.exercice.code);
+    throw new Error("REEVAL_SANS_GAIN_CHANGE");
   });
 }
