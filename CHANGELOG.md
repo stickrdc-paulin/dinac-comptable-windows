@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.133 — 25 déc. 2026
+- Relecture de l’annexe : `701000` et `751000` ne sont plus reportés vers `462000` ni `707000`. Une nouvelle saisie sur ces comptes, lorsqu’ils portent encore le sens legacy, est refusée. Les fonds d’un projet de développement vont aux comptes `162` à `164` et `462` à `464` ; les autres ressources sont des produits selon leur nature.
+- Les positions techniques `478100` et `478200` restent celles des nouvelles pièces de change. `478600` et `479700` ne sont pas des positions de change dans l’annexe.
+- Caisse `531000` → `571000` et mobile money `571000` → `552000` sont confirmés par les libellés de l’annexe.
+- Les écritures déjà postées restent intactes. Web. Part de la 0.1.132. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
 ### 0.1.132 — 25 déc. 2026
 - Le plan seed et les libellés suivent l’arbre officiel SYCEBNL de l’Acte uniforme. Un sous-compte peut seulement prolonger un compte de cette liste. Les numéros libres sont refusés à la création et à la modification.
 - Un compte déjà posté dont le sens s’écarte de l’officiel reste lisible. Les écritures déjà postées ne sont pas réécrites. Une nouvelle saisie est reportée sur le compte officiel correspondant, dans le livre d’exercice et le livre réel.
@@ -782,6 +788,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.104 — 25 déc. 2026
+- Même correction des correspondances que le web 0.1.133 : pas de report de `701000` vers `462000`, ni de `751000` vers `707000`, ni des positions `478100` / `478200` vers `478600` / `479700`.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.103 — 25 déc. 2026
 - Même verrou et même harmonisation du plan SYCEBNL que le web 0.1.132. Une nouvelle saisie locale est reportée vers le compte officiel. Les écritures déjà postées restent lisibles.
 - Sources seulement. Installateur non publié. `main` n’est pas fusionné.
@@ -928,6 +938,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.104 — 25 déc. 2026
+- Même correction des correspondances que le web 0.1.133 : pas de report de `701000` vers `462000`, ni de `751000` vers `707000`, ni des positions `478100` / `478200` vers `478600` / `479700`.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.103 — 25 déc. 2026
 - Même verrou et même harmonisation du plan SYCEBNL que le web 0.1.132. Une nouvelle saisie locale est reportée vers le compte officiel. Les écritures déjà postées restent lisibles.

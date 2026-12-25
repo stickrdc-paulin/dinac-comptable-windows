@@ -152,16 +152,16 @@
       "autorise_saisie": true
     },
     {
-      "numero": "478600",
-      "libelle": "Différences d’évaluation sur instruments de trésorerie",
+      "numero": "478100",
+      "libelle": "Position de change — USD",
       "classe": 4,
       "type_compte": "actif",
       "sens_solde": "debiteur",
       "autorise_saisie": true
     },
     {
-      "numero": "479700",
-      "libelle": "Différences d’évaluation sur instruments de trésorerie",
+      "numero": "478200",
+      "libelle": "Position de change — CDF",
       "classe": 4,
       "type_compte": "passif",
       "sens_solde": "crediteur",

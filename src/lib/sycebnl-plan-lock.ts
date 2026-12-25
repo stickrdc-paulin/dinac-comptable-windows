@@ -41,8 +41,9 @@ export const COMPTE_CAISSE_OFFICIEL = "571000";
 export const COMPTE_CAISSE_SUBSTITUTION = "571100";
 export const COMPTE_MOBILE_OFFICIEL = "552000";
 export const COMPTE_BANQUE_OFFICIEL = "521000";
-export const COMPTE_POSITION_USD = "478600";
-export const COMPTE_POSITION_CDF = "479700";
+/** Positions techniques DINAC. L’annexe ne définit aucun compte de position de change. */
+export const COMPTE_POSITION_USD = "478100";
+export const COMPTE_POSITION_CDF = "478200";
 export const COMPTE_POSITION_USD_LEGACY = "478100";
 export const COMPTE_POSITION_CDF_LEGACY = "478200";
 
@@ -204,26 +205,18 @@ const ECARTS_SENS: EcartSens[] = [
     motif: "651 = pertes sur créances ; les charges diverses sont au compte 658",
   },
   {
-    numero: "478100",
-    officiel: COMPTE_POSITION_USD,
-    motif: "4781 = diminution des créances d’exploitation ; la position USD suit 4786",
-  },
-  {
-    numero: "478200",
-    officiel: COMPTE_POSITION_CDF,
-    motif: "4782 = diminution des créances financières ; la position CDF suit 4797",
-  },
-  {
     numero: "701000",
     testLibelle: (l) => /subvention|legacy|migrer/.test(l) || l.length === 0,
-    officiel: "462000",
-    motif: "701 = cotisations des adhérents ; les fonds d’administration projet sont au compte 462",
+    officiel: "",
+    motif:
+      "701 = Cotisations des adhérents. Un projet de développement crédite 162 à 164 pour les fonds affectés aux investissements et 462 à 464 pour les fonds d’administration. 462 seul n’est pas le compte des subventions. Une subvention d’exploitation hors fonds de projet va au compte 71.",
   },
   {
     numero: "751000",
     testLibelle: (l) => /autre|ressource|legacy|preferer/.test(l) || l.length === 0,
-    officiel: "707000",
-    motif: "751 = profits sur créances ; les produits accessoires sont au compte 707",
+    officiel: "",
+    motif:
+      "751 = Profits sur créances Adhérents, clients-usagers, et autres débiteurs. L’annexe ne définit pas de compte « autres ressources » : les autres ressources sont comptabilisées en produits selon leur nature. 707 = Produits accessoires ne remplit pas ce rôle.",
   },
   {
     numero: "166000",
@@ -370,20 +363,6 @@ export const COMPTES_OFFICIELS_REMPLACEMENT: Array<{
     sens_solde: "crediteur",
   },
   {
-    numero: "478600",
-    libelle: "Différences d’évaluation sur instruments de trésorerie",
-    classe: 4,
-    type_compte: "actif",
-    sens_solde: "debiteur",
-  },
-  {
-    numero: "479700",
-    libelle: "Différences d’évaluation sur instruments de trésorerie",
-    classe: 4,
-    type_compte: "passif",
-    sens_solde: "crediteur",
-  },
-  {
     numero: "552000",
     libelle: "Monnaie électronique - téléphone portable",
     classe: 5,
@@ -424,20 +403,6 @@ export const COMPTES_OFFICIELS_REMPLACEMENT: Array<{
     classe: 6,
     type_compte: "charge",
     sens_solde: "debiteur",
-  },
-  {
-    numero: "462000",
-    libelle: "Bailleurs - projet de développement, Fonds d’administration",
-    classe: 4,
-    type_compte: "passif",
-    sens_solde: "crediteur",
-  },
-  {
-    numero: "707000",
-    libelle: "Produits accessoires",
-    classe: 7,
-    type_compte: "produit",
-    sens_solde: "crediteur",
   },
   {
     numero: "521000",

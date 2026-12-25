@@ -256,11 +256,11 @@ END;
 $$;
 
 INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
-SELECT '478600', 'Différences d’évaluation sur instruments de trésorerie', 4, 'actif', 'debiteur', NULL, TRUE, TRUE, TRUE
-WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478600');
+SELECT '478100', 'Position de change — USD', 4, 'actif', 'debiteur', 'USD', TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478100');
 INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
-SELECT '479700', 'Différences d’évaluation sur instruments de trésorerie', 4, 'passif', 'crediteur', NULL, TRUE, TRUE, TRUE
-WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '479700');
+SELECT '478200', 'Position de change — CDF', 4, 'passif', 'crediteur', 'CDF', TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478200');
 INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
 SELECT '676000', 'Pertes de change financières', 6, 'charge', 'debiteur', NULL, TRUE, TRUE, TRUE
 WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '676000');

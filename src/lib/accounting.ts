@@ -507,7 +507,13 @@ export async function createEcritureEquilibree(input: {
         const raw = peek.rows[0];
         if (!raw) throw new Error("COMPTE_HORS_PLAN");
         const officiel = await resoudreCompteNouvelleSaisie(raw, q);
-        if (!officiel) throw new Error("COMPTE_OFFICIEL_MANQUANT");
+        if (!officiel) {
+          const ecart = correspondanceCompteEcarte(raw);
+          if (ecart && !ecart.officiel && ecart.motif) {
+            throw new Error(`COMPTE_SANS_CORRESPONDANT:${ecart.motif}`);
+          }
+          throw new Error("COMPTE_OFFICIEL_MANQUANT");
+        }
         if (officiel.id !== raw.id) {
           lignesResolues[i] = { ...lignesResolues[i], compteId: officiel.id };
         }
@@ -554,6 +560,9 @@ export async function createEcritureEquilibree(input: {
       }
       if (!conserverHistorique) {
         const ecart = correspondanceCompteEcarte(c);
+        if (ecart && !ecart.officiel && ecart.motif) {
+          throw new Error(`COMPTE_SANS_CORRESPONDANT:${ecart.motif}`);
+        }
         if (ecart || !compteDansArbreOfficiel(c.numero)) {
           throw new Error("COMPTE_HORS_ARBRE");
         }

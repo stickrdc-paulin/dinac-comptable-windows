@@ -2,8 +2,9 @@
  * Ouverture automatique des positions 478 sur une dépense ou un règlement
  * dont la devise n’est pas celle de la trésorerie ou des fonds projet.
  * Taux admin déjà en vigueur. Pas de conversion silencieuse : chaque devise
- * native reste équilibrée par les lignes 478600 / 479700
- * (les anciennes positions 478100 / 478200 restent reconnues).
+ * native reste équilibrée par les lignes 478100 / 478200.
+ * L’annexe ne définit aucun compte officiel de position de change.
+ * 478600 et 479700 restent reconnus s’ils figurent déjà sur une pièce.
  */
 
 import {

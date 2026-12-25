@@ -95,17 +95,15 @@ const ECARTS_SENS = [
     test: (l) => /autre|emploi|charge/.test(l) || l.length === 0,
     officiel: "658000",
   },
-  { numero: "478100", officiel: "478600" },
-  { numero: "478200", officiel: "479700" },
   {
     numero: "701000",
     test: (l) => /subvention|legacy|migrer/.test(l) || l.length === 0,
-    officiel: "462000",
+    officiel: "",
   },
   {
     numero: "751000",
     test: (l) => /autre|ressource|legacy|preferer/.test(l) || l.length === 0,
-    officiel: "707000",
+    officiel: "",
   },
   { numero: "166000", officiel: "188000" },
   { numero: "16500", officiel: "165000" },
@@ -159,16 +157,12 @@ const COMPTES_OFFICIELS_REMPLACEMENT = [
   { numero: "422000", libelle: "Personnel, rémunérations dues", classe: 4, type_compte: "passif", sens_solde: "crediteur" },
   { numero: "469200", libelle: "Bailleurs -Fonds d’administration à recevoir", classe: 4, type_compte: "actif", sens_solde: "debiteur" },
   { numero: "471000", libelle: "Débiteurs et créditeurs divers", classe: 4, type_compte: "passif", sens_solde: "crediteur" },
-  { numero: "478600", libelle: "Différences d’évaluation sur instruments de trésorerie", classe: 4, type_compte: "actif", sens_solde: "debiteur" },
-  { numero: "479700", libelle: "Différences d’évaluation sur instruments de trésorerie", classe: 4, type_compte: "passif", sens_solde: "crediteur" },
   { numero: "552000", libelle: "Monnaie électronique - téléphone portable", classe: 5, type_compte: "actif", sens_solde: "debiteur" },
   { numero: "571000", libelle: "Caisse en monnaie nationale", classe: 5, type_compte: "actif", sens_solde: "debiteur" },
   { numero: "571100", libelle: "Caisse en monnaie nationale", classe: 5, type_compte: "actif", sens_solde: "debiteur" },
   { numero: "638000", libelle: "Autres charges externes", classe: 6, type_compte: "charge", sens_solde: "debiteur" },
   { numero: "658000", libelle: "Charges diverses", classe: 6, type_compte: "charge", sens_solde: "debiteur" },
   { numero: "661000", libelle: "Rémunérations directes versées au personnel national", classe: 6, type_compte: "charge", sens_solde: "debiteur" },
-  { numero: "462000", libelle: "Bailleurs - projet de développement, Fonds d’administration", classe: 4, type_compte: "passif", sens_solde: "crediteur" },
-  { numero: "707000", libelle: "Produits accessoires", classe: 7, type_compte: "produit", sens_solde: "crediteur" },
   { numero: "521000", libelle: "Banques locales", classe: 5, type_compte: "actif", sens_solde: "debiteur" },
 ];
 
@@ -212,7 +206,8 @@ function remapperLignesNouvelleSaisie(lignes, comptes) {
     if (!compte) return l;
     const cible = numeroPourNouvelleSaisie(compte, comptes);
     if (cible === digits(compte.numero)) {
-      if (!compteDansArbreOfficiel(compte.numero) && correspondanceCompteEcarte(compte)) {
+      const corr = correspondanceCompteEcarte(compte);
+      if (corr && !corr.officiel) {
         throw new Error("COMPTE_HORS_ARBRE");
       }
       if (!compteDansArbreOfficiel(compte.numero)) {

@@ -518,10 +518,8 @@ export function EcrituresClient({
   }, [comptes, journalCode, porteSaisie]);
   const idCompteNumero = (numero: string) =>
     comptes.find((c) => c.numero === numero)?.id || "";
-  const idPositionUsd = () =>
-    idCompteNumero("478600") || idCompteNumero("478100");
-  const idPositionCdf = () =>
-    idCompteNumero("479700") || idCompteNumero("478200");
+  const idPositionUsd = () => idCompteNumero("478100");
+  const idPositionCdf = () => idCompteNumero("478200");
   const compteContrepartie =
     comptes.find((c) => c.id === (achatCredit ? compteCreditId : compteReglementId)) || null;
   const paiementSalaire =
@@ -1949,14 +1947,15 @@ export function EcrituresClient({
             <details>
               <summary>Rappel SYCEBNL</summary>
               <p>
-                Fonds bailleur (App. 8) : débit banque <strong>521000</strong>{" "}
-                / caisse <strong>531000</strong>, crédit{" "}
-                <strong>162000</strong> (investissements) +{" "}
-                <strong>462000</strong> (administration) ; à l’emploi des
-                charges, neutralisation auto <strong>462 → 702</strong>.
-                Autres : <strong>161000</strong> (prêt),{" "}
-                <strong>101000</strong> (fonds propres),{" "}
-                <strong>707000</strong> (accessoires).
+                Fonds bailleur d’un projet de développement : débit banque{" "}
+                <strong>521000</strong> / caisse <strong>571000</strong>, crédit{" "}
+                <strong>162000</strong> à <strong>164000</strong>{" "}
+                (investissements) et <strong>462000</strong> à{" "}
+                <strong>464000</strong> (administration) ; à l’emploi des
+                charges, <strong>462 → 702</strong>. Les autres ressources
+                sont des produits selon leur nature. <strong>701000</strong>{" "}
+                est le compte des cotisations, <strong>751000</strong> celui
+                des profits sur créances.
               </p>
             </details>
           </div>
@@ -2467,7 +2466,7 @@ export function EcrituresClient({
               <legend>Change USD ↔ CDF</legend>
               <p className="saisie-aide">
                 Conversion dans ce journal : une pièce, trésorerie,
-                positions 478600 / 479700. Taux admin achat / vente.
+                positions 478100 / 478200. Taux admin achat / vente.
               </p>
               <div className="saisie-grid saisie-grid-3">
               <label>
@@ -2907,7 +2906,7 @@ export function EcrituresClient({
               ) : null}
               {changeOuvertAuto ? (
                 <p className="muted" data-testid="change-ouvert-auto">
-                  Change ouvert automatiquement : positions 478600 / 479700 au
+                  Change ouvert automatiquement : positions 478100 / 478200 au
                   taux {paiementSalaire ? "de vente USD" : "direction"}{" "}
                   {paiementSalaire ? tauxVenteUsd : tauxDirectionUsd} FC / 1 USD.
                   {paiementSalaire

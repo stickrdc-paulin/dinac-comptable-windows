@@ -156,7 +156,7 @@ function messageFondsProjetInsuffisants(d) {
     `déjà utilisés ${roundMoney(d.fondsUtilises - d.pieceUtilises).toFixed(2)} ${devise}, ` +
     `cette pièce +${Number(d.pieceUtilises).toFixed(2)} ${devise} ` +
     `(manque ${Number(d.manque).toFixed(2)} ${devise}). ` +
-    `Saisir d’abord un reçu de fonds (ex. D banque/caisse · C 101000 / 162000 / 462000 / 701000) avec l’axe projet.`
+    `Saisir d’abord un reçu de fonds (ex. D banque/caisse · C 101000 / 162000 / 462000) avec l’axe projet.`
   );
 }
 
