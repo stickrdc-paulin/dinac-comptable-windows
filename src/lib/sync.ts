@@ -161,6 +161,8 @@ export async function pullEcritures(sinceIso: string | null) {
   let sql = `SELECT e.id, e.exercice_id, e.journal_id, j.code AS journal_code,
                     e.numero, e.date_ecriture::text, e.piece, e.libelle, e.validee,
                     COALESCE(e.ecriture_change, FALSE) AS ecriture_change,
+                    e.piece_justifiee_absence, e.motif_absence_piece,
+                    e.piece_jointe_nom, e.piece_jointe_chemin,
                     e.cree_par, e.cree_le
              FROM ecritures e
              JOIN journaux j ON j.id = e.journal_id`;
@@ -181,6 +183,10 @@ export async function pullEcritures(sinceIso: string | null) {
       libelle: string;
       validee: boolean;
       ecriture_change: boolean;
+      piece_justifiee_absence: boolean;
+      motif_absence_piece: string | null;
+      piece_jointe_nom: string | null;
+      piece_jointe_chemin: string | null;
       cree_par: string;
       cree_le: string;
     }>(sql, params)

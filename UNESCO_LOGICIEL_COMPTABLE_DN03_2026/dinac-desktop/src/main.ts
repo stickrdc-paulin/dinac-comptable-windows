@@ -799,6 +799,7 @@ function renderLogin() {
           (a) =>
             `<button type="button" class="demo-account-btn" data-login="${esc(a.login)}" data-pass="${esc(a.password)}">
               <strong>${esc(a.login)}</strong>
+              <span>${esc(a.password)}</span>
               <em>${esc(a.label)}</em>
             </button>`
         ).join("")}
@@ -876,6 +877,7 @@ function renderLogin() {
       }
       user = res.utilisateur;
       chargerDroitsLocaux();
+      await refreshConnectivity();
       await loadJournauxDroits(true);
       await doSync(true);
       startSyncLoop((await window.dinac.getConfig()).syncIntervalSec);
@@ -947,8 +949,16 @@ function moduleBody(): string {
     const b = et.bilan;
     const ex = exerciceCourant();
     const pjOk = (s.ecritures || []).filter(
-      (e: { piece?: string; piece_jointe_nom?: string; motif_absence_piece?: string }) =>
-        e.piece || e.piece_jointe_nom || e.motif_absence_piece
+      (e: {
+        piece?: string;
+        piece_jointe_nom?: string;
+        motif_absence_piece?: string;
+        piece_justifiee_absence?: boolean;
+      }) =>
+        e.piece ||
+        e.piece_jointe_nom ||
+        e.motif_absence_piece ||
+        e.piece_justifiee_absence
     ).length;
     return `<h2>Accueil · tableau de bord SYCEBNL</h2>
       <p class="page-sub">Référentiel <strong>OHADA SYCEBNL</strong>${profil?.regime ? ` · régime ${esc(profil.regime.toUpperCase())}` : ""}${profil?.type_entite ? ` · ${esc(profil.type_entite.replace(/_/g, " "))}` : ""} · ${esc(profil?.libelle || "DINAC")}.</p>
@@ -5263,6 +5273,7 @@ function watchDeepLinks() {
         expireLe = data.expire_le || null;
         error = "";
         message = "Connexion Gmail réussie.";
+        await refreshConnectivity();
         await doSync(true);
         startSyncLoop((await window.dinac.getConfig()).syncIntervalSec);
         render();

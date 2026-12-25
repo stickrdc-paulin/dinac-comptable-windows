@@ -1943,6 +1943,7 @@ function renderLogin() {
           (a) =>
             `<button type="button" class="demo-account-btn" data-login="${esc(a.login)}" data-pass="${esc(a.password)}">
               <strong>${esc(a.login)}</strong>
+              <span>${esc(a.password)}</span>
               <em>${esc(a.label)}</em>
             </button>`
         ).join("")}

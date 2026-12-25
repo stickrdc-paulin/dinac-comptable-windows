@@ -9,7 +9,7 @@ export type DemoAccount = {
   label: string;
 };
 
-/** Valeurs du seed local. Le login démo n’affiche aucun mot de passe. */
+/** Valeurs du seed local. Le login démo affiche ces mots de passe, jamais ceux du live. */
 export const DEMO_ACCOUNTS: DemoAccount[] = [
   {
     login: "admin",

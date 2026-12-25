@@ -73,17 +73,17 @@ npm run dev
 
 Ouvrir : [http://127.0.0.1:3000](http://127.0.0.1:3000)
 
-### Comptes de démo (à changer en production)
+### Identifiants de démo (à changer en production)
 
-L’écran de connexion liste les logins démo et préremplit le formulaire au clic. Aucun mot de passe n’est affiché.
+L’écran de connexion affiche les logins et les mots de passe démo du seed local. Un clic préremplit le formulaire. Aucun mot de passe du live n’est affiché.
 
-| Login | Rôle |
-| --- | --- |
-| `admin` | administrateur (Ordonnateur) |
-| `validateur` | validateur |
-| `saisie1` | saisie (Préparateur) |
-| `tresorerie` | tresorerie (Vérificateur) |
-| `lecture` | consultation (Lecteur) |
+| Login | Mot de passe local | Rôle |
+| --- | --- | --- |
+| `admin` | `DinacAdmin2026!` | administrateur (Ordonnateur) |
+| `validateur` | `DinacValid2026!` | validateur |
+| `saisie1` | `DinacSaisie2026!` | saisie (Préparateur) |
+| `tresorerie` | `DinacTreso2026!` | tresorerie (Vérificateur) |
+| `lecture` | `DinacLecture2026!` | consultation (Lecteur) |
 
 Configuration DB : fichier `.env.local` (voir `.env.example`).
 

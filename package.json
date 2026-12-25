@@ -1,6 +1,6 @@
 {
   "name": "dinac-comptable",
-  "version": "0.1.144",
+  "version": "0.1.145",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -28,6 +28,7 @@
     "test:piece-journal": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/piece-journal.test.mjs",
     "test:demo-accounts": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/demo-accounts.test.mjs",
     "test:api-locale": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/api-locale.test.mjs",
+    "test:cors-origine": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/cors-origine.test.mjs",
     "test:tri-tableau": "node --test src/lib/tri-tableau.test.mjs",
     "test:lettrage-auto": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/lettrage-auto.test.mjs",
     "test:relances": "node --import ./scripts/register-ts-resolve.mjs --test src/lib/relances-tiers.test.mjs src/lib/relances-suivi.test.mjs",

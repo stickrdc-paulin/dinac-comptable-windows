@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.145 — 25 déc. 2026
+- Le login démo réaffiche les logins et les mots de passe du seed local. Aucun mot de passe du live n’est montré.
+- L’API locale accepte l’origine Android Vite `127.0.0.1`.
+- La synchronisation envoie le motif d’absence et le fichier joint de chaque écriture.
+- Web. Part de la 0.1.144. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les essais restent dans le livre d’exercice local.
+
 ### 0.1.144 — 25 déc. 2026
 - Le login démo n’affiche plus de mot de passe. Un clic préremplit le compte local.
 - La colonne Pièce des journaux montre le n° saisi, le fichier joint, ou le journal et le numéro d’écriture lorsque la pièce existe.
@@ -854,6 +860,11 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.115 — 25 déc. 2026
+- Le login démo réaffiche les logins et les mots de passe du seed local. Aucun mot de passe du live n’est montré.
+- Le tableau de bord compte les écritures qui ont une pièce, un fichier ou un motif d’absence.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.114 — 25 déc. 2026
 - En local, l’écran dit « Connecté au serveur local ». Le premier démarrage non empaqueté pointe vers le serveur local.
 - Le login démo n’affiche plus de mot de passe. La colonne Pièce des journaux reste renseignée lorsque la pièce existe.
@@ -1045,6 +1056,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.115 — 25 déc. 2026
+- Le login démo réaffiche les logins et les mots de passe du seed local. Aucun mot de passe du live n’est montré.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.114 — 25 déc. 2026
 - En local, l’écran dit « Connecté au serveur local ». Le premier démarrage sur le serveur Vite local pointe vers l’API locale.
