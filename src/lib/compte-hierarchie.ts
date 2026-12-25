@@ -102,12 +102,16 @@ export function libelleDevisesCompte(c: {
   return "USD + CDF";
 }
 
-/** Libellé de choix : numéro et nom, sans coller une devise au compte. */
+/** Libellé de choix : nom officiel, puis numéro, sans coller une devise au compte. */
 export function libelleCompteChoix(c: {
   numero: string;
   libelle: string;
 }): string {
-  return `${String(c.numero || "").trim()} — ${String(c.libelle || "").trim()}`;
+  const libelle = String(c.libelle || "").trim();
+  const numero = String(c.numero || "").trim();
+  if (!libelle) return numero;
+  if (!numero) return libelle;
+  return `${libelle} — ${numero}`;
 }
 
 /** Devise effective d’une ligne (priorité ligne, sinon compte, défaut CDF). */

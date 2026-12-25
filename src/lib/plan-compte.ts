@@ -37,15 +37,33 @@ export function comptePasseFiltreListe(
   }
 }
 
-export function trouverCompteAtteindre<T extends { numero: string }>(
-  comptes: T[],
-  saisie: string
-): T | null {
+export function trouverCompteAtteindre<
+  T extends { numero: string; libelle?: string },
+>(comptes: T[], saisie: string): T | null {
   const q = saisie.trim();
   if (!q) return null;
   const exact = comptes.find((c) => c.numero === q);
   if (exact) return exact;
-  return comptes.find((c) => c.numero.startsWith(q)) || null;
+  const forme = q.match(/^(.*) — (\S+)$/);
+  if (forme) {
+    const parFin = comptes.find((c) => c.numero === forme[2]);
+    if (parFin) return parFin;
+    const parDebut = comptes.find((c) => c.numero === forme[1]);
+    if (parDebut) return parDebut;
+  }
+  const qn = q.toLowerCase();
+  const parLibelle = comptes.filter(
+    (c) => String(c.libelle || "").trim().toLowerCase() === qn
+  );
+  if (parLibelle.length === 1) return parLibelle[0];
+  const prefixe = comptes.find((c) => c.numero.startsWith(q));
+  if (prefixe) return prefixe;
+  const inclus = comptes.filter((c) =>
+    String(c.libelle || "")
+      .toLowerCase()
+      .includes(qn)
+  );
+  return inclus[0] || null;
 }
 
 export type SensFichePlan = "precedent" | "suivant";
@@ -75,8 +93,9 @@ export function natureCompte(numero: string, classe: number, typeCompte?: string
   if (n.startsWith("40") || n.startsWith("481")) return "Fournisseur";
   if (n.startsWith("41")) return "Client";
   if (n.startsWith("42")) return "Personnel";
-  if (n.startsWith("52")) return "Banque";
-  if (n.startsWith("53") || n.startsWith("57")) return "Caisse";
+  if (n.startsWith("52") || n.startsWith("53") || n.startsWith("54")) return "Banque";
+  if (n.startsWith("55")) return "Mobile money";
+  if (n.startsWith("57")) return "Caisse";
   if (classe === 6) return "Charge";
   if (classe === 7) return "Produit";
   if (classe === 1) return "Ressources";

@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import {
   buildLignesChange,
   buildLignesSommeUnique,
+  isBalancedContrevaleurCdf,
   isBalancedNatifParDevise,
 } from "./currency.ts";
 
@@ -59,40 +60,40 @@ describe("saisie sans conversion auto", () => {
 describe("écriture de change", () => {
   const ids = {
     compteTresoId: "bq",
-    compteChangeUsdId: "478100",
-    compteChangeCdfId: "478200",
-    compteGainId: "776000",
-    comptePerteId: "676000",
-    tauxAchatUsd: 2300,
-    tauxVenteUsd: 2280,
+    tauxDirectionUsd: 2300,
   };
 
-  it("USD → CDF : une pièce, 4 lignes, natif équilibré", () => {
+  it("USD → CDF : deux lignes de trésorerie, équilibre en contrevaleur", () => {
     const built = buildLignesChange({
       ...ids,
       sens: "USD_VERS_CDF",
       montantSource: 100,
     });
-    assert.equal(built.lignes.length, 4);
+    assert.equal(built.lignes.length, 2);
     assert.equal(built.montantCdf, 230000);
+    assert.equal(built.ecartCdf, 0);
+    assert.equal(built.tauxApplique, 2300);
     assert.equal(built.lignes[0].credit, 100);
     assert.equal(built.lignes[0].devise, "USD");
     assert.equal(built.lignes[1].debit, 230000);
     assert.equal(built.lignes[1].devise, "CDF");
-    assert.equal(isBalancedNatifParDevise(built.lignes), true);
+    assert.equal(
+      built.lignes.some((l) => l.compteId === "478100" || l.compteId === "478200"),
+      false
+    );
+    assert.equal(isBalancedNatifParDevise(built.lignes), false);
+    assert.equal(isBalancedContrevaleurCdf(built.lignes), true);
   });
 
-  it("CDF → USD : 5e ligne 776 si écart vente vs contrevaleur achat", () => {
+  it("CDF → USD : même cours du jour, sans position", () => {
     const built = buildLignesChange({
       ...ids,
       sens: "CDF_VERS_USD",
-      montantSource: 228000,
+      montantSource: 230000,
     });
     assert.equal(built.montantUsd, 100);
-    assert.ok(built.lignes.length >= 4);
-    assert.equal(isBalancedNatifParDevise(built.lignes), true);
-    const gain = built.lignes.find((l) => l.compteId === "776000");
-    assert.ok(gain, "écart vente/achat → gain 776");
-    assert.equal(gain.credit, 2000);
+    assert.equal(built.lignes.length, 2);
+    assert.equal(built.ecartCdf, 0);
+    assert.equal(isBalancedNatifParDevise(built.lignes), false);
   });
 });

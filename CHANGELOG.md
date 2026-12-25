@@ -13,6 +13,104 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.148 — 25 déc. 2026
+- Les comptes officiels OHADA SYCEBNL s’installent d’office dans le livre d’exercice et dans le livre réel, sans écriture et sans reprendre les données d’un livre dans l’autre.
+- Un compte officiel ne peut être ni modifié ni supprimé. Un nouveau compte peut seulement prolonger un compte officiel.
+- Les prolongements déjà retenus pour la saisie, dont `521000`, `571000`, `552000` et `162000`, restent ouverts s’ils manquent.
+- Web seulement. Part de la 0.1.147. `main` n’est pas fusionné. Windows et Android ne sont pas publiés.
+
+### 0.1.147 — 25 déc. 2026
+- Le plan officiel SYCEBNL est chargé avec le code, sans chemin du poste de compilation. Les pages qui lisent le plan, dont Plan comptable, peuvent s’ouvrir après un déploiement Linux.
+- Web seulement. Part de la 0.1.146. `main` n’est pas fusionné. Rien n’est déployé dans ce passage.
+
+### 0.1.146 — 25 déc. 2026
+- Un avenant d’essai peut être proposé dans le livre d’exercice. L’engagement de la ligne reste visible, en USD puis en CDF.
+- Web. Part de la 0.1.145. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les essais restent dans le livre d’exercice local.
+
+### 0.1.145 — 25 déc. 2026
+- Le login démo réaffiche les logins et les mots de passe du seed local. Aucun mot de passe du live n’est montré.
+- L’API locale accepte l’origine Android Vite `127.0.0.1`.
+- La synchronisation envoie le motif d’absence et le fichier joint de chaque écriture.
+- Web. Part de la 0.1.144. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les essais restent dans le livre d’exercice local.
+
+### 0.1.144 — 25 déc. 2026
+- Le login démo n’affiche plus de mot de passe. Un clic préremplit le compte local.
+- La colonne Pièce des journaux montre le n° saisi, le fichier joint, ou le journal et le numéro d’écriture lorsque la pièce existe.
+- Web. Part de la 0.1.143. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les essais restent dans le livre d’exercice local.
+
+### 0.1.143 — 25 déc. 2026
+- La pièce de change s’affiche équilibrée lorsque le bilan légal en francs est juste. Les quantités natives USD et CDF restent visibles.
+- Les exports CSV écrivent 0,00, jamais 0.
+- L’avenant de dépense montre l’engagement en USD puis en CDF.
+- `/api/tresorerie/soldes` sépare le solde USD et le solde CDF. Les deux devises ne sont plus additionnées.
+- La synchronisation envoie le cours `taux_cdf` de chaque ligne. Windows et Android calculent alors le bilan légal en francs avec ce cours.
+- Web. Part de la 0.1.142. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les essais restent dans le livre d’exercice local.
+
+### 0.1.142 — 25 déc. 2026
+- Les deux bilans observables USD et CDF restent visibles, USD en premier. Le bilan légal en francs montre d’abord la devise d’origine, puis la contrevaleur.
+- L’export actuel du bilan est conservé. Un export complet se fait en CDF, en USD, ou les deux. L’export USD ne remplace pas le bilan légal.
+- L’engagement budgétaire se lit en USD et en CDF. La réconciliation range la caisse en 571 et le mobile money en 552.
+- La clôture de projet traite 162 à 164 et 462 à 464. Le choix des fonds non utilisés est réservé à l’ordonnateur.
+- Un virement ou une conversion de trésorerie seule reste sur la ligne budgétaire du projet. La quote-part 462/463/464 vers 702 reste sur la ligne de fonds d’administration.
+- Web. Part de la 0.1.141. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites. Les essais de cette version ont été faits dans le livre d’exercice local seulement.
+
+### 0.1.141 — 25 déc. 2026
+- La liste de choix d’un compte montre chaque nom officiel et son numéro, sans couper la dernière ligne. Un nom officiel long reste lisible dans le champ, avec le numéro.
+- Les comptes retenus et le verrou de l’annexe SYCEBNL ne changent pas.
+- Web. Part de la 0.1.140. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
+### 0.1.140 — 25 déc. 2026
+- Les écrans de plan, de réception de fonds, de conversion et de règlement disent le geste en français clair. Un gestionnaire choisit le compte par son nom officiel. Le libellé officiel et le numéro restent affichés pour le comptable.
+- Les comptes retenus et le verrou de l’annexe SYCEBNL ne changent pas.
+- Web. Part de la 0.1.139. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
+### 0.1.139 — 25 déc. 2026
+- Le règlement en USD d’une créance ou d’une dette isole l’écart entre le cours du jour et le coût historique sur `676000` ou `776000`. `656` et `756` restent fermés.
+- Le verrou de l’annexe SYCEBNL reste en place. Les fonds `162` à `164` et `462` à `464` restent hors de ce règlement.
+- Web. Part de la 0.1.138. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
+### 0.1.138 — 25 déc. 2026
+- La création de compte, la saisie et le change n’admettent que les comptes de l’annexe SYCEBNL et leurs prolongements autorisés. `656` et `756` restent fermés.
+- `676000` et `776000` restent réservés à la clôture des disponibilités et au règlement d’un emprunt ou d’un prêt. Le règlement commercial ne les utilise pas.
+- Web. Part de la 0.1.137. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
+### 0.1.137 — 25 déc. 2026
+- Le règlement d’un emprunt ou d’un prêt en USD isole l’écart entre le cours du jour et le coût historique sur `676000` ou `776000`. Comptes retenus : `181`, `182`, `188`, `271`, `272`.
+- Le règlement commercial des créances et des dettes reste sans `676` ni `776`. `656` et `756` ne sont pas ouverts.
+- Web. Part de la 0.1.136. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
+### 0.1.136 — 25 déc. 2026
+- `478100` et `478200` sont retirés. Une nouvelle saisie sur ces numéros est refusée. Les écritures déjà postées restent lisibles.
+- La pièce de change suit l’Acte uniforme et le chapitre 22 : la trésorerie cède une devise et reçoit l’autre, au cours du jour. La pièce s’équilibre en contrevaleur CDF. Elle n’équilibre pas le CDF natif et l’USD natif séparément.
+- La clôture des devises ajuste les disponibilités contre `676` ou `776`. Les créances et les dettes passent par les écarts de conversion. Une perte latente est provisionnée en `194`.
+- Les réceptions de fonds restent sur `162` à `164` et `462` à `464`.
+- Web. Part de la 0.1.135. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
+### 0.1.135 — 25 déc. 2026
+- Chaque pièce équilibre le CDF natif et l’USD natif. La contrevaleur CDF seule ne suffit plus.
+- Pas de conversion automatique à la saisie. La conversion est une écriture de change séparée, au taux fixé par la direction. Aucun gain ni perte de change.
+- L’Acte uniforme ne fournit aucun compte qui tienne cet équilibre natif. `478100` et `478200` restent pour cela, sans être des comptes de l’annexe. Aucun numéro nouveau.
+- Les réceptions de fonds restent sur `162` à `164` et `462` à `464`. `701000` et `751000` ne reçoivent plus de fonds.
+- Web. Part de la 0.1.134. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
+### 0.1.134 — 25 déc. 2026
+- Les nouvelles réceptions de fonds d’un projet de développement créditant `162` à `164` si investissement et `462` à `464` si fonctionnement, selon la destination. `701000` et `751000` ne reçoivent plus de fonds.
+- Les positions `478100` et `478200` sont retirées du seed. Le change officiel sort une devise de trésorerie et fait entrer l’autre, au cours du jour. L’écart de cours va en `676` ou `776`. Les quantités natives CDF et USD de la trésorerie restent celles réellement détenues. La pièce s’équilibre en contrevaleur CDF.
+- La réévaluation de clôture porte l’écart sur le compte réévalué, contre `676` ou `776`. Les soldes natifs de trésorerie ignorent cette pièce de réévaluation.
+- Le seed et les données de démonstration du livre d’exercice suivent ces comptes. Les écritures déjà postées ne sont pas réécrites. Web. Part de la 0.1.133. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
+### 0.1.133 — 25 déc. 2026
+- Relecture de l’annexe : `701000` et `751000` ne sont plus reportés vers `462000` ni `707000`. Une nouvelle saisie sur ces comptes, lorsqu’ils portent encore le sens legacy, est refusée. Les fonds d’un projet de développement vont aux comptes `162` à `164` et `462` à `464` ; les autres ressources sont des produits selon leur nature.
+- Les positions techniques `478100` et `478200` restent celles des nouvelles pièces de change. `478600` et `479700` ne sont pas des positions de change dans l’annexe.
+- Caisse `531000` → `571000` et mobile money `571000` → `552000` sont confirmés par les libellés de l’annexe.
+- Les écritures déjà postées restent intactes. Web. Part de la 0.1.132. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
+### 0.1.132 — 25 déc. 2026
+- Le plan seed et les libellés suivent l’arbre officiel SYCEBNL de l’Acte uniforme. Un sous-compte peut seulement prolonger un compte de cette liste. Les numéros libres sont refusés à la création et à la modification.
+- Un compte déjà posté dont le sens s’écarte de l’officiel reste lisible. Les écritures déjà postées ne sont pas réécrites. Une nouvelle saisie est reportée sur le compte officiel correspondant, dans le livre d’exercice et le livre réel.
+- Caisse 571, banque 521 et mobile money 552 gardent CDF et USD sur le même numéro. Les positions de change des nouvelles pièces sont 478600 et 479700.
+- Web. Part de la 0.1.131. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
 ### 0.1.131 — 24 déc. 2026
 - La vue des exercices s’applique sur PostgreSQL 13. Le filtre du livre courant isole les jumeaux, y compris lorsque la vue s’exécute avec les droits de son propriétaire.
 - Web. Part de la 0.1.130. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
@@ -776,6 +874,64 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.116 — 25 déc. 2026
+- Le smoke local n’utilise plus un mot de passe live par défaut. Il parle au serveur local.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
+### 0.1.115 — 25 déc. 2026
+- Le login démo réaffiche les logins et les mots de passe du seed local. Aucun mot de passe du live n’est montré.
+- Le tableau de bord compte les écritures qui ont une pièce, un fichier ou un motif d’absence.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
+### 0.1.114 — 25 déc. 2026
+- En local, l’écran dit « Connecté au serveur local ». Le premier démarrage non empaqueté pointe vers le serveur local.
+- Le login démo n’affiche plus de mot de passe. La colonne Pièce des journaux reste renseignée lorsque la pièce existe.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
+### 0.1.113 — 25 déc. 2026
+- Même plan que le web 0.1.143 : CSV en 0,00, engagement visible sur le budget, réconciliation caisse 571 et mobile money 552 déjà présente. Le bilan légal reprend le cours reçu à la synchronisation.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
+### 0.1.112 — 25 déc. 2026
+- Même plan que le web 0.1.142 : bilans observables, bilan légal, export complet, conversion USD/CDF, clôture 163/164/463/464, engagement USD et CDF, caisse 571 et mobile money 552.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
+### 0.1.111 — 25 déc. 2026
+- Même clarté que le web 0.1.140 : le plan, la réception de fonds et le règlement se choisissent par le nom du compte. Le libellé officiel et le numéro restent affichés. Les comptes retenus et le verrou ne changent pas.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
+### 0.1.110 — 25 déc. 2026
+- Même correction que le web 0.1.139 : le règlement d’une créance ou d’une dette en USD isole l’écart de cours sur `676000` ou `776000`. `656` et `756` restent fermés. Le verrou de l’annexe reste en place.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
+### 0.1.109 — 25 déc. 2026
+- Même verrou que le web 0.1.138 : création, saisie et change limités à l’annexe SYCEBNL. `656` et `756` restent fermés. `676000` et `776000` restent réservés à la clôture et au règlement d’emprunt ou de prêt.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
+### 0.1.108 — 25 déc. 2026
+- Même correction que le web 0.1.137 : le règlement d’un emprunt ou d’un prêt en USD isole l’écart de cours sur `676000` ou `776000`. Le règlement commercial reste inchangé.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
+### 0.1.107 — 25 déc. 2026
+- Même correction que le web 0.1.136 : `478100` et `478200` retirés, change et clôture selon l’Acte et le chapitre 22.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
+### 0.1.106 — 25 déc. 2026
+- Même correction que le web 0.1.135 : équilibre natif CDF et USD, change séparé au taux direction, pas de conversion automatique. `478100` et `478200` restent faute de compte officiel pour cet équilibre.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
+### 0.1.105 — 25 déc. 2026
+- Même normalisation que le web 0.1.134 : fonds de projet sur `162` à `164` et `462` à `464`, plus de positions `478100` / `478200`, change sur la trésorerie avec `676` / `776`.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
+### 0.1.104 — 25 déc. 2026
+- Même correction des correspondances que le web 0.1.133 : pas de report de `701000` vers `462000`, ni de `751000` vers `707000`, ni des positions `478100` / `478200` vers `478600` / `479700`.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
+### 0.1.103 — 25 déc. 2026
+- Même verrou et même harmonisation du plan SYCEBNL que le web 0.1.132. Une nouvelle saisie locale est reportée vers le compte officiel. Les écritures déjà postées restent lisibles.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.102 — 24 déc. 2026
 - Même séparation des jumeaux que le web : le compte démo reste en exercice, sans limite de sessions. Un compte réel choisit le jumeau démo ou le jumeau réel.
 - Sources seulement. Installateur non publié. `main` n’est pas fusionné.
@@ -918,6 +1074,63 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.116 — 25 déc. 2026
+- Le smoke Android n’utilise plus un mot de passe live par défaut. Il parle au serveur local.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
+
+### 0.1.115 — 25 déc. 2026
+- Le login démo réaffiche les logins et les mots de passe du seed local. Aucun mot de passe du live n’est montré.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
+
+### 0.1.114 — 25 déc. 2026
+- En local, l’écran dit « Connecté au serveur local ». Le premier démarrage sur le serveur Vite local pointe vers l’API locale.
+- Le login démo n’affiche plus de mot de passe. La colonne Pièce des journaux reste renseignée lorsque la pièce existe.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
+
+### 0.1.113 — 25 déc. 2026
+- Même plan que le web 0.1.143 : tableau complet de réconciliation de trésorerie, engagement visible sur le budget, CSV du référentiel en 0,00. Le bilan légal reprend le cours reçu à la synchronisation. L’URL API saisie est enregistrée avant le contrôle de connexion.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
+
+### 0.1.112 — 25 déc. 2026
+- Même plan que le web 0.1.142 : bilans observables, bilan légal, conversion USD/CDF, clôture 163/164/463/464, engagement USD et CDF, écart de bilan en CDF.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
+
+### 0.1.111 — 25 déc. 2026
+- Même clarté que le web 0.1.140 : le plan, la réception de fonds et le règlement se choisissent par le nom du compte. Le libellé officiel et le numéro restent affichés. Les comptes retenus et le verrou ne changent pas.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
+
+### 0.1.110 — 25 déc. 2026
+- Même correction que le web 0.1.139 : le règlement d’une créance ou d’une dette en USD isole l’écart de cours sur `676000` ou `776000`. `656` et `756` restent fermés. Le verrou de l’annexe reste en place.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
+
+### 0.1.109 — 25 déc. 2026
+- Même verrou que le web 0.1.138 : création, saisie et change limités à l’annexe SYCEBNL. `656` et `756` restent fermés. `676000` et `776000` restent réservés à la clôture et au règlement d’emprunt ou de prêt.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
+
+### 0.1.108 — 25 déc. 2026
+- Même correction que le web 0.1.137 : le règlement d’un emprunt ou d’un prêt en USD isole l’écart de cours sur `676000` ou `776000`. Le règlement commercial reste inchangé.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
+
+### 0.1.107 — 25 déc. 2026
+- Même correction que le web 0.1.136 : `478100` et `478200` retirés, change et clôture selon l’Acte et le chapitre 22.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
+
+### 0.1.106 — 25 déc. 2026
+- Même correction que le web 0.1.135 : équilibre natif CDF et USD, change séparé au taux direction, pas de conversion automatique. `478100` et `478200` restent faute de compte officiel pour cet équilibre.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
+
+### 0.1.105 — 25 déc. 2026
+- Même normalisation que le web 0.1.134 : fonds de projet sur `162` à `164` et `462` à `464`, plus de positions `478100` / `478200`, change sur la trésorerie avec `676` / `776`.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
+
+### 0.1.104 — 25 déc. 2026
+- Même correction des correspondances que le web 0.1.133 : pas de report de `701000` vers `462000`, ni de `751000` vers `707000`, ni des positions `478100` / `478200` vers `478600` / `479700`.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
+
+### 0.1.103 — 25 déc. 2026
+- Même verrou et même harmonisation du plan SYCEBNL que le web 0.1.132. Une nouvelle saisie locale est reportée vers le compte officiel. Les écritures déjà postées restent lisibles.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.102 — 24 déc. 2026
 - Même séparation des jumeaux que le web : le compte démo reste en exercice, sans limite de sessions. Un compte réel choisit le jumeau démo ou le jumeau réel.

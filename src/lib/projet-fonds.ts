@@ -68,7 +68,7 @@ export async function getSoldesFondsParProjets(
        AND c.actif = TRUE
        AND (
          c.classe IN (2, 5, 6)
-         OR c.numero IN ('478100', '478200')
+         OR c.numero IN ('478600', '479700', '478100', '478200')
          OR c.numero ~ '^(401|404|408|41|42|43|44|481)'
          OR (
            c.numero ~ '^(101|161|162|163|164|165|462|463|464|701|751|707)'

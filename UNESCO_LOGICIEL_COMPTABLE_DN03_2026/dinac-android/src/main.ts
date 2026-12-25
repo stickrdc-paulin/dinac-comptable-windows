@@ -30,12 +30,18 @@ import {
   computeBilanSycebnl,
   appliquerComparatifN1,
   buildAnnexesSycebnl,
+  computeRecoTresorerie,
 } from "./sycebnl";
+import {
+  compteDansArbreOfficiel,
+  nouvelleSaisieAutoriseeSurCompte,
+} from "./plan-lock";
 import {
   bindTableSort,
   htmlAuxiliaireLettrage,
   journalLibelleAvecCode,
   journalPourEnregistrement,
+  journalEnregistrementTreso,
   droitsJournauxCharges,
   journalPorteOuvert,
   journauxAutorisesSaisie,
@@ -83,6 +89,11 @@ import {
   type EtatClotureApp,
   type PersonnelApp,
 } from "./cycle-projet";
+import {
+  htmlConversionTreso,
+  lignesConversionTreso,
+  type SensChangeApp,
+} from "./conversion-treso";
 import {
   appliquerPrefillSaisie,
   formulaireDepuisRetard,
@@ -226,6 +237,33 @@ const appEl = document.getElementById("app")!;
 let user: User | null = null;
 let online = false;
 let pending = 0;
+let apiUrlCourante = "";
+
+function serveurLocal(url: string) {
+  return /https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::|\/|$)/i.test(String(url || ""));
+}
+
+function libelleConnexion() {
+  if (!online) return "Hors ligne";
+  return serveurLocal(apiUrlCourante) ? "Connecté au serveur local" : "Connecté au live";
+}
+
+function referencePieceJournal(e: {
+  piece?: string | null;
+  piece_jointe_nom?: string | null;
+  journal_code?: string | null;
+  journal?: string | null;
+  numero?: string | number | null;
+}) {
+  const piece = String(e.piece || "").trim();
+  if (piece) return piece;
+  const jointe = String(e.piece_jointe_nom || "").trim();
+  if (jointe) return jointe;
+  const journal = String(e.journal_code || e.journal || "").trim();
+  const numero = e.numero == null || e.numero === "" ? "" : String(e.numero).trim();
+  if (journal && numero) return `${journal}-${numero}`;
+  return numero;
+}
 let message = "";
 let error = "";
 let moduleId: ModuleId = "accueil";
@@ -365,19 +403,38 @@ function comptePasseListePlan(actif: boolean | undefined, filtre: "tous" | "acti
 
 function idCompteDepuisSaisie(valeur: string) {
   const q = String(valeur || "").trim();
-  const comptes = (snap?.comptes || []) as { id: string; numero: string }[];
-  return comptes.find((c) => c.id === q)?.id || comptes.find((c) => c.numero === q)?.id || "";
+  const comptes = (snap?.comptes || []) as { id: string; numero: string; libelle?: string }[];
+  const parId = comptes.find((c) => c.id === q);
+  if (parId) return parId.id;
+  const parNumero = comptes.find((c) => c.numero === q);
+  if (parNumero) return parNumero.id;
+  const forme = q.match(/^(.*) — (\S+)$/);
+  if (forme) {
+    const parFin = comptes.find((c) => c.numero === forme[2]);
+    if (parFin) return parFin.id;
+    const parDebut = comptes.find((c) => c.numero === forme[1]);
+    if (parDebut) return parDebut.id;
+  }
+  const qn = q.toLowerCase();
+  const parLibelle = comptes.filter((c) => String(c.libelle || "").trim().toLowerCase() === qn);
+  return parLibelle.length === 1 ? parLibelle[0].id : "";
 }
 
 function datalistNumerosComptes(id: string, porte = "", filtreAchat: "" | "debit" | "credit" = "") {
   const opts = ((snap?.comptes || []) as { numero: string; libelle: string; classe?: number; actif?: boolean; autorise_saisie?: boolean }[])
     .filter((c) => c.actif !== false && c.autorise_saisie !== false)
+    .filter(
+      (c) =>
+        nouvelleSaisieAutoriseeSurCompte(c) &&
+        compteDansArbreOfficiel(c.numero) &&
+        !/^(676|776)/.test(String(c.numero || ""))
+    )
     .filter((c) => {
       if (filtreAchat === "debit") return compteChargeOuImmoAchat(c);
       if (filtreAchat === "credit") return compteFournisseurAchat(c);
       return !porte || porte === "ACHAT" || compteAutorisePorte(c, porte);
     })
-    .map((c) => `<option value="${esc(c.numero)}">${esc(c.libelle)}</option>`)
+    .map((c) => `<option value="${esc(c.libelle)} — ${esc(c.numero)}">${esc(c.numero)}</option>`)
     .join("");
   return `<datalist id="${id}">${opts}</datalist>`;
 }
@@ -422,8 +479,9 @@ function natureCompte(numero: string, classe: number, typeCompte?: string) {
   if (n.startsWith("40") || n.startsWith("481")) return "Fournisseur";
   if (n.startsWith("41")) return "Client";
   if (n.startsWith("42")) return "Personnel";
-  if (n.startsWith("52")) return "Banque";
-  if (n.startsWith("53") || n.startsWith("57")) return "Caisse";
+  if (n.startsWith("52") || n.startsWith("53") || n.startsWith("54")) return "Banque";
+  if (n.startsWith("55")) return "Mobile money";
+  if (n.startsWith("57")) return "Caisse";
   if (classe === 6) return "Charge";
   if (classe === 7) return "Produit";
   if (classe === 1) return "Ressources";
@@ -467,6 +525,11 @@ function boutonInterroger(compteId: string, numero?: string) {
 }
 
 async function refreshSnap() {
+  try {
+    apiUrlCourante = String((await store.getConfig()).apiUrl || "");
+  } catch {
+    /* garde l’URL déjà connue */
+  }
   snap = await store.snapshot();
   pending = snap.pending || 0;
 }
@@ -588,7 +651,7 @@ async function choisirLivre(suivant: "exercice" | "reel") {
 function connectivityBanner(): string {
   if (online) {
     return `<div class="conn-banner online" role="status">
-      <strong>Connecté au live</strong>
+      <strong>${esc(libelleConnexion())}</strong>
       <span>Session ouverte sur le serveur · sync automatique · file ${pending}</span>
     </div>`;
   }
@@ -680,7 +743,7 @@ function moduleBody(): string {
 
   if (moduleId === "plan") {
     return `<h2>Plan SYCEBNL</h2>
-      <p class="hint">Plan OHADA SYCEBNL. Un numéro porte CDF et USD. Interroger ouvre le grand livre du compte.</p>
+      <p class="hint">Le plan officiel OHADA SYCEBNL liste chaque compte par son nom. Un compte nouveau prolonge un compte de cette liste. Chaque compte porte les francs et les dollars. Pour retrouver un compte, taper son nom ou son numéro. Le libellé officiel et le numéro restent affichés. Interroger ouvre le grand livre du compte.</p>
       <label>Liste
         <select id="filtre-liste-plan">
           <option value="tous"${filtreListePlan === "tous" ? " selected" : ""}>Tous les comptes</option>
@@ -689,7 +752,7 @@ function moduleBody(): string {
         </select>
       </label>
       <label>Atteindre un compte</label>
-      <input id="atteindre-compte" placeholder="521000" autocomplete="off" />
+      <input id="atteindre-compte" placeholder="Nom ou numéro, ex. Banques locales" autocomplete="off" />
       <button type="button" class="secondary" id="btn-atteindre-compte">Atteindre</button>
       ${(() => {
         const fiche = (s.comptes || []).find((c: any) => c.id === ficheCompteId);
@@ -765,6 +828,7 @@ function moduleBody(): string {
       })}
       ${htmlClotureProjet({
         canClose: canWriteAxes(user?.role),
+        canChooseFonds: user?.role === "administrateur",
         online,
         projets: axes,
         projetId: clotureProjetId || axes.find((a) => !a.clos)?.id || axes[0]?.id || "",
@@ -837,13 +901,16 @@ function moduleBody(): string {
     );
     if (journalPorteSaisie === "ACHAT") {
       if (!journalPorteOuvert("ACHAT", journauxDroitsCache, user?.role)) journalPorteSaisie = "";
+    } else if (journalPorteSaisie === "CHANGE") {
+      if (!journalPorteOuvert("CHANGE", journauxDroitsCache, user?.role)) journalPorteSaisie = "";
     } else if (journalPorteSaisie && !portesOuvertes.includes(porteSaisieDepuisCode(journalPorteSaisie) as (typeof portesOuvertes)[number])) {
       journalPorteSaisie = "";
     }
     const achatOuvert = droitsPrets && journalPorteOuvert("ACHAT", journauxDroitsCache, user?.role);
+    const changeOuvert = droitsPrets && journalPorteOuvert("CHANGE", journauxDroitsCache, user?.role);
     const porteJournaux = !droitsPrets
       ? `<p class="hint">Droits de journal non chargés.</p>`
-      : portesOuvertes.length || achatOuvert
+      : portesOuvertes.length || achatOuvert || changeOuvert
         ? `${portesOuvertes
             .map((porte) => {
               const info = PORTES_SAISIE.find((p) => p.id === porte);
@@ -852,6 +919,10 @@ function moduleBody(): string {
             .join("")}${
             achatOuvert
               ? `<button type="button" class="${journalPorteSaisie === "ACHAT" ? "" : "secondary"} btn-journal-porte" data-journal="ACHAT">Achats à crédit</button>`
+              : ""
+          }${
+            changeOuvert
+              ? `<button type="button" class="${journalPorteSaisie === "CHANGE" ? "" : "secondary"} btn-journal-porte" data-journal="CHANGE">Convertir des dollars et des francs</button>`
               : ""
           }`
         : `<p class="hint">Aucune porte ouverte.</p>`;
@@ -881,7 +952,46 @@ function moduleBody(): string {
           : `<p class="hint">Consultation seule. La saisie des écritures est réservée à l’Ordonnateur, au Validateur et au Préparateur.</p>`
       }
       ${
-        journalPorteSaisie && peutSaisir
+        journalPorteSaisie === "CHANGE" && peutSaisir
+          ? `<form id="f-change">
+        <input name="journalCode" type="hidden" value="CHANGE"/>
+        <label>Date</label>
+        <input name="dateEcriture" type="date" required value="${new Date().toISOString().slice(0, 10)}" />
+        <label>Libellé</label>
+        <input name="libelle" required value="Conversion de trésorerie" />
+        <label>Axe projet</label>
+        <select name="axeProjetId" id="saisie-projet"><option value="">—</option>${projetsPourSaisie(s.axes || [], liensConnus(s.projet_bailleurs))
+          .map((a) => `<option value="${esc(a.id)}">${esc(a.code)} — ${esc(a.libelle)}</option>`)
+          .join("")}</select>
+        <label>Ligne budgétaire</label>
+        <select name="budgetLigneId" id="saisie-budget" required>
+          <option value="">— choisir une ligne du projet —</option>
+          ${(((budgetCache as { lignes?: { id?: string; code?: string; libelle?: string; axe_projet_id?: string | null; axeProjetId?: string | null; compte_prefixe?: string | null; comptePrefixe?: string | null; type_ligne?: string | null; typeLigne?: string | null; actif?: boolean }[] } | null)?.lignes || [])
+            .filter((l) => l.actif !== false && axeProjetLigneBudget(l) && l.id)
+            .map((l) => `<option value="${esc(l.id || "")}" data-projet="${esc(axeProjetLigneBudget(l))}" data-code="${esc(l.code || "")}" data-prefixe="${esc(l.compte_prefixe || l.comptePrefixe || "")}" data-type="${esc(typeLigneEnregistre(l) || "")}">${esc(l.code || "")} — ${esc(l.libelle || "")} · ${esc(libelleTypeLigne(typeLigneEnregistre(l)))}</option>`)
+            .join(""))}
+        </select>
+        <label>Axe bailleur</label>
+        <select name="axeBailleurId" id="saisie-bailleur" required><option value="">— choisir d’abord un projet —</option></select>
+        ${htmlConversionTreso({
+          comptes: (s.comptes || []) as { id: string; numero: string; libelle: string; classe?: number; actif?: boolean }[],
+          tauxDirectionUsd: Number(
+            (tauxCache as { tauxDirectionUsd?: number | null; tauxAchatUsd?: number | null } | null)?.tauxDirectionUsd ||
+              (tauxCache as { tauxAchatUsd?: number | null } | null)?.tauxAchatUsd ||
+              0
+          ) || null,
+          esc,
+        })}
+        <div style="margin-top:.75rem">
+          ${
+            peutEcrireDirect
+              ? `<button type="submit" id="btn-livres-change">Écrire dans les livres</button> `
+              : ""
+          }
+          <button type="submit" id="btn-save-change">Placer au brouillard</button>
+        </div>
+      </form>`
+          : journalPorteSaisie && peutSaisir
           ? `<form id="f-ecriture">
         <label>Porte</label>
         <input name="journalCode" type="hidden" value="${esc(journalPorteSaisie)}" />
@@ -920,11 +1030,11 @@ function moduleBody(): string {
         <p class="hint" id="saisie-bailleur-hint"></p>
         <p class="hint">${
           peutEcrireDirect
-            ? "Compte, contrepartie, somme, puis Écrire dans les livres ou Placer au brouillard. CDF et USD restent séparés."
-            : "Compte, contrepartie, somme, puis Placer au brouillard. CDF et USD restent séparés."
+            ? "Choisir le compte par son nom, indiquer la somme, puis Écrire dans les livres ou Placer au brouillard. Le libellé officiel et le numéro restent affichés. CDF et USD restent séparés."
+            : "Choisir le compte par son nom, indiquer la somme, puis Placer au brouillard. Le libellé officiel et le numéro restent affichés. CDF et USD restent séparés."
         }</p>
-        <label>${journalPorteSaisie === "ACHAT" ? "Charge ou immobilisation" : "Compte D"}</label>
-        <input id="c1" list="${journalPorteSaisie === "ACHAT" ? "dl-comptes-achat-debit" : "dl-comptes-saisie"}" placeholder="Numéro de compte" autocomplete="off" />
+        <label>${journalPorteSaisie === "ACHAT" ? "Charge ou immobilisation" : journalPorteSaisie === "ENTREE" ? "Où arrivent les fonds" : journalPorteSaisie === "SORTIE" ? "Banque, caisse ou mobile money" : "Compte à débiter"}</label>
+        <input id="c1" list="${journalPorteSaisie === "ACHAT" ? "dl-comptes-achat-debit" : "dl-comptes-saisie"}" placeholder="Nom ou numéro du compte" autocomplete="off" />
         ${
           journalPorteSaisie === "ACHAT"
             ? `${datalistNumerosComptes("dl-comptes-achat-debit", "ACHAT", "debit")}${datalistNumerosComptes("dl-comptes-achat-credit", "ACHAT", "credit")}`
@@ -932,8 +1042,8 @@ function moduleBody(): string {
         }
         <label>Débit</label>
         <input id="d1" type="number" step="0.01" value="0" />
-        <label>${journalPorteSaisie === "ACHAT" ? "Compte fournisseur" : "Compte C"}</label>
-        <input id="c2" list="${journalPorteSaisie === "ACHAT" ? "dl-comptes-achat-credit" : "dl-comptes-saisie"}" placeholder="Numéro de compte" autocomplete="off" />
+        <label>${journalPorteSaisie === "ACHAT" ? "Compte fournisseur" : journalPorteSaisie === "ENTREE" ? "D’où viennent les fonds" : journalPorteSaisie === "SORTIE" ? "Ce qui est payé" : "Compte à créditer"}</label>
+        <input id="c2" list="${journalPorteSaisie === "ACHAT" ? "dl-comptes-achat-credit" : "dl-comptes-saisie"}" placeholder="Nom ou numéro du compte" autocomplete="off" />
         <label>Crédit</label>
         <input id="c2amt" type="number" step="0.01" value="0" />
         <label>Devise</label>
@@ -1054,12 +1164,12 @@ function moduleBody(): string {
         .map((j) => `<tr><td>${esc(j.libelle)}</td><td class="num">${piecesDuPorte(s.ecritures || [], s.journaux || [], j.code).length}</td></tr>`)
         .join("")}</tbody></table>
       <h3>Pièces du journal</h3>
-      <table><thead><tr><th>Date</th><th>Journal</th><th>N°</th><th>Libellé</th><th class="num">Montant</th></tr></thead>
+      <table><thead><tr><th>Date</th><th>Journal</th><th>N°</th><th>Pièce</th><th>Libellé</th><th class="num">Montant</th></tr></thead>
       <tbody>${pieces
         .map((e: any) => {
-          return `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(journalLibelleAvecCode(e.journal_code || selectedPorte))}</td><td class="num">${esc(String(e.numero || ""))}</td><td>${esc(e.libelle || "")}</td><td class="num">${montantPieceLignes(e.lignes, s.comptes)}</td></tr>`;
+          return `<tr><td>${esc(e.date_ecriture || "")}</td><td>${esc(journalLibelleAvecCode(e.journal_code || selectedPorte))}</td><td class="num">${esc(String(e.numero || ""))}</td><td>${esc(referencePieceJournal({ ...e, journal_code: e.journal_code || selectedPorte }) || "—")}</td><td>${esc(e.libelle || "")}</td><td class="num">${montantPieceLignes(e.lignes, s.comptes)}</td></tr>`;
         })
-        .join("") || `<tr><td colspan="5">Aucune pièce</td></tr>`}</tbody></table>`;
+        .join("") || `<tr><td colspan="6">Aucune pièce</td></tr>`}</tbody></table>`;
   }
 
   if (moduleId === "grand-livre") {
@@ -1292,34 +1402,40 @@ function moduleBody(): string {
           : "";
       })()}
       <div class="actions"><button type="button" id="btn-load-budget" ${online ? "" : "disabled"}>Charger le budget</button></div>
-      <table><thead><tr><th>Code</th><th>Libellé</th><th>Type</th><th>Phase</th><th>Projet</th><th>Préfixe</th><th class="num">Prévisionnel USD</th><th class="num">Prévisionnel CDF</th>${canWrite && online ? "<th></th>" : ""}</tr></thead>
+      <table><thead><tr><th>Code</th><th>Libellé</th><th>Type</th><th>Phase</th><th>Projet</th><th>Préfixe</th><th class="num">Prévisionnel USD</th><th class="num">Prévisionnel CDF</th><th class="num">Engagement USD</th><th class="num">Engagement CDF</th>${canWrite && online ? "<th></th>" : ""}</tr></thead>
       <tbody>${lignes
         .map((l) => {
           const type = typeLigneEnregistre(l);
           const prevUsd = Number(l.montant_previsionnel_usd ?? l.montantPrevisionnelUsd ?? 0);
           const prev = Number(l.montant_previsionnel ?? l.montantPrevisionnel ?? 0);
+          const engUsd = Number((l as { montant_engagement_usd?: number; montantEngagementUsd?: number }).montant_engagement_usd ?? (l as { montantEngagementUsd?: number }).montantEngagementUsd ?? 0);
+          const engCdf = Number((l as { montant_engagement?: number; montantEngagement?: number }).montant_engagement ?? (l as { montantEngagement?: number }).montantEngagement ?? 0);
           const pref = l.compte_prefixe || l.comptePrefixe || "";
           const phase = l.phase_projet || l.phaseProjet || "";
-          return `<tr><td>${esc(l.code || "")}</td><td>${esc(l.libelle || "")}</td><td${type ? "" : ` style="color:#8b2e2e"`}>${esc(libelleTypeLigne(type))}</td><td>${esc(type === "depense" ? libellePhaseApp(phase) || "à préciser" : "")}</td><td>${esc(l.axe_code || "—")}</td><td>${esc(pref)}</td><td class="num">${moneyDev(prevUsd, "USD")}</td><td class="num">${moneyDev(prev, "CDF")}</td>${
+          return `<tr><td>${esc(l.code || "")}</td><td>${esc(l.libelle || "")}</td><td${type ? "" : ` style="color:#8b2e2e"`}>${esc(libelleTypeLigne(type))}</td><td>${esc(type === "depense" ? libellePhaseApp(phase) || "à préciser" : "")}</td><td>${esc(l.axe_code || "—")}</td><td>${esc(pref)}</td><td class="num">${moneyDev(prevUsd, "USD")}</td><td class="num">${moneyDev(prev, "CDF")}</td><td class="num">${moneyDev(engUsd, "USD")}</td><td class="num">${moneyDev(engCdf, "CDF")}</td>${
             canWrite && online
               ? `<td><button type="button" class="secondary btn-budget-edit" data-id="${esc(l.id || "")}" data-code="${esc(l.code || "")}" data-libelle="${esc(l.libelle || "")}" data-prefixe="${esc(pref)}" data-type="${esc(type || "")}" data-phase="${esc(phase)}" data-montant-usd="${prevUsd}" data-montant="${prev}" data-axe="${esc(l.axe_projet_id || "")}">Modifier</button></td>`
               : ""
           }</tr>`;
         })
-        .join("") || `<tr><td colspan="9">${online ? "Aucune ligne — chargez le budget." : "Hors ligne — budget non chargé."}</td></tr>`}</tbody></table>
+        .join("") || `<tr><td colspan="11">${online ? "Aucune ligne — chargez le budget." : "Hors ligne — budget non chargé."}</td></tr>`}</tbody></table>
       <div class="actions"><button type="button" class="secondary" id="btn-export-execution" ${online ? "" : "disabled"}>Export exécution CSV</button></div>
       <h3>Exécution</h3>
-      <p class="hint">L’USD se compare au budget USD. Le CDF se compare au budget CDF. Aucune conversion.</p>
-      <table><thead><tr><th>Code</th><th>Type</th><th class="num">Budget USD</th><th class="num">Budget CDF</th><th class="num">Réalisé USD</th><th class="num">Réalisé CDF</th><th class="num">Disponible USD</th><th class="num">Disponible CDF</th></tr></thead>
+      <p class="hint">L’USD se compare au budget USD. Le CDF se compare au budget CDF. L’engagement se lit en USD et en CDF, sans conversion.</p>
+      <table><thead><tr><th>Code</th><th>Type</th><th class="num">Budget USD</th><th class="num">Budget CDF</th><th class="num">Eng. USD</th><th class="num">Eng. CDF</th><th class="num">Réalisé USD</th><th class="num">Réalisé CDF</th><th class="num">Disponible USD</th><th class="num">Disponible CDF</th></tr></thead>
       <tbody>${lignes
         .map((l) => {
           const type = typeLigneEnregistre(l);
           const prevUsd = Number(l.montant_previsionnel_usd ?? l.montantPrevisionnelUsd ?? 0);
           const prev = Number(l.montant_previsionnel ?? l.montantPrevisionnel ?? 0);
+          const engUsd = Number((l as { montant_engagement_usd?: number; montantEngagementUsd?: number }).montant_engagement_usd ?? (l as { montantEngagementUsd?: number }).montantEngagementUsd ?? 0);
+          const engCdf = Number((l as { montant_engagement?: number; montantEngagement?: number }).montant_engagement ?? (l as { montantEngagement?: number }).montantEngagement ?? 0);
           const realise = realisePrefixe(l.compte_prefixe || l.comptePrefixe || "");
-          return `<tr><td>${esc(l.code || "")}</td><td>${esc(libelleTypeLigne(type))}</td><td class="num">${moneyDev(prevUsd, "USD")}</td><td class="num">${moneyDev(prev, "CDF")}</td><td class="num">${moneyDev(realise.usd, "USD")}</td><td class="num">${moneyDev(realise.cdf, "CDF")}</td><td class="num">${moneyDev(prevUsd - realise.usd, "USD")}</td><td class="num">${moneyDev(prev - realise.cdf, "CDF")}</td></tr>`;
+          const realUsd = realise.usd + Math.max(0, engUsd);
+          const realCdf = realise.cdf + Math.max(0, engCdf);
+          return `<tr><td>${esc(l.code || "")}</td><td>${esc(libelleTypeLigne(type))}</td><td class="num">${moneyDev(prevUsd, "USD")}</td><td class="num">${moneyDev(prev, "CDF")}</td><td class="num">${moneyDev(engUsd, "USD")}</td><td class="num">${moneyDev(engCdf, "CDF")}</td><td class="num">${moneyDev(realUsd, "USD")}</td><td class="num">${moneyDev(realCdf, "CDF")}</td><td class="num">${moneyDev(prevUsd - realUsd, "USD")}</td><td class="num">${moneyDev(prev - realCdf, "CDF")}</td></tr>`;
         })
-        .join("") || `<tr><td colspan="8">Aucune ligne.</td></tr>`}</tbody></table>
+        .join("") || `<tr><td colspan="10">Aucune ligne.</td></tr>`}</tbody></table>
       ${
         canWrite && online
           ? `<form id="f-budget" style="margin-top:.75rem">
@@ -1335,6 +1451,8 @@ function moduleBody(): string {
         <label>Phase</label><select name="phaseProjet" id="budget-phase"><option value="">—</option><option value="preparation">Préparation</option><option value="execution">Exécution</option></select>
         <label>Montant prévisionnel (USD)</label><input name="montantPrevisionnelUsd" id="budget-montant-usd" type="number" step="0.01" min="0" required value="0"/>
         <label>Montant prévisionnel (CDF)</label><input name="montantPrevisionnel" id="budget-montant" type="number" step="0.01" min="0" required value="0"/>
+        <label>Engagement (USD)</label><input name="montantEngagementUsd" id="budget-engagement-usd" type="number" step="0.01" min="0" value="0"/>
+        <label>Engagement (CDF)</label><input name="montantEngagement" id="budget-engagement" type="number" step="0.01" min="0" value="0"/>
         <button type="submit">Enregistrer la ligne</button>
       </form>`
           : `<p class="hint">${online ? "Consultation seule pour ce rôle." : "Hors ligne — budget en cache local."}</p>`
@@ -1503,6 +1621,11 @@ function moduleBody(): string {
     };
     const ecritures = filtrerExercice(courant);
     const er = computeEmploisRessources(ecritures, s.comptes);
+    const reco = computeRecoTresorerie(
+      ecritures,
+      s.comptes,
+      (courant && (courant.date_debut || courant.dateDebut)) || null
+    );
     const profil = s.profil;
     const bilanN = computeBilanSycebnl(ecritures, s.comptes, {
       date: (courant && (courant.date_fin || courant.dateFin)) || new Date().toISOString().slice(0, 10),
@@ -1554,13 +1677,51 @@ function moduleBody(): string {
       ${htmlFiltresAxes(s, "eta")}
       <div class="actions"><button type="button" id="btn-export-execution" ${online ? "" : "disabled"}>Export exécution CSV</button></div>
       <h3 class="subh">Bilan</h3>
-      <p class="${bilan.equilibre ? "okmsg" : "err"}">${bilan.equilibre ? "Bilan équilibré" : `Écart ${money(bilan.ecart)}`}</p>
-      <h4>ACTIF · ${moneyCdfUsd(bilan.actif.totalCdf || 0, bilan.actif.totalUsd || 0)}</h4>
+      <p class="${bilan.equilibre ? "okmsg" : "err"}">${bilan.equilibre ? "Bilan équilibré en unité monétaire légale" : `Écart ${moneyDev(bilan.ecart, "CDF")}`}</p>
+      <p class="hint">Bilans observables USD puis CDF. Le bilan légal reste en francs : devise d’origine, puis contrevaleur. Réconciliation : caisse 571 et mobile money 552. Les paiements USD restent visibles.</p>
+      <h4>ACTIF observable · ${moneyCdfUsd(bilan.actif.totalCdf || 0, bilan.actif.totalUsd || 0)}</h4>
       <table><thead><tr>${headBilan}</tr></thead>
       <tbody>${posteHtml(bilan.actif) || `<tr><td colspan=${spanBilan}>—</td></tr>`}</tbody></table>
-      <h4>PASSIF · ${moneyCdfUsd(bilan.passif.totalCdf || 0, bilan.passif.totalUsd || 0)}</h4>
+      <h4>PASSIF observable · ${moneyCdfUsd(bilan.passif.totalCdf || 0, bilan.passif.totalUsd || 0)}</h4>
       <table><thead><tr>${headBilan}</tr></thead>
       <tbody>${posteHtml(bilan.passif) || `<tr><td colspan=${spanBilan}>—</td></tr>`}</tbody></table>
+      <h4>Bilan légal en francs</h4>
+      <p class="hint">Devise d’origine USD puis CDF, puis contrevaleur en francs. La contrevaleur ne cache pas la devise d’origine.</p>
+      ${(["actif", "passif"] as const)
+        .map((cote) => {
+          const bloc = bilan[cote];
+          const rows = (bloc.postes || [])
+            .map(
+              (p: any) =>
+                `<tr><td colspan="2"><strong>${esc(p.libelle)}</strong></td><td class="num"><strong>${moneyDev(p.montantUsd || 0, "USD")}</strong></td><td class="num"><strong>${moneyDev(p.montantCdf || 0, "CDF")}</strong></td><td class="num"><strong>${moneyDev(p.montant || 0, "CDF")}</strong></td></tr>` +
+                (p.lignes || [])
+                  .map(
+                    (l: any) =>
+                      `<tr><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td class="num">${moneyDev(l.montantUsd || 0, "USD")}</td><td class="num">${moneyDev(l.montantCdf || 0, "CDF")}</td><td class="num">${moneyDev(l.montant || 0, "CDF")}</td></tr>`
+                  )
+                  .join("")
+            )
+            .join("");
+          return `<h4>${cote === "actif" ? "ACTIF" : "PASSIF"} légal</h4>
+      <table><thead><tr><th>N°</th><th>Poste</th><th>USD d’origine</th><th>CDF d’origine</th><th>Contrevaleur francs</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="5">—</td></tr>`}
+      <tr><td colspan="2"><strong>Total</strong></td><td class="num"><strong>${moneyDev(bloc.totalUsd || 0, "USD")}</strong></td><td class="num"><strong>${moneyDev(bloc.totalCdf || 0, "CDF")}</strong></td><td class="num"><strong>${moneyDev(bloc.total || 0, "CDF")}</strong></td></tr>
+      </tbody></table>`;
+        })
+        .join("")}
+      <h3 class="subh">Réconciliation de trésorerie</h3>
+      <p class="${reco.equilibreMouvements ? "okmsg" : "err"}">${reco.equilibreMouvements ? "Contrôle mouvements OK (ouverture + débits − crédits = clôture)" : "Écart sur le contrôle des mouvements"}</p>
+      <p class="hint">Banques, caisse 571 et mobile money 552. USD puis CDF, quantités natives.</p>
+      <p>Clôture banques ${moneyCdfUsd(reco.banques?.clotureCdf || 0, reco.banques?.clotureUsd || 0)} · caisse ${moneyCdfUsd(reco.caisse?.clotureCdf || 0, reco.caisse?.clotureUsd || 0)} · mobile ${moneyCdfUsd(reco.mobile?.clotureCdf || 0, reco.mobile?.clotureUsd || 0)}</p>
+      <table><thead><tr><th>N°</th><th>Compte</th><th>Famille</th><th class="num">Ouverture</th><th class="num">Débits</th><th class="num">Crédits</th><th class="num">Clôture</th></tr></thead>
+      <tbody>${(reco.lignes || [])
+        .map(
+          (l) =>
+            `<tr><td class="num">${esc(l.numero)}</td><td>${esc(l.libelle)}</td><td>${esc(l.famille)}</td><td class="num">${moneyCdfUsd(l.ouvertureCdf, l.ouvertureUsd)}</td><td class="num">${moneyCdfUsd(l.debitsCdf, l.debitsUsd)}</td><td class="num">${moneyCdfUsd(l.creditsCdf, l.creditsUsd)}</td><td class="num">${moneyCdfUsd(l.clotureCdf, l.clotureUsd)}</td></tr>`
+        )
+        .join("") || `<tr><td colspan="7">Aucun mouvement classe 5</td></tr>`}
+      <tr><td colspan="3"><strong>Totaux</strong></td><td class="num"><strong>${moneyCdfUsd(reco.totalOuvertureCdf, reco.totalOuvertureUsd)}</strong></td><td class="num"><strong>${moneyCdfUsd(reco.totalDebitsCdf, reco.totalDebitsUsd)}</strong></td><td class="num"><strong>${moneyCdfUsd(reco.totalCreditsCdf, reco.totalCreditsUsd)}</strong></td><td class="num"><strong>${moneyCdfUsd(reco.totalClotureCdf, reco.totalClotureUsd)}</strong></td></tr>
+      </tbody></table>
       <h3 class="subh">CDR / Emplois–ressources</h3>
       <table><tbody>
         <tr><td>Emplois / charges</td><td class="num">${moneyCdfUsd(er.emploisCdf ?? er.emplois, er.emploisUsd || 0)}</td></tr>
@@ -1676,7 +1837,7 @@ function moduleBody(): string {
         }</strong></p>`;
       })()}
       <h3>Réévaluation des devises</h3>
-      <p class="hint">Les soldes USD restent en USD. Seule la contrevaleur CDF est comparée au taux d’achat de clôture.</p>
+      <p class="hint">Les quantités USD restent en USD. Au cours de clôture, les disponibilités sont ajustées contre 676 ou 776. Les créances et les dettes passent par les écarts de conversion.</p>
       <p>Taux d’achat au ${esc(String(reevaluation.dateTaux || "—"))} : <strong>${
         reevaluation.tauxAchatUsd
           ? `${esc(String(reevaluation.tauxAchatUsd))} CDF pour 1 USD`
@@ -1755,7 +1916,7 @@ function moduleBody(): string {
 }
 
 const DEMO_ACCOUNTS = [
-  { login: "admin", password: "DinacProdTmp2026!", label: "Ordonnateur" },
+  { login: "admin", password: "DinacAdmin2026!", label: "Ordonnateur" },
   { login: "validateur", password: "DinacValid2026!", label: "Validateur" },
   { login: "saisie1", password: "DinacSaisie2026!", label: "Préparateur" },
   { login: "tresorerie", password: "DinacTreso2026!", label: "Vérificateur" },
@@ -1826,14 +1987,14 @@ function renderLogin() {
     ev.preventDefault();
     error = "";
     message = "";
+    await store.setConfig({
+      apiUrl: (document.getElementById("apiUrl") as HTMLInputElement).value,
+    });
     if (!(await api.isOnline())) {
       error = "Internet requis pour valider le compte.";
       renderLogin();
       return;
     }
-    await store.setConfig({
-      apiUrl: (document.getElementById("apiUrl") as HTMLInputElement).value,
-    });
     const res = await api.login(
       (document.getElementById("login") as HTMLInputElement).value,
       (document.getElementById("password") as HTMLInputElement).value
@@ -2103,6 +2264,92 @@ function renderApp() {
       await loadAssistee(false);
     });
   }
+  const fChange = document.getElementById("f-change") as HTMLFormElement | null;
+  if (fChange) {
+    fChange.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const submitter = (ev as SubmitEvent).submitter as HTMLButtonElement | null;
+      const versLivres =
+        canEcrireDirectement(user?.role) && submitter?.id === "btn-livres-change";
+      const fd = new FormData(fChange);
+      const projetSaisi = String(fd.get("axeProjetId") || "");
+      const bailleurSaisi = String(fd.get("axeBailleurId") || "");
+      if (!projetSaisi) {
+        error = "Axe projet obligatoire sur chaque écriture.";
+        render();
+        return;
+      }
+      if (!bailleurSaisi) {
+        error = "Le bailleur du projet est obligatoire sur chaque écriture.";
+        render();
+        return;
+      }
+      const compteId = String(fd.get("compteChangeId") || "");
+      const compte = (snap?.comptes || []).find((c: { id: string }) => c.id === compteId) as
+        | { id: string; numero: string }
+        | undefined;
+      const taux = Number(
+        (tauxCache as { tauxDirectionUsd?: number | null; tauxAchatUsd?: number | null } | null)
+          ?.tauxDirectionUsd ||
+          (tauxCache as { tauxAchatUsd?: number | null } | null)?.tauxAchatUsd ||
+          0
+      );
+      let lignes;
+      try {
+        lignes = lignesConversionTreso({
+          compteTresoId: compteId,
+          sens: (String(fd.get("sensChange") || "USD_VERS_CDF") === "CDF_VERS_USD"
+            ? "CDF_VERS_USD"
+            : "USD_VERS_CDF") as SensChangeApp,
+          montantSource: Number(fd.get("montantChange") || 0),
+          tauxDirectionUsd: taux,
+          libelle: String(fd.get("libelle") || "Conversion de trésorerie"),
+        }).lignes;
+      } catch (e) {
+        const code = e instanceof Error ? e.message : "";
+        error =
+          code === "TAUX_MANQUANT"
+            ? "Taux direction USD manquant : l’ordonnateur doit le valider dans Paramètres → Taux de change."
+            : "Conversion refusée. Choisir le compte de trésorerie et une somme supérieure à zéro.";
+        render();
+        return;
+      }
+      if (!online) {
+        error = versLivres
+          ? "L’écriture dans les livres demande la connexion."
+          : "Le brouillard demande la connexion.";
+        render();
+        return;
+      }
+      const journalCode = journalEnregistrementTreso(compte?.numero || "") || "BQ";
+      const res = await api.request(versLivres ? "/api/ecritures" : "/api/saisie-assistee/brouillard", {
+        method: "POST",
+        body: JSON.stringify({
+          journalCode,
+          dateEcriture: String(fd.get("dateEcriture")),
+          libelle: String(fd.get("libelle") || "Conversion de trésorerie"),
+          axeProjetId: projetSaisi,
+          budgetLigneId: String(fd.get("budgetLigneId") || "") || undefined,
+          porteSaisie: "SORTIE",
+          axeBailleurId: bailleurSaisi,
+          lignes,
+          ecritureChange: true,
+        }),
+      });
+      if (!res.ok) {
+        error = (res.data && res.data.erreur) || "Conversion refusée.";
+        render();
+        return;
+      }
+      message = versLivres
+        ? "Conversion enregistrée dans les livres."
+        : "Conversion placée au brouillard. Les livres ne sont pas modifiés.";
+      assisteeCache = null;
+      await loadAssistee(false);
+      await refreshSnap();
+      render();
+    });
+  }
   const day = document.getElementById("btn-day");
   if (day) {
     day.addEventListener("click", async () => {
@@ -2146,8 +2393,17 @@ function renderApp() {
   });
   const atteindrePlan = () => {
     const saisie = (document.getElementById("atteindre-compte") as HTMLInputElement | null)?.value.trim() || "";
-    const comptes = (snap?.comptes || []) as { id: string; numero: string }[];
-    const trouve = comptes.find((c) => c.numero === saisie) || comptes.find((c) => saisie && c.numero.startsWith(saisie));
+    const comptes = (snap?.comptes || []) as { id: string; numero: string; libelle?: string }[];
+    const forme = saisie.match(/^(.*) — (\S+)$/);
+    const qn = saisie.toLowerCase();
+    const parLibelle = comptes.filter((c) => String(c.libelle || "").trim().toLowerCase() === qn);
+    const inclus = comptes.filter((c) => String(c.libelle || "").toLowerCase().includes(qn));
+    const trouve =
+      comptes.find((c) => c.numero === saisie) ||
+      (forme ? comptes.find((c) => c.numero === forme[2] || c.numero === forme[1]) : undefined) ||
+      (parLibelle.length === 1 ? parLibelle[0] : undefined) ||
+      comptes.find((c) => saisie && c.numero.startsWith(saisie)) ||
+      inclus[0];
     ficheCompteId = trouve?.id || "";
     render();
   };
@@ -2863,6 +3119,9 @@ function bindAlignementEvents() {
     void loadTaux(true);
   });
   if (moduleId === "parametres-change" && online && !tauxCache) void loadTaux(false);
+  if (moduleId === "saisie-assistee" && journalPorteSaisie === "CHANGE" && online && !tauxCache) {
+    void loadTaux(false);
+  }
   document.getElementById("btn-load-budget")?.addEventListener("click", () => {
     void loadBudget(true);
   });
@@ -3046,6 +3305,16 @@ function bindAlignementEvents() {
         axeProjetId: projet.id,
         dateCloture: clotureProjetDate || projet.dateFin || "",
         confirmation,
+        choixFonds: String(
+          (document.querySelector('input[name="choixFonds"]:checked') as HTMLInputElement | null)
+            ?.value || ""
+        ),
+        accordBailleur: String(
+          (document.getElementById("cloture-accord-bailleur") as HTMLInputElement | null)?.value || ""
+        ),
+        projetCibleId: String(
+          (document.getElementById("cloture-projet-cible") as HTMLSelectElement | null)?.value || ""
+        ),
       }),
     });
     if (!res.ok) {
@@ -3149,6 +3418,8 @@ function bindAlignementEvents() {
         phaseProjet: typeLigne === "depense" ? phaseProjet : null,
         montantPrevisionnelUsd: Number(fd.get("montantPrevisionnelUsd") || 0),
         montantPrevisionnel: Number(fd.get("montantPrevisionnel") || 0),
+        montantEngagementUsd: Number(fd.get("montantEngagementUsd") || 0),
+        montantEngagement: Number(fd.get("montantEngagement") || 0),
         axeFinancementId: String(fd.get("axeFinancementId") || "") || undefined,
         axeType:
           (document.getElementById("budget-axe") as HTMLSelectElement | null)
@@ -3813,6 +4084,11 @@ async function boot() {
     /* pas de launch URL */
   }
 
+  try {
+    apiUrlCourante = String((await store.getConfig()).apiUrl || "");
+  } catch {
+    /* URL lue plus tard */
+  }
   const session = await store.getSession();
   online = session.ok && session.utilisateur ? await api.sessionLive() : await api.isOnline();
   if (session.ok && session.utilisateur) {

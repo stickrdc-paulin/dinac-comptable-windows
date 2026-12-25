@@ -130,7 +130,8 @@ export function journalPorteOuvert(
   if (role === "administrateur") return true;
   if (!droits) return false;
   if (!droits.restreint) return true;
-  const porteSaisie = porte === "ACHAT" ? "DIVERSES" : porteSaisieDepuisCode(porte);
+  const porteSaisie =
+    porte === "ACHAT" ? "DIVERSES" : porte === "CHANGE" ? "SORTIE" : porteSaisieDepuisCode(porte);
   const ouverts = new Set<string>();
   for (const brut of droits.journaux || []) {
     const code = journalSaisieDepuisCode(brut);
@@ -152,17 +153,17 @@ export function journalPorteOuvert(
 
 export function journalEnregistrementTreso(numeroCompte: string): "BQ" | "CA" | "MM" | null {
   const n = String(numeroCompte || "");
-  if (n.startsWith("52")) return "BQ";
-  if (n.startsWith("53")) return "CA";
-  if (n.startsWith("57")) return "MM";
+  if (n.startsWith("52") || n.startsWith("54")) return "BQ";
+  if (n.startsWith("55")) return "MM";
+  if (n.startsWith("57") || n.startsWith("53")) return "CA";
   return null;
 }
 
 export type PorteSaisie = "ENTREE" | "SORTIE" | "DIVERSES" | "REPORT";
 
 export const PORTES_SAISIE: { id: PorteSaisie; label: string; aide: string }[] = [
-  { id: "ENTREE", label: "Entrée", aide: "Réception de fonds. Contrepartie hors trésorerie, puis banque, caisse ou mobile money." },
-  { id: "SORTIE", label: "Sortie", aide: "Paiement. Compte à payer, puis banque, caisse ou mobile money." },
+  { id: "ENTREE", label: "Entrée", aide: "Recevoir des fonds. Choisir d’où viennent les fonds par le nom du compte, puis la banque, la caisse ou le mobile money qui les reçoit. Le libellé officiel et le numéro restent affichés." },
+  { id: "SORTIE", label: "Sortie", aide: "Régler un paiement. Choisir ce qui est payé par le nom du compte, puis la banque, la caisse ou le mobile money. Le libellé officiel et le numéro restent affichés." },
   { id: "DIVERSES", label: "Diverses", aide: "Opération diverse. Les comptes restent ceux du plan autorisé." },
   { id: "REPORT", label: "Report", aide: "Reports à-nouveaux. Réservé au Validateur." },
 ];
@@ -206,8 +207,8 @@ export function compteAutorisePorte(
   if (!p || p === "DIVERSES" || p === "REPORT") return true;
   const n = String(compte.numero || "");
   const classe = Number(compte.classe || n[0] || 0);
-  if (classe === 5) return /^(52|53|57)/.test(n);
-  if (n === "478100" || n === "478200" || n === "676000" || n === "776000" || /^702/.test(n)) return false;
+  if (classe === 5) return /^(52|53|55|57)/.test(n);
+  if (n === "478600" || n === "479700" || n === "478100" || n === "478200" || n === "676000" || n === "776000" || /^702/.test(n)) return false;
   if (p === "ENTREE") return classe === 1 || classe === 4 || classe === 7;
   return classe === 1 || classe === 4 || classe === 6;
 }

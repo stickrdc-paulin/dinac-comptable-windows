@@ -22,6 +22,7 @@ import {
   idAxeSiUnique,
   comptesDontNumeroCommence,
   resoudreCompteParNumero,
+  resoudreCompteParSaisie,
   montreSensReglementPiece,
   prefixeTresoJournal,
   journalEnregistrementTreso,
@@ -72,33 +73,42 @@ test("le journal caisse, banque ou MM est une trésorerie", () => {
 });
 
 test("préfixe trésorerie du journal", () => {
-  assert.equal(prefixeTresoJournal("CA"), "53");
+  assert.equal(prefixeTresoJournal("CA"), "57");
   assert.equal(prefixeTresoJournal("BQ"), "52");
-  assert.equal(prefixeTresoJournal("MM"), "57");
+  assert.equal(prefixeTresoJournal("MM"), "55");
   assert.equal(prefixeTresoJournal("AC"), null);
 });
 
-test("CA ne propose que la caisse, avec repli si le plan n’a pas 53", () => {
+test("CA ne propose que la caisse, avec repli si le plan n’a pas 57", () => {
   const comptes = [
-    { numero: "521000" },
-    { numero: "531000" },
-    { numero: "571000" },
+    { numero: "521000", libelle: "Banques locales" },
+    { numero: "571000", libelle: "Caisse en monnaie nationale" },
+    { numero: "552000", libelle: "Monnaie électronique - téléphone portable" },
+    { numero: "531000", libelle: "Caisse" },
   ];
   assert.deepEqual(
     filtrerTresoJournal(comptes, "CA").map((c) => c.numero),
-    ["531000"]
+    ["571000", "531000"]
   );
   assert.deepEqual(
     filtrerTresoJournal(comptes, "BQ").map((c) => c.numero),
     ["521000"]
   );
   assert.deepEqual(
+    filtrerTresoJournal(comptes, "MM").map((c) => c.numero),
+    ["552000"]
+  );
+  assert.deepEqual(
     filtrerTresoJournal([{ numero: "521000" }], "CA").map((c) => c.numero),
     ["521000"]
   );
-  assert.equal(compteEstTresoJournal("531000", "CA"), true);
+  assert.equal(compteEstTresoJournal("571000", "CA"), true);
   assert.equal(compteEstTresoJournal("521000", "CA"), false);
   assert.equal(compteEstTresoJournal("521000", "AC"), true);
+  assert.equal(
+    compteEstTresoJournal("571000", "MM", "Mobile Money"),
+    true
+  );
 });
 
 test("Trésorerie propose caisse, banque et mobile money", () => {
@@ -106,16 +116,19 @@ test("Trésorerie propose caisse, banque et mobile money", () => {
     { numero: "521000" },
     { numero: "531000" },
     { numero: "571000" },
+    { numero: "552000" },
     { numero: "401100" },
   ];
   assert.deepEqual(
     filtrerTresoJournal(comptes, "TR").map((c) => c.numero),
-    ["521000", "531000", "571000"]
+    ["521000", "531000", "571000", "552000"]
   );
   assert.equal(compteEstTresoJournal("571000", "TR"), true);
   assert.equal(journalEnregistrementTreso("521000"), "BQ");
   assert.equal(journalEnregistrementTreso("531000"), "CA");
-  assert.equal(journalEnregistrementTreso("571000"), "MM");
+  assert.equal(journalEnregistrementTreso("571000"), "CA");
+  assert.equal(journalEnregistrementTreso("552000"), "MM");
+  assert.equal(journalEnregistrementTreso("571000", "Mobile Money"), "MM");
 });
 
 test("défaut d’opération : règlement, sens selon le journal", () => {
@@ -232,6 +245,22 @@ test("le numéro de compte se tape, comme en saisie Sage", () => {
   assert.equal(comptesDontNumeroCommence(comptes, "52")[0]?.numero, "521000");
 });
 
+test("le nom officiel retrouve le compte, sans connaître le numéro", () => {
+  const comptes = [
+    { id: "f", numero: "401000", libelle: "Fournisseurs" },
+    { id: "b", numero: "521000", libelle: "Banques locales" },
+    { id: "i", numero: "162000", libelle: "Fonds affectés aux investissements du projet de développement - bailleurs de fonds" },
+  ];
+  assert.equal(resoudreCompteParSaisie(comptes, "Banques locales")?.id, "b");
+  assert.equal(
+    resoudreCompteParSaisie(comptes, "Banques locales — 521000")?.id,
+    "b"
+  );
+  assert.equal(resoudreCompteParSaisie(comptes, "521000")?.id, "b");
+  assert.equal(comptesDontNumeroCommence(comptes, "fonds")[0]?.numero, "162000");
+  assert.equal(resoudreCompteParSaisie(comptes, "Banque"), null);
+});
+
 test("Paiement et Encaissement n’affichent plus le sens déjà choisi", () => {
   assert.equal(montreSensReglementPiece("BQ", "paiement"), false);
   assert.equal(montreSensReglementPiece("BQ", "encaissement"), false);
@@ -250,20 +279,20 @@ test("le sens choisi s’applique dans le journal ouvert", () => {
 
 test("Choix des comptes suit Entrées et Sorties", () => {
   const entrees = libellesChoixComptes("BQ", "ENCAISSEMENT");
-  assert.equal(entrees.legend, "Choix des comptes — réception de fonds");
-  assert.equal(entrees.compteContrepartie, "Compte de contrepartie");
+  assert.equal(entrees.legend, "Recevoir des fonds");
+  assert.equal(entrees.compteContrepartie, "D’où viennent les fonds");
   assert.equal(entrees.montant, "Montant reçu");
   assert.equal(entrees.comment, "Comment recevoir");
   assert.doesNotMatch(entrees.aide, /paiement|payer|régler/i);
   const sorties = libellesChoixComptes("CA", "PAIEMENT");
-  assert.equal(sorties.legend, "Choix des comptes — sortie de fonds");
-  assert.equal(sorties.compteContrepartie, "Compte à payer");
-  assert.equal(sorties.montant, "Montant de la sortie");
+  assert.equal(sorties.legend, "Régler un paiement");
+  assert.equal(sorties.compteContrepartie, "Ce qui est payé");
+  assert.equal(sorties.montant, "Montant payé");
   assert.equal(sorties.comment, "Comment payer");
   const odPaiement = libellesChoixComptes("OD", "PAIEMENT");
-  assert.equal(odPaiement.compteContrepartie, "Compte à payer");
+  assert.equal(odPaiement.compteContrepartie, "Ce qui est payé");
   const odReception = libellesChoixComptes("OD", "ENCAISSEMENT");
-  assert.equal(odReception.compteContrepartie, "Compte de contrepartie");
+  assert.equal(odReception.compteContrepartie, "D’où viennent les fonds");
   const internes = libellesChoixComptes("TR", "PAIEMENT");
   assert.equal(internes.legend, "Virement interne — origine et destination");
 });
@@ -466,8 +495,6 @@ test("opération diverse : interne et externe ensemble, sinon refus", () => {
   const changeSeul = [
     { compteId: "bq", numero: "521000", classe: 5, debit: 10, credit: 0 },
     { compteId: "bq", numero: "521000", classe: 5, debit: 0, credit: 10 },
-    { compteId: "p1", numero: "478100", classe: 4, debit: 0, credit: 10 },
-    { compteId: "p2", numero: "478200", classe: 4, debit: 10, credit: 0 },
   ];
   assert.equal(pieceContientOperationExterne(entree), true);
   assert.equal(pieceContientOperationInterne(entree), false);

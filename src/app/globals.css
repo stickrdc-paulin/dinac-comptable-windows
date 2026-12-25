@@ -1290,6 +1290,7 @@ textarea:focus {
 
 .saisie-grid input,
 .saisie-grid select,
+.saisie-grid textarea,
 .saisie-lignes input.num,
 .saisie-lignes select {
   width: 100%;
@@ -1298,6 +1299,21 @@ textarea:focus {
 .compte-numero-champ {
   display: grid;
   gap: 0.35rem;
+}
+
+.compte-numero-champ textarea {
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  line-height: 1.35;
+  min-height: 2.4rem;
+}
+
+.compte-numero-choisi {
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
 .compte-numero-champ > .btn {
@@ -1310,7 +1326,7 @@ textarea:focus {
   padding: 0;
   border: 1px solid var(--line);
   background: var(--surface);
-  max-height: 14rem;
+  max-height: 28rem;
   overflow: auto;
 }
 
@@ -1323,6 +1339,8 @@ textarea:focus {
   text-align: left;
   border: none;
   border-radius: 0;
+  white-space: normal;
+  line-height: 1.35;
 }
 
 .fiche-compte {

@@ -75,9 +75,11 @@ Ouvrir : [http://127.0.0.1:3000](http://127.0.0.1:3000)
 
 ### Identifiants de démo (à changer en production)
 
-| Login | Mot de passe | Rôle |
+L’écran de connexion affiche les logins et les mots de passe démo du seed local. Un clic préremplit le formulaire. Aucun mot de passe du live n’est affiché.
+
+| Login | Mot de passe local | Rôle |
 | --- | --- | --- |
-| `admin` | `DinacProdTmp2026!` (live) / `DinacAdmin2026!` (seed local) | administrateur (Ordonnateur) |
+| `admin` | `DinacAdmin2026!` | administrateur (Ordonnateur) |
 | `validateur` | `DinacValid2026!` | validateur |
 | `saisie1` | `DinacSaisie2026!` | saisie (Préparateur) |
 | `tresorerie` | `DinacTreso2026!` | tresorerie (Vérificateur) |

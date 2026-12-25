@@ -146,6 +146,16 @@ export const CHOIX_FONDS_CLOTURE: {
 
 export const COMPTE_FONDS_PROPRES = "101000";
 
+/** Fonds non utilisés à la clôture : investissement 162–164, fonctionnement 462–464. */
+export const COMPTES_FONDS_CLOTURE = [
+  "162000",
+  "163000",
+  "164000",
+  "462000",
+  "463000",
+  "464000",
+] as const;
+
 export function isChoixFondsCloture(v: unknown): v is ChoixFondsCloture {
   return (
     v === "retour_bailleur" || v === "fonds_propres" || v === "transfert_projet"
@@ -538,10 +548,11 @@ export function validerChoixFondsCloture(opts: {
 
 function prioriteTreso(numero: string) {
   const n = String(numero || "");
-  if (/^521/.test(n)) return 0;
-  if (/^531/.test(n)) return 1;
-  if (/^57/.test(n)) return 2;
-  return 3;
+  if (/^52/.test(n)) return 0;
+  if (/^57/.test(n)) return 1;
+  if (/^55/.test(n)) return 2;
+  if (/^53/.test(n)) return 3;
+  return 4;
 }
 
 export function allouerReliquatSurTresorerie(

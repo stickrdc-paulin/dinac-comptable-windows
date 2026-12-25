@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { beginSubmit, endSubmit } from "@/lib/submit-guard";
 import { libelleDevisesCompte } from "@/lib/compte-hierarchie";
-import { formatMontantDevise } from "@/lib/currency";
+import { formatCsvMontant, formatMontantDevise } from "@/lib/currency";
 import {
   comptePasseFiltreListe,
   lettrableCompte,
@@ -32,6 +32,7 @@ type Compte = {
   autorise_saisie?: boolean;
   devise?: string | null;
   parent_id?: string | null;
+  officiel?: boolean;
 };
 
 type SoldeCompte = {
@@ -150,7 +151,7 @@ export function PlanComptableClient({
   function atteindreCompte() {
     const trouve = trouverCompteAtteindre(comptes, atteindreDraft);
     if (!trouve) {
-      setErreur("Aucun compte de ce numéro.");
+      setErreur("Aucun compte de ce nom ni de ce numéro.");
       setFicheId(null);
       return;
     }
@@ -417,9 +418,11 @@ export function PlanComptableClient({
         <form className="panel" onSubmit={creer}>
           <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Nouveau compte</h2>
           <p className="muted" style={{ marginTop: 0 }}>
-            Un numéro de compte porte USD et CDF. La devise de la ligne
-            décide. Pas de sous-comptes séparés. Le change reste sur la
-            trésorerie.
+            Un compte porte les dollars et les francs. La devise de la
+            ligne décide. Un compte nouveau prolonge un compte officiel, sans
+            séparer les devises. La conversion se fait seulement sur la
+            banque, la caisse ou le mobile money. Le libellé officiel et le
+            numéro restent ceux du plan.
           </p>
           <div className="grid-form">
             <label>
@@ -526,7 +529,7 @@ export function PlanComptableClient({
               type="search"
               value={filtrePlan}
               onChange={(e) => setFiltrePlan(e.target.value)}
-              placeholder="Numéro ou libellé"
+              placeholder="Nom ou numéro"
             />
           </label>
           <label>
@@ -572,7 +575,7 @@ export function PlanComptableClient({
                   atteindreCompte();
                 }
               }}
-              placeholder="521000"
+              placeholder="Nom ou numéro, ex. Banques locales"
               autoComplete="off"
             />
           </label>
@@ -621,8 +624,8 @@ export function PlanComptableClient({
               row.compte.actif ? "Oui" : "Non",
               reportCompte(row.compte.classe),
               lettrableCompte(row.compte.classe),
-              soldes[row.compte.id]?.soldeCdf ?? "",
-              soldes[row.compte.id]?.soldeUsd ?? "",
+              formatCsvMontant(soldes[row.compte.id]?.soldeCdf ?? 0),
+              formatCsvMontant(soldes[row.compte.id]?.soldeUsd ?? 0),
             ])}
           />
         </div>
@@ -908,24 +911,28 @@ export function PlanComptableClient({
                     </td>
                     {canWrite ? (
                       <td>
-                        <div className="actions">
-                          <button
-                            type="button"
-                            className="btn secondary"
-                            disabled={delBusyId === c.id}
-                            onClick={() => ouvrirEdit(c)}
-                          >
-                            Modifier
-                          </button>
-                          <button
-                            type="button"
-                            className="btn danger"
-                            disabled={delBusyId === c.id}
-                            onClick={() => supprimer(c.id)}
-                          >
-                            {delBusyId === c.id ? "Suppression…" : "Supprimer"}
-                          </button>
-                        </div>
+                        {c.officiel ? (
+                          <span className="muted">Compte officiel</span>
+                        ) : (
+                          <div className="actions">
+                            <button
+                              type="button"
+                              className="btn secondary"
+                              disabled={delBusyId === c.id}
+                              onClick={() => ouvrirEdit(c)}
+                            >
+                              Modifier
+                            </button>
+                            <button
+                              type="button"
+                              className="btn danger"
+                              disabled={delBusyId === c.id}
+                              onClick={() => supprimer(c.id)}
+                            >
+                              {delBusyId === c.id ? "Suppression…" : "Supprimer"}
+                            </button>
+                          </div>
+                        )}
                       </td>
                     ) : null}
                   </>

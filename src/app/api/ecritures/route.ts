@@ -217,7 +217,7 @@ export async function POST(req: Request) {
     const msg = e instanceof Error ? e.message : "Erreur";
     const map: Record<string, string> = {
       ECRITURE_NON_EQUILIBREE:
-        "Écriture refusée : elle déséquilibre la pièce (contrevaleur CDF : débit = crédit > 0).",
+        "Écriture refusée : débit et crédit doivent équilibrer. Une pièce ordinaire équilibre chaque devise native. Le change et les reports s’équilibrent en contrevaleur CDF.",
       ECRITURE_NON_EQUILIBREE_NATIF:
         "Écriture refusée : chaque devise native doit équilibrer (débit USD = crédit USD, débit CDF = crédit CDF). Une conversion USD↔CDF se saisit uniquement en écriture de change.",
       DEVISES_MIXTES_INTERDITES:
@@ -227,13 +227,15 @@ export async function POST(req: Request) {
       CHANGE_DEVISES_REQUISES:
         "Une écriture de change doit mouvementer à la fois l’USD et le CDF.",
       CHANGE_TRESORERIE_REQUISE:
-        "Le change se fait uniquement sur un compte de trésorerie bi-devises.",
+        "Le change se fait uniquement sur un compte de trésorerie, en deux lignes.",
       CHANGE_QUATRE_LIGNES:
-        "Une conversion doit tenir dans une seule pièce d’au moins 4 lignes (trésorerie + positions de change).",
+        "Une conversion doit tenir dans une seule pièce de trésorerie.",
       CHANGE_COMPTES_INVALIDES:
-        "Pièce de change : seuls la trésorerie, 478100, 478200, 676000 et 776000 sont autorisés.",
+        "Pièce de change : seule la trésorerie de l’annexe SYCEBNL est autorisée.",
+      CHANGE_FINANCIER_RESERVE:
+        "676000 et 776000 sont réservés à la clôture des disponibilités et au règlement d’une créance, d’une dette, d’un emprunt ou d’un prêt.",
       COMPTES_CHANGE_MANQUANTS:
-        "Comptes de change manquants (478100, 478200, 676000, 776000). Rechargez la page après mise à jour du plan.",
+        "Compte de trésorerie manquant pour l’écriture de change.",
       SENS_CHANGE_INVALIDE: "Sens de change invalide (USD → CDF ou CDF → USD).",
       CANAL_JOURNAL_REQUIS:
         "Écriture refusée : toutes les pièces passent par la Saisie des écritures (journal unique).",
@@ -257,11 +259,17 @@ export async function POST(req: Request) {
       REGLEMENT_MONTANTS_INCOHERENTS:
         "Les montants USD et CDF ne couvrent pas l’obligation au taux direction.",
       REGLEMENT_SANS_776:
-        "Un règlement croisé n’utilise pas les comptes de gain ou perte de change (776 / 676).",
+        "676000 et 776000 ne s’utilisent au règlement que pour une créance, une dette, un emprunt ou un prêt.",
+      REGLEMENT_SOLDE_FINANCIER:
+        "Le règlement dépasse le solde USD encore ouvert de la créance ou de la dette.",
+      REGLEMENT_COUT_HISTORIQUE:
+        "Le coût historique de la créance ou de la dette ne peut pas être lu sur le solde ouvert.",
       REGLEMENT_TRESORERIE_REQUISE:
         "Le règlement passe par un seul compte de caisse ou de banque.",
       REGLEMENT_POSITIONS_CHANGE:
-        "Règlement croisé : les positions 478100 et 478200 doivent figurer dans la même pièce.",
+        "Le règlement reste dans la devise de l’obligation. La conversion est une écriture de change séparée.",
+      CONVERSION_CHANGE_SEPAREE:
+        "Pas de conversion automatique à la saisie. Convertissez d’abord par une écriture de change, puis réglez dans la devise de l’obligation.",
       SENS_REGLEMENT_INVALIDE: "Sens de règlement invalide (paiement ou encaissement).",
       MONTANT_INVALIDE: "Saisir une somme supérieure à zéro.",
       CONTREPARTIE_IDENTIQUE: "La contrepartie doit être un compte différent.",
@@ -271,6 +279,12 @@ export async function POST(req: Request) {
         "Compte inconnu : il doit exister dans le plan comptable.",
       COMPTE_HORS_PLAN:
         "Écriture refusée : un compte n’existe pas dans le plan comptable. Aucun solde hors plan.",
+      COMPTE_HORS_ARBRE:
+        "Écriture refusée : un compte n’appartient pas à l’arbre officiel SYCEBNL.",
+      COMPTE_OFFICIEL_MANQUANT:
+        "Écriture refusée : le compte officiel de remplacement n’a pas pu être ouvert.",
+      COMPTE_SANS_CORRESPONDANT:
+        "Écriture refusée : aucun compte officiel unique ne remplace ce compte.",
       AXE_PROJET_REQUIS:
         "Axe projet obligatoire sur chaque écriture.",
       QUOTE_PART_SANS_462:
@@ -282,7 +296,7 @@ export async function POST(req: Request) {
       PIECE_REQUISE:
         "Pièce jointe obligatoire (ou motif d’absence) pour trésorerie / dépense.",
       RESSOURCE_AU_DEBIT:
-        "Compte ressource (classe 7, ex. 702000) : saisir au crédit. Encaissement bailleur : D 52 · C 162/462 ; à l’emploi D 462 · C 702.",
+        "Une ressource se saisit au crédit. Pour recevoir des fonds d’un projet, choisir le compte de fonds d’investissement ou de fonctionnement, puis la banque, la caisse ou le mobile money. À l’emploi, les fonds d’administration passent ensuite en produit.",
       PAS_OPERATION_DIVERSE:
         "Cette pièce n’est pas une opération diverse. Une opération diverse doit contenir au moins un virement interne (banque, caisse ou mobile money) et au moins une entrée ou une sortie de fonds. Une entrée ou une sortie seule se saisit dans Banque, Caisse ou Mobile Money. Un virement seul se saisit aussi dans ces journaux.",
     };
@@ -299,7 +313,9 @@ export async function POST(req: Request) {
       );
     }
     let erreur = map[msg] || msg;
-    if (msg.startsWith("COMPTE_INACTIF:")) {
+    if (msg.startsWith("COMPTE_SANS_CORRESPONDANT:")) {
+      erreur = `Écriture refusée : ${msg.slice("COMPTE_SANS_CORRESPONDANT:".length)}`;
+    } else if (msg.startsWith("COMPTE_INACTIF:")) {
       erreur = `Écriture refusée : le compte ${msg.slice("COMPTE_INACTIF:".length)} est inactif — le réactiver avant saisie (sinon le bilan se déséquilibre).`;
     } else if (msg.startsWith("COMPTE_HORS_BILAN:")) {
       erreur = `Écriture refusée : le compte ${msg.slice("COMPTE_HORS_BILAN:".length)} est hors périmètre bilan (classes 1–7).`;

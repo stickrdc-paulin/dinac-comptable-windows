@@ -956,7 +956,7 @@ export async function modeleEcritureMois(periode: string) {
   }
   return {
     periode,
-    note: "Modèle de constatation en CDF, non posté. Le paiement de salaire emporte l’USD et le résidu CDF au taux de vente. Les positions 478 équilibrent chaque devise native. Les autres saisies gardent le taux direction. La RH ne poste aucune écriture.",
+    note: "Modèle de constatation en CDF, non posté. Le paiement de salaire emporte l’USD et le résidu CDF au taux de vente. La pièce s’équilibre en contrevaleur. Les autres saisies gardent le taux direction. La RH ne poste aucune écriture.",
     modeles,
   };
 }

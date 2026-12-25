@@ -19,6 +19,12 @@ import { CANAL_JOURNAL } from "./canal-journal";
 import { prochainCodeTiers, refusTypeTiersEcriture } from "./tiers";
 import { listProjetBailleurs } from "./projet-bailleurs";
 import { refusEcritureLivreDemande } from "./livres";
+import {
+  compteOfficielExact,
+  MESSAGE_COMPTE_OFFICIEL_DEFAUT,
+  MESSAGE_COMPTE_OFFICIEL_VERROUILLE,
+  validerCompteArbreOfficiel,
+} from "./sycebnl-plan-lock";
 
 export type SyncOp = {
   client_op_id: string;
@@ -159,6 +165,9 @@ export async function pullEcritures(sinceIso: string | null) {
   const params: string[] = [];
   let sql = `SELECT e.id, e.exercice_id, e.journal_id, j.code AS journal_code,
                     e.numero, e.date_ecriture::text, e.piece, e.libelle, e.validee,
+                    COALESCE(e.ecriture_change, FALSE) AS ecriture_change,
+                    e.piece_justifiee_absence, e.motif_absence_piece,
+                    e.piece_jointe_nom, e.piece_jointe_chemin,
                     e.cree_par, e.cree_le
              FROM ecritures e
              JOIN journaux j ON j.id = e.journal_id`;
@@ -178,6 +187,11 @@ export async function pullEcritures(sinceIso: string | null) {
       piece: string | null;
       libelle: string;
       validee: boolean;
+      ecriture_change: boolean;
+      piece_justifiee_absence: boolean;
+      motif_absence_piece: string | null;
+      piece_jointe_nom: string | null;
+      piece_jointe_chemin: string | null;
       cree_par: string;
       cree_le: string;
     }>(sql, params)
@@ -201,12 +215,14 @@ export async function pullEcritures(sinceIso: string | null) {
       axe_fonds_id: string | null;
       axe_bailleur_id: string | null;
       budget_ligne_id: string | null;
+      taux_cdf: number;
       numero: string;
       classe: number;
     }>(
       `SELECT l.id, l.ecriture_id, l.compte_id, l.libelle, l.debit::float8 AS debit,
               l.credit::float8 AS credit, l.tiers_id, l.lettrage, l.pointe,
               COALESCE(NULLIF(l.devise, ''), 'CDF') AS devise,
+              COALESCE(NULLIF(l.taux_cdf, 0), 1)::float8 AS taux_cdf,
               l.axe_projet_id, l.axe_fonds_id, l.axe_bailleur_id, l.budget_ligne_id,
               c.numero, c.classe
        FROM lignes_ecriture l
@@ -387,6 +403,21 @@ export async function applyCompteOp(
           message: "Champs incomplets.",
         };
       }
+      const arbre = validerCompteArbreOfficiel({ numero, classe });
+      if (!arbre.ok) {
+        return {
+          client_op_id: clientOpId,
+          status: "rejected",
+          message: arbre.erreur,
+        };
+      }
+      if (compteOfficielExact(numero)) {
+        return {
+          client_op_id: clientOpId,
+          status: "rejected",
+          message: MESSAGE_COMPTE_OFFICIEL_DEFAUT,
+        };
+      }
       const id = asString(p.id) || null;
       const res = await query(
         id
@@ -411,16 +442,25 @@ export async function applyCompteOp(
       }
       const cur = await query<{
         id: string;
+        numero: string;
         libelle: string;
         actif: boolean;
         modifie_le: string;
-      }>(`SELECT id, libelle, actif, modifie_le FROM comptes WHERE id = $1`, [id]);
+      }>(`SELECT id, numero, libelle, actif, modifie_le FROM comptes WHERE id = $1`, [id]);
       const row = cur.rows[0];
       if (!row) {
         return {
           client_op_id: clientOpId,
           status: "rejected",
           message: "Compte introuvable.",
+        };
+      }
+      if (compteOfficielExact(row.numero)) {
+        return {
+          client_op_id: clientOpId,
+          status: "rejected",
+          entite_id: id,
+          message: MESSAGE_COMPTE_OFFICIEL_VERROUILLE,
         };
       }
       const base = op.base_modifie_le

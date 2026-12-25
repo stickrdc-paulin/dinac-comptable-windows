@@ -100,41 +100,41 @@ function idParNumero(comptes: Compte[], numero: string) {
 function defautsType(type: TypeEcheance, comptes: Compte[]) {
   if (type === "emprunt" || type === "pret") {
     return {
-      principal: idParNumero(comptes, "161000") || idParNumero(comptes, "101000"),
-      charge: idParNumero(comptes, "651000"),
-      dette: idParNumero(comptes, "161000"),
-      interet: idParNumero(comptes, "651000"),
-      penalite: idParNumero(comptes, "651000"),
-      accessoire: idParNumero(comptes, "467000"),
+      principal: idParNumero(comptes, "188000") || idParNumero(comptes, "101000"),
+      charge: idParNumero(comptes, "658000"),
+      dette: idParNumero(comptes, "188000"),
+      interet: idParNumero(comptes, "658000"),
+      penalite: idParNumero(comptes, "658000"),
+      accessoire: idParNumero(comptes, "471000"),
     };
   }
   if (type === "salaire") {
     return {
-      principal: idParNumero(comptes, "421000"),
-      charge: idParNumero(comptes, "641000"),
-      dette: idParNumero(comptes, "421000"),
-      interet: idParNumero(comptes, "651000"),
-      penalite: idParNumero(comptes, "651000"),
-      accessoire: idParNumero(comptes, "467000"),
+      principal: idParNumero(comptes, "422000"),
+      charge: idParNumero(comptes, "661000"),
+      dette: idParNumero(comptes, "422000"),
+      interet: idParNumero(comptes, "658000"),
+      penalite: idParNumero(comptes, "658000"),
+      accessoire: idParNumero(comptes, "471000"),
     };
   }
   if (type === "abonnement") {
     return {
       principal: idParNumero(comptes, "401100"),
-      charge: idParNumero(comptes, "611000"),
+      charge: idParNumero(comptes, "638000"),
       dette: idParNumero(comptes, "401100"),
-      interet: idParNumero(comptes, "651000"),
-      penalite: idParNumero(comptes, "651000"),
-      accessoire: idParNumero(comptes, "467000"),
+      interet: idParNumero(comptes, "658000"),
+      penalite: idParNumero(comptes, "658000"),
+      accessoire: idParNumero(comptes, "471000"),
     };
   }
   return {
     principal: idParNumero(comptes, "401000"),
     charge: idParNumero(comptes, "601000"),
     dette: idParNumero(comptes, "401000"),
-    interet: idParNumero(comptes, "651000"),
-    penalite: idParNumero(comptes, "651000"),
-    accessoire: idParNumero(comptes, "467000"),
+    interet: idParNumero(comptes, "658000"),
+    penalite: idParNumero(comptes, "658000"),
+    accessoire: idParNumero(comptes, "471000"),
   };
 }
 

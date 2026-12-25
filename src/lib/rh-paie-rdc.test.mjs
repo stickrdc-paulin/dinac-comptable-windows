@@ -92,7 +92,7 @@ test("modèle d’écriture : charges, dettes, net, sans poster", () => {
   const debit = lignes.reduce((s, l) => s + l.debit, 0);
   const credit = lignes.reduce((s, l) => s + l.credit, 0);
   assert.equal(Math.round(debit * 100), Math.round(credit * 100));
-  assert.ok(lignes.some((l) => l.compte === "421000" && l.credit === 920));
+  assert.ok(lignes.some((l) => l.compte === "422000" && l.credit === 920));
 });
 
 test("modèle d’écriture avec acompte reste équilibré", () => {
@@ -391,23 +391,35 @@ test("un paiement seulement en USD arrondi ne couvre pas le net CDF", () => {
         montantCdf: 0,
         montantUsd: netUsd ?? 0,
       }),
-    /REGLEMENT_MONTANTS_INCOHERENTS/
+    /CONVERSION_CHANGE_SEPAREE|REGLEMENT_MONTANTS_INCOHERENTS/
   );
 });
 
-test("USD plus résidu CDF au taux de vente équilibre chaque devise", () => {
+test("le règlement de salaire reste en CDF, sans conversion dans la pièce", () => {
   const netCdf = 150_000;
+  assert.throws(
+    () =>
+      buildLignesReglement({
+        compteContrepartieId: "421",
+        compteTresoId: "521",
+        tauxDirectionUsd: 2280,
+        sens: "PAIEMENT",
+        montantObligation: netCdf,
+        deviseObligation: "CDF",
+        montantCdf: 21.6,
+        montantUsd: 65.78,
+      }),
+    /CONVERSION_CHANGE_SEPAREE/
+  );
   const built = buildLignesReglement({
     compteContrepartieId: "421",
     compteTresoId: "521",
-    compteChangeUsdId: "478100",
-    compteChangeCdfId: "478200",
     tauxDirectionUsd: 2280,
     sens: "PAIEMENT",
     montantObligation: netCdf,
     deviseObligation: "CDF",
-    montantCdf: 21.6,
-    montantUsd: 65.78,
+    montantCdf: netCdf,
+    montantUsd: 0,
   });
   assert.equal(isBalancedNatifParDevise(built.lignes), true);
 });

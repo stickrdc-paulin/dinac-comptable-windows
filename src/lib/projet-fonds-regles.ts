@@ -1,6 +1,6 @@
 /**
  * Règles des fonds projet : soldes natifs CDF et USD, sans contrevaleur.
- * Après un change 478, l’emploi suit la devise réellement décaissée.
+ * Après un change, l’emploi suit la devise réellement décaissée.
  */
 
 import { normalizeDevise, type DeviseCode } from "./currency";
@@ -208,7 +208,10 @@ export function imputerMouvementsPiece(
 
   const pieceQuotePart = mouvements.some((m) => isCompteQuotePartFonds(m.numero));
   const aTresorerie = piecePorteTresorerie(mouvements);
-  const changeOuvert = piecePortePositionsChange(lignes, comptesById);
+  const devisesPiece = new Set(lignes.map((l) => normalizeDevise(l.devise || "CDF")));
+  const changeOuvert =
+    piecePortePositionsChange(lignes, comptesById) ||
+    (devisesPiece.has("CDF") && devisesPiece.has("USD"));
   const sortie = sortieTresoreriePiece(lignes, comptesById);
   const entree = entreeTresoreriePiece(mouvements);
 
@@ -319,7 +322,7 @@ export function messageFondsProjetInsuffisants(
     `déjà utilisés ${roundMoney(d.fondsUtilises - d.pieceUtilises).toFixed(2)} ${devise}, ` +
     `cette pièce +${d.pieceUtilises.toFixed(2)} ${devise} ` +
     `(manque ${d.manque.toFixed(2)} ${devise}). ` +
-    `Saisir d’abord un reçu de fonds (ex. D banque/caisse · C 101000 / 162000 / 462000 / 701000) avec l’axe projet.`
+    `Saisir d’abord un reçu de fonds (ex. D banque/caisse · C 101000 / 162000 / 462000) avec l’axe projet.`
   );
 }
 

@@ -44,6 +44,26 @@ ALTER TABLE comptes
 ALTER TABLE comptes
   ADD COLUMN IF NOT EXISTS compte_systeme BOOLEAN NOT NULL DEFAULT FALSE;
 
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'comptes'::regclass
+      AND contype = 'c'
+      AND pg_get_constraintdef(oid) ILIKE '%classe%'
+  LOOP
+    EXECUTE format('ALTER TABLE comptes DROP CONSTRAINT %I', r.conname);
+  END LOOP;
+  ALTER TABLE comptes
+    ADD CONSTRAINT comptes_classe_check CHECK (classe BETWEEN 1 AND 9);
+EXCEPTION
+  WHEN duplicate_object THEN
+    NULL;
+END $$;
+
 CREATE TABLE IF NOT EXISTS axes_analytiques (
   id         UUID PRIMARY KEY DEFAULT dinac_uuid(),
   code       TEXT NOT NULL UNIQUE,
@@ -204,7 +224,9 @@ ALTER TABLE lignes_ecriture
 ALTER TABLE ecritures
   ADD COLUMN IF NOT EXISTS ecriture_change BOOLEAN NOT NULL DEFAULT FALSE;
 
--- Équilibre : contrevaleur CDF toujours ; natif CDF et USD sauf écriture de change.
+-- Équilibre en unité monétaire légale. Hors change et reports, chaque devise
+-- native présente doit aussi équilibrer. La pièce de change officielle et les
+-- reports qui suivent une conversion s’équilibrent en contrevaleur CDF.
 CREATE OR REPLACE FUNCTION verifier_equilibre_ecriture(p_ecriture_id UUID)
 RETURNS BOOLEAN
 LANGUAGE plpgsql
@@ -216,13 +238,8 @@ DECLARE
   v_c_cdf NUMERIC(18,2);
   v_d_usd NUMERIC(18,2);
   v_c_usd NUMERIC(18,2);
-  v_change BOOLEAN;
+  v_legal_seulement BOOLEAN;
 BEGIN
-  SELECT COALESCE(e.ecriture_change, FALSE)
-    INTO v_change
-  FROM ecritures e
-  WHERE e.id = p_ecriture_id;
-
   SELECT
     COALESCE(SUM(ROUND(debit * COALESCE(NULLIF(taux_cdf, 0), 1), 2)), 0),
     COALESCE(SUM(ROUND(credit * COALESCE(NULLIF(taux_cdf, 0), 1), 2)), 0)
@@ -234,7 +251,14 @@ BEGIN
     RETURN FALSE;
   END IF;
 
-  -- Même une pièce de change (4 lignes) doit équilibrer chaque devise native.
+  SELECT COALESCE(e.ecriture_change, FALSE) OR COALESCE(e.piece, '') LIKE 'AN-%'
+    INTO v_legal_seulement
+  FROM ecritures e
+  WHERE e.id = p_ecriture_id;
+
+  IF COALESCE(v_legal_seulement, FALSE) THEN
+    RETURN TRUE;
+  END IF;
 
   SELECT
     COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(devise, ''), 'CDF')) <> 'USD' THEN debit ELSE 0 END), 0),
@@ -255,18 +279,46 @@ BEGIN
 END;
 $$;
 
+-- Comptes officiels de change et de clôture. 478100 et 478200 ne sont pas ouverts.
 INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
-SELECT '478100', 'Position de change — USD', 4, 'actif', 'debiteur', 'USD', TRUE, TRUE, TRUE
-WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478100');
-INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
-SELECT '478200', 'Position de change — CDF', 4, 'passif', 'crediteur', 'CDF', TRUE, TRUE, TRUE
-WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478200');
-INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
-SELECT '676000', 'Pertes de change', 6, 'charge', 'debiteur', 'CDF', TRUE, TRUE, TRUE
+SELECT '676000', 'Pertes de change financières', 6, 'charge', 'debiteur', NULL, TRUE, TRUE, TRUE
 WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '676000');
 INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
-SELECT '776000', 'Gains de change', 7, 'produit', 'crediteur', 'CDF', TRUE, TRUE, TRUE
+SELECT '776000', 'Gains de change financiers', 7, 'produit', 'crediteur', NULL, TRUE, TRUE, TRUE
 WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '776000');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '478110', 'Écart de conversion – actif, diminution des créances d’exploitation', 4, 'actif', 'debiteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478110');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '478210', 'Écart de conversion – actif, diminution des créances financières', 4, 'actif', 'debiteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478210');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '478310', 'Écart de conversion – actif, augmentation des dettes d’exploitation', 4, 'actif', 'debiteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478310');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '478410', 'Écart de conversion – actif, augmentation des dettes financières', 4, 'actif', 'debiteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478410');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '479110', 'Écart de conversion – passif, augmentation des créances d’exploitation', 4, 'passif', 'crediteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '479110');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '479210', 'Écart de conversion – passif, augmentation des créances financières', 4, 'passif', 'crediteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '479210');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '479310', 'Écart de conversion – passif, diminution des dettes d’exploitation', 4, 'passif', 'crediteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '479310');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '479410', 'Écart de conversion – passif, diminution des dettes financières', 4, 'passif', 'crediteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '479410');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '194000', 'Provisions pour pertes de change', 1, 'passif', 'crediteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '194000');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '697100', 'Dotations aux provisions pour risques et charges', 6, 'charge', 'debiteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '697100');
+INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
+SELECT '797100', 'Reprises de provisions pour risques et charges', 7, 'produit', 'crediteur', NULL, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '797100');
 
 -- Achat / vente USD : tous deux en FC pour 1 USD (défauts Stick 2300 / 2280).
 -- Seed du livre d’exercice seulement. Le livre réel ne reprend pas ces taux.
@@ -395,6 +447,8 @@ ALTER TABLE budget_lignes
   ADD COLUMN IF NOT EXISTS axe_bailleur_id UUID REFERENCES axes_analytiques(id);
 ALTER TABLE budget_lignes
   ADD COLUMN IF NOT EXISTS montant_engagement NUMERIC(18,2) NOT NULL DEFAULT 0;
+ALTER TABLE budget_lignes
+  ADD COLUMN IF NOT EXISTS montant_engagement_usd NUMERIC(18,2) NOT NULL DEFAULT 0;
 
 -- Seed budget sans axe : rattacher au projet DINAC (PRJ-DN03) si présent.
 UPDATE budget_lignes bl

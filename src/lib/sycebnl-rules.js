@@ -165,7 +165,18 @@ export function validateEcritureSycebnl(input) {
       message: "Deux lignes minimum.",
     };
   }
-  if (!isBalanced(lignes)) {
+  const equilibreLegalSeulement =
+    Boolean(input.ecritureChange) || Boolean(input.reportsAnouveau);
+  if (equilibreLegalSeulement) {
+    if (!isBalancedContrevaleur(lignes)) {
+      return {
+        ok: false,
+        code: "ECRITURE_NON_EQUILIBREE",
+        message:
+          "Débit ≠ crédit en unité monétaire légale (contrevaleur CDF).",
+      };
+    }
+  } else if (!isBalanced(lignes)) {
     return {
       ok: false,
       code: isBalancedContrevaleur(lignes)

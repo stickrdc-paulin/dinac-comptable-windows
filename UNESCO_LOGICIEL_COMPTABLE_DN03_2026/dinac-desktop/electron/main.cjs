@@ -13,6 +13,7 @@ const fs = require("node:fs");
 const { randomUUID } = require("node:crypto");
 const { createLocalStore } = require("./local-store.cjs");
 const roles = require("./roles.cjs");
+const planLock = require("./sycebnl/plan-lock.cjs");
 const { autoUpdater } = require("electron-updater");
 
 const isDev = !app.isPackaged;
@@ -78,8 +79,9 @@ function writeJson(file, data) {
 }
 
 function defaultConfig() {
+  const local = process.env.DINAC_API_URL || (!app.isPackaged ? "http://127.0.0.1:3000" : "");
   return {
-    apiUrl: "https://dinac.stickrdc.cd",
+    apiUrl: local || "https://dinac.stickrdc.cd",
     nasPath: "",
     syncIntervalSec: 20,
   };
@@ -1232,6 +1234,8 @@ ipcMain.handle("comptes:createLocal", (_e, payload) => {
   if (!numero || !libelle || !classe || !type_compte || !sens_solde) {
     throw new Error("Champs incomplets pour le nouveau compte.");
   }
+  const arbre = planLock.validerCompteArbreOfficiel({ numero, classe });
+  if (!arbre.ok) throw new Error(arbre.erreur);
   const existing = store.loadEntity("comptes");
   if (
     existing.some(

@@ -12,6 +12,12 @@ import {
   type RestrictionProjets,
 } from "./droits-projets-local";
 import { exerciceCourantDepuisListe } from "./cycle-projet";
+import {
+  assurerRemplacementsLocaux,
+  compteAutoriseChangeSycebnl,
+  compteResultatChangeFinancier,
+  remapperLignesNouvelleSaisie,
+} from "./plan-lock";
 
 export type User = {
   id: string;
@@ -42,8 +48,22 @@ export type Snapshot = {
   referentiel?: string;
 };
 
+function apiUrlParDefaut(): string {
+  try {
+    const host = String(globalThis.location?.hostname || "").toLowerCase();
+    const port = String(globalThis.location?.port || "");
+    const localHost = host === "127.0.0.1" || host === "localhost" || host === "::1";
+    if (localHost && port === "5180") {
+      return "http://127.0.0.1:3000";
+    }
+  } catch {
+    /* hors navigateur */
+  }
+  return "https://dinac.stickrdc.cd";
+}
+
 const DEFAULT_CONFIG: Config = {
-  apiUrl: "https://dinac.stickrdc.cd",
+  apiUrl: apiUrlParDefaut(),
   syncIntervalSec: 20,
 };
 
@@ -71,7 +91,9 @@ async function setJson(key: string, data: unknown) {
 }
 
 export async function getConfig(): Promise<Config> {
-  return getJson(KEYS.config, DEFAULT_CONFIG);
+  const stored = await getJson<Config | null>(KEYS.config, null);
+  if (stored?.apiUrl) return { ...DEFAULT_CONFIG, ...stored };
+  return { ...DEFAULT_CONFIG, apiUrl: apiUrlParDefaut() };
 }
 
 export async function setConfig(partial: Partial<Config>) {
@@ -221,9 +243,41 @@ export async function createEcritureLocal(
   userId: string | null
 ): Promise<{ ok: true; record: any; pending: number } | { ok: false; erreur: string }> {
   try {
-    const lignes = Array.isArray(payload.lignes) ? payload.lignes : [];
+    let lignes = Array.isArray(payload.lignes) ? payload.lignes : [];
     const journaux = await loadEntity("journaux", []);
-    const comptes = await loadEntity("comptes", []);
+    let comptes = await loadEntity("comptes", []);
+    const conserverHistorique =
+      payload.origine === "extourne" ||
+      payload.reportsAnouveau ||
+      payload.reevaluationDevises;
+    if (!conserverHistorique) {
+      comptes = assurerRemplacementsLocaux(comptes);
+      await saveEntity("comptes", comptes);
+      lignes = remapperLignesNouvelleSaisie(lignes, comptes);
+      for (const l of lignes) {
+        const id = l.compteId || l.compte_id;
+        const compte = comptes.find((c: { id?: string }) => String(c.id) === String(id));
+        if (!compte) continue;
+        if (
+          !payload.reevaluationDevises &&
+          !payload.reportsAnouveau &&
+          !payload.ecritureReglement &&
+          compteResultatChangeFinancier(compte.numero)
+        ) {
+          return {
+            ok: false,
+            erreur:
+              "676000 et 776000 sont réservés à la clôture des disponibilités et au règlement d’un emprunt ou d’un prêt.",
+          };
+        }
+        if (payload.ecritureChange && !compteAutoriseChangeSycebnl(compte.numero)) {
+          return {
+            ok: false,
+            erreur: "Pièce de change : seule la trésorerie de l’annexe SYCEBNL est autorisée.",
+          };
+        }
+      }
+    }
     const profil = await loadEntity("profil", null);
     const journalCode = String(payload.journalCode || "OD");
     const check = validateEcritureSycebnl({

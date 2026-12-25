@@ -1,7 +1,7 @@
 /**
  * Smoke API Android (sans émulateur) : online check + login android token + pull.
  */
-const API = (process.env.DINAC_API_URL || "https://dinac.stickrdc.cd").replace(/\/$/, "");
+const API = (process.env.DINAC_API_URL || "http://127.0.0.1:3000").replace(/\/$/, "");
 
 async function main() {
   const out = { api: API, checks: [] };
@@ -29,7 +29,7 @@ async function main() {
   }
 
   const login = process.env.DINAC_SMOKE_LOGIN || "admin";
-  const password = process.env.DINAC_SMOKE_PASSWORD || "DinacProdTmp2026!";
+  const password = process.env.DINAC_SMOKE_PASSWORD || "DinacAdmin2026!";
   {
     const r = await fetch(API + "/api/auth/login", {
       method: "POST",

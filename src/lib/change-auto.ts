@@ -1,8 +1,8 @@
 /**
- * Ouverture automatique des positions 478 sur une dépense ou un règlement
- * dont la devise n’est pas celle de la trésorerie ou des fonds projet.
- * Taux admin déjà en vigueur. Pas de conversion silencieuse : chaque devise
- * native reste équilibrée par les lignes 478100 / 478200.
+ * Pas de conversion automatique à la saisie.
+ * La conversion USD↔CDF est une écriture de change séparée.
+ * 478100 et 478200 restent reconnus seulement sur les pièces déjà postées.
+ * Une nouvelle pièce de change ne les utilise pas.
  */
 
 import {
@@ -40,7 +40,7 @@ export type LignePieceChange = {
 
 export function estPositionChange(numero: string): boolean {
   const n = String(numero || "");
-  return n === "478100" || n === "478200";
+  return n === "478600" || n === "479700" || n === "478100" || n === "478200";
 }
 
 export function estTresorerieChange(compte: CompteMetaChange): boolean {
@@ -192,8 +192,8 @@ function fondsAutreCouvrent(opts: {
 }
 
 /**
- * Choisit les montants de règlement. Si la même devise ne peut pas sortir
- * (trésorerie ou fonds projet), bascule vers l’autre devise au taux admin.
+ * Montants de règlement : toujours la devise de l’obligation.
+ * Si cette devise manque, la pièce est refusée. Aucune bascule automatique.
  */
 export function montantsReglementAuto(opts: {
   sens: SensReglement;
@@ -212,53 +212,10 @@ export function montantsReglementAuto(opts: {
 } {
   const montant = roundMoney(opts.montantObligation);
   const devise = opts.deviseObligation;
-  const meme = {
+  return {
     montantCdf: devise === "CDF" ? montant : 0,
     montantUsd: devise === "USD" ? montant : 0,
     ouvertAuto: false,
-  };
-  if (opts.sens !== "PAIEMENT" || !(montant > 0)) return meme;
-
-  const tresoMeme = couvertureMemeDevise({
-    devise,
-    montant,
-    soldeCdf: opts.soldeTresoCdf,
-    soldeUsd: opts.soldeTresoUsd,
-  });
-  const projetMeme =
-    !opts.controlerFondsProjet ||
-    fondsCouvrent(
-      devise,
-      montant,
-      Number(opts.disponibleProjetCdf || 0),
-      Number(opts.disponibleProjetUsd || 0)
-    );
-  if (tresoMeme && projetMeme) return meme;
-
-  const autre = couvertureAutreDevise({
-    deviseObligation: devise,
-    montantObligation: montant,
-    tauxDirectionUsd: opts.tauxDirectionUsd,
-    soldeCdf: opts.soldeTresoCdf,
-    soldeUsd: opts.soldeTresoUsd,
-  });
-  if (!autre.ok) return meme;
-  if (
-    opts.controlerFondsProjet &&
-    !fondsAutreCouvrent({
-      deviseObligation: devise,
-      montantObligation: montant,
-      tauxDirectionUsd: opts.tauxDirectionUsd,
-      disponibleCdf: Number(opts.disponibleProjetCdf || 0),
-      disponibleUsd: Number(opts.disponibleProjetUsd || 0),
-    })
-  ) {
-    return meme;
-  }
-  return {
-    montantCdf: autre.montantCdf,
-    montantUsd: autre.montantUsd,
-    ouvertAuto: true,
   };
 }
 
@@ -385,9 +342,7 @@ function recopierMeta(
 }
 
 /**
- * Ajoute les positions 478 si la pièce mélange déjà CDF et USD,
- * ou réécrit le règlement dans l’autre devise lorsque la même devise
- * ne peut pas sortir.
+ * Ne réécrit aucune pièce. La conversion reste une écriture de change séparée.
  */
 export function ouvrirChangeSurPiece(opts: {
   lignes: LignePieceChange[];
@@ -401,80 +356,7 @@ export function ouvrirChangeSurPiece(opts: {
   disponibleProjetUsd?: number;
   libelle?: string;
 }): { lignes: LignePieceChange[]; ouvert: boolean } {
-  if (!opts.compteChangeUsdId || !opts.compteChangeCdfId) {
-    return { lignes: opts.lignes, ouvert: false };
-  }
-  if (!(Number(opts.tauxDirectionUsd) > 0)) {
-    return { lignes: opts.lignes, ouvert: false };
-  }
-  if (piecePortePositionsChange(opts.lignes, opts.comptesById)) {
-    return { lignes: opts.lignes, ouvert: false };
-  }
-
-  const detectee = detecterObligationPiece(opts.lignes, opts.comptesById);
-  if (!detectee) {
-    return completerPositionsSiMixte(opts);
-  }
-
-  const memeDevise =
-    (detectee.deviseObligation === "CDF" && detectee.montantUsd < 0.01) ||
-    (detectee.deviseObligation === "USD" && detectee.montantCdf < 0.01);
-  const devisesTresoMixtes =
-    detectee.montantCdf > 0.009 && detectee.montantUsd > 0.009;
-
-  let montantCdf = detectee.montantCdf;
-  let montantUsd = detectee.montantUsd;
-  let ouvert = false;
-
-  if (memeDevise && detectee.sens === "PAIEMENT") {
-    const choisi = montantsReglementAuto({
-      sens: detectee.sens,
-      deviseObligation: detectee.deviseObligation,
-      montantObligation: detectee.montantObligation,
-      tauxDirectionUsd: opts.tauxDirectionUsd,
-      soldeTresoCdf: opts.soldeTresoCdf,
-      soldeTresoUsd: opts.soldeTresoUsd,
-      disponibleProjetCdf: opts.disponibleProjetCdf,
-      disponibleProjetUsd: opts.disponibleProjetUsd,
-      controlerFondsProjet: pieceAugmenteFondsUtilises(
-        opts.lignes,
-        opts.comptesById
-      ),
-    });
-    montantCdf = choisi.montantCdf;
-    montantUsd = choisi.montantUsd;
-    ouvert = choisi.ouvertAuto;
-  } else if (!memeDevise || devisesTresoMixtes) {
-    ouvert = true;
-  } else {
-    return { lignes: opts.lignes, ouvert: false };
-  }
-
-  if (!ouvert && memeDevise) {
-    return { lignes: opts.lignes, ouvert: false };
-  }
-
-  try {
-    const built = buildLignesReglement({
-      compteContrepartieId: detectee.compteContrepartieId,
-      compteTresoId: detectee.compteTresoId,
-      compteChangeUsdId: opts.compteChangeUsdId,
-      compteChangeCdfId: opts.compteChangeCdfId,
-      sens: detectee.sens,
-      montantObligation: detectee.montantObligation,
-      deviseObligation: detectee.deviseObligation,
-      montantCdf,
-      montantUsd,
-      tauxDirectionUsd: opts.tauxDirectionUsd,
-      libelle: opts.libelle,
-    });
-    return {
-      lignes: recopierMeta(opts.lignes, built.lignes),
-      ouvert: built.mixteOuCroise,
-    };
-  } catch {
-    return completerPositionsSiMixte(opts);
-  }
+  return { lignes: opts.lignes, ouvert: false };
 }
 
 function completerPositionsSiMixte(opts: {

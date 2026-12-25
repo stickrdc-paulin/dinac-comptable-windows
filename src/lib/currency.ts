@@ -31,6 +31,16 @@ export function roundMoney(n: number) {
   return Math.round(Number(n || 0) * 100) / 100;
 }
 
+/** Montant CSV : toujours deux décimales, virgule, zéro = 0,00. */
+export function formatCsvMontant(
+  n: number | string | null | undefined
+): string {
+  if (n == null || n === "") return "";
+  const v = roundMoney(Number(n));
+  const safe = Number.isFinite(v) ? v : 0;
+  return safe.toFixed(2).replace(".", ",");
+}
+
 /** Nombre fr-FR à 2 décimales — zéro → « 0,00 », jamais tiret. */
 export function formatMoneyNumber(
   n: number | string | null | undefined
@@ -326,25 +336,19 @@ export type LigneChange = {
 };
 
 /**
- * Une conversion = **une seule pièce**, 4 lignes de base (pas 4 écritures) :
- * 1. sortie trésorerie devise cédée
- * 2. entrée trésorerie devise reçue
- * 3. position de change USD (478100) — équilibre natif USD
- * 4. position de change CDF (478200) — équilibre natif CDF
- * Si le taux de vente crée un écart vs la contrevaleur d’achat, une 5ᵉ ligne
- * dans la **même** pièce : gain 776000 ou perte 676000.
- * USD → CDF : taux d’achat admin ; CDF → USD : taux de vente admin.
+ * Conversion officielle, Acte uniforme SYCEBNL et chapitre 22 du SYSCOHADA :
+ * la trésorerie cède une devise et reçoit l’autre, au cours du jour.
+ * Les montants sont tenus en unité monétaire légale. La pièce s’équilibre
+ * en contrevaleur CDF. Elle n’équilibre pas le CDF natif et l’USD natif
+ * séparément. Aucun compte de position n’est utilisé.
+ * Un cours unique ne crée pas d’écart : 676 et 776 servent à la clôture
+ * des disponibilités, et au règlement lorsque le cours a changé.
  */
 export function buildLignesChange(opts: {
   compteTresoId: string;
-  compteChangeUsdId: string;
-  compteChangeCdfId: string;
-  compteGainId: string;
-  comptePerteId: string;
   sens: SensChange;
   montantSource: number;
-  tauxAchatUsd: number;
-  tauxVenteUsd: number;
+  tauxDirectionUsd: number;
   libelle?: string;
 }): {
   lignes: LigneChange[];
@@ -354,37 +358,27 @@ export function buildLignesChange(opts: {
   ecartCdf: number;
   tauxApplique: number;
 } {
-  if (
-    !opts.compteTresoId ||
-    !opts.compteChangeUsdId ||
-    !opts.compteChangeCdfId ||
-    !opts.compteGainId ||
-    !opts.comptePerteId
-  ) {
+  if (!opts.compteTresoId) {
     throw new Error("COMPTES_CHANGE_MANQUANTS");
   }
   const montantSource = roundMoney(opts.montantSource);
   if (!(montantSource > 0)) throw new Error("MONTANT_INVALIDE");
-  const tauxAchatUsd = Number(opts.tauxAchatUsd);
-  const tauxVenteUsd = Number(opts.tauxVenteUsd);
-  if (!(tauxAchatUsd > 0) || !(tauxVenteUsd > 0)) {
+  const tauxDirectionUsd = Number(opts.tauxDirectionUsd);
+  if (!(tauxDirectionUsd > 0)) {
     throw new Error("TAUX_MANQUANT");
   }
 
   let montantUsd: number;
   let montantCdf: number;
-  let tauxApplique: number;
   const deviseSaisie: DeviseCode =
     opts.sens === "USD_VERS_CDF" ? "USD" : "CDF";
 
   if (opts.sens === "USD_VERS_CDF") {
-    tauxApplique = tauxAchatUsd;
     montantUsd = montantSource;
-    montantCdf = roundMoney(montantSource * tauxAchatUsd);
+    montantCdf = roundMoney(montantSource * tauxDirectionUsd);
   } else if (opts.sens === "CDF_VERS_USD") {
-    tauxApplique = tauxVenteUsd;
     montantCdf = montantSource;
-    montantUsd = roundMoney(montantSource / tauxVenteUsd);
+    montantUsd = roundMoney(montantSource / tauxDirectionUsd);
   } else {
     throw new Error("SENS_CHANGE_INVALIDE");
   }
@@ -393,7 +387,7 @@ export function buildLignesChange(opts: {
     throw new Error("MONTANT_INVALIDE");
   }
 
-  const montantCvUsd = roundMoney(montantUsd * tauxAchatUsd);
+  const montantCvUsd = roundMoney(montantUsd * tauxDirectionUsd);
   const ligne = (
     compteId: string,
     debit: number,
@@ -404,7 +398,7 @@ export function buildLignesChange(opts: {
     debit: roundMoney(debit),
     credit: roundMoney(credit),
     devise,
-    taux_cdf: tauxVersCdf({ devise, tauxAchatUsd }),
+    taux_cdf: tauxVersCdf({ devise, tauxAchatUsd: tauxDirectionUsd }),
     montant_saisi: montantSource,
     devise_saisie: deviseSaisie,
     libelle: opts.libelle,
@@ -414,33 +408,12 @@ export function buildLignesChange(opts: {
   if (opts.sens === "USD_VERS_CDF") {
     lignes.push(ligne(opts.compteTresoId, 0, montantUsd, "USD"));
     lignes.push(ligne(opts.compteTresoId, montantCdf, 0, "CDF"));
-    lignes.push(ligne(opts.compteChangeUsdId, montantUsd, 0, "USD"));
-    lignes.push(ligne(opts.compteChangeCdfId, 0, montantCvUsd, "CDF"));
   } else {
     lignes.push(ligne(opts.compteTresoId, 0, montantCdf, "CDF"));
     lignes.push(ligne(opts.compteTresoId, montantUsd, 0, "USD"));
-    lignes.push(ligne(opts.compteChangeUsdId, 0, montantUsd, "USD"));
-    lignes.push(ligne(opts.compteChangeCdfId, montantCvUsd, 0, "CDF"));
   }
 
-  // Écart CDF : contrevaleur USD (taux d’achat) vs CDF réellement échangé.
-  const cdfCredit = roundMoney(
-    lignes.reduce((s, l) => s + (l.devise === "CDF" ? l.credit : 0), 0)
-  );
-  const cdfDebit = roundMoney(
-    lignes.reduce((s, l) => s + (l.devise === "CDF" ? l.debit : 0), 0)
-  );
-  const ecartCdf = roundMoney(cdfDebit - cdfCredit);
-  if (Math.abs(ecartCdf) >= 0.005) {
-    if (ecartCdf > 0) {
-      // Débit CDF > crédit CDF → gain 776
-      lignes.push(ligne(opts.compteGainId, 0, ecartCdf, "CDF"));
-    } else {
-      lignes.push(ligne(opts.comptePerteId, roundMoney(-ecartCdf), 0, "CDF"));
-    }
-  }
-
-  if (!isBalancedNatifParDevise(lignes) || !isBalancedContrevaleurCdf(lignes)) {
+  if (!isBalancedContrevaleurCdf(lignes)) {
     throw new Error("ECRITURE_NON_EQUILIBREE");
   }
 
@@ -449,8 +422,8 @@ export function buildLignesChange(opts: {
     montantUsd,
     montantCdf,
     montantCvUsd,
-    ecartCdf,
-    tauxApplique,
+    ecartCdf: 0,
+    tauxApplique: tauxDirectionUsd,
   };
 }
 
@@ -475,11 +448,10 @@ export function contrevaleurAuTauxDirection(
  * USD nécessaires pour couvrir un montant CDF, avec résidu CDF d’arrondi
  * (centimes USD × taux).
  */
-/** Paiement de salaire : contrepartie 421. Les autres règlements gardent le taux direction. */
+/** Paiement de salaire : contrepartie 422. L’ancien 421 reste reconnu. Les autres règlements gardent le taux direction. */
 export function estContrepartieSalaire(numero: string | null | undefined) {
-  return String(numero || "")
-    .trim()
-    .startsWith("421");
+  const n = String(numero || "").trim();
+  return n.startsWith("422") || n.startsWith("421");
 }
 
 export function usdPourCouvrirCdf(
@@ -537,18 +509,110 @@ export function couvertureReglement(opts: {
 }
 
 /**
- * Règlement d’un paiement ou d’un encaissement, dans la même devise,
- * dans l’autre devise, ou mixte CDF+USD — **une seule pièce**.
- *
- * Taux unique fixé par la direction : aucun 776 / 676.
- * Si les devises diffèrent, les positions 478100 / 478200 équilibrent
- * chaque devise native pour que le bilan reste Actif = Passif en CDF et en USD.
+ * Emprunt ou prêt de l’annexe SYCEBNL.
+ * 181, 182 et 188 sont des emprunts. 271 et 272 sont des prêts.
+ * Les fonds 16, les dépôts et les créances d’exploitation restent hors de ce cas.
+ */
+export function estCompteEmpruntOuPret(numero: string | null | undefined): boolean {
+  return /^(181|182|188|271|272)/.test(String(numero || ""));
+}
+
+/**
+ * Créance ou dette dont le règlement en devises isole l’écart de cours.
+ * Exploitation et tiers : 40 à 45, 47, 48 hors écarts de conversion.
+ * Emprunts et prêts : 181, 182, 188, 271, 272.
+ * Les fonds 16 et 46 restent hors de ce règlement.
+ */
+export function estCompteReglementAvecEcartChange(
+  numero: string | null | undefined
+): boolean {
+  const n = String(numero || "");
+  if (estCompteEmpruntOuPret(n)) return true;
+  if (/^(16|46|478|479|49)/.test(n)) return false;
+  return /^4[0-8]/.test(n);
+}
+
+/**
+ * Écart de règlement d’un emprunt ou d’un prêt en devises.
+ * Le coût historique est la contrevaleur encore ouverte.
+ * Un paiement d’emprunt ou un encaissement de prêt réduit ce solde.
+ * Une perte va au débit, un gain au crédit, sur 676 ou 776.
+ */
+export function ecartReglementFinancier(opts: {
+  sens: SensReglement;
+  montantUsd: number;
+  tauxDirectionUsd: number;
+  soldeUsdDebitMoinsCredit: number;
+  contrevaleurDebitMoinsCredit: number;
+}): {
+  applique: boolean;
+  perte: boolean;
+  montantCdf: number;
+  contrevaleurHistorique: number;
+  contrevaleurJour: number;
+} {
+  const montantUsd = roundMoney(opts.montantUsd);
+  const taux = Number(opts.tauxDirectionUsd);
+  const openUsd = roundMoney(opts.soldeUsdDebitMoinsCredit);
+  const openCv = roundMoney(opts.contrevaleurDebitMoinsCredit);
+  const vide = {
+    applique: false,
+    perte: false,
+    montantCdf: 0,
+    contrevaleurHistorique: 0,
+    contrevaleurJour: 0,
+  };
+  if (!(montantUsd > 0) || !(taux > 0)) return vide;
+  const paiement = opts.sens === "PAIEMENT";
+  const reduit =
+    (openUsd > 0.009 && !paiement) || (openUsd < -0.009 && paiement);
+  if (!reduit) return vide;
+  if (Math.abs(openUsd) + 0.009 < montantUsd) {
+    throw new Error("REGLEMENT_SOLDE_FINANCIER");
+  }
+  if (openUsd * openCv < 0) {
+    throw new Error("REGLEMENT_COUT_HISTORIQUE");
+  }
+  const contrevaleurHistorique = roundMoney(
+    montantUsd * Math.abs(openCv / openUsd)
+  );
+  const contrevaleurJour = roundMoney(montantUsd * taux);
+  const ecart = roundMoney(contrevaleurJour - contrevaleurHistorique);
+  if (Math.abs(ecart) < 0.005) {
+    return {
+      ...vide,
+      applique: true,
+      contrevaleurHistorique,
+      contrevaleurJour,
+    };
+  }
+  const perte = paiement ? ecart > 0 : ecart < 0;
+  return {
+    applique: true,
+    perte,
+    montantCdf: Math.abs(ecart),
+    contrevaleurHistorique,
+    contrevaleurJour,
+  };
+}
+
+/**
+ * Règlement d’un paiement ou d’un encaissement dans la devise de l’obligation.
+ * La conversion USD↔CDF est une écriture de change séparée.
+ * Le règlement en USD d’une créance, d’une dette, d’un emprunt ou d’un prêt
+ * isole l’écart de cours sur 676000 ou 776000, contre le coût historique encore ouvert.
+ * 656 et 756 restent fermés.
  */
 export function buildLignesReglement(opts: {
   compteContrepartieId: string;
   compteTresoId: string;
-  compteChangeUsdId: string;
-  compteChangeCdfId: string;
+  compteChangeUsdId?: string;
+  compteChangeCdfId?: string;
+  comptePerteChangeId?: string;
+  compteGainChangeId?: string;
+  numeroContrepartie?: string;
+  soldeUsdDebitMoinsCredit?: number;
+  contrevaleurDebitMoinsCredit?: number;
   sens: SensReglement;
   montantObligation: number;
   deviseObligation: DeviseCode;
@@ -562,6 +626,7 @@ export function buildLignesReglement(opts: {
   tauxDirectionUsd: number;
   montantCdf: number;
   montantUsd: number;
+  ecartChangeCdf: number;
 } {
   if (!opts.compteContrepartieId || !opts.compteTresoId) {
     throw new Error("COMPTES_REQUIS");
@@ -645,19 +710,51 @@ export function buildLignesReglement(opts: {
   const memeDevise =
     (opts.deviseObligation === "CDF" && montantUsd === 0) ||
     (opts.deviseObligation === "USD" && montantCdf === 0);
+  if (!memeDevise) throw new Error("CONVERSION_CHANGE_SEPAREE");
 
-  const positions = lignesPositionsChangeReglement({
-    sens: opts.sens,
-    montantObligation,
-    deviseObligation: opts.deviseObligation,
-    montantCdf,
-    montantUsd,
-    tauxDirectionUsd,
-    compteChangeUsdId: opts.compteChangeUsdId,
-    compteChangeCdfId: opts.compteChangeCdfId,
-  });
-  if (positions === null) throw new Error("COMPTES_CHANGE_MANQUANTS");
-  lignes.push(...positions);
+  let ecartChangeCdf = 0;
+  if (
+    opts.deviseObligation === "USD" &&
+    estCompteReglementAvecEcartChange(opts.numeroContrepartie) &&
+    opts.soldeUsdDebitMoinsCredit != null &&
+    opts.contrevaleurDebitMoinsCredit != null
+  ) {
+    const ecart = ecartReglementFinancier({
+      sens: opts.sens,
+      montantUsd: montantObligation,
+      tauxDirectionUsd,
+      soldeUsdDebitMoinsCredit: opts.soldeUsdDebitMoinsCredit,
+      contrevaleurDebitMoinsCredit: opts.contrevaleurDebitMoinsCredit,
+    });
+    if (ecart.montantCdf > 0) {
+      const compteResultat = ecart.perte
+        ? opts.comptePerteChangeId
+        : opts.compteGainChangeId;
+      if (!compteResultat) throw new Error("COMPTES_CHANGE_MANQUANTS");
+      ecartChangeCdf = ecart.montantCdf;
+      const debitPerte = ecart.perte;
+      lignes.push({
+        compteId: compteResultat,
+        debit: debitPerte ? ecart.montantCdf : 0,
+        credit: debitPerte ? 0 : ecart.montantCdf,
+        devise: "CDF",
+        taux_cdf: 1,
+        montant_saisi: ecart.montantCdf,
+        devise_saisie: "CDF",
+        libelle: opts.libelle,
+      });
+      lignes.push({
+        compteId: opts.compteContrepartieId,
+        debit: debitPerte ? 0 : ecart.montantCdf,
+        credit: debitPerte ? ecart.montantCdf : 0,
+        devise: "CDF",
+        taux_cdf: 1,
+        montant_saisi: ecart.montantCdf,
+        devise_saisie: "CDF",
+        libelle: opts.libelle,
+      });
+    }
+  }
 
   if (!isBalancedNatifParDevise(lignes) || !isBalancedContrevaleurCdf(lignes)) {
     throw new Error("ECRITURE_NON_EQUILIBREE");
@@ -669,6 +766,7 @@ export function buildLignesReglement(opts: {
     tauxDirectionUsd,
     montantCdf,
     montantUsd,
+    ecartChangeCdf,
   };
 }
 

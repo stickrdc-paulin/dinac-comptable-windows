@@ -282,8 +282,9 @@ describe("achat à crédit : parcours accepté puis règlement", () => {
       disponibleProjetUsd: 1000,
       controlerFondsProjet: false,
     });
-    assert.equal(autreDevise.ouvertAuto, true);
-    assert.ok(autreDevise.montantUsd > 0);
+    assert.equal(autreDevise.ouvertAuto, false);
+    assert.equal(autreDevise.montantCdf, 230000);
+    assert.equal(autreDevise.montantUsd, 0);
 
     const reglement = [
       { compteId: "401", debit: 230000, credit: 0, devise: "CDF" },
@@ -313,12 +314,9 @@ describe("achat à crédit : parcours accepté puis règlement", () => {
       disponibleProjetCdf: 0,
       disponibleProjetUsd: 0,
     });
-    assert.equal(ouvertAutre.ouvert, true);
+    assert.equal(ouvertAutre.ouvert, false);
     assert.equal(
-      pieceCorrespondPrefixeLigne(
-        ["401000", "521000", "478100", "478200"],
-        "601"
-      ),
+      pieceCorrespondPrefixeLigne(["401000", "521000"], "601"),
       true
     );
 
@@ -327,8 +325,8 @@ describe("achat à crédit : parcours accepté puis règlement", () => {
       comptesImpact,
       "prj"
     );
-    assert.equal(impactReglement.prj.deltaUtilisesCdf, 0);
-    assert.ok(impactReglement.prj.deltaUtilisesUsd > 0);
+    assert.equal(impactReglement.prj.deltaUtilisesCdf, 230000);
+    assert.equal(impactReglement.prj.deltaUtilisesUsd, 0);
     const sansFonds = controlerFondsProjetApresPiece({
       soldesAvant: soldesProjet({
         recusCdf: 0,
@@ -343,12 +341,12 @@ describe("achat à crédit : parcours accepté puis règlement", () => {
     assert.equal(sansFonds.ok, false);
     const plafond = controlerFondsProjetApresPiece({
       soldesAvant: soldesProjet({
-        recusCdf: 0,
-        recusUsd: 200,
+        recusCdf: 230000,
+        recusUsd: 0,
         utilisesCdf: 0,
         utilisesUsd: 0,
-        disponibleCdf: 0,
-        disponibleUsd: 200,
+        disponibleCdf: 230000,
+        disponibleUsd: 0,
       }),
       impact: impactReglement,
     });

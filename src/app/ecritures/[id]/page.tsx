@@ -8,8 +8,9 @@ import { getEcritureDetail } from "@/lib/accounting";
 import { DupliquerPiece } from "./DupliquerPiece";
 import { normalizeDevise, type DeviseCode } from "@/lib/currency";
 import {
+  contrevaleurPieceDepuisLignes,
   montantPieceAffiche,
-  pieceEquilibreeParDevise,
+  pieceEquilibreePourEcran,
   totauxPieceDepuisLignes,
 } from "@/lib/piece-devises";
 import {
@@ -17,6 +18,7 @@ import {
   journalSaisieDepuisCode,
 } from "@/lib/saisie-journal";
 import { EcritureLignesTable } from "./EcritureLignesTable";
+import { referencePieceJournal } from "@/lib/piece-journal";
 
 export default async function EcritureDetailPage({
   params,
@@ -36,7 +38,13 @@ export default async function EcritureDetailPage({
   const nomJournal = journalLibelleAvecCode(entete.journal, entete.journal_libelle);
   const codeJournalListe = journalSaisieDepuisCode(entete.journal);
   const totauxPiece = totauxPieceDepuisLignes(lignes);
-  const equilibre = pieceEquilibreeParDevise(totauxPiece);
+  const contrevaleur = contrevaleurPieceDepuisLignes(lignes);
+  const equilibre = pieceEquilibreePourEcran(totauxPiece, {
+    ecritureChange: Boolean(entete.ecriture_change),
+    piece: entete.piece,
+    contrevaleurDebit: contrevaleur.debit,
+    contrevaleurCredit: contrevaleur.credit,
+  });
   const devises = [
     ...new Set(lignes.map((l) => normalizeDevise(l.devise))),
   ] as DeviseCode[];
@@ -101,7 +109,14 @@ export default async function EcritureDetailPage({
           </div>
           <div>
             <span className="muted">N° pièce</span>
-            <div>{entete.piece || "—"}</div>
+            <div>
+              {referencePieceJournal({
+                piece: entete.piece,
+                pieceJointeNom: entete.piece_jointe_nom,
+                journal: entete.journal,
+                numero: entete.numero,
+              }) || "—"}
+            </div>
           </div>
           <div>
             <span className="muted">Montant de la pièce</span>

@@ -72,10 +72,12 @@ const FAQ = [
             Interne ou Report. La porte filtre les comptes et le parcours.
             Le journal suit la pièce, sans devenir l’écran d’entrée.
             Achats à crédit n’est pas une sortie de trésorerie.
-            Sortie sert aux paiements. Entrée sert aux réceptions de fonds.
+            Sortie sert à régler un paiement. Entrée sert à recevoir des
+            fonds, en choisissant le compte par son nom.
             Interne garde les comptes du plan autorisé. Report est réservé
             au Validateur. Sous le
-            formulaire, Change USD↔CDF et Clôture restent repliés.
+            formulaire, Convertir dollars et francs, et Clôture restent
+            repliés.
             Ajouter une ligne
             conserve comptes, montants, libellé, date et axes, et
             ajoute une autre contrepartie et un autre compte de
@@ -89,10 +91,14 @@ const FAQ = [
             CDF.
           </li>
           <li>
-            Si USD et CDF sont mélangés, la conversion utilise le{" "}
-            <strong>taux d&apos;achat USD</strong> fixé par l&apos;Ordonnateur
-            dans <Link href="/parametres-change">Taux de change</Link> (non
-            éditable à la saisie).
+            Pas de conversion automatique à la saisie. Convertir des dollars
+            et des francs est une pièce séparée, au{" "}
+            <strong>cours fixé par la direction</strong> dans{" "}
+            <Link href="/parametres-change">Taux de change</Link> (non
+            éditable à la saisie). La pièce cède une devise et reçoit
+            l&apos;autre sur le même compte de banque, de caisse ou de mobile
+            money. Elle s&apos;équilibre en francs. Elle n&apos;enregistre ni
+            gain ni perte.
           </li>
           <li>
             Enregistrer : l&apos;écriture est équilibrée automatiquement. Sur
@@ -214,13 +220,13 @@ const FAQ = [
       <>
         <p>
           Menu <Link href="/cloture-exercice">Clôture d’exercice</Link> :
-          d’abord lire la réévaluation des devises (le solde USD reste en
-          USD, seule la contrevaleur CDF est comparée au taux de clôture),
-          puis clôturer les journaux (plus aucune pièce ensuite), puis
+          la clôture des devises suit le chapitre 22, puis
+          clôturer les journaux (plus aucune pièce ensuite), puis
           lire l’assistant de reports à-nouveaux, puis ouvrir l’exercice
           suivant avec ces reports. Chaque report garde le projet d’origine.
           Les soldes USD restent en USD, les soldes CDF restent en CDF.
-          Chaque pièce de reports équilibre sa devise. Référentiel SYCEBNL :
+          Les reports gardent les quantités natives. Après une conversion, ils
+          s’équilibrent en contrevaleur CDF. Référentiel SYCEBNL :
           pas de FEC ni de liasse française.
           Le volet Clôture de la saisie reste une pièce de fonds, distincte
           de cette clôture d’exercice. Les journaux portent un code court
@@ -252,29 +258,38 @@ const FAQ = [
         <ol>
           <li>
             Menu Saisie →{" "}
-            <Link href="/saisie-assistee">Saisie des écritures</Link> (journal
-            Banque ou Caisse, geste Encaissement).
+            <Link href="/saisie-assistee">Saisie des écritures</Link>, porte
+            Entrée, geste Recevoir des fonds. Choisir le compte par son nom.
           </li>
           <li>
-            Débit : caisse <strong>531000</strong> ou banque{" "}
-            <strong>521000</strong>.
+            Les fonds arrivent sur <strong>Caisse en monnaie nationale</strong>{" "}
+            (<strong>571000</strong>), <strong>Banques locales</strong> (
+            <strong>521000</strong>) ou{" "}
+            <strong>Monnaie électronique – téléphone portable</strong> (
+            <strong>552000</strong>).
           </li>
           <li>
-            Crédit bailleur (App. 8) : <strong>162000</strong> +{" "}
-            <strong>462000</strong> ; à l’emploi <strong>462 → 702</strong>.
-            Autres : <strong>161000</strong> emprunts,{" "}
-            <strong>408000</strong> créance bailleur, <strong>101000</strong>{" "}
-            fonds propres, <strong>707000</strong> accessoires. Les produits
-            (cl. 7) ne se saisissent <strong>pas au débit</strong> — sinon le
-            solde d’exploitation devient déficitaire.
+            Pour un projet de développement, choisir{" "}
+            <strong>Fonds affectés aux investissements</strong> (
+            <strong>162000</strong> à <strong>164000</strong>) ou{" "}
+            <strong>Fonds d’administration</strong> (<strong>462000</strong> à{" "}
+            <strong>464000</strong>), selon la destination. À l’emploi, les
+            fonds d’administration passent en produit. Les autres ressources
+            restent des produits selon leur nature.{" "}
+            <strong>Cotisations des adhérents</strong> (
+            <strong>701000</strong>) et <strong>Profits sur créances</strong> (
+            <strong>751000</strong>) ne reçoivent plus de fonds. Le libellé
+            officiel et le numéro restent affichés.
+            Les produits (cl. 7) ne se saisissent <strong>pas au débit</strong>{" "}
+            — sinon le solde d’exploitation devient déficitaire.
           </li>
           <li>
             N° de pièce / justificatif obligatoire sur les journaux de
             trésorerie.
           </li>
           <li>
-            Avance logisticien : D <strong>467100</strong> / C caisse ; retour :
-            D charge (+ D caisse si solde rendu) / C 467100 — même saisie
+            Avance logisticien : D <strong>409100</strong> / C caisse ; retour :
+            D charge (+ D caisse si solde rendu) / C 409100 — même saisie
             d&apos;écritures.
           </li>
         </ol>

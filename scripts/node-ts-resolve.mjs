@@ -19,10 +19,28 @@ async function resolveExisting(baseHref, context, nextResolve) {
   throw dernier;
 }
 
+function avecAttributJson(resolved, specifier) {
+  const url = resolved?.url || "";
+  const json = url.endsWith(".json") || String(specifier).endsWith(".json");
+  if (!json) return resolved;
+  if (contextHasJsonType(resolved)) return resolved;
+  return {
+    ...resolved,
+    importAttributes: { ...(resolved.importAttributes || {}), type: "json" },
+  };
+}
+
+function contextHasJsonType(resolved) {
+  return resolved?.importAttributes?.type === "json";
+}
+
 export async function resolve(specifier, context, nextResolve) {
   if (specifier.startsWith("@/")) {
     const cible = pathToFileURL(path.join(srcRoot, specifier.slice(2))).href;
-    return resolveExisting(cible, context, nextResolve);
+    return avecAttributJson(
+      await resolveExisting(cible, context, nextResolve),
+      specifier
+    );
   }
   if (
     specifier.startsWith(".") &&
@@ -34,5 +52,5 @@ export async function resolve(specifier, context, nextResolve) {
       /* repli sur la résolution par défaut */
     }
   }
-  return nextResolve(specifier, context);
+  return avecAttributJson(await nextResolve(specifier, context), specifier);
 }

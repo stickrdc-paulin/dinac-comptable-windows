@@ -144,7 +144,7 @@ describe("bilan USD natifs alignés Balance (16500)", () => {
     assert.equal(bilan.equilibreCv, true);
     assert.equal(bilan.actif.total, bilan.passif.total);
     assert.equal(bilan.equilibreUsd, false);
-    assert.equal(bilan.equilibre, false);
+    assert.equal(bilan.equilibre, true);
     assert.equal(Number(bilan.actif.totalUsd), 0);
     assert.equal(Number(bilan.passif.totalUsd), 300000);
   });

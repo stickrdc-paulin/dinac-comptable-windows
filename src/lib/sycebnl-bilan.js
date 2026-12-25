@@ -10,6 +10,12 @@ function roundMoney(n) {
   return Math.round(Number(n || 0) * 100) / 100;
 }
 
+function csvMontant(n) {
+  if (n == null || n === "") return "";
+  const v = roundMoney(Number(n));
+  return (Number.isFinite(v) ? v : 0).toFixed(2).replace(".", ",");
+}
+
 function soldeComptable(compte, debit, credit) {
   const d = Number(debit || 0);
   const c = Number(credit || 0);
@@ -418,7 +424,10 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
   const equilibreCv = Math.abs(totalActif - totalPassif) < 0.005;
   const equilibreCdf = Math.abs(totalActifCdf - totalPassifCdf) < 0.005;
   const equilibreUsd = Math.abs(totalActifUsd - totalPassifUsd) < 0.005;
-  const equilibreBase = equilibreCv && equilibreCdf && equilibreUsd;
+  // Identité officielle : unité monétaire légale. Les colonnes natives
+  // CDF et USD restent affichées ; après une conversion, elles peuvent
+  // ne plus égaler Actif et Passif séparément.
+  const equilibreBase = equilibreCv;
   const equilibre =
     equilibreBase &&
     Math.abs(ecartOrphelins) < 0.005 &&
@@ -436,7 +445,7 @@ export function computeBilanSycebnl(ecritures, comptes, meta) {
     norme: "OHADA SYCEBNL (EBNL)",
     titre: "Bilan",
     sousTitre:
-      "Situation financière — Actif = Passif en USD et en CDF (soldes natifs, sans contrevaleur fictive)",
+      "Situation financière — Actif = Passif en unité monétaire légale. Quantités natives CDF et USD conservées.",
     date: (meta && meta.date) || new Date().toISOString().slice(0, 10),
     libelleEntite: (meta && meta.libelleEntite) || "",
     exercice: (meta && meta.exercice) || "",
@@ -597,6 +606,91 @@ export function appliquerComparatifN1(bilanN, bilanN1) {
   };
 }
 
+/**
+ * Bilan légal en francs : devise d’origine (USD puis CDF) puis contrevaleur.
+ * N’invente aucun compte. Les colonnes natives restent celles du bilan observable.
+ */
+export function bilanToCsvLegal(bilan) {
+  const lines = [
+    "cote;poste;numero;libelle;montant_usd_origine;montant_cdf_origine;contrevaleur_cdf",
+  ];
+  const pushPoste = (cote, p) => {
+    lines.push(
+      `${cote};${p.code};;${p.libelle};${csvMontant(p.montantUsd ?? 0)};${csvMontant(p.montantCdf ?? 0)};${csvMontant(p.montant ?? 0)}`
+    );
+    for (const l of p.lignes || []) {
+      lines.push(
+        `${cote};${p.code};${l.numero};${l.libelle};${csvMontant(l.montantUsd ?? 0)};${csvMontant(l.montantCdf ?? 0)};${csvMontant(l.montant ?? 0)}`
+      );
+    }
+  };
+  for (const p of bilan.actif.postes) pushPoste("ACTIF", p);
+  lines.push(
+    `ACTIF;TOTAL;;Total actif;${csvMontant(bilan.actif.totalUsd ?? 0)};${csvMontant(bilan.actif.totalCdf ?? 0)};${csvMontant(bilan.actif.total)}`
+  );
+  for (const p of bilan.passif.postes) pushPoste("PASSIF", p);
+  lines.push(
+    `PASSIF;TOTAL;;Total passif;${csvMontant(bilan.passif.totalUsd ?? 0)};${csvMontant(bilan.passif.totalCdf ?? 0)};${csvMontant(bilan.passif.total)}`
+  );
+  return lines.join("\n");
+}
+
+function montantCompletDepuisContrevaleur(contrevaleurCdf, devise, tauxFcParUsd) {
+  const cv = roundMoney(contrevaleurCdf);
+  if (devise === "CDF") return cv;
+  const taux = Number(tauxFcParUsd);
+  if (!(taux > 0)) return null;
+  return roundMoney(cv / taux);
+}
+
+/**
+ * Bilan complet dans la devise choisie : tout le patrimoine après conversion
+ * en unité monétaire légale, puis lecture dans la devise demandée.
+ * Ce n’est pas la somme des seuls soldes nés dans cette devise.
+ * L’export USD ou « les deux » exige le cours (FC pour 1 USD).
+ */
+export function bilanToCsvComplet(bilan, opts) {
+  const devise = String((opts && opts.devise) || "CDF").toUpperCase();
+  const taux = Number(opts && opts.tauxFcParUsd);
+  const deux = devise === "DEUX" || devise === "LES_DEUX" || devise === "USD_CDF";
+  if ((devise === "USD" || deux) && !(taux > 0)) {
+    throw new Error("TAUX_EXPORT_BILAN_REQUIS");
+  }
+  const cours = deux || devise === "USD" ? csvMontant(taux) : "";
+  const lines = [
+    deux
+      ? "cote;poste;numero;libelle;montant_usd;montant_cdf;cours_fc_par_usd;mention"
+      : `cote;poste;numero;libelle;devise;montant;cours_fc_par_usd;mention`,
+  ];
+  const mention =
+    devise === "USD" || deux
+      ? "Bilan complet de gestion. Ne remplace pas le bilan légal en francs."
+      : "Bilan complet en francs, patrimoine converti. État légal.";
+  const cell = (cv) => {
+    if (deux) {
+      return `${csvMontant(montantCompletDepuisContrevaleur(cv, "USD", taux))};${csvMontant(montantCompletDepuisContrevaleur(cv, "CDF", taux))}`;
+    }
+    return `${devise === "USD" ? "USD" : "CDF"};${csvMontant(montantCompletDepuisContrevaleur(cv, devise === "USD" ? "USD" : "CDF", taux))}`;
+  };
+  const pushPoste = (cote, p) => {
+    lines.push(`${cote};${p.code};;${p.libelle};${cell(p.montant)};${cours};${mention}`);
+    for (const l of p.lignes || []) {
+      lines.push(
+        `${cote};${p.code};${l.numero};${l.libelle};${cell(l.montant)};${cours};${mention}`
+      );
+    }
+  };
+  for (const p of bilan.actif.postes) pushPoste("ACTIF", p);
+  lines.push(
+    `ACTIF;TOTAL;;Total actif;${cell(bilan.actif.total)};${cours};${mention}`
+  );
+  for (const p of bilan.passif.postes) pushPoste("PASSIF", p);
+  lines.push(
+    `PASSIF;TOTAL;;Total passif;${cell(bilan.passif.total)};${cours};${mention}`
+  );
+  return lines.join("\n");
+}
+
 export function bilanToCsv(bilan) {
   const withN1 = !!(bilan && bilan.comparatif);
   const lines = [
@@ -607,20 +701,20 @@ export function bilanToCsv(bilan) {
   const pushPoste = (cote, p) => {
     if (withN1) {
       lines.push(
-        `${cote};${p.code};;${p.libelle};${p.montantUsd ?? ""};${p.montantCdf ?? ""};${p.montantUsdN1 ?? ""};${p.montantCdfN1 ?? ""}`
+        `${cote};${p.code};;${p.libelle};${csvMontant(p.montantUsd ?? "")};${csvMontant(p.montantCdf ?? "")};${csvMontant(p.montantUsdN1 ?? "")};${csvMontant(p.montantCdfN1 ?? "")}`
       );
       for (const l of p.lignes || []) {
         lines.push(
-          `${cote};${p.code};${l.numero};${l.libelle};${l.montantUsd ?? ""};${l.montantCdf ?? ""};${l.montantUsdN1 ?? ""};${l.montantCdfN1 ?? ""}`
+          `${cote};${p.code};${l.numero};${l.libelle};${csvMontant(l.montantUsd ?? "")};${csvMontant(l.montantCdf ?? "")};${csvMontant(l.montantUsdN1 ?? "")};${csvMontant(l.montantCdfN1 ?? "")}`
         );
       }
     } else {
       lines.push(
-        `${cote};${p.code};;${p.libelle};${p.montant};${p.montantUsd ?? ""};`
+        `${cote};${p.code};;${p.libelle};${csvMontant(p.montant)};${csvMontant(p.montantUsd ?? "")};${csvMontant(p.montantCdf ?? "")}`
       );
       for (const l of p.lignes || []) {
         lines.push(
-          `${cote};${p.code};${l.numero};${l.libelle};${l.montant};${l.montantUsd ?? ""};${l.montantCdf ?? ""}`
+          `${cote};${p.code};${l.numero};${l.libelle};${csvMontant(l.montant)};${csvMontant(l.montantUsd ?? "")};${csvMontant(l.montantCdf ?? "")}`
         );
       }
     }
@@ -628,21 +722,21 @@ export function bilanToCsv(bilan) {
   for (const p of bilan.actif.postes) pushPoste("ACTIF", p);
   if (withN1) {
     lines.push(
-      `ACTIF;TOTAL;;Total actif;${bilan.actif.totalUsd ?? ""};${bilan.actif.totalCdf ?? ""};${bilan.actif.totalUsdN1 ?? ""};${bilan.actif.totalCdfN1 ?? ""}`
+      `ACTIF;TOTAL;;Total actif;${csvMontant(bilan.actif.totalUsd ?? "")};${csvMontant(bilan.actif.totalCdf ?? "")};${csvMontant(bilan.actif.totalUsdN1 ?? "")};${csvMontant(bilan.actif.totalCdfN1 ?? "")}`
     );
   } else {
     lines.push(
-      `ACTIF;TOTAL;;Total actif;${bilan.actif.total};${bilan.actif.totalUsd ?? ""};`
+      `ACTIF;TOTAL;;Total actif;${csvMontant(bilan.actif.total)};${csvMontant(bilan.actif.totalUsd ?? "")};${csvMontant(bilan.actif.totalCdf ?? "")}`
     );
   }
   for (const p of bilan.passif.postes) pushPoste("PASSIF", p);
   if (withN1) {
     lines.push(
-      `PASSIF;TOTAL;;Total passif;${bilan.passif.totalUsd ?? ""};${bilan.passif.totalCdf ?? ""};${bilan.passif.totalUsdN1 ?? ""};${bilan.passif.totalCdfN1 ?? ""}`
+      `PASSIF;TOTAL;;Total passif;${csvMontant(bilan.passif.totalUsd ?? "")};${csvMontant(bilan.passif.totalCdf ?? "")};${csvMontant(bilan.passif.totalUsdN1 ?? "")};${csvMontant(bilan.passif.totalCdfN1 ?? "")}`
     );
   } else {
     lines.push(
-      `PASSIF;TOTAL;;Total passif;${bilan.passif.total};${bilan.passif.totalUsd ?? ""};`
+      `PASSIF;TOTAL;;Total passif;${csvMontant(bilan.passif.total)};${csvMontant(bilan.passif.totalUsd ?? "")};${csvMontant(bilan.passif.totalCdf ?? "")}`
     );
   }
   return lines.join("\n");
@@ -664,7 +758,7 @@ export function buildAnnexesSycebnl(meta) {
         code: "A2",
         libelle: "Méthode de présentation",
         texte:
-          "Soldes de clôture par compte. Trésorerie bi-devises : soldes natifs USD et CDF sur le même numéro (pas de sous-comptes, pas de contrevaleur fictive pour remplir une colonne). Totaux Actif = Passif en devise principale. Les soldes contraires sont reclassés (ex. découvert bancaire au passif).",
+          "Soldes de clôture par compte. Trésorerie : quantités natives USD et CDF sur le même numéro. Totaux Actif = Passif en unité monétaire légale. Après une conversion, le CDF natif et l’USD natif ne s’équilibrent plus séparément. Les soldes contraires sont reclassés (ex. découvert bancaire au passif).",
       },
       {
         code: "A3",
@@ -703,6 +797,8 @@ export default {
   computeBilanSycebnl,
   appliquerComparatifN1,
   bilanToCsv,
+  bilanToCsvLegal,
+  bilanToCsvComplet,
   buildAnnexesSycebnl,
   roundMoney,
 };

@@ -3,6 +3,9 @@ import { query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { canWriteComptes } from "@/lib/roles";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
+import { assurerComptesOfficielsRemplacement } from "@/lib/sycebnl-plan-ensure";
+import { assurerPlanOfficiel } from "@/lib/sycebnl-plan-install";
+import { compteOfficielExact } from "@/lib/sycebnl-plan-lock";
 import { PlanComptableClient } from "./PlanComptableClient";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +13,8 @@ export const dynamic = "force-dynamic";
 export default async function PlanComptablePage() {
   const user = await getCurrentUser();
   await ensureSycebnlSchema();
+  await assurerPlanOfficiel();
+  await assurerComptesOfficielsRemplacement();
 
   const res = await query<{
     id: string;
@@ -35,12 +40,18 @@ export default async function PlanComptablePage() {
     <AppFrame>
       <h1>Plan SYCEBNL</h1>
       <p className="page-sub">
-        Référentiel OHADA SYCEBNL — numéro libre. Un numéro de compte porte
-        USD et CDF ; la devise de la ligne décide. Pas de sous-comptes
-        séparés. Le change reste sur la trésorerie.
+        Le plan officiel SYCEBNL liste chaque compte par son nom. Un compte
+        nouveau peut seulement prolonger un compte de cette liste. Chaque
+        compte porte les dollars et les francs. La conversion se fait seulement
+        sur la banque, la caisse ou le mobile money. Pour retrouver un compte,
+        taper son nom ou son numéro. Le libellé officiel et le numéro restent
+        affichés.
       </p>
       <PlanComptableClient
-        initial={res.rows}
+        initial={res.rows.map((c) => ({
+          ...c,
+          officiel: Boolean(compteOfficielExact(c.numero)),
+        }))}
         canWrite={user ? canWriteComptes(user.role) : false}
       />
     </AppFrame>

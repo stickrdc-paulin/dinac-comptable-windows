@@ -48,12 +48,51 @@ export async function GET() {
      LEFT JOIN ecritures e
        ON e.id = l.ecriture_id
       AND ($1::uuid IS NULL OR e.exercice_id = $1)
+      AND (
+        c.classe <> 5
+        OR COALESCE(e.piece, '') NOT LIKE 'REEVAL-%'
+      )
      WHERE c.actif = TRUE
        AND COALESCE(c.autorise_saisie, TRUE) = TRUE
      GROUP BY c.id, c.numero, c.libelle, c.classe, c.sens_solde,
               COALESCE(NULLIF(l.devise, ''), 'CDF')
      ORDER BY c.numero`,
     [exerciceId, projetsAutorises]
+  );
+
+  const historiques = await query<{
+    id: string;
+    usd: string;
+    cv: string;
+  }>(
+    `SELECT c.id,
+            COALESCE(SUM(CASE
+              WHEN e.id IS NULL THEN 0
+              WHEN UPPER(COALESCE(NULLIF(l.devise, ''), 'CDF')) = 'USD'
+              THEN l.debit - l.credit ELSE 0 END), 0)::text AS usd,
+            COALESCE(SUM(CASE WHEN e.id IS NULL THEN 0
+              ELSE (l.debit - l.credit) * COALESCE(NULLIF(l.taux_cdf, 0), 1) END), 0)::text AS cv
+     FROM comptes c
+     LEFT JOIN lignes_ecriture l
+       ON l.compte_id = c.id
+      AND ${sqlLigneProjetAutorise("l", 2)}
+     LEFT JOIN ecritures e
+       ON e.id = l.ecriture_id
+      AND ($1::uuid IS NULL OR e.exercice_id = $1)
+      AND COALESCE(e.piece, '') NOT LIKE 'REEVAL-%'
+     WHERE c.actif = TRUE
+       AND COALESCE(c.autorise_saisie, TRUE) = TRUE
+     GROUP BY c.id`,
+    [exerciceId, projetsAutorises]
+  );
+  const historiqueParId = new Map(
+    historiques.rows.map((r) => [
+      r.id,
+      {
+        usdDebitMoinsCredit: Number(r.usd || 0),
+        contrevaleurDebitMoinsCredit: Number(r.cv || 0),
+      },
+    ])
   );
 
   const byId = new Map<
@@ -67,10 +106,13 @@ export async function GET() {
       soldeCdf: number;
       soldeUsd: number;
       sensSolde: string;
+      usdDebitMoinsCredit: number;
+      contrevaleurDebitMoinsCredit: number;
     }
   >();
 
   for (const c of res.rows) {
+    const hist = historiqueParId.get(c.id);
     const cur = byId.get(c.id) || {
       compteId: c.id,
       numero: c.numero,
@@ -80,6 +122,8 @@ export async function GET() {
       soldeCdf: 0,
       soldeUsd: 0,
       sensSolde: c.sens_solde,
+      usdDebitMoinsCredit: hist?.usdDebitMoinsCredit || 0,
+      contrevaleurDebitMoinsCredit: hist?.contrevaleurDebitMoinsCredit || 0,
     };
     const d = normalizeDevise(c.devise_ligne);
     const s = Number(c.solde || 0);

@@ -1252,15 +1252,13 @@ export function RhClient({
                   {" "}
                   — <strong>Sorties de trésorerie</strong>, opération{" "}
                   <strong>Paiement</strong> :
-                  taxes calculées en CDF, paiement proposé en USD au taux de
-                  vente USD du jour, plus le résidu CDF d’arrondi. Les positions
-                  478 équilibrent chaque devise native, sans contrevaleur
-                  fictive. Les autres saisies gardent le taux direction. L’ordonnateur et le
+                  taxes calculées en CDF, paiement dans la devise de
+                  l’obligation, au taux direction. Pour payer dans l’autre
+                  devise, passez d’abord une écriture de change. L’ordonnateur et le
                   validateur posent et lient le paiement. Le préparateur ne le
                   fait pas. La pièce de projet porte le projet de la fiche. La
                   pièce du personnel de l’organisation reste sans projet. La
-                  ligne et la devise du salaire restent obligatoires, ou les deux
-                  devises en cas de paiement mixte.
+                  ligne et la devise du salaire restent obligatoires.
                 </p>
                 <form className="grid-form" onSubmit={lierEcriture}>
                   <label>

@@ -4,31 +4,15 @@ import {
   MESSAGE_HORS_CANAL,
   isPortePostHorsCanal,
 } from "@/lib/canal-journal";
+import { corsOriginFromHeader } from "@/lib/cors-origine";
 
 /**
  * CORS pour clients natifs Capacitor (origin https://localhost)
  * et deep-link handoff. Le web same-origin n’est pas impacté.
+ * Le Vite Android local parle depuis http://127.0.0.1:5180.
  */
-const ALLOWED_ORIGINS = new Set([
-  "https://localhost",
-  "http://localhost",
-  "capacitor://localhost",
-  "ionic://localhost",
-  "https://dinac.stickrdc.cd",
-]);
-
 function corsOrigin(req: NextRequest): string | null {
-  const origin = req.headers.get("origin");
-  if (!origin) return null;
-  if (ALLOWED_ORIGINS.has(origin)) return origin;
-  // Schémas Capacitor / WebView locaux
-  if (
-    /^(https?|capacitor|ionic):\/\/localhost(?::\d+)?$/i.test(origin) ||
-    origin === "null"
-  ) {
-    return origin === "null" ? "*" : origin;
-  }
-  return null;
+  return corsOriginFromHeader(req.headers.get("origin"));
 }
 
 function applyCors(res: NextResponse, origin: string | null) {

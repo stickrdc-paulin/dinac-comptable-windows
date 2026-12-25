@@ -310,6 +310,37 @@ test("une ressource 701 sur une ligne de préfixe 462 est refusée", () => {
   assert.match(String(msg), /701000/);
 });
 
+test("la quote-part 462 vers 702 reste sur la ligne de fonds d’administration", () => {
+  assert.equal(pieceCorrespondPrefixeLigne(["462000", "702000"], "462"), true);
+  assert.equal(pieceCorrespondPrefixeLigne(["463000", "702000"], "463"), true);
+  assert.equal(pieceCorrespondPrefixeLigne(["464000", "702000"], "464"), true);
+  assert.equal(pieceCorrespondPrefixeLigne(["462000", "702000"], "702"), true);
+  assert.equal(
+    messageLigneComptesIncompatibles({
+      code: "FADM",
+      libelle: "Fonds d’administration",
+      prefixe: "462",
+      comptes: ["462000", "702000"],
+    }),
+    null
+  );
+});
+
+test("un virement ou une conversion de trésorerie seule reste sur la ligne du projet", () => {
+  assert.equal(pieceCorrespondPrefixeLigne(["521000", "571000"], "601"), true);
+  assert.equal(pieceCorrespondPrefixeLigne(["521000", "552000"], "601"), true);
+  assert.equal(pieceCorrespondPrefixeLigne(["521000"], "601"), true);
+  assert.equal(
+    messageLigneComptesIncompatibles({
+      code: "ACH",
+      libelle: "Achats",
+      prefixe: "601",
+      comptes: ["521000", "571000"],
+    }),
+    null
+  );
+});
+
 test("une charge 601000 sur la ligne ACH de préfixe 601 est acceptée", () => {
   const comptes = ["601000", "521000"];
   assert.equal(pieceCorrespondPrefixeLigne(comptes, "601"), true);

@@ -10,10 +10,11 @@ import { BoutonCsv } from "@/components/BoutonCsv";
 import { formatMontantDevise } from "@/lib/currency";
 import {
   montantPieceAffiche,
-  pieceEquilibreeParDevise,
+  pieceEquilibreePourEcran,
   totauxPieceDepuisRow,
 } from "@/lib/piece-devises";
 import { montantDeviseTri } from "@/lib/tri-tableau";
+import { referencePieceJournal } from "@/lib/piece-journal";
 import {
   codeJournalAffiche,
   journalLibelleAvecCode,
@@ -27,6 +28,7 @@ type Ecriture = {
   numero: number;
   date_ecriture: string;
   piece: string | null;
+  piece_jointe_nom?: string | null;
   libelle: string;
   journal: string;
   journal_libelle: string;
@@ -38,6 +40,9 @@ type Ecriture = {
   debit_usd?: string;
   credit_usd?: string;
   devise?: string;
+  contrevaleur_debit?: string;
+  contrevaleur_credit?: string;
+  ecriture_change?: boolean;
 };
 
 export function JournauxClient({
@@ -117,7 +122,17 @@ export function JournauxClient({
     const q = recherche.trim().toLowerCase();
     if (!q) return ecritures;
     return ecritures.filter((e) =>
-      [e.piece || "", e.libelle, String(e.numero), e.saisi_par]
+      [
+        referencePieceJournal({
+          piece: e.piece,
+          pieceJointeNom: e.piece_jointe_nom,
+          journal: e.journal,
+          numero: e.numero,
+        }),
+        e.libelle,
+        String(e.numero),
+        e.saisi_par,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(q)
@@ -140,7 +155,12 @@ export function JournauxClient({
         case "numero":
           return e.numero;
         case "piece":
-          return e.piece || "";
+          return referencePieceJournal({
+            piece: e.piece,
+            pieceJointeNom: e.piece_jointe_nom,
+            journal: e.journal,
+            numero: e.numero,
+          });
         case "libelle":
           return e.libelle;
         case "montant": {
@@ -151,7 +171,12 @@ export function JournauxClient({
           );
         }
         case "statut":
-          return pieceEquilibreeParDevise(totauxPieceDepuisRow(e))
+          return pieceEquilibreePourEcran(totauxPieceDepuisRow(e), {
+            ecritureChange: Boolean(e.ecriture_change),
+            piece: e.piece,
+            contrevaleurDebit: Number(e.contrevaleur_debit || 0),
+            contrevaleurCredit: Number(e.contrevaleur_credit || 0),
+          })
             ? "Équilibrée"
             : "Non équilibrée";
         case "saisi_par":
@@ -268,10 +293,22 @@ export function JournauxClient({
                 e.date_ecriture,
                 journalLibelleAvecCode(e.journal, e.journal_libelle),
                 e.numero,
-                e.piece || "",
+                referencePieceJournal({
+                  piece: e.piece,
+                  pieceJointeNom: e.piece_jointe_nom,
+                  journal: e.journal,
+                  numero: e.numero,
+                }),
                 e.libelle,
                 montantPieceAffiche(totauxPiece),
-                pieceEquilibreeParDevise(totauxPiece) ? "Équilibrée" : "Non équilibrée",
+                pieceEquilibreePourEcran(totauxPiece, {
+                  ecritureChange: Boolean(e.ecriture_change),
+                  piece: e.piece,
+                  contrevaleurDebit: Number(e.contrevaleur_debit || 0),
+                  contrevaleurCredit: Number(e.contrevaleur_credit || 0),
+                })
+                  ? "Équilibrée"
+                  : "Non équilibrée",
                 e.saisi_par,
               ];
             })}
@@ -395,7 +432,12 @@ export function JournauxClient({
           <tbody>
             {triEcritures.lignesTriees.map((e) => {
               const totauxPiece = totauxPieceDepuisRow(e);
-              const ok = pieceEquilibreeParDevise(totauxPiece);
+              const ok = pieceEquilibreePourEcran(totauxPiece, {
+                ecritureChange: Boolean(e.ecriture_change),
+                piece: e.piece,
+                contrevaleurDebit: Number(e.contrevaleur_debit || 0),
+                contrevaleurCredit: Number(e.contrevaleur_credit || 0),
+              });
               const montant = montantPieceAffiche(totauxPiece);
               return (
                 <tr
@@ -410,7 +452,14 @@ export function JournauxClient({
                     </span>
                   </td>
                   <td>{e.numero}</td>
-                  <td>{e.piece || "—"}</td>
+                  <td>
+                    {referencePieceJournal({
+                      piece: e.piece,
+                      pieceJointeNom: e.piece_jointe_nom,
+                      journal: e.journal,
+                      numero: e.numero,
+                    }) || "—"}
+                  </td>
                   <td>
                     <Link
                       href={`/ecritures/${e.id}`}

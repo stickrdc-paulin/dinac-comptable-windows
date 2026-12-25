@@ -5,6 +5,13 @@ import { query } from "@/lib/db";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { normalizeDevise, parseDeviseCompte } from "@/lib/currency";
 import { isCompteParent } from "@/lib/compte-hierarchie";
+import {
+  compteOfficielExact,
+  correspondanceCompteEcarte,
+  MESSAGE_COMPTE_OFFICIEL_DEFAUT,
+  MESSAGE_COMPTE_OFFICIEL_VERROUILLE,
+  validerCompteArbreOfficiel,
+} from "@/lib/sycebnl-plan-lock";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -50,6 +57,12 @@ export async function PUT(req: Request, ctx: Ctx) {
   const current = existing.rows[0];
   if (!current) {
     return NextResponse.json({ erreur: "Compte introuvable." }, { status: 404 });
+  }
+  if (compteOfficielExact(current.numero)) {
+    return NextResponse.json(
+      { erreur: MESSAGE_COMPTE_OFFICIEL_VERROUILLE },
+      { status: 403 }
+    );
   }
 
   const numero =
@@ -106,11 +119,25 @@ export async function PUT(req: Request, ctx: Ctx) {
       { status: 400 }
     );
   }
-  if (!Number.isInteger(classe) || classe < 1 || classe > 8) {
+  if (!Number.isInteger(classe) || classe < 1 || classe > 9) {
     return NextResponse.json(
-      { erreur: "Classe invalide (1 à 8)." },
+      { erreur: "Classe invalide (1 à 9)." },
       { status: 400 }
     );
+  }
+  const historiqueEcarte = correspondanceCompteEcarte(current);
+  const numeroChange = numero !== current.numero;
+  if (numeroChange && compteOfficielExact(numero)) {
+    return NextResponse.json(
+      { erreur: MESSAGE_COMPTE_OFFICIEL_DEFAUT },
+      { status: 400 }
+    );
+  }
+  if (numeroChange || !historiqueEcarte) {
+    const arbre = validerCompteArbreOfficiel({ numero, classe });
+    if (!arbre.ok) {
+      return NextResponse.json({ erreur: arbre.erreur }, { status: 400 });
+    }
   }
   if (!TYPES_COMPTE.has(typeCompte)) {
     return NextResponse.json({ erreur: "Type de compte invalide." }, { status: 400 });
@@ -203,6 +230,19 @@ export async function DELETE(_req: Request, ctx: Ctx) {
     return NextResponse.json({ erreur: "Droit insuffisant." }, { status: 403 });
   }
   const { id } = await ctx.params;
+  const existing = await query<{ numero: string }>(
+    `SELECT numero FROM comptes WHERE id = $1`,
+    [id]
+  );
+  if (!existing.rows[0]) {
+    return NextResponse.json({ erreur: "Compte introuvable." }, { status: 404 });
+  }
+  if (compteOfficielExact(existing.rows[0].numero)) {
+    return NextResponse.json(
+      { erreur: MESSAGE_COMPTE_OFFICIEL_VERROUILLE },
+      { status: 403 }
+    );
+  }
   const used = await query(
     `SELECT 1 FROM lignes_ecriture WHERE compte_id = $1 LIMIT 1`,
     [id]

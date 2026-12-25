@@ -73,6 +73,8 @@ export type EtatClotureApp = {
     montant: number;
   }[];
   alertes?: string[];
+  reliquat?: { usd: number; cdf: number; aReliquat: boolean };
+  projetsCibles?: { id: string; code: string; libelle: string }[];
 };
 
 export function escHtml(value: unknown): string {
@@ -230,6 +232,7 @@ export function htmlEngagementAvantFonds(opts: {
 
 export function htmlClotureProjet(opts: {
   canClose: boolean;
+  canChooseFonds?: boolean;
   online: boolean;
   projets: AxeProjetApp[];
   projetId: string;
@@ -257,18 +260,44 @@ export function htmlClotureProjet(opts: {
     .join("") || `<tr><td colspan="4">Aucun fonds non consommé. ${moneyDevApp(0, "USD")} · ${moneyDevApp(0, "CDF")}</td></tr>`;
   const projet = etat?.projet;
   const phrase = projet ? phraseClotureProjet(projet.code) : "";
+  const aReliquat = Boolean(etat?.reliquat?.aReliquat);
+  const choixHtml =
+    aReliquat && !projet?.clos
+      ? `<div style="margin-top:.75rem">
+          <p>Le rapport est produit. L’ordonnateur choisit ensuite le sort des fonds non utilisés.</p>
+          ${
+            opts.canChooseFonds
+              ? `<label><input type="radio" name="choixFonds" value="retour_bailleur"/> Retour au bailleur</label>
+          <label><input type="radio" name="choixFonds" value="fonds_propres"/> Réaffectation aux fonds propres, avec accord du bailleur</label>
+          <label><input type="radio" name="choixFonds" value="transfert_projet"/> Transfert vers un autre projet</label>
+          <label>Accord du bailleur <input name="accordBailleur" id="cloture-accord-bailleur"/></label>
+          <label>Projet destinataire
+            <select name="projetCibleId" id="cloture-projet-cible">
+              <option value="">Choisir un projet ouvert</option>
+              ${(etat?.projetsCibles || [])
+                .map((p) => `<option value="${escHtml(p.id)}">${escHtml(p.code)} — ${escHtml(p.libelle)}</option>`)
+                .join("")}
+            </select>
+          </label>`
+              : `<p>Le choix des fonds non utilisés est réservé à l’ordonnateur.</p>`
+          }
+        </div>`
+      : "";
+  const peutConfirmer =
+    opts.canClose && projet && !projet.clos && (!aReliquat || Boolean(opts.canChooseFonds));
   const confirm =
-    opts.canClose && projet && !projet.clos
+    peutConfirmer
       ? `<form id="f-cloture-projet" style="margin-top:.75rem">
+          ${choixHtml}
           <label>Pour confirmer, saisir : ${escHtml(phrase)}</label>
           <input name="confirmation" id="cloture-projet-confirmation"/>
           <button type="submit" ${opts.online ? "" : "disabled"}>Clôturer le projet</button>
         </form>
         <p class="hint">Lire les soldes ne clôture pas le projet. La clôture d’exercice reste un autre écran.</p>`
-      : `<p class="hint">Consultation seule.</p>`;
+      : `${choixHtml}<p class="hint">Consultation seule.</p>`;
   return `<section id="cloture-projet" style="margin-top:1rem">
     <h3>Clôture de projet</h3>
-    <p class="hint">Distincte de la clôture d’exercice. Soldes natifs USD puis CDF. Un projet clos n’accepte plus d’écriture. La consultation reste ouverte.</p>
+    <p class="hint">Distincte de la clôture d’exercice. Soldes natifs USD puis CDF. Fonds 162 à 164 et 462 à 464. Un projet clos n’accepte plus d’écriture. La consultation reste ouverte.</p>
     <div class="grid-2">
       <div><label>Projet</label><select id="cloture-projet-id">${options || `<option value="">Aucun projet</option>`}</select></div>
       <div><label>Date de clôture</label><input id="cloture-projet-date" type="date" value="${escHtml(opts.dateCloture)}"/></div>

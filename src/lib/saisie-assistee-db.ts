@@ -603,6 +603,7 @@ export async function validerBrouillard(
       porteSaisie: !porte || porte === "CHANGE" ? undefined : porte,
       requireBudgetLigne: !horsBudgetExtourne,
       horsBudget: horsBudgetExtourne,
+      conserverComptesHistoriques: row.origine === "extourne",
       pieceJustifieeAbsence: !row.piece_jointe_nom,
       motifAbsencePiece: row.piece_jointe_nom ? undefined : row.motif_absence || "Brouillard de saisie",
       pieceJointeNom: row.piece_jointe_nom || undefined,
@@ -654,12 +655,12 @@ async function journalLivres(journalCode: string, lignes: LigneAssistee[]): Prom
   if (ids.length === 0) {
     throw new Error("Choisir la caisse, la banque ou le mobile money.");
   }
-  const comptes = await query<{ numero: string }>(
-    `SELECT numero FROM comptes WHERE id = ANY($1::uuid[])`,
+  const comptes = await query<{ numero: string; libelle: string }>(
+    `SELECT numero, libelle FROM comptes WHERE id = ANY($1::uuid[])`,
     [ids]
   );
   for (const compte of comptes.rows) {
-    const journal = journalEnregistrementTreso(compte.numero);
+    const journal = journalEnregistrementTreso(compte.numero, compte.libelle);
     if (journal) return journal;
   }
   throw new Error("Choisir la caisse, la banque ou le mobile money.");

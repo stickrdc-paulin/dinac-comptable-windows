@@ -12,7 +12,7 @@ import {
   lireEtatClotureProjet,
   listProjetsCloture,
 } from "@/lib/cloture-projet-db";
-import { canWriteAxes, canWriteComptes } from "@/lib/roles";
+import { canChoisirFondsCloture, canWriteAxes, canWriteComptes } from "@/lib/roles";
 import { ParametresProjetsClient } from "./ParametresProjetsClient";
 import { ClotureProjetClient } from "../cloture-projet/ClotureProjetClient";
 
@@ -120,6 +120,7 @@ export default async function ParametresProjetsPage({
           }))}
           initial={etatCloture}
           canClose={user ? canWriteComptes(user.role) : false}
+          canChooseFonds={user ? canChoisirFondsCloture(user.role) : false}
         />
       </section>
     </AppFrame>

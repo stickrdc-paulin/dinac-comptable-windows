@@ -78,7 +78,7 @@ CREATE TABLE comptes (
   id            UUID PRIMARY KEY DEFAULT dinac_uuid(),
   numero        TEXT NOT NULL UNIQUE,
   libelle       TEXT NOT NULL,
-  classe        SMALLINT NOT NULL CHECK (classe BETWEEN 1 AND 8),
+  classe        SMALLINT NOT NULL CHECK (classe BETWEEN 1 AND 9),
   type_compte   TEXT NOT NULL CHECK (type_compte IN ('actif','passif','charge','produit','hors_bilan')),
   sens_solde    TEXT NOT NULL CHECK (sens_solde IN ('debiteur','crediteur')),
   actif         BOOLEAN NOT NULL DEFAULT TRUE,

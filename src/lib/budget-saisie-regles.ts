@@ -243,6 +243,31 @@ export function estComptePositionChangeBudget(
   return /^478/.test(String(numero || "").trim());
 }
 
+/** Fonds d’administration 462 à 464, quote-part 702 : pièce App. 8. */
+export function estCompteFondsAdminBudget(
+  numero: string | null | undefined
+): boolean {
+  return /^(462|463|464)/.test(String(numero || "").trim());
+}
+
+export function estCompteQuotePartAdminBudget(
+  numero: string | null | undefined
+): boolean {
+  return /^702/.test(String(numero || "").trim());
+}
+
+export function prefixeFondsAdminBudget(
+  prefixe: string | null | undefined
+): boolean {
+  return /^(462|463|464)/.test(String(prefixe || "").trim());
+}
+
+export function prefixeQuotePartAdminBudget(
+  prefixe: string | null | undefined
+): boolean {
+  return /^702/.test(String(prefixe || "").trim());
+}
+
 export function compteAccompagneLigneBudget(
   numero: string | null | undefined,
   prefixe: string | null | undefined
@@ -253,6 +278,12 @@ export function compteAccompagneLigneBudget(
   if (estCompteTresorerieBudget(n)) return true;
   if (compteEstContrepartieReglementBudget(n, prefixe)) return true;
   if (estComptePositionChangeBudget(n)) return true;
+  if (prefixeFondsAdminBudget(prefixe) && estCompteQuotePartAdminBudget(n)) {
+    return true;
+  }
+  if (prefixeQuotePartAdminBudget(prefixe) && estCompteFondsAdminBudget(n)) {
+    return true;
+  }
   return false;
 }
 
@@ -293,6 +324,7 @@ export function pieceCorrespondPrefixeLigne(
   ];
   if (!pref || numeros.length === 0) return false;
   if (numeros.some((n) => !compteAccompagneLigneBudget(n, pref))) return false;
+  if (numeros.every((n) => estCompteTresorerieBudget(n))) return true;
   if (numeros.some((n) => compteCorrespondPrefixeLigne(n, pref))) return true;
   return numeros.some((n) => compteEstContrepartieReglementBudget(n, pref));
 }
@@ -485,18 +517,13 @@ const REGLES_CODIFICATION_BUDGET: {
   },
   {
     type: "ressource",
-    prefixe: "701",
+    prefixe: "462",
     mots: ["subvention", "subventions"],
   },
   {
     type: "ressource",
     prefixe: "707",
-    mots: [
-      "produit accessoire",
-      "produits accessoires",
-      "autre ressource",
-      "autres ressources",
-    ],
+    mots: ["produit accessoire", "produits accessoires"],
   },
   {
     type: "ressource",
@@ -539,7 +566,7 @@ function prefixeParDefautBudget(
 ): string | null {
   const defaut = type === "ressource" ? "164" : "651";
   if (prefixeUtilisablePourType(defaut, type, comptes)) return defaut;
-  const secours = type === "ressource" ? "707" : "601";
+  const secours = type === "ressource" ? "462" : "601";
   if (prefixeUtilisablePourType(secours, type, comptes)) return secours;
   if (comptes && comptes.length > 0) {
     for (const compte of comptes) {

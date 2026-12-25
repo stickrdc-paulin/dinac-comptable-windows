@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getBalanceConsultation, getEtatParClasses, toCsv } from "@/lib/accounting";
-import { exportBilanCsv, getBilanSycebnl } from "@/lib/bilan";
+import {
+  exportBilanCsv,
+  exportBilanCsvComplet,
+  exportBilanCsvLegal,
+  getBilanSycebnl,
+} from "@/lib/bilan";
+import { getTauxDirectionUsd } from "@/lib/taux-change";
+import { formatCsvMontant } from "@/lib/currency";
 import { ensureBudgetSeed } from "@/lib/budget";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import {
@@ -134,8 +141,8 @@ export async function GET(
         r.piece,
         r.libelle,
         r.compte,
-        r.debit,
-        r.credit,
+        formatCsvMontant(r.debit),
+        formatCsvMontant(r.credit),
         String(r.devise || "CDF").toUpperCase() === "USD" ? "USD" : "CDF",
       ])
     );
@@ -150,15 +157,49 @@ export async function GET(
       axeBailleurId: bailleur,
       strictDates: true,
     });
-    csv = exportBilanCsv(bilan);
-    filename = "bilan-sycebnl.csv";
+    const forme = String(sp.get("forme") || "natifs").toLowerCase();
+    const deviseExport = String(sp.get("devise") || "CDF").toUpperCase();
+    if (forme === "legal") {
+      csv = exportBilanCsvLegal(bilan);
+      filename = "bilan-legal-francs.csv";
+    } else if (forme === "complet") {
+      const dateTaux = fin || exercice?.dateFin || new Date().toISOString().slice(0, 10);
+      const taux = await getTauxDirectionUsd(dateTaux);
+      try {
+        csv = exportBilanCsvComplet(bilan, {
+          devise: deviseExport === "USD" || deviseExport === "DEUX" ? deviseExport : "CDF",
+          tauxFcParUsd: taux,
+        });
+      } catch (e) {
+        const code = e instanceof Error ? e.message : "";
+        if (code === "TAUX_EXPORT_BILAN_REQUIS") {
+          return NextResponse.json(
+            {
+              erreur:
+                "Le bilan complet en USD exige le cours du jour (FC pour 1 USD).",
+            },
+            { status: 400 }
+          );
+        }
+        throw e;
+      }
+      filename =
+        deviseExport === "USD"
+          ? "bilan-complet-usd.csv"
+          : deviseExport === "DEUX"
+            ? "bilan-complet-usd-cdf.csv"
+            : "bilan-complet-cdf.csv";
+    } else {
+      csv = exportBilanCsv(bilan);
+      filename = "bilan-sycebnl.csv";
+    }
   } else if (type === "emplois-ressources") {
     const er = await getEmploisRessources({ ...periodSyce, strictDates: true });
     const rows: Array<Array<string | number>> = [
       ["cote", "numero", "libelle", "nature", "usd_natif", "cdf_natif"],
-      ["total_ressources", "", "", "", er.ressourcesUsd, er.ressourcesCdf],
-      ["total_emplois", "", "", "", er.emploisUsd, er.emploisCdf],
-      ["solde", "", "", "", er.soldeUsd, er.soldeCdf],
+      ["total_ressources", "", "", "", formatCsvMontant(er.ressourcesUsd), formatCsvMontant(er.ressourcesCdf)],
+      ["total_emplois", "", "", "", formatCsvMontant(er.emploisUsd), formatCsvMontant(er.emploisCdf)],
+      ["solde", "", "", "", formatCsvMontant(er.soldeUsd), formatCsvMontant(er.soldeCdf)],
     ];
     for (const l of er.lignesRessources) {
       rows.push([
@@ -166,8 +207,8 @@ export async function GET(
         l.numero,
         l.libelle,
         l.nature || "",
-        l.montantUsd,
-        l.montantCdf,
+        formatCsvMontant(l.montantUsd),
+        formatCsvMontant(l.montantCdf),
       ]);
     }
     for (const l of er.lignesEmplois) {
@@ -176,8 +217,8 @@ export async function GET(
         l.numero,
         l.libelle,
         l.nature || "",
-        l.montantUsd,
-        l.montantCdf,
+        formatCsvMontant(l.montantUsd),
+        formatCsvMontant(l.montantCdf),
       ]);
     }
     csv = toCsv(rows[0] as string[], rows.slice(1));
@@ -186,24 +227,24 @@ export async function GET(
     const ce = await getCompteExploitation({ ...periodSyce, strictDates: true });
     const rows: Array<Array<string | number>> = [
       ["cote", "numero", "libelle", "usd_natif", "cdf_natif"],
-      ["total_charges", "", "", ce.totalChargesUsd, ce.totalChargesCdf],
-      ["total_ressources", "", "", ce.totalRessourcesUsd, ce.totalRessourcesCdf],
-      ["solde_operations", "", "", ce.soldeOperationsUsd, ce.soldeOperationsCdf],
+      ["total_charges", "", "", formatCsvMontant(ce.totalChargesUsd), formatCsvMontant(ce.totalChargesCdf)],
+      ["total_ressources", "", "", formatCsvMontant(ce.totalRessourcesUsd), formatCsvMontant(ce.totalRessourcesCdf)],
+      ["solde_operations", "", "", formatCsvMontant(ce.soldeOperationsUsd), formatCsvMontant(ce.soldeOperationsCdf)],
       ["equilibre", "", "", ce.equilibre ? "oui" : "non", ""],
     ];
     for (const l of ce.lignesCharges) {
-      rows.push(["charge", l.numero, l.libelle, l.montantUsd, l.montantCdf]);
+      rows.push(["charge", l.numero, l.libelle, formatCsvMontant(l.montantUsd), formatCsvMontant(l.montantCdf)]);
     }
     for (const l of ce.lignesRessources) {
-      rows.push(["ressource", l.numero, l.libelle, l.montantUsd, l.montantCdf]);
+      rows.push(["ressource", l.numero, l.libelle, formatCsvMontant(l.montantUsd), formatCsvMontant(l.montantCdf)]);
     }
     for (const l of ce.lignesRessourcesHorsSolde || []) {
       rows.push([
         "ressource_hors_solde_legacy",
         l.numero,
         l.libelle,
-        l.montantUsd,
-        l.montantCdf,
+        formatCsvMontant(l.montantUsd),
+        formatCsvMontant(l.montantCdf),
       ]);
     }
     for (const l of ce.lignesChargesExclues) {
@@ -211,8 +252,8 @@ export async function GET(
         "exclu_amort_deprec",
         l.numero,
         l.libelle,
-        l.montantUsd,
-        l.montantCdf,
+        formatCsvMontant(l.montantUsd),
+        formatCsvMontant(l.montantCdf),
       ]);
     }
     csv = toCsv(rows[0] as string[], rows.slice(1));
@@ -237,14 +278,14 @@ export async function GET(
         l.numero,
         l.libelle,
         l.famille,
-        l.ouvertureUsd,
-        l.ouvertureCdf,
-        l.debitsUsd,
-        l.debitsCdf,
-        l.creditsUsd,
-        l.creditsCdf,
-        l.clotureUsd,
-        l.clotureCdf,
+        formatCsvMontant(l.ouvertureUsd),
+        formatCsvMontant(l.ouvertureCdf),
+        formatCsvMontant(l.debitsUsd),
+        formatCsvMontant(l.debitsCdf),
+        formatCsvMontant(l.creditsUsd),
+        formatCsvMontant(l.creditsCdf),
+        formatCsvMontant(l.clotureUsd),
+        formatCsvMontant(l.clotureCdf),
       ])
     );
     filename = "reco-tresorerie-sycebnl.csv";
@@ -264,6 +305,7 @@ export async function GET(
         "budget_cdf",
         "decaissement_usd",
         "decaissement_cdf",
+        "engagement_usd",
         "engagement_cdf",
         "realisation_usd",
         "realisation_cdf",
@@ -282,15 +324,16 @@ export async function GET(
           : l.type_ligne === "depense"
             ? "Dépense"
             : "Type à préciser",
-        l.previsionnelUsd,
-        l.previsionnel,
-        l.decaissementUsd,
-        l.decaissementCdf,
-        l.engagement,
-        l.realisationUsd,
-        l.realisationCdf,
-        l.disponibleUsd,
-        l.disponible,
+        formatCsvMontant(l.previsionnelUsd),
+        formatCsvMontant(l.previsionnel),
+        formatCsvMontant(l.decaissementUsd),
+        formatCsvMontant(l.decaissementCdf),
+        formatCsvMontant(l.engagementUsd),
+        formatCsvMontant(l.engagementCdf ?? l.engagement),
+        formatCsvMontant(l.realisationUsd),
+        formatCsvMontant(l.realisationCdf),
+        formatCsvMontant(l.disponibleUsd),
+        formatCsvMontant(l.disponible),
         l.tauxExecutionUsd == null ? "" : l.tauxExecutionUsd,
         l.tauxExecution == null ? "" : l.tauxExecution,
       ])
@@ -338,12 +381,12 @@ export async function GET(
     const resultatUsd = Math.round((produitsUsd - chargesUsd) * 100) / 100;
     const lines = [
       "etat;cote;numero;libelle;devise;montant",
-      `cdr;charges;;;USD;${Math.round(chargesUsd * 100) / 100}`,
-      `cdr;charges;;;CDF;${Math.round(chargesCdf * 100) / 100}`,
-      `cdr;produits;;;USD;${Math.round(produitsUsd * 100) / 100}`,
-      `cdr;produits;;;CDF;${Math.round(produitsCdf * 100) / 100}`,
-      `cdr;resultat_produits_moins_charges;;;USD;${resultatUsd}`,
-      `cdr;resultat_produits_moins_charges;;;CDF;${resultatCdf}`,
+      `cdr;charges;;;USD;${formatCsvMontant(chargesUsd)}`,
+      `cdr;charges;;;CDF;${formatCsvMontant(chargesCdf)}`,
+      `cdr;produits;;;USD;${formatCsvMontant(produitsUsd)}`,
+      `cdr;produits;;;CDF;${formatCsvMontant(produitsCdf)}`,
+      `cdr;resultat_produits_moins_charges;;;USD;${formatCsvMontant(resultatUsd)}`,
+      `cdr;resultat_produits_moins_charges;;;CDF;${formatCsvMontant(resultatCdf)}`,
     ];
     for (const r of lignes) {
       const cote = Number(r.classe) === 6 ? "charges" : "produits";
@@ -353,7 +396,7 @@ export async function GET(
           ? Number(r.total_debit) - Number(r.total_credit)
           : Number(r.total_credit) - Number(r.total_debit);
       lines.push(
-        `cdr;${cote};${r.numero};${r.libelle};${devise};${Math.round(montant * 100) / 100}`
+        `cdr;${cote};${r.numero};${r.libelle};${devise};${formatCsvMontant(montant)}`
       );
     }
     csv = lines.join("\n");
@@ -428,14 +471,14 @@ export async function GET(
       [...parCompte.values()].map((r) => [
         r.numero,
         r.libelle,
-        r.ouvUsd,
-        r.debitUsd,
-        r.creditUsd,
-        r.clotureUsd,
-        r.ouvCdf,
-        r.debitCdf,
-        r.creditCdf,
-        r.clotureCdf,
+        formatCsvMontant(r.ouvUsd),
+        formatCsvMontant(r.debitUsd),
+        formatCsvMontant(r.creditUsd),
+        formatCsvMontant(r.clotureUsd),
+        formatCsvMontant(r.ouvCdf),
+        formatCsvMontant(r.debitCdf),
+        formatCsvMontant(r.creditCdf),
+        formatCsvMontant(r.clotureCdf),
       ])
     );
     filename = "balance.csv";

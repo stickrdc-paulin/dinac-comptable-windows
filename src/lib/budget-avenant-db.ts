@@ -31,6 +31,8 @@ export type AvenantBudget = {
   phase_projet: string | null;
   compte_prefixe: string;
   axe_code: string | null;
+  montant_engagement: number;
+  montant_engagement_usd: number;
   valide_par: string | null;
   cree_le: string;
 };
@@ -119,11 +121,15 @@ export async function listAvenantsBudget(
     phase_projet: string | null;
     compte_prefixe: string;
     axe_code: string | null;
+    montant_engagement: string;
+    montant_engagement_usd: string;
     valide_par: string | null;
     cree_le: string;
   }>(
     `SELECT a.id, a.budget_ligne_id, a.statut, a.motif,
             b.code, b.libelle,
+            COALESCE(b.montant_engagement, 0)::text AS montant_engagement,
+            COALESCE(b.montant_engagement_usd, 0)::text AS montant_engagement_usd,
             a.ancien_montant_previsionnel::text,
             a.ancien_montant_previsionnel_usd::text,
             a.ancien_phase_projet, a.ancien_compte_prefixe,
@@ -153,6 +159,8 @@ export async function listAvenantsBudget(
     ),
     montant_previsionnel: Number(r.montant_previsionnel || 0),
     montant_previsionnel_usd: Number(r.montant_previsionnel_usd || 0),
+    montant_engagement: Number(r.montant_engagement || 0),
+    montant_engagement_usd: Number(r.montant_engagement_usd || 0),
   }));
 }
 
