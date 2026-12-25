@@ -12,6 +12,10 @@ import {
   type RestrictionProjets,
 } from "./droits-projets-local";
 import { exerciceCourantDepuisListe } from "./cycle-projet";
+import {
+  assurerRemplacementsLocaux,
+  remapperLignesNouvelleSaisie,
+} from "./plan-lock";
 
 export type User = {
   id: string;
@@ -221,9 +225,18 @@ export async function createEcritureLocal(
   userId: string | null
 ): Promise<{ ok: true; record: any; pending: number } | { ok: false; erreur: string }> {
   try {
-    const lignes = Array.isArray(payload.lignes) ? payload.lignes : [];
+    let lignes = Array.isArray(payload.lignes) ? payload.lignes : [];
     const journaux = await loadEntity("journaux", []);
-    const comptes = await loadEntity("comptes", []);
+    let comptes = await loadEntity("comptes", []);
+    const conserverHistorique =
+      payload.origine === "extourne" ||
+      payload.reportsAnouveau ||
+      payload.reevaluationDevises;
+    if (!conserverHistorique) {
+      comptes = assurerRemplacementsLocaux(comptes);
+      await saveEntity("comptes", comptes);
+      lignes = remapperLignesNouvelleSaisie(lignes, comptes);
+    }
     const profil = await loadEntity("profil", null);
     const journalCode = String(payload.journalCode || "OD");
     const check = validateEcritureSycebnl({

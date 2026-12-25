@@ -280,27 +280,41 @@ export function journalConsultationDepuisCode(code: string): string {
 
 export function prefixeTresoJournal(code: string): string | null {
   const c = codeJournal(code);
-  if (c === "CA") return "53";
+  if (c === "CA") return "57";
   if (c === "BQ") return "52";
-  if (c === "MM") return "57";
+  if (c === "MM") return "55";
   return null;
 }
 
 export function prefixesTresoJournal(code: string): string[] | null {
   const c = codeJournal(code);
-  if (c === "TR") return ["52", "53", "57"];
-  const prefixe = prefixeTresoJournal(c);
-  return prefixe ? [prefixe] : null;
+  if (c === "TR") return ["52", "53", "54", "55", "57"];
+  if (c === "CA") return ["57", "53"];
+  if (c === "BQ") return ["52", "54"];
+  if (c === "MM") return ["55"];
+  return null;
+}
+
+function libelleNormalise(libelle?: string | null): string {
+  return String(libelle || "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase();
 }
 
 /** Journal d’enregistrement selon le compte de trésorerie choisi. */
 export function journalEnregistrementTreso(
-  numeroCompte: string
+  numeroCompte: string,
+  libelle?: string | null
 ): "BQ" | "CA" | "MM" | null {
   const n = String(numeroCompte || "");
-  if (n.startsWith("52")) return "BQ";
+  const lib = libelleNormalise(libelle);
+  if (/caisse/.test(lib)) return "CA";
+  if (/mobile|money|electronique/.test(lib)) return "MM";
+  if (n.startsWith("55")) return "MM";
+  if (n.startsWith("57")) return "CA";
   if (n.startsWith("53")) return "CA";
-  if (n.startsWith("57")) return "MM";
+  if (n.startsWith("52") || n.startsWith("54")) return "BQ";
   return null;
 }
 
@@ -331,6 +345,8 @@ export const MSG_PAS_OPERATION_DIVERSE =
   "Cette pièce n’est pas une opération diverse. Une opération diverse doit contenir au moins un virement interne (banque, caisse ou mobile money) et au moins une entrée ou une sortie de fonds. Une entrée ou une sortie seule se saisit dans Banque, Caisse ou Mobile Money. Un virement seul se saisit aussi dans ces journaux.";
 
 const COMPTES_TECHNIQUES_CHANGE = new Set([
+  "478600",
+  "479700",
   "478100",
   "478200",
   "676000",
@@ -428,6 +444,8 @@ export function compteTechniqueHorsPorte(compte: {
 }): boolean {
   const n = numeroCompte(compte);
   return (
+    n === "478600" ||
+    n === "479700" ||
     n === "478100" ||
     n === "478200" ||
     n === "676000" ||
@@ -631,22 +649,26 @@ export function noteRoleJournal(code: string): string {
 
 export function compteEstTresoJournal(
   numero: string,
-  journalCode: string
+  journalCode: string,
+  libelle?: string | null
 ): boolean {
   const prefixes = prefixesTresoJournal(journalCode);
   if (!prefixes) return true;
+  const journal = journalEnregistrementTreso(numero, libelle);
+  const c = codeJournal(journalCode);
+  if (c === "TR") return journal != null;
+  if (journal) return journal === c;
   const n = String(numero || "");
   return prefixes.some((p) => n.startsWith(p));
 }
 
-export function filtrerTresoJournal<T extends { numero: string }>(
-  comptes: T[],
-  journalCode: string
-): T[] {
+export function filtrerTresoJournal<
+  T extends { numero: string; libelle?: string | null },
+>(comptes: T[], journalCode: string): T[] {
   const prefixes = prefixesTresoJournal(journalCode);
   if (!prefixes) return comptes;
   const filtres = comptes.filter((c) =>
-    prefixes.some((p) => String(c.numero || "").startsWith(p))
+    compteEstTresoJournal(c.numero, journalCode, c.libelle)
   );
   return filtres.length > 0 ? filtres : comptes;
 }

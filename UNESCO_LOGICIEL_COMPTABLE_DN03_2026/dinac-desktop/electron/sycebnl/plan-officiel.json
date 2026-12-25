@@ -1,0 +1,5665 @@
+{
+  "source": "Acte uniforme SYCEBNL, Journal officiel OHADA, 22 février 2023, annexe partie 2 chapitre 2 section 3",
+  "comptes": [
+    {
+      "numero": "10",
+      "libelle": "DOTATION",
+      "classe": 1
+    },
+    {
+      "numero": "11",
+      "libelle": "RESERVES",
+      "classe": 1
+    },
+    {
+      "numero": "12",
+      "libelle": "REPORT A NOUVEAU",
+      "classe": 1
+    },
+    {
+      "numero": "13",
+      "libelle": "RESULTAT NET DE L’EXERCICE",
+      "classe": 1
+    },
+    {
+      "numero": "14",
+      "libelle": "SUBVENTIONS D’INVESTISSEMENT",
+      "classe": 1
+    },
+    {
+      "numero": "15",
+      "libelle": "PROVISIONS REGLEMENTES ET FONDS ASSIMILES",
+      "classe": 1
+    },
+    {
+      "numero": "16",
+      "libelle": "FONDS AFFECTES ET PROVENANT DE DONS OU LEGS D’IMMOBILISATIONS",
+      "classe": 1
+    },
+    {
+      "numero": "17",
+      "libelle": "FONDS REPORTES",
+      "classe": 1
+    },
+    {
+      "numero": "18",
+      "libelle": "EMPRUNTS ET DETTES ASSIMILEES",
+      "classe": 1
+    },
+    {
+      "numero": "19",
+      "libelle": "PROVISIONS POUR RISQUES ET CHARGES",
+      "classe": 1
+    },
+    {
+      "numero": "101",
+      "libelle": "Dotation non consomptible sans droit de reprise",
+      "classe": 1
+    },
+    {
+      "numero": "1011",
+      "libelle": "en numéraire",
+      "classe": 1
+    },
+    {
+      "numero": "1015",
+      "libelle": "en nature",
+      "classe": 1
+    },
+    {
+      "numero": "102",
+      "libelle": "Dotation non consomptible avec droit de reprise",
+      "classe": 1
+    },
+    {
+      "numero": "1021",
+      "libelle": "en numéraire",
+      "classe": 1
+    },
+    {
+      "numero": "1025",
+      "libelle": "en nature",
+      "classe": 1
+    },
+    {
+      "numero": "103",
+      "libelle": "Droit d’entrée",
+      "classe": 1
+    },
+    {
+      "numero": "104",
+      "libelle": "Dotation consomptible",
+      "classe": 1
+    },
+    {
+      "numero": "1041",
+      "libelle": "Dotation consomptible",
+      "classe": 1
+    },
+    {
+      "numero": "1049",
+      "libelle": "Dotation consomptible inscrite au compte de résultat",
+      "classe": 1
+    },
+    {
+      "numero": "106",
+      "libelle": "Écarts de réévaluation",
+      "classe": 1
+    },
+    {
+      "numero": "1061",
+      "libelle": "Écarts de réévaluation sur des biens sans droit de reprise",
+      "classe": 1
+    },
+    {
+      "numero": "10611",
+      "libelle": "Écarts de réévaluation sur des biens sans droit de reprise-immobilisations corporelles",
+      "classe": 1
+    },
+    {
+      "numero": "10612",
+      "libelle": "Écarts de réévaluation sur des biens sans droit de reprise-immobilisations financières",
+      "classe": 1
+    },
+    {
+      "numero": "1062",
+      "libelle": "Écarts de réévaluation sur des biens avec droit de reprise",
+      "classe": 1
+    },
+    {
+      "numero": "10621",
+      "libelle": "Écarts de réévaluation sur des biens avec droit de reprise-immobilisations corporelles",
+      "classe": 1
+    },
+    {
+      "numero": "10622",
+      "libelle": "Écarts de réévaluation sur des biens avec droit de reprise-immobilisations financières",
+      "classe": 1
+    },
+    {
+      "numero": "112",
+      "libelle": "Réserves statutaires ou contractuelles",
+      "classe": 1
+    },
+    {
+      "numero": "118",
+      "libelle": "Autres réserves",
+      "classe": 1
+    },
+    {
+      "numero": "121",
+      "libelle": "Report à nouveau des excédents",
+      "classe": 1
+    },
+    {
+      "numero": "128",
+      "libelle": "Résultat net en instance d’affectation",
+      "classe": 1
+    },
+    {
+      "numero": "129",
+      "libelle": "Report à nouveau des déficits",
+      "classe": 1
+    },
+    {
+      "numero": "131",
+      "libelle": "Excédent de l’exercice",
+      "classe": 1
+    },
+    {
+      "numero": "139",
+      "libelle": "Déficit de l’exercice",
+      "classe": 1
+    },
+    {
+      "numero": "141",
+      "libelle": "Subventions d’équipement",
+      "classe": 1
+    },
+    {
+      "numero": "1411",
+      "libelle": "État",
+      "classe": 1
+    },
+    {
+      "numero": "1412",
+      "libelle": "Régions",
+      "classe": 1
+    },
+    {
+      "numero": "1413",
+      "libelle": "Départements",
+      "classe": 1
+    },
+    {
+      "numero": "1414",
+      "libelle": "Communes et collectivités publiques décentralisées",
+      "classe": 1
+    },
+    {
+      "numero": "1415",
+      "libelle": "Entités publiques ou mixtes",
+      "classe": 1
+    },
+    {
+      "numero": "1416",
+      "libelle": "Entités et organismes privés",
+      "classe": 1
+    },
+    {
+      "numero": "1417",
+      "libelle": "Organismes internationaux",
+      "classe": 1
+    },
+    {
+      "numero": "1418",
+      "libelle": "Autres",
+      "classe": 1
+    },
+    {
+      "numero": "148",
+      "libelle": "Autres subventions d’investissement",
+      "classe": 1
+    },
+    {
+      "numero": "154",
+      "libelle": "Provisions spéciales de réévaluation",
+      "classe": 1
+    },
+    {
+      "numero": "158",
+      "libelle": "Autres provisions réglementées et fonds assimilés",
+      "classe": 1
+    },
+    {
+      "numero": "161",
+      "libelle": "Fonds projet de développement – avances de fonds à justifier",
+      "classe": 1
+    },
+    {
+      "numero": "162",
+      "libelle": "Fonds affectés aux investissements du projet de développement - bailleurs de fonds",
+      "classe": 1
+    },
+    {
+      "numero": "163",
+      "libelle": "Fonds affectés aux investissements du projet de développement - l’Etat",
+      "classe": 1
+    },
+    {
+      "numero": "164",
+      "libelle": "Fonds affectés aux investissements des autres organismes de financement assimilés",
+      "classe": 1
+    },
+    {
+      "numero": "165",
+      "libelle": "Fonds affectés à un projet spécifique",
+      "classe": 1
+    },
+    {
+      "numero": "167",
+      "libelle": "Fonds provenant de dons et legs d’immobilisations",
+      "classe": 1
+    },
+    {
+      "numero": "1671",
+      "libelle": "affectés",
+      "classe": 1
+    },
+    {
+      "numero": "1672",
+      "libelle": "non affectés",
+      "classe": 1
+    },
+    {
+      "numero": "1679",
+      "libelle": "Engagements auprès donateur",
+      "classe": 1
+    },
+    {
+      "numero": "168",
+      "libelle": "Autres fonds affectés",
+      "classe": 1
+    },
+    {
+      "numero": "169",
+      "libelle": "Fonds affectés à recevoir",
+      "classe": 1
+    },
+    {
+      "numero": "171",
+      "libelle": "Donation temporaire d’usufruit",
+      "classe": 1
+    },
+    {
+      "numero": "172",
+      "libelle": "Donations et legs non encore reçus d’immobilisations destinées à la vente",
+      "classe": 1
+    },
+    {
+      "numero": "178",
+      "libelle": "Autres fonds reportés",
+      "classe": 1
+    },
+    {
+      "numero": "181",
+      "libelle": "Emprunts obligataires",
+      "classe": 1
+    },
+    {
+      "numero": "182",
+      "libelle": "Emprunts et dettes auprès des établissements de crédit",
+      "classe": 1
+    },
+    {
+      "numero": "183",
+      "libelle": "Avances reçues de l’État",
+      "classe": 1
+    },
+    {
+      "numero": "185",
+      "libelle": "Dépôts et cautionnements reçus",
+      "classe": 1
+    },
+    {
+      "numero": "1851",
+      "libelle": "Dépôts",
+      "classe": 1
+    },
+    {
+      "numero": "1852",
+      "libelle": "Cautionnements",
+      "classe": 1
+    },
+    {
+      "numero": "186",
+      "libelle": "Intérêts courus",
+      "classe": 1
+    },
+    {
+      "numero": "1861",
+      "libelle": "sur emprunts obligataires",
+      "classe": 1
+    },
+    {
+      "numero": "1862",
+      "libelle": "sur emprunts et dettes auprès des établissements de crédit",
+      "classe": 1
+    },
+    {
+      "numero": "1863",
+      "libelle": "sur avances reçues de l’État",
+      "classe": 1
+    },
+    {
+      "numero": "1865",
+      "libelle": "sur dépôts et cautionnements reçus",
+      "classe": 1
+    },
+    {
+      "numero": "1868",
+      "libelle": "sur autres emprunts et dettes",
+      "classe": 1
+    },
+    {
+      "numero": "187",
+      "libelle": "Dettes de location-acquisition",
+      "classe": 1
+    },
+    {
+      "numero": "1871",
+      "libelle": "Dettes de location-acquisition/ crédit-bail immobilier",
+      "classe": 1
+    },
+    {
+      "numero": "1872",
+      "libelle": "Dettes de location-acquisition/ crédit-bail mobilier",
+      "classe": 1
+    },
+    {
+      "numero": "1873",
+      "libelle": "Dettes de location-acquisition /location-vente",
+      "classe": 1
+    },
+    {
+      "numero": "1876",
+      "libelle": "Intérêts courus",
+      "classe": 1
+    },
+    {
+      "numero": "188",
+      "libelle": "Autres emprunts et dettes",
+      "classe": 1
+    },
+    {
+      "numero": "191",
+      "libelle": "Provisions pour litiges",
+      "classe": 1
+    },
+    {
+      "numero": "192",
+      "libelle": "Provisions pour charges sur donations et legs",
+      "classe": 1
+    },
+    {
+      "numero": "194",
+      "libelle": "Provisions pour pertes de change",
+      "classe": 1
+    },
+    {
+      "numero": "196",
+      "libelle": "Provisions pour pensions et obligations similaires",
+      "classe": 1
+    },
+    {
+      "numero": "198",
+      "libelle": "Autres provisions pour risques et charges",
+      "classe": 1
+    },
+    {
+      "numero": "1981",
+      "libelle": "Provisions pour amendes et pénalités",
+      "classe": 1
+    },
+    {
+      "numero": "1984",
+      "libelle": "Provisions pour démantèlement et remise en état",
+      "classe": 1
+    },
+    {
+      "numero": "1988",
+      "libelle": "Provisions pour divers risques et charges",
+      "classe": 1
+    },
+    {
+      "numero": "20",
+      "libelle": "IMMOBILISATIONS DESTINÉES A LA VENTE PROVENANT DE DONS ET LEGS NON ENCORE RECUS ET USUFRUIT TEMPORAIRE",
+      "classe": 2
+    },
+    {
+      "numero": "21",
+      "libelle": "IMMOBILISATIONS INCORPORELLES",
+      "classe": 2
+    },
+    {
+      "numero": "22",
+      "libelle": "TERRAINS",
+      "classe": 2
+    },
+    {
+      "numero": "23",
+      "libelle": "BÂTIMENTS, INSTALLATIONS TECHNIQUES ET AGENCEMENTS",
+      "classe": 2
+    },
+    {
+      "numero": "24",
+      "libelle": "MATERIEL, MOBILIER ET ACTIFS BIOLOGIQUES",
+      "classe": 2
+    },
+    {
+      "numero": "25",
+      "libelle": "AVANCES ET ACOMPTES VERSÉS SUR IMMOBILISATIONS",
+      "classe": 2
+    },
+    {
+      "numero": "26",
+      "libelle": "TITRES DE PARTICIPATION",
+      "classe": 2
+    },
+    {
+      "numero": "27",
+      "libelle": "AUTRES IMMOBLISATIONS FINANCIÈRES",
+      "classe": 2
+    },
+    {
+      "numero": "28",
+      "libelle": "AMORTISSEMENTS",
+      "classe": 2
+    },
+    {
+      "numero": "29",
+      "libelle": "DEPRECIATIONS DES IMMOBILISATIONS",
+      "classe": 2
+    },
+    {
+      "numero": "201",
+      "libelle": "Immobilisations incorporelles",
+      "classe": 2
+    },
+    {
+      "numero": "2011",
+      "libelle": "Usufruit temporaire",
+      "classe": 2
+    },
+    {
+      "numero": "2012",
+      "libelle": "Brevets, licences, concessions et droits similaires",
+      "classe": 2
+    },
+    {
+      "numero": "2013",
+      "libelle": "Logiciels et sites internet",
+      "classe": 2
+    },
+    {
+      "numero": "2014",
+      "libelle": "Marques",
+      "classe": 2
+    },
+    {
+      "numero": "2017",
+      "libelle": "Autres",
+      "classe": 2
+    },
+    {
+      "numero": "202",
+      "libelle": "Terrains",
+      "classe": 2
+    },
+    {
+      "numero": "203",
+      "libelle": "Bâtiments",
+      "classe": 2
+    },
+    {
+      "numero": "204",
+      "libelle": "Matériels",
+      "classe": 2
+    },
+    {
+      "numero": "205",
+      "libelle": "Titres de participations",
+      "classe": 2
+    },
+    {
+      "numero": "212",
+      "libelle": "Brevets, licences, concessions et droits similaires",
+      "classe": 2
+    },
+    {
+      "numero": "2121",
+      "libelle": "Brevets",
+      "classe": 2
+    },
+    {
+      "numero": "2122",
+      "libelle": "Licences",
+      "classe": 2
+    },
+    {
+      "numero": "2123",
+      "libelle": "Concessions de service public",
+      "classe": 2
+    },
+    {
+      "numero": "2128",
+      "libelle": "Autres concessions et droits similaires",
+      "classe": 2
+    },
+    {
+      "numero": "213",
+      "libelle": "Logiciels et sites internet",
+      "classe": 2
+    },
+    {
+      "numero": "2131",
+      "libelle": "Logiciels",
+      "classe": 2
+    },
+    {
+      "numero": "2132",
+      "libelle": "Sites internet",
+      "classe": 2
+    },
+    {
+      "numero": "214",
+      "libelle": "Marques",
+      "classe": 2
+    },
+    {
+      "numero": "218",
+      "libelle": "Autres droits et valeurs incorporels",
+      "classe": 2
+    },
+    {
+      "numero": "2181",
+      "libelle": "Indemnités de transfert aux joueurs",
+      "classe": 2
+    },
+    {
+      "numero": "219",
+      "libelle": "Immobilisations incorporelles en cours",
+      "classe": 2
+    },
+    {
+      "numero": "2193",
+      "libelle": "Logiciels et sites internet",
+      "classe": 2
+    },
+    {
+      "numero": "2198",
+      "libelle": "Autres droits et valeurs incorporels",
+      "classe": 2
+    },
+    {
+      "numero": "221",
+      "libelle": "Terrains agricoles et forestiers",
+      "classe": 2
+    },
+    {
+      "numero": "2211",
+      "libelle": "Terrains d’exploitation agricole",
+      "classe": 2
+    },
+    {
+      "numero": "2212",
+      "libelle": "Terrains d’exploitation forestière",
+      "classe": 2
+    },
+    {
+      "numero": "2218",
+      "libelle": "Autres terrains",
+      "classe": 2
+    },
+    {
+      "numero": "222",
+      "libelle": "Terrains nus",
+      "classe": 2
+    },
+    {
+      "numero": "2221",
+      "libelle": "Terrains à bâtir",
+      "classe": 2
+    },
+    {
+      "numero": "2228",
+      "libelle": "Autres terrains nus",
+      "classe": 2
+    },
+    {
+      "numero": "223",
+      "libelle": "Terrains bâtis",
+      "classe": 2
+    },
+    {
+      "numero": "2231",
+      "libelle": "pour bâtiments industriels et agricoles",
+      "classe": 2
+    },
+    {
+      "numero": "2232",
+      "libelle": "pour bâtiments administratifs et commerciaux",
+      "classe": 2
+    },
+    {
+      "numero": "2234",
+      "libelle": "pour bâtiments affectés aux autres opérations professionnelles",
+      "classe": 2
+    },
+    {
+      "numero": "2235",
+      "libelle": "pour bâtiments affectés aux autres opérations non professionnelles",
+      "classe": 2
+    },
+    {
+      "numero": "2238",
+      "libelle": "Autres terrains bâtis",
+      "classe": 2
+    },
+    {
+      "numero": "224",
+      "libelle": "Travaux de mise en valeur des terrains",
+      "classe": 2
+    },
+    {
+      "numero": "2241",
+      "libelle": "Plantation d’arbres et d’arbustes",
+      "classe": 2
+    },
+    {
+      "numero": "2245",
+      "libelle": "Améliorations du fonds",
+      "classe": 2
+    },
+    {
+      "numero": "2248",
+      "libelle": "Autres travaux",
+      "classe": 2
+    },
+    {
+      "numero": "226",
+      "libelle": "Terrains aménagés",
+      "classe": 2
+    },
+    {
+      "numero": "2261",
+      "libelle": "Parkings",
+      "classe": 2
+    },
+    {
+      "numero": "228",
+      "libelle": "Autres terrains",
+      "classe": 2
+    },
+    {
+      "numero": "2281",
+      "libelle": "Terrains - immeubles de placement",
+      "classe": 2
+    },
+    {
+      "numero": "2285",
+      "libelle": "Terrains des logements affectés au personnel",
+      "classe": 2
+    },
+    {
+      "numero": "2286",
+      "libelle": "Terrains de location - acquisition",
+      "classe": 2
+    },
+    {
+      "numero": "2288",
+      "libelle": "Divers terrains",
+      "classe": 2
+    },
+    {
+      "numero": "229",
+      "libelle": "Aménagements de terrains en cours",
+      "classe": 2
+    },
+    {
+      "numero": "2291",
+      "libelle": "Terrains agricoles et forestiers",
+      "classe": 2
+    },
+    {
+      "numero": "2292",
+      "libelle": "Terrains nus",
+      "classe": 2
+    },
+    {
+      "numero": "2298",
+      "libelle": "Autres terrains",
+      "classe": 2
+    },
+    {
+      "numero": "231",
+      "libelle": "Bâtiments industriels, agricoles, administratifs, commerciaux, religieux et autres sur sol propre",
+      "classe": 2
+    },
+    {
+      "numero": "2311",
+      "libelle": "Bâtiments industriels",
+      "classe": 2
+    },
+    {
+      "numero": "2312",
+      "libelle": "Bâtiments agricoles",
+      "classe": 2
+    },
+    {
+      "numero": "2313",
+      "libelle": "Bâtiments administratifs et commerciaux",
+      "classe": 2
+    },
+    {
+      "numero": "2314",
+      "libelle": "Bâtiments affectés au logement du personnel",
+      "classe": 2
+    },
+    {
+      "numero": "2315",
+      "libelle": "Bâtiments - immeubles de placement",
+      "classe": 2
+    },
+    {
+      "numero": "2316",
+      "libelle": "Bâtiments de location - acquisition",
+      "classe": 2
+    },
+    {
+      "numero": "2317",
+      "libelle": "Edifices religieux et assimilés",
+      "classe": 2
+    },
+    {
+      "numero": "2318",
+      "libelle": "Autres bâtiments sur sol propre",
+      "classe": 2
+    },
+    {
+      "numero": "232",
+      "libelle": "Bâtiments industriels, agricoles, administratifs, commerciaux, religieux et autres sur sol d’autrui",
+      "classe": 2
+    },
+    {
+      "numero": "2321",
+      "libelle": "Bâtiments industriels",
+      "classe": 2
+    },
+    {
+      "numero": "2322",
+      "libelle": "Bâtiments agricoles",
+      "classe": 2
+    },
+    {
+      "numero": "2323",
+      "libelle": "Bâtiments administratifs et commerciaux",
+      "classe": 2
+    },
+    {
+      "numero": "2324",
+      "libelle": "Bâtiments affectés au logement du personnel",
+      "classe": 2
+    },
+    {
+      "numero": "2325",
+      "libelle": "Bâtiments - immeubles de placement",
+      "classe": 2
+    },
+    {
+      "numero": "2326",
+      "libelle": "Bâtiments de location - acquisition",
+      "classe": 2
+    },
+    {
+      "numero": "2327",
+      "libelle": "Edifices religieux et assimilés",
+      "classe": 2
+    },
+    {
+      "numero": "2328",
+      "libelle": "Autres bâtiments sur sol d’autrui",
+      "classe": 2
+    },
+    {
+      "numero": "233",
+      "libelle": "Ouvrages d’infrastructure",
+      "classe": 2
+    },
+    {
+      "numero": "2331",
+      "libelle": "Voies de terre",
+      "classe": 2
+    },
+    {
+      "numero": "2332",
+      "libelle": "Voies de fer",
+      "classe": 2
+    },
+    {
+      "numero": "2333",
+      "libelle": "Voies d’eau",
+      "classe": 2
+    },
+    {
+      "numero": "2334",
+      "libelle": "Barrages, digues",
+      "classe": 2
+    },
+    {
+      "numero": "2335",
+      "libelle": "Pistes d’aérodrome",
+      "classe": 2
+    },
+    {
+      "numero": "2337",
+      "libelle": "Stades et autres infrastructures sportives",
+      "classe": 2
+    },
+    {
+      "numero": "2338",
+      "libelle": "Autres ouvrages d’infrastructures",
+      "classe": 2
+    },
+    {
+      "numero": "234",
+      "libelle": "Aménagements, agencements et installations techniques",
+      "classe": 2
+    },
+    {
+      "numero": "2341",
+      "libelle": "Installations complexes spécialisées sur sol propre",
+      "classe": 2
+    },
+    {
+      "numero": "2342",
+      "libelle": "Installations complexes spécialisées sur sol d’autrui",
+      "classe": 2
+    },
+    {
+      "numero": "2343",
+      "libelle": "Installations à caractère spécifique sur sol propre",
+      "classe": 2
+    },
+    {
+      "numero": "2344",
+      "libelle": "Installations à caractère spécifique sur sol d’autrui",
+      "classe": 2
+    },
+    {
+      "numero": "2345",
+      "libelle": "Aménagements et agencements des bâtiments",
+      "classe": 2
+    },
+    {
+      "numero": "235",
+      "libelle": "Aménagements de bureaux et assimilés",
+      "classe": 2
+    },
+    {
+      "numero": "2351",
+      "libelle": "Installations générales",
+      "classe": 2
+    },
+    {
+      "numero": "2358",
+      "libelle": "Autres aménagements de bureaux",
+      "classe": 2
+    },
+    {
+      "numero": "238",
+      "libelle": "Autres installations et agencements",
+      "classe": 2
+    },
+    {
+      "numero": "2381",
+      "libelle": "Autres installations et agencements des édifices religieux et assimilés",
+      "classe": 2
+    },
+    {
+      "numero": "2382",
+      "libelle": "Autres installations et agencements des stades et autres infrastructures sportives",
+      "classe": 2
+    },
+    {
+      "numero": "239",
+      "libelle": "Bâtiments, aménagements, agencements et installations en cours",
+      "classe": 2
+    },
+    {
+      "numero": "2391",
+      "libelle": "Bâtiments sur sol propre en cours",
+      "classe": 2
+    },
+    {
+      "numero": "2392",
+      "libelle": "Bâtiments sur sol d’autrui en cours",
+      "classe": 2
+    },
+    {
+      "numero": "2393",
+      "libelle": "Ouvrages d’infrastructure en cours",
+      "classe": 2
+    },
+    {
+      "numero": "2394",
+      "libelle": "Aménagements, agencements et installations techniques en cours",
+      "classe": 2
+    },
+    {
+      "numero": "2395",
+      "libelle": "Aménagements de bureaux en cours",
+      "classe": 2
+    },
+    {
+      "numero": "2396",
+      "libelle": "Bâtiments en cours-immeubles de placement",
+      "classe": 2
+    },
+    {
+      "numero": "2398",
+      "libelle": "Autres installations et agencements en cours",
+      "classe": 2
+    },
+    {
+      "numero": "241",
+      "libelle": "Matériel et outillage industriel et commercial",
+      "classe": 2
+    },
+    {
+      "numero": "2411",
+      "libelle": "Matériel industriel",
+      "classe": 2
+    },
+    {
+      "numero": "2412",
+      "libelle": "Outillage industriel",
+      "classe": 2
+    },
+    {
+      "numero": "2413",
+      "libelle": "Matériel commercial",
+      "classe": 2
+    },
+    {
+      "numero": "2414",
+      "libelle": "Outillage commercial",
+      "classe": 2
+    },
+    {
+      "numero": "2416",
+      "libelle": "Matériel et outillage industriel et commercial de location – acquisition",
+      "classe": 2
+    },
+    {
+      "numero": "242",
+      "libelle": "Matériel et outillage agricole",
+      "classe": 2
+    },
+    {
+      "numero": "2421",
+      "libelle": "Matériel agricole",
+      "classe": 2
+    },
+    {
+      "numero": "2422",
+      "libelle": "Outillage agricole",
+      "classe": 2
+    },
+    {
+      "numero": "2426",
+      "libelle": "Matériel et outillage agricole de location-acquisition",
+      "classe": 2
+    },
+    {
+      "numero": "243",
+      "libelle": "Matériel d'emballage récupérable et identifiable",
+      "classe": 2
+    },
+    {
+      "numero": "244",
+      "libelle": "Matériel et mobilier",
+      "classe": 2
+    },
+    {
+      "numero": "2441",
+      "libelle": "Matériel et mobilier de bureau",
+      "classe": 2
+    },
+    {
+      "numero": "2442",
+      "libelle": "Matériel informatique et bureautique",
+      "classe": 2
+    },
+    {
+      "numero": "2443",
+      "libelle": "Matériel et mobilier religieux",
+      "classe": 2
+    },
+    {
+      "numero": "2444",
+      "libelle": "Matériel et mobilier sportifs",
+      "classe": 2
+    },
+    {
+      "numero": "2445",
+      "libelle": "Matériel et mobilier - immeubles de placement",
+      "classe": 2
+    },
+    {
+      "numero": "2446",
+      "libelle": "Matériel et mobilier de location - acquisition",
+      "classe": 2
+    },
+    {
+      "numero": "2447",
+      "libelle": "Matériel et mobilier des logements du personnel",
+      "classe": 2
+    },
+    {
+      "numero": "245",
+      "libelle": "Matériel de transport",
+      "classe": 2
+    },
+    {
+      "numero": "2451",
+      "libelle": "Matériel automobile",
+      "classe": 2
+    },
+    {
+      "numero": "2452",
+      "libelle": "Matériel ferroviaire",
+      "classe": 2
+    },
+    {
+      "numero": "2453",
+      "libelle": "Matériel fluvial, lagunaire",
+      "classe": 2
+    },
+    {
+      "numero": "2454",
+      "libelle": "Matériel naval",
+      "classe": 2
+    },
+    {
+      "numero": "2455",
+      "libelle": "Matériel aérien",
+      "classe": 2
+    },
+    {
+      "numero": "2456",
+      "libelle": "Matériel de transport de location - acquisition",
+      "classe": 2
+    },
+    {
+      "numero": "2457",
+      "libelle": "Matériel hippomobile",
+      "classe": 2
+    },
+    {
+      "numero": "2458",
+      "libelle": "Autres matériels de transport",
+      "classe": 2
+    },
+    {
+      "numero": "246",
+      "libelle": "Actifs biologiques",
+      "classe": 2
+    },
+    {
+      "numero": "2461",
+      "libelle": "Cheptel, animaux de trait",
+      "classe": 2
+    },
+    {
+      "numero": "2462",
+      "libelle": "Cheptel, animaux reproducteurs",
+      "classe": 2
+    },
+    {
+      "numero": "2463",
+      "libelle": "Animaux de garde",
+      "classe": 2
+    },
+    {
+      "numero": "2465",
+      "libelle": "Plantations agricoles",
+      "classe": 2
+    },
+    {
+      "numero": "2468",
+      "libelle": "Autres actifs biologiques",
+      "classe": 2
+    },
+    {
+      "numero": "247",
+      "libelle": "Agencements, aménagements du matériel et des actifs biologiques",
+      "classe": 2
+    },
+    {
+      "numero": "2471",
+      "libelle": "Agencements et aménagements du matériel",
+      "classe": 2
+    },
+    {
+      "numero": "2472",
+      "libelle": "Agencements et aménagements des actifs biologiques",
+      "classe": 2
+    },
+    {
+      "numero": "2478",
+      "libelle": "Autres agencements, aménagements du matériel et des actifs biologiques",
+      "classe": 2
+    },
+    {
+      "numero": "248",
+      "libelle": "Autres matériels et mobiliers",
+      "classe": 2
+    },
+    {
+      "numero": "2481",
+      "libelle": "Collections et œuvres d’art",
+      "classe": 2
+    },
+    {
+      "numero": "2488",
+      "libelle": "Divers matériels et mobiliers",
+      "classe": 2
+    },
+    {
+      "numero": "249",
+      "libelle": "Matériels et actifs biologiques en cours",
+      "classe": 2
+    },
+    {
+      "numero": "2491",
+      "libelle": "Matériel et outillage industriel et commercial",
+      "classe": 2
+    },
+    {
+      "numero": "2492",
+      "libelle": "Matériel et outillage agricole",
+      "classe": 2
+    },
+    {
+      "numero": "2493",
+      "libelle": "Matériel d’emballage récupérable et identifiable",
+      "classe": 2
+    },
+    {
+      "numero": "2494",
+      "libelle": "Matériel et mobilier de bureau",
+      "classe": 2
+    },
+    {
+      "numero": "2495",
+      "libelle": "Matériel de transport",
+      "classe": 2
+    },
+    {
+      "numero": "2496",
+      "libelle": "Actifs biologiques",
+      "classe": 2
+    },
+    {
+      "numero": "2497",
+      "libelle": "Agencements et aménagements du matériel et des actifs biologiques",
+      "classe": 2
+    },
+    {
+      "numero": "2498",
+      "libelle": "Autres matériels et actifs biologiques",
+      "classe": 2
+    },
+    {
+      "numero": "251",
+      "libelle": "Avances et acomptes versés sur immobilisations incorporelles",
+      "classe": 2
+    },
+    {
+      "numero": "252",
+      "libelle": "Avances et acomptes versés sur immobilisations corporelles",
+      "classe": 2
+    },
+    {
+      "numero": "261",
+      "libelle": "Titres de participation",
+      "classe": 2
+    },
+    {
+      "numero": "265",
+      "libelle": "Participations dans des organismes professionnels",
+      "classe": 2
+    },
+    {
+      "numero": "266",
+      "libelle": "Parts dans des groupements d’intérêt économique (G.I.E.)",
+      "classe": 2
+    },
+    {
+      "numero": "268",
+      "libelle": "Autres titres de participation",
+      "classe": 2
+    },
+    {
+      "numero": "271",
+      "libelle": "Prêts et créances",
+      "classe": 2
+    },
+    {
+      "numero": "2711",
+      "libelle": "Prêts participatifs",
+      "classe": 2
+    },
+    {
+      "numero": "2713",
+      "libelle": "Billets de fonds",
+      "classe": 2
+    },
+    {
+      "numero": "2715",
+      "libelle": "Titres prêtés",
+      "classe": 2
+    },
+    {
+      "numero": "2718",
+      "libelle": "Autres prêts et créances",
+      "classe": 2
+    },
+    {
+      "numero": "272",
+      "libelle": "Prêts au personnel",
+      "classe": 2
+    },
+    {
+      "numero": "2721",
+      "libelle": "Prêts immobiliers",
+      "classe": 2
+    },
+    {
+      "numero": "2722",
+      "libelle": "Prêts mobiliers et d’installation",
+      "classe": 2
+    },
+    {
+      "numero": "2728",
+      "libelle": "Autres prêts au personnel",
+      "classe": 2
+    },
+    {
+      "numero": "273",
+      "libelle": "Créances sur l’Etat",
+      "classe": 2
+    },
+    {
+      "numero": "2731",
+      "libelle": "Retenues de garantie",
+      "classe": 2
+    },
+    {
+      "numero": "2733",
+      "libelle": "Fonds réglementé",
+      "classe": 2
+    },
+    {
+      "numero": "2738",
+      "libelle": "Autres créances sur l’Etat",
+      "classe": 2
+    },
+    {
+      "numero": "274",
+      "libelle": "Titres immobilisés",
+      "classe": 2
+    },
+    {
+      "numero": "2741",
+      "libelle": "Titres immobilisés de l’activité de portefeuille (T.I.A.P.)",
+      "classe": 2
+    },
+    {
+      "numero": "2742",
+      "libelle": "Titres participatifs",
+      "classe": 2
+    },
+    {
+      "numero": "2743",
+      "libelle": "Certificats d’investissement",
+      "classe": 2
+    },
+    {
+      "numero": "2744",
+      "libelle": "Parts de fonds commun de placement (F.C.P.)",
+      "classe": 2
+    },
+    {
+      "numero": "2745",
+      "libelle": "Obligations",
+      "classe": 2
+    },
+    {
+      "numero": "2748",
+      "libelle": "Autres titres immobilisés",
+      "classe": 2
+    },
+    {
+      "numero": "275",
+      "libelle": "Dépôts et cautionnements versés",
+      "classe": 2
+    },
+    {
+      "numero": "2751",
+      "libelle": "Dépôts pour loyers d’avance",
+      "classe": 2
+    },
+    {
+      "numero": "2752",
+      "libelle": "Dépôts pour l’électricité",
+      "classe": 2
+    },
+    {
+      "numero": "2753",
+      "libelle": "Dépôts pour l’eau",
+      "classe": 2
+    },
+    {
+      "numero": "2754",
+      "libelle": "Dépôts pour le gaz",
+      "classe": 2
+    },
+    {
+      "numero": "2755",
+      "libelle": "Dépôts pour le téléphone, la télécopie",
+      "classe": 2
+    },
+    {
+      "numero": "2758",
+      "libelle": "Autres dépôts et cautionnement",
+      "classe": 2
+    },
+    {
+      "numero": "276",
+      "libelle": "Intérêts courus",
+      "classe": 2
+    },
+    {
+      "numero": "2761",
+      "libelle": "Prêts et créances",
+      "classe": 2
+    },
+    {
+      "numero": "2762",
+      "libelle": "Prêts au personnel",
+      "classe": 2
+    },
+    {
+      "numero": "2763",
+      "libelle": "Créances sur l’Etat",
+      "classe": 2
+    },
+    {
+      "numero": "2764",
+      "libelle": "Titres immobilisés",
+      "classe": 2
+    },
+    {
+      "numero": "2765",
+      "libelle": "Dépôts et cautionnements versés",
+      "classe": 2
+    },
+    {
+      "numero": "2768",
+      "libelle": "Immobilisations financières diverses",
+      "classe": 2
+    },
+    {
+      "numero": "278",
+      "libelle": "Immobilisations financières diverses",
+      "classe": 2
+    },
+    {
+      "numero": "2781",
+      "libelle": "Créances diverses",
+      "classe": 2
+    },
+    {
+      "numero": "2784",
+      "libelle": "Banques dépôts à terme et opérations assimilées",
+      "classe": 2
+    },
+    {
+      "numero": "2785",
+      "libelle": "Or et métaux précieux(1)",
+      "classe": 2
+    },
+    {
+      "numero": "2788",
+      "libelle": "Autres immobilisations financières",
+      "classe": 2
+    },
+    {
+      "numero": "280",
+      "libelle": "Amortissements d’usufruit temporaire",
+      "classe": 2
+    },
+    {
+      "numero": "281",
+      "libelle": "Amortissements des immobilisations incorporelles",
+      "classe": 2
+    },
+    {
+      "numero": "2812",
+      "libelle": "Amortissements des brevets, licences, concessions et droits similaires",
+      "classe": 2
+    },
+    {
+      "numero": "2813",
+      "libelle": "Amortissements des logiciels et sites internet",
+      "classe": 2
+    },
+    {
+      "numero": "2814",
+      "libelle": "Amortissements des marques",
+      "classe": 2
+    },
+    {
+      "numero": "2817",
+      "libelle": "Amortissements des Indemnités de transfert aux joueurs",
+      "classe": 2
+    },
+    {
+      "numero": "2818",
+      "libelle": "Amortissements des autres droits et valeurs incorporels",
+      "classe": 2
+    },
+    {
+      "numero": "282",
+      "libelle": "Amortissements des terrains",
+      "classe": 2
+    },
+    {
+      "numero": "2824",
+      "libelle": "Amortissements des travaux de mise en valeur des terrains",
+      "classe": 2
+    },
+    {
+      "numero": "283",
+      "libelle": "Amortissements des bâtiments, installations techniques et agencements",
+      "classe": 2
+    },
+    {
+      "numero": "2831",
+      "libelle": "Amortissements des bâtiments industriels, agricoles, administratifs, commerciaux, religieux et autres sur sol propre",
+      "classe": 2
+    },
+    {
+      "numero": "2832",
+      "libelle": "Amortissements des bâtiments industriels, agricoles, administratifs, commerciaux, religieux et autres sur sol d’autrui",
+      "classe": 2
+    },
+    {
+      "numero": "2833",
+      "libelle": "Amortissements des ouvrages d’infrastructure",
+      "classe": 2
+    },
+    {
+      "numero": "2834",
+      "libelle": "Amortissements des aménagements, agencements et installations techniques",
+      "classe": 2
+    },
+    {
+      "numero": "2835",
+      "libelle": "Amortissements des aménagements de bureaux",
+      "classe": 2
+    },
+    {
+      "numero": "2838",
+      "libelle": "Amortissements des autres installations et agencements",
+      "classe": 2
+    },
+    {
+      "numero": "284",
+      "libelle": "Amortissements du matériel",
+      "classe": 2
+    },
+    {
+      "numero": "2841",
+      "libelle": "Amortissements du matériel et de l'outillage industriel et commercial",
+      "classe": 2
+    },
+    {
+      "numero": "2842",
+      "libelle": "Amortissements du matériel et de l'outillage agricole",
+      "classe": 2
+    },
+    {
+      "numero": "2843",
+      "libelle": "Amortissements du matériel d’emballage récupérable et identifiable",
+      "classe": 2
+    },
+    {
+      "numero": "2844",
+      "libelle": "Amortissements du matériel et du mobilier",
+      "classe": 2
+    },
+    {
+      "numero": "2845",
+      "libelle": "Amortissements du matériel de transport",
+      "classe": 2
+    },
+    {
+      "numero": "2846",
+      "libelle": "Amortissements des actifs biologiques",
+      "classe": 2
+    },
+    {
+      "numero": "2847",
+      "libelle": "Amortissements des agencements et aménagements du matériel et des actifs biologiques",
+      "classe": 2
+    },
+    {
+      "numero": "2848",
+      "libelle": "Amortissements des autres matériels",
+      "classe": 2
+    },
+    {
+      "numero": "290",
+      "libelle": "Dépréciations des immobilisations destinées à la vente provenant de dons et legs non encore reçus et d’usufruit temporaire",
+      "classe": 2
+    },
+    {
+      "numero": "2901",
+      "libelle": "Dépréciations d’usufruit temporaire",
+      "classe": 2
+    },
+    {
+      "numero": "2902",
+      "libelle": "Dépréciations des immobilisations destinées à la vente provenant de dons et legs non encore reçus",
+      "classe": 2
+    },
+    {
+      "numero": "291",
+      "libelle": "Dépréciations des immobilisations incorporelles",
+      "classe": 2
+    },
+    {
+      "numero": "2912",
+      "libelle": "Dépréciations des brevets, licences, concessions et droits similaires",
+      "classe": 2
+    },
+    {
+      "numero": "2913",
+      "libelle": "Dépréciations des logiciels et sites internet",
+      "classe": 2
+    },
+    {
+      "numero": "2914",
+      "libelle": "Dépréciations des marques",
+      "classe": 2
+    },
+    {
+      "numero": "2918",
+      "libelle": "Dépréciations des autres droits et valeurs incorporels",
+      "classe": 2
+    },
+    {
+      "numero": "2919",
+      "libelle": "Dépréciations des immobilisations incorporelles en cours",
+      "classe": 2
+    },
+    {
+      "numero": "292",
+      "libelle": "Dépréciations des terrains",
+      "classe": 2
+    },
+    {
+      "numero": "2921",
+      "libelle": "Dépréciations des terrains agricoles et forestiers",
+      "classe": 2
+    },
+    {
+      "numero": "2922",
+      "libelle": "Dépréciations des terrains nus",
+      "classe": 2
+    },
+    {
+      "numero": "2923",
+      "libelle": "Dépréciations des terrains bâtis",
+      "classe": 2
+    },
+    {
+      "numero": "2924",
+      "libelle": "Dépréciations des travaux de mise en valeur des terrains",
+      "classe": 2
+    },
+    {
+      "numero": "2926",
+      "libelle": "Dépréciations des terrains aménagés",
+      "classe": 2
+    },
+    {
+      "numero": "2928",
+      "libelle": "Dépréciations des autres terrains",
+      "classe": 2
+    },
+    {
+      "numero": "2929",
+      "libelle": "Dépréciations des aménagements de terrains en cours",
+      "classe": 2
+    },
+    {
+      "numero": "293",
+      "libelle": "Dépréciations des bâtiments, installations techniques et agencements",
+      "classe": 2
+    },
+    {
+      "numero": "2931",
+      "libelle": "Dépréciations des bâtiments industriels, agricoles, administratifs, commerciaux, religieux et autres sur sol propre",
+      "classe": 2
+    },
+    {
+      "numero": "2932",
+      "libelle": "Dépréciations des bâtiments industriels, agricoles, administratifs, commerciaux, religieux et autres sur sol d’autrui",
+      "classe": 2
+    },
+    {
+      "numero": "2933",
+      "libelle": "Dépréciations des ouvrages d’infrastructures",
+      "classe": 2
+    },
+    {
+      "numero": "2934",
+      "libelle": "Dépréciations des aménagements, agencements et installations techniques",
+      "classe": 2
+    },
+    {
+      "numero": "2935",
+      "libelle": "Dépréciations des aménagements de bureaux",
+      "classe": 2
+    },
+    {
+      "numero": "2938",
+      "libelle": "Dépréciations des autres installations et agencements",
+      "classe": 2
+    },
+    {
+      "numero": "2939",
+      "libelle": "Dépréciations des bâtiments et installations en cours",
+      "classe": 2
+    },
+    {
+      "numero": "294",
+      "libelle": "Dépréciations de matériel, du mobilier et de l’actif biologique",
+      "classe": 2
+    },
+    {
+      "numero": "2941",
+      "libelle": "Dépréciations du matériel et de l’outillage industriel et commercial",
+      "classe": 2
+    },
+    {
+      "numero": "2942",
+      "libelle": "Dépréciations du matériel et de l’outillage agricole",
+      "classe": 2
+    },
+    {
+      "numero": "2943",
+      "libelle": "Dépréciations du matériel d’emballage récupérable et identifiable",
+      "classe": 2
+    },
+    {
+      "numero": "2944",
+      "libelle": "Dépréciations du matériel et du mobilier",
+      "classe": 2
+    },
+    {
+      "numero": "2945",
+      "libelle": "Dépréciations du matériel de transport",
+      "classe": 2
+    },
+    {
+      "numero": "2946",
+      "libelle": "Dépréciations des actifs biologiques",
+      "classe": 2
+    },
+    {
+      "numero": "2947",
+      "libelle": "Dépréciations des aménagements et agencements du matériel et des actifs biologiques",
+      "classe": 2
+    },
+    {
+      "numero": "2948",
+      "libelle": "Dépréciations des autres matériels",
+      "classe": 2
+    },
+    {
+      "numero": "2949",
+      "libelle": "Dépréciations de matériel en cours",
+      "classe": 2
+    },
+    {
+      "numero": "295",
+      "libelle": "Dépréciations des avances et acomptes versés sur immobilisations",
+      "classe": 2
+    },
+    {
+      "numero": "2951",
+      "libelle": "Dépréciations des avances et acomptes versés sur immobilisations incorporelles",
+      "classe": 2
+    },
+    {
+      "numero": "2952",
+      "libelle": "Dépréciations des avances et acomptes versés sur immobilisations corporelles",
+      "classe": 2
+    },
+    {
+      "numero": "296",
+      "libelle": "Dépréciations des titres de participation",
+      "classe": 2
+    },
+    {
+      "numero": "2961",
+      "libelle": "Dépréciations des titres de participation",
+      "classe": 2
+    },
+    {
+      "numero": "2965",
+      "libelle": "Dépréciations des participations dans des organismes professionnels",
+      "classe": 2
+    },
+    {
+      "numero": "2966",
+      "libelle": "Dépréciations des parts dans des GIE",
+      "classe": 2
+    },
+    {
+      "numero": "2968",
+      "libelle": "Dépréciations des autres titres de participation",
+      "classe": 2
+    },
+    {
+      "numero": "297",
+      "libelle": "Dépréciations des autres immobilisations financières",
+      "classe": 2
+    },
+    {
+      "numero": "2971",
+      "libelle": "Dépréciations des prêts et créances",
+      "classe": 2
+    },
+    {
+      "numero": "2972",
+      "libelle": "Dépréciations des prêts au personnel",
+      "classe": 2
+    },
+    {
+      "numero": "2973",
+      "libelle": "Dépréciations des créances sur l’Etat",
+      "classe": 2
+    },
+    {
+      "numero": "2974",
+      "libelle": "Dépréciations des titres immobilisés",
+      "classe": 2
+    },
+    {
+      "numero": "2975",
+      "libelle": "Dépréciations des dépôts et cautionnements versés",
+      "classe": 2
+    },
+    {
+      "numero": "2977",
+      "libelle": "Dépréciations des créances rattachées à des participations et avances à des GIE",
+      "classe": 2
+    },
+    {
+      "numero": "2978",
+      "libelle": "Dépréciations des créances financières diverses",
+      "classe": 2
+    },
+    {
+      "numero": "31",
+      "libelle": "BIENS LIES A L’ACTIVITE",
+      "classe": 3
+    },
+    {
+      "numero": "32",
+      "libelle": "MARCHANDISES, MATIÈRES PREMIÈRES ET FOURNITURES LIEES",
+      "classe": 3
+    },
+    {
+      "numero": "33",
+      "libelle": "AUTRES APPROVISIONNEMENTS",
+      "classe": 3
+    },
+    {
+      "numero": "34",
+      "libelle": "DONS EN NATURE",
+      "classe": 3
+    },
+    {
+      "numero": "36",
+      "libelle": "PRODUITS FINIS",
+      "classe": 3
+    },
+    {
+      "numero": "38",
+      "libelle": "DONS EN NATURE HAO",
+      "classe": 3
+    },
+    {
+      "numero": "39",
+      "libelle": "DÉPRÉCIATIONS DES STOCKS ET DES PRODUCTIONS EN COURS",
+      "classe": 3
+    },
+    {
+      "numero": "311",
+      "libelle": "Biens liés à l’activité A",
+      "classe": 3
+    },
+    {
+      "numero": "312",
+      "libelle": "Biens liés à l’activité B",
+      "classe": 3
+    },
+    {
+      "numero": "321",
+      "libelle": "Marchandises A",
+      "classe": 3
+    },
+    {
+      "numero": "322",
+      "libelle": "Marchandises B",
+      "classe": 3
+    },
+    {
+      "numero": "323",
+      "libelle": "Matières A",
+      "classe": 3
+    },
+    {
+      "numero": "324",
+      "libelle": "Matières B",
+      "classe": 3
+    },
+    {
+      "numero": "325",
+      "libelle": "Fournitures liées (A, B)",
+      "classe": 3
+    },
+    {
+      "numero": "331",
+      "libelle": "Matières consommables",
+      "classe": 3
+    },
+    {
+      "numero": "333",
+      "libelle": "Fournitures de magasin",
+      "classe": 3
+    },
+    {
+      "numero": "334",
+      "libelle": "Fournitures de bureau",
+      "classe": 3
+    },
+    {
+      "numero": "335",
+      "libelle": "Emballages",
+      "classe": 3
+    },
+    {
+      "numero": "3351",
+      "libelle": "Emballages perdus",
+      "classe": 3
+    },
+    {
+      "numero": "3352",
+      "libelle": "Emballages récupérables non identifiables",
+      "classe": 3
+    },
+    {
+      "numero": "3353",
+      "libelle": "Emballages à usage mixte",
+      "classe": 3
+    },
+    {
+      "numero": "3358",
+      "libelle": "Autres emballages",
+      "classe": 3
+    },
+    {
+      "numero": "338",
+      "libelle": "Autres matières",
+      "classe": 3
+    },
+    {
+      "numero": "341",
+      "libelle": "Dons en nature non affectés",
+      "classe": 3
+    },
+    {
+      "numero": "345",
+      "libelle": "Dons en nature affectés",
+      "classe": 3
+    },
+    {
+      "numero": "35",
+      "libelle": "PRODUITS ET SERVICES EN COURS",
+      "classe": 3
+    },
+    {
+      "numero": "361",
+      "libelle": "Produits finis A",
+      "classe": 3
+    },
+    {
+      "numero": "362",
+      "libelle": "Produits finis B",
+      "classe": 3
+    },
+    {
+      "numero": "363",
+      "libelle": "Actifs biologiques",
+      "classe": 3
+    },
+    {
+      "numero": "3631",
+      "libelle": "Animaux",
+      "classe": 3
+    },
+    {
+      "numero": "3632",
+      "libelle": "Végétaux",
+      "classe": 3
+    },
+    {
+      "numero": "3638",
+      "libelle": "Autres stocks (activités annexes)",
+      "classe": 3
+    },
+    {
+      "numero": "367",
+      "libelle": "Produits intermédiaires et résiduels",
+      "classe": 3
+    },
+    {
+      "numero": "37",
+      "libelle": "STOCKS EN COURS DE ROUTE , EN CONSIGNATION, OU EN DEPOT",
+      "classe": 3
+    },
+    {
+      "numero": "371",
+      "libelle": "Biens liés à l’activité en cours de route",
+      "classe": 3
+    },
+    {
+      "numero": "372",
+      "libelle": "Marchandises, matières premières et fournitures liés en cours de route",
+      "classe": 3
+    },
+    {
+      "numero": "373",
+      "libelle": "Autres approvisionnements en cours de route",
+      "classe": 3
+    },
+    {
+      "numero": "376",
+      "libelle": "Produits finis en cours de route",
+      "classe": 3
+    },
+    {
+      "numero": "377",
+      "libelle": "Stocks en consignation ou en dépôt",
+      "classe": 3
+    },
+    {
+      "numero": "3771",
+      "libelle": "Stock en consignation",
+      "classe": 3
+    },
+    {
+      "numero": "3772",
+      "libelle": "Stock en dépôt",
+      "classe": 3
+    },
+    {
+      "numero": "378",
+      "libelle": "Stock provenant d’immobilisations mises hors services ou au rebut",
+      "classe": 3
+    },
+    {
+      "numero": "381",
+      "libelle": "non affectés",
+      "classe": 3
+    },
+    {
+      "numero": "385",
+      "libelle": "affectés",
+      "classe": 3
+    },
+    {
+      "numero": "391",
+      "libelle": "Dépréciations des stocks de biens liés à l’activité",
+      "classe": 3
+    },
+    {
+      "numero": "392",
+      "libelle": "Dépréciations des stocks de marchandises, et matières premières et fournitures liées",
+      "classe": 3
+    },
+    {
+      "numero": "393",
+      "libelle": "Dépréciations des stocks d’autres approvisionnements",
+      "classe": 3
+    },
+    {
+      "numero": "396",
+      "libelle": "Dépréciations des stocks de produits finis, produits intermédiaires et résiduels",
+      "classe": 3
+    },
+    {
+      "numero": "397",
+      "libelle": "Dépréciations des stocks en cours de route, en consignation ou en dépôt",
+      "classe": 3
+    },
+    {
+      "numero": "40",
+      "libelle": "FOURNISSEURS ET COMPTES RATTACHÉS",
+      "classe": 4
+    },
+    {
+      "numero": "41",
+      "libelle": "ADHERENTS, CLIENTS-USAGERS ET COMPTES RATTACHÉS",
+      "classe": 4
+    },
+    {
+      "numero": "42",
+      "libelle": "PERSONNEL",
+      "classe": 4
+    },
+    {
+      "numero": "43",
+      "libelle": "ORGANISMES SOCIAUX",
+      "classe": 4
+    },
+    {
+      "numero": "44",
+      "libelle": "ÉTAT ET COLLECTIVITÉS PUBLIQUES",
+      "classe": 4
+    },
+    {
+      "numero": "45",
+      "libelle": "FONDATEURS, APPORTEURS ET COMPTES COURANTS",
+      "classe": 4
+    },
+    {
+      "numero": "46",
+      "libelle": "BAILLEURS, ETAT ET AUTRES ORGANISMES, FONDS D’ADMINISTRATION",
+      "classe": 4
+    },
+    {
+      "numero": "47",
+      "libelle": "DÉBITEURS ET CRÉDITEURS DIVERS",
+      "classe": 4
+    },
+    {
+      "numero": "48",
+      "libelle": "CRÉANCES ET DETTES DONS HORS ACTIVITÉS ORDINAIRES (H.A.O.)",
+      "classe": 4
+    },
+    {
+      "numero": "49",
+      "libelle": "DÉPRÉCIATIONS ET PROVISIONS POUR RISQUES ET CHARGES A COURT TERME (TIERS)",
+      "classe": 4
+    },
+    {
+      "numero": "401",
+      "libelle": "Fournisseurs, dettes en compte",
+      "classe": 4
+    },
+    {
+      "numero": "4011",
+      "libelle": "Fournisseurs",
+      "classe": 4
+    },
+    {
+      "numero": "4013",
+      "libelle": "Fournisseurs sous-traitants",
+      "classe": 4
+    },
+    {
+      "numero": "4016",
+      "libelle": "Fournisseurs, réserve de propriété",
+      "classe": 4
+    },
+    {
+      "numero": "4017",
+      "libelle": "Fournisseurs, retenues de garantie",
+      "classe": 4
+    },
+    {
+      "numero": "402",
+      "libelle": "Fournisseurs, effets à payer",
+      "classe": 4
+    },
+    {
+      "numero": "4021",
+      "libelle": "Fournisseurs, effets à payer",
+      "classe": 4
+    },
+    {
+      "numero": "4023",
+      "libelle": "Fournisseurs sous-traitants, effets à payer",
+      "classe": 4
+    },
+    {
+      "numero": "408",
+      "libelle": "Fournisseurs, factures non parvenues",
+      "classe": 4
+    },
+    {
+      "numero": "4081",
+      "libelle": "Fournisseurs",
+      "classe": 4
+    },
+    {
+      "numero": "4083",
+      "libelle": "Fournisseurs sous-traitants",
+      "classe": 4
+    },
+    {
+      "numero": "4086",
+      "libelle": "Fournisseurs, intérêts courus",
+      "classe": 4
+    },
+    {
+      "numero": "409",
+      "libelle": "Fournisseurs débiteurs",
+      "classe": 4
+    },
+    {
+      "numero": "4091",
+      "libelle": "Fournisseurs avances et acomptes versés",
+      "classe": 4
+    },
+    {
+      "numero": "4093",
+      "libelle": "Fournisseurs sous-traitants avances et acomptes versés",
+      "classe": 4
+    },
+    {
+      "numero": "4094",
+      "libelle": "Fournisseurs créances pour emballages et matériels à rendre",
+      "classe": 4
+    },
+    {
+      "numero": "4098",
+      "libelle": "Fournisseurs, rabais, remises, ristournes et autres avoirs à obtenir",
+      "classe": 4
+    },
+    {
+      "numero": "411",
+      "libelle": "Adhérents",
+      "classe": 4
+    },
+    {
+      "numero": "412",
+      "libelle": "Clients-usagers",
+      "classe": 4
+    },
+    {
+      "numero": "413",
+      "libelle": "Adhérents, Clients-usagers, chèques, effets et autres valeurs impayés",
+      "classe": 4
+    },
+    {
+      "numero": "4131",
+      "libelle": "Adhérents, chèques impayés",
+      "classe": 4
+    },
+    {
+      "numero": "4132",
+      "libelle": "Clients-usagers, chèques impayés",
+      "classe": 4
+    },
+    {
+      "numero": "4133",
+      "libelle": "Adhérents, Autres valeurs impayées",
+      "classe": 4
+    },
+    {
+      "numero": "4138",
+      "libelle": "Clients-usagers, autres valeurs impayées",
+      "classe": 4
+    },
+    {
+      "numero": "416",
+      "libelle": "Créances, adhérents, clients-usagers litigieuses ou douteuses",
+      "classe": 4
+    },
+    {
+      "numero": "4161",
+      "libelle": "Adhérents cotisations litigieuses ou douteuses",
+      "classe": 4
+    },
+    {
+      "numero": "4162",
+      "libelle": "Créances litigieuses ou douteuses",
+      "classe": 4
+    },
+    {
+      "numero": "418",
+      "libelle": "Adhérents, clients-usagers produits à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "4181",
+      "libelle": "Adhérents, appels de fonds à établir",
+      "classe": 4
+    },
+    {
+      "numero": "4182",
+      "libelle": "Clients- usagers, factures à établir",
+      "classe": 4
+    },
+    {
+      "numero": "4186",
+      "libelle": "Adhérents, Clients-usagers, intérêts courus",
+      "classe": 4
+    },
+    {
+      "numero": "419",
+      "libelle": "Adhérents, Clients-usagers créditeurs",
+      "classe": 4
+    },
+    {
+      "numero": "4191",
+      "libelle": "Adhérents, avances reçues",
+      "classe": 4
+    },
+    {
+      "numero": "4192",
+      "libelle": "Clients-usagers, avances et acomptes reçus",
+      "classe": 4
+    },
+    {
+      "numero": "4194",
+      "libelle": "Clients-usagers, dettes pour emballages et matériels consignés",
+      "classe": 4
+    },
+    {
+      "numero": "4198",
+      "libelle": "Clients-usagers, rabais, remises, ristournes et autres avoirs à accorder",
+      "classe": 4
+    },
+    {
+      "numero": "421",
+      "libelle": "Personnel, avances et acomptes",
+      "classe": 4
+    },
+    {
+      "numero": "4211",
+      "libelle": "Personnel, avances",
+      "classe": 4
+    },
+    {
+      "numero": "4212",
+      "libelle": "Personnel, acomptes",
+      "classe": 4
+    },
+    {
+      "numero": "4213",
+      "libelle": "Frais avancés et fournitures au personnel",
+      "classe": 4
+    },
+    {
+      "numero": "422",
+      "libelle": "Personnel, rémunérations dues",
+      "classe": 4
+    },
+    {
+      "numero": "423",
+      "libelle": "Personnel, oppositions, saisies arrêts",
+      "classe": 4
+    },
+    {
+      "numero": "4231",
+      "libelle": "Personnel, oppositions",
+      "classe": 4
+    },
+    {
+      "numero": "4232",
+      "libelle": "Personnel, saisies arrêts",
+      "classe": 4
+    },
+    {
+      "numero": "4233",
+      "libelle": "Personnel, avis à tiers détenteur",
+      "classe": 4
+    },
+    {
+      "numero": "424",
+      "libelle": "Personnel, œuvres sociales internes",
+      "classe": 4
+    },
+    {
+      "numero": "4241",
+      "libelle": "Assistance médicale",
+      "classe": 4
+    },
+    {
+      "numero": "4242",
+      "libelle": "Allocations familiales",
+      "classe": 4
+    },
+    {
+      "numero": "4245",
+      "libelle": "Organismes sociaux rattachés à l’entité",
+      "classe": 4
+    },
+    {
+      "numero": "4248",
+      "libelle": "Autres œuvres sociales internes",
+      "classe": 4
+    },
+    {
+      "numero": "425",
+      "libelle": "Représentants du personnel",
+      "classe": 4
+    },
+    {
+      "numero": "4251",
+      "libelle": "Délégués du personnel",
+      "classe": 4
+    },
+    {
+      "numero": "4252",
+      "libelle": "Syndicats et assimilés",
+      "classe": 4
+    },
+    {
+      "numero": "4258",
+      "libelle": "Autres représentants du personnel",
+      "classe": 4
+    },
+    {
+      "numero": "427",
+      "libelle": "Personnel – dépôts",
+      "classe": 4
+    },
+    {
+      "numero": "428",
+      "libelle": "Personnel, charges à payer et produits à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "4281",
+      "libelle": "Personnel congés à payer",
+      "classe": 4
+    },
+    {
+      "numero": "4286",
+      "libelle": "Autres Charges à payer",
+      "classe": 4
+    },
+    {
+      "numero": "4287",
+      "libelle": "Produits à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "431",
+      "libelle": "Sécurité sociale",
+      "classe": 4
+    },
+    {
+      "numero": "4311",
+      "libelle": "Prestations familiales",
+      "classe": 4
+    },
+    {
+      "numero": "4312",
+      "libelle": "Accidents de travail",
+      "classe": 4
+    },
+    {
+      "numero": "4318",
+      "libelle": "Autres cotisations sociales",
+      "classe": 4
+    },
+    {
+      "numero": "432",
+      "libelle": "Caisses de retraite",
+      "classe": 4
+    },
+    {
+      "numero": "4321",
+      "libelle": "Caisse de retraite obligatoire",
+      "classe": 4
+    },
+    {
+      "numero": "4322",
+      "libelle": "Caisse de retraite complémentaire",
+      "classe": 4
+    },
+    {
+      "numero": "4328",
+      "libelle": "Autres caisses de retraites",
+      "classe": 4
+    },
+    {
+      "numero": "433",
+      "libelle": "Autres organismes sociaux",
+      "classe": 4
+    },
+    {
+      "numero": "4331",
+      "libelle": "Mutuelle de santé",
+      "classe": 4
+    },
+    {
+      "numero": "4332",
+      "libelle": "Assurances retraite",
+      "classe": 4
+    },
+    {
+      "numero": "4333",
+      "libelle": "Assurances et organismes de santé",
+      "classe": 4
+    },
+    {
+      "numero": "438",
+      "libelle": "Organismes sociaux, charges à payer et produits à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "4381",
+      "libelle": "Charges sociales sur gratifications à payer",
+      "classe": 4
+    },
+    {
+      "numero": "4382",
+      "libelle": "Charges sociales sur congés à payer",
+      "classe": 4
+    },
+    {
+      "numero": "4386",
+      "libelle": "Autres charges à payer",
+      "classe": 4
+    },
+    {
+      "numero": "4387",
+      "libelle": "Produits à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "442",
+      "libelle": "État, autres impôts et taxes",
+      "classe": 4
+    },
+    {
+      "numero": "4421",
+      "libelle": "Impôts et taxes d’Etat",
+      "classe": 4
+    },
+    {
+      "numero": "4422",
+      "libelle": "Impôts et taxes pour les collectivités publiques",
+      "classe": 4
+    },
+    {
+      "numero": "4423",
+      "libelle": "Impôts et taxes recouvrables sur des obligataires",
+      "classe": 4
+    },
+    {
+      "numero": "4424",
+      "libelle": "Impôts et taxes recouvrables sur des adhérents et autres",
+      "classe": 4
+    },
+    {
+      "numero": "4426",
+      "libelle": "Droits de douane",
+      "classe": 4
+    },
+    {
+      "numero": "4428",
+      "libelle": "Autres impôts et taxes",
+      "classe": 4
+    },
+    {
+      "numero": "443",
+      "libelle": "État, T.V.A. Facturée",
+      "classe": 4
+    },
+    {
+      "numero": "444",
+      "libelle": "État, T.V.A. due ou crédit de T.V.A.",
+      "classe": 4
+    },
+    {
+      "numero": "445",
+      "libelle": "État, T.V.A. Récupérable",
+      "classe": 4
+    },
+    {
+      "numero": "446",
+      "libelle": "État, autres taxes sur le chiffre d’affaires",
+      "classe": 4
+    },
+    {
+      "numero": "447",
+      "libelle": "État, impôts retenus à la source",
+      "classe": 4
+    },
+    {
+      "numero": "4471",
+      "libelle": "Impôt général sur le revenu",
+      "classe": 4
+    },
+    {
+      "numero": "4472",
+      "libelle": "Impôts sur salaires",
+      "classe": 4
+    },
+    {
+      "numero": "4473",
+      "libelle": "Contribution nationale",
+      "classe": 4
+    },
+    {
+      "numero": "4474",
+      "libelle": "Contribution nationale de solidarité",
+      "classe": 4
+    },
+    {
+      "numero": "4478",
+      "libelle": "Autres impôts et contributions",
+      "classe": 4
+    },
+    {
+      "numero": "448",
+      "libelle": "État, charges à payer et produits à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "4486",
+      "libelle": "Charges à payer",
+      "classe": 4
+    },
+    {
+      "numero": "4487",
+      "libelle": "Produits à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "449",
+      "libelle": "État, créances et dettes diverses",
+      "classe": 4
+    },
+    {
+      "numero": "4491",
+      "libelle": "Etat, Subvention à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "451",
+      "libelle": "Associations et assimilées",
+      "classe": 4
+    },
+    {
+      "numero": "4511",
+      "libelle": "Apporteurs en nature",
+      "classe": 4
+    },
+    {
+      "numero": "4512",
+      "libelle": "Apporteurs en numéraire",
+      "classe": 4
+    },
+    {
+      "numero": "4515",
+      "libelle": "Adhérents, dirigeants, comptes courants",
+      "classe": 4
+    },
+    {
+      "numero": "452",
+      "libelle": "Fondations et assimilées",
+      "classe": 4
+    },
+    {
+      "numero": "4521",
+      "libelle": "Apporteurs en nature",
+      "classe": 4
+    },
+    {
+      "numero": "4522",
+      "libelle": "Apporteurs en numéraire",
+      "classe": 4
+    },
+    {
+      "numero": "4555",
+      "libelle": "Fondateurs, dirigeants, comptes courants",
+      "classe": 4
+    },
+    {
+      "numero": "453",
+      "libelle": "Ordres professionnels",
+      "classe": 4
+    },
+    {
+      "numero": "4531",
+      "libelle": "Apporteurs en nature",
+      "classe": 4
+    },
+    {
+      "numero": "4532",
+      "libelle": "Apporteurs en numéraire",
+      "classe": 4
+    },
+    {
+      "numero": "4535",
+      "libelle": "Membres, dirigeants, comptes courants",
+      "classe": 4
+    },
+    {
+      "numero": "454",
+      "libelle": "Organisations politiques",
+      "classe": 4
+    },
+    {
+      "numero": "4541",
+      "libelle": "Apporteurs en nature",
+      "classe": 4
+    },
+    {
+      "numero": "4542",
+      "libelle": "Apporteurs en numéraire",
+      "classe": 4
+    },
+    {
+      "numero": "4545",
+      "libelle": "Adhérents, dirigeants, comptes courants",
+      "classe": 4
+    },
+    {
+      "numero": "455",
+      "libelle": "Organisations syndicales",
+      "classe": 4
+    },
+    {
+      "numero": "4551",
+      "libelle": "Apporteurs en nature",
+      "classe": 4
+    },
+    {
+      "numero": "4552",
+      "libelle": "Apporteurs en numéraire",
+      "classe": 4
+    },
+    {
+      "numero": "456",
+      "libelle": "Organisations religieuses, apporteurs",
+      "classe": 4
+    },
+    {
+      "numero": "4561",
+      "libelle": "Congrégations religieuses et assimilées",
+      "classe": 4
+    },
+    {
+      "numero": "4562",
+      "libelle": "Waqf et assimilés",
+      "classe": 4
+    },
+    {
+      "numero": "457",
+      "libelle": "Mécènes, bénévoles et assimilés",
+      "classe": 4
+    },
+    {
+      "numero": "4571",
+      "libelle": "Mécènes et assimilés",
+      "classe": 4
+    },
+    {
+      "numero": "4572",
+      "libelle": "Bénévoles et assimilés",
+      "classe": 4
+    },
+    {
+      "numero": "458",
+      "libelle": "Autres fondateurs et apporteurs",
+      "classe": 4
+    },
+    {
+      "numero": "462",
+      "libelle": "Bailleurs - projet de développement, Fonds d’administration",
+      "classe": 4
+    },
+    {
+      "numero": "463",
+      "libelle": "Etat - projet de développement, Fonds d’administration",
+      "classe": 4
+    },
+    {
+      "numero": "464",
+      "libelle": "Autres tiers ou organismes de financement assimilés - projet de développement, Fonds d’administration",
+      "classe": 4
+    },
+    {
+      "numero": "469",
+      "libelle": "Fonds d’administration à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "4692",
+      "libelle": "Bailleurs -Fonds d’administration à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "4693",
+      "libelle": "Etat -Fonds d’administration à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "4694",
+      "libelle": "Autres tiers ou organismes de financement assimilés-Fonds d’administration à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "471",
+      "libelle": "Débiteurs et créditeurs divers",
+      "classe": 4
+    },
+    {
+      "numero": "4711",
+      "libelle": "Débiteurs divers",
+      "classe": 4
+    },
+    {
+      "numero": "4712",
+      "libelle": "Créditeurs divers",
+      "classe": 4
+    },
+    {
+      "numero": "4713",
+      "libelle": "Créditeurs, dons en nature courants non consommés",
+      "classe": 4
+    },
+    {
+      "numero": "4717",
+      "libelle": "Débiteurs divers - retenues de garantie",
+      "classe": 4
+    },
+    {
+      "numero": "4719",
+      "libelle": "Bons de souscription d’actions et d’obligations",
+      "classe": 4
+    },
+    {
+      "numero": "472",
+      "libelle": "Créances et dettes sur titres de placement",
+      "classe": 4
+    },
+    {
+      "numero": "4721",
+      "libelle": "Créances sur cessions de titres de placement",
+      "classe": 4
+    },
+    {
+      "numero": "4726",
+      "libelle": "Versements restant à effectuer sur titres de placement non libérés",
+      "classe": 4
+    },
+    {
+      "numero": "473",
+      "libelle": "Organismes nationaux et internationaux – subventions à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "4731",
+      "libelle": "Subventions d’investissement à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "4732",
+      "libelle": "Subventions d’exploitation à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "4733",
+      "libelle": "Subventions d’équilibre à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "4738",
+      "libelle": "Autres subventions à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "4739",
+      "libelle": "Subventions à reverser",
+      "classe": 4
+    },
+    {
+      "numero": "474",
+      "libelle": "Compte de répartition périodique des charges et des produits",
+      "classe": 4
+    },
+    {
+      "numero": "4746",
+      "libelle": "Compte de répartition périodique des charges",
+      "classe": 4
+    },
+    {
+      "numero": "4747",
+      "libelle": "Compte de répartition périodique des produits",
+      "classe": 4
+    },
+    {
+      "numero": "475",
+      "libelle": "Générosités financières à recevoir",
+      "classe": 4
+    },
+    {
+      "numero": "476",
+      "libelle": "Charges constatées d’avance",
+      "classe": 4
+    },
+    {
+      "numero": "477",
+      "libelle": "Produits constatés d’avance",
+      "classe": 4
+    },
+    {
+      "numero": "478",
+      "libelle": "Écarts de conversion - actif",
+      "classe": 4
+    },
+    {
+      "numero": "4781",
+      "libelle": "Diminution des créances d’exploitation et HAO",
+      "classe": 4
+    },
+    {
+      "numero": "47811",
+      "libelle": "Diminution des créances d’exploitation",
+      "classe": 4
+    },
+    {
+      "numero": "47818",
+      "libelle": "Diminution des créances HAO",
+      "classe": 4
+    },
+    {
+      "numero": "4782",
+      "libelle": "Diminution des créances financières",
+      "classe": 4
+    },
+    {
+      "numero": "4783",
+      "libelle": "Augmentation des dettes d’exploitation et HAO",
+      "classe": 4
+    },
+    {
+      "numero": "47831",
+      "libelle": "Augmentation des dettes d’exploitation",
+      "classe": 4
+    },
+    {
+      "numero": "47838",
+      "libelle": "Augmentation des dettes HAO",
+      "classe": 4
+    },
+    {
+      "numero": "4784",
+      "libelle": "Augmentation des dettes financières",
+      "classe": 4
+    },
+    {
+      "numero": "4786",
+      "libelle": "Différences d’évaluation sur instruments de trésorerie",
+      "classe": 4
+    },
+    {
+      "numero": "4788",
+      "libelle": "Différences compensées par couverture de change",
+      "classe": 4
+    },
+    {
+      "numero": "479",
+      "libelle": "Écarts de conversion – passif",
+      "classe": 4
+    },
+    {
+      "numero": "4791",
+      "libelle": "Augmentation des créances d’exploitation et HAO",
+      "classe": 4
+    },
+    {
+      "numero": "47911",
+      "libelle": "Augmentation des créances d’exploitation",
+      "classe": 4
+    },
+    {
+      "numero": "47918",
+      "libelle": "Augmentation des créances HAO",
+      "classe": 4
+    },
+    {
+      "numero": "4792",
+      "libelle": "Augmentation des créances financières",
+      "classe": 4
+    },
+    {
+      "numero": "4793",
+      "libelle": "Diminution des dettes d’exploitation et HAO",
+      "classe": 4
+    },
+    {
+      "numero": "47931",
+      "libelle": "Diminution des dettes d’exploitation",
+      "classe": 4
+    },
+    {
+      "numero": "47938",
+      "libelle": "Diminution des dettes HAO",
+      "classe": 4
+    },
+    {
+      "numero": "4794",
+      "libelle": "Diminution des dettes financières",
+      "classe": 4
+    },
+    {
+      "numero": "4797",
+      "libelle": "Différences d’évaluation sur instruments de trésorerie",
+      "classe": 4
+    },
+    {
+      "numero": "4798",
+      "libelle": "Différences compensées par couverture de change",
+      "classe": 4
+    },
+    {
+      "numero": "481",
+      "libelle": "Fournisseurs d’investissements",
+      "classe": 4
+    },
+    {
+      "numero": "4811",
+      "libelle": "Fournisseurs, immobilisations incorporelles",
+      "classe": 4
+    },
+    {
+      "numero": "4812",
+      "libelle": "Fournisseurs, immobilisations corporelles",
+      "classe": 4
+    },
+    {
+      "numero": "4813",
+      "libelle": "Versements restant à effectuer sur titres de participation et titres immobilisés non libérés",
+      "classe": 4
+    },
+    {
+      "numero": "4816",
+      "libelle": "Fournisseurs, réserve de propriété - immobilisations",
+      "classe": 4
+    },
+    {
+      "numero": "48161",
+      "libelle": "Fournisseurs, réserve de propriété – immobilisations incorporelles",
+      "classe": 4
+    },
+    {
+      "numero": "48162",
+      "libelle": "Fournisseurs, réserve de propriété – immobilisations corporelles",
+      "classe": 4
+    },
+    {
+      "numero": "4817",
+      "libelle": "Fournisseurs, retenues de garantie- immobilisations",
+      "classe": 4
+    },
+    {
+      "numero": "48171",
+      "libelle": "Fournisseurs, retenues de garantie – immobilisations incorporelles",
+      "classe": 4
+    },
+    {
+      "numero": "48172",
+      "libelle": "Fournisseurs, retenues de garantie – immobilisations corporelles",
+      "classe": 4
+    },
+    {
+      "numero": "4818",
+      "libelle": "Fournisseurs, factures non parvenues - immobilisations",
+      "classe": 4
+    },
+    {
+      "numero": "48181",
+      "libelle": "Fournisseurs, factures non parvenues – immobilisations incorporelles",
+      "classe": 4
+    },
+    {
+      "numero": "48182",
+      "libelle": "Fournisseurs, factures non parvenues – immobilisations corporelles",
+      "classe": 4
+    },
+    {
+      "numero": "484",
+      "libelle": "Autres dettes hors activités ordinaires (H.A.O.)",
+      "classe": 4
+    },
+    {
+      "numero": "485",
+      "libelle": "Créances sur cessions d’immobilisations",
+      "classe": 4
+    },
+    {
+      "numero": "4851",
+      "libelle": "Créances, en compte, immobilisations incorporelles",
+      "classe": 4
+    },
+    {
+      "numero": "4852",
+      "libelle": "Créances, en compte, immobilisations corporelles",
+      "classe": 4
+    },
+    {
+      "numero": "4856",
+      "libelle": "Créances, immobilisations financières",
+      "classe": 4
+    },
+    {
+      "numero": "4857",
+      "libelle": "Créances, Retenues de garantie sur cession immobilisations",
+      "classe": 4
+    },
+    {
+      "numero": "4858",
+      "libelle": "Créances sur cession d’immobilisations, factures à établir",
+      "classe": 4
+    },
+    {
+      "numero": "486",
+      "libelle": "Dettes et créances des legs et dons d’immobilisations",
+      "classe": 4
+    },
+    {
+      "numero": "4861",
+      "libelle": "Dettes des dons et legs d’immobilisations",
+      "classe": 4
+    },
+    {
+      "numero": "4865",
+      "libelle": "Créances reçues sur dons et legs d’immobilisations",
+      "classe": 4
+    },
+    {
+      "numero": "488",
+      "libelle": "Autres créances hors activités ordinaires (H.A.O.)",
+      "classe": 4
+    },
+    {
+      "numero": "4881",
+      "libelle": "Créditeurs, dons en nature HAO non consommés",
+      "classe": 4
+    },
+    {
+      "numero": "490",
+      "libelle": "Dépréciations des comptes fournisseurs",
+      "classe": 4
+    },
+    {
+      "numero": "491",
+      "libelle": "Dépréciations des comptes adhérents et clients-usagers",
+      "classe": 4
+    },
+    {
+      "numero": "4911",
+      "libelle": "Dépréciations des créances litigieuses",
+      "classe": 4
+    },
+    {
+      "numero": "4912",
+      "libelle": "Dépréciations des créances douteuses",
+      "classe": 4
+    },
+    {
+      "numero": "492",
+      "libelle": "Dépréciations des comptes personnel",
+      "classe": 4
+    },
+    {
+      "numero": "493",
+      "libelle": "Dépréciations des comptes organismes sociaux",
+      "classe": 4
+    },
+    {
+      "numero": "494",
+      "libelle": "Dépréciations des comptes État et Collectivités publiques",
+      "classe": 4
+    },
+    {
+      "numero": "497",
+      "libelle": "Dépréciations des comptes débiteurs divers",
+      "classe": 4
+    },
+    {
+      "numero": "498",
+      "libelle": "Dépréciations des comptes de créances H.A.O.",
+      "classe": 4
+    },
+    {
+      "numero": "4985",
+      "libelle": "Dépréciations des créances sur cessions d’immobilisations",
+      "classe": 4
+    },
+    {
+      "numero": "4988",
+      "libelle": "Dépréciations des autres créances H.A.O.",
+      "classe": 4
+    },
+    {
+      "numero": "499",
+      "libelle": "Provisions pour risques et charges à court terme",
+      "classe": 4
+    },
+    {
+      "numero": "4991",
+      "libelle": "Provisions pour risques sur opérations d’exploitation",
+      "classe": 4
+    },
+    {
+      "numero": "4998",
+      "libelle": "Provisions pour risques sur opérations H.A.O.",
+      "classe": 4
+    },
+    {
+      "numero": "50",
+      "libelle": "TITRES DE PLACEMENT",
+      "classe": 5
+    },
+    {
+      "numero": "51",
+      "libelle": "VALEURS À ENCAISSER",
+      "classe": 5
+    },
+    {
+      "numero": "52",
+      "libelle": "BANQUES",
+      "classe": 5
+    },
+    {
+      "numero": "53",
+      "libelle": "ÉTABLISSEMENTS FINANCIERS ET ASSIMILES",
+      "classe": 5
+    },
+    {
+      "numero": "55",
+      "libelle": "INSTRUMENTS DE MONNAIE ELECTRONIQUE",
+      "classe": 5
+    },
+    {
+      "numero": "56",
+      "libelle": "BANQUES, CRÉDITS DE TRÉSORERIE",
+      "classe": 5
+    },
+    {
+      "numero": "57",
+      "libelle": "CAISSE",
+      "classe": 5
+    },
+    {
+      "numero": "58",
+      "libelle": "VIREMENTS INTERNES",
+      "classe": 5
+    },
+    {
+      "numero": "59",
+      "libelle": "DÉPRÉCIATIONS ET PROVISIONS POUR RISQUES ET CHARGES A COURT TERME",
+      "classe": 5
+    },
+    {
+      "numero": "501",
+      "libelle": "Titres du trésor et bons de caisse à court terme",
+      "classe": 5
+    },
+    {
+      "numero": "5011",
+      "libelle": "Titres du Trésor à court terme",
+      "classe": 5
+    },
+    {
+      "numero": "5012",
+      "libelle": "Titres d’organismes financiers",
+      "classe": 5
+    },
+    {
+      "numero": "5013",
+      "libelle": "Bons de caisse à court terme",
+      "classe": 5
+    },
+    {
+      "numero": "5016",
+      "libelle": "Frais d’acquisition des titres de trésor et bons de caisse",
+      "classe": 5
+    },
+    {
+      "numero": "502",
+      "libelle": "Actions",
+      "classe": 5
+    },
+    {
+      "numero": "5022",
+      "libelle": "Actions cotées",
+      "classe": 5
+    },
+    {
+      "numero": "5023",
+      "libelle": "Actions non cotées",
+      "classe": 5
+    },
+    {
+      "numero": "5025",
+      "libelle": "Autres actions",
+      "classe": 5
+    },
+    {
+      "numero": "5026",
+      "libelle": "Frais d’acquisition des actions",
+      "classe": 5
+    },
+    {
+      "numero": "503",
+      "libelle": "Obligations",
+      "classe": 5
+    },
+    {
+      "numero": "5032",
+      "libelle": "Obligations cotées",
+      "classe": 5
+    },
+    {
+      "numero": "5033",
+      "libelle": "Obligations non cotées",
+      "classe": 5
+    },
+    {
+      "numero": "5035",
+      "libelle": "Autres obligations",
+      "classe": 5
+    },
+    {
+      "numero": "5036",
+      "libelle": "Frais d’acquisition des obligations",
+      "classe": 5
+    },
+    {
+      "numero": "504",
+      "libelle": "Bons de souscription",
+      "classe": 5
+    },
+    {
+      "numero": "5042",
+      "libelle": "Bons de souscription d’actions",
+      "classe": 5
+    },
+    {
+      "numero": "5043",
+      "libelle": "Bons de souscription d’obligations",
+      "classe": 5
+    },
+    {
+      "numero": "505",
+      "libelle": "Titres négociables hors Région",
+      "classe": 5
+    },
+    {
+      "numero": "506",
+      "libelle": "Intérêts courus",
+      "classe": 5
+    },
+    {
+      "numero": "5061",
+      "libelle": "Titres du Trésor et bons de caisse à court terme",
+      "classe": 5
+    },
+    {
+      "numero": "5062",
+      "libelle": "Actions",
+      "classe": 5
+    },
+    {
+      "numero": "5063",
+      "libelle": "Obligations",
+      "classe": 5
+    },
+    {
+      "numero": "508",
+      "libelle": "Autres titres de placement et créances assimilées",
+      "classe": 5
+    },
+    {
+      "numero": "513",
+      "libelle": "Chèques à encaisser",
+      "classe": 5
+    },
+    {
+      "numero": "514",
+      "libelle": "Chèques à l’encaissement",
+      "classe": 5
+    },
+    {
+      "numero": "515",
+      "libelle": "Cartes de crédit à encaisser",
+      "classe": 5
+    },
+    {
+      "numero": "518",
+      "libelle": "Autres valeurs à l’encaissement",
+      "classe": 5
+    },
+    {
+      "numero": "5185",
+      "libelle": "Chèques de voyage",
+      "classe": 5
+    },
+    {
+      "numero": "5186",
+      "libelle": "Coupons échus",
+      "classe": 5
+    },
+    {
+      "numero": "5187",
+      "libelle": "Intérêts échus des obligations",
+      "classe": 5
+    },
+    {
+      "numero": "521",
+      "libelle": "Banques locales",
+      "classe": 5
+    },
+    {
+      "numero": "5211",
+      "libelle": "Banques en monnaie nationale",
+      "classe": 5
+    },
+    {
+      "numero": "5215",
+      "libelle": "Banques en devises",
+      "classe": 5
+    },
+    {
+      "numero": "522",
+      "libelle": "Banques autres États Région",
+      "classe": 5
+    },
+    {
+      "numero": "523",
+      "libelle": "Banques autres États zone monétaire",
+      "classe": 5
+    },
+    {
+      "numero": "524",
+      "libelle": "Banques hors zone monétaire",
+      "classe": 5
+    },
+    {
+      "numero": "525",
+      "libelle": "Banques dépôt à terme et opérations assimilées",
+      "classe": 5
+    },
+    {
+      "numero": "526",
+      "libelle": "Banques, intérêts courus",
+      "classe": 5
+    },
+    {
+      "numero": "5261",
+      "libelle": "Banque, intérêts courus charges à payer",
+      "classe": 5
+    },
+    {
+      "numero": "5267",
+      "libelle": "Banque, intérêts courus produits à recevoir",
+      "classe": 5
+    },
+    {
+      "numero": "531",
+      "libelle": "Banques postales",
+      "classe": 5
+    },
+    {
+      "numero": "532",
+      "libelle": "Trésor",
+      "classe": 5
+    },
+    {
+      "numero": "533",
+      "libelle": "Sociétés de gestion et d’intermédiation (S.G.I.)",
+      "classe": 5
+    },
+    {
+      "numero": "536",
+      "libelle": "Établissements financiers, intérêts courus",
+      "classe": 5
+    },
+    {
+      "numero": "5361",
+      "libelle": "Établissements financiers, intérêts courus charges à payer",
+      "classe": 5
+    },
+    {
+      "numero": "5367",
+      "libelle": "Établissements financiers, intérêts courus produits à recevoir",
+      "classe": 5
+    },
+    {
+      "numero": "538",
+      "libelle": "Autres organismes financiers",
+      "classe": 5
+    },
+    {
+      "numero": "551",
+      "libelle": "Monnaie électronique - carte carburant",
+      "classe": 5
+    },
+    {
+      "numero": "552",
+      "libelle": "Monnaie électronique - téléphone portable",
+      "classe": 5
+    },
+    {
+      "numero": "553",
+      "libelle": "Monnaie électronique - carte péage",
+      "classe": 5
+    },
+    {
+      "numero": "554",
+      "libelle": "Porte-monnaie électronique",
+      "classe": 5
+    },
+    {
+      "numero": "558",
+      "libelle": "Autres instruments de monnaie électronique",
+      "classe": 5
+    },
+    {
+      "numero": "561",
+      "libelle": "Crédits de trésorerie",
+      "classe": 5
+    },
+    {
+      "numero": "565",
+      "libelle": "Escompte de crédits ordinaires",
+      "classe": 5
+    },
+    {
+      "numero": "566",
+      "libelle": "Banques, crédits de trésorerie, intérêts courus",
+      "classe": 5
+    },
+    {
+      "numero": "571",
+      "libelle": "Caisse en monnaie nationale",
+      "classe": 5
+    },
+    {
+      "numero": "572",
+      "libelle": "Caisse en devises",
+      "classe": 5
+    },
+    {
+      "numero": "585",
+      "libelle": "Virements de fonds",
+      "classe": 5
+    },
+    {
+      "numero": "588",
+      "libelle": "Autres virements internes",
+      "classe": 5
+    },
+    {
+      "numero": "590",
+      "libelle": "Dépréciations des titres de placement",
+      "classe": 5
+    },
+    {
+      "numero": "591",
+      "libelle": "Dépréciations des titres et valeurs à encaisser",
+      "classe": 5
+    },
+    {
+      "numero": "592",
+      "libelle": "Dépréciations des comptes banques",
+      "classe": 5
+    },
+    {
+      "numero": "593",
+      "libelle": "Dépréciations des comptes établissements financiers et assimilés",
+      "classe": 5
+    },
+    {
+      "numero": "595",
+      "libelle": "Dépréciations des comptes d’instruments de monnaie électronique",
+      "classe": 5
+    },
+    {
+      "numero": "599",
+      "libelle": "Provisions pour risque et charges à court terme à caractère financier",
+      "classe": 5
+    },
+    {
+      "numero": "60",
+      "libelle": "ACHATS ET VARIATIONS DE STOCKS",
+      "classe": 6
+    },
+    {
+      "numero": "61",
+      "libelle": "TRANSPORTS",
+      "classe": 6
+    },
+    {
+      "numero": "62",
+      "libelle": "SERVICES EXTÉRIEURS",
+      "classe": 6
+    },
+    {
+      "numero": "63",
+      "libelle": "AUTRES SERVICES EXTÉRIEURS",
+      "classe": 6
+    },
+    {
+      "numero": "64",
+      "libelle": "IMPÔTS ET TAXES",
+      "classe": 6
+    },
+    {
+      "numero": "65",
+      "libelle": "AUTRES CHARGES",
+      "classe": 6
+    },
+    {
+      "numero": "66",
+      "libelle": "CHARGES DE PERSONNEL",
+      "classe": 6
+    },
+    {
+      "numero": "67",
+      "libelle": "FRAIS FINANCIERS ET CHARGES ASSIMILEES",
+      "classe": 6
+    },
+    {
+      "numero": "68",
+      "libelle": "DOTATIONS AUX AMORTISSEMENTS",
+      "classe": 6
+    },
+    {
+      "numero": "69",
+      "libelle": "DOTATIONS AUX PROVISIONS ET AUX DÉPRÉCIATIONS",
+      "classe": 6
+    },
+    {
+      "numero": "601",
+      "libelle": "Achats de biens et services liés à l’activité",
+      "classe": 6
+    },
+    {
+      "numero": "6011",
+      "libelle": "Achats de biens et services liés à l’activité dans l'Etat partie",
+      "classe": 6
+    },
+    {
+      "numero": "6012",
+      "libelle": "Achats de biens et services liés à l’activité dans la Région",
+      "classe": 6
+    },
+    {
+      "numero": "6013",
+      "libelle": "Achats de biens et services liés à l’activité hors Région",
+      "classe": 6
+    },
+    {
+      "numero": "6015",
+      "libelle": "frais sur achats (2) de biens et services liés à l’activité",
+      "classe": 6
+    },
+    {
+      "numero": "6019",
+      "libelle": "Rabais, Remises et Ristournes obtenus (non ventilés)",
+      "classe": 6
+    },
+    {
+      "numero": "602",
+      "libelle": "Achats de marchandises, de matières premières et fournitures liées",
+      "classe": 6
+    },
+    {
+      "numero": "6021",
+      "libelle": "Achats de marchandises et matières premières dans l'Etat partie",
+      "classe": 6
+    },
+    {
+      "numero": "6022",
+      "libelle": "Achats de marchandises et matières premières dans la Région",
+      "classe": 6
+    },
+    {
+      "numero": "6023",
+      "libelle": "Achats de marchandises et matières premières hors Région",
+      "classe": 6
+    },
+    {
+      "numero": "6025",
+      "libelle": "frais sur achats de marchandises et matières (2)",
+      "classe": 6
+    },
+    {
+      "numero": "6029",
+      "libelle": "Rabais, Remises et Ristournes obtenus (non ventilés)",
+      "classe": 6
+    },
+    {
+      "numero": "603",
+      "libelle": "Variations des stocks de biens achetés et reçus en dons en nature à distribuer",
+      "classe": 6
+    },
+    {
+      "numero": "6031",
+      "libelle": "Variations des stocks de biens et services liés à l’activité",
+      "classe": 6
+    },
+    {
+      "numero": "6032",
+      "libelle": "Variations des stocks de marchandises",
+      "classe": 6
+    },
+    {
+      "numero": "6033",
+      "libelle": "Variations des stocks de matières premières et fournitures liées",
+      "classe": 6
+    },
+    {
+      "numero": "6034",
+      "libelle": "Variations des stocks d’autres approvisionnements",
+      "classe": 6
+    },
+    {
+      "numero": "6035",
+      "libelle": "Variations de stocks de dons en nature à distribuer",
+      "classe": 6
+    },
+    {
+      "numero": "604",
+      "libelle": "Achats stockés de matières et fournitures consommables",
+      "classe": 6
+    },
+    {
+      "numero": "6041",
+      "libelle": "Matières consommables",
+      "classe": 6
+    },
+    {
+      "numero": "6042",
+      "libelle": "Matières combustibles",
+      "classe": 6
+    },
+    {
+      "numero": "6043",
+      "libelle": "Produits d’entretien",
+      "classe": 6
+    },
+    {
+      "numero": "6045",
+      "libelle": "Frais sur achats (2) matières et fournitures consommables",
+      "classe": 6
+    },
+    {
+      "numero": "6046",
+      "libelle": "Fournitures de magasin",
+      "classe": 6
+    },
+    {
+      "numero": "6047",
+      "libelle": "Fournitures de bureau",
+      "classe": 6
+    },
+    {
+      "numero": "6049",
+      "libelle": "Rabais, Remises et Ristournes obtenus (non ventilés)",
+      "classe": 6
+    },
+    {
+      "numero": "605",
+      "libelle": "Autres achats",
+      "classe": 6
+    },
+    {
+      "numero": "6051",
+      "libelle": "Fournitures non stockables -Eau",
+      "classe": 6
+    },
+    {
+      "numero": "6052",
+      "libelle": "Fournitures non stockables - Électricité",
+      "classe": 6
+    },
+    {
+      "numero": "6053",
+      "libelle": "Fournitures non stockables – Autres énergies",
+      "classe": 6
+    },
+    {
+      "numero": "6054",
+      "libelle": "Fournitures d’entretien non stockables",
+      "classe": 6
+    },
+    {
+      "numero": "6055",
+      "libelle": "Fournitures de bureau non stockables",
+      "classe": 6
+    },
+    {
+      "numero": "6056",
+      "libelle": "Achats de petit matériel et outillage",
+      "classe": 6
+    },
+    {
+      "numero": "6057",
+      "libelle": "Achats d’études et prestations de services",
+      "classe": 6
+    },
+    {
+      "numero": "6058",
+      "libelle": "Achats de travaux, matériels et équipements",
+      "classe": 6
+    },
+    {
+      "numero": "6059",
+      "libelle": "Rabais, Remises et Ristournes obtenus (non ventilés)",
+      "classe": 6
+    },
+    {
+      "numero": "606",
+      "libelle": "Achats autres activités",
+      "classe": 6
+    },
+    {
+      "numero": "6061",
+      "libelle": "Billetteries",
+      "classe": 6
+    },
+    {
+      "numero": "6062",
+      "libelle": "Tombola et autres jeux",
+      "classe": 6
+    },
+    {
+      "numero": "6063",
+      "libelle": "Bons d’achats",
+      "classe": 6
+    },
+    {
+      "numero": "6064",
+      "libelle": "Voyages et sorties",
+      "classe": 6
+    },
+    {
+      "numero": "6068",
+      "libelle": "Autres activités",
+      "classe": 6
+    },
+    {
+      "numero": "608",
+      "libelle": "Achats d’emballages",
+      "classe": 6
+    },
+    {
+      "numero": "6081",
+      "libelle": "Emballages perdus",
+      "classe": 6
+    },
+    {
+      "numero": "6082",
+      "libelle": "Emballages récupérables non identifiables",
+      "classe": 6
+    },
+    {
+      "numero": "6083",
+      "libelle": "Emballages à usage mixte",
+      "classe": 6
+    },
+    {
+      "numero": "6085",
+      "libelle": "Frais sur achats (2)d’emballages",
+      "classe": 6
+    },
+    {
+      "numero": "6089",
+      "libelle": "Rabais, Remises et Ristournes obtenus (non ventilés)",
+      "classe": 6
+    },
+    {
+      "numero": "612",
+      "libelle": "Transports sur ventes",
+      "classe": 6
+    },
+    {
+      "numero": "613",
+      "libelle": "Transports pour le compte de tiers",
+      "classe": 6
+    },
+    {
+      "numero": "614",
+      "libelle": "Transports du personnel",
+      "classe": 6
+    },
+    {
+      "numero": "616",
+      "libelle": "Transports de plis",
+      "classe": 6
+    },
+    {
+      "numero": "618",
+      "libelle": "Autres frais de transport",
+      "classe": 6
+    },
+    {
+      "numero": "6181",
+      "libelle": "Voyages et déplacements",
+      "classe": 6
+    },
+    {
+      "numero": "6183",
+      "libelle": "Transports administratifs",
+      "classe": 6
+    },
+    {
+      "numero": "619",
+      "libelle": "Rabais, Remises et Ristournes Obtenus (non ventilés)",
+      "classe": 6
+    },
+    {
+      "numero": "621",
+      "libelle": "Sous-traitance générale",
+      "classe": 6
+    },
+    {
+      "numero": "622",
+      "libelle": "Locations, charges locatives",
+      "classe": 6
+    },
+    {
+      "numero": "6221",
+      "libelle": "Locations de terrains",
+      "classe": 6
+    },
+    {
+      "numero": "6222",
+      "libelle": "Locations de bâtiments",
+      "classe": 6
+    },
+    {
+      "numero": "6223",
+      "libelle": "Locations de matériels et outillages",
+      "classe": 6
+    },
+    {
+      "numero": "6224",
+      "libelle": "Malis sur emballages",
+      "classe": 6
+    },
+    {
+      "numero": "6225",
+      "libelle": "Locations d’emballages",
+      "classe": 6
+    },
+    {
+      "numero": "6226",
+      "libelle": "Fermages et loyers du foncier",
+      "classe": 6
+    },
+    {
+      "numero": "6228",
+      "libelle": "Locations et charges locatives diverses",
+      "classe": 6
+    },
+    {
+      "numero": "623",
+      "libelle": "Redevances de location-acquisition",
+      "classe": 6
+    },
+    {
+      "numero": "6232",
+      "libelle": "Crédit-bail immobilier",
+      "classe": 6
+    },
+    {
+      "numero": "6233",
+      "libelle": "Crédit-bail mobilier",
+      "classe": 6
+    },
+    {
+      "numero": "6234",
+      "libelle": "Location-vente",
+      "classe": 6
+    },
+    {
+      "numero": "6238",
+      "libelle": "Autres contrats de location-acquisition",
+      "classe": 6
+    },
+    {
+      "numero": "624",
+      "libelle": "Entretien, réparation, remise en état et maintenance",
+      "classe": 6
+    },
+    {
+      "numero": "6241",
+      "libelle": "Entretien et réparation des biens immobiliers",
+      "classe": 6
+    },
+    {
+      "numero": "6242",
+      "libelle": "Entretien et réparation des biens mobiliers",
+      "classe": 6
+    },
+    {
+      "numero": "6243",
+      "libelle": "Maintenance",
+      "classe": 6
+    },
+    {
+      "numero": "6244",
+      "libelle": "Charges de démantèlement et remise en état",
+      "classe": 6
+    },
+    {
+      "numero": "6248",
+      "libelle": "Autres entretiens et réparation",
+      "classe": 6
+    },
+    {
+      "numero": "625",
+      "libelle": "Primes d’assurance",
+      "classe": 6
+    },
+    {
+      "numero": "6251",
+      "libelle": "Assurances multirisques",
+      "classe": 6
+    },
+    {
+      "numero": "6252",
+      "libelle": "Assurances matériel de transport",
+      "classe": 6
+    },
+    {
+      "numero": "6253",
+      "libelle": "Assurances risques d’exploitation",
+      "classe": 6
+    },
+    {
+      "numero": "6258",
+      "libelle": "Autres primes d’assurances",
+      "classe": 6
+    },
+    {
+      "numero": "626",
+      "libelle": "Études, recherches et documentation",
+      "classe": 6
+    },
+    {
+      "numero": "6261",
+      "libelle": "Études et recherches",
+      "classe": 6
+    },
+    {
+      "numero": "6265",
+      "libelle": "Documentation générale",
+      "classe": 6
+    },
+    {
+      "numero": "6266",
+      "libelle": "Documentation technique",
+      "classe": 6
+    },
+    {
+      "numero": "627",
+      "libelle": "Publicité, publications, relations publiques",
+      "classe": 6
+    },
+    {
+      "numero": "6271",
+      "libelle": "Annonces, insertions",
+      "classe": 6
+    },
+    {
+      "numero": "6272",
+      "libelle": "Catalogues, imprimés publicitaires",
+      "classe": 6
+    },
+    {
+      "numero": "6273",
+      "libelle": "Congrès, universités et assimilés",
+      "classe": 6
+    },
+    {
+      "numero": "6274",
+      "libelle": "Manifestations",
+      "classe": 6
+    },
+    {
+      "numero": "6275",
+      "libelle": "Publications",
+      "classe": 6
+    },
+    {
+      "numero": "6277",
+      "libelle": "Frais de colloques, séminaires, conférences",
+      "classe": 6
+    },
+    {
+      "numero": "6278",
+      "libelle": "Autres charges de publicité et relations publiques",
+      "classe": 6
+    },
+    {
+      "numero": "628",
+      "libelle": "Frais de télécommunications",
+      "classe": 6
+    },
+    {
+      "numero": "6281",
+      "libelle": "Frais de téléphone",
+      "classe": 6
+    },
+    {
+      "numero": "6283",
+      "libelle": "Frais de télécopie",
+      "classe": 6
+    },
+    {
+      "numero": "6284",
+      "libelle": "Frais d'internet",
+      "classe": 6
+    },
+    {
+      "numero": "6288",
+      "libelle": "Autres frais de télécommunications",
+      "classe": 6
+    },
+    {
+      "numero": "631",
+      "libelle": "Frais bancaires",
+      "classe": 6
+    },
+    {
+      "numero": "6311",
+      "libelle": "Frais sur titres (vente, garde)",
+      "classe": 6
+    },
+    {
+      "numero": "6312",
+      "libelle": "Frais sur effets",
+      "classe": 6
+    },
+    {
+      "numero": "6313",
+      "libelle": "Location de coffres",
+      "classe": 6
+    },
+    {
+      "numero": "6315",
+      "libelle": "Commissions sur cartes de crédit",
+      "classe": 6
+    },
+    {
+      "numero": "6316",
+      "libelle": "Frais d’émission d’emprunts",
+      "classe": 6
+    },
+    {
+      "numero": "6317",
+      "libelle": "Frais sur instruments de monnaie électronique",
+      "classe": 6
+    },
+    {
+      "numero": "6318",
+      "libelle": "Autres frais bancaires",
+      "classe": 6
+    },
+    {
+      "numero": "632",
+      "libelle": "Rémunérations d’intermédiaires et de conseils",
+      "classe": 6
+    },
+    {
+      "numero": "6322",
+      "libelle": "Commissions",
+      "classe": 6
+    },
+    {
+      "numero": "6324",
+      "libelle": "Honoraires des professions réglementées",
+      "classe": 6
+    },
+    {
+      "numero": "6325",
+      "libelle": "Frais d’actes et de contentieux",
+      "classe": 6
+    },
+    {
+      "numero": "6327",
+      "libelle": "Rémunérations des autres prestataires de services",
+      "classe": 6
+    },
+    {
+      "numero": "6328",
+      "libelle": "Divers frais",
+      "classe": 6
+    },
+    {
+      "numero": "633",
+      "libelle": "Frais de formation",
+      "classe": 6
+    },
+    {
+      "numero": "634",
+      "libelle": "Redevances pour brevets, licences, logiciels, sites internet, concessions et droits et valeurs similaires",
+      "classe": 6
+    },
+    {
+      "numero": "6342",
+      "libelle": "Redevances pour brevets, licences",
+      "classe": 6
+    },
+    {
+      "numero": "6343",
+      "libelle": "Redevances pour logiciels",
+      "classe": 6
+    },
+    {
+      "numero": "6345",
+      "libelle": "Redevances pour sites internet",
+      "classe": 6
+    },
+    {
+      "numero": "6346",
+      "libelle": "Redevances pour concessions, droits et valeurs similaires",
+      "classe": 6
+    },
+    {
+      "numero": "6348",
+      "libelle": "Autres redevances",
+      "classe": 6
+    },
+    {
+      "numero": "635",
+      "libelle": "Cotisations",
+      "classe": 6
+    },
+    {
+      "numero": "6351",
+      "libelle": "Cotisations",
+      "classe": 6
+    },
+    {
+      "numero": "6358",
+      "libelle": "Concours divers",
+      "classe": 6
+    },
+    {
+      "numero": "636",
+      "libelle": "Frais de recherche de fonds",
+      "classe": 6
+    },
+    {
+      "numero": "637",
+      "libelle": "Rémunérations de personnel extérieur à l’entité",
+      "classe": 6
+    },
+    {
+      "numero": "6371",
+      "libelle": "Personnel intérimaire",
+      "classe": 6
+    },
+    {
+      "numero": "6372",
+      "libelle": "Personnel détaché ou prêté à l’entité",
+      "classe": 6
+    },
+    {
+      "numero": "638",
+      "libelle": "Autres charges externes",
+      "classe": 6
+    },
+    {
+      "numero": "6381",
+      "libelle": "Frais de recrutement du personnel",
+      "classe": 6
+    },
+    {
+      "numero": "6382",
+      "libelle": "Frais de déménagement",
+      "classe": 6
+    },
+    {
+      "numero": "6383",
+      "libelle": "Réceptions",
+      "classe": 6
+    },
+    {
+      "numero": "6384",
+      "libelle": "Missions",
+      "classe": 6
+    },
+    {
+      "numero": "6385",
+      "libelle": "Charges de copropriété",
+      "classe": 6
+    },
+    {
+      "numero": "6388",
+      "libelle": "Charges externes diverses",
+      "classe": 6
+    },
+    {
+      "numero": "641",
+      "libelle": "Impôts et taxes directs",
+      "classe": 6
+    },
+    {
+      "numero": "6411",
+      "libelle": "Impôts fonciers et taxes annexes",
+      "classe": 6
+    },
+    {
+      "numero": "6412",
+      "libelle": "Licences et taxes annexes",
+      "classe": 6
+    },
+    {
+      "numero": "6413",
+      "libelle": "Taxes sur appointements et salaires",
+      "classe": 6
+    },
+    {
+      "numero": "6414",
+      "libelle": "Taxes d’apprentissage",
+      "classe": 6
+    },
+    {
+      "numero": "6415",
+      "libelle": "Formation professionnelle continue",
+      "classe": 6
+    },
+    {
+      "numero": "6416",
+      "libelle": "Patente ou contribution économique locale",
+      "classe": 6
+    },
+    {
+      "numero": "6418",
+      "libelle": "Autres impôts et taxes directs",
+      "classe": 6
+    },
+    {
+      "numero": "645",
+      "libelle": "Impôts et taxes indirects",
+      "classe": 6
+    },
+    {
+      "numero": "646",
+      "libelle": "Droits d’enregistrement",
+      "classe": 6
+    },
+    {
+      "numero": "6461",
+      "libelle": "Droits de mutation",
+      "classe": 6
+    },
+    {
+      "numero": "6462",
+      "libelle": "Droits de timbre",
+      "classe": 6
+    },
+    {
+      "numero": "6464",
+      "libelle": "Vignettes",
+      "classe": 6
+    },
+    {
+      "numero": "6468",
+      "libelle": "Autres droits d'enregistrement",
+      "classe": 6
+    },
+    {
+      "numero": "647",
+      "libelle": "Pénalités, amendes fiscales",
+      "classe": 6
+    },
+    {
+      "numero": "6471",
+      "libelle": "Pénalités d’assiette, impôts directs",
+      "classe": 6
+    },
+    {
+      "numero": "6472",
+      "libelle": "Pénalités d’assiette, impôts indirects",
+      "classe": 6
+    },
+    {
+      "numero": "6473",
+      "libelle": "Pénalités de recouvrement, impôts directs",
+      "classe": 6
+    },
+    {
+      "numero": "6474",
+      "libelle": "Pénalités de recouvrement, impôts indirects",
+      "classe": 6
+    },
+    {
+      "numero": "6478",
+      "libelle": "Autres pénalités et amendes fiscales",
+      "classe": 6
+    },
+    {
+      "numero": "648",
+      "libelle": "Autres impôts et taxes",
+      "classe": 6
+    },
+    {
+      "numero": "649",
+      "libelle": "Dégrèvements et annulations des impôts et taxes",
+      "classe": 6
+    },
+    {
+      "numero": "651",
+      "libelle": "Pertes sur créances adhérents clients, et autres débiteurs",
+      "classe": 6
+    },
+    {
+      "numero": "6511",
+      "libelle": "Clients-usagers",
+      "classe": 6
+    },
+    {
+      "numero": "6512",
+      "libelle": "Adhérents",
+      "classe": 6
+    },
+    {
+      "numero": "6515",
+      "libelle": "Autres débiteurs",
+      "classe": 6
+    },
+    {
+      "numero": "652",
+      "libelle": "Subventions accordées par l’entité",
+      "classe": 6
+    },
+    {
+      "numero": "654",
+      "libelle": "Dons en nature courants à distribuer",
+      "classe": 6
+    },
+    {
+      "numero": "6541",
+      "libelle": "Dons en nature courants à distribuer non affectés",
+      "classe": 6
+    },
+    {
+      "numero": "6545",
+      "libelle": "Dons en nature courants à distribuer affectés",
+      "classe": 6
+    },
+    {
+      "numero": "657",
+      "libelle": "Pénalités et amendes pénales",
+      "classe": 6
+    },
+    {
+      "numero": "658",
+      "libelle": "Charges diverses",
+      "classe": 6
+    },
+    {
+      "numero": "659",
+      "libelle": "Charges pour dépréciations et provisions pour risques à court terme d’exploitation",
+      "classe": 6
+    },
+    {
+      "numero": "6591",
+      "libelle": "Provisions sur risques à court terme",
+      "classe": 6
+    },
+    {
+      "numero": "6593",
+      "libelle": "Charges pour dépréciations sur stocks",
+      "classe": 6
+    },
+    {
+      "numero": "6594",
+      "libelle": "Charges pour dépréciations sur créances",
+      "classe": 6
+    },
+    {
+      "numero": "6598",
+      "libelle": "Autres charges pour dépréciations et provisions pour risques à court terme",
+      "classe": 6
+    },
+    {
+      "numero": "661",
+      "libelle": "Rémunérations directes versées au personnel national",
+      "classe": 6
+    },
+    {
+      "numero": "6611",
+      "libelle": "Appointements salaires et commissions",
+      "classe": 6
+    },
+    {
+      "numero": "6612",
+      "libelle": "Primes et gratifications",
+      "classe": 6
+    },
+    {
+      "numero": "6613",
+      "libelle": "Congés payés",
+      "classe": 6
+    },
+    {
+      "numero": "6614",
+      "libelle": "Indemnités de préavis et de licenciement",
+      "classe": 6
+    },
+    {
+      "numero": "6615",
+      "libelle": "Indemnités de maladie versées aux travailleurs",
+      "classe": 6
+    },
+    {
+      "numero": "6616",
+      "libelle": "Supplément familial",
+      "classe": 6
+    },
+    {
+      "numero": "6617",
+      "libelle": "Avantages en nature",
+      "classe": 6
+    },
+    {
+      "numero": "6618",
+      "libelle": "Autres rémunérations directes",
+      "classe": 6
+    },
+    {
+      "numero": "662",
+      "libelle": "Rémunérations directes versées au personnel non national",
+      "classe": 6
+    },
+    {
+      "numero": "6621",
+      "libelle": "Appointements salaires et commissions",
+      "classe": 6
+    },
+    {
+      "numero": "6622",
+      "libelle": "Primes et gratifications",
+      "classe": 6
+    },
+    {
+      "numero": "6623",
+      "libelle": "Congés payés",
+      "classe": 6
+    },
+    {
+      "numero": "6624",
+      "libelle": "Indemnités de préavis et de licenciement",
+      "classe": 6
+    },
+    {
+      "numero": "6625",
+      "libelle": "Indemnités de maladie versées aux travailleurs",
+      "classe": 6
+    },
+    {
+      "numero": "6626",
+      "libelle": "Supplément familial",
+      "classe": 6
+    },
+    {
+      "numero": "6627",
+      "libelle": "Avantages en nature",
+      "classe": 6
+    },
+    {
+      "numero": "6628",
+      "libelle": "Autres rémunérations directes",
+      "classe": 6
+    },
+    {
+      "numero": "663",
+      "libelle": "Indemnités forfaitaires versées au personnel",
+      "classe": 6
+    },
+    {
+      "numero": "6631",
+      "libelle": "Indemnités de logement",
+      "classe": 6
+    },
+    {
+      "numero": "6632",
+      "libelle": "Indemnités de représentation",
+      "classe": 6
+    },
+    {
+      "numero": "6633",
+      "libelle": "Indemnités d’expatriation",
+      "classe": 6
+    },
+    {
+      "numero": "6634",
+      "libelle": "Indemnités de transport",
+      "classe": 6
+    },
+    {
+      "numero": "6638",
+      "libelle": "Autres indemnités et avantages divers",
+      "classe": 6
+    },
+    {
+      "numero": "664",
+      "libelle": "Charges sociales",
+      "classe": 6
+    },
+    {
+      "numero": "6641",
+      "libelle": "Charges sociales sur rémunération du personnel national",
+      "classe": 6
+    },
+    {
+      "numero": "6642",
+      "libelle": "Charges sociales sur rémunération du personnel non national",
+      "classe": 6
+    },
+    {
+      "numero": "665",
+      "libelle": "Habillement et équipement du personnel",
+      "classe": 6
+    },
+    {
+      "numero": "667",
+      "libelle": "Rémunération transférée de personnel extérieur",
+      "classe": 6
+    },
+    {
+      "numero": "6671",
+      "libelle": "Personnel intérimaire",
+      "classe": 6
+    },
+    {
+      "numero": "6672",
+      "libelle": "Personnel détaché ou prêté à l’entité",
+      "classe": 6
+    },
+    {
+      "numero": "668",
+      "libelle": "Autres charges sociales",
+      "classe": 6
+    },
+    {
+      "numero": "6681",
+      "libelle": "Versements aux syndicats et assimilés",
+      "classe": 6
+    },
+    {
+      "numero": "6682",
+      "libelle": "Versements aux comités d’hygiène et de sécurité",
+      "classe": 6
+    },
+    {
+      "numero": "6683",
+      "libelle": "Versements et contributions aux autres œuvres sociales",
+      "classe": 6
+    },
+    {
+      "numero": "6684",
+      "libelle": "Médecine du travail et pharmacie",
+      "classe": 6
+    },
+    {
+      "numero": "6685",
+      "libelle": "Assurances et organismes de santé",
+      "classe": 6
+    },
+    {
+      "numero": "6686",
+      "libelle": "Assurances retraite et fonds de pensions",
+      "classe": 6
+    },
+    {
+      "numero": "6687",
+      "libelle": "Majorations et pénalités sociales",
+      "classe": 6
+    },
+    {
+      "numero": "6688",
+      "libelle": "Charges sociales diverses",
+      "classe": 6
+    },
+    {
+      "numero": "669",
+      "libelle": "Dégrèvements et annulations des charges sociales",
+      "classe": 6
+    },
+    {
+      "numero": "671",
+      "libelle": "Intérêts des emprunts",
+      "classe": 6
+    },
+    {
+      "numero": "6711",
+      "libelle": "Emprunts obligataires",
+      "classe": 6
+    },
+    {
+      "numero": "6712",
+      "libelle": "Emprunts auprès des établissements de crédit",
+      "classe": 6
+    },
+    {
+      "numero": "6713",
+      "libelle": "Primes de remboursement des obligations",
+      "classe": 6
+    },
+    {
+      "numero": "672",
+      "libelle": "Intérêts dans loyers de location-acquisition",
+      "classe": 6
+    },
+    {
+      "numero": "6721",
+      "libelle": "Intérêts dans loyers de location-acquisition/crédit-bail immobilier",
+      "classe": 6
+    },
+    {
+      "numero": "6722",
+      "libelle": "Intérêts dans loyers de location-acquisition/crédit-bail mobilier",
+      "classe": 6
+    },
+    {
+      "numero": "6723",
+      "libelle": "Intérêts dans loyers de location-acquisition/location-vente",
+      "classe": 6
+    },
+    {
+      "numero": "6724",
+      "libelle": "Intérêts dans loyers des autres locations-acquisition",
+      "classe": 6
+    },
+    {
+      "numero": "673",
+      "libelle": "Escomptes accordés",
+      "classe": 6
+    },
+    {
+      "numero": "674",
+      "libelle": "Autres intérêts",
+      "classe": 6
+    },
+    {
+      "numero": "6741",
+      "libelle": "Avances reçues et dépôts créditeurs",
+      "classe": 6
+    },
+    {
+      "numero": "6742",
+      "libelle": "Comptes courants bloqués",
+      "classe": 6
+    },
+    {
+      "numero": "6744",
+      "libelle": "Intérêts sur dettes commerciales",
+      "classe": 6
+    },
+    {
+      "numero": "6745",
+      "libelle": "Intérêts bancaires et sur opérations de financement (escompte…)",
+      "classe": 6
+    },
+    {
+      "numero": "6748",
+      "libelle": "Intérêts sur dettes diverses",
+      "classe": 6
+    },
+    {
+      "numero": "676",
+      "libelle": "Pertes de change financières",
+      "classe": 6
+    },
+    {
+      "numero": "677",
+      "libelle": "Pertes sur titres de placement",
+      "classe": 6
+    },
+    {
+      "numero": "6771",
+      "libelle": "Pertes sur cessions de titres de placement",
+      "classe": 6
+    },
+    {
+      "numero": "678",
+      "libelle": "Pertes et charges sur risques financiers",
+      "classe": 6
+    },
+    {
+      "numero": "6781",
+      "libelle": "sur rentes viagères",
+      "classe": 6
+    },
+    {
+      "numero": "6782",
+      "libelle": "sur opérations financières",
+      "classe": 6
+    },
+    {
+      "numero": "679",
+      "libelle": "Charges pour dépréciations et provisions pour risques à court terme financières",
+      "classe": 6
+    },
+    {
+      "numero": "6791",
+      "libelle": "sur risques financiers",
+      "classe": 6
+    },
+    {
+      "numero": "6795",
+      "libelle": "sur titres de placement",
+      "classe": 6
+    },
+    {
+      "numero": "6798",
+      "libelle": "Autres charges pour dépréciations et provisions pour risques à court terme financières",
+      "classe": 6
+    },
+    {
+      "numero": "680",
+      "libelle": "Dotations aux amortissements d’usufruit temporaire",
+      "classe": 6
+    },
+    {
+      "numero": "681",
+      "libelle": "Dotations aux amortissements d’exploitation",
+      "classe": 6
+    },
+    {
+      "numero": "6812",
+      "libelle": "Dotations aux amortissements des immobilisations incorporelles",
+      "classe": 6
+    },
+    {
+      "numero": "6813",
+      "libelle": "Dotations aux amortissements des immobilisations corporelles",
+      "classe": 6
+    },
+    {
+      "numero": "691",
+      "libelle": "Dotations aux provisions et aux dépréciations d’exploitation",
+      "classe": 6
+    },
+    {
+      "numero": "6911",
+      "libelle": "Dotations aux provisions pour risques et charges",
+      "classe": 6
+    },
+    {
+      "numero": "6913",
+      "libelle": "Dotations aux dépréciations des immobilisations incorporelles",
+      "classe": 6
+    },
+    {
+      "numero": "6914",
+      "libelle": "Dotations aux dépréciations des immobilisations corporelles",
+      "classe": 6
+    },
+    {
+      "numero": "695",
+      "libelle": "Dotations aux dépréciations d’immobilisations destinées à la vente provenant des dons et legs non encore reçues et d’usufruit temporaire",
+      "classe": 6
+    },
+    {
+      "numero": "6951",
+      "libelle": "Dotations aux dépréciations d’usufruit temporaire",
+      "classe": 6
+    },
+    {
+      "numero": "6952",
+      "libelle": "Dotations aux dépréciations d’immobilisations destinées à la vente provenant des dons et legs non encore reçus",
+      "classe": 6
+    },
+    {
+      "numero": "697",
+      "libelle": "Dotations aux provisions et aux dépréciations financières",
+      "classe": 6
+    },
+    {
+      "numero": "6971",
+      "libelle": "Dotations aux provisions pour risques et charges",
+      "classe": 6
+    },
+    {
+      "numero": "6972",
+      "libelle": "Dotations aux dépréciations des immobilisations financières",
+      "classe": 6
+    },
+    {
+      "numero": "70",
+      "libelle": "REVENUS",
+      "classe": 7
+    },
+    {
+      "numero": "71",
+      "libelle": "SUBVENTIONS D’EXPLOITATION",
+      "classe": 7
+    },
+    {
+      "numero": "72",
+      "libelle": "PRODUCTION IMMOBILISEE",
+      "classe": 7
+    },
+    {
+      "numero": "73",
+      "libelle": "VARIATIONS DES STOCKS DE BIENS PRODUITS",
+      "classe": 7
+    },
+    {
+      "numero": "75",
+      "libelle": "AUTRES PRODUITS",
+      "classe": 7
+    },
+    {
+      "numero": "77",
+      "libelle": "REVENUS FINANCIERS ET PRODUITS ASSIMILES",
+      "classe": 7
+    },
+    {
+      "numero": "78",
+      "libelle": "TRANSFERTS DE CHARGES",
+      "classe": 7
+    },
+    {
+      "numero": "79",
+      "libelle": "REPRISES DE PROVISIONS, DE DEPRECIATIONS ET AUTRES",
+      "classe": 7
+    },
+    {
+      "numero": "701",
+      "libelle": "Cotisations des adhérents",
+      "classe": 7
+    },
+    {
+      "numero": "702",
+      "libelle": "Quote-part de fonds d’administration transférés",
+      "classe": 7
+    },
+    {
+      "numero": "703",
+      "libelle": "Quote-part de dotation consomptible transférée",
+      "classe": 7
+    },
+    {
+      "numero": "704",
+      "libelle": "Revenus liés à la générosité",
+      "classe": 7
+    },
+    {
+      "numero": "7041",
+      "libelle": "Dons",
+      "classe": 7
+    },
+    {
+      "numero": "7042",
+      "libelle": "Legs",
+      "classe": 7
+    },
+    {
+      "numero": "7043",
+      "libelle": "Deniers du culte",
+      "classe": 7
+    },
+    {
+      "numero": "7044",
+      "libelle": "Zakat, Dîme, quête et assimilées",
+      "classe": 7
+    },
+    {
+      "numero": "7045",
+      "libelle": "Célébrations",
+      "classe": 7
+    },
+    {
+      "numero": "7046",
+      "libelle": "Mécénats",
+      "classe": 7
+    },
+    {
+      "numero": "7047",
+      "libelle": "Parrainage",
+      "classe": 7
+    },
+    {
+      "numero": "7048",
+      "libelle": "Autres revenus liés à la générosité",
+      "classe": 7
+    },
+    {
+      "numero": "705",
+      "libelle": "Ventes marchandises, services et produits finis",
+      "classe": 7
+    },
+    {
+      "numero": "7051",
+      "libelle": "Ventes marchandises",
+      "classe": 7
+    },
+    {
+      "numero": "7052",
+      "libelle": "Services vendus",
+      "classe": 7
+    },
+    {
+      "numero": "7053",
+      "libelle": "Ventes de produits finis",
+      "classe": 7
+    },
+    {
+      "numero": "7054",
+      "libelle": "Ventes de produits intermédiaires",
+      "classe": 7
+    },
+    {
+      "numero": "7055",
+      "libelle": "Ventes de produits résiduels",
+      "classe": 7
+    },
+    {
+      "numero": "706",
+      "libelle": "Revenus des manifestations",
+      "classe": 7
+    },
+    {
+      "numero": "707",
+      "libelle": "Produits accessoires",
+      "classe": 7
+    },
+    {
+      "numero": "708",
+      "libelle": "Autres revenus",
+      "classe": 7
+    },
+    {
+      "numero": "7081",
+      "libelle": "Ventes de dons en nature",
+      "classe": 7
+    },
+    {
+      "numero": "7082",
+      "libelle": "Revenus d’usufruit",
+      "classe": 7
+    },
+    {
+      "numero": "711",
+      "libelle": "Subventions d’exploitation versées par l’État et les Collectivités publiques",
+      "classe": 7
+    },
+    {
+      "numero": "713",
+      "libelle": "Subventions d’exploitation versées par les organismes nationaux et internationaux",
+      "classe": 7
+    },
+    {
+      "numero": "718",
+      "libelle": "Autres subventions d’exploitation",
+      "classe": 7
+    },
+    {
+      "numero": "721",
+      "libelle": "Production immobilisée, immobilisations incorporelles",
+      "classe": 7
+    },
+    {
+      "numero": "722",
+      "libelle": "Production immobilisée, immobilisations corporelles",
+      "classe": 7
+    },
+    {
+      "numero": "724",
+      "libelle": "Production auto-consommée",
+      "classe": 7
+    },
+    {
+      "numero": "726",
+      "libelle": "Production immobilisée, immobilisations financières(1)",
+      "classe": 7
+    },
+    {
+      "numero": "735",
+      "libelle": "Variations des stocks de produits finis et services en cours",
+      "classe": 7
+    },
+    {
+      "numero": "736",
+      "libelle": "Variations des stocks de produits finis, produits intermédiaires et résiduels.",
+      "classe": 7
+    },
+    {
+      "numero": "751",
+      "libelle": "Profits sur créances Adhérents, clients-usagers, et autres débiteurs",
+      "classe": 7
+    },
+    {
+      "numero": "752",
+      "libelle": "Contribution du fondateur",
+      "classe": 7
+    },
+    {
+      "numero": "754",
+      "libelle": "Dons en nature courants",
+      "classe": 7
+    },
+    {
+      "numero": "7542",
+      "libelle": "Dons en nature courants reçus à distribuer",
+      "classe": 7
+    },
+    {
+      "numero": "758",
+      "libelle": "Produits divers",
+      "classe": 7
+    },
+    {
+      "numero": "7582",
+      "libelle": "Indemnités d’assurances reçues",
+      "classe": 7
+    },
+    {
+      "numero": "7583",
+      "libelle": "Abandons de frais par les bénévoles",
+      "classe": 7
+    },
+    {
+      "numero": "7588",
+      "libelle": "Autres produits divers",
+      "classe": 7
+    },
+    {
+      "numero": "759",
+      "libelle": "Reprises de charges pour dépréciations et provisions pour risques à court terme d’exploitation",
+      "classe": 7
+    },
+    {
+      "numero": "7591",
+      "libelle": "Reprises provisions sur risques à court terme",
+      "classe": 7
+    },
+    {
+      "numero": "7593",
+      "libelle": "Reprises de charges pour dépréciations sur stocks",
+      "classe": 7
+    },
+    {
+      "numero": "7594",
+      "libelle": "Reprises de charges pour dépréciations sur créances",
+      "classe": 7
+    },
+    {
+      "numero": "7598",
+      "libelle": "Autres reprises de charges pour dépréciations et provisions pour risques à court terme d’exploitation",
+      "classe": 7
+    },
+    {
+      "numero": "771",
+      "libelle": "Intérêts de prêts et créances diverses",
+      "classe": 7
+    },
+    {
+      "numero": "7712",
+      "libelle": "Intérêts de prêts",
+      "classe": 7
+    },
+    {
+      "numero": "7713",
+      "libelle": "Intérêts sur créances diverses",
+      "classe": 7
+    },
+    {
+      "numero": "772",
+      "libelle": "Revenus de participations et autres titres immobilisés",
+      "classe": 7
+    },
+    {
+      "numero": "7721",
+      "libelle": "Revenus des titres de participation",
+      "classe": 7
+    },
+    {
+      "numero": "7722",
+      "libelle": "Revenus autres titres immobilisés",
+      "classe": 7
+    },
+    {
+      "numero": "773",
+      "libelle": "Escomptes obtenus",
+      "classe": 7
+    },
+    {
+      "numero": "774",
+      "libelle": "Revenus de placement",
+      "classe": 7
+    },
+    {
+      "numero": "7745",
+      "libelle": "Revenus des obligations",
+      "classe": 7
+    },
+    {
+      "numero": "7746",
+      "libelle": "Revenus des titres de placement",
+      "classe": 7
+    },
+    {
+      "numero": "7747",
+      "libelle": "Revenus des dépôts à terme et opérations assimilées",
+      "classe": 7
+    },
+    {
+      "numero": "7748",
+      "libelle": "Autres revenus de placement",
+      "classe": 7
+    },
+    {
+      "numero": "776",
+      "libelle": "Gains de change financiers",
+      "classe": 7
+    },
+    {
+      "numero": "777",
+      "libelle": "Gains sur cessions de titres de placement",
+      "classe": 7
+    },
+    {
+      "numero": "778",
+      "libelle": "Gains sur risques financiers",
+      "classe": 7
+    },
+    {
+      "numero": "7781",
+      "libelle": "Gains sur rentes viagères",
+      "classe": 7
+    },
+    {
+      "numero": "7782",
+      "libelle": "Gains sur opérations financières",
+      "classe": 7
+    },
+    {
+      "numero": "779",
+      "libelle": "Reprises de charges pour dépréciations et provisions pour risques à court terme financières",
+      "classe": 7
+    },
+    {
+      "numero": "7791",
+      "libelle": "Reprises de provisions sur risques financiers",
+      "classe": 7
+    },
+    {
+      "numero": "7795",
+      "libelle": "Reprises de charges pour dépréciations sur titres de placement",
+      "classe": 7
+    },
+    {
+      "numero": "7798",
+      "libelle": "Autre reprises de charges pour dépréciations et provisions pour risques à court terme financières",
+      "classe": 7
+    },
+    {
+      "numero": "781",
+      "libelle": "Transferts de charges d’exploitation",
+      "classe": 7
+    },
+    {
+      "numero": "787",
+      "libelle": "Transferts de charges financières",
+      "classe": 7
+    },
+    {
+      "numero": "791",
+      "libelle": "Reprises de provisions et dépréciations d’exploitation",
+      "classe": 7
+    },
+    {
+      "numero": "7911",
+      "libelle": "Reprises de provisions pour risques et charges",
+      "classe": 7
+    },
+    {
+      "numero": "7913",
+      "libelle": "Reprises de dépréciations des immobilisations incorporelles",
+      "classe": 7
+    },
+    {
+      "numero": "7914",
+      "libelle": "Reprises de dépréciations des immobilisations corporelles",
+      "classe": 7
+    },
+    {
+      "numero": "792",
+      "libelle": "Reprises de fonds affectés et provenant des dons et legs d’immobilisations",
+      "classe": 7
+    },
+    {
+      "numero": "7923",
+      "libelle": "Reprises de fonds affectés provenant de dons et legs d’immobilisations",
+      "classe": 7
+    },
+    {
+      "numero": "7925",
+      "libelle": "Reprises de fonds affectés à un projet spécifique",
+      "classe": 7
+    },
+    {
+      "numero": "7928",
+      "libelle": "Autres reprises de fonds affectés",
+      "classe": 7
+    },
+    {
+      "numero": "795",
+      "libelle": "Reprises des dépréciations d’immobilisations reçues destinées à la vente provenant des dons et legs et d’usufruit temporaire",
+      "classe": 7
+    },
+    {
+      "numero": "7951",
+      "libelle": "Reprises des dépréciations d’usufruit temporaire",
+      "classe": 7
+    },
+    {
+      "numero": "7952",
+      "libelle": "Reprises des dépréciations d’immobilisations reçues destinées à la vente provenant des dons et legs",
+      "classe": 7
+    },
+    {
+      "numero": "796",
+      "libelle": "Reprises des fonds reportés",
+      "classe": 7
+    },
+    {
+      "numero": "7961",
+      "libelle": "Reprises de fonds reportés provenant de la donation temporaire d’usufruit",
+      "classe": 7
+    },
+    {
+      "numero": "7962",
+      "libelle": "Reprises de fonds reportés provenant de dons et legs d’immobilisations reçues destinées à la vente",
+      "classe": 7
+    },
+    {
+      "numero": "7968",
+      "libelle": "Autres reprises de fonds reportés",
+      "classe": 7
+    },
+    {
+      "numero": "797",
+      "libelle": "Reprises de provisions et dépréciations financières",
+      "classe": 7
+    },
+    {
+      "numero": "7971",
+      "libelle": "Reprises de provisions pour risques et charges",
+      "classe": 7
+    },
+    {
+      "numero": "7972",
+      "libelle": "Reprises de dépréciations des immobilisations financières",
+      "classe": 7
+    },
+    {
+      "numero": "798",
+      "libelle": "Reprises d’amortissements",
+      "classe": 7
+    },
+    {
+      "numero": "799",
+      "libelle": "Reprises de subventions d’investissement",
+      "classe": 7
+    },
+    {
+      "numero": "81",
+      "libelle": "VALEURS COMPTABLES DES CESSIONS D’IMMOBILISATIONS",
+      "classe": 8
+    },
+    {
+      "numero": "82",
+      "libelle": "PRODUITS DES CESSIONS D’IMMOBILISATIONS",
+      "classe": 8
+    },
+    {
+      "numero": "83",
+      "libelle": "CHARGES HORS ACTIVITÉS ORDINAIRES",
+      "classe": 8
+    },
+    {
+      "numero": "84",
+      "libelle": "REVENUS HORS ACTIVITÉS ORDINAIRES",
+      "classe": 8
+    },
+    {
+      "numero": "85",
+      "libelle": "DOTATIONS HORS ACTIVITÉS ORDINAIRES",
+      "classe": 8
+    },
+    {
+      "numero": "86",
+      "libelle": "REPRISES D'AMORTISSEMENTS, PROVISIONS ET DEPRECIATIONS HAO.",
+      "classe": 8
+    },
+    {
+      "numero": "87",
+      "libelle": "VARIATIONS DE STOCKS DE DONS EN NATURE HAO",
+      "classe": 8
+    },
+    {
+      "numero": "88",
+      "libelle": "SUBVENTIONS D’ÉQUILIBRE",
+      "classe": 8
+    },
+    {
+      "numero": "811",
+      "libelle": "Valeurs comptables des cessions d’immobilisations incorporelles",
+      "classe": 8
+    },
+    {
+      "numero": "812",
+      "libelle": "Valeurs comptables des cessions d’immobilisations corporelles",
+      "classe": 8
+    },
+    {
+      "numero": "816",
+      "libelle": "Valeurs comptables des cessions d’immobilisations financières",
+      "classe": 8
+    },
+    {
+      "numero": "818",
+      "libelle": "Valeurs comptables des cessions d’immobilisations reçues destinées à la vente provenant de dons et legs",
+      "classe": 8
+    },
+    {
+      "numero": "821",
+      "libelle": "Produits des cessions d’immobilisations incorporelles",
+      "classe": 8
+    },
+    {
+      "numero": "822",
+      "libelle": "Produits des cessions d’immobilisations corporelles",
+      "classe": 8
+    },
+    {
+      "numero": "826",
+      "libelle": "Produits des cessions d’immobilisations financières",
+      "classe": 8
+    },
+    {
+      "numero": "828",
+      "libelle": "Produits des cessions d’immobilisations reçues destinées à la vente provenant de dons et legs",
+      "classe": 8
+    },
+    {
+      "numero": "831",
+      "libelle": "Charges H.A.O. constatées",
+      "classe": 8
+    },
+    {
+      "numero": "832",
+      "libelle": "Dons en nature H.A.O. à distribuer",
+      "classe": 8
+    },
+    {
+      "numero": "8311",
+      "libelle": "Dons en nature H.A.O. non affectés",
+      "classe": 8
+    },
+    {
+      "numero": "8315",
+      "libelle": "Dons en nature H.A.O. affectés",
+      "classe": 8
+    },
+    {
+      "numero": "834",
+      "libelle": "Pertes sur créances H.A.O.",
+      "classe": 8
+    },
+    {
+      "numero": "836",
+      "libelle": "Abandons de créances consentis",
+      "classe": 8
+    },
+    {
+      "numero": "838",
+      "libelle": "Transferts de charges H.A.O.",
+      "classe": 8
+    },
+    {
+      "numero": "839",
+      "libelle": "Charges pour dépréciations et provisions pour risques à court terme H.A.O.",
+      "classe": 8
+    },
+    {
+      "numero": "841",
+      "libelle": "Produits H.A.O. constatés",
+      "classe": 8
+    },
+    {
+      "numero": "842",
+      "libelle": "Contributions volontaires en nature",
+      "classe": 8
+    },
+    {
+      "numero": "8411",
+      "libelle": "Dons en nature HAO vendus",
+      "classe": 8
+    },
+    {
+      "numero": "8412",
+      "libelle": "Prestations de services en nature HAO",
+      "classe": 8
+    },
+    {
+      "numero": "8415",
+      "libelle": "Dons en nature HAO à distribuer",
+      "classe": 8
+    },
+    {
+      "numero": "843",
+      "libelle": "Contributions volontaires en numéraire",
+      "classe": 8
+    },
+    {
+      "numero": "846",
+      "libelle": "Abandons de créances obtenus",
+      "classe": 8
+    },
+    {
+      "numero": "848",
+      "libelle": "Transferts de produits H.A.O",
+      "classe": 8
+    },
+    {
+      "numero": "849",
+      "libelle": "Reprises de charges pour dépréciations et provisions pour risques à court terme H.A.O.",
+      "classe": 8
+    },
+    {
+      "numero": "851",
+      "libelle": "Dotations aux provisions réglementées",
+      "classe": 8
+    },
+    {
+      "numero": "852",
+      "libelle": "Dotations aux amortissements H.A.O.",
+      "classe": 8
+    },
+    {
+      "numero": "853",
+      "libelle": "Dotations aux dépréciations H.A.O.",
+      "classe": 8
+    },
+    {
+      "numero": "854",
+      "libelle": "Dotations aux provisions pour risques et charges H.A.O.",
+      "classe": 8
+    },
+    {
+      "numero": "858",
+      "libelle": "Autres dotations H.A.O",
+      "classe": 8
+    },
+    {
+      "numero": "861",
+      "libelle": "Reprises de provisions réglementées",
+      "classe": 8
+    },
+    {
+      "numero": "862",
+      "libelle": "Reprises d'amortissements H.A.O.",
+      "classe": 8
+    },
+    {
+      "numero": "863",
+      "libelle": "Reprises de dépréciations H.A.O.",
+      "classe": 8
+    },
+    {
+      "numero": "864",
+      "libelle": "Reprises de provisions pour risques et charges H.A.O.",
+      "classe": 8
+    },
+    {
+      "numero": "868",
+      "libelle": "Autres reprises H.A.O.",
+      "classe": 8
+    },
+    {
+      "numero": "881",
+      "libelle": "Subventions d’équilibre, État",
+      "classe": 8
+    },
+    {
+      "numero": "884",
+      "libelle": "Subventions d’équilibre, Collectivités publiques",
+      "classe": 8
+    },
+    {
+      "numero": "888",
+      "libelle": "Autres subventions d’équilibre",
+      "classe": 8
+    },
+    {
+      "numero": "90",
+      "libelle": "EMPLOIS DES CONTRIBUTIONS VOLONTAIRES EN NATURE",
+      "classe": 9
+    },
+    {
+      "numero": "91",
+      "libelle": "CONTRIBUTIONS VOLONTAIRES EN NATURE",
+      "classe": 9
+    },
+    {
+      "numero": "900",
+      "libelle": "Secours en nature",
+      "classe": 9
+    },
+    {
+      "numero": "901",
+      "libelle": "Mises à disposition gratuite de biens",
+      "classe": 9
+    },
+    {
+      "numero": "902",
+      "libelle": "Prestations en nature",
+      "classe": 9
+    },
+    {
+      "numero": "904",
+      "libelle": "Personnel bénévole",
+      "classe": 9
+    },
+    {
+      "numero": "910",
+      "libelle": "Dons en nature",
+      "classe": 9
+    },
+    {
+      "numero": "911",
+      "libelle": "Prestations en nature",
+      "classe": 9
+    },
+    {
+      "numero": "914",
+      "libelle": "Bénévolat",
+      "classe": 9
+    },
+    {
+      "numero": "92",
+      "libelle": "COMPTES REFLECHIS",
+      "classe": 9
+    },
+    {
+      "numero": "93",
+      "libelle": "COMPTES DE RECLASSEMENTS",
+      "classe": 9
+    },
+    {
+      "numero": "94",
+      "libelle": "COMPTES DE COÛTS",
+      "classe": 9
+    },
+    {
+      "numero": "95",
+      "libelle": "COMPTES DE STOCKS",
+      "classe": 9
+    },
+    {
+      "numero": "96",
+      "libelle": "COMPTES D'ECARTS SUR COUTS PREETABLIS",
+      "classe": 9
+    },
+    {
+      "numero": "97",
+      "libelle": "COMPTES DE DIFFERENCES DE TRAITEMENT COMPTABLE",
+      "classe": 9
+    },
+    {
+      "numero": "98",
+      "libelle": "COMPTES DE RESULTATS",
+      "classe": 9
+    },
+    {
+      "numero": "99",
+      "libelle": "COMPTES DE LIAISONS INTERNES",
+      "classe": 9
+    }
+  ]
+}

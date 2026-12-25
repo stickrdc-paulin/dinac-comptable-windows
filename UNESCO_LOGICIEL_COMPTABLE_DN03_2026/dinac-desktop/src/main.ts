@@ -462,8 +462,9 @@ function natureCompte(numero: string, classe: number, typeCompte?: string) {
   if (n.startsWith("40") || n.startsWith("481")) return "Fournisseur";
   if (n.startsWith("41")) return "Client";
   if (n.startsWith("42")) return "Personnel";
-  if (n.startsWith("52")) return "Banque";
-  if (n.startsWith("53") || n.startsWith("57")) return "Caisse";
+  if (n.startsWith("52") || n.startsWith("53") || n.startsWith("54")) return "Banque";
+  if (n.startsWith("55")) return "Mobile money";
+  if (n.startsWith("57")) return "Caisse";
   if (classe === 6) return "Charge";
   if (classe === 7) return "Produit";
   if (classe === 1) return "Ressources";
@@ -1228,13 +1229,13 @@ function moduleBody(): string {
     const profil = (s as { profil?: { referentiel?: string; regime?: string } }).profil;
     const canWrite = canWriteComptes(user?.role);
     return `<h2>Plan SYCEBNL</h2>
-      <p class="page-sub">Plan légal <strong>OHADA SYCEBNL</strong>${profil?.regime ? ` · régime ${esc(profil.regime.toUpperCase())}` : ""} — tous les comptes suivent ce plan (héritages convertis).</p>
+      <p class="page-sub">Plan légal <strong>OHADA SYCEBNL</strong>${profil?.regime ? ` · régime ${esc(profil.regime.toUpperCase())}` : ""} — l’arbre de l’Acte uniforme fait foi. Un sous-compte prolonge un compte officiel.</p>
       ${
         canWrite
           ? `<form id="f-compte" class="grid-2">
         <div><label>N°</label><input name="numero" id="compte-numero" required placeholder="401000" autocomplete="off"/></div>
         <div><label>Libellé</label><input name="libelle" required/></div>
-        <div><label>Classe</label><input name="classe" type="number" min="1" max="8" value="4"/></div>
+        <div><label>Classe</label><input name="classe" type="number" min="1" max="9" value="4"/></div>
         <div><label>Type</label><select name="type_compte"><option value="passif">passif</option><option value="actif">actif</option><option value="charge">charge</option><option value="produit">produit</option><option value="hors_bilan">hors_bilan</option></select></div>
         <div><label>Sens</label><select name="sens_solde"><option value="crediteur">créditeur</option><option value="debiteur">débiteur</option></select></div>
         <div><label>Devise</label><select name="devise"><option value="USD">USD</option><option value="CDF">CDF</option></select></div>

@@ -353,7 +353,10 @@ export function SaisieAssisteeClient({
     if (porteChoisie === "ENTREE" || porteChoisie === "SORTIE") {
       for (const ligne of lignes) {
         const compte = comptesPiece.find((c) => c.id === ligne.compteId);
-        const journal = journalEnregistrementTreso(compte?.numero || "");
+        const journal = journalEnregistrementTreso(
+          compte?.numero || "",
+          compte?.libelle
+        );
         if (journal) return journal;
       }
       return "BQ";

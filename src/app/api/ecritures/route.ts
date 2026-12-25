@@ -231,9 +231,9 @@ export async function POST(req: Request) {
       CHANGE_QUATRE_LIGNES:
         "Une conversion doit tenir dans une seule pièce d’au moins 4 lignes (trésorerie + positions de change).",
       CHANGE_COMPTES_INVALIDES:
-        "Pièce de change : seuls la trésorerie, 478100, 478200, 676000 et 776000 sont autorisés.",
+        "Pièce de change : seuls la trésorerie, 478600, 479700, 676000 et 776000 sont autorisés.",
       COMPTES_CHANGE_MANQUANTS:
-        "Comptes de change manquants (478100, 478200, 676000, 776000). Rechargez la page après mise à jour du plan.",
+        "Comptes de change manquants (478600, 479700, 676000, 776000). Rechargez la page après mise à jour du plan.",
       SENS_CHANGE_INVALIDE: "Sens de change invalide (USD → CDF ou CDF → USD).",
       CANAL_JOURNAL_REQUIS:
         "Écriture refusée : toutes les pièces passent par la Saisie des écritures (journal unique).",
@@ -261,7 +261,7 @@ export async function POST(req: Request) {
       REGLEMENT_TRESORERIE_REQUISE:
         "Le règlement passe par un seul compte de caisse ou de banque.",
       REGLEMENT_POSITIONS_CHANGE:
-        "Règlement croisé : les positions 478100 et 478200 doivent figurer dans la même pièce.",
+        "Règlement croisé : les positions 478600 et 479700 doivent figurer dans la même pièce.",
       SENS_REGLEMENT_INVALIDE: "Sens de règlement invalide (paiement ou encaissement).",
       MONTANT_INVALIDE: "Saisir une somme supérieure à zéro.",
       CONTREPARTIE_IDENTIQUE: "La contrepartie doit être un compte différent.",
@@ -271,6 +271,10 @@ export async function POST(req: Request) {
         "Compte inconnu : il doit exister dans le plan comptable.",
       COMPTE_HORS_PLAN:
         "Écriture refusée : un compte n’existe pas dans le plan comptable. Aucun solde hors plan.",
+      COMPTE_HORS_ARBRE:
+        "Écriture refusée : un compte n’appartient pas à l’arbre officiel SYCEBNL.",
+      COMPTE_OFFICIEL_MANQUANT:
+        "Écriture refusée : le compte officiel de remplacement n’a pas pu être ouvert.",
       AXE_PROJET_REQUIS:
         "Axe projet obligatoire sur chaque écriture.",
       QUOTE_PART_SANS_462:

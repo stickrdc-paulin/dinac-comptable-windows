@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.132 — 25 déc. 2026
+- Le plan seed et les libellés suivent l’arbre officiel SYCEBNL de l’Acte uniforme. Un sous-compte peut seulement prolonger un compte de cette liste. Les numéros libres sont refusés à la création et à la modification.
+- Un compte déjà posté dont le sens s’écarte de l’officiel reste lisible. Les écritures déjà postées ne sont pas réécrites. Une nouvelle saisie est reportée sur le compte officiel correspondant, dans le livre d’exercice et le livre réel.
+- Caisse 571, banque 521 et mobile money 552 gardent CDF et USD sur le même numéro. Les positions de change des nouvelles pièces sont 478600 et 479700.
+- Web. Part de la 0.1.131. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
 ### 0.1.131 — 24 déc. 2026
 - La vue des exercices s’applique sur PostgreSQL 13. Le filtre du livre courant isole les jumeaux, y compris lorsque la vue s’exécute avec les droits de son propriétaire.
 - Web. Part de la 0.1.130. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
@@ -776,6 +782,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.103 — 25 déc. 2026
+- Même verrou et même harmonisation du plan SYCEBNL que le web 0.1.132. Une nouvelle saisie locale est reportée vers le compte officiel. Les écritures déjà postées restent lisibles.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.102 — 24 déc. 2026
 - Même séparation des jumeaux que le web : le compte démo reste en exercice, sans limite de sessions. Un compte réel choisit le jumeau démo ou le jumeau réel.
 - Sources seulement. Installateur non publié. `main` n’est pas fusionné.
@@ -918,6 +928,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.103 — 25 déc. 2026
+- Même verrou et même harmonisation du plan SYCEBNL que le web 0.1.132. Une nouvelle saisie locale est reportée vers le compte officiel. Les écritures déjà postées restent lisibles.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.102 — 24 déc. 2026
 - Même séparation des jumeaux que le web : le compte démo reste en exercice, sans limite de sessions. Un compte réel choisit le jumeau démo ou le jumeau réel.

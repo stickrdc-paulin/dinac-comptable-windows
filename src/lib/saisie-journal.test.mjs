@@ -72,33 +72,42 @@ test("le journal caisse, banque ou MM est une trésorerie", () => {
 });
 
 test("préfixe trésorerie du journal", () => {
-  assert.equal(prefixeTresoJournal("CA"), "53");
+  assert.equal(prefixeTresoJournal("CA"), "57");
   assert.equal(prefixeTresoJournal("BQ"), "52");
-  assert.equal(prefixeTresoJournal("MM"), "57");
+  assert.equal(prefixeTresoJournal("MM"), "55");
   assert.equal(prefixeTresoJournal("AC"), null);
 });
 
-test("CA ne propose que la caisse, avec repli si le plan n’a pas 53", () => {
+test("CA ne propose que la caisse, avec repli si le plan n’a pas 57", () => {
   const comptes = [
-    { numero: "521000" },
-    { numero: "531000" },
-    { numero: "571000" },
+    { numero: "521000", libelle: "Banques locales" },
+    { numero: "571000", libelle: "Caisse en monnaie nationale" },
+    { numero: "552000", libelle: "Monnaie électronique - téléphone portable" },
+    { numero: "531000", libelle: "Caisse" },
   ];
   assert.deepEqual(
     filtrerTresoJournal(comptes, "CA").map((c) => c.numero),
-    ["531000"]
+    ["571000", "531000"]
   );
   assert.deepEqual(
     filtrerTresoJournal(comptes, "BQ").map((c) => c.numero),
     ["521000"]
   );
   assert.deepEqual(
+    filtrerTresoJournal(comptes, "MM").map((c) => c.numero),
+    ["552000"]
+  );
+  assert.deepEqual(
     filtrerTresoJournal([{ numero: "521000" }], "CA").map((c) => c.numero),
     ["521000"]
   );
-  assert.equal(compteEstTresoJournal("531000", "CA"), true);
+  assert.equal(compteEstTresoJournal("571000", "CA"), true);
   assert.equal(compteEstTresoJournal("521000", "CA"), false);
   assert.equal(compteEstTresoJournal("521000", "AC"), true);
+  assert.equal(
+    compteEstTresoJournal("571000", "MM", "Mobile Money"),
+    true
+  );
 });
 
 test("Trésorerie propose caisse, banque et mobile money", () => {
@@ -106,16 +115,19 @@ test("Trésorerie propose caisse, banque et mobile money", () => {
     { numero: "521000" },
     { numero: "531000" },
     { numero: "571000" },
+    { numero: "552000" },
     { numero: "401100" },
   ];
   assert.deepEqual(
     filtrerTresoJournal(comptes, "TR").map((c) => c.numero),
-    ["521000", "531000", "571000"]
+    ["521000", "531000", "571000", "552000"]
   );
   assert.equal(compteEstTresoJournal("571000", "TR"), true);
   assert.equal(journalEnregistrementTreso("521000"), "BQ");
   assert.equal(journalEnregistrementTreso("531000"), "CA");
-  assert.equal(journalEnregistrementTreso("571000"), "MM");
+  assert.equal(journalEnregistrementTreso("571000"), "CA");
+  assert.equal(journalEnregistrementTreso("552000"), "MM");
+  assert.equal(journalEnregistrementTreso("571000", "Mobile Money"), "MM");
 });
 
 test("défaut d’opération : règlement, sens selon le journal", () => {

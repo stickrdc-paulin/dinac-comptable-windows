@@ -422,8 +422,9 @@ function natureCompte(numero: string, classe: number, typeCompte?: string) {
   if (n.startsWith("40") || n.startsWith("481")) return "Fournisseur";
   if (n.startsWith("41")) return "Client";
   if (n.startsWith("42")) return "Personnel";
-  if (n.startsWith("52")) return "Banque";
-  if (n.startsWith("53") || n.startsWith("57")) return "Caisse";
+  if (n.startsWith("52") || n.startsWith("53") || n.startsWith("54")) return "Banque";
+  if (n.startsWith("55")) return "Mobile money";
+  if (n.startsWith("57")) return "Caisse";
   if (classe === 6) return "Charge";
   if (classe === 7) return "Produit";
   if (classe === 1) return "Ressources";
@@ -680,7 +681,7 @@ function moduleBody(): string {
 
   if (moduleId === "plan") {
     return `<h2>Plan SYCEBNL</h2>
-      <p class="hint">Plan OHADA SYCEBNL. Un numéro porte CDF et USD. Interroger ouvre le grand livre du compte.</p>
+      <p class="hint">Plan OHADA SYCEBNL. L’arbre de l’Acte uniforme fait foi. Un sous-compte prolonge un compte officiel. Un numéro porte CDF et USD. Interroger ouvre le grand livre du compte.</p>
       <label>Liste
         <select id="filtre-liste-plan">
           <option value="tous"${filtreListePlan === "tous" ? " selected" : ""}>Tous les comptes</option>

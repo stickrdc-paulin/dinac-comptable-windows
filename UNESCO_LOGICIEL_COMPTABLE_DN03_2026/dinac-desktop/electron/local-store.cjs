@@ -28,6 +28,7 @@ function resolveSycebnlDir() {
 
 const sycebnlDir = resolveSycebnlDir();
 const sycebnlRules = require(path.join(sycebnlDir, "rules.cjs"));
+const planLock = require(path.join(__dirname, "sycebnl", "plan-lock.cjs"));
 const projetFonds = require(path.join(sycebnlDir, "projet-fonds.cjs"));
 const { computeEmploisRessources } = require(
   path.join(sycebnlDir, "emplois-ressources.cjs")
@@ -551,9 +552,18 @@ function createLocalStore(getRoot) {
   }
 
   function createEcritureLocal(payload, userId) {
-    const lignes = Array.isArray(payload.lignes) ? payload.lignes : [];
+    let lignes = Array.isArray(payload.lignes) ? payload.lignes : [];
     const journaux = loadEntity("journaux");
-    const comptes = loadEntity("comptes");
+    let comptes = loadEntity("comptes");
+    const conserverHistorique =
+      payload.origine === "extourne" ||
+      payload.reportsAnouveau ||
+      payload.reevaluationDevises;
+    if (!conserverHistorique) {
+      comptes = planLock.assurerRemplacementsLocaux(comptes, randomUUID);
+      saveEntity("comptes", comptes);
+      lignes = planLock.remapperLignesNouvelleSaisie(lignes, comptes);
+    }
     const journalCode = String(payload.journalCode || "OD");
     const profil = loadEntity("profil");
     const check = sycebnlRules.validateEcritureSycebnl({

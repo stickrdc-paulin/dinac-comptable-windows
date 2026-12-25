@@ -32,8 +32,8 @@ export const TIERS_TYPE_LABELS: Record<TiersType, string> = {
 /** Préfixe / numéro de compte collectif suggéré (OHADA / pratique DINAC) */
 export const TIERS_COMPTE_SUGGERE: Record<TiersType, string> = {
   fournisseur: "401000",
-  client: "411000",
-  agent: "467000",
+  client: "412000",
+  agent: "471000",
   prestataire: "401100",
   autre: "401000",
 };

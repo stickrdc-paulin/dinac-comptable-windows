@@ -19,6 +19,7 @@ import { CANAL_JOURNAL } from "./canal-journal";
 import { prochainCodeTiers, refusTypeTiersEcriture } from "./tiers";
 import { listProjetBailleurs } from "./projet-bailleurs";
 import { refusEcritureLivreDemande } from "./livres";
+import { validerCompteArbreOfficiel } from "./sycebnl-plan-lock";
 
 export type SyncOp = {
   client_op_id: string;
@@ -385,6 +386,14 @@ export async function applyCompteOp(
           client_op_id: clientOpId,
           status: "rejected",
           message: "Champs incomplets.",
+        };
+      }
+      const arbre = validerCompteArbreOfficiel({ numero, classe });
+      if (!arbre.ok) {
+        return {
+          client_op_id: clientOpId,
+          status: "rejected",
+          message: arbre.erreur,
         };
       }
       const id = asString(p.id) || null;

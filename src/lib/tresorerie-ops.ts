@@ -17,6 +17,7 @@ import {
   COMPTES_PROJET_OFFICIELS,
 } from "./sycebnl-projet";
 import type { DeviseCode } from "./currency";
+import { assurerComptesOfficielsRemplacement } from "./sycebnl-plan-ensure";
 
 export type FamilleTreso = "banque" | "caisse" | "mobile" | "autre";
 
@@ -40,14 +41,14 @@ export type ContrepartieDepot =
 const COMPTES_CLES = [
   {
     numero: "101000",
-    libelle: "Fonds propres du projet",
+    libelle: "Dotation non consomptible sans droit de reprise",
     classe: 1,
     type_compte: "passif",
     sens_solde: "crediteur",
   },
   {
     numero: "161000",
-    libelle: "Emprunts et prêts reçus",
+    libelle: "Fonds projet de développement – avances de fonds à justifier",
     classe: 1,
     type_compte: "passif",
     sens_solde: "crediteur",
@@ -61,7 +62,14 @@ const COMPTES_CLES = [
   },
   {
     numero: "408000",
-    libelle: "Bailleurs — ressources à recevoir",
+    libelle: "Fournisseurs, factures non parvenues",
+    classe: 4,
+    type_compte: "passif",
+    sens_solde: "crediteur",
+  },
+  {
+    numero: "469200",
+    libelle: "Bailleurs -Fonds d’administration à recevoir",
     classe: 4,
     type_compte: "actif",
     sens_solde: "debiteur",
@@ -81,57 +89,50 @@ const COMPTES_CLES = [
     sens_solde: "crediteur",
   },
   {
-    numero: "467000",
+    numero: "471000",
     libelle: "Débiteurs et créditeurs divers",
     classe: 4,
     type_compte: "passif",
     sens_solde: "crediteur",
   },
   {
-    numero: "467100",
-    libelle: "Avances logisticiens / régie d’avance",
+    numero: "409100",
+    libelle: "Fournisseurs avances et acomptes versés",
     classe: 4,
     type_compte: "actif",
     sens_solde: "debiteur",
   },
   {
     numero: "521000",
-    libelle: "Banque locale",
+    libelle: "Banques locales",
     classe: 5,
     type_compte: "actif",
     sens_solde: "debiteur",
   },
   {
-    numero: "531000",
-    libelle: "Caisse",
+    numero: "552000",
+    libelle: "Monnaie électronique - téléphone portable",
     classe: 5,
     type_compte: "actif",
     sens_solde: "debiteur",
   },
   {
     numero: "571000",
-    libelle: "Mobile Money",
+    libelle: "Caisse en monnaie nationale",
     classe: 5,
     type_compte: "actif",
     sens_solde: "debiteur",
   },
   {
-    numero: "701000",
-    libelle: "Subventions (legacy Stick — migrer vers 162/462)",
-    classe: 7,
-    type_compte: "produit",
-    sens_solde: "crediteur",
-  },
-  {
     numero: "165000",
-    libelle: "Fonds non consommés en fin d’exercice",
+    libelle: "Fonds affectés à un projet spécifique",
     classe: 1,
     type_compte: "passif",
     sens_solde: "crediteur",
   },
   {
     numero: "707000",
-    libelle: "Produits accessoires / autres ressources",
+    libelle: "Produits accessoires",
     classe: 7,
     type_compte: "produit",
     sens_solde: "crediteur",
@@ -145,9 +146,10 @@ export function familleTresorerie(
   const n = String(numero || "");
   const lib = String(libelle || "").toLowerCase();
   if (/caisse/.test(lib)) return "caisse";
-  if (/^52/.test(n)) return "banque";
-  if (/^53/.test(n)) return "caisse";
-  if (/^57/.test(n) || /mobile/.test(lib)) return "mobile";
+  if (/mobile|money|electronique|électronique/.test(lib)) return "mobile";
+  if (/^55/.test(n)) return "mobile";
+  if (/^57/.test(n)) return "caisse";
+  if (/^52/.test(n) || /^53/.test(n) || /^54/.test(n)) return "banque";
   if (/banque/.test(lib)) return "banque";
   return "autre";
 }
@@ -161,16 +163,18 @@ export function journalPourFamille(famille: FamilleTreso): "CA" | "BQ" | "MM" | 
 
 export function numeroContrepartieDepot(type: ContrepartieDepot): string {
   if (type === "fonds_propres") return "101000";
-  if (type === "emprunt_161") return "161000";
-  if (type === "bailleur_408") return "408000";
+  if (type === "emprunt_161") return "188000";
+  if (type === "bailleur_408") return "469200";
   return COMPTE_FONDS_ADMIN;
 }
 
 export function libelleContrepartieDepot(type: ContrepartieDepot): string {
-  if (type === "fonds_propres") return "Fonds propres du projet (101000)";
-  if (type === "emprunt_161") return "Emprunts et prêts reçus (161000)";
+  if (type === "fonds_propres") {
+    return "Dotation non consomptible sans droit de reprise (101000)";
+  }
+  if (type === "emprunt_161") return "Autres emprunts et dettes (188000)";
   if (type === "bailleur_408") {
-    return "Bailleur — ressources à recevoir (408000)";
+    return "Bailleurs — fonds d’administration à recevoir (469200)";
   }
   return `Fonds bailleur SYCEBNL (${COMPTE_FONDS_INVEST}/${COMPTE_FONDS_ADMIN})`;
 }
@@ -181,12 +185,6 @@ export async function ensureComptesTresorerieCles(creePar?: string | null) {
     `SELECT dinac_livre_courant() AS livre`
   );
   if (livre.rows[0]?.livre === "reel") {
-    await query(
-      `UPDATE comptes
-       SET libelle = 'Caisse', type_compte = 'actif', sens_solde = 'debiteur',
-           classe = 5, actif = TRUE, autorise_saisie = TRUE, modifie_le = NOW()
-       WHERE numero = '531000'`
-    );
     return;
   }
   const all = [
@@ -200,7 +198,7 @@ export async function ensureComptesTresorerieCles(creePar?: string | null) {
       `INSERT INTO comptes (
          numero, libelle, classe, type_compte, sens_solde, cree_par,
          referentiel, autorise_saisie, compte_systeme, actif, devise
-       ) VALUES ($1, $2, $3, $4, $5, $6, 'SYCEBNL', TRUE, TRUE, TRUE, 'CDF')
+       ) VALUES ($1, $2, $3, $4, $5, $6, 'SYCEBNL', TRUE, TRUE, TRUE, CASE WHEN $3 = 5 THEN NULL ELSE 'CDF' END)
        ON CONFLICT (livre, numero) DO UPDATE SET
          actif = TRUE,
          autorise_saisie = CASE
@@ -220,12 +218,7 @@ export async function ensureComptesTresorerieCles(creePar?: string | null) {
       ]
     );
   }
-  await query(
-    `UPDATE comptes
-     SET libelle = 'Caisse', type_compte = 'actif', sens_solde = 'debiteur',
-         classe = 5, actif = TRUE, autorise_saisie = TRUE, modifie_le = NOW()
-     WHERE numero = '531000'`
-  );
+  await assurerComptesOfficielsRemplacement();
 }
 
 export async function exerciceOuvertId(): Promise<string | null> {

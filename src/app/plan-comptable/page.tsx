@@ -3,6 +3,7 @@ import { query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { canWriteComptes } from "@/lib/roles";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
+import { assurerComptesOfficielsRemplacement } from "@/lib/sycebnl-plan-ensure";
 import { PlanComptableClient } from "./PlanComptableClient";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function PlanComptablePage() {
   const user = await getCurrentUser();
   await ensureSycebnlSchema();
+  await assurerComptesOfficielsRemplacement();
 
   const res = await query<{
     id: string;
@@ -35,9 +37,9 @@ export default async function PlanComptablePage() {
     <AppFrame>
       <h1>Plan SYCEBNL</h1>
       <p className="page-sub">
-        Référentiel OHADA SYCEBNL — numéro libre. Un numéro de compte porte
-        USD et CDF ; la devise de la ligne décide. Pas de sous-comptes
-        séparés. Le change reste sur la trésorerie.
+        Référentiel OHADA SYCEBNL — arbre de l’Acte uniforme. Un sous-compte
+        peut seulement prolonger un compte officiel. Un numéro de compte porte
+        USD et CDF ; la devise de la ligne décide. Le change reste sur la trésorerie.
       </p>
       <PlanComptableClient
         initial={res.rows}

@@ -518,6 +518,10 @@ export function EcrituresClient({
   }, [comptes, journalCode, porteSaisie]);
   const idCompteNumero = (numero: string) =>
     comptes.find((c) => c.numero === numero)?.id || "";
+  const idPositionUsd = () =>
+    idCompteNumero("478600") || idCompteNumero("478100");
+  const idPositionCdf = () =>
+    idCompteNumero("479700") || idCompteNumero("478200");
   const compteContrepartie =
     comptes.find((c) => c.id === (achatCredit ? compteCreditId : compteReglementId)) || null;
   const paiementSalaire =
@@ -908,8 +912,8 @@ export function EcrituresClient({
     try {
       return buildLignesChange({
         compteTresoId: compteChangeId,
-        compteChangeUsdId: idCompteNumero("478100"),
-        compteChangeCdfId: idCompteNumero("478200"),
+        compteChangeUsdId: idPositionUsd(),
+        compteChangeCdfId: idPositionCdf(),
         compteGainId: idCompteNumero("776000"),
         comptePerteId: idCompteNumero("676000"),
         sens: sensChange,
@@ -980,8 +984,8 @@ export function EcrituresClient({
       return buildLignesReglement({
         compteContrepartieId: compteReglementId,
         compteTresoId: compteTresoReglementId,
-        compteChangeUsdId: idCompteNumero("478100"),
-        compteChangeCdfId: idCompteNumero("478200"),
+        compteChangeUsdId: idPositionUsd(),
+        compteChangeCdfId: idPositionCdf(),
         sens: sensPiece,
         montantObligation: nombreMontantSaisi(montantObligation),
         deviseObligation,
@@ -1071,8 +1075,8 @@ export function EcrituresClient({
       montantCdf: montantCdfAjoute,
       montantUsd: montantUsdAjoute,
       tauxDirectionUsd: Number(tauxDirectionUsd),
-      compteChangeUsdId: idCompteNumero("478100"),
-      compteChangeCdfId: idCompteNumero("478200"),
+      compteChangeUsdId: idPositionUsd(),
+      compteChangeCdfId: idPositionCdf(),
     });
     if (!positions || positions.length === 0) return lignes;
     return [...lignes, ...positions];
@@ -1541,7 +1545,8 @@ export function EcrituresClient({
             .map((l) => comptes.find((c) => c.id === l.compteId))
             .find((c) => c && estCompteTreso(c));
         const journalCompte = journalEnregistrementTreso(
-          compteTreso?.numero || ""
+          compteTreso?.numero || "",
+          compteTreso?.libelle
         );
         if (!journalCompte) {
           setErreur("Choisir la caisse, la banque ou le mobile money.");
@@ -1757,8 +1762,8 @@ export function EcrituresClient({
         try {
           const built = buildLignesChange({
             compteTresoId: compteChangeId,
-            compteChangeUsdId: idCompteNumero("478100"),
-            compteChangeCdfId: idCompteNumero("478200"),
+            compteChangeUsdId: idPositionUsd(),
+            compteChangeCdfId: idPositionCdf(),
             compteGainId: idCompteNumero("776000"),
             comptePerteId: idCompteNumero("676000"),
             sens: sensChange,
@@ -2462,7 +2467,7 @@ export function EcrituresClient({
               <legend>Change USD ↔ CDF</legend>
               <p className="saisie-aide">
                 Conversion dans ce journal : une pièce, trésorerie,
-                positions 478100 / 478200. Taux admin achat / vente.
+                positions 478600 / 479700. Taux admin achat / vente.
               </p>
               <div className="saisie-grid saisie-grid-3">
               <label>
@@ -2902,7 +2907,7 @@ export function EcrituresClient({
               ) : null}
               {changeOuvertAuto ? (
                 <p className="muted" data-testid="change-ouvert-auto">
-                  Change ouvert automatiquement : positions 478100 / 478200 au
+                  Change ouvert automatiquement : positions 478600 / 479700 au
                   taux {paiementSalaire ? "de vente USD" : "direction"}{" "}
                   {paiementSalaire ? tauxVenteUsd : tauxDirectionUsd} FC / 1 USD.
                   {paiementSalaire

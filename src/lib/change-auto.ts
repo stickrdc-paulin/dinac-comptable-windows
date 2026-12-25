@@ -2,7 +2,8 @@
  * Ouverture automatique des positions 478 sur une dépense ou un règlement
  * dont la devise n’est pas celle de la trésorerie ou des fonds projet.
  * Taux admin déjà en vigueur. Pas de conversion silencieuse : chaque devise
- * native reste équilibrée par les lignes 478100 / 478200.
+ * native reste équilibrée par les lignes 478600 / 479700
+ * (les anciennes positions 478100 / 478200 restent reconnues).
  */
 
 import {
@@ -40,7 +41,7 @@ export type LignePieceChange = {
 
 export function estPositionChange(numero: string): boolean {
   const n = String(numero || "");
-  return n === "478100" || n === "478200";
+  return n === "478600" || n === "479700" || n === "478100" || n === "478200";
 }
 
 export function estTresorerieChange(compte: CompteMetaChange): boolean {

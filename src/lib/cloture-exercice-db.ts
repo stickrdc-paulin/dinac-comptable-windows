@@ -1,5 +1,6 @@
 import { query, withAdvisoryLock, withTransaction } from "./db";
 import { ensureSycebnlSchema } from "./ensure-sycebnl-schema";
+import { assurerComptesOfficielsRemplacement } from "./sycebnl-plan-ensure";
 import { runWithLivreBypass } from "./livres-contexte";
 import { createEcritureEquilibree } from "./accounting";
 import { CANAL_JOURNAL } from "./canal-journal";
@@ -587,10 +588,10 @@ async function comptesReevaluation() {
   const res = await query<{ id: string; numero: string }>(
     `SELECT id, numero FROM comptes
      WHERE numero IN ($1, $2, $3) AND actif = TRUE`,
-    [COMPTE_POSITION_CDF, COMPTE_PERTE_CHANGE, COMPTE_GAIN_CHANGE]
+    [COMPTE_POSITION_CDF, "478200", COMPTE_PERTE_CHANGE, COMPTE_GAIN_CHANGE]
   );
   const byNum = new Map(res.rows.map((c) => [c.numero, c.id]));
-  const position = byNum.get(COMPTE_POSITION_CDF);
+  const position = byNum.get(COMPTE_POSITION_CDF) || byNum.get("478200");
   const perte = byNum.get(COMPTE_PERTE_CHANGE);
   const gain = byNum.get(COMPTE_GAIN_CHANGE);
   if (!position || !perte || !gain) throw new Error("COMPTES_REEVAL_MANQUANTS");
@@ -607,6 +608,7 @@ export async function enregistrerReevaluationDevises(opts: {
   exerciceCode?: string | null;
 }): Promise<EtatClotureExercice> {
   await ensureSycebnlSchema();
+  await assurerComptesOfficielsRemplacement();
   const apercu = await lireEtatClotureExercice(opts.exerciceCode);
   if (!apercu.exercice) throw new Error("AUCUN_EXERCICE");
   if (apercu.exercice.cloture) throw new Error("EXERCICE_DEJA_CLOTURE");

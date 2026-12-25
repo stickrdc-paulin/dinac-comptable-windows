@@ -92,7 +92,7 @@ test("modèle d’écriture : charges, dettes, net, sans poster", () => {
   const debit = lignes.reduce((s, l) => s + l.debit, 0);
   const credit = lignes.reduce((s, l) => s + l.credit, 0);
   assert.equal(Math.round(debit * 100), Math.round(credit * 100));
-  assert.ok(lignes.some((l) => l.compte === "421000" && l.credit === 920));
+  assert.ok(lignes.some((l) => l.compte === "422000" && l.credit === 920));
 });
 
 test("modèle d’écriture avec acompte reste équilibré", () => {

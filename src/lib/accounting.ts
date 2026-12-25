@@ -51,6 +51,19 @@ import {
   isCompteTresoMultiDevise,
 } from "./compte-hierarchie";
 import { resolveComptePourDevise } from "./compte-hierarchie-db";
+import {
+  COMPTE_POSITION_CDF,
+  COMPTE_POSITION_CDF_LEGACY,
+  COMPTE_POSITION_USD,
+  COMPTE_POSITION_USD_LEGACY,
+  compteDansArbreOfficiel,
+  correspondanceCompteEcarte,
+  estPositionChangeOfficielleOuLegacy,
+} from "./sycebnl-plan-lock";
+import {
+  assurerComptesOfficielsRemplacement,
+  resoudreCompteNouvelleSaisie,
+} from "./sycebnl-plan-ensure";
 import { pieceReevaluation } from "./cloture-exercice";
 import {
   COMPTE_FONDS_ADMIN,
@@ -146,6 +159,11 @@ export async function createEcritureEquilibree(input: {
   reevaluationDevises?: boolean;
   /** Pièces de clôture de projet : période encore contrôlée, projet pas encore marqué clos. */
   clotureProjet?: boolean;
+  /**
+   * Extourne, reports et réévaluation : conserver les comptes historiques
+   * déjà postés, sans les reporter vers le compte officiel.
+   */
+  conserverComptesHistoriques?: boolean;
   /**
    * Pièce système hors exécution budgétaire : reports, réévaluation,
    * clôture, quote-part, écart de lettrage sans ligne unique.
@@ -278,12 +296,17 @@ export async function createEcritureEquilibree(input: {
     }
 
     let lignesSource = input.lignes;
+    await assurerComptesOfficielsRemplacement(q);
     const ids478Auto = await q<{ id: string; numero: string }>(
       `SELECT id, numero FROM comptes
-       WHERE numero IN ('478100', '478200') AND actif = TRUE`
+       WHERE numero IN ('478600', '479700', '478100', '478200') AND actif = TRUE`
     );
-    const id478100Auto = ids478Auto.rows.find((c) => c.numero === "478100")?.id;
-    const id478200Auto = ids478Auto.rows.find((c) => c.numero === "478200")?.id;
+    const id478100Auto =
+      ids478Auto.rows.find((c) => c.numero === COMPTE_POSITION_USD)?.id ||
+      ids478Auto.rows.find((c) => c.numero === COMPTE_POSITION_USD_LEGACY)?.id;
+    const id478200Auto =
+      ids478Auto.rows.find((c) => c.numero === COMPTE_POSITION_CDF)?.id ||
+      ids478Auto.rows.find((c) => c.numero === COMPTE_POSITION_CDF_LEGACY)?.id;
 
     async function soldesTresoCompte(compteId: string) {
       const soldes = await q<{ devise: string; solde: string }>(
@@ -468,6 +491,29 @@ export async function createEcritureEquilibree(input: {
       }
     }
 
+    const conserverHistorique =
+      Boolean(input.conserverComptesHistoriques) ||
+      Boolean(input.reportsAnouveau) ||
+      Boolean(input.reevaluationDevises);
+    if (!conserverHistorique) {
+      for (let i = 0; i < lignesResolues.length; i += 1) {
+        const peek = await q<{
+          id: string;
+          numero: string;
+          libelle: string;
+        }>(`SELECT id, numero, libelle FROM comptes WHERE id = $1`, [
+          lignesResolues[i].compteId,
+        ]);
+        const raw = peek.rows[0];
+        if (!raw) throw new Error("COMPTE_HORS_PLAN");
+        const officiel = await resoudreCompteNouvelleSaisie(raw, q);
+        if (!officiel) throw new Error("COMPTE_OFFICIEL_MANQUANT");
+        if (officiel.id !== raw.id) {
+          lignesResolues[i] = { ...lignesResolues[i], compteId: officiel.id };
+        }
+      }
+    }
+
     let compteIds = [...new Set(lignesResolues.map((l) => l.compteId))];
     let comptesRes = await q<{
       id: string;
@@ -505,6 +551,12 @@ export async function createEcritureEquilibree(input: {
         Number(c.classe) > 7
       ) {
         throw new Error(`COMPTE_HORS_BILAN:${c.numero}`);
+      }
+      if (!conserverHistorique) {
+        const ecart = correspondanceCompteEcarte(c);
+        if (ecart || !compteDansArbreOfficiel(c.numero)) {
+          throw new Error("COMPTE_HORS_ARBRE");
+        }
       }
     }
     // Taux admin uniquement : jamais le taux libre saisi côté client.
@@ -686,7 +738,14 @@ export async function createEcritureEquilibree(input: {
       if (!(devises.has("CDF") && devises.has("USD"))) {
         throw new Error("CHANGE_DEVISES_REQUISES");
       }
-      const numerosOk = new Set(["478100", "478200", "676000", "776000"]);
+      const numerosOk = new Set([
+        "478600",
+        "479700",
+        "478100",
+        "478200",
+        "676000",
+        "776000",
+      ]);
       let lignesTreso = 0;
       for (const l of lignesEnrichies) {
         const c = comptesById.get(l.compteId);
@@ -716,7 +775,7 @@ export async function createEcritureEquilibree(input: {
           throw new Error("REGLEMENT_SANS_776");
         }
         if (isCompteTresoMultiDevise(c)) lignesTreso += 1;
-        if (c.numero === "478100" || c.numero === "478200") a478 += 1;
+        if (estPositionChangeOfficielleOuLegacy(c.numero)) a478 += 1;
       }
       if (lignesTreso < 1) throw new Error("REGLEMENT_TRESORERIE_REQUISE");
       if (devises.has("CDF") && devises.has("USD") && a478 < 2) {

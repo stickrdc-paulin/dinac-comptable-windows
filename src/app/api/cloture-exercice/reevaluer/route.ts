@@ -15,7 +15,7 @@ function messageErreur(code: string) {
     CONFIRMATION_REEVAL:
       "Pour réévaluer les devises, recopiez exactement la phrase demandée.",
     COMPTES_REEVAL_MANQUANTS:
-      "Comptes 478200, 676000 ou 776000 absents du plan.",
+      "Comptes 479700, 676000 ou 776000 absents du plan.",
     AXE_PROJET_REQUIS: "Axe projet obligatoire sur chaque écriture.",
     TAUX_MANQUANT: "Taux d’achat USD manquant.",
   };

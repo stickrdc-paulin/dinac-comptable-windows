@@ -592,14 +592,14 @@ export function modeleEcriturePaie(opts: {
   const acomptes = Math.max(0, opts.acomptes || 0);
   const lignes: LigneModelePaie[] = [
     {
-      compte: "641000",
+      compte: "661000",
       libelle: "Rémunérations du personnel (brut)",
       debit: roundMoney(opts.brut),
       credit: 0,
       devise: d,
     },
     {
-      compte: "641000",
+      compte: "661000",
       libelle: "Charges patronales CNSS, INPP, ONEM",
       debit: roundMoney(opts.cnssEmployeur + opts.inpp + opts.onem),
       credit: 0,
@@ -634,7 +634,7 @@ export function modeleEcriturePaie(opts: {
       devise: d,
     },
     {
-      compte: "421000",
+      compte: "422000",
       libelle: "Personnel — rémunérations dues (net)",
       debit: 0,
       credit: roundMoney(opts.net),
@@ -643,7 +643,7 @@ export function modeleEcriturePaie(opts: {
   ];
   if (acomptes > 0.009) {
     lignes.push({
-      compte: "421000",
+      compte: "422000",
       libelle: "Acomptes déjà versés",
       debit: 0,
       credit: roundMoney(acomptes),

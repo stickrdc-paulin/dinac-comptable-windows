@@ -29,7 +29,7 @@ test("une pièce de salaire sans projet se reconnaît à la trésorerie et au 64
     pieceSalaireOrganisation({
       axeProjetId: null,
       lignes: [
-        { numero: "641000", classe: 6 },
+        { numero: "661000", classe: 6 },
         { numero: "521000", classe: 5 },
       ],
     }),
@@ -39,7 +39,7 @@ test("une pièce de salaire sans projet se reconnaît à la trésorerie et au 64
     pieceSalaireOrganisation({
       axeProjetId: "p1",
       lignes: [
-        { numero: "641000", classe: 6 },
+        { numero: "661000", classe: 6 },
         { numero: "521000", classe: 5 },
       ],
     }),

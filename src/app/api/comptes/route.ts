@@ -6,6 +6,8 @@ import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { parseDeviseCompte } from "@/lib/currency";
 import { numerosSousComptesSuggeres } from "@/lib/compte-hierarchie";
 import { numeroLibre } from "@/lib/compte-hierarchie-db";
+import { validerCompteArbreOfficiel } from "@/lib/sycebnl-plan-lock";
+import { assurerComptesOfficielsRemplacement } from "@/lib/sycebnl-plan-ensure";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -13,6 +15,7 @@ export async function GET() {
     return NextResponse.json({ erreur: "Non authentifié." }, { status: 401 });
   }
   await ensureSycebnlSchema();
+  await assurerComptesOfficielsRemplacement();
   const res = await query(
     `SELECT id, numero, libelle, classe, type_compte, sens_solde, actif,
             devise, parent_id,
@@ -53,6 +56,10 @@ export async function POST(req: Request) {
 
   if (!numero || !libelle || !classe || !typeCompte || !sensSolde) {
     return NextResponse.json({ erreur: "Champs incomplets." }, { status: 400 });
+  }
+  const arbre = validerCompteArbreOfficiel({ numero, classe });
+  if (!arbre.ok) {
+    return NextResponse.json({ erreur: arbre.erreur }, { status: 400 });
   }
 
   try {
@@ -109,6 +116,14 @@ export async function POST(req: Request) {
           },
           { status: 400 }
         );
+      }
+      const arbreCdf = validerCompteArbreOfficiel({ numero: numCdf, classe });
+      const arbreUsd = validerCompteArbreOfficiel({ numero: numUsd, classe });
+      if (!arbreCdf.ok) {
+        return NextResponse.json({ erreur: arbreCdf.erreur }, { status: 400 });
+      }
+      if (!arbreUsd.ok) {
+        return NextResponse.json({ erreur: arbreUsd.erreur }, { status: 400 });
       }
 
       const created = await withTransaction(async (q) => {

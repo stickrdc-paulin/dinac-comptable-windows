@@ -13,6 +13,7 @@ const fs = require("node:fs");
 const { randomUUID } = require("node:crypto");
 const { createLocalStore } = require("./local-store.cjs");
 const roles = require("./roles.cjs");
+const planLock = require("./sycebnl/plan-lock.cjs");
 const { autoUpdater } = require("electron-updater");
 
 const isDev = !app.isPackaged;
@@ -1232,6 +1233,8 @@ ipcMain.handle("comptes:createLocal", (_e, payload) => {
   if (!numero || !libelle || !classe || !type_compte || !sens_solde) {
     throw new Error("Champs incomplets pour le nouveau compte.");
   }
+  const arbre = planLock.validerCompteArbreOfficiel({ numero, classe });
+  if (!arbre.ok) throw new Error(arbre.erreur);
   const existing = store.loadEntity("comptes");
   if (
     existing.some(

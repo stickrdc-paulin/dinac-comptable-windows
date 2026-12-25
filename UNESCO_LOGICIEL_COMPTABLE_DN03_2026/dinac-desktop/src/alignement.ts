@@ -152,9 +152,9 @@ export function journalPorteOuvert(
 
 export function journalEnregistrementTreso(numeroCompte: string): "BQ" | "CA" | "MM" | null {
   const n = String(numeroCompte || "");
-  if (n.startsWith("52")) return "BQ";
-  if (n.startsWith("53")) return "CA";
-  if (n.startsWith("57")) return "MM";
+  if (n.startsWith("52") || n.startsWith("54")) return "BQ";
+  if (n.startsWith("55")) return "MM";
+  if (n.startsWith("57") || n.startsWith("53")) return "CA";
   return null;
 }
 
@@ -207,7 +207,7 @@ export function compteAutorisePorte(
   const n = String(compte.numero || "");
   const classe = Number(compte.classe || n[0] || 0);
   if (classe === 5) return /^(52|53|57)/.test(n);
-  if (n === "478100" || n === "478200" || n === "676000" || n === "776000" || /^702/.test(n)) return false;
+  if (n === "478600" || n === "479700" || n === "478100" || n === "478200" || n === "676000" || n === "776000" || /^702/.test(n)) return false;
   if (p === "ENTREE") return classe === 1 || classe === 4 || classe === 7;
   return classe === 1 || classe === 4 || classe === 6;
 }
