@@ -1,5 +1,5 @@
 /**
- * Smoke headless R2–R4 contre l’API live + pack jour local (sans GUI Electron).
+ * Smoke headless R2–R4 contre l’API locale + pack jour local (sans GUI Electron).
  * Usage: node scripts/smoke-local.mjs
  */
 import fs from "node:fs";
@@ -7,9 +7,9 @@ import path from "node:path";
 import os from "node:os";
 import { randomUUID } from "node:crypto";
 
-const API = process.env.DINAC_API_URL || "https://dinac.stickrdc.cd";
+const API = process.env.DINAC_API_URL || "http://127.0.0.1:3000";
 const LOGIN = process.env.DINAC_LOGIN || "admin";
-const PASS = process.env.DINAC_PASSWORD || "DinacProdTmp2026!";
+const PASS = process.env.DINAC_PASSWORD || "DinacAdmin2026!";
 const outDir = path.join(os.tmpdir(), `dinac-smoke-${Date.now()}`);
 fs.mkdirSync(outDir, { recursive: true });
 

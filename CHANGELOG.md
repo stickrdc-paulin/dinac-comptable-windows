@@ -13,6 +13,10 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.146 — 25 déc. 2026
+- Un avenant d’essai peut être proposé dans le livre d’exercice. L’engagement de la ligne reste visible, en USD puis en CDF.
+- Web. Part de la 0.1.145. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les essais restent dans le livre d’exercice local.
+
 ### 0.1.145 — 25 déc. 2026
 - Le login démo réaffiche les logins et les mots de passe du seed local. Aucun mot de passe du live n’est montré.
 - L’API locale accepte l’origine Android Vite `127.0.0.1`.
@@ -860,6 +864,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.116 — 25 déc. 2026
+- Le smoke local n’utilise plus un mot de passe live par défaut. Il parle au serveur local.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.115 — 25 déc. 2026
 - Le login démo réaffiche les logins et les mots de passe du seed local. Aucun mot de passe du live n’est montré.
 - Le tableau de bord compte les écritures qui ont une pièce, un fichier ou un motif d’absence.
@@ -1056,6 +1064,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.116 — 25 déc. 2026
+- Le smoke Android n’utilise plus un mot de passe live par défaut. Il parle au serveur local.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.115 — 25 déc. 2026
 - Le login démo réaffiche les logins et les mots de passe du seed local. Aucun mot de passe du live n’est montré.
