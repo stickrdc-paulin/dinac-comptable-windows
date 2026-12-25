@@ -66,7 +66,7 @@ describe("plafond fonds projet natif", () => {
     assert.equal(impact.prj.deltaUtilisesUsd, 0);
   });
 
-  it("accepte la même dépense quand le change ouvre les 478 et que l’USD décaissé suffit", () => {
+  it("accepte la même dépense quand le change sort l’USD et que l’USD décaissé suffit", () => {
     const { montantUsd, residuCdf } = usdPourCouvrirCdf(230000, 2300);
     const ouvert = ouvrirChangeSurPiece({
       lignes: [
@@ -84,11 +84,11 @@ describe("plafond fonds projet natif", () => {
     });
     assert.equal(ouvert.ouvert, true);
     assert.equal(
-      ouvert.lignes.some((l) => l.compteId === "478100"),
-      true
+      ouvert.lignes.some((l) => l.compteId === "478100" || l.compteId === "478200"),
+      false
     );
     assert.equal(
-      ouvert.lignes.some((l) => l.compteId === "478200"),
+      ouvert.lignes.some((l) => l.compteId === "521" && l.devise === "USD"),
       true
     );
     const impact = impactPieceFondsProjet(ouvert.lignes, comptesImpact, "prj");

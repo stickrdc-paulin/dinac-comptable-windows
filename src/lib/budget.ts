@@ -85,7 +85,7 @@ const SEED_LIGNES = [
   },
   {
     code: "ARES",
-    libelle: "Autres ressources / produits accessoires (707)",
+    libelle: "Produits accessoires (707)",
     compte_prefixe: "707",
     montant: 0,
   },

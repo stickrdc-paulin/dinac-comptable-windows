@@ -14,8 +14,8 @@ import {
   montantChampSaisie,
   nombreMontantSaisi,
   soldeApresLignes,
+  isBalancedContrevaleurCdf,
   isBalancedNatifParDevise,
-  lignesPositionsChangeReglement,
   normalizeDevise,
   roundMoney,
   usdPourCouvrirCdf,
@@ -512,14 +512,12 @@ export function EcrituresClient({
   const comptesTreso = useMemo(() => {
     const classe5 = comptes.filter((c) => Number(c.classe) === 5);
     if (porteSaisie === "ENTREE" || porteSaisie === "SORTIE") {
-      return classe5.filter((c) => /^(52|53|57)/.test(String(c.numero || "")));
+      return classe5.filter((c) => /^(52|53|55|57)/.test(String(c.numero || "")));
     }
     return filtrerTresoJournal(classe5, journalCode);
   }, [comptes, journalCode, porteSaisie]);
   const idCompteNumero = (numero: string) =>
     comptes.find((c) => c.numero === numero)?.id || "";
-  const idPositionUsd = () => idCompteNumero("478100");
-  const idPositionCdf = () => idCompteNumero("478200");
   const compteContrepartie =
     comptes.find((c) => c.id === (achatCredit ? compteCreditId : compteReglementId)) || null;
   const paiementSalaire =
@@ -910,8 +908,6 @@ export function EcrituresClient({
     try {
       return buildLignesChange({
         compteTresoId: compteChangeId,
-        compteChangeUsdId: idPositionUsd(),
-        compteChangeCdfId: idPositionCdf(),
         compteGainId: idCompteNumero("776000"),
         comptePerteId: idCompteNumero("676000"),
         sens: sensChange,
@@ -982,8 +978,6 @@ export function EcrituresClient({
       return buildLignesReglement({
         compteContrepartieId: compteReglementId,
         compteTresoId: compteTresoReglementId,
-        compteChangeUsdId: idPositionUsd(),
-        compteChangeCdfId: idPositionCdf(),
         sens: sensPiece,
         montantObligation: nombreMontantSaisi(montantObligation),
         deviseObligation,
@@ -1052,32 +1046,7 @@ export function EcrituresClient({
         : Number(montantTresoReglement),
       beneficiairesAjoutes
     );
-    const montantContreAjoute = beneficiairesAjoutes.reduce(
-      (s, x) => s + (x.compteId && x.montant > 0.009 ? x.montant : 0),
-      0
-    );
-    const montantCdfAjoute = sourcesAjoutees.reduce(
-      (s, x) =>
-        s + (x.compteId && x.devise === "CDF" && x.montant > 0.009 ? x.montant : 0),
-      0
-    );
-    const montantUsdAjoute = sourcesAjoutees.reduce(
-      (s, x) =>
-        s + (x.compteId && x.devise === "USD" && x.montant > 0.009 ? x.montant : 0),
-      0
-    );
-    const positions = lignesPositionsChangeReglement({
-      sens: sensPiece,
-      montantObligation: montantContreAjoute,
-      deviseObligation: deviseBeneficiaire,
-      montantCdf: montantCdfAjoute,
-      montantUsd: montantUsdAjoute,
-      tauxDirectionUsd: Number(tauxDirectionUsd),
-      compteChangeUsdId: idPositionUsd(),
-      compteChangeCdfId: idPositionCdf(),
-    });
-    if (!positions || positions.length === 0) return lignes;
-    return [...lignes, ...positions];
+    return lignes;
   }, [
     previewReglement,
     reglementEtendu,
@@ -1274,6 +1243,12 @@ export function EcrituresClient({
     if (modeSaisie === "reglement") {
       if (!previewReglement || !lignesReglementEffectives) return false;
       if (!reglementEtendu) return true;
+      const devises = new Set(
+        lignesReglementEffectives.map((l) => normalizeDevise(l.devise || "CDF"))
+      );
+      if (devises.has("CDF") && devises.has("USD")) {
+        return isBalancedContrevaleurCdf(lignesReglementEffectives);
+      }
       return isBalancedNatifParDevise(
         lignesReglementEffectives.map((l) => ({
           debit: l.debit,
@@ -1760,8 +1735,6 @@ export function EcrituresClient({
         try {
           const built = buildLignesChange({
             compteTresoId: compteChangeId,
-            compteChangeUsdId: idPositionUsd(),
-            compteChangeCdfId: idPositionCdf(),
             compteGainId: idCompteNumero("776000"),
             comptePerteId: idCompteNumero("676000"),
             sens: sensChange,
@@ -1953,9 +1926,8 @@ export function EcrituresClient({
                 (investissements) et <strong>462000</strong> à{" "}
                 <strong>464000</strong> (administration) ; à l’emploi des
                 charges, <strong>462 → 702</strong>. Les autres ressources
-                sont des produits selon leur nature. <strong>701000</strong>{" "}
-                est le compte des cotisations, <strong>751000</strong> celui
-                des profits sur créances.
+                sont des produits selon leur nature. <strong>701000</strong> et{" "}
+                <strong>751000</strong> ne reçoivent plus de fonds.
               </p>
             </details>
           </div>
@@ -2465,8 +2437,8 @@ export function EcrituresClient({
             >
               <legend>Change USD ↔ CDF</legend>
               <p className="saisie-aide">
-                Conversion dans ce journal : une pièce, trésorerie,
-                positions 478100 / 478200. Taux admin achat / vente.
+                Conversion dans ce journal : une pièce, trésorerie
+                et, s’il y a un écart de cours, 676 ou 776. Taux admin achat / vente.
               </p>
               <div className="saisie-grid saisie-grid-3">
               <label>
@@ -2906,7 +2878,7 @@ export function EcrituresClient({
               ) : null}
               {changeOuvertAuto ? (
                 <p className="muted" data-testid="change-ouvert-auto">
-                  Change ouvert automatiquement : positions 478100 / 478200 au
+                  Change ouvert automatiquement : la trésorerie sort dans l’autre devise au
                   taux {paiementSalaire ? "de vente USD" : "direction"}{" "}
                   {paiementSalaire ? tauxVenteUsd : tauxDirectionUsd} FC / 1 USD.
                   {paiementSalaire

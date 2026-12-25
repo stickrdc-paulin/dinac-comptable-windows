@@ -41,9 +41,7 @@ export const COMPTE_CAISSE_OFFICIEL = "571000";
 export const COMPTE_CAISSE_SUBSTITUTION = "571100";
 export const COMPTE_MOBILE_OFFICIEL = "552000";
 export const COMPTE_BANQUE_OFFICIEL = "521000";
-/** Positions techniques DINAC. L’annexe ne définit aucun compte de position de change. */
-export const COMPTE_POSITION_USD = "478100";
-export const COMPTE_POSITION_CDF = "478200";
+/** Anciennes positions DINAC, conservées seulement pour lire les pièces déjà postées. */
 export const COMPTE_POSITION_USD_LEGACY = "478100";
 export const COMPTE_POSITION_CDF_LEGACY = "478200";
 
@@ -125,12 +123,7 @@ export function validerCompteArbreOfficiel(input: {
 
 export function estPositionChangeOfficielleOuLegacy(numero: string): boolean {
   const n = digits(numero);
-  return (
-    n === COMPTE_POSITION_USD ||
-    n === COMPTE_POSITION_CDF ||
-    n === COMPTE_POSITION_USD_LEGACY ||
-    n === COMPTE_POSITION_CDF_LEGACY
-  );
+  return n === COMPTE_POSITION_USD_LEGACY || n === COMPTE_POSITION_CDF_LEGACY;
 }
 
 type EcartSens = {
@@ -206,17 +199,29 @@ const ECARTS_SENS: EcartSens[] = [
   },
   {
     numero: "701000",
-    testLibelle: (l) => /subvention|legacy|migrer/.test(l) || l.length === 0,
     officiel: "",
     motif:
-      "701 = Cotisations des adhérents. Un projet de développement crédite 162 à 164 pour les fonds affectés aux investissements et 462 à 464 pour les fonds d’administration. 462 seul n’est pas le compte des subventions. Une subvention d’exploitation hors fonds de projet va au compte 71.",
+      "701 = Cotisations des adhérents. Un projet de développement crédite 162 à 164 pour les fonds affectés aux investissements et 462 à 464 pour les fonds d’administration. 701000 ne reçoit plus de fonds.",
   },
   {
     numero: "751000",
-    testLibelle: (l) => /autre|ressource|legacy|preferer/.test(l) || l.length === 0,
     officiel: "",
     motif:
-      "751 = Profits sur créances Adhérents, clients-usagers, et autres débiteurs. L’annexe ne définit pas de compte « autres ressources » : les autres ressources sont comptabilisées en produits selon leur nature. 707 = Produits accessoires ne remplit pas ce rôle.",
+      "751 = Profits sur créances Adhérents, clients-usagers, et autres débiteurs. 751000 ne reçoit plus de fonds. Les autres ressources sont comptabilisées en produits selon leur nature.",
+  },
+  {
+    numero: "478100",
+    testLibelle: (l) => /position|change/.test(l) || l.length === 0,
+    officiel: "",
+    motif:
+      "478100 a servi de position de change USD. L’annexe définit 4781 comme diminution des créances d’exploitation. Le change se fait sur la trésorerie, et l’écart de cours va en 676 ou 776. Aucun compte de position n’est utilisé.",
+  },
+  {
+    numero: "478200",
+    testLibelle: (l) => /position|change/.test(l) || l.length === 0,
+    officiel: "",
+    motif:
+      "478200 a servi de position de change CDF. L’annexe définit 4782 comme diminution des créances financières. Le change se fait sur la trésorerie, et l’écart de cours va en 676 ou 776. Aucun compte de position n’est utilisé.",
   },
   {
     numero: "166000",

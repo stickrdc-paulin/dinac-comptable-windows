@@ -141,7 +141,7 @@ export function refusAchatCredit(
   for (const ligne of utiles) {
     const compte = comptes.find((c) => c.id === ligne.compteId);
     const numero = String(compte?.numero || "");
-    if (/^(52|53|57)/.test(numero) || Number(compte?.classe || 0) === 5) {
+    if (/^(52|53|55|57)/.test(numero) || Number(compte?.classe || 0) === 5) {
       return MSG_ACHAT_CREDIT;
     }
   }

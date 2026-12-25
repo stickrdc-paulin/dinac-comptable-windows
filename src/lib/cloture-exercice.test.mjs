@@ -239,7 +239,6 @@ test("réévaluation : solde USD inchangé, écart seulement en CDF", () => {
   assert.equal(reeval.aEnregistrer, true);
   const piece = lignesEcritureReevaluation({
     lignes: reeval.lignes,
-    comptePositionId: "pos",
     comptePerteId: "perte",
     compteGainId: "gain",
   });
@@ -252,6 +251,14 @@ test("réévaluation : solde USD inchangé, écart seulement en CDF", () => {
   const credit = piece.reduce((n, l) => n + l.credit, 0);
   assert.equal(debit, 100000);
   assert.equal(credit, 100000);
+  assert.equal(
+    piece.some((l) => l.compteId === reeval.lignes[0].compteId),
+    true
+  );
+  assert.equal(
+    piece.some((l) => l.compteId === "gain"),
+    true
+  );
 });
 
 test("phrase de report vers un exercice déjà ouvert", () => {

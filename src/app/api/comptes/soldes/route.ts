@@ -48,6 +48,10 @@ export async function GET() {
      LEFT JOIN ecritures e
        ON e.id = l.ecriture_id
       AND ($1::uuid IS NULL OR e.exercice_id = $1)
+      AND (
+        c.classe <> 5
+        OR COALESCE(e.piece, '') NOT LIKE 'REEVAL-%'
+      )
      WHERE c.actif = TRUE
        AND COALESCE(c.autorise_saisie, TRUE) = TRUE
      GROUP BY c.id, c.numero, c.libelle, c.classe, c.sens_solde,

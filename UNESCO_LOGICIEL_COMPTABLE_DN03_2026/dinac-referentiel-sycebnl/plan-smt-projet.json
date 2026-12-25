@@ -3,9 +3,9 @@
   "regime": "smt",
   "type_entite": "projet_developpement",
   "norme": "OHADA SYCEBNL",
-  "version": "1.2.0-acte-uniforme",
+  "version": "1.3.0-acte-uniforme",
   "statut": "legal_applicable",
-  "notes": "Plan seed DINAC aligné sur l’annexe de l’Acte uniforme SYCEBNL. L’Acte uniforme fait foi. Un sous-compte peut prolonger un compte officiel. Caisse 571, banque 521 et mobile money 552 portent chacun CDF et USD sur le même numéro.",
+  "notes": "Plan seed DINAC aligné sur l’annexe de l’Acte uniforme SYCEBNL. L’Acte uniforme fait foi. Un sous-compte peut prolonger un compte officiel. Caisse 571, banque 521 et mobile money 552 portent chacun CDF et USD sur le même numéro. Les réceptions de fonds d’un projet vont en 162 à 164 ou 462 à 464 selon la destination. Le change se fait sur la trésorerie ; l’écart de cours va en 676 ou 776.",
   "comptes": [
     {
       "numero": "101000",
@@ -146,22 +146,6 @@
     {
       "numero": "471000",
       "libelle": "Débiteurs et créditeurs divers",
-      "classe": 4,
-      "type_compte": "passif",
-      "sens_solde": "crediteur",
-      "autorise_saisie": true
-    },
-    {
-      "numero": "478100",
-      "libelle": "Position de change — USD",
-      "classe": 4,
-      "type_compte": "actif",
-      "sens_solde": "debiteur",
-      "autorise_saisie": true
-    },
-    {
-      "numero": "478200",
-      "libelle": "Position de change — CDF",
       "classe": 4,
       "type_compte": "passif",
       "sens_solde": "crediteur",

@@ -326,19 +326,16 @@ export type LigneChange = {
 };
 
 /**
- * Une conversion = **une seule pièce**, 4 lignes de base (pas 4 écritures) :
- * 1. sortie trésorerie devise cédée
- * 2. entrée trésorerie devise reçue
- * 3. position de change USD (478100) — équilibre natif USD
- * 4. position de change CDF (478200) — équilibre natif CDF
- * Si le taux de vente crée un écart vs la contrevaleur d’achat, une 5ᵉ ligne
- * dans la **même** pièce : gain 776000 ou perte 676000.
- * USD → CDF : taux d’achat admin ; CDF → USD : taux de vente admin.
+ * Conversion officielle SYSCOHADA, chapitre 22, reprise par l’Acte uniforme :
+ * la trésorerie cède une devise et reçoit l’autre, au cours du jour.
+ * L’écart entre le cours de vente et la contrevaleur d’achat va en
+ * 676 Pertes de change financières ou 776 Gains de change financiers.
+ * Les quantités natives USD et CDF de la trésorerie restent celles réellement échangées.
+ * La pièce s’équilibre en unité monétaire légale (contrevaleur CDF).
+ * Aucun compte de position n’est utilisé : l’annexe n’en définit pas.
  */
 export function buildLignesChange(opts: {
   compteTresoId: string;
-  compteChangeUsdId: string;
-  compteChangeCdfId: string;
   compteGainId: string;
   comptePerteId: string;
   sens: SensChange;
@@ -354,13 +351,7 @@ export function buildLignesChange(opts: {
   ecartCdf: number;
   tauxApplique: number;
 } {
-  if (
-    !opts.compteTresoId ||
-    !opts.compteChangeUsdId ||
-    !opts.compteChangeCdfId ||
-    !opts.compteGainId ||
-    !opts.comptePerteId
-  ) {
+  if (!opts.compteTresoId || !opts.compteGainId || !opts.comptePerteId) {
     throw new Error("COMPTES_CHANGE_MANQUANTS");
   }
   const montantSource = roundMoney(opts.montantSource);
@@ -414,33 +405,27 @@ export function buildLignesChange(opts: {
   if (opts.sens === "USD_VERS_CDF") {
     lignes.push(ligne(opts.compteTresoId, 0, montantUsd, "USD"));
     lignes.push(ligne(opts.compteTresoId, montantCdf, 0, "CDF"));
-    lignes.push(ligne(opts.compteChangeUsdId, montantUsd, 0, "USD"));
-    lignes.push(ligne(opts.compteChangeCdfId, 0, montantCvUsd, "CDF"));
   } else {
     lignes.push(ligne(opts.compteTresoId, 0, montantCdf, "CDF"));
     lignes.push(ligne(opts.compteTresoId, montantUsd, 0, "USD"));
-    lignes.push(ligne(opts.compteChangeUsdId, 0, montantUsd, "USD"));
-    lignes.push(ligne(opts.compteChangeCdfId, montantCvUsd, 0, "CDF"));
   }
 
-  // Écart CDF : contrevaleur USD (taux d’achat) vs CDF réellement échangé.
-  const cdfCredit = roundMoney(
-    lignes.reduce((s, l) => s + (l.devise === "CDF" ? l.credit : 0), 0)
+  const cvDebit = roundMoney(
+    lignes.reduce((s, l) => s + l.debit * l.taux_cdf, 0)
   );
-  const cdfDebit = roundMoney(
-    lignes.reduce((s, l) => s + (l.devise === "CDF" ? l.debit : 0), 0)
+  const cvCredit = roundMoney(
+    lignes.reduce((s, l) => s + l.credit * l.taux_cdf, 0)
   );
-  const ecartCdf = roundMoney(cdfDebit - cdfCredit);
+  const ecartCdf = roundMoney(cvDebit - cvCredit);
   if (Math.abs(ecartCdf) >= 0.005) {
     if (ecartCdf > 0) {
-      // Débit CDF > crédit CDF → gain 776
       lignes.push(ligne(opts.compteGainId, 0, ecartCdf, "CDF"));
     } else {
       lignes.push(ligne(opts.comptePerteId, roundMoney(-ecartCdf), 0, "CDF"));
     }
   }
 
-  if (!isBalancedNatifParDevise(lignes) || !isBalancedContrevaleurCdf(lignes)) {
+  if (!isBalancedContrevaleurCdf(lignes)) {
     throw new Error("ECRITURE_NON_EQUILIBREE");
   }
 
@@ -540,14 +525,12 @@ export function couvertureReglement(opts: {
  * dans l’autre devise, ou mixte CDF+USD — **une seule pièce**.
  *
  * Taux unique fixé par la direction : aucun 776 / 676.
- * Si les devises diffèrent, les positions 478100 / 478200 équilibrent
- * chaque devise native pour que le bilan reste Actif = Passif en CDF et en USD.
+ * Si les devises diffèrent, la pièce s’équilibre en contrevaleur CDF.
+ * Les soldes natifs de trésorerie suivent la devise réellement encaissée ou décaissée.
  */
 export function buildLignesReglement(opts: {
   compteContrepartieId: string;
   compteTresoId: string;
-  compteChangeUsdId: string;
-  compteChangeCdfId: string;
   sens: SensReglement;
   montantObligation: number;
   deviseObligation: DeviseCode;
@@ -645,20 +628,10 @@ export function buildLignesReglement(opts: {
     (opts.deviseObligation === "CDF" && montantUsd === 0) ||
     (opts.deviseObligation === "USD" && montantCdf === 0);
 
-  const positions = lignesPositionsChangeReglement({
-    sens: opts.sens,
-    montantObligation,
-    deviseObligation: opts.deviseObligation,
-    montantCdf,
-    montantUsd,
-    tauxDirectionUsd,
-    compteChangeUsdId: opts.compteChangeUsdId,
-    compteChangeCdfId: opts.compteChangeCdfId,
-  });
-  if (positions === null) throw new Error("COMPTES_CHANGE_MANQUANTS");
-  lignes.push(...positions);
-
-  if (!isBalancedNatifParDevise(lignes) || !isBalancedContrevaleurCdf(lignes)) {
+  if (memeDevise && !isBalancedNatifParDevise(lignes)) {
+    throw new Error("ECRITURE_NON_EQUILIBREE");
+  }
+  if (!isBalancedContrevaleurCdf(lignes)) {
     throw new Error("ECRITURE_NON_EQUILIBREE");
   }
 
@@ -672,76 +645,20 @@ export function buildLignesReglement(opts: {
 }
 
 /**
- * Positions 478 d’un règlement croisé ou mixte.
- * `null` si les comptes 478 manquent alors que les devises diffèrent.
- * Tableau vide si même devise, ou si les montants ne couvrent pas l’obligation.
+ * Ancien équilibrage par positions. L’annexe n’en définit pas :
+ * un règlement croisé s’équilibre en contrevaleur, sans ligne ajoutée.
  */
-export function lignesPositionsChangeReglement(opts: {
+export function lignesPositionsChangeReglement(_opts: {
   sens: SensReglement;
   montantObligation: number;
   deviseObligation: DeviseCode;
   montantCdf: number;
   montantUsd: number;
   tauxDirectionUsd: number;
-  compteChangeUsdId: string;
-  compteChangeCdfId: string;
-}): LigneReglement[] | null {
-  const montantObligation = roundMoney(opts.montantObligation);
-  const montantCdf = roundMoney(opts.montantCdf || 0);
-  const montantUsd = roundMoney(opts.montantUsd || 0);
-  const tauxDirectionUsd = Number(opts.tauxDirectionUsd);
-  if (!(montantObligation > 0) || !(tauxDirectionUsd > 0)) return [];
-  const memeDevise =
-    (opts.deviseObligation === "CDF" && montantUsd === 0) ||
-    (opts.deviseObligation === "USD" && montantCdf === 0);
-  if (memeDevise) return [];
-  if (!opts.compteChangeUsdId || !opts.compteChangeCdfId) return null;
-  const couv = couvertureReglement({
-    montantObligation,
-    deviseObligation: opts.deviseObligation,
-    montantCdf,
-    montantUsd,
-    tauxDirectionUsd,
-  });
-  if (!couv.ok) return [];
-  let cdfViaFx = 0;
-  let usdViaFx = 0;
-  if (opts.deviseObligation === "CDF") {
-    cdfViaFx = roundMoney(montantObligation - montantCdf);
-    usdViaFx = montantUsd;
-  } else {
-    usdViaFx = roundMoney(montantObligation - montantUsd);
-    cdfViaFx = montantCdf;
-  }
-  if (!(cdfViaFx > 0.009) || !(usdViaFx > 0.009)) return [];
-  const paiement = opts.sens === "PAIEMENT";
-  const usdSort =
-    (paiement && opts.deviseObligation === "CDF") ||
-    (!paiement && opts.deviseObligation === "USD");
-  const ligne = (
-    compteId: string,
-    debit: number,
-    credit: number,
-    devise: DeviseCode
-  ): LigneReglement => ({
-    compteId,
-    debit: roundMoney(debit),
-    credit: roundMoney(credit),
-    devise,
-    taux_cdf: tauxVersCdf({ devise, tauxAchatUsd: tauxDirectionUsd }),
-    montant_saisi: montantObligation,
-    devise_saisie: opts.deviseObligation,
-  });
-  if (usdSort) {
-    return [
-      ligne(opts.compteChangeUsdId, usdViaFx, 0, "USD"),
-      ligne(opts.compteChangeCdfId, 0, cdfViaFx, "CDF"),
-    ];
-  }
-  return [
-    ligne(opts.compteChangeUsdId, 0, usdViaFx, "USD"),
-    ligne(opts.compteChangeCdfId, cdfViaFx, 0, "CDF"),
-  ];
+  compteChangeUsdId?: string;
+  compteChangeCdfId?: string;
+}): LigneReglement[] {
+  return [];
 }
 
 export type LigneDisponible = {

@@ -9,7 +9,6 @@ import { getTauxAchatUsd } from "./taux-change";
 import {
   COMPTE_GAIN_CHANGE,
   COMPTE_PERTE_CHANGE,
-  COMPTE_POSITION_CDF,
   COMPTE_RESULTAT_PROJET,
   COMPTE_RESULTAT_REPLI,
   JOURNAL_REEVALUATION,
@@ -587,15 +586,14 @@ export async function ouvrirExerciceSuivantAvecReports(opts: {
 async function comptesReevaluation() {
   const res = await query<{ id: string; numero: string }>(
     `SELECT id, numero FROM comptes
-     WHERE numero IN ($1, $2, $3) AND actif = TRUE`,
-    [COMPTE_POSITION_CDF, "478200", COMPTE_PERTE_CHANGE, COMPTE_GAIN_CHANGE]
+     WHERE numero IN ($1, $2) AND actif = TRUE`,
+    [COMPTE_PERTE_CHANGE, COMPTE_GAIN_CHANGE]
   );
   const byNum = new Map(res.rows.map((c) => [c.numero, c.id]));
-  const position = byNum.get(COMPTE_POSITION_CDF) || byNum.get("478200");
   const perte = byNum.get(COMPTE_PERTE_CHANGE);
   const gain = byNum.get(COMPTE_GAIN_CHANGE);
-  if (!position || !perte || !gain) throw new Error("COMPTES_REEVAL_MANQUANTS");
-  return { position, perte, gain };
+  if (!perte || !gain) throw new Error("COMPTES_REEVAL_MANQUANTS");
+  return { perte, gain };
 }
 
 /**
@@ -627,7 +625,6 @@ export async function enregistrerReevaluationDevises(opts: {
     const comptes = await comptesReevaluation();
     const lignes = lignesEcritureReevaluation({
       lignes: etat.reevaluation.lignes,
-      comptePositionId: comptes.position,
       comptePerteId: comptes.perte,
       compteGainId: comptes.gain,
     });

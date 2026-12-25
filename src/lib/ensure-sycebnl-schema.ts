@@ -234,8 +234,6 @@ BEGIN
     RETURN FALSE;
   END IF;
 
-  -- Même une pièce de change (4 lignes) doit équilibrer chaque devise native.
-
   SELECT
     COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(devise, ''), 'CDF')) <> 'USD' THEN debit ELSE 0 END), 0),
     COALESCE(SUM(CASE WHEN UPPER(COALESCE(NULLIF(devise, ''), 'CDF')) <> 'USD' THEN credit ELSE 0 END), 0),
@@ -244,6 +242,13 @@ BEGIN
     INTO v_d_cdf, v_c_cdf, v_d_usd, v_c_usd
   FROM lignes_ecriture
   WHERE ecriture_id = p_ecriture_id;
+
+  -- Change ou règlement croisé : les deux devises sont présentes.
+  -- L’équilibre est celui de la contrevaleur, déjà contrôlé plus haut.
+  -- Les quantités natives de trésorerie restent celles réellement mouvementées.
+  IF (v_d_cdf > 0 OR v_c_cdf > 0) AND (v_d_usd > 0 OR v_c_usd > 0) THEN
+    RETURN TRUE;
+  END IF;
 
   IF (v_d_cdf > 0 OR v_c_cdf > 0) AND (ABS(v_d_cdf - v_c_cdf) >= 0.005 OR v_d_cdf <= 0) THEN
     RETURN FALSE;
@@ -255,12 +260,6 @@ BEGIN
 END;
 $$;
 
-INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
-SELECT '478100', 'Position de change — USD', 4, 'actif', 'debiteur', 'USD', TRUE, TRUE, TRUE
-WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478100');
-INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
-SELECT '478200', 'Position de change — CDF', 4, 'passif', 'crediteur', 'CDF', TRUE, TRUE, TRUE
-WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '478200');
 INSERT INTO comptes (numero, libelle, classe, type_compte, sens_solde, devise, autorise_saisie, actif, compte_systeme)
 SELECT '676000', 'Pertes de change financières', 6, 'charge', 'debiteur', NULL, TRUE, TRUE, TRUE
 WHERE NOT EXISTS (SELECT 1 FROM comptes WHERE numero = '676000');

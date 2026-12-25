@@ -265,8 +265,8 @@ const FAQ = [
             d’investissement, <strong>462000</strong> à <strong>464000</strong>{" "}
             pour les fonds d’administration ; à l’emploi{" "}
             <strong>462 → 702</strong>. Les autres ressources se comptabilisent
-            en produits selon leur nature. <strong>701000</strong> enregistre
-            les cotisations, <strong>751000</strong> les profits sur créances.
+            en produits selon leur nature. <strong>701000</strong> et{" "}
+            <strong>751000</strong> ne reçoivent plus de fonds.
             Les produits (cl. 7) ne se saisissent <strong>pas au débit</strong>{" "}
             — sinon le solde d’exploitation devient déficitaire.
           </li>
@@ -275,8 +275,8 @@ const FAQ = [
             trésorerie.
           </li>
           <li>
-            Avance logisticien : D <strong>467100</strong> / C caisse ; retour :
-            D charge (+ D caisse si solde rendu) / C 467100 — même saisie
+            Avance logisticien : D <strong>409100</strong> / C caisse ; retour :
+            D charge (+ D caisse si solde rendu) / C 409100 — même saisie
             d&apos;écritures.
           </li>
         </ol>

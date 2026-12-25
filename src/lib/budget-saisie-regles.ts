@@ -485,18 +485,13 @@ const REGLES_CODIFICATION_BUDGET: {
   },
   {
     type: "ressource",
-    prefixe: "701",
+    prefixe: "462",
     mots: ["subvention", "subventions"],
   },
   {
     type: "ressource",
     prefixe: "707",
-    mots: [
-      "produit accessoire",
-      "produits accessoires",
-      "autre ressource",
-      "autres ressources",
-    ],
+    mots: ["produit accessoire", "produits accessoires"],
   },
   {
     type: "ressource",
@@ -539,7 +534,7 @@ function prefixeParDefautBudget(
 ): string | null {
   const defaut = type === "ressource" ? "164" : "651";
   if (prefixeUtilisablePourType(defaut, type, comptes)) return defaut;
-  const secours = type === "ressource" ? "707" : "601";
+  const secours = type === "ressource" ? "462" : "601";
   if (prefixeUtilisablePourType(secours, type, comptes)) return secours;
   if (comptes && comptes.length > 0) {
     for (const compte of comptes) {

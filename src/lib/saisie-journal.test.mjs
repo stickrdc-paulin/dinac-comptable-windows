@@ -478,8 +478,6 @@ test("opération diverse : interne et externe ensemble, sinon refus", () => {
   const changeSeul = [
     { compteId: "bq", numero: "521000", classe: 5, debit: 10, credit: 0 },
     { compteId: "bq", numero: "521000", classe: 5, debit: 0, credit: 10 },
-    { compteId: "p1", numero: "478100", classe: 4, debit: 0, credit: 10 },
-    { compteId: "p2", numero: "478200", classe: 4, debit: 10, credit: 0 },
   ];
   assert.equal(pieceContientOperationExterne(entree), true);
   assert.equal(pieceContientOperationInterne(entree), false);

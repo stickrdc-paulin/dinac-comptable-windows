@@ -1,17 +1,16 @@
 /**
- * Ouverture automatique des positions 478 sur une dépense ou un règlement
+ * Ouverture automatique du change sur une dépense ou un règlement
  * dont la devise n’est pas celle de la trésorerie ou des fonds projet.
- * Taux admin déjà en vigueur. Pas de conversion silencieuse : chaque devise
- * native reste équilibrée par les lignes 478100 / 478200.
- * L’annexe ne définit aucun compte officiel de position de change.
- * 478600 et 479700 restent reconnus s’ils figurent déjà sur une pièce.
+ * Taux admin déjà en vigueur. La trésorerie sort dans la devise réellement
+ * décaissée. La pièce s’équilibre en contrevaleur CDF.
+ * Aucun compte de position n’est ajouté. Les pièces déjà postées qui
+ * portent 478100 / 478200 restent lisibles.
  */
 
 import {
   buildLignesReglement,
   cdfPourCouvrirUsd,
-  isBalancedNatifParDevise,
-  lignesPositionsChangeReglement,
+  isBalancedContrevaleurCdf,
   normalizeDevise,
   roundMoney,
   usdPourCouvrirCdf,
@@ -387,15 +386,14 @@ function recopierMeta(
 }
 
 /**
- * Ajoute les positions 478 si la pièce mélange déjà CDF et USD,
- * ou réécrit le règlement dans l’autre devise lorsque la même devise
- * ne peut pas sortir.
+ * Réécrit le règlement dans l’autre devise lorsque la même devise
+ * ne peut pas sortir. Une pièce déjà mixte s’équilibre en contrevaleur.
  */
 export function ouvrirChangeSurPiece(opts: {
   lignes: LignePieceChange[];
   comptesById: Map<string, CompteMetaChange>;
-  compteChangeUsdId: string;
-  compteChangeCdfId: string;
+  compteChangeUsdId?: string;
+  compteChangeCdfId?: string;
   tauxDirectionUsd: number;
   soldeTresoCdf: number;
   soldeTresoUsd: number;
@@ -403,9 +401,6 @@ export function ouvrirChangeSurPiece(opts: {
   disponibleProjetUsd?: number;
   libelle?: string;
 }): { lignes: LignePieceChange[]; ouvert: boolean } {
-  if (!opts.compteChangeUsdId || !opts.compteChangeCdfId) {
-    return { lignes: opts.lignes, ouvert: false };
-  }
   if (!(Number(opts.tauxDirectionUsd) > 0)) {
     return { lignes: opts.lignes, ouvert: false };
   }
@@ -415,7 +410,7 @@ export function ouvrirChangeSurPiece(opts: {
 
   const detectee = detecterObligationPiece(opts.lignes, opts.comptesById);
   if (!detectee) {
-    return completerPositionsSiMixte(opts);
+    return completerSiMixte(opts);
   }
 
   const memeDevise =
@@ -460,8 +455,6 @@ export function ouvrirChangeSurPiece(opts: {
     const built = buildLignesReglement({
       compteContrepartieId: detectee.compteContrepartieId,
       compteTresoId: detectee.compteTresoId,
-      compteChangeUsdId: opts.compteChangeUsdId,
-      compteChangeCdfId: opts.compteChangeCdfId,
       sens: detectee.sens,
       montantObligation: detectee.montantObligation,
       deviseObligation: detectee.deviseObligation,
@@ -475,15 +468,12 @@ export function ouvrirChangeSurPiece(opts: {
       ouvert: built.mixteOuCroise,
     };
   } catch {
-    return completerPositionsSiMixte(opts);
+    return completerSiMixte(opts);
   }
 }
 
-function completerPositionsSiMixte(opts: {
+function completerSiMixte(opts: {
   lignes: LignePieceChange[];
-  comptesById: Map<string, CompteMetaChange>;
-  compteChangeUsdId: string;
-  compteChangeCdfId: string;
   tauxDirectionUsd: number;
 }): { lignes: LignePieceChange[]; ouvert: boolean } {
   const devises = new Set(
@@ -492,26 +482,17 @@ function completerPositionsSiMixte(opts: {
   if (!(devises.has("CDF") && devises.has("USD"))) {
     return { lignes: opts.lignes, ouvert: false };
   }
-  if (isBalancedNatifParDevise(opts.lignes)) {
-    return { lignes: opts.lignes, ouvert: false };
+  const lignesCv = opts.lignes.map((l) => ({
+    debit: l.debit,
+    credit: l.credit,
+    taux_cdf:
+      l.taux_cdf ||
+      (normalizeDevise(l.devise || "CDF") === "USD"
+        ? Number(opts.tauxDirectionUsd)
+        : 1),
+  }));
+  if (isBalancedContrevaleurCdf(lignesCv)) {
+    return { lignes: opts.lignes, ouvert: true };
   }
-  const detectee = detecterObligationPiece(opts.lignes, opts.comptesById);
-  if (!detectee) return { lignes: opts.lignes, ouvert: false };
-  const positions = lignesPositionsChangeReglement({
-    sens: detectee.sens,
-    montantObligation: detectee.montantObligation,
-    deviseObligation: detectee.deviseObligation,
-    montantCdf: detectee.montantCdf,
-    montantUsd: detectee.montantUsd,
-    tauxDirectionUsd: opts.tauxDirectionUsd,
-    compteChangeUsdId: opts.compteChangeUsdId,
-    compteChangeCdfId: opts.compteChangeCdfId,
-  });
-  if (!positions || positions.length === 0) {
-    return { lignes: opts.lignes, ouvert: false };
-  }
-  return {
-    lignes: [...opts.lignes, ...positions],
-    ouvert: true,
-  };
+  return { lignes: opts.lignes, ouvert: false };
 }

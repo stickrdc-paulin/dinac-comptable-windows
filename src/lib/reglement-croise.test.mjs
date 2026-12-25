@@ -15,8 +15,6 @@ import {
 const ids = {
   compteContrepartieId: "641",
   compteTresoId: "521",
-  compteChangeUsdId: "478100",
-  compteChangeCdfId: "478200",
   tauxDirectionUsd: 2300,
 };
 
@@ -37,7 +35,7 @@ describe("règlement même devise", () => {
 });
 
 describe("règlement croisé salaire / fournisseur", () => {
-  it("salaire CDF payé en USD : 4 lignes, natif + CV, sans 776", () => {
+  it("salaire CDF payé en USD : trésorerie USD, contrevaleur, sans 776 ni position", () => {
     const { montantUsd, residuCdf } = usdPourCouvrirCdf(150000, 2300);
     const built = buildLignesReglement({
       ...ids,
@@ -47,12 +45,16 @@ describe("règlement croisé salaire / fournisseur", () => {
       montantCdf: residuCdf > 0.009 ? residuCdf : 0,
       montantUsd,
     });
-    assert.ok(built.lignes.length >= 4);
+    assert.equal(built.lignes.length, residuCdf > 0.009 ? 3 : 2);
     assert.equal(
       built.lignes.some((l) => l.compteId === "776000" || l.compteId === "676000"),
       false
     );
-    assert.equal(isBalancedNatifParDevise(built.lignes), true);
+    assert.equal(
+      built.lignes.some((l) => l.compteId === "478100" || l.compteId === "478200"),
+      false
+    );
+    assert.equal(isBalancedNatifParDevise(built.lignes), false);
     assert.equal(isBalancedContrevaleurCdf(built.lignes), true);
     const charge = built.lignes.find((l) => l.compteId === "641");
     assert.equal(charge.debit, 150000);
@@ -70,7 +72,7 @@ describe("règlement croisé salaire / fournisseur", () => {
       montantUsd: 0,
     });
     assert.equal(built.mixteOuCroise, true);
-    assert.equal(isBalancedNatifParDevise(built.lignes), true);
+    assert.equal(isBalancedNatifParDevise(built.lignes), false);
     assert.equal(isBalancedContrevaleurCdf(built.lignes), true);
     const dette = built.lignes.find((l) => l.compteId === "401");
     assert.equal(dette.debit, 100);
@@ -91,52 +93,40 @@ describe("règlement croisé salaire / fournisseur", () => {
       montantCdf: 115000,
       montantUsd: 50,
     });
-    assert.equal(built.lignes.length, 5);
-    assert.equal(isBalancedNatifParDevise(built.lignes), true);
+    assert.equal(built.lignes.length, 3);
+    assert.equal(isBalancedNatifParDevise(built.lignes), false);
     assert.equal(isBalancedContrevaleurCdf(built.lignes), true);
   });
 
   it("encaissement vente USD reçu en CDF", () => {
     const built = buildLignesReglement({
       ...ids,
-      compteContrepartieId: "701",
+      compteContrepartieId: "462",
       sens: "ENCAISSEMENT",
       montantObligation: 100,
       deviseObligation: "USD",
       montantCdf: 230000,
       montantUsd: 0,
     });
-    assert.equal(isBalancedNatifParDevise(built.lignes), true);
-    const produit = built.lignes.find((l) => l.compteId === "701");
+    assert.equal(isBalancedNatifParDevise(built.lignes), false);
+    assert.equal(isBalancedContrevaleurCdf(built.lignes), true);
+    const produit = built.lignes.find((l) => l.compteId === "462");
     assert.equal(produit.credit, 100);
     assert.equal(produit.devise, "USD");
   });
 
-  it("positions 478 des montants ajoutés croisés, vides si même devise", () => {
+  it("un règlement croisé n’ajoute aucune position", () => {
     assert.deepEqual(
       lignesPositionsChangeReglement({
         ...ids,
         sens: "PAIEMENT",
         montantObligation: 100,
         deviseObligation: "USD",
-        montantCdf: 0,
-        montantUsd: 100,
+        montantCdf: 230000,
+        montantUsd: 0,
       }),
       []
     );
-    const positions = lignesPositionsChangeReglement({
-      ...ids,
-      sens: "PAIEMENT",
-      montantObligation: 100,
-      deviseObligation: "USD",
-      montantCdf: 230000,
-      montantUsd: 0,
-    });
-    assert.equal(positions?.length, 2);
-    assert.equal(positions?.[0].compteId, "478100");
-    assert.equal(positions?.[0].credit, 100);
-    assert.equal(positions?.[1].compteId, "478200");
-    assert.equal(positions?.[1].debit, 230000);
   });
 
   it("refuse un mixte qui ne couvre pas l’obligation", () => {

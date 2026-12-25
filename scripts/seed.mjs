@@ -202,7 +202,7 @@ try {
   }
 
   const c401 = await client.query(`SELECT id FROM comptes WHERE numero = '401000'`);
-  const c467 = await client.query(`SELECT id FROM comptes WHERE numero = '467000'`);
+  const c471 = await client.query(`SELECT id FROM comptes WHERE numero = '471000'`);
   const c521 = await client.query(`SELECT id FROM comptes WHERE numero = '521000'`);
 
   if (c401.rows[0]) {
@@ -213,18 +213,18 @@ try {
       [c401.rows[0].id]
     );
   }
-  if (c467.rows[0]) {
+  if (c471.rows[0]) {
     await client.query(
       `INSERT INTO tiers (code, nom, type_tiers, compte_id)
        VALUES ('A001', 'Agent Démo', 'agent', $1)
        ON CONFLICT (code) DO UPDATE SET nom = EXCLUDED.nom, type_tiers = EXCLUDED.type_tiers, compte_id = EXCLUDED.compte_id`,
-      [c467.rows[0].id]
+      [c471.rows[0].id]
     );
     await client.query(
       `INSERT INTO tiers (code, nom, type_tiers, compte_id)
        VALUES ('P001', 'Prestataire Démo', 'prestataire', $1)
        ON CONFLICT (code) DO UPDATE SET nom = EXCLUDED.nom, type_tiers = EXCLUDED.type_tiers, compte_id = EXCLUDED.compte_id`,
-      [c401.rows[0]?.id || c467.rows[0].id]
+      [c401.rows[0]?.id || c471.rows[0].id]
     );
   }
   if (c521.rows[0]) {

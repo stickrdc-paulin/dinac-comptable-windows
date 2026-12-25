@@ -13,6 +13,12 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.134 — 25 déc. 2026
+- Les nouvelles réceptions de fonds d’un projet de développement créditant `162` à `164` si investissement et `462` à `464` si fonctionnement, selon la destination. `701000` et `751000` ne reçoivent plus de fonds.
+- Les positions `478100` et `478200` sont retirées du seed. Le change officiel sort une devise de trésorerie et fait entrer l’autre, au cours du jour. L’écart de cours va en `676` ou `776`. Les quantités natives CDF et USD de la trésorerie restent celles réellement détenues. La pièce s’équilibre en contrevaleur CDF.
+- La réévaluation de clôture porte l’écart sur le compte réévalué, contre `676` ou `776`. Les soldes natifs de trésorerie ignorent cette pièce de réévaluation.
+- Le seed et les données de démonstration du livre d’exercice suivent ces comptes. Les écritures déjà postées ne sont pas réécrites. Web. Part de la 0.1.133. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
 ### 0.1.133 — 25 déc. 2026
 - Relecture de l’annexe : `701000` et `751000` ne sont plus reportés vers `462000` ni `707000`. Une nouvelle saisie sur ces comptes, lorsqu’ils portent encore le sens legacy, est refusée. Les fonds d’un projet de développement vont aux comptes `162` à `164` et `462` à `464` ; les autres ressources sont des produits selon leur nature.
 - Les positions techniques `478100` et `478200` restent celles des nouvelles pièces de change. `478600` et `479700` ne sont pas des positions de change dans l’annexe.
@@ -788,6 +794,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.105 — 25 déc. 2026
+- Même normalisation que le web 0.1.134 : fonds de projet sur `162` à `164` et `462` à `464`, plus de positions `478100` / `478200`, change sur la trésorerie avec `676` / `776`.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.104 — 25 déc. 2026
 - Même correction des correspondances que le web 0.1.133 : pas de report de `701000` vers `462000`, ni de `751000` vers `707000`, ni des positions `478100` / `478200` vers `478600` / `479700`.
 - Sources seulement. Installateur non publié. `main` n’est pas fusionné.
@@ -938,6 +948,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.105 — 25 déc. 2026
+- Même normalisation que le web 0.1.134 : fonds de projet sur `162` à `164` et `462` à `464`, plus de positions `478100` / `478200`, change sur la trésorerie avec `676` / `776`.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.104 — 25 déc. 2026
 - Même correction des correspondances que le web 0.1.133 : pas de report de `701000` vers `462000`, ni de `751000` vers `707000`, ni des positions `478100` / `478200` vers `478600` / `479700`.

@@ -86,8 +86,15 @@ test("les écarts de sens DINAC sont reportés vers le compte officiel", () => {
     correspondanceCompteEcarte({
       numero: "478100",
       libelle: "Position de change — USD",
-    }),
-    null
+    })?.officiel,
+    ""
+  );
+  assert.equal(
+    correspondanceCompteEcarte({
+      numero: "478200",
+      libelle: "Position de change — CDF",
+    })?.officiel,
+    ""
   );
   assert.equal(
     correspondanceCompteEcarte({
@@ -127,14 +134,6 @@ test("le plan seed n’ouvre que des numéros de l’arbre officiel", () => {
       true,
       `${c.numero} doit appartenir à l’arbre officiel`
     );
-    if (c.numero === "478100" || c.numero === "478200") {
-      assert.equal(
-        correspondanceCompteEcarte(c),
-        null,
-        `${c.numero} reste la position technique DINAC : aucun compte officiel ne remplit ce rôle`
-      );
-      continue;
-    }
     assert.equal(
       correspondanceCompteEcarte(c),
       null,

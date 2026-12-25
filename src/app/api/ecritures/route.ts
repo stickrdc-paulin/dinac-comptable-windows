@@ -229,11 +229,11 @@ export async function POST(req: Request) {
       CHANGE_TRESORERIE_REQUISE:
         "Le change se fait uniquement sur un compte de trésorerie bi-devises.",
       CHANGE_QUATRE_LIGNES:
-        "Une conversion doit tenir dans une seule pièce d’au moins 4 lignes (trésorerie + positions de change).",
+        "Une conversion doit tenir dans une seule pièce de trésorerie.",
       CHANGE_COMPTES_INVALIDES:
-        "Pièce de change : seuls la trésorerie, 478100, 478200, 676000 et 776000 sont autorisés.",
+        "Pièce de change : seuls la trésorerie, 676000 et 776000 sont autorisés.",
       COMPTES_CHANGE_MANQUANTS:
-        "Comptes de change manquants (478100, 478200, 676000, 776000). Rechargez la page après mise à jour du plan.",
+        "Comptes de change manquants (676000, 776000). Rechargez la page après mise à jour du plan.",
       SENS_CHANGE_INVALIDE: "Sens de change invalide (USD → CDF ou CDF → USD).",
       CANAL_JOURNAL_REQUIS:
         "Écriture refusée : toutes les pièces passent par la Saisie des écritures (journal unique).",
@@ -261,7 +261,7 @@ export async function POST(req: Request) {
       REGLEMENT_TRESORERIE_REQUISE:
         "Le règlement passe par un seul compte de caisse ou de banque.",
       REGLEMENT_POSITIONS_CHANGE:
-        "Règlement croisé : les positions 478100 et 478200 doivent figurer dans la même pièce.",
+        "Règlement croisé : aucun compte de position de change n’est admis.",
       SENS_REGLEMENT_INVALIDE: "Sens de règlement invalide (paiement ou encaissement).",
       MONTANT_INVALIDE: "Saisir une somme supérieure à zéro.",
       CONTREPARTIE_IDENTIQUE: "La contrepartie doit être un compte différent.",

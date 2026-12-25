@@ -81,7 +81,7 @@ export const COMPTES_PROJET_OFFICIELS: CompteProjetSeed[] = [
   },
   {
     numero: "707000",
-    libelle: "Produits accessoires / autres ressources",
+    libelle: "Produits accessoires",
     classe: 7,
     type_compte: "produit",
     sens_solde: "crediteur",

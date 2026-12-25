@@ -206,7 +206,7 @@ export function compteAutorisePorte(
   if (!p || p === "DIVERSES" || p === "REPORT") return true;
   const n = String(compte.numero || "");
   const classe = Number(compte.classe || n[0] || 0);
-  if (classe === 5) return /^(52|53|57)/.test(n);
+  if (classe === 5) return /^(52|53|55|57)/.test(n);
   if (n === "478600" || n === "479700" || n === "478100" || n === "478200" || n === "676000" || n === "776000" || /^702/.test(n)) return false;
   if (p === "ENTREE") return classe === 1 || classe === 4 || classe === 7;
   return classe === 1 || classe === 4 || classe === 6;
