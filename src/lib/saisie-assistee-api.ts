@@ -119,6 +119,12 @@ export function erreurJson(e: unknown) {
       ? periode
       : brut === "REEVAL_USD_APRES"
       ? "La réévaluation des devises est déjà enregistrée. Aucune nouvelle pièce USD n’est acceptée sur cet exercice."
+      : brut === "CHANGE_FINANCIER_RESERVE"
+        ? "676000 et 776000 sont réservés à la clôture des disponibilités et au règlement d’un emprunt ou d’un prêt. Le règlement commercial ne les utilise pas."
+      : brut === "CHANGE_COMPTES_INVALIDES"
+        ? "Pièce de change : seule la trésorerie de l’annexe SYCEBNL est autorisée."
+      : brut === "COMPTE_HORS_ARBRE"
+        ? "Écriture refusée : un compte n’appartient pas à l’arbre officiel SYCEBNL."
       : brut === "QUOTE_PART_SANS_EMPLOI"
         ? "Quote-part 702 refusée : elle dépasserait les charges encore en compte. Contrepasser d’abord les emplois, ou lier 702 aux charges."
         : brut;

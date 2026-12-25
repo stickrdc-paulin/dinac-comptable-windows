@@ -32,6 +32,10 @@ import {
   buildAnnexesSycebnl,
 } from "./sycebnl";
 import {
+  compteDansArbreOfficiel,
+  nouvelleSaisieAutoriseeSurCompte,
+} from "./plan-lock";
+import {
   bindTableSort,
   htmlAuxiliaireLettrage,
   journalLibelleAvecCode,
@@ -372,6 +376,12 @@ function idCompteDepuisSaisie(valeur: string) {
 function datalistNumerosComptes(id: string, porte = "", filtreAchat: "" | "debit" | "credit" = "") {
   const opts = ((snap?.comptes || []) as { numero: string; libelle: string; classe?: number; actif?: boolean; autorise_saisie?: boolean }[])
     .filter((c) => c.actif !== false && c.autorise_saisie !== false)
+    .filter(
+      (c) =>
+        nouvelleSaisieAutoriseeSurCompte(c) &&
+        compteDansArbreOfficiel(c.numero) &&
+        !/^(676|776)/.test(String(c.numero || ""))
+    )
     .filter((c) => {
       if (filtreAchat === "debit") return compteChargeOuImmoAchat(c);
       if (filtreAchat === "credit") return compteFournisseurAchat(c);

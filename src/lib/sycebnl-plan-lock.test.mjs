@@ -13,6 +13,9 @@ import {
   numeroPourNouvelleSaisie,
   validerCompteArbreOfficiel,
   MESSAGE_COMPTE_HORS_ARBRE,
+  compteAutoriseChangeSycebnl,
+  compteResultatChangeFinancier,
+  nouvelleSaisieAutoriseeSurCompte,
 } from "./sycebnl-plan-lock.ts";
 
 const planSeed = JSON.parse(
@@ -36,9 +39,17 @@ test("un numéro libre ou un compte absent de l’annexe est refusé", () => {
   assert.equal(compteDansArbreOfficiel("166000"), false);
   assert.equal(compteDansArbreOfficiel("467000"), false);
   assert.equal(compteDansArbreOfficiel("611000"), false);
+  assert.equal(compteDansArbreOfficiel("656000"), false);
+  assert.equal(compteDansArbreOfficiel("756000"), false);
+  assert.equal(compteDansArbreOfficiel("676000"), true);
+  assert.equal(compteDansArbreOfficiel("776000"), true);
   const refus = validerCompteArbreOfficiel({ numero: "166000", classe: 1 });
   assert.equal(refus.ok, false);
   if (!refus.ok) assert.equal(refus.erreur, MESSAGE_COMPTE_HORS_ARBRE);
+  const refus656 = validerCompteArbreOfficiel({ numero: "656000", classe: 6 });
+  assert.equal(refus656.ok, false);
+  const refus756 = validerCompteArbreOfficiel({ numero: "756000", classe: 7 });
+  assert.equal(refus756.ok, false);
 });
 
 test("la classe doit suivre le compte officiel parent", () => {
@@ -124,6 +135,21 @@ test("528801 hors annexe est reporté vers la banque officielle 521000", () => {
       libelle: "Banque bi-devises démo — CDF",
     })?.officiel,
     "521000"
+  );
+});
+
+test("le change n’admet que la trésorerie de l’annexe", () => {
+  assert.equal(compteAutoriseChangeSycebnl("521000"), true);
+  assert.equal(compteAutoriseChangeSycebnl("571000"), true);
+  assert.equal(compteAutoriseChangeSycebnl("552000"), true);
+  assert.equal(compteAutoriseChangeSycebnl("585000"), false);
+  assert.equal(compteAutoriseChangeSycebnl("401000"), false);
+  assert.equal(compteAutoriseChangeSycebnl("656000"), false);
+  assert.equal(compteResultatChangeFinancier("676000"), true);
+  assert.equal(compteResultatChangeFinancier("776000"), true);
+  assert.equal(
+    nouvelleSaisieAutoriseeSurCompte({ numero: "656000", libelle: "Pertes" }),
+    false
   );
 });
 

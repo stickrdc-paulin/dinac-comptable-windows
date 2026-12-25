@@ -14,6 +14,8 @@ import {
 import { exerciceCourantDepuisListe } from "./cycle-projet";
 import {
   assurerRemplacementsLocaux,
+  compteAutoriseChangeSycebnl,
+  compteResultatChangeFinancier,
   remapperLignesNouvelleSaisie,
 } from "./plan-lock";
 
@@ -236,6 +238,28 @@ export async function createEcritureLocal(
       comptes = assurerRemplacementsLocaux(comptes);
       await saveEntity("comptes", comptes);
       lignes = remapperLignesNouvelleSaisie(lignes, comptes);
+      for (const l of lignes) {
+        const id = l.compteId || l.compte_id;
+        const compte = comptes.find((c: { id?: string }) => String(c.id) === String(id));
+        if (!compte) continue;
+        if (
+          !payload.reevaluationDevises &&
+          !payload.reportsAnouveau &&
+          compteResultatChangeFinancier(compte.numero)
+        ) {
+          return {
+            ok: false,
+            erreur:
+              "676000 et 776000 sont réservés à la clôture des disponibilités et au règlement d’un emprunt ou d’un prêt.",
+          };
+        }
+        if (payload.ecritureChange && !compteAutoriseChangeSycebnl(compte.numero)) {
+          return {
+            ok: false,
+            erreur: "Pièce de change : seule la trésorerie de l’annexe SYCEBNL est autorisée.",
+          };
+        }
+      }
     }
     const profil = await loadEntity("profil", null);
     const journalCode = String(payload.journalCode || "OD");

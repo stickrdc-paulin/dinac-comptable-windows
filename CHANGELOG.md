@@ -13,6 +13,11 @@ Aucune fusion vers `main` sans accord.
 
 ## Web (https://dinac.stickrdc.cd)
 
+### 0.1.138 — 25 déc. 2026
+- La création de compte, la saisie et le change n’admettent que les comptes de l’annexe SYCEBNL et leurs prolongements autorisés. `656` et `756` restent fermés.
+- `676000` et `776000` restent réservés à la clôture des disponibilités et au règlement d’un emprunt ou d’un prêt. Le règlement commercial ne les utilise pas.
+- Web. Part de la 0.1.137. `main` n’est pas fusionné. Rien n’est déployé. Windows et Android ne sont pas publiés. Les données live ne sont pas écrites.
+
 ### 0.1.137 — 25 déc. 2026
 - Le règlement d’un emprunt ou d’un prêt en USD isole l’écart entre le cours du jour et le coût historique sur `676000` ou `776000`. Comptes retenus : `181`, `182`, `188`, `271`, `272`.
 - Le règlement commercial des créances et des dettes reste sans `676` ni `776`. `656` et `756` ne sont pas ouverts.
@@ -813,6 +818,10 @@ Aucune fusion vers `main` sans accord.
 
 Installateurs locaux : `dinac-desktop/release/`. GitHub Releases publiques s’arrêtent à **v0.1.16**.
 
+### 0.1.109 — 25 déc. 2026
+- Même verrou que le web 0.1.138 : création, saisie et change limités à l’annexe SYCEBNL. `656` et `756` restent fermés. `676000` et `776000` restent réservés à la clôture et au règlement d’emprunt ou de prêt.
+- Sources seulement. Installateur non publié. `main` n’est pas fusionné.
+
 ### 0.1.108 — 25 déc. 2026
 - Même correction que le web 0.1.137 : le règlement d’un emprunt ou d’un prêt en USD isole l’écart de cours sur `676000` ou `776000`. Le règlement commercial reste inchangé.
 - Sources seulement. Installateur non publié. `main` n’est pas fusionné.
@@ -979,6 +988,10 @@ Versions Windows 0.1.3 à 0.1.15 : Releases GitHub `v0.1.3` … `v0.1.15`, toute
 ## Android
 
 Dépôt Releases : `stickrdc-paulin/dinac-comptable-android`. Dernière Release publique : **v0.1.16**.
+
+### 0.1.109 — 25 déc. 2026
+- Même verrou que le web 0.1.138 : création, saisie et change limités à l’annexe SYCEBNL. `656` et `756` restent fermés. `676000` et `776000` restent réservés à la clôture et au règlement d’emprunt ou de prêt.
+- Sources seulement. APK non publié. `main` n’est pas fusionné.
 
 ### 0.1.108 — 25 déc. 2026
 - Même correction que le web 0.1.137 : le règlement d’un emprunt ou d’un prêt en USD isole l’écart de cours sur `676000` ou `776000`. Le règlement commercial reste inchangé.

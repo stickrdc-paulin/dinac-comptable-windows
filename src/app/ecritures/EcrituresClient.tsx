@@ -493,13 +493,19 @@ export function EcrituresClient({
     [journaux, journauxAutorises]
   );
   const comptesPorte = useMemo(() => {
+    const horsResultatChange = (c: { numero: string }) =>
+      !/^(676|776)/.test(String(c.numero || ""));
     if (achatCredit) {
       return comptes.filter(
-        (c) => compteChargeOuImmoAchat(c) || compteFournisseurAchat(c)
+        (c) =>
+          horsResultatChange(c) &&
+          (compteChargeOuImmoAchat(c) || compteFournisseurAchat(c))
       );
     }
-    if (!porteSaisie) return comptes;
-    return comptes.filter((c) => compteAutorisePorte(c, porteSaisie));
+    if (!porteSaisie) return comptes.filter(horsResultatChange);
+    return comptes.filter(
+      (c) => horsResultatChange(c) && compteAutorisePorte(c, porteSaisie)
+    );
   }, [comptes, porteSaisie, achatCredit]);
   const comptesDebitAchat = useMemo(
     () => comptes.filter((c) => compteChargeOuImmoAchat(c)),
@@ -511,11 +517,14 @@ export function EcrituresClient({
   );
   const comptesTreso = useMemo(() => {
     const classe5 = comptes.filter((c) => Number(c.classe) === 5);
+    if (modeSaisie === "change") {
+      return classe5.filter((c) => /^(52|53|55|57)/.test(String(c.numero || "")));
+    }
     if (porteSaisie === "ENTREE" || porteSaisie === "SORTIE") {
       return classe5.filter((c) => /^(52|53|55|57)/.test(String(c.numero || "")));
     }
     return filtrerTresoJournal(classe5, journalCode);
-  }, [comptes, journalCode, porteSaisie]);
+  }, [comptes, journalCode, porteSaisie, modeSaisie]);
   const idCompteNumero = (numero: string) =>
     comptes.find((c) => c.numero === numero)?.id || "";
   const compteContrepartie =

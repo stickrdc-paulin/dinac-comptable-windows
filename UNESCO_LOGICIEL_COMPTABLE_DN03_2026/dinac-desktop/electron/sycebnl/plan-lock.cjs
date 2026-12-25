@@ -35,6 +35,7 @@ function normaliserLibelle(libelle) {
 function compteOfficielParent(numero) {
   const n = digits(numero);
   if (!n) return null;
+  if (/^(656|756)/.test(n)) return null;
   const exact = PAR_NUMERO.get(n);
   if (exact) return exact;
   for (const code of NUMEROS_OFFICIELS) {
@@ -47,6 +48,16 @@ function compteOfficielParent(numero) {
 
 function compteDansArbreOfficiel(numero) {
   return compteOfficielParent(numero) != null;
+}
+
+function compteAutoriseChangeSycebnl(numero) {
+  const n = digits(numero);
+  if (!compteDansArbreOfficiel(n)) return false;
+  return /^(52|53|55|57)/.test(n);
+}
+
+function compteResultatChangeFinancier(numero) {
+  return /^(676|776)/.test(digits(numero));
 }
 
 function validerCompteArbreOfficiel(input) {
@@ -227,6 +238,8 @@ module.exports = {
   MESSAGE_COMPTE_HORS_ARBRE,
   validerCompteArbreOfficiel,
   compteDansArbreOfficiel,
+  compteAutoriseChangeSycebnl,
+  compteResultatChangeFinancier,
   correspondanceCompteEcarte,
   numeroPourNouvelleSaisie,
   assurerRemplacementsLocaux,

@@ -563,6 +563,28 @@ function createLocalStore(getRoot) {
       comptes = planLock.assurerRemplacementsLocaux(comptes, randomUUID);
       saveEntity("comptes", comptes);
       lignes = planLock.remapperLignesNouvelleSaisie(lignes, comptes);
+      for (const l of lignes) {
+        const id = l.compteId || l.compte_id;
+        const compte = comptes.find((c) => String(c.id) === String(id));
+        if (!compte) continue;
+        if (
+          !payload.reevaluationDevises &&
+          !payload.reportsAnouveau &&
+          planLock.compteResultatChangeFinancier(compte.numero)
+        ) {
+          throw new Error(
+            "676000 et 776000 sont réservés à la clôture des disponibilités et au règlement d’un emprunt ou d’un prêt."
+          );
+        }
+        if (
+          payload.ecritureChange &&
+          !planLock.compteAutoriseChangeSycebnl(compte.numero)
+        ) {
+          throw new Error(
+            "Pièce de change : seule la trésorerie de l’annexe SYCEBNL est autorisée."
+          );
+        }
+      }
     }
     const journalCode = String(payload.journalCode || "OD");
     const profil = loadEntity("profil");

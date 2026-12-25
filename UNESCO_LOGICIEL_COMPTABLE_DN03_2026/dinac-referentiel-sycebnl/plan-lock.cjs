@@ -35,6 +35,7 @@ function normaliserLibelle(libelle) {
 function compteOfficielParent(numero) {
   const n = digits(numero);
   if (!n) return null;
+  if (/^(656|756)/.test(n)) return null;
   const exact = PAR_NUMERO.get(n);
   if (exact) return exact;
   for (const code of NUMEROS_OFFICIELS) {

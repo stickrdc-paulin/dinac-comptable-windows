@@ -231,7 +231,9 @@ export async function POST(req: Request) {
       CHANGE_QUATRE_LIGNES:
         "Une conversion doit tenir dans une seule pièce de trésorerie.",
       CHANGE_COMPTES_INVALIDES:
-        "Pièce de change : seule la trésorerie est autorisée.",
+        "Pièce de change : seule la trésorerie de l’annexe SYCEBNL est autorisée.",
+      CHANGE_FINANCIER_RESERVE:
+        "676000 et 776000 sont réservés à la clôture des disponibilités et au règlement d’un emprunt ou d’un prêt. Le règlement commercial ne les utilise pas.",
       COMPTES_CHANGE_MANQUANTS:
         "Compte de trésorerie manquant pour l’écriture de change.",
       SENS_CHANGE_INVALIDE: "Sens de change invalide (USD → CDF ou CDF → USD).",

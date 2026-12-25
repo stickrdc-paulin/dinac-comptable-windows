@@ -30,6 +30,7 @@ function normaliserLibelle(libelle: string | null | undefined): string {
 function compteOfficielParent(numero: string): CompteOfficiel | null {
   const n = digits(numero);
   if (!n) return null;
+  if (/^(656|756)/.test(n)) return null;
   const exact = PAR_NUMERO.get(n);
   if (exact) return exact;
   for (const code of NUMEROS_OFFICIELS) {
@@ -42,6 +43,23 @@ function compteOfficielParent(numero: string): CompteOfficiel | null {
 
 export function compteDansArbreOfficiel(numero: string): boolean {
   return compteOfficielParent(numero) != null;
+}
+
+export function nouvelleSaisieAutoriseeSurCompte(compte: ComptePlanRef): boolean {
+  const numero = digits(compte.numero);
+  const corr = correspondance(compte);
+  if (corr) return false;
+  return compteDansArbreOfficiel(numero);
+}
+
+export function compteAutoriseChangeSycebnl(numero: string): boolean {
+  const n = digits(numero);
+  if (!compteDansArbreOfficiel(n)) return false;
+  return /^(52|53|55|57)/.test(n);
+}
+
+export function compteResultatChangeFinancier(numero: string): boolean {
+  return /^(676|776)/.test(digits(numero));
 }
 
 type Ecart = {

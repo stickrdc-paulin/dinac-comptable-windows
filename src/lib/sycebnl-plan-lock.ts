@@ -74,6 +74,8 @@ export function compteOfficielExact(numero: string): CompteOfficiel | null {
 export function compteOfficielParent(numero: string): CompteOfficiel | null {
   const n = digits(numero);
   if (!n) return null;
+  // 656 et 756 sont au chapitre 22 du SYSCOHADA. Ils sont absents de l’annexe SYCEBNL.
+  if (/^(656|756)/.test(n)) return null;
   const exact = PAR_NUMERO.get(n);
   if (exact) return exact;
   for (const code of NUMEROS_OFFICIELS) {
@@ -309,6 +311,18 @@ export function nouvelleSaisieAutoriseeSurCompte(compte: ComptePlanRef): boolean
   const corr = correspondanceCompteEcarte(compte);
   if (!corr) return compteDansArbreOfficiel(digits(compte.numero));
   return false;
+}
+
+/** Change : trésorerie de l’annexe, banques, caisses et monnaie électronique. */
+export function compteAutoriseChangeSycebnl(numero: string): boolean {
+  const n = digits(numero);
+  if (!compteDansArbreOfficiel(n)) return false;
+  return /^(52|53|55|57)/.test(n);
+}
+
+/** 676 et 776 : clôture des disponibilités, ou règlement d’un emprunt ou d’un prêt. */
+export function compteResultatChangeFinancier(numero: string): boolean {
+  return /^(676|776)/.test(digits(numero));
 }
 
 export const COMPTES_OFFICIELS_REMPLACEMENT: Array<{

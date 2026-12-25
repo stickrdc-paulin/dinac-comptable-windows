@@ -48,7 +48,9 @@ import {
 } from "./compte-hierarchie";
 import { resolveComptePourDevise } from "./compte-hierarchie-db";
 import {
+  compteAutoriseChangeSycebnl,
   compteDansArbreOfficiel,
+  compteResultatChangeFinancier,
   correspondanceCompteEcarte,
   estPositionChangeOfficielleOuLegacy,
 } from "./sycebnl-plan-lock";
@@ -560,6 +562,21 @@ export async function createEcritureEquilibree(input: {
         }
       }
     }
+    const reglementFinancier =
+      Boolean(input.ecritureReglement) &&
+      comptesRes.rows.some((c) => estCompteEmpruntOuPret(c.numero));
+    if (
+      !input.reevaluationDevises &&
+      !input.reportsAnouveau &&
+      !conserverHistorique &&
+      !reglementFinancier
+    ) {
+      for (const c of comptesRes.rows) {
+        if (compteResultatChangeFinancier(c.numero)) {
+          throw new Error("CHANGE_FINANCIER_RESERVE");
+        }
+      }
+    }
     // Taux admin uniquement : jamais le taux libre saisi côté client.
     const needsUsdTaux = lignesResolues.some((l) => {
       const c = comptesById.get(l.compteId);
@@ -657,7 +674,7 @@ export async function createEcritureEquilibree(input: {
       for (const l of lignesEnrichies) {
         const c = comptesById.get(l.compteId);
         if (!c) throw new Error("COMPTE_HORS_PLAN");
-        if (!isCompteTresoMultiDevise(c)) {
+        if (!isCompteTresoMultiDevise(c) || !compteAutoriseChangeSycebnl(c.numero)) {
           throw new Error("CHANGE_COMPTES_INVALIDES");
         }
         lignesTreso += 1;

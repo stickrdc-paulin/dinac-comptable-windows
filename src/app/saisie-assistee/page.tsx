@@ -9,6 +9,7 @@ import {
   portesSaisieVisibles,
 } from "@/lib/saisie-journal";
 import { query } from "@/lib/db";
+import { nouvelleSaisieAutoriseeSurCompte } from "@/lib/sycebnl-plan-lock";
 import { ensureSycebnlSchema } from "@/lib/ensure-sycebnl-schema";
 import { getExerciceCourant } from "@/lib/exercice";
 import { getTauxPairJour } from "@/lib/taux-change";
@@ -319,7 +320,9 @@ export default async function SaisieAssisteePage({
         achatCreditInitial={achatCreditDemande}
         prefillRelance={prefillRelance}
         role={user?.role || ""}
-        comptesPiece={comptes.rows}
+        comptesPiece={comptes.rows.filter((c) =>
+          nouvelleSaisieAutoriseeSurCompte(c)
+        )}
         axes={axesVisibles}
         projetBailleurs={projetBailleurs}
         ecritures={ecritures.rows}
@@ -328,11 +331,13 @@ export default async function SaisieAssisteePage({
         tauxVenteUsdInitial={tauxPair.tauxVenteUsd}
         tauxDirectionUsdInitial={tauxPair.tauxDirectionUsd}
         aujourdhui={today}
-        comptes={comptes.rows.map((c) => ({
-          id: c.id,
-          numero: c.numero,
-          libelle: c.libelle,
-        }))}
+        comptes={comptes.rows
+          .filter((c) => nouvelleSaisieAutoriseeSurCompte(c))
+          .map((c) => ({
+            id: c.id,
+            numero: c.numero,
+            libelle: c.libelle,
+          }))}
         projets={axesVisibles.filter(
           (a) => a.type_axe === "projet" && !a.clos
         )}
